@@ -2,12 +2,14 @@
 from copy import deepcopy
 from io import BytesIO
 from pathlib import Path
+import runpy
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
 import performance_replay as replay
+from performance_scan_frames import scan_delivery
 
 
 def window_row():
@@ -19,6 +21,63 @@ def window_row():
 
 
 class PerformanceReplayTests(unittest.TestCase):
+    def scan_frames(self, lifetime, *, changes=(), skip_work=None):
+        _, frames, metrics, _, _ = replay.modules()
+        fixture = runpy.run_path(str(replay.QA / "windows-performance/test_cpu_frames.py"))
+        requests = []
+        for i, issued in enumerate((100, 200, 300, 400)):
+            gen = 1 if lifetime == "retained" else (i+1)//2+1
+            requests.append(dict(action=("close", "reopen")[i%2], hwnd=fixture["sample"](gen)["hwnd"],
+                                 issuedQpc=issued, responseQpc=issued+5))
+        lines = []
+        for i in range(1 if lifetime == "retained" else 3):
+            gen = i+1
+            lines.append(f"GRAPHICS_ATTEMPT generation={gen} policy=preferred")
+            if lifetime == "retained":
+                lines.append("GRAPHICS_MEMORY generation=1 hint=MemoryUsage")
+            lines.extend([frames.MODE, f"GRAPHICS_READY generation={gen}", frames.ADAPTER])
+            # The first reopen paints before the observer polls the HWND, then again after it.
+            ticks = (90,202,212,410) if lifetime == "retained" else ((90,), (202,212), (410,))[i]
+            for seq, tick in enumerate(ticks, 1):
+                lines.extend(fixture["frame"](gen, tick, seq=seq, index=seq))
+            lines.extend([f"GDI_PRESENT_END frames={len(ticks)} partial=0", "WINDOW_RELEASED passes=2"])
+        log = "\n".join([*lines, "DRAINED passes=2"])
+        for original, replacement in changes:
+            log = log.replace(original, replacement, 1)
+        trace = "\n".join(f"B 0 {i} {i+10} 32" for i in range(50, 501, 10)
+                          if skip_work is None or not skip_work[0] <= i < skip_work[1])
+        meta = dict(guiPid=410, frequency=100, requests=requests)
+        return scan_delivery(log, trace, meta, requests, lifetime, frames, metrics)
+
+    def test_scanning_mesh_delivery_is_bounded_by_real_next_close_for_both_policies(self):
+        for policy in ("retained", "teardown"):
+            with self.subTest(policy=policy):
+                proof = self.scan_frames(policy)
+                self.assertEqual((proof["eligibleReopens"], proof["withNextClose"]), (2,1))
+                self.assertEqual(proof["firstTransferAfterRequest"], dict(count=1,p95Ms=30))
+                self.assertEqual(proof["firstTransferAfterObservedVisible"], dict(count=1,p95Ms=130))
+                self.assertEqual(proof["fullMeshTransfers"], 2)
+                self.assertEqual(proof["firstTransferStartedBeforeVisible"], 1)
+                self.assertEqual(proof["reportedExtents"], [(640,400)])
+
+    def test_scan_rejects_foreign_gdi_and_unverified_file_clock(self):
+        with self.assertRaisesRegex(ValueError, "match|Foreign"):
+            self.scan_frames("retained", changes=[("hwnd=901 tid=411 start=", "hwnd=902 tid=411 start=")])
+        with self.assertRaisesRegex(ValueError, "file activity"):
+            self.scan_frames("teardown", skip_work=(150,290))
+        with self.assertRaisesRegex(ValueError, "CPU frame|flushed CPU"):
+            self.scan_frames("teardown", changes=[("flushed=1","flushed=0")])
+
+    def test_clear_or_file_inactive_transfer_cannot_supply_a_frame(self):
+        original = "end=203 width=640 height=400 meshes=1 vertices=3 indices=3"
+        clear = self.scan_frames("teardown", changes=[
+            (original, "end=203 width=640 height=400 meshes=0 vertices=0 indices=0")])
+        self.assertEqual(clear["fullMeshTransfers"], 1)
+        self.assertEqual(clear["firstTransferAfterRequest"], dict(count=1,p95Ms=130))
+        inactive = self.scan_frames("retained", skip_work=(210,290))
+        self.assertEqual(inactive["fullMeshTransfers"], 1)
+        self.assertEqual(inactive["firstTransferAfterObservedVisible"], dict(count=0,p95Ms=None))
+
     def test_duplicate_windows_archive_member_is_ambiguous(self):
         with ZipFile(BytesIO(), "w") as archive:
             archive.writestr("observations/run.log", b"one")

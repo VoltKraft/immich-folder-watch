@@ -114,3 +114,26 @@ events and actual window requests. The fixture records the native ETL digest
 and byte count before cleanup. Historical WPF trials recorded elapsed startup
 and individual visibility durations. The newer observer also supplies their
 original QPC endpoints, GUI creation time and HWND for independent replay.
+
+### Full editor transfers during an active scan
+
+For the Rust runs, `trials.rust-N.observations.scan.meshDelivery` joins the
+HWND returned on reopen to full-height GDI transfers containing triangles on
+that same process and window. A transfer must finish before the next close
+request. Both endpoints of the request and of the transfer must coincide with
+file activity in the original worker's first pass. The readback times the
+first full GDI flush after the reopen request when that flush has file
+evidence. A second value times the first full transfer starting after the
+independent observer has seen the window. The scan records the renderer's
+thread and surface dimensions.
+Independent measurements of client dimensions, UI thread ownership, physical
+pixels and WPF frame delivery during the scan would require additional
+observations.
+
+In the complete `f997ee8` run, all 87, 61 and 62 eligible reopens had a full
+transfer before the next close, with 435, 305 and 310 full transfers across
+their intervals. The request-to-first-flush p95 was 355.92, 373.70 and
+390.75 ms. In six of the 210 reopens the first transfer began before the
+observer reported the HWND visible. The installed WPF window became visible
+at p95 values of 20.90, 28.36 and 20.92 ms. The sealed comparison uses those
+window timings. [Window and renderer clocks](performance_scan_frames.py)

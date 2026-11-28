@@ -221,24 +221,21 @@ def scan_result(files, name, row, subject, frequency, lifetime):
         if (request["action"] != ("close", "reopen")[i % 2] or
                 (subject == "rust" and lifetime == "retained" and request["hwnd"] != q["requests"][0]["hwnd"])):
             raise ValueError("Unexpected scanning window transition or replacement")
-    observed = reader.coverage(files.text(name+"-scan-files.log"), q["requests"], q["firstCompleteQpc"],
+    file_trace = files.text(name+"-scan-files.log")
+    observed = reader.coverage(file_trace, q["requests"], q["firstCompleteQpc"],
                                q["secondCompleteQpc"], frequency, q["inventoryPid"], subject)
     for k, v in observed.items():
         equal("PID-bound ETW scan "+k, row[k], v)
     check_termination(row, subject)
     log = files.text(name+"-scan.log")
+    detail = dict(passes=observed["passes"], eligibleResponses=len(observed["eligibleResponses"]),
+                  etlBytes=row["decodedEtlBytes"], etlSha256=row["decodedEtlSha256"])
     if subject == "rust":
         equal("scan inventory worker", re.findall(r"^INVENTORY_WORKER pid=(\d+)$", log, re.M), [str(q["inventoryPid"])])
         if reader.completion_count(log, subject, None) != 2:
             raise ValueError("Incomplete native Rust reconciliations")
-        if lifetime == "retained":
-            equal("retained scan devices", len(frames.segments(log)), 1)
-            measured = frames.measured_reader()
-            measured.check_device_lifetime(log.splitlines())
-            identity = (q["guiPid"], q["requests"][0]["hwnd"])
-            touches = [measured.CPU.fullmatch(s) for s in log.splitlines() if s.startswith("CPU_FRAME ")]
-            if not touches or any(not f or (int(f[2]), int(f[3])) != identity for f in touches):
-                raise ValueError("Retained active scan used a different CPU root or failed to flush")
+        delivery = runpy.run_path(str(HERE / "performance_scan_frames.py"))["scan_delivery"]
+        detail["meshDelivery"] = delivery(log, file_trace, q, observed["eligibleResponses"], lifetime, frames, metrics)
     else:
         # The native recorder polls the file logger. The archive also preserves these two
         # messages in WPF's original console format, where the event ID follows the category.
@@ -250,8 +247,7 @@ def scan_result(files, name, row, subject, frequency, lifetime):
     rates = {"scan_"+action+"_p95_ms": metrics.p95([(r["responseQpc"]-r["issuedQpc"])*1000/frequency
               for r in observed["eligibleResponses"] if r["action"] == action]) for action in ("close", "reopen")}
     equal("scan responses", rates, row["metrics"])
-    return rates, dict(passes=observed["passes"], eligibleResponses=len(observed["eligibleResponses"]),
-                       etlBytes=row["decodedEtlBytes"], etlSha256=row["decodedEtlSha256"])
+    return rates, detail
 
 
 def check_termination(row, subject):
