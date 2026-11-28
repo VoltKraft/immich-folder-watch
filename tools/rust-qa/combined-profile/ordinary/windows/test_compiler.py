@@ -6,13 +6,14 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 from urllib.parse import quote
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from cargo_witness import BINARIES, verify_programs
-from windows_compiler import verify_unit_sources
-from source_index import FILES, TARGET, derive, digest, load_index, verify_files
+from windows_compiler import compile_native, verify_unit_sources
+from source_index import ARM64, FILES, TARGET, derive, digest, load_index, verify_files
 
 PROJECT = PureWindowsPath("D:/runner temp/job/project")
 BUILD = PROJECT.parent / "build"
@@ -29,6 +30,19 @@ def artifact(name):
 
 
 class NativeCompilerTests(unittest.TestCase):
+    def test_cargo_gets_the_same_explicit_target_directory_as_the_program_reader(self):
+        for target in (TARGET, ARM64):
+            with self.subTest(target=target), TemporaryDirectory() as temp:
+                root = Path(temp)
+                combined = root / "project/tools/rust-qa/combined-profile"
+                with patch("windows_compiler.subprocess.check_output", return_value=b'{"packages":[]}'), \
+                        patch("windows_compiler.subprocess.run", side_effect=subprocess.CalledProcessError(1, "cargo")) as run:
+                    with self.assertRaises(subprocess.CalledProcessError):
+                        compile_native(combined, {}, root, target)
+                args = run.call_args.args[0]
+                self.assertEqual(args[args.index("--target-dir") + 1], str(root / "build"))
+                self.assertEqual(args[args.index("--target") + 1], target)
+
     def setUp(self):
         self.programs = [artifact(name) for name in BINARIES]
         self.finished = {"reason": "build-finished", "success": True}

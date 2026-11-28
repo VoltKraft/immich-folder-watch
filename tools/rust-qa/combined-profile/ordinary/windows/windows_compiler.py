@@ -96,7 +96,7 @@ def prepare(work, output, baseline, supplied, fetch, target):
             if digest(copied) != pin["sha256"]:
                 raise ValueError("Staged font differs from the GUI input review: " + relative.name)
     env.update(IFW_QA_FONT_DIR=str(fonts), IFW_QA_FALLBACK_DIR=str(selection.source_profile.FONTS),
-               CARGO_target_DIR=str(work / "build"), LIBSQLITE3_FLAGS=read(QA / "storage/inputs.json")["sqlite"]["flags"],
+               LIBSQLITE3_FLAGS=read(QA / "storage/inputs.json")["sqlite"]["flags"],
                LIBSQLITE3_SYS_USE_PKG_CONFIG="0")
     write(output / (target + ".json"), {"features": resolution["features"]})
     return combined, env
@@ -117,19 +117,20 @@ def verify_unit_sources(stream, packages):
 
 
 def compile_native(combined, env, output, native_target):
+    project, gui = combined.parents[2], combined.parent / "gui"
+    build = project.parent / "build"
     metadata = json.loads(subprocess.check_output(["cargo", "metadata", "--frozen", "--format-version", "1"],
                                                  cwd=combined, env=env))
     packages = {p["id"]: (PureWindowsPath(p["manifest_path"]),
                           {(t["name"], tuple(t["kind"]), PureWindowsPath(t["src_path"])) for t in p["targets"]})
                 for p in metadata["packages"]}
-    build = Path(env["CARGO_TARGET_DIR"])
     with (output / "build.log").open("xb") as log:
-        subprocess.run(["cargo", "build", "--frozen", "--target", native_target, "--release", "--jobs", "2",
+        subprocess.run(["cargo", "build", "--frozen", "--target", native_target, "--target-dir", str(build),
+                        "--release", "--jobs", "2",
                         "--message-format=json-render-diagnostics", "-p", "ifw-combined-assessment",
                         "-p", "native-gui-assessment"], cwd=combined, env=env, stdout=log, stderr=subprocess.STDOUT,
                        check=True)
     selected = output / "selection"
-    project, gui = combined.parents[2], combined.parent / "gui"
     if native_target == TARGET:
         selection.windows_painter.verify_stage(project, selected / "cpu-source.zip")
     else:

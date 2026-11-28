@@ -153,6 +153,17 @@ The Ubuntu builds at `2980ed1` also archived the same 66 source files as the
 Fedora reconstruction. Both detached desktop and embedded-font reports
 matched the originals byte for byte on x64 and ARM64.
 [Native source archives and replay](rust/rw02-combined-profile.md#native-ubuntu-source-archives-and-desktop-replay-at-2980ed1).
+Both native Ubuntu archives also produced reproducible per-target SPDX documents
+and original notice bundles. They identify both programs, all five embedded
+fonts in each, and the SQLite and ring symbols in the combined executable.
+[Native Ubuntu SPDX and notice bundles](rust/rw02-combined-sbom.md#ordinary-ubuntu-editor-and-combined-executable-at-2980ed1).
+
+The first ordinary two-program Windows ARM64 job at `f10f327` reproduced the
+source selection, then stopped before Cargo build. Its Python launcher looked
+up a differently capitalized output-directory key. The corrected launcher
+passes the build path directly to Cargo on both Windows architectures. A
+native build and execution are still needed for that pair.
+[Original compiler failure](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46185552934).
 
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.
