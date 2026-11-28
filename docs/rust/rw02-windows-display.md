@@ -269,6 +269,18 @@ The original 121-file ZIP has SHA-256
 `e4db37323a7ad500310657d6dc1af75ab6e52fc8d1daee0e33796695c8eaffff`.
 [Native ARM64 display archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169631022/artifacts/15273935632).
 
+At `6eb3a12` the native ARM64 runner again reported one active 1024 × 768
+monitor at 96 DPI and an active console session. The canonical and retained
+editors each rendered the edited filename on a private desktop. The
+backwards selection survived reopening, then extended with Shift+Left and
+was replaced through the keyboard. The button and keyboard Quit trials
+both drained their original worker. On Default, the physical field centers
+still belonged to another window after raising the respective editors.
+Those two observations failed and both restored the original window order.
+The 121-file ZIP has SHA-256
+`c382a5603a39ad1148f610ee39b40e685d94add93b18082c56f15d3e594111c2`.
+[Original ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46173698010/artifacts/15275471970).
+
 The local Intel x64 KVM host has a Windows Server x64 guest. For native
 Windows ARM64 mixed-DPI and RDP measurements, Microsoft documents local
 Windows 11 guests on Arm hardware and Windows Arm64 VMs on Azure that
