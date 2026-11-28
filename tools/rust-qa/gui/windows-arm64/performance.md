@@ -1,4 +1,6 @@
-# Ordinary Windows ARM64 editor against WPF at 483283e
+# Ordinary Windows ARM64 editor against WPF
+
+## First resource comparison at 483283e
 
 All eleven resource limits passed on the Windows 11 ARM64 runner in
 [run 46179142872, attempt 1](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46179142872).
@@ -68,3 +70,61 @@ Its measurements are under `windows-performance/native-aarch64-pc-windows-msvc/`
 - The inventory timing measures the response of the window to Close and
   Reopen. Physical display scanout during inventory remains open. This run
   also predates recording per-presentation DXGI times during an active scan.
+
+## Native presentation and window clocks at 19bcd33
+
+The second 3+3 comparison passed all eleven limits. It used its own three WPF
+trials and rebuilt the ordinary Rust editor at
+`19bcd335ba57ca19f64134443d18a57ea698815f`. The runner image, 10 MHz
+performance counter, WPF reference revision and reviewed editor sources match
+the first comparison. The new ARM64 editor SHA-256 is
+`4c2a68521c21be270c5a8de644f962543cb3717a7948bc98ce1055ce734de301`.
+The two comparisons have separate compiler receipts and budgets.
+
+| Measurement | WPF median | Rust median | Frozen maximum |
+| --- | ---: | ---: | ---: |
+| Startup (ms) | 816.0940 | 223.4445 | 979.313 |
+| Visible idle CPU (% of one core) | 3.1158 | 0 | 4.116 |
+| Hidden idle CPU (% of one core) | 3.7366 | 0 | 4.737 |
+| Visible working set (MiB) | 134.3086 | 70.1094 | 147.740 |
+| Hidden working set (MiB) | 131.8906 | 68.7500 | 145.080 |
+| Idle Close p95 (ms) | 3.1311 | 2.7617 | 13.132 |
+| Idle Reopen p95 (ms) | 5.4172 | 5.1829 | 15.418 |
+| Inventory Close p95 (ms) | 4.2499 | 5.7743 | 14.250 |
+| Inventory Reopen p95 (ms) | 5.2057 | 4.3825 | 15.206 |
+| Visible idle presentations/s | 0.06647 | 0 | 0.134 |
+| Hidden idle presentations/s | 0 | 0 | 0.067 |
+
+For each of the six starts, the archive identifies the GUI process, creation
+time, first visible HWND and both startup counter readings. Each of the six
+idle traces reproduces its two calibration results and its visible and hidden
+counts. Across the three Rust trials, both deliberate reopens produced one
+DXGI presentation each, with zero during either idle interval. WPF produced
+two D3D9 presentations per deliberate reopen and one during each visible idle
+interval. Both subjects completed two 100,000-file inventories per trial.
+
+| Rust inventory trial | Successful Mailbox calls during measured first pass | Present call p95 (ms) | File-qualified reopens with a complete present after visibility | Visible to first completed present p95 (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| 1 | 191 | 0.1028 | 174 / 191 | 1.2269 |
+| 2 | 191 | 0.0959 | 188 / 191 | 1.5123 |
+| 3 | 200 | 0.0882 | 199 / 200 | 1.4004 |
+
+The DXGI traces identify the original GUI PID and a single producing thread
+per trial. Each counted call completed successfully with sync interval zero
+and without tearing. The stricter reopen count requires a complete present
+after the external visibility observation and before the next Close request,
+with native file activity near both ends. Of the other 21 reopens, 17 presents
+finished before the visibility observation and three spanned it. One final
+reopen had no subsequent Close request to bound that interval. The traces
+recorded zero presentations during the acknowledged hidden intervals. Physical
+display scanout during inventory remains unmeasured.
+
+The [original Actions artifact](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46181261409/artifacts/15278214893)
+is 46,050,135 bytes with SHA-256
+`a713983de185b051f06c7ff3458724eaf1d4b0d3b374f7dd6504221613f598cc`.
+Replay the window clocks and presentations directly from the original ZIP.
+
+```sh
+python3 -IB tools/rust-qa/gui/windows-arm64/replay_performance.py original.zip \
+  --sha256 a713983de185b051f06c7ff3458724eaf1d4b0d3b374f7dd6504221613f598cc
+```
