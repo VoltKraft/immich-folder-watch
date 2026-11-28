@@ -1,6 +1,6 @@
 # Windows window lifetime and DX12 allocation
 
-The canonical Windows GUI tears down its root window and renderer on ordinary close. In native x64 run `44941845642`, each of the three Rust logs recorded 11 DX12 generations. The GUI ran under the Microsoft Basic Render Driver at 1024 × 768 and 96 DPI. A first-party comparison retains the window and requests smaller allocator blocks. With Mailbox presentation it passed all eleven WPF-derived limits on ARM64 in run `45039099730`. Windows x64 exceeded the idle close, idle reopen and active inventory reopen limits. [Original Windows x64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44941845642/job/136960549014) · [Earlier paired WPF results](rw02-windows-performance.md#completed-paired-inventories).
+The original Windows GUI tore down its root window and renderer on ordinary close. In native x64 run `44941845642`, each of the three Rust logs recorded 11 DX12 generations. The GUI ran under the Microsoft Basic Render Driver at 1024 × 768 and 96 DPI. A first-party comparison retained the window and requested smaller allocator blocks. With Mailbox presentation it passed all eleven WPF-derived limits on ARM64 in run `45039099730`. Windows x64 exceeded the idle close, idle reopen and active inventory reopen limits in that comparison. [Original Windows x64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44941845642/job/136960549014) · [Earlier paired WPF results](rw02-windows-performance.md#completed-paired-inventories).
 
 | Historical x64 metric | Rust | WPF-derived maximum |
 | --- | ---: | ---: |
@@ -14,7 +14,7 @@ Both idle intervals recorded zero CPU and zero successful presentations. The 150
 
 ## Ordinary Windows x64 editor
 
-The ordinary x64 build now includes the CPU painter for compatible root surfaces on the DX12 Microsoft Basic Render Driver. Its existing close and reopen behavior still tears down and recreates the window. The eleven WPF limits and device recovery recorded below were measured with the retained-window executable. The local guest compares the ordinary editor with a wgpu control built from the same revision and checks edited text on the screen, actual GDI transfers, Quit and worker exit. [Compiler sources](rw02-gui-dependencies.md#ordinary-windows-x64-painter) · [Local comparison](../../tools/rust-qa/windows-local/cpu-painter.md).
+The ordinary x64 build selects the CPU painter for compatible root surfaces on the DX12 Microsoft Basic Render Driver. At `4176ed7` it retained the HWND on Close and passed all eleven WPF limits on the local Server 2025 guest. Destroying the visible editor's device replaced the HWND and restored its draft. The same executable also rendered the edited field at 96 and 192 DPI during a connected RDP session. [Compiler sources](rw02-gui-dependencies.md#ordinary-windows-x64-painter) · [Ordinary WPF comparison](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-4176ed7) · [Device recovery](#device-recovery-in-the-ordinary-x64-editor-at-4176ed7) · [RDP and both displays](rw02-windows-display.md#retained-ordinary-x64-editor-on-two-rdp-displays-at-4176ed7).
 
 ## Window and renderer ownership
 

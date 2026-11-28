@@ -15,6 +15,12 @@ display, and the user currently has no separate ARM64 test system.
 [Local x64 display trial](rust/rw02-windows-display.md#local-windows-server-2025-x64-display-trial) ·
 [ARM64 console](rust/rw02-windows-display.md#native-arm64-editor-frames-after-the-selection-fix).
 
+The local Windows guest has a 3072 MiB ceiling and one shared QEMU slot.
+The latest boot reported 3,221,225,472 base bytes and no hotplugged RAM.
+Three closed QA overlays moved from the host's memory-backed temporary
+directory to its private VM directory on SSD, freeing 3.38 GiB of tmpfs
+space. The five launch-limit tests passed. [Local VM setup](../tools/rust-qa/windows-local/README.md).
+
 The ordinary Windows x64 GUI build now includes the CPU painter previously
 measured in a separate retained-window executable. It selects the GDI path
 when DX12 reports the Microsoft Basic Render Driver for a compatible root

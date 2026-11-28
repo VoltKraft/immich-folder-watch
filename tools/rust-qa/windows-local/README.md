@@ -12,6 +12,10 @@ with the original compiler ZIP and a private Windows x64 .NET 10.0.12 runtime.
 
 For the eleven desktop resource limits, run the [installed WPF and ordinary x64 editor comparison](performance.md) on the same standard-user console.
 
+For an ordinary retained x64 GUI, use the matching native compiler archives
+for [activation by second launch, keyboard and Explorer](activation.md) and
+[device loss with the editor visible or hidden](../windows-cpu-paint/recovery/README.md#ordinary-retained-editor-on-the-local-windows-x64-console).
+
 Run one local Windows guest at a time. Allocate at most 3 GiB (`-m 3072M`)
 to the desktop and every disposable overlay, including the workspace,
 MSI, tray and proxy trials. The local starters share the [host launch
@@ -31,7 +35,11 @@ run_guest(args, cwd=work, check=True)
 ```
 
 Stage new DVDs, result disks and writable guest overlays on the local SSD.
-On this test host `/tmp` is a RAM-backed filesystem.
+On this test host `/tmp` is a RAM-backed filesystem. On November 28, 2026,
+moving three closed overlays for the workspace, proxy and contrast trials
+to the private VM directory released 3.38 GiB from that filesystem.
+Each original path resolves to its SSD copy. SHA-256, the QEMU backing
+image and virtual size matched for each disk.
 
 For the standalone YAML loader, run the [native YAML guest driver](yaml.md).
 It uses the original compiler ZIP for both Rust test harnesses and the
