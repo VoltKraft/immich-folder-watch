@@ -118,7 +118,9 @@ jobs:
       - name: Reconstruct the audited Noble Plasma desktop
         if: ${{ !cancelled() && steps.pair.outcome == 'success' }}
         id: desktop
-        run: /usr/bin/python3 -B tools/rust-qa/plasma/prepare.py --acquire
+        run: |
+          /usr/bin/python3 -B -m unittest discover -s tools/rust-qa/plasma -p 'test_package_fetch.py'
+          /usr/bin/python3 -B tools/rust-qa/plasma/prepare.py --acquire
 
       - name: Reopen the hidden GUI twice from the visible panel icon
         if: ${{ !cancelled() && steps.desktop.outcome == 'success' }}

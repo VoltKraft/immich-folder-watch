@@ -278,6 +278,25 @@ files matched their frozen sizes and SHA-256. The snapshot times are
 and notice checks still apply to every file at reconstruction.
 [Ubuntu Snapshot Service](https://snapshot.ubuntu.com/) · [First native run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45167710471) · [Second native run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45172804405).
 
+At `f0f1b61`, the ARM64 snapshot returned HTTP 503 for
+`libnspr4_4.35-1.1build1_arm64.deb` and HTTP 504 for
+`libappstream5_1.0.2-1build6_arm64.deb` on the subsequent job attempt.
+Both failures occurred after the native GUI tests and before Plasma started.
+HTTPS downloads from the Ubuntu Ports binary pool reproduced the exact
+114,244 and 239,600 bytes and corresponding SHA-256 values in the signed
+package records. The ARM64 package table was rechecked against all 691
+original index entries.
+[First acquisition](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982/attempts/1) ·
+[Second acquisition](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982/attempts/2).
+
+For the ARM64 Plasma package table, three HTTP 503 or 504 responses from
+the requested snapshot URL allow a download of the same binary pool member
+from the official Ubuntu Ports archive. A corrupt or wrong-sized file
+fails verification before it enters the cache. The cached file must also
+match the signed size and SHA-256 on offline replay.
+[Package acquisition and table selection](../../tools/rust-qa/plasma/prepare.py) ·
+[Transfer regression cases](../../tools/rust-qa/plasma/test_package_fetch.py).
+
 The local x64 guest rebuilt offline from Ubuntu Base and all 696 reviewed
 archives. Its first probe used a Fedora-linked binary. The Noble loader
 reported missing GLIBC_2.43 and GLIBC_2.44 before the application started.

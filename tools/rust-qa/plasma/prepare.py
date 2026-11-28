@@ -3,6 +3,7 @@
 import argparse
 import concurrent.futures
 import csv
+from functools import partial
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import platform
 import subprocess
 import sys
 import tempfile
+from urllib.parse import quote
 
 from audit import native_architecture, sha
 
@@ -38,6 +40,16 @@ def unpack_base(base, dest):
                           "-xzf", "/ubuntu-base.tar.gz", "-C", "/guest"], check=True)
 
 
+def fetch_package(entry, *, arch, snapshot, cache, acquire):
+    pool = entry["Filename"]
+    if (entry["Architecture"] not in (arch, "all") or not pool.endswith(".deb")
+            or not pool.startswith(("pool/main/", "pool/universe/")) or ".." in Path(pool).parts):
+        raise ValueError("Expected a reviewed Ubuntu main/universe binary package")
+    fallback = "https://ports.ubuntu.com/ubuntu-ports/" + quote(pool, safe="/+~") if arch == "arm64" else None
+    return fetch(snapshot_url(snapshot, pool), cache / Path(pool).name, entry["SHA256"], acquire,
+                 int(entry["Size"]), exact_size=True, fallback_url=fallback)
+
+
 def prepare(output, cache, acquire):
     arch = native_architecture()
     review = json.loads((HERE / f"ubuntu-{arch}.json").read_text())
@@ -57,12 +69,7 @@ def prepare(output, cache, acquire):
     base = fetch("https://cdimage.ubuntu.com/ubuntu-base/releases/24.04/release/" + base_file,
                  cache / base_file, review["baseSha256"], acquire, review["baseBytes"])
 
-    def archive(entry):
-        pool = entry["Filename"]
-        if not pool.startswith(("pool/main/", "pool/universe/")) or ".." in Path(pool).parts:
-            raise ValueError("Expected an Ubuntu main/universe package")
-        return fetch(snapshot_url(review["snapshot"], pool), cache / Path(pool).name, entry["SHA256"], acquire, int(entry["Size"]))
-
+    archive = partial(fetch_package, arch=arch, snapshot=review["snapshot"], cache=cache, acquire=acquire)
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as workers:
         files = list(workers.map(archive, entries))
     with tempfile.TemporaryDirectory(dir=output.parent, prefix="staging-") as scratch:

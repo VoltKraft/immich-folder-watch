@@ -64,11 +64,14 @@ def retry_delay(header, attempt):
     return max(attempt, seconds)
 
 
-def fetch(url, path, digest, download, max_bytes=16_000_000):
-    if path.is_file() and not path.is_symlink() and sha(path) == digest:
+def fetch(url, path, digest, download, max_bytes=16_000_000, *, exact_size=False, fallback_url=None):
+    """Use the optional alternate URL only after every primary attempt returned 503 or 504 for the requested URL."""
+    if (path.is_file() and not path.is_symlink() and (not exact_size or path.stat().st_size == max_bytes)
+            and sha(path) == digest):
         return path
     if path.exists() or path.is_symlink() or not download:
         raise ValueError(f"Missing or changed checked input {path.name}")
+    retry_statuses = (503, 504) if fallback_url else (503,)
     for attempt in range(1, CONNECTION_ATTEMPTS + 1):
         delay = attempt
         try:
@@ -77,13 +80,21 @@ def fetch(url, path, digest, download, max_bytes=16_000_000):
         except HTTPError as error:
             error.add_note(f"Ubuntu archive input: {url}")
             error.close()
-            if (error.code != 503 or attempt == CONNECTION_ATTEMPTS
+            # A redirected error does not establish repeated unavailability of the requested package.
+            if error.geturl() != url:
+                fallback_url = None
+            if (error.code not in retry_statuses or (attempt == CONNECTION_ATTEMPTS and fallback_url is None)
                     or urlsplit(error.geturl())[:2] != urlsplit(url)[:2]):
                 raise
             delay = retry_delay(error.headers.get("Retry-After"), attempt)
             if delay > MAX_RETRY_AFTER_SECONDS:
                 raise
+            if attempt == CONNECTION_ATTEMPTS:
+                print(f"Fetching {path.name} from {urlsplit(fallback_url).netloc} after HTTP {error.code} "
+                      f"from {urlsplit(url).netloc}", flush=True)
+                return fetch(fallback_url, path, digest, download, max_bytes, exact_size=exact_size)
         except RemoteDisconnected as error:
+            fallback_url = None
             if attempt == CONNECTION_ATTEMPTS:
                 raise RemoteDisconnected(
                     f"Ubuntu closed the connection before sending headers for {path.name} on all {attempt} attempts"
@@ -97,6 +108,8 @@ def fetch(url, path, digest, download, max_bytes=16_000_000):
                 raise ValueError("Oversize archive file")
             temp.write(chunk)
         temp.flush()
+        if exact_size and temp.tell() != max_bytes:
+            raise ValueError(f"Unexpected Ubuntu input size for {path.name}")
         if sha(Path(temp.name)) != digest:
             raise ValueError(f"Unexpected Ubuntu input {path.name}")
         os.link(temp.name, path)
