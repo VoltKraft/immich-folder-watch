@@ -83,6 +83,12 @@ The same-user writer exclusion and installed WPF handover have their own
 acceptance cases. Exercise interactive-session coverage when two sessions of
 the same standard account are available. [Writer and handover evidence](rw02-cross-session.md).
 
+At `bbf7ac1` the ARM64 installed-worker backup and restore passed on the
+private input desktop. On the ordinary hosted desktop each sampled point on
+the WPF client hit a different process's foreground window. The observer
+stopped before the tray Quit. This repeat still needs an unobstructed desktop.
+[Both observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193732826).
+
 ### RW-03 transfer history reader
 
 The product crate `ifw-persistence` reads `sync_entries` and the optional
@@ -105,6 +111,24 @@ The Fedora release executable had SHA-256
 Its full comparison receipt, including the six signed-worker backups, had
 SHA-256 `2581ecb3d2804b8be55d32613ebe73c43d8f93c4f8f5366ed57b93e6f48634f9`.
 The native Fedora workspace also passed all 46 Rust tests, formatting and Clippy.
+
+At `bbf7ac1` the local Windows Server 2025 x64 VM ran all 12 harnesses from
+the original compiler ZIP. All 40 tests passed, including the five Windows
+snapshot integration tests. The separate release executable also matched all
+four C# fixtures, the six signed-worker backups and the three additional cases.
+Its SHA-256 was `133e42d14bc0fa60a52aef5ff6cf0e99a8e3e8e3413847381038eaf351ceb252`.
+The VM used 3072 MiB and shut down after the run. The signed-backup comparison
+receipt had SHA-256 `6cab66bbbebfec1086cbe9ea0bf806b48d03d3b23199988a08ab5db2e20513ab`.
+[Original Windows compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193732833/artifacts/15283220736) ·
+[Guest procedure](../../tools/rust-qa/windows-local/README.md#workspace-and-network).
+
+The same revision passed all 46 workspace tests on each native Ubuntu
+architecture and all 40 on Windows ARM64. Each release reader ran the four C# corpus cases
+and three additional cases. The two six-backup replays above additionally
+used the sealed after-Quit databases on Fedora x64 and Windows x64.
+[Three native results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193732929) ·
+[Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193737969) ·
+[PR checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193738061).
 
 ## Overall acceptance
 

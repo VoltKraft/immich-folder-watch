@@ -14,7 +14,12 @@ The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader
 matched every field in four C# fixtures and six backups taken after the signed
 3.0.4 worker quit. Three additional cases covered an older v1 layout and refusals
-for a newer schema and a detached WAL set. Next, extend product persistence
+for a newer schema and a detached WAL set. At `bbf7ac1` the local Windows x64
+VM passed the same 13 comparisons and all 40 native workspace tests. The
+checked-in corpus and refusal cases also passed on native Windows ARM64
+and Ubuntu x64/ARM64. The installed WPF backup trial passed on the private
+ARM64 desktop. Its ordinary desktop had another window covering the client.
+Next, extend product persistence
 to the remaining v1 tables for owned albums and pending timestamp repairs.
 [Storage result](rust/acceptance.md#rw-03-transfer-history-reader) ·
 [Deferred Windows ARM64 observations](rust/acceptance.md#deferred-windows-arm64-tests).
