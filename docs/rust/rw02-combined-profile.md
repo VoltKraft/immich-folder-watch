@@ -681,6 +681,37 @@ the original PE and the WinEvent times against the saved application log.
 The local copy is under `artifacts/rust/combined-profile/hosted-ordinary/46186484074/`.
 [Native SPDX and original notices](rw02-combined-sbom.md#ordinary-windows-compiler-outputs).
 
+### Four native targets at one revision
+
+At `0bd198cfb81c4369b71f6641672f2d49f503479a`, each target built
+the ordinary editor and combined assessment in one Cargo invocation.
+All eight executables ran on their native architecture. The table counts
+Cargo packages and actual compilation units for the two programs together.
+
+| Native target | Packages / units | Runtime observations | Original compiler archive |
+| --- | ---: | --- | --- |
+| Windows x64 | 255 / 287 | Offline Server 2025 guest, SQLite, five held-file retries, original editor and wgpu control | [x64 compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46186484076/artifacts/15280995280) |
+| Windows ARM64 | 251 / 283 | Windows 11 console, SQLite, five held-file retries, WinEvent hide and reopen on the original DX12 window | [ARM64 compiler and runtime](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46186484074/artifacts/15280018350) |
+| Ubuntu x64 | 340 / 406 | SQLite, five held-file retries, four editor lifetime cases and native keyboard input on X11 and Wayland | [x64 compiler and desktops](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46186484131/artifacts/15279949165) |
+| Ubuntu ARM64 | 339 / 405 | SQLite, five held-file retries, four editor lifetime cases and native keyboard input on X11 and Wayland | [ARM64 compiler and desktops](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46186484131/artifacts/15280660286) |
+
+The x64 guest had 3072 MiB of RAM and no network adapter. It ran both
+programs as its standard user. The editor recorded 152 complete GDI
+transfers from its meshes. On both the ordinary editor and the wgpu
+control, the original filename field changed 209 pixels. Both workers
+exited and the host recovered the guest slot after shutdown. The guest
+ZIP at `artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-dual-0bd198c/original-guest.zip`
+has SHA-256 `29cd4006b39b8dec51618602d8308e7ee69422e1f9e3f0929fe9ece169f77174`.
+The [tray compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46186484035/artifacts/15280072037)
+supplied the wgpu control and worker at the same revision.
+
+The Ubuntu archives contain the same 66-file source ZIP. Each Windows
+projection shares 58 byte-identical project files with the Linux sources.
+The original license has Windows checkout line endings in both PE archives.
+Each target retains its own selected GUI sources and native dependency
+graph. The detached inventories found the complete bytes of all five
+reviewed fonts in all eight executables. [Per-target SPDX and notices](rw02-combined-sbom.md#four-native-notice-bundles-at-0bd198c).
+
 ## Reproduction
 
 The native command also runs the [five held-file upload cases](rw02-legacy.md#legacy-upload-identities-from-the-held-file).

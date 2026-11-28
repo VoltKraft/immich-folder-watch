@@ -177,6 +177,14 @@ original notice bundles for their dual builds.
 [Corrected native ARM64 result](rust/rw02-combined-profile.md#two-native-windows-arm64-programs-at-0bd198c) ·
 [Windows SPDX results](rust/rw02-combined-sbom.md#ordinary-windows-compiler-outputs).
 
+All four platforms subsequently ran the editor and combined assessment
+at the identical `0bd198c` revision. The x64 VM again completed both
+programs with 3072 MiB, shut down and released its slot. All eight images
+contained the five original fonts. Two offline runs from each target's
+compiler archive reproduced its SPDX and original notice bundle.
+[Four-target runtime results](rust/rw02-combined-profile.md#four-native-targets-at-one-revision) ·
+[Four target-specific inventories](rust/rw02-combined-sbom.md#four-native-notice-bundles-at-0bd198c).
+
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.
 The Default desktop stopped before the first Quit because another window

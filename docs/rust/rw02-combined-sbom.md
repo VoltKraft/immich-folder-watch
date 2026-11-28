@@ -198,3 +198,19 @@ the same 6,466,817-byte ZIP, including the original ARM64 eframe and winit
 notices. The document passed schema validation with 290 packages and 683
 relationships. All 1,518 manifest entries matched their original bytes.
 [Original ARM64 compiler and runtime evidence](rw02-combined-profile.md#two-native-windows-arm64-programs-at-0bd198c).
+
+## Four native notice bundles at 0bd198c
+
+For the [same-revision native comparison](rw02-combined-profile.md#four-native-targets-at-one-revision),
+two offline generations reproduced each target's complete bundle byte for byte.
+Every indexed member matched its digest, and all four SPDX documents passed
+the pinned schema. The inventory includes the editor, combined assessment,
+their Cargo dependencies and original notices, and all five embedded font
+files per program. These are the inputs to the feasibility builds.
+
+| Target | SPDX packages / relationships | Bundle SHA-256 |
+| --- | ---: | --- |
+| Windows x64 | 294 / 692 | `c66f11f08a2e783a59779b6d39142fdc76bfadefb59ef6375935c3b69cab9d15` |
+| Windows ARM64 | 290 / 683 | `273be27afbbbcfc0d9c0f42af43654666ef173982a66f81bc17fc4f58d41220c` |
+| Ubuntu x64 | 454 / 1094 | `a16fa690bcb37a1c93f6ed372572f68138603694b100979324b9daf9bff5183c` |
+| Ubuntu ARM64 | 453 / 1094 | `806b567dd3b310d74f6edb6086301b02a5a9c1564ba169a7dda8b8343d79c1b8` |

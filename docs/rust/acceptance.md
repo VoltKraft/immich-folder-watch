@@ -134,8 +134,10 @@ graphs. The x64 Windows guest ran the original programs compiled at
 `ecd4ed4`; the native ARM64 console ran the pair built at `0bd198c`.
 Ubuntu x64 and ARM64 ran both programs at `2980ed1`, including native
 X11 and Wayland editor input. All eight executables contain the five
-original font files. These feasibility builds use several revisions.
-The four same-revision candidate packages under RI-AC02/08 remain open.
+original font files. A subsequent complete native comparison ran all
+eight feasibility executables from `0bd198c` and reproduced all four
+original notice bundles. The four candidate packages under RI-AC02/08
+remain open. [Same-revision compiler and runtime results](rw02-combined-profile.md#four-native-targets-at-one-revision).
 [Windows x64](rw02-combined-profile.md#two-native-windows-x64-programs-at-ecd4ed4) ·
 [Windows ARM64](rw02-combined-profile.md#two-native-windows-arm64-programs-at-0bd198c) ·
 [Ubuntu pair](rw02-combined-profile.md#native-ubuntu-source-archives-and-desktop-replay-at-2980ed1) ·
