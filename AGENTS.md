@@ -244,6 +244,8 @@ to reconcile project decisions, defaults, and recorded state.
   Use the [native Ubuntu comparison](.github/workflows/rust-linux-ordinary-combined.yaml)
   to exercise the ordinary editor on X11 and Wayland and the storage and
   transport executable built from the same frozen dependency graph.
+  For Windows x64, preserve [both native compiler outputs](tools/rust-qa/combined-profile/ordinary/windows/README.md)
+  and exercise the programs on the [local Windows guest](tools/rust-qa/windows-local/README.md#ordinary-editor-and-transportstorage-from-one-windows-x64-build).
   For a [schema version committed only in the WAL](docs/rust/rw02-storage-inputs.md#schema-version-in-a-quiescent-wal),
   keep the fixture writer stopped and verify the original database and sidecars after refusal.
   On Windows x64 run the [original storage binaries in the local VM](tools/rust-qa/windows-local/storage.md).

@@ -9,6 +9,7 @@ on:
       - 'rust/**'
       - 'tools/rust-qa/combined-profile/**'
       - 'tools/rust-qa/windows-local/combined.py'
+      - 'tools/rust-qa/windows-local/ordinary_combined_guest.py'
       - 'tools/rust-qa/gui/**'
       - 'tools/rust-qa/realtime/**'
       - 'tools/rust-qa/storage/**'
@@ -38,6 +39,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # The ordinary editor reconstruction reads its pinned historical lockfile.
 
       - name: Install the pinned compiler
         shell: bash
@@ -54,5 +56,19 @@ jobs:
         with:
           name: rust-combined-windows-x64-${{ github.sha }}
           path: artifacts/rust/combined-profile/runs/local-x64-inputs/
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Compile the ordinary WARP editor and the combined executable for the local VM
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+          python -B tools/rust-qa/combined-profile/ordinary/windows/compile_x64.py --baseline artifacts/rust/combined-profile/runs/local-x64-inputs --fetch --output artifacts/rust/combined-profile/runs/ordinary-x64-inputs
+          exit $LASTEXITCODE
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-ordinary-combined-windows-x64-${{ github.sha }}
+          path: artifacts/rust/combined-profile/runs/ordinary-x64-inputs/
           if-no-files-found: error
           retention-days: 14

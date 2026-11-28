@@ -218,12 +218,17 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertEqual(re.findall(r"^          python -B (.+)$", combined, re.M), [
             "tools/rust-qa/combined-profile/run.py --x64-vm-inputs --fetch "
             "--output artifacts/rust/combined-profile/runs/local-x64-inputs",
+            "tools/rust-qa/combined-profile/ordinary/windows/compile_x64.py "
+            "--baseline artifacts/rust/combined-profile/runs/local-x64-inputs --fetch "
+            "--output artifacts/rust/combined-profile/runs/ordinary-x64-inputs",
         ])
         tray = (WORKFLOWS / tray_compiler).read_text()
         paired_filters = re.findall(r"^      - '(.*)'$", gui.split("  workflow_dispatch:", 1)[0], re.M)
         self.assertEqual(paired_filters, re.findall(r"^      - '(.*)'$", tray.split("  workflow_dispatch:", 1)[0], re.M))
         for required in ("tools/rust-qa/yaml/**", "tools/rust-qa/performance/worker/**",
-                         "tools/rust-qa/windows-cpu-paint/**", "tools/rust-qa/gui/**"):
+                         "tools/rust-qa/windows-cpu-paint/**", "tools/rust-qa/gui/**",
+                         ".github/workflows/rust-windows-x64-combined-build.yaml",
+                         "tools/rust-qa/combined-profile/ordinary/windows/**"):
             self.assertIn(required, paired_filters)
         self.assertEqual(re.findall(r"^          python -B (.+)$", tray, re.M), [
             "tools/rust-qa/windows-launcher/local_build.py $env:NATIVE_TARGET",
