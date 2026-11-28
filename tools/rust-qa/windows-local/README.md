@@ -60,7 +60,11 @@ produces the following inputs. Run these commands inside the guest.
 
 The workspace runner enumerates test executables from Cargo's original
 compiler messages, checks each digest and records each process exit and
-output. The network fixture uses private loopback endpoints. A compiler
+output. The workspace archive also includes the ordinary release build of
+`snapshot_rows.exe` and its own Cargo compiler messages. The local guest
+verifies the executable and runs the [snapshot comparison](../storage/README.md#rw-03-product-snapshot-reader).
+Keep `product-snapshot.json` and its log with the workspace result.
+The network fixture uses private loopback endpoints. A compiler
 receipt and a guest result identify different events.
 
 ### Workspace, Realtime and Combined on the same Server 2025 guest

@@ -25,3 +25,16 @@ class WorkspaceTransferTests(unittest.TestCase):
         self.assertEqual(RUNNER["test_counts"](line), {"passed": 11, "failed": 0, "ignored": 1, "measured": 0, "filtered": 0})
         self.assertIsNone(RUNNER["test_counts"](b""))
         self.assertIsNone(RUNNER["test_counts"](line + line))
+
+    def test_snapshot_reader_uses_the_example_main_from_the_release_compiler(self):
+        crate = r"D:\code\rust\crates\ifw-persistence"
+        artifact = {"reason": "compiler-artifact", "manifest_path": crate + r"\Cargo.toml",
+                    "profile": {"test": False, "opt_level": "3"}, "target": {
+                        "name": "snapshot_rows", "kind": ["example"], "src_path": crate + r"\examples\snapshot_rows.rs"},
+                    "executable": r"D:\build\release\examples\snapshot_rows.exe"}
+        read = RUNNER["snapshot_executable"]
+        self.assertEqual(read(json.dumps(artifact)), artifact["executable"])
+        with self.assertRaises(ValueError):
+            read(json.dumps(dict(artifact, profile={"test": True, "opt_level": "3"})))
+        with self.assertRaises(ValueError):
+            read(json.dumps(artifact) + "\n" + json.dumps(artifact))

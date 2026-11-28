@@ -56,13 +56,55 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | Not started | RW-02 accepted; two-way codecs, WAL backup/recovery, writer exclusion, independent safe-fs review and adversarial native tests |
+| RW-03 | In progress | The [product reader](#rw-03-transfer-history-reader) reads the v1 transfer history. Exit requires two-way codecs, WAL backup/recovery, writer exclusion, independent safe-fs review and adversarial native tests. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
 | RW-07 | Not started | RW-05/06 accepted; four packages, offline reconstruction, installed migration/rollback, notices/SBOM and independent final review |
 
 RW-08 is outside this goal. Success at an earlier row does not complete the goal.
+
+### Deferred Windows ARM64 tests
+
+On 2026-11-28 the user authorized work on independent Rust components while a
+suitable ARM64 system is unavailable. Keep using the native hosted runner for
+the tests it can exercise. Run the following open observations as soon as a
+disposable Windows ARM64 system provides the corresponding desktop or sessions.
+Each remains required for candidate acceptance.
+
+| Required observation | Environment and evidence |
+| --- | --- |
+| Mixed DPI and connected RDP | Move the ordinary editor between two active displays at different scales. Also exercise it in a connected RDP session. Keep the window identity, measured DPI and rendered editor content for each test. [Display procedure](rw02-windows-display.md#required-observations-on-a-disposable-native-desktop) |
+| Explorer tray activation | Activate the app through its visible icon on the user's Explorer desktop and observe the original editor. [Shell observations](rw02-windows-services.md) |
+| Visible notification | Match the on-screen banner title and body to the ordinary sender in the same session. [Notification observer](../../tools/rust-qa/windows-services/toast-history.md#visible-normal-winrt-popup) |
+| System contrast | Observe the editor using the changed contrast scheme and verify restoration of the desktop's original scheme. [Contrast procedure](rw02-appearance.md) |
+
+The same-user writer exclusion and installed WPF handover have their own
+acceptance cases. Exercise interactive-session coverage when two sessions of
+the same standard account are available. [Writer and handover evidence](rw02-cross-session.md).
+
+### RW-03 transfer history reader
+
+The product crate `ifw-persistence` reads `sync_entries` and the optional
+`sync_account_status` from a caller-owned, detached SQLite v1 backup. It
+preserves signed rowids, stored keys, nullable asset IDs, tombstone expiry and
+100-nanosecond UTC timestamps. The reader checks its SQLite build and the table
+layouts before scanning. A historical v1 database can lack the account table.
+[Library](../../rust/crates/ifw-persistence/src/lib.rs) · [Reviewed SQLite inputs](rw02-storage-inputs.md#native-sqlite-and-build-boundaries).
+
+On Fedora x64 the product reader matched all 28 entries and 14 account rows
+from four C# corpus cases and six original post-Quit backups from the signed
+3.0.4 Flatpak on Fedora x64 and Ubuntu x64/ARM64. A historical v1 variant
+retained its stored keys and negative rowid. The reader refused a future
+schema and a main file whose WAL held the version change. All inputs and
+sidecars remained byte-identical. Product writes, album ownership, timestamp
+repairs and consistent live backup remain open. [Reproduction and fixture provenance](../../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
+
+The Fedora release executable had SHA-256
+`b7e5db91808dc3dbbb3d88fd0b08aefc63b6bb759445105edc754965d8d68166`.
+Its full comparison receipt, including the six signed-worker backups, had
+SHA-256 `2581ecb3d2804b8be55d32613ebe73c43d8f93c4f8f5366ed57b93e6f48634f9`.
+The native Fedora workspace also passed all 46 Rust tests, formatting and Clippy.
 
 ## Overall acceptance
 

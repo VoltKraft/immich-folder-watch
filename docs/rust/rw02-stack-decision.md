@@ -1,6 +1,10 @@
 # RW-02 stack decision
 
 **Keep egui/eframe with wgpu as the preferred candidate. RW-02 remains open.**
+The November 28 sequencing decision allows independent RW-03 storage work with
+the reviewed SQLite graph while native desktop qualification continues.
+[Deferred ARM64 tests](acceptance.md#deferred-windows-arm64-tests).
+
 Both native Ubuntu desktops and the retained Windows ARM64 Mailbox builds
 met all eleven same-host performance limits. On a hosted Windows x64 WARP
 adapter, the CPU-painted executable at `483f053` met all eleven WPF limits

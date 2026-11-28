@@ -271,7 +271,8 @@ Use `rust/Cargo.toml` on `rewrite/rust`. Development crates use the unpublished
 workspace version `0.0.0`. Product release numbering remains in
 `Directory.Build.props`. Pin the compiler in `rust/rust-toolchain.toml` and the
 upstream distribution hashes in `rust/toolchain-inputs.json`. Keep `rust/Cargo.lock`
-under version control. The workspace currently exercises native feasibility.
+under version control. The workspace includes the RW-03 product storage adapter
+alongside the native foundation crates.
 
 From the repository root on Linux x64, install the pinned distribution into
 the ignored build directory and run the same probes as the native workflow:
@@ -280,7 +281,7 @@ the ignored build directory and run the same probes as the native workflow:
 bash tools/rust-qa/install-toolchain.sh x86_64-unknown-linux-gnu
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
 export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
-python3 tools/rust-qa/test-native.py x86_64-unknown-linux-gnu
+python3 tools/rust-qa/test-native.py x86_64-unknown-linux-gnu --fetch-sources
 ```
 
 Use the matching target from the inputs file on Linux ARM64 and on Windows
@@ -315,6 +316,22 @@ against its role. A new member needs an explicit role. The generic crates
 must stay independent of Immich, and presentation dependencies belong in
 the presentation layer. [Dependency direction](rust-desktop-standard.md#rds-01-dependency-direction)
 · [Cargo graph check](../tools/rust-qa/workspace-boundaries/check.py).
+
+The `ifw-persistence` library reads persisted transfer history from a
+standalone SQLite v1 backup in a caller-controlled directory. Supply a
+detached backup made after Quit or by a consistent backup operation.
+From the repository root, use the same compiler and Cargo home as above.
+After source verification the build can run offline.
+
+```bash
+python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu --fetch
+(cd rust && cargo test --frozen -p ifw-persistence && cargo build --frozen -p ifw-persistence --example snapshot_rows)
+python3 -B tools/rust-qa/storage/product_snapshot.py --reader rust/target/debug/examples/snapshot_rows --output artifacts/rust/rw03-storage-snapshot/local.json
+```
+
+The comparison uses synthetic Windows and Linux databases from the C# oracle.
+It also accepts the sealed before/after databases from the signed worker.
+[Replay on signed backups](../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
 
 The [native watch test](rust/rw02-watch-events.md) exercises the retained
 directory handles, bounded change hints and periodic inventory fallback.
@@ -729,8 +746,8 @@ The app reads its config from `%LOCALAPPDATA%\Immich Folder Watch\config.yaml`. 
 
 ### Rust foundation CodeQL
 
-The rewrite draft PR runs the Rust security-extended suite on the five-crate
-workspace under `rust/`. A fresh Git archive binds each scan to the PR head.
+The rewrite draft PR runs the Rust security-extended suite on the workspace
+under `rust/`, including the product storage adapter. A fresh Git archive binds each scan to the PR head.
 Two Linux-hosted jobs select the Linux and Windows x64 compiler configurations.
 Each compares every extracted Rust file with its original Git blob and checks
 which files have semantic information for that target. The standalone GUI and
@@ -755,7 +772,8 @@ To reproduce a scan on Linux x64, download the official `codeql-bundle-linux64.t
 Use an isolated Rustup environment with 1.99.0, `rust-src` and the selected
 target installed. Supply the bundle path, target, fresh output directory and
 full checkout revision. The script checks the bundle's SHA-256 before
-unpacking it. Cargo operates offline during extraction.
+unpacking it. It prepares the reviewed SQLite source and checks its target
+features and original notices before running extraction with Cargo offline.
 [Official bundle](https://github.com/github/codeql-action/releases/tag/codeql-bundle-v2.27.5) · [Analysis script](../tools/codeql-rust/scan.sh).
 
 ```bash
@@ -820,8 +838,8 @@ Major-version proposals are allowed and require compatibility review. PR titles
 and commits use `chore(deps)`.
 
 The rewrite configuration adds the same weekly schedule for Cargo in
-`/rust`, targeting `rewrite/rust` for version updates. The five current
-workspace members have no external Cargo dependencies. Source-frozen
+`/rust`, targeting `rewrite/rust` for version updates. The product persistence
+crate uses the pinned rusqlite graph and bundled SQLite amalgamation. Source-frozen
 development oracles under `tools/rust-qa` have their own reviewed input
 pins. For each product dependency update, check the exact sources,
 licenses, features, native inputs and offline lockfile before merging.

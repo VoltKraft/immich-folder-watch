@@ -12,10 +12,12 @@ do not restart template onboarding or infer a new product plan from maintenance.
 The [Rust rewrite plan](docs/rust-rewrite-plan.md) and
 [desktop standard](docs/rust-desktop-standard.md) govern the selected
 `M-RUST-IMPLEMENTATION-20261114` goal: RW-01 through RW-07 form one complete
-implementation assignment. Follow its fixed contract in the project brief and
-[acceptance record](docs/rust/acceptance.md); advance through verified prerequisites,
-without treating an intermediate stage as goal completion. RW-08/publication is
-excluded. Existing .NET rules continue to apply to the shipping reference product.
+implementation assignment. Follow its fixed contract in the project brief, the
+[acceptance record](docs/rust/acceptance.md) and the
+[sequencing decision for Windows ARM64](docs/rust/acceptance.md#deferred-windows-arm64-tests).
+Continue independent Rust implementation while the required ARM64 desktop is
+unavailable. Record each outstanding native result before candidate acceptance.
+RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
 Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
 `main` retains the shipping .NET baseline until a separately selected integration.
 
@@ -199,6 +201,8 @@ to reconcile project decisions, defaults, and recorded state.
   The [Rust CodeQL workflow](docs/development.md#rust-foundation-codeql)
   checks semantic coverage of the workspace under the Linux and Windows
   configurations on the rewrite draft PR.
+  Run the [product persistence comparison](tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader)
+  against the signed worker backups when changing the v1 transfer history reader.
   Follow the [native test commands](docs/development.md#rust-feasibility-workspace)
   and retain source-bound observations for each target in the acceptance record.
   Preserve the [source-reviewed GUI notices and font pins](docs/rust/rw02-gui-dependencies.md)

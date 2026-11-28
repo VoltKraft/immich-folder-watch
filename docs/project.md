@@ -18,7 +18,8 @@
   selects the complete RW-01 through RW-07 implementation and reusable foundation.
   Release 3.0.4 remains the shipping reference. Native acceptance is outstanding.
 - Active milestone: `M-RUST-IMPLEMENTATION-20261114`. RW-01 met its reference
-  gate on 2026-11-20. RW-02 is active under the same seven-package goal.
+  gate on 2026-11-20. RW-02 platform qualification and independent RW-03
+  foundation work are in progress under the same milestone.
 - Implementation request / scope: The attached 2026-11-14 implementation request
   supersedes the earlier analysis-only boundary for RW-01 through RW-07. Its fixed
   contract follows below. Historical scope: On 2026-11-14 the user requested repository
@@ -48,7 +49,7 @@ This is one overall milestone with RW-01 through RW-07 as ordered work packages,
 not seven separately selected goals. The [rewrite plan](rust-rewrite-plan.md)
 owns their detailed prerequisites and exit evidence; the
 [acceptance record](rust/acceptance.md) maps them to actual checks. Complete the
-next eligible package autonomously after the preceding gate passes. The goal
+next eligible package autonomously under the sequencing decision below. The goal
 must not complete at a prototype, partial feature, or merely prepared workflow.
 
 Outcome: a fully functional Rust release candidate for Windows x64/ARM64 and
@@ -74,9 +75,11 @@ Windows ARM64 and both Linux architectures keep their native Actions jobs.
 Previously started mixed-platform runs may finish.
 [Execution and evidence](../tools/rust-qa/windows-local/README.md).
 
-On November 28 the user reported that a separate Windows ARM64 test system
-is currently unavailable. The native mixed-DPI and connected-RDP criteria
-remain open on that architecture. [Required display observations](rust/rw02-windows-display.md#required-observations-on-a-disposable-native-desktop).
+On November 28 the user selected continued Rust implementation while a suitable
+Windows ARM64 test desktop is unavailable. Independent implementation can use
+components with verified prerequisites. Run the outstanding ARM64 observations
+on the candidate when a suitable system becomes available. They remain required
+for candidate acceptance. [Deferred tests and execution conditions](rust/acceptance.md#deferred-windows-arm64-tests).
 
 The following acceptance criteria are fixed for this run. Their evidence is
 conjunctive: a missing required platform/test/artifact remains open.

@@ -1,0 +1,4 @@
+[env]
+# Compile the reviewed amalgamation with SQLite extension loading omitted.
+LIBSQLITE3_SYS_USE_PKG_CONFIG = { value = "0", force = true }
+LIBSQLITE3_FLAGS = { value = "-USQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_OMIT_LOAD_EXTENSION", force = true }

@@ -192,6 +192,14 @@ jobs:
             xdg-desktop-portal xdg-desktop-portal-gtk fuse3 x11-utils libfribidi-bin gir1.2-gtk-3.0
           bash tools/rust-qa/hosted-linux-namespace.sh prepare
 
+      - name: Prepare the locked workspace registry for the frozen native log build
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+        shell: bash
+        run: |
+          export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
+          export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
+          python3 -B tools/rust-qa/workspace_sources.py "$NATIVE_TARGET" --fetch
+
       - name: Compare native file logs and an isolated Linux journal to the shipping reference
         if: ${{ !cancelled() && runner.os == 'Linux' && steps.desktop.outcome == 'success' }}
         shell: bash

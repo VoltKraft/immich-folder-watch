@@ -74,7 +74,7 @@ codec={package="ifw-legacy",path="../workspace/members/ifw-legacy"}
         self.crate("zbus")
         self.crate("reqwest")
         self.crate("rusqlite")
-        for member, backend in (("desktop-platform-log", "zbus"), ("ifw-immich", "reqwest"), ("ifw-legacy", "rusqlite")):
+        for member, backend in (("desktop-platform-log", "zbus"), ("ifw-immich", "reqwest"), ("ifw-persistence", "rusqlite")):
             self.crate(member, f'[dependencies]\n{backend}={{path="../../../{backend}"}}\n', member=True)
         profiles, errors = self.resolve()
         self.assertEqual(errors, [])

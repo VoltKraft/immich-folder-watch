@@ -51,6 +51,23 @@ def harnesses(stream):
     return found
 
 
+def snapshot_executable(stream):
+    programs = [m for m in map(json.loads, stream.splitlines())
+                if m["reason"] == "compiler-artifact" and m.get("executable")]
+    if len(programs) != 1:
+        raise ValueError("Expected one native snapshot reader from the release build")
+    message, = programs
+    target = message["target"]
+    executable = PureWindowsPath(message["executable"])
+    crate = PureWindowsPath(message["manifest_path"]).parent
+    if (target["kind"] != ["example"] or target["name"] != "snapshot_rows"
+            or message["profile"]["test"] or message["profile"]["opt_level"] != "3"
+            or executable.name != "snapshot_rows.exe" or crate.name != "ifw-persistence"
+            or PureWindowsPath(target["src_path"]) != crate / "examples/snapshot_rows.rs"):
+        raise ValueError("The compiler did not produce the ordinary release snapshot reader")
+    return message["executable"]
+
+
 def check_gui_targets(rows):
     actual = {(row["target"], tuple(row["kind"])) for row in rows.values()}
     expected = {("native_gui_assessment", ("lib",)), ("native-gui-assessment", ("bin",))}
@@ -84,6 +101,17 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
                "target": TARGET, "rustc": subprocess.check_output(["rustc", "-vV"], text=True),
                "suite": suite, "lockSha256": digest(LOCKS[suite]), "compilerSha256": digest(compiler),
                "binaries": binaries}
+    if suite == "workspace":
+        reader_stream = output / "snapshot-compiler.jsonl"
+        with reader_stream.open("xb") as log:
+            subprocess.run(["cargo", "build", "--frozen", "--release", "-p", "ifw-persistence",
+                            "--example", "snapshot_rows", "--message-format=json-render-diagnostics"],
+                           cwd=LOCKS[suite].parent, env=env, stdout=log, check=True)
+        original = snapshot_executable(reader_stream.read_bytes())
+        reader = output / "snapshot_rows.exe"
+        shutil.copyfile(original, reader)
+        receipt["snapshotReader"] = {"original": original, "sha256": digest(reader),
+                                     "compilerSha256": digest(reader_stream)}
     if suite == "gui":
         from gui import windows_build
         if gui_test_sources() != originals:
@@ -109,7 +137,11 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
 
 def build(output):
     subprocess.run([sys.executable, ROOT / "tools/rust-qa/check-toolchain.py", TARGET], check=True)
-    build_harnesses(output, "workspace", ["cargo", "test", "--workspace", "--all-targets", "--locked"])
+    env = os.environ.copy()
+    env.setdefault("CARGO_HOME", str(ROOT / "artifacts/rust/cargo-home"))
+    subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/workspace_sources.py", TARGET, "--fetch"],
+                   env=env, check=True)
+    build_harnesses(output, "workspace", ["cargo", "test", "--workspace", "--all-targets", "--frozen"], env)
 
 
 def run(archive, expected, output, suite="workspace"):
@@ -126,6 +158,15 @@ def run(archive, expected, output, suite="workspace"):
         stream = kit.read("compiler.jsonl")
         rows = harnesses(stream)
         extra = []
+        if suite == "workspace":
+            extra.extend(["snapshot-compiler.jsonl", "snapshot_rows.exe"])
+            reader_stream = kit.read("snapshot-compiler.jsonl")
+            reader = root / "snapshot_rows.exe"
+            with kit.open(reader.name) as src, reader.open("xb") as dst:
+                shutil.copyfileobj(src, dst)
+            if manifest["snapshotReader"] != {"original": snapshot_executable(reader_stream), "sha256": digest(reader),
+                                              "compilerSha256": hashlib.sha256(reader_stream).hexdigest()}:
+                raise ValueError("The archived snapshot reader differs from its release compiler receipt")
         if suite == "gui":
             from gui import windows_build
             check_gui_targets(rows)
@@ -183,6 +224,21 @@ def run(archive, expected, output, suite="workspace"):
                   and any(row["counts"]["passed"] for row in results.values()))
         result = {"revision": manifest["revision"], "archiveSha256": expected, "target": TARGET, "suite": suite,
                   "platform": platform.platform(), "host": "local-vm", "passed": passed, "tests": results}
+        if suite == "workspace":
+            report = output / "product-snapshot.json"
+            log = output / "product-snapshot.log"
+            with log.open("xb") as stream:
+                try:
+                    rc = subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/storage/product_snapshot.py",
+                                         "--reader", reader, "--output", report], env=env, stdout=stream,
+                                        stderr=subprocess.STDOUT, timeout=300).returncode
+                except subprocess.TimeoutExpired:
+                    rc = 124
+            result["productSnapshot"] = {"exit": rc, "logSha256": digest(log)}
+            if rc == 0:
+                result["productSnapshot"]["reportSha256"] = digest(report)
+            passed = passed and rc == 0
+            result["passed"] = passed
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return 0 if passed else 1
 

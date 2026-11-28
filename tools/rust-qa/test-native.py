@@ -1,4 +1,4 @@
-"""Build and exercise the RW-02 probes on their actual host and retain the observations."""
+"""Build and test the Rust workspace and its feasibility probes on the native host."""
 
 import argparse
 import hashlib
@@ -22,6 +22,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", choices=sorted(inputs["targets"]))
     parser.add_argument("--output", type=Path, help="Fresh receipt directory below artifacts/rust/feasibility")
+    parser.add_argument("--fetch-sources", action="store_true", help="Fetch missing reviewed workspace dependencies")
     args = parser.parse_args()
     area = ROOT / "artifacts/rust/feasibility"
     evidence = args.output.resolve() if args.output else area / args.target
@@ -59,6 +60,8 @@ def main():
                str(cargo_target / "release" / ("legacy-probe" + suffix)), "--fixtures", str(WORKSPACE / "tests/fixtures/legacy")]
     commands = {
         "compiler": [sys.executable, str(QA / "check-toolchain.py"), args.target],
+        "workspace-sources": [sys.executable, "-B", str(QA / "workspace_sources.py"), args.target,
+                              *(["--fetch"] if args.fetch_sources else [])],
         "workspace-boundaries": [
             sys.executable, "-B", str(QA / "workspace-boundaries/check.py"), args.target,
             "--output", str(evidence / "workspace-boundaries.json"),
@@ -67,6 +70,11 @@ def main():
         "clippy": ["cargo", "clippy", "--frozen", "--workspace", "--all-targets", "--", "-D", "warnings"],
         "tests": ["cargo", "test", "--frozen", "--workspace", "--", "--show-output"],
         "release-probes": ["cargo", "build", "--frozen", "--workspace", "--release", "--examples", "--bins"],
+        "product-snapshot": [
+            sys.executable, "-B", str(QA / "storage/product_snapshot.py"),
+            "--reader", str(cargo_target / "release/examples" / ("snapshot_rows" + suffix)),
+            "--output", str(evidence / "product-snapshot.json"),
+        ],
         "window-reference": [
             sys.executable, str(QA / "replay-window.py"),
             str(cargo_target / "release/examples" / ("window_trace" + suffix)),

@@ -69,14 +69,24 @@ jobs:
           dotnet-version: 10.0.401
           architecture: ${{ matrix.arch }}
 
-      - name: Exercise the release probes on their native host
+      - name: Exercise the workspace and release probes on native Linux
+        if: runner.os == 'Linux'
         shell: bash
-        env:
-          IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME: ${{ runner.os == 'Windows' && '1' || '0' }}
         run: |
           export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
           export CARGO_HOME="$PWD/artifacts/rust/cargo-home"
-          python3 tools/rust-qa/test-native.py "$NATIVE_TARGET"
+          python3 tools/rust-qa/test-native.py "$NATIVE_TARGET" --fetch-sources
+
+      - name: Exercise the workspace and release probes with the native ARM64 C compiler
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME: '1'
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture arm64
+          $env:CARGO_HOME = "$env:GITHUB_WORKSPACE/artifacts/rust/cargo-home"
+          python -B tools/rust-qa/test-native.py $env:NATIVE_TARGET --fetch-sources
+          exit $LASTEXITCODE
 
       - name: Build and exercise the writer for standard-user Windows desktops
         if: runner.os == 'Windows'

@@ -233,3 +233,33 @@ file, an extra directory entry, a symbolic link, a hard link and a FIFO.
 The frozen donors contain entries and transfer history. Their repair
 and ownership tables are empty. New identities, populated repair or album
 changes and external synchronization need separate evidence.
+
+### RW-03 product snapshot reader
+
+Build the `snapshot_rows` example from the product workspace's
+`ifw-persistence` crate with the reviewed bundled SQLite configuration.
+Run Cargo from `rust/` so it loads `.cargo/config.toml`.
+[Toolchain and build commands](../../../docs/development.md#rust-feasibility-workspace).
+Set `reader` to the resulting native executable. From the repository root,
+the comparison can replay the sealed signed 3.0.4 equal-size restart trials.
+
+```sh
+captures=artifacts/rust/shipping-flatpak-launch
+ubuntu="$captures/hosted-equal-size-46191106520"
+python3 -B tools/rust-qa/storage/product_snapshot.py --reader "$reader" \
+  --signed-run "$captures/x11-ieyyiy7m" \
+  --signed-run "$ubuntu/linux-x64/x11-t4s385wt" \
+  --signed-run "$ubuntu/linux-arm64/x11-fggyz4zh" \
+  --output artifacts/rust/rw03-storage-snapshot/result.json
+```
+
+Without a `--signed-run`, the driver still checks both C# path modes on both
+platforms using the checked-in SQL and JSON corpus. It compares every
+`sync_entries` and `sync_account_status` field, including signed rowids and
+seven-digit UTC timestamps. A derived case changes the persisted keys and a
+rowid and removes the optional clock table. Two refusal cases check schema
+version 99 in a standalone file and in committed WAL frames over a v1 main
+file. The original and restarted databases from each supplied signed run
+retain their physical rowids. SQLite and the Rust reader only open private
+copies. The receipt records the machine that executed Rust independently
+of the platform that produced each set of C# rows.

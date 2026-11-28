@@ -2,11 +2,22 @@
 
 ## Current Rust implementation goal
 
-Goal `M-RUST-IMPLEMENTATION-20261114` is active on `rewrite/rust` in chat
-`01a1db8f-b8ef-7903-8dfc-932f9b39c743`. RW-01 is accepted. RW-02 is
-qualifying the desktop stack. RW-03 through RW-07 depend on that decision.
+Milestone `M-RUST-IMPLEMENTATION-20261114` is selected on `rewrite/rust` in chat
+`01a1db8f-b8ef-7903-8dfc-932f9b39c743`. RW-01 is accepted. On November 28
+the user authorized independent Rust implementation while the remaining
+Windows ARM64 desktop tests await a suitable system. RW-02 continues desktop
+qualification and RW-03 has started on storage.
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
+
+The first RW-03 product adapter reads transfer mappings, tombstones and the
+account sync times from detached SQLite v1 backups. On Fedora x64 the reader
+matched every field in four C# fixtures and six backups taken after the signed
+3.0.4 worker quit. Three additional cases covered an older v1 layout and refusals
+for a newer schema and a detached WAL set. Next, extend product persistence
+to the remaining v1 tables for owned albums and pending timestamp repairs.
+[Storage result](rust/acceptance.md#rw-03-transfer-history-reader) ·
+[Deferred Windows ARM64 observations](rust/acceptance.md#deferred-windows-arm64-tests).
 
 The signed 3.0.4 Flatpak on Fedora x64 and native Ubuntu x64 and ARM64 supplies a restart reference for an
 offline edit that keeps the original path, inode and size. The second worker

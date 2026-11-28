@@ -24,6 +24,7 @@ ROLES = {
     "safe-fs": "generic native filesystem adapter",
     "ifw-immich": "product transport adapter",
     "ifw-legacy": "product legacy codec",
+    "ifw-persistence": "product SQLite persistence adapter",
 }
 RENDERER = {"egui", "eframe", "epaint", "winit", "wgpu"}
 OS = {"windows", "winapi", "dbus", "libdbus", "zbus", "libc", "rustix", "nix"}

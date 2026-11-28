@@ -7,7 +7,15 @@ SQLite/JSON/SHA subset is maintained in the separate development-only workspace
 lockfile, source/notice inventory and native runner are checked-in inputs;
 per-run archives and databases remain ignored development evidence. The original
 broader prospective audit is in `artifacts/rust/storage-assessment/`. Its YAML
-graph has not been adopted by either maintained Rust workspace.
+graph was outside that decision.
+
+On November 28 the RW-03 product workspace adopted the eleven packages needed
+by the reviewed rusqlite configuration. For all four target graphs the source
+check matched the original archive checksums, 1,112 source files, 20 original
+notice files and the audited SQLite inputs. The library checks the SQLite source
+ID and the omission of extension loading on open. Future dependency or feature
+changes require a new review. [Workspace verification](../../tools/rust-qa/workspace_sources.py) ·
+[Product evidence](acceptance.md#rw-03-transfer-history-reader).
 
 ## Exact candidates and graph
 

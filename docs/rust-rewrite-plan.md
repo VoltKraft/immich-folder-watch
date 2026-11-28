@@ -433,12 +433,19 @@ the shipping reference throughout the migration. Track fixes made to that baseli
 after RW-01 in the parity corpus before cutting over. A work package may prepare
 independent later evidence, but its prerequisites cannot be declared passed by inference.
 
+On 2026-11-28 the user authorized independent Rust implementation while the
+remaining Windows ARM64 desktop tests await a suitable system. RW-03 may use
+the verified storage interfaces while RW-02 desktop qualification continues.
+Apply the same rule to later work whose own prerequisites have been verified.
+Run the outstanding tests when that desktop becomes available and record each
+native result before candidate acceptance. [Execution conditions](rust/acceptance.md#deferred-windows-arm64-tests).
+
 | Stage | Deliverable and dependency | Exit evidence / stop condition |
 | --- | --- | --- |
 | **RW-00 — assessment** | This plan, reusable standard, brief/status links | Repository/primary-source review, explicit scope, reviewed docs; no implementation |
 | **RW-01 — freeze compatibility** | Selected implementation scope; inventory PAR-01…10; synthetic YAML/SQLite/API/lifecycle fixtures and baseline runs | Fixture provenance and expected results from C#; every public feature/security rule mapped; no real-user data |
 | **RW-02 — prove feasibility** | Minimal Rust GUI/native integration, licensed font/feature graph, filesystem primitive spike, legacy codec and realtime transport spikes; depends on RW-01 | Four-target native results; GUI gates pass; exact license graph; no impossible FS/realtime requirement hidden; choose/freeze stack and effort estimate |
-| **RW-03 — foundation and storage** | Workspace boundaries, supervisor, desktop adapters, safe-fs, config/SQLite compatibility and backup tooling; depends on RW-02 | Cross-language read/write fixtures; single-instance interop including cross-session exclusion; crash recovery and independently reviewed adversarial filesystem tests |
+| **RW-03 — foundation and storage** | Workspace boundaries, supervisor, desktop adapters, safe-fs, config/SQLite compatibility and backup tooling, using the verified RW-02 components for each part | Cross-language read/write fixtures; single-instance interop including cross-session exclusion; crash recovery and independently reviewed adversarial filesystem tests |
 | **RW-04 — upload engine** | API adapter, all upload modes, filters, readiness, ordering, retries, permissions, durable history; depends on RW-03 | Fake-server differential traces; verified cleanup only after security gates; crash/no-op-restart/changed-file scenarios |
 | **RW-05 — bidirectional engine** | Downloads, membership, unassigned media, realtime/polling, tombstones, album ownership, renames and timestamp repairs; depends on RW-04 | Complete/truncated inventory tests; all deletion/race/crash gates; deterministic parity against C# across modes |
 | **RW-06 — complete UI and reuse** | All existing GUI flows/localization/status; notifications policy; second isolated foundation consumer; uses RW-03 interfaces and finishes after RW-05 | PAR-06…08/10 and real accessibility/desktop performance gates; second app imports no Immich code; screenshot and keyboard evidence |

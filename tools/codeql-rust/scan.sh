@@ -21,7 +21,8 @@ fi
 mkdir "$work"
 mkdir "$work/source" "$work/results"
 out="$work/results"
-export RUSTUP_TOOLCHAIN=1.99.0 CARGO_NET_OFFLINE=true
+export RUSTUP_TOOLCHAIN=1.99.0
+export CARGO_HOME="${CARGO_HOME:-$work/cargo-home}"
 digest=141e6eb4e99c8498a1258e282e6f7b59c747b4b1a7eabc7cbf7d1aa92792edf0
 printf '%s  %s\n' "$digest" "$bundle" | sha256sum --check | tee "$out/bundle-check.txt"
 tar --zstd -xf "$bundle" -C "$work"
@@ -32,6 +33,8 @@ grep -Fx 'commit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4' "$out/analysis-
 git archive --format=tar "$revision:rust" | tar -x -C "$work/source"
 
 cd "$work/source"
+python3 -B "$root/tools/rust-qa/workspace_sources.py" "$target" --workspace "$work/source" --fetch > "$out/workspace-sources.json"
+export CARGO_NET_OFFLINE=true
 "$cli" database create "$work/db" --language=rust --build-mode=none --source-root="$work/source" \
     --extractor-option="cargo_target=$target" --threads=2 --common-caches="$work/cache" 2>&1 | tee "$out/extraction.log"
 "$cli" database analyze "$work/db" codeql/rust-queries@0.1.47:codeql-suites/rust-security-extended.qls \
