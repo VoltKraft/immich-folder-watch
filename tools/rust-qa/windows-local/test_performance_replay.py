@@ -57,6 +57,8 @@ class PerformanceReplayTests(unittest.TestCase):
                 self.assertEqual(proof["firstTransferAfterRequest"], dict(count=1,p95Ms=30))
                 self.assertEqual(proof["firstTransferAfterObservedVisible"], dict(count=1,p95Ms=130))
                 self.assertEqual(proof["fullMeshTransfers"], 2)
+                self.assertEqual(proof["fullMeshTransfersBeforeNextClose"], 2)
+                self.assertEqual(proof["fileQualifiedFullMeshTransfers"], 2)
                 self.assertEqual(proof["firstTransferStartedBeforeVisible"], 1)
                 self.assertEqual(proof["reportedExtents"], [(640,400)])
 
@@ -73,10 +75,38 @@ class PerformanceReplayTests(unittest.TestCase):
         clear = self.scan_frames("teardown", changes=[
             (original, "end=203 width=640 height=400 meshes=0 vertices=0 indices=0")])
         self.assertEqual(clear["fullMeshTransfers"], 1)
+        self.assertEqual(clear["fullMeshTransfersBeforeNextClose"], 1)
         self.assertEqual(clear["firstTransferAfterRequest"], dict(count=1,p95Ms=130))
         inactive = self.scan_frames("retained", skip_work=(210,290))
         self.assertEqual(inactive["fullMeshTransfers"], 1)
+        self.assertEqual(inactive["fullMeshTransfersBeforeNextClose"], 2)
         self.assertEqual(inactive["firstTransferAfterObservedVisible"], dict(count=0,p95Ms=None))
+
+    def test_complete_frames_outside_the_file_clock_window_keep_their_own_count(self):
+        _, frames, metrics, _, _ = replay.modules()
+        # Clocks of the three consecutive flushed frames in rust-1 of the 6eb3a12 guest trial.
+        hwnd, pid = 983654, 3656
+        requests = [dict(action=action, issuedQpc=issued, responseQpc=seen, hwnd=hwnd) for action, issued, seen in (
+            ("close", 18037831989, 18038096234), ("reopen", 18038781930, 18038849631),
+            ("close", 18040270408, 18040439945))]
+        spans = [(18039350569, 18039370833, 18039370834, 18039383928),
+                 (18039408176, 18039417559, 18039417560, 18039424147),
+                 (18039442274, 18039451922, 18039451923, 18039457180)]
+        lines = ["GRAPHICS_ATTEMPT generation=1 policy=preferred", "GRAPHICS_MEMORY generation=1 hint=MemoryUsage",
+                 frames.MODE, "GRAPHICS_READY generation=1", frames.ADAPTER]
+        for number, (begin, raster, start, end) in enumerate(spans, 1):
+            timing = f"start={start} end={end} width=640 height=400"
+            lines.extend((f"GDI_PRESENT frame={number} hwnd={hwnd} tid=1416 {timing} lines=400",
+                          f"CPU_FRAME seq={number} pid={pid} hwnd={hwnd} tid=1416 begin={begin} rasterEnd={raster} "
+                          f"{timing} meshes=4 vertices=384 indices=1224 sets=0 frees=0 lines=400 flushed=1"))
+        log = "\n".join([*lines, "GDI_PRESENT_END frames=3 partial=0", "WINDOW_RELEASED passes=4", "DRAINED passes=4"])
+        meta = dict(guiPid=pid, requests=requests, frequency=10_000_000)
+        proof = scan_delivery(log, "B 0 18034079801 18043286667 32", meta, [requests[1]], "retained", frames, metrics)
+        window, = proof["windows"]
+        self.assertEqual((proof["fullMeshTransfersBeforeNextClose"], window["fullTransfersBeforeNextClose"]), (3, 3))
+        self.assertEqual((proof["fileQualifiedFullMeshTransfers"], window["fileQualifiedFullTransfers"]), (0, 0))
+        self.assertEqual((proof["fullMeshTransfers"], window["fullTransfers"]), (0, 0))
+        self.assertIsNone(window["firstAfterVisible"])
 
     def test_duplicate_windows_archive_member_is_ambiguous(self):
         with ZipFile(BytesIO(), "w") as archive:

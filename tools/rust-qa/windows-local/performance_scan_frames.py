@@ -86,14 +86,18 @@ def scan_delivery(log, file_trace, meta, eligible, lifetime, frames, metrics):
         first = visible[0] if visible and visible[0] in qualified else None
         after = next(((lo, hi) for lo, hi in visible if lo >= shown), None)
         records.append(dict(issuedQpc=issued, visibleQpc=shown, nextCloseIssuedQpc=close, hwnd=opened["hwnd"],
+                            fullTransfersBeforeNextClose=len(visible), fileQualifiedFullTransfers=len(qualified),
                             fullTransfers=len(qualified), first=first, firstAfterVisible=after if after in qualified else None))
 
     def delays(key):
         values = [(r[key][1] - r["issuedQpc"])*1000/hz for r in records if r[key]]
         return dict(count=len(values), p95Ms=metrics.p95(values) if values else None)
 
+    file_qualified = sum(r["fileQualifiedFullTransfers"] for r in records)
+    # Historical fullTransfers and fullMeshTransfers both counted only file-qualified transfers.
     return dict(eligibleReopens=len(eligible_opens), withNextClose=len(records),
-                fullMeshTransfers=sum(r["fullTransfers"] for r in records),
+                fullMeshTransfersBeforeNextClose=sum(r["fullTransfersBeforeNextClose"] for r in records),
+                fileQualifiedFullMeshTransfers=file_qualified, fullMeshTransfers=file_qualified,
                 firstTransferAfterRequest=delays("first"), firstTransferAfterObservedVisible=delays("firstAfterVisible"),
                 firstTransferStartedBeforeVisible=sum(1 for r in records if r["first"] and r["first"][0] < r["visibleQpc"]),
                 generations=len(groups), reportedThreadIds=sorted({root["tid"] for root in observations}),
