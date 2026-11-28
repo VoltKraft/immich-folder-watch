@@ -172,6 +172,30 @@ pass if another test had already installed it. Initializing the same
 pinned ring provider in the test itself passed the isolated rerun.
 [Ubuntu x64 run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46161926508/job/141030925779) ·
 [Ubuntu ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46161926508/artifacts/15270531107).
+Windows ARM64 also stopped at the same test after 19 of 20 passed.
+[First Windows ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46161926508/artifacts/15270242802).
+
+Fedora repeated all 26 unit and 76 wire cases at `3422432`. Its release
+executable was byte-identical to the stock server trial. The SHA-256 of
+`artifacts/rust/realtime-assessment/namespace-refusal-3422432-native/result.json`
+is `88857a6258cce5dc406690d9b30e38476c9c52a9104fbd8e2c708756c7ee10dc`.
+
+| Native host at `3422432` | Unit tests | Wire cases | Original evidence |
+| --- | ---: | ---: | --- |
+| Ubuntu x64 | 26 | 76 | [Actions archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46162314857/artifacts/15269777781) |
+| Ubuntu ARM64 | 26 | 76 | [Actions archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46162314857/artifacts/15269862664) |
+| Windows 11 ARM64 | 20 | 53 | [Actions archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46162314857/artifacts/15269789851) |
+| Local Windows Server 2025 x64 | 20 | 53 | Local guest receipt below. [Original compiler ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46162314846/artifacts/15269799436) |
+
+The x64 guest also passed the corrected unit test in a fresh process and
+all 16 system-proxy cases. The standard user's proxy settings were restored.
+After rejection, the guest observed 17 or 18 further periodic album requests
+per case. A pending polling GET remained live when the client posted `41`.
+On the WebSocket reconnect the server received `41/collection,` before
+close code 1000. The 3072 MiB guest had no network adapter. It shut down
+through ACPI, released the VM slot and preserved the base images. Its original
+archive is `artifacts/rust/local-windows-server-2025-x64/20261128/realtime-3422432/original-guest.zip`,
+SHA-256 `7bab25ae14ff35fd2fb0cbd53d7642fae9607e6c8b6bb7cf3a7fa44396ddcada`.
 
 ### Server ends the selected namespace
 

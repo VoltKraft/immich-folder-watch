@@ -44,10 +44,12 @@ RW-08 is outside this goal. Success at an earlier row does not complete the goal
 
 ## Overall acceptance
 
-The realtime reference distinguishes a rejected join from the loss of an
-established connection. It continues periodic album inventory in both cases.
-The original Socket.IO server reproduced an extra Rust admission and album
-event at `57cd937` after rejecting the namespace.
+At `3422432` the realtime client stopped retrying a rejected Socket.IO
+namespace join and kept reading albums. The local Windows x64 guest and
+native Windows ARM64 each passed 20 unit and 53 wire cases. Both native
+Ubuntu architectures passed 26 unit and 76 wire cases. The Fedora replay
+of the signed client, previous Rust executable and corrected Rust
+executable covered 24 cases on the original server libraries.
 [Signed 3.0.4 comparison and wire controls](rw02-realtime-transport.md#server-rejects-a-namespace-join).
 
 The Windows startup language uses the Rust reader for shipping YAML and
