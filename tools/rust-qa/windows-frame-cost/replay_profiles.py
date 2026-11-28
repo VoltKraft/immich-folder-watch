@@ -39,7 +39,9 @@ def replay(output, canonical):
             library = evidence[key]
             if sha256(source.read(library["crate"] + ".crate")).hexdigest() != library["archiveSha256"]:
                 raise ValueError("The original crate archive differs from the retained library receipt")
-    return {"originals": warm.originals(canonical),
+    receipt = warm.input_receipt(canonical)
+    originals = receipt.pop("canonicalInputs")
+    return {"originals": originals, **receipt,
             "retained": {k: v for k, v in evidence["pins"].items() if k.endswith(("LockSha256", "ManifestSha256"))},
             "ordinarySource": evidence["archiveSha256"], "graphs": graphs,
             "diagnosticSource": diagnostic, "frameReadyMain": pins["files"]["src/main.rs"],

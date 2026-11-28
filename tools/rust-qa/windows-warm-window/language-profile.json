@@ -1,4 +1,12 @@
 {
+  "frozenWindowInputs": {
+    "revision": "64fb3cfd0bdf0af71d982c008b4e1f21280c30ff",
+    "editor": "windowsLaunchArguments",
+    "current": {
+      "main.rs": "7e01d336a3eb6753f5d4fb06ab75db221a9fa41718aa5999f76c8a6a99b47cd6",
+      "native_window.rs": "2730c05904abb398b96a6d84fb7d26cc17ef70ed74e5fbd84c6f84dc5e676082"
+    }
+  },
   "editors": {
     "startupLanguage": {
       "main": "4edc76ff7af596588264cf0c6ea8d3f55c13bde1eb21b585ce7dc73bd9abf74e",

@@ -138,12 +138,12 @@ class WarmTests(unittest.TestCase):
             (project / "Cargo.lock").write_bytes((builder.GUI / "Cargo.lock").read_bytes())
             (project / "Cargo.toml").write_text("[package]\nname='unexpected'\n")
             with self.assertRaisesRegex(ValueError, "Changed source input"):
-                builder.originals(project)
+                builder.input_receipt(project)
             (project / "Cargo.toml").write_bytes((builder.GUI / "Cargo.toml").read_bytes())
             (project / "src").mkdir()
             (project / "src/main.rs").write_text("fn main() {}\n")
             with self.assertRaisesRegex(ValueError, "Unreviewed canonical main.rs"):
-                builder.originals(project)
+                builder.input_receipt(project)
 
     def test_staging_preserves_the_shared_inputs(self):
         if not (builder.GUI / "artifacts/text/egui").is_dir():
@@ -160,12 +160,36 @@ class WarmTests(unittest.TestCase):
             retained = (gui / "src/main.rs").read_text(encoding="utf-8")
             self.assertIn("struct Wake {\n    context: egui::Context,", retained)
             self.assertIn("Some(Wake {\n            context: creation.egui_ctx.clone(),", retained)
-            canonical = (builder.GUI / "src/main.rs").read_text(encoding="utf-8")
+            files, frozen = builder.comparison_inputs(builder.GUI)
+            canonical = files["main.rs"].decode("utf-8")
             drop = canonical.split("impl Drop for Window {", 1)[1].split("impl eframe::App", 1)[0]
             self.assertIn("impl Drop for Window {" + drop, retained)
-            for name, digest in builder.originals(builder.GUI).items():
-                self.assertEqual(builder.sha(builder.GUI / "src" / name), digest)
+            receipt = builder.input_receipt(builder.GUI)
+            for name, digest in receipt["canonicalInputs"].items():
+                self.assertEqual(hashlib.sha256(files[name]).hexdigest(), digest)
                 self.assertNotEqual(builder.sha(gui / "src" / name), digest)
+            if frozen is not None:
+                self.assertEqual(receipt["comparisonProjection"]["revision"], frozen["revision"])
+                self.assertEqual(receipt["comparisonProjection"]["ordinary"],
+                                 {n: builder.sha(builder.GUI / "src" / n) for n in frozen["current"]})
+                self.assertEqual(builder.sha(gui / "src/main.rs"),
+                                 builder.language_profile()["editors"][frozen["editor"]]["frameReadyMain"][0])
+                frame = json.loads((builder.QA / "windows-frame-cost/frame-ready-pins.json").read_bytes())
+                self.assertEqual(builder.sha(gui / "src/native_window.rs"), frame["files"]["src/native_window.rs"][0])
+
+    def test_reviewed_close_handler_cannot_be_paired_with_another_native_window(self):
+        frozen = builder.language_profile()["frozenWindowInputs"]
+        if builder.sha(builder.GUI / "src/main.rs") != frozen["current"]["main.rs"]:
+            self.skipTest("requires the ordinary shared close-handler source")
+        with tempfile.TemporaryDirectory() as directory:
+            project = Path(directory)
+            (project / "src").mkdir()
+            for name in ("Cargo.toml", "Cargo.lock", "src/main.rs"):
+                (project / name).write_bytes((builder.GUI / name).read_bytes())
+            blob = frozen["revision"] + ":tools/rust-qa/gui/src/native_window.rs"
+            (project / "src/native_window.rs").write_bytes(subprocess.check_output(["git", "cat-file", "blob", blob], cwd=builder.ROOT))
+            with self.assertRaisesRegex(ValueError, "Changed source input: native_window.rs"):
+                builder.comparison_inputs(project)
 
     def test_retained_source_archive_replays_identically_and_preserves_original_notices(self):
         if not (builder.GUI / "artifacts/text/egui").is_dir():
