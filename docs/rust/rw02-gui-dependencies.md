@@ -528,9 +528,32 @@ Leaving the first generation also drops an unused acknowledgement receiver.
 [Device and callback](../../tools/rust-qa/gui/src/graphics.rs) ·
 [Root and close decision](../../tools/rust-qa/gui/src/native_window.rs).
 
-Two offline reconstructions produced the ordinary Windows x64 compiler
+At `c15b0aa`, two offline reconstructions produced the ordinary Windows x64 compiler
 source archive with SHA-256
 `b9d8ee0766b1e4391bde723d598fe02db7f2a23f52338f053265fc12429bba9a`.
+
+### Delivering native destruction before the hidden supervisor sleeps
+
+The ordinary editor can release its last Rust window reference while the
+native window still exists. In winit 0.30.13, Windows posts a destroy
+message to the owner thread. Wayland wakes its event loop to remove the
+window and queues the protocol requests during that iteration.
+
+If the renderer is lost and the running application has already recorded
+the window as hidden, its owner tears down eframe and keeps dispatching
+native events for that root ID on Windows and Wayland. A matching
+`WindowEvent::Destroyed` wakes the loop once more. The following
+`NewEvents` marks completion after the Wayland backend has flushed its
+outgoing requests. A two-second deadline ends the wait and reports an error
+if the backend fails to complete the dispatch. A destruction event arriving
+after that timeout cannot turn it into a success. The supervisor can then
+wait for an actual Open. The native observer checks that the original
+mapped surface or HWND disappears before sending the activation.
+[Owner-thread dispatch and regression](../../tools/rust-qa/gui/src/native_window.rs).
+
+Two offline reconstructions of this ordinary x64 compiler source archive
+produced SHA-256
+`9d10b4d68adb06c954242bddf395df49d9ae8e330d8659c963c17ddf58173863`.
 
 ## Native interfaces and outstanding checks
 

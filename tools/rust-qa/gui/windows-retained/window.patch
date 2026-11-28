@@ -116,15 +116,15 @@
  use std::cell::RefCell;
  use std::error::Error;
  use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
-@@ -17,6 +18,7 @@
+@@ -19,6 +20,7 @@
      initial_pass: u64,
      mapping_events: Vec<WindowEvent>,
      repaint_after_map: bool,
 +    hidden_root: Arc<std::sync::atomic::AtomicBool>,
  }
  
- impl<'a> Handler<'a> {
-@@ -86,31 +88,67 @@
+ #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+@@ -170,31 +172,67 @@
          #[cfg(windows)]
          self.focus_if_requested(event_loop);
      }
@@ -163,10 +163,11 @@
          println!("WINDOW_HIDDEN");
      }
  
-     fn controls_allow_redraw(&self, event_loop: &ActiveEventLoop, window: &Window) -> bool {
+-    fn controls_allow_redraw(&self, event_loop: &ActiveEventLoop, window: &Window) -> bool {
 -        let mut model = self.model.borrow_mut();
 -        while let Ok(command) = model.commands.try_recv() {
 -            match model.command(command) {
++    fn controls_allow_redraw(&mut self, event_loop: &ActiveEventLoop, window: &Window) -> bool {
 +        loop {
 +            let action = {
 +                let mut model = self.model.borrow_mut();
@@ -200,13 +201,17 @@
                  Some(HostCommand::StopBackground) => {
                      event_loop.exit();
                      return false;
-@@ -118,11 +156,17 @@
+@@ -202,11 +240,22 @@
                  _ => (),
              }
          }
--        if model.graphics.lost() {
 +        let model = self.model.borrow();
-+        if model.lifecycle.shutdown() != Shutdown::Running || model.graphics.lost() {
+         if model.graphics.lost() {
++            drop(model);
++            self.leave_lost_renderer(event_loop);
++            return false;
++        }
++        if model.lifecycle.shutdown() != Shutdown::Running {
              event_loop.exit();
              return false;
          }
@@ -219,8 +224,8 @@
      }
  
      fn flush_mapping(&mut self, event_loop: &ActiveEventLoop, window: &Window) {
-@@ -180,15 +224,19 @@
-             event_loop.exit();
+@@ -276,15 +325,19 @@
+             }
              return;
          }
 -        if let Some(window) = self.x11_root().filter(|window| window.id() == id) {
@@ -244,7 +249,7 @@
                  }
                  WindowEvent::RedrawRequested
                      if !self.controls_allow_redraw(event_loop, &window) =>
-@@ -200,7 +248,9 @@
+@@ -296,7 +349,9 @@
              // Winit marks a mapped X11 window visible after returning from its Occluded callback.
              // Before that acknowledgement eframe paints and sleeps synchronously on each of these
              // notifications. Preserve their order, then dispatch once X11 can schedule normal frames.
@@ -255,10 +260,10 @@
              {
                  match event {
                      WindowEvent::RedrawRequested => {
-@@ -228,9 +278,20 @@
-         self.dispatch(event_loop, |app| app.resumed(event_loop));
-     }
-     fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
+@@ -330,9 +385,20 @@
+             }
+             return;
+         }
 +        #[cfg(target_os = "windows")]
 +        if self.hidden() {
 +            return; // A hidden HWND has no paint deadline. External control and loss have their own wake.
@@ -276,8 +281,8 @@
          self.dispatch(event_loop, |app| app.user_event(event_loop, event));
      }
      fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
-@@ -241,7 +302,17 @@
-             event_loop.exit();
+@@ -343,7 +409,19 @@
+             self.leave_lost_renderer(event_loop);
              return;
          }
 -        if let Some(window) = self.x11_root().filter(|w| w.is_visible() == Some(true)) {
@@ -285,7 +290,9 @@
 +        if let Some(window) = self.retained_root()
 +            && !self.controls_allow_redraw(event_loop, &window)
 +        {
-+            event_loop.set_control_flow(ControlFlow::Wait);
++            if self.releasing.is_none() {
++                event_loop.set_control_flow(ControlFlow::Wait);
++            }
 +            return;
 +        }
 +        if let Some(window) = self
@@ -295,7 +302,7 @@
              self.flush_mapping(event_loop, &window);
          }
          self.dispatch(event_loop, |app| app.about_to_wait(event_loop));
-@@ -270,7 +341,15 @@
+@@ -371,7 +449,15 @@
          empty => empty.insert(EventLoop::with_user_event().build()?),
      };
      event_loop.set_control_flow(ControlFlow::Wait);
@@ -310,15 +317,15 @@
 +    };
      let app = eframe::create_native("Desktop input probe", options, create, event_loop);
      let mut handler = Handler {
-         eframe: app,
-@@ -279,6 +358,7 @@
+         eframe: Some(app),
+@@ -381,6 +467,7 @@
          initial_pass: passes_before,
          mapping_events: Vec::new(),
          repaint_after_map: false,
 +        hidden_root,
      };
      event_loop.run_app_on_demand(&mut handler)?;
-     let model = model.borrow();
+     if let Some(root) = handler.releasing
 --- a/src/graphics.rs
 +++ b/src/graphics.rs
 @@ -74,9 +74,22 @@
