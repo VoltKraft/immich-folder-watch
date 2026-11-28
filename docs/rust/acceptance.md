@@ -11,6 +11,8 @@ For new Windows x64 evidence, record the local guest run, source revision,
 input digest and observed results. The [test host instructions](../../tools/rust-qa/windows-local/README.md)
 identify the remaining GitHub targets and the x64 compiler archives.
 
+The ordinary Windows x64 editor at `f997ee8` selected the CPU painter on the local Server 2025 WARP adapter. It produced 146 complete GDI frames and showed the filename edit on its original window. The separately compiled wgpu control rendered its edit on the same host. Both GUI processes and their workers exited through the visible Quit button. Five native test executables passed 32 tests. The ordinary editor also showed edited pixels at 96 and 192 DPI on the same window in a connected RDP session. [Native GUI inputs and guest records](../../tools/rust-qa/windows-local/cpu-painter.md#local-windows-server-2025-result-at-f997ee8) · [Native RDP and mixed DPI](rw02-windows-display.md#ordinary-x64-editor-on-two-rdp-displays-at-f997ee8).
+
 ## Baseline and provenance
 
 - Starting rewrite revision: `009246552cb4c0091196bab9a58cd64d44e5b629`, clean tree.

@@ -388,6 +388,12 @@ to their supervisors, exited with code 0 and released their temporary profiles.
 These observations cover Windows Server 2025 x64. The ARM64 trials still
 require a native desktop with the corresponding displays and RDP session.
 
+### Ordinary x64 editor on two RDP displays at f997ee8
+
+The 3072 MiB local Windows Server 2025 guest ran the ordinary x64 editor, SHA-256 `d72dd266af384e783d20d70bdfb3086efc5c985f9f824f152e32593f3948ae52`, in an active Remote Desktop session. WTS reported protocol 2. Its original window (HWND 459318) moved from a 96-DPI display to a 192-DPI display. The physical client grew from 640 × 400 to 1280 × 800. The filename field grew from 22 to 43 pixels high and its three-character prefix from 23 to 46 pixels wide. The same editor drew both edits on the Microsoft Basic Render Driver. The changed field pixels numbered 646 on the first display and 2,157 on the second. The process drained, exited with code 0 and released the test profile.
+
+The original 14-file guest ZIP is `artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-cpu-01/display-share/original-guest.zip`, SHA-256 `c411ff1a18cb35e659b7d7345ecb03d1265e23851728688fe918f6764bd57e67`. It includes the result, subject log, four field images and their evidence manifest. Both requested qualifications passed on x64. Windows ARM64 still needs native mixed-DPI and connected RDP observations. [Ordinary GUI and native compiler source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263594/artifacts/15271069768) · [Local WARP and wgpu controls](../../tools/rust-qa/windows-local/cpu-painter.md#local-windows-server-2025-result-at-f997ee8).
+
 ### Retained build observations
 
 The retained observer selects the paired executable from the native compiler

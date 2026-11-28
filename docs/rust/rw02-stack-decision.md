@@ -14,6 +14,8 @@ limits on the host at `ead9fb3`.
 [CPU renderer and WPF control](rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053) ·
 [Local x64 display trials](rw02-windows-display.md#local-windows-server-2025-x64-display-trial).
 
+The ordinary Windows x64 GUI at `f997ee8` also selected the WARP CPU painter. On the local Server 2025 guest its visible filename changed in both a 96-DPI and a 192-DPI frame on the same RDP window. The console control compared the real GUI, stock wgpu and the original inventory worker. The eleven WPF limits above belong to the retained executable at `483f053`. [Ordinary x64 display trial](rw02-windows-display.md#ordinary-x64-editor-on-two-rdp-displays-at-f997ee8) · [Console controls](../../tools/rust-qa/windows-local/cpu-painter.md#local-windows-server-2025-result-at-f997ee8).
+
 Windows ARM64 still needs native Explorer activation, a visible ordinary
 notification, reversible system contrast, mixed DPI and RDP. Cross-session
 ownership with installed WPF also remains open. On x64, installed WPF could

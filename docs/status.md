@@ -21,7 +21,7 @@ when DX12 reports the Microsoft Basic Render Driver for a compatible root
 surface. The ordinary editor keeps its existing window lifecycle. The
 local VM comparison uses this compiler output and a stock wgpu control
 with the same source revision and inventory worker.
-At `f997ee8` the native compiler linked the editor and its five test harnesses. The archived compiler source matched the Fedora offline reconstruction byte for byte. The language and window-Quit observers now authenticate the ordinary GUI from the desktop ZIP and its worker from the tray ZIP. Historical observations retain their original checkout and binaries.
+At `f997ee8` the archived native compiler source matched the Fedora offline reconstruction byte for byte. The local guest passed all 32 tests in five executables. The ordinary editor delivered 146 complete GDI frames and the wgpu control displayed the same two edits. The same ordinary executable passed connected RDP and mixed DPI at 96 and 192 DPI. [Native display result](rust/rw02-windows-display.md#ordinary-x64-editor-on-two-rdp-displays-at-f997ee8).
 [Guest procedure](../tools/rust-qa/windows-local/cpu-painter.md) ·
 [Earlier retained-window measurements](rust/rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053).
 
