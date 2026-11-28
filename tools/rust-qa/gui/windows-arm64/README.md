@@ -50,6 +50,8 @@ and `result.json` in the display artifact. Each ordinary trial records its
 original HWND and DX12 presentation policy during idle input and two full
 100,000-file inventories. The display observers separately exercise native
 editing, healthy Close, resource cleanup and restoration of the input desktop.
+The [first ordinary ARM64 comparison](performance.md) records the eleven
+same-host limits, native controls and the evidence available at `483283e`.
 
 New paired recordings also keep each subject's PID-filtered idle ETW trace,
 native startup and window-response counter samples, and the two calibration
