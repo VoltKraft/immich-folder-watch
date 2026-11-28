@@ -162,6 +162,45 @@ class OrdinaryCpuFrameTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "replaced"):
             cpu.idle_counts(log, bad, ETW, lifetime="retained")
 
+    def test_direct_native_visibility_can_precede_enumeration_but_must_precede_the_entire_blit(self):
+        log, windows = self.retained_trial()
+        rows = []
+        for idx in (1, 3):
+            close = windows["requests"][idx-1]["responseQpc"]
+            request = windows["requests"][idx]
+            tick = request["issuedQpc"]
+            seq = (idx+3)//2
+            replace = lambda start: "\n".join(frame(1, start, index=seq, seq=seq))
+            log = log.replace(replace(request["responseQpc"]+6), replace(tick+2))
+            owner = dict(hwnd=request["root"]["hwnd"], tid=411, pid=410, root=True)
+            rows.append(dict(method="IsWindowVisible", callerTid=21, observerTid=22, observerPid=20,
+                             ownerBefore=owner.copy(), ownerAfter=owner.copy(),
+                             hiddenRead=dict(visible=False, qpc=[close+1, close+2]),
+                             shownRead=dict(visible=True, qpc=[tick, tick+1])))
+        with self.assertRaisesRegex(ValueError, "became visible"):
+            cpu.idle_counts(log, windows, ETW, lifetime="retained")
+        windows["visibilityControls"] = rows
+        _, detail = cpu.idle_counts(log, windows, ETW, lifetime="retained")
+        self.assertEqual(detail["reopenControls"], [1, 1])
+        self.assertEqual(detail["visibility"][1]["visibleQpc"], 185)
+        self.assertEqual(detail["visibility"][1]["confirmedVisibleQpc"], 181)
+        for name, change in (
+            ("owner", lambda row: row["ownerAfter"].update(pid=412)),
+            ("hwnd", lambda row: row["ownerBefore"].update(hwnd=5)),
+            ("root", lambda row: row["ownerAfter"].update(root=False)),
+            ("same thread", lambda row: row.update(observerTid=21)),
+            ("same process", lambda row: row.update(observerPid=410)),
+            ("not hidden", lambda row: row["hiddenRead"].update(visible=True)),
+            ("not shown", lambda row: row["shownRead"].update(visible=False)),
+            ("old control", lambda row: row["shownRead"].update(qpc=[140,141])),
+            ("blit before returned", lambda row: row["shownRead"].update(qpc=[180,183])),
+            ("timeout", lambda row: row.update(error="timeout")),
+        ):
+            changed = deepcopy(windows)
+            change(changed["visibilityControls"][0])
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                cpu.idle_counts(log, changed, ETW, lifetime="retained")
+
 
 if __name__ == "__main__":
     unittest.main()

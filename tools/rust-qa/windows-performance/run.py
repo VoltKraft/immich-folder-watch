@@ -337,8 +337,15 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
                 transitions.append(dict(action=action, issuedQpc=issued, responseQpc=response, hwnd=initial_window))
             return issued, response
 
+        visibility_controls = [] if ordinary_frames and window_lifetime == "retained" and local_temp is not None else None
+
         def calibrate():
-            tick, _ = transition("reopen")
+            if visibility_controls is None:
+                tick, _ = transition("reopen")
+            else:
+                with ordinary_frames.calibration_visibility.observe(api, windows, first_root) as sample:
+                    tick, _ = transition("reopen")
+                visibility_controls.append(sample)
             time.sleep(.75)
             return [tick, api.clock()]
 
@@ -404,6 +411,8 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
             times = result["ordinaryFrames"] = dict(initial=first_root, pid=proc.pid, frequency=api.frequency,
                 startupQpc=[proc.benchmark_start_qpc, first_visible_qpc], spans=spans, controls=controls,
                 requests=generation_requests)
+            if visibility_controls is not None:
+                times["visibilityControls"] = visibility_controls
             try:
                 rates, detail = ordinary_frames.idle_counts(phase_log.read_text(encoding="utf8"), times,
                                                            result["presentTrace"], lifetime=window_lifetime)

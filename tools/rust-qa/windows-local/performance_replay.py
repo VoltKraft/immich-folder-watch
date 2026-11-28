@@ -275,6 +275,11 @@ def trial(files, subject, number, row, frequency, proof, etw):
             rates, detail = rec.present_counts(trace, clock["spans"], clock["controls"], frequency)
         else:
             window = row["ordinaryFrames"]
+            expected_visibility = lifetime == "retained" and "observerPid" in proof
+            equal("original direct HWND calibration", "visibilityControls" in window, expected_visibility)
+            if expected_visibility:
+                for sample in window["visibilityControls"]:
+                    equal("calibration process", sample["observerPid"], proof["observerPid"])
             for k in ("frequency", "controls", "spans"):
                 equal("ordinary painter timing", clock[k], window[k])
             try:
@@ -372,6 +377,11 @@ def replay(args):
         equal("original install log", files.sha("install.log"), installed["installLogSha256"].lower())
         etw = files.json("observations/etw-admission.json")
         equal("ETW probe", facts["etw"], etw)
+        if "tools/rust-qa/windows-performance/calibration_visibility.py" in proof["observerFiles"]:
+            proof["observerPid"] = facts["host"]["observerPid"]
+            if etw["present"]["admitted"]:
+                equal("calibration observer admission", etw["present"]["output"].splitlines(),
+                      ["READY", f"QPC {proof['observerPid']} {report['qpcFrequency']}", "COMPLETE"])
         check_workload(facts)
         budget = files.json("observations/reference-budget.json")
         equal("original frozen budget", files.sha("observations/reference-budget.json"), report["budgetSha256"])

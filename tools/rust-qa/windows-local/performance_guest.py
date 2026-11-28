@@ -115,7 +115,8 @@ def observer_sources(head):
     files = [QA / name for name in (
         "windows-local/performance_guest.py", "windows-local/ordinary_gui_archive.py", "windows-local/window_quit_guest.py",
         "windows-performance/run.py", "windows-performance/native.py", "windows-performance/metrics.py",
-        "windows-performance/cpu_frames.py", "windows-performance/build.py", "windows-inventory/scan.py",
+        "windows-performance/cpu_frames.py", "windows-performance/calibration_visibility.py",
+        "windows-performance/build.py", "windows-inventory/scan.py",
         "windows-cpu-paint/measure.py", "windows-gdi-present/gdi_case.py", "windows-desktop/win32.py",
         "windows-launcher/local_tray.py", "windows-services/service_sources.py", "observe-windows-gui.py")]
     return module.verify_checkout(ROOT, files, head)
@@ -253,7 +254,8 @@ def run_guest(args):
     temp = Path(tempfile.gettempdir()).resolve(strict=True)
     args.output.mkdir(parents=True, exist_ok=False)
     head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-    host.update(userSid=rec.sid(), windowsVersion=platform.version(), logicalProcessors=os.cpu_count())
+    host.update(userSid=rec.sid(), windowsVersion=platform.version(), logicalProcessors=os.cpu_count(),
+                observerPid=os.getpid())
     report = {"status": "running", "host": host, "target": TARGET, "compilerRevision": args.head, "observerRevision": head,
               "trials": {"wpf": [], "rust": []}, "console": desktop.context(), "qpcFrequency": api.frequency}
     try:

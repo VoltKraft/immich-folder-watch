@@ -6,6 +6,7 @@ import re
 import sys
 
 from metrics import IDLE_SECONDS, SWITCHES
+import calibration_visibility
 
 MODE = "CPU_PAINT_MODE backend=Dx12 device=Cpu selection=adapter"
 ADAPTER = "ADAPTER Dx12 Cpu Microsoft Basic Render Driver"
@@ -185,12 +186,20 @@ def retained_frames(text, lifetimes, groups, frame_windows, controls, spans):
     if attempts[0][0] < lifetimes[0][1]:
         raise ValueError("CPU transfer before the independently observed process startup")
     openings, positives = [], []
+    samples = frame_windows.get("visibilityControls")
+    if "visibilityControls" in frame_windows and (not isinstance(samples, list) or len(samples) != 2):
+        raise ValueError("Missing one of the two retained HWND visibility controls")
     for index, (_, issued, visible, close, _) in enumerate(lifetimes):
         full = [(lo, hi) for lo, hi in series.complete if issued <= lo and (close is None or hi < close)]
         if index == 0 and not full:
             raise ValueError("No complete mesh-bearing frame on initial display")
         if index in (1, 2):
-            count = reader.gdi.inside(full, [visible, controls[index-1][1]])
+            end = controls[index-1][1]
+            confirmed = visible
+            if samples is not None:
+                tick = calibration_visibility.confirmed_tick(samples[index-1], root, lifetimes[index-1][4], issued, end)
+                confirmed = min(visible, tick)
+            count = reader.gdi.inside(full, [confirmed, end])
             if not count:
                 raise ValueError("No full editor frame after the deliberate reopen became visible")
             positives.append(count)
@@ -198,6 +207,8 @@ def retained_frames(text, lifetimes, groups, frame_windows, controls, spans):
         openings.append(dict(issuedQpc=issued, visibleQpc=visible, nextCloseIssuedQpc=close,
                              firstFullBlitQpc=list(first) if first else None,
                              requestToFirstFullBlitMs=(first[1]-issued)*1000/hz if first else None))
+        if samples is not None and index in (1, 2):
+            openings[-1]["confirmedVisibleQpc"] = confirmed
     return dict(generations=[dict(generation=1, root=root, transfers=costs["transfers"])],
                 visibility=openings, hiddenIntervals=hidden, reopenControls=positives,
                 idleGdiCalls={name: sum(lo <= end < hi for _, end in attempts) for name, (lo, hi) in spans.items()},
