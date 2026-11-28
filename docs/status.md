@@ -167,10 +167,15 @@ drained their workers and returned to the original desktop.
 
 The first ordinary two-program Windows ARM64 job at `f10f327` reproduced the
 source selection, then stopped before Cargo build. Its Python launcher looked
-up a differently capitalized output-directory key. The corrected launcher
-passes the build path directly to Cargo on both Windows architectures. A
-native build and execution are still needed for that pair.
-[Original compiler failure](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46185552934).
+up a differently capitalized output-directory key. At `0bd198c` the
+corrected launcher compiled 251 packages and produced both native ARM64 PEs.
+The editor hid and reopened its original HWND with one DX12 device. The
+combined program passed the storage checks and five held-file retries.
+Both Windows architectures now have compiler-bound SPDX inventories and
+original notice bundles for their dual builds.
+[Original compiler failure](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46185552934) ·
+[Corrected native ARM64 result](rust/rw02-combined-profile.md#two-native-windows-arm64-programs-at-0bd198c) ·
+[Windows SPDX results](rust/rw02-combined-sbom.md#ordinary-windows-compiler-outputs).
 
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.

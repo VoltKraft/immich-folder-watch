@@ -165,3 +165,36 @@ The [offline generator](../../tools/rust-qa/combined-profile/ordinary/sbom_ordin
 | --- | ---: | --- | --- |
 | x64 | 454 | `6e2fe0f31c8f512c0a77357ae1f97a4cf9521ecb2af8329b0b626f3b5d1aa7ba` | `fd7d9cc39b1333496f83e661403dd1cb56eb7fca62a4cf947ce3662cf123cc96` |
 | ARM64 | 453 | `dab7ef95914a9d0f453e76201831aab7807dc37d7142b5aeb6937de031a3c5f3` | `02be00d7bcbb6996e5b37dcd7dbbaa133ce89ec0be1b29473be37e966aeebc93` |
+
+## Ordinary Windows compiler outputs
+
+The [Windows generator](../../tools/rust-qa/combined-profile/ordinary/windows/sbom_windows.py)
+follows both binary targets in the original Cargo stream, verifies the
+seven source-selection files and checks each image's PE imports and five
+embedded fonts. It retains original notices for the reconstructed sources
+and the target-specific additions. The import tables identify DLL names
+and symbols requested by each PE. Runtime module versions and the final
+static link map require separate evidence.
+
+The native x64 build at `ecd4ed4` compiled 255 packages and 287 units.
+The editor had six direct dependencies and 158 reachable Cargo packages,
+including itself. The combined executable had 20 direct dependencies and
+255 reachable packages. The two import tables requested 374 and 409
+symbols respectively. The SPDX 2.3 document passed schema validation with
+294 packages and 692 relationships. Two independent generations produced
+the same 6,590,538-byte archive. Re-reading all 1,536 manifest entries
+confirmed every SHA-256. [Original compiler and VM trial](rw02-combined-profile.md#two-native-windows-x64-programs-at-ecd4ed4).
+
+| Target | SPDX document SHA-256 | Notice bundle SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `fb217b8200a326096632c501c1ffb746b84a6987bdf0f0204566891a237b2d7c` | `d04911cb1346760cc450de303391a8fe9130745e73374b37c01ccfd69b764b0e` |
+| Windows ARM64 | `039bf454f965219831a021dfdd1f8a21904d8b56327bec3936fc1b5f5e7f341b` | `273be27afbbbcfc0d9c0f42af43654666ef173982a66f81bc17fc4f58d41220c` |
+
+The ARM64 compiler at `0bd198c` emitted 283 units from 251 packages. The
+editor reached 154 packages and its import table requested 358 symbols.
+The combined program reached 251 packages and requested 395 symbols.
+All ten program/font pairs passed the PE check. Two generations produced
+the same 6,466,817-byte ZIP, including the original ARM64 eframe and winit
+notices. The document passed schema validation with 290 packages and 683
+relationships. All 1,518 manifest entries matched their original bytes.
+[Original ARM64 compiler and runtime evidence](rw02-combined-profile.md#two-native-windows-arm64-programs-at-0bd198c).

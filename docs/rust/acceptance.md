@@ -128,6 +128,19 @@ fields. The two Default fields remained covered.
 [Native ARM64 timing and original ETW traces](../../tools/rust-qa/gui/windows-arm64/performance.md) ·
 [Hidden HWND and native input](rw02-windows-text.md#original-hwnd-while-hidden-at-19bcd33).
 
+The ordinary editor and the combined storage/transport assessment have
+now each run on all four native targets from the reviewed target-specific
+graphs. The x64 Windows guest ran the original programs compiled at
+`ecd4ed4`; the native ARM64 console ran the pair built at `0bd198c`.
+Ubuntu x64 and ARM64 ran both programs at `2980ed1`, including native
+X11 and Wayland editor input. All eight executables contain the five
+original font files. These feasibility builds use several revisions.
+The four same-revision candidate packages under RI-AC02/08 remain open.
+[Windows x64](rw02-combined-profile.md#two-native-windows-x64-programs-at-ecd4ed4) ·
+[Windows ARM64](rw02-combined-profile.md#two-native-windows-arm64-programs-at-0bd198c) ·
+[Ubuntu pair](rw02-combined-profile.md#native-ubuntu-source-archives-and-desktop-replay-at-2980ed1) ·
+[SPDX and original notices](rw02-combined-sbom.md#ordinary-ubuntu-editor-and-combined-executable-at-2980ed1).
+
 On the local Windows x64 guest at `6eb3a12` all eleven WPF resource limits
 passed in three paired trials. All 827 bounded reopens recorded a full
 editor mesh transfer before the next Close. In 826 intervals a transfer

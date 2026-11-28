@@ -654,6 +654,33 @@ guest files under `artifacts/rust/local-windows-server-2025-x64/20261128/ordinar
 The 37,575-byte `original-guest.zip` has SHA-256
 `ded272e270dbd69ff9da0ef1081cee11bdbf3f41b4c45a6515066f635be9795e`.
 
+### Two native Windows ARM64 programs at 0bd198c
+
+The corrected compiler completed the 251-package, 615-edge selection in
+one native Cargo invocation and emitted 283 units. The original ARM64
+editor has SHA-256 `e1493552d19692518e781634ed3c0da3516586b0005356d32ba0e38c0a5b6272`.
+The combined executable has SHA-256
+`467286d84c535b3d6762a367f49f9ff92fc1e823ddee0d39248e40ce36cf4c6f`.
+Both images contained the complete original bytes of all five reviewed
+fonts in `.rdata`. The [original Actions ZIP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46186484074/artifacts/15280018350)
+is 42,035,147 bytes with SHA-256 `4ee65922e957d9d95331744733607467bc5e36d5afdb452fa49f3c5f18fd301f`.
+
+On the unlocked Default desktop in session 2, WinEvent recorded show,
+hide on WM_CLOSE, then show for the original HWND 1114772 of PID 4520.
+The editor used one DX12 device with the Microsoft Basic Render Driver
+and Mailbox presentation. On Quit the application released its window
+and drained after four passes. Before and after the trial the original
+desktop was active and unlocked. This run measured the editor on a console.
+
+The second executable passed the SQLite, YAML, Windows Shell API and
+WebSocket-frame checks. Each of the five original upload logs reproduced
+the shipping identity and both full body digests after the directory
+entry changed. Each retry began at offset zero. Detached replay verified
+the original corpus in its Windows checkout form, all indexed outputs,
+the original PE and the WinEvent times against the saved application log.
+The local copy is under `artifacts/rust/combined-profile/hosted-ordinary/46186484074/`.
+[Native SPDX and original notices](rw02-combined-sbom.md#ordinary-windows-compiler-outputs).
+
 ## Reproduction
 
 The native command also runs the [five held-file upload cases](rw02-legacy.md#legacy-upload-identities-from-the-held-file).
