@@ -73,6 +73,11 @@ second file afterward. Both visible-loss controls also recovered the
 focused draft and accepted another key.
 [Original graphics observations](rw02-graphics.md#native-close-during-device-loss).
 
+On the local Windows x64 guest at `6eb3a12` all eleven WPF resource limits
+passed in three paired trials. During the active scans, 826 of 827 bounded
+reopens recorded a full editor mesh transfer before the next Close.
+[Six native trials and the independently replayed intervals](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-6eb3a12).
+
 At `3422432` the realtime client stopped retrying a rejected Socket.IO
 namespace join and kept reading albums. The local Windows x64 guest and
 native Windows ARM64 each passed 20 unit and 53 wire cases. Both native

@@ -72,6 +72,33 @@ The desktop executable has SHA-256
 [Desktop compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169631057/artifacts/15273202690) ·
 [Inventory worker and wgpu control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169630895/artifacts/15273682385).
 
+## Retained ordinary x64 editor at 6eb3a12
+
+The local Server 2025 x64 guest repeated all three installed WPF trials
+and all three Rust trials at `6eb3a12`. Each completed both 100,000-file
+passes. All eleven Rust medians met the limits derived from the preceding
+WPF runs. Visible working set was 57.53 MiB (limit 142.96 MiB). Idle and
+scan reopen p95 were 18.64 and 19.28 ms (limits 22.22 and 29.31 ms).
+Visible and hidden idle CPU and presentation rates were zero.
+
+The three Rust scans had 342, 241 and 244 file-qualified reopens bounded
+by another Close. Of these 827 intervals, 826 included a full GDI mesh
+transfer. On the first scan, HWND 983654 was reported visible 6.77 ms
+after the request, but no complete transfer was recorded before the
+next Close at 148.85 ms. The observer captured timing and transfers for
+this interval. Its on-screen contents are unknown. Among intervals with a
+transfer, request-to-flush p95 was 21.16, 17.24 and 16.91 ms.
+
+The original 39-member guest ZIP at
+`artifacts/rust/local-windows-server-2025-x64/20261128/entrypoints-6eb3a12/perf/attempt-1/original-guest.zip`
+has SHA-256 `cfb750b09b7aa17a0a0525cb584face2630912ce518f535e40ef0e996b83722d`.
+Independent replay with the archived GUI and worker reproduced all eleven
+decisions, both passes per trial and the individual transfer intervals.
+The adjacent `root-verified.json` has SHA-256
+`3833156da52474be4b1dc9fe78e490e7294437139d9df806a2ea58dad4f3ba1a`.
+[Native GUI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46173698080/artifacts/15274578118) ·
+[Worker and recorder](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46173698046/artifacts/15275291276).
+
 ## Ordinary x64 result at f997ee8
 
 ### Complete repeat with the file observer

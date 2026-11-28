@@ -57,6 +57,9 @@ RDP its original HWND rendered edited text at both 96 and 192 DPI.
 
 On the local x64 guest `6eb3a12` passed 36 native tests, visible WARP
 device recovery and four activation trials using the ordinary executable.
+It again met all eleven same-host WPF limits. During active scans, 826
+of 827 bounded reopens included a full GDI transfer.
+[Original performance measurements](../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-6eb3a12).
 Explorer opened it both from hidden startup and after a normal Close.
 After loss while hidden, the device was released and the worker completed
 six further inventories. The observer timed out waiting for destruction
