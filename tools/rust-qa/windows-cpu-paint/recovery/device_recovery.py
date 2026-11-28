@@ -67,13 +67,13 @@ def completed(text):
     return len(counts)
 
 
-def check_members(job, pids, creation):
+def check_members(job, pids, creation, gui_name="cpu.exe"):
     gui, worker = pids
     members = {row["pid"]: row for row in job["members"]}
     if (len(members) != len(job["members"]) or sorted(members) != job["pids"] or not {gui, worker} <= members.keys()
             or len(creation) != 2 or min(creation) <= 0):
         raise ValueError("Incomplete original GUI and inventory job membership")
-    for pid, role, image, stamp in zip(pids, ("primary", "worker"), ("cpu.exe", WORKER), creation, strict=True):
+    for pid, role, image, stamp in zip(pids, ("primary", "worker"), (gui_name, WORKER), creation, strict=True):
         row = members[pid]
         if row["role"] != role or row["image"].casefold() != image or row["creation100ns"] != stamp:
             raise ValueError(f"The held {role} process changed in the recovery job")
@@ -88,7 +88,7 @@ def check_members(job, pids, creation):
         parents.add(row["parent"])
 
 
-def check(out, record):
+def check(out, record, gui_name="cpu.exe"):
     raw = (out / "subject.log").read_bytes()
     text = raw.decode()
     first, second = generations(text)
@@ -112,7 +112,7 @@ def check(out, record):
         raise ValueError("Missing process observations across device destruction and recovery")
     previous = 0
     for row in snapshots:
-        check_members(row["job"], record["pids"], record["creation100ns"])
+        check_members(row["job"], record["pids"], record["creation100ns"], gui_name)
         length = row["logBytes"]
         prefix = raw[:length]
         if not previous <= length <= len(raw) or length <= 0:

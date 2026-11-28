@@ -20,21 +20,22 @@ from window_lifetime import WindowLifetime
 from gdi_case import native_root
 
 
-def observe(cpu, api, out, record):
+def observe(gui, worker_image, api, out, record, *, local_temp=None):
     fixture = recorder.load_windows_fixture()
     sys.path.append(str(QA / "windows-launcher"))
     launcher = runpy.run_path(str(QA / "windows-launcher/observe.py"))
     desktop = launcher["Desktop"]()
     console = launcher["system_console_path"](api.kernel)
     with ExitStack() as scope:
-        area = scope.enter_context(owned_directory(api, Path(os.environ["RUNNER_TEMP"]), "ifw-rw02-" + uuid.uuid4().hex))
+        parent = local_temp if local_temp is not None else Path(os.environ["RUNNER_TEMP"])
+        area = scope.enter_context(owned_directory(api, parent, "ifw-rw02-" + uuid.uuid4().hex))
         token = uuid.uuid4().hex
         pin_new_marker(scope, api, area / "inventory.owner", token)
         stage = area / "subject"
         stage.mkdir()
         scope.enter_context(pin_path(api, stage, True))
-        for name, expected in zip(("cpu.exe", WORKER), record["images"], strict=True):
-            src, dest = cpu / name, stage / name
+        for src, expected in zip((gui, worker_image), record["images"], strict=True):
+            dest = stage / src.name
             scope.enter_context(pin_path(api, src, False))
             shutil.copyfile(src, dest)
             scope.enter_context(pin_path(api, dest, False))
@@ -48,19 +49,27 @@ def observe(cpu, api, out, record):
         offline.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
         offline.bind(("127.0.0.1", 0))
         endpoint = "http://127.0.0.1:" + str(offline.getsockname()[1])
-        generated = recorder.environment(trial, endpoint, True, media, token)
+        generated = recorder.environment(trial, endpoint, True, media, token, local_temp=local_temp)
         inventory_keys = {"IFW_QA_ISOLATED", "IFW_QA_BENCHMARK", "IFW_QA_INVENTORY_ROOT", "IFW_QA_INVENTORY_TOKEN",
                           "IFW_QA_INVENTORY_TRIAL", "IFW_QA_INVENTORY_PORT"}
+        if local_temp is not None:
+            inventory_keys.update(("IFW_QA_LOCAL_WINDOWS", "IFW_QA_LOCAL_TEMP"))
         env = {key: value for key, value in generated.items() if not key.startswith("IFW_QA_") or key in inventory_keys}
         env.update(IFW_QA_GRAPHICS="recover")
-        env[DX12_WAIT_OPTION] = "Wait"
+        if local_temp is None:
+            env[DX12_WAIT_OPTION] = "Wait"
+        else:
+            from windows_observer import seed_german_editor
+            if any(key.startswith("WGPU_") and key != "WGPU_DX12_COMPILER" for key in env):
+                raise ValueError("The ordinary editor needs its own native adapter and presentation policy")
+            seed_german_editor(trial, env)
         shell, attempts = fixture.select_powershell(trial, "accessibility", env)
         recorder.write(out / "hosts.json", attempts)
         if not shell:
             raise RuntimeError("The independent Windows UI Automation observer is unavailable")
         log = out / "subject.log"
         stream = scope.enter_context(log.open("xb"))
-        proc = start_owned_subject(scope, api, stage / "cpu.exe", trial, env, stream, True, recorder.stop_subject)
+        proc = start_owned_subject(scope, api, stage / gui.name, trial, env, stream, True, recorder.stop_subject)
         windows = fixture.Windows(proc.pid)
         scope.callback(windows.close)
         lifetime = WindowLifetime(proc.pid)
@@ -86,9 +95,9 @@ def observe(cpu, api, out, record):
             windows.pump()
             job = {}
             try:
-                launcher["primary_job_members"](api, desktop, proc.benchmark_job, proc.pid, worker, stage / "cpu.exe",
+                launcher["primary_job_members"](api, desktop, proc.benchmark_job, proc.pid, worker, stage / gui.name,
                                                 console, job)
-                check_members(job, record["pids"], record["creation100ns"])
+                check_members(job, record["pids"], record["creation100ns"], gui.name)
             except (OSError, ValueError) as error:
                 record["failedJobObservation"] = job
                 raise ValueError(f"Recovery job membership: {error}") from error
@@ -166,7 +175,7 @@ def main(cpu):
             raise ValueError("The recovery inputs differ from the timed CPU build on this host")
         record.update(sources=sources(record["revision"]), measurement=sha(cpu / "result.json"),
                       images=[timing["binary"], worker["worker"]])
-        observe(cpu, api, out, record)
+        observe(cpu / "cpu.exe", cpu / WORKER, api, out, record)
         record["verified"] = check(out, record)
         record["status"] = "passed"
     except Exception as error:

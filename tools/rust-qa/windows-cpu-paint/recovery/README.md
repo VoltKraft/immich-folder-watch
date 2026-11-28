@@ -38,3 +38,40 @@ validates the native pixel-difference report against the input observer's
 source, both PNG hashes, physical crop dimensions and reported changed rows
 and columns. The pixel counts are measured by System.Drawing on the native host. The [texture handoff](../handoff/README.md) exercises a supported
 device that switches drawing back to wgpu on an unsupported sampler.
+
+## Ordinary retained editor on the local Windows x64 console
+
+Run the ordinary observation as the standard test user on the unlocked Default
+desktop of the disposable Windows Server 2025 x64 VM. Supply the original
+ordinary desktop and tray compiler ZIPs from one revision, with their
+respective Actions archive SHA-256 values. The desktop compiler receipt must
+identify the integrated CPU painter and retained window lifetime. The tray
+archive supplies the original inventory worker. The observer checks both
+native PE images and records the compiler receipts and its own checkout.
+
+```powershell
+$trial = @(
+    '--desktop', $desktopZip, '--desktop-sha256', $desktopSha256,
+    '--tray', $trayZip, '--tray-sha256', $traySha256,
+    '--head', $compilerCommit, '--output', $observationDirectory
+)
+python -B tools/rust-qa/windows-cpu-paint/recovery/ordinary.py @trial
+```
+
+Use a fresh observation directory. The subject receives an isolated profile
+with a saved German editor preference and a private loopback inventory.
+The test destroys the first WARP device while the field is visible, edits the
+recovered field on the replacement HWND, waits for the original worker's next
+inventory and quits. The report records the input desktop before the trial and
+after cleanup.
+
+Preserve both ZIPs and the complete observation directory, including
+`result.json`, `subject.log`, and the original field reports and PNGs. On
+the recorded observer checkout, pass the same inputs and add `--replay`.
+The reader works on Linux or Windows and verifies the archives, native PE
+types, recorded sources, job membership, device sequence, frame transfers
+and physical field evidence.
+
+```powershell
+python -B tools/rust-qa/windows-cpu-paint/recovery/ordinary.py @trial --replay
+```
