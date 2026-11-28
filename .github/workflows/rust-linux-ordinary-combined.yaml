@@ -6,6 +6,14 @@ on:
     paths:
       - '.github/workflows/rust-linux-ordinary-combined.yaml'
       - 'tools/rust-qa/combined-profile/ordinary/**'
+      - 'tools/rust-qa/combined-profile/src/**'
+      - 'tools/rust-qa/combined-profile/Cargo.*'
+      - 'tools/rust-qa/gui/Cargo.*'
+      - 'tools/rust-qa/gui/src/**'
+      - 'tools/rust-qa/yaml/Cargo.*'
+      - 'tools/rust-qa/yaml/src/**'
+      - 'rust/Cargo.toml'
+      - 'rust/crates/**'
   workflow_dispatch:
 
 permissions:
@@ -61,12 +69,27 @@ jobs:
             --selection "$AREA/selection" --selection-sha256 "$digest" \
             --vendor "$AREA/compiler-supply/registry/src/reviewed" --output "$AREA/native"
 
+      - name: Locate the reviewed original fonts in each native executable
+        run: |
+          read -r digest _ < <(sha256sum "$AREA/native/native.json")
+          /usr/bin/python3 -IB "$COMBINED/ordinary/elf_fonts.py" "$AREA/native" --native-sha256 "$digest" \
+            --inventory "$AREA/runs/baseline/inventory.json" > "$AREA/elf-fonts.json"
+
       - name: Observe the original editor and native input on X11
         run: /usr/bin/python3 -B tools/rust-qa/gui/native.py --backend x11 --input --binary "$AREA/native/bin/native-gui-assessment"
 
       - name: Observe the original editor and native input on Wayland
         if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
         run: /usr/bin/python3 -B tools/rust-qa/gui/native.py --backend wayland --input --binary "$AREA/native/bin/native-gui-assessment"
+
+      - name: Verify both native executables and their original desktop observations
+        run: |
+          shopt -s nullglob
+          x11=(artifacts/rust/gui-run/x11-*/results.json)
+          wayland=(artifacts/rust/gui-run/wayland-*/results.json)
+          test "${#x11[@]}" = 1 && test "${#wayland[@]}" = 1
+          /usr/bin/python3 -IB "$COMBINED/ordinary/desktop_readback.py" --native "$AREA/native" \
+            --x11 "${x11[0]}" --wayland "${wayland[0]}" --output "$AREA/desktop-readback.json"
 
       - name: Archive source selection, programs, compiler records and desktop observations
         if: ${{ !cancelled() }}
@@ -77,6 +100,8 @@ jobs:
             artifacts/rust/combined-profile/runs/baseline/
             artifacts/rust/combined-profile/selection/
             artifacts/rust/combined-profile/native/
+            artifacts/rust/combined-profile/desktop-readback.json
+            artifacts/rust/combined-profile/elf-fonts.json
             artifacts/rust/gui-run/*/*.json
             artifacts/rust/gui-run/*/*.log
           if-no-files-found: error

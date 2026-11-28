@@ -1,5 +1,6 @@
 """Build the ordinary GUI and combined smoke executable from the same frozen Linux resolution."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -18,6 +19,18 @@ from sources import QA, ROOT, SCOPE, read, sha256, source_config, write
 from units import compiler_units
 
 BINARIES = ("ifw-combined-assessment", "native-gui-assessment")
+
+
+def archive_project(output, project, source_hashes, lock_sha256):
+    files = {**source_hashes, "tools/rust-qa/combined-profile/Cargo.lock": lock_sha256}
+    sources = {}
+    for name, expected in files.items():
+        data = (project / name).read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError("Changed staged source while creating the project archive: " + name)
+        sources[name] = data
+    sources["LICENSE"] = (ROOT / "LICENSE").read_bytes()
+    return selection.notices.write_archive(output / "project-sources.zip", sources)
 
 
 def verify_programs(stream, target):
@@ -98,9 +111,11 @@ def build(args):
                     if sha256(copied) != pin["sha256"]:
                         raise ValueError("Wrong staged font " + source.name)
                     record["fonts"][source.name] = pin["sha256"]
+            source_hashes = read(snapshot)
             if (sha256(combined / "Cargo.toml") != profile["manifestSha256"]
-                    or selection.project_hashes(project, gui, combined, "linux") != read(snapshot)):
+                    or selection.project_hashes(project, gui, combined, "linux") != source_hashes):
                 raise ValueError("The generated manifest or staged sources differ from the ordinary Linux selection")
+            record["projectArchiveSha256"] = archive_project(output, project, source_hashes, profile["lockSha256"])
             prefix = linux_namespace(toolchain, vendor, build_dir, fixture, sqlite["flags"])
             prefix[-1:] = ["--ro-bind", str(project / "rust/Cargo.toml"), "/project/rust/Cargo.toml",
                            "--ro-bind", str(project / "rust/crates"), "/project/rust/crates",
