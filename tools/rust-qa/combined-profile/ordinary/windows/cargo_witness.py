@@ -3,13 +3,15 @@ import json
 from pathlib import PureWindowsPath
 from urllib.parse import unquote, urlsplit
 
-from source_index import TARGET
+from source_index import ARCHIVES, TARGET
 
 BINARIES = {"ifw-combined-assessment": "combined-profile", "native-gui-assessment": "gui"}
 
 
-def verify_programs(stream, project, build):
+def verify_programs(stream, project, build, native_target=TARGET):
     """Return source, manifest and executable per program. Accept UTF-8 lines as bytes or text."""
+    if native_target not in ARCHIVES:
+        raise ValueError("Unexpected native Windows target")
     project, build = PureWindowsPath(project), PureWindowsPath(build)
     if (not project.is_absolute() or project.name != "project" or build != project.parent / "build"
             or ".." in project.parts):
@@ -38,7 +40,7 @@ def verify_programs(stream, project, build):
         crate = project / "tools/rust-qa" / BINARIES[name]
         manifest = PureWindowsPath(row["manifest_path"])
         source = PureWindowsPath(target["src_path"])
-        exe = build / TARGET / "release" / (name + ".exe")
+        exe = build / native_target / "release" / (name + ".exe")
         url = urlsplit(row["package_id"])
         if (url.scheme != "path+file" or url.netloc or url.query or url.fragment != name + "@0.0.0"
                 or PureWindowsPath(unquote(url.path).removeprefix("/")) != crate

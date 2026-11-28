@@ -11,7 +11,7 @@ from urllib.parse import quote
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from cargo_witness import BINARIES, verify_programs
-from compile_x64 import verify_unit_sources
+from windows_compiler import verify_unit_sources
 from source_index import FILES, TARGET, derive, digest, load_index, verify_files
 
 PROJECT = PureWindowsPath("D:/runner temp/job/project")

@@ -50,3 +50,34 @@ Review source, graph and notice differences against the previous selection befor
 updated index. The native compiler always reads the checked-in index. For the original selection,
 running this command with receipt SHA-256
 `cbf7518754093124c4dfb10fb440f0f3158c23a649601f34623f5d4840b1e637` reproduces the checked-in file.
+
+## Native Windows ARM64 editor and combined storage trial
+
+The ARM64 selection from the same original Fedora receipt has 251 normal/build package
+identities and 615 edges. Its editor uses the retained eframe and winit sources, the
+ARM64 DX12 presentation policy and the reviewed text stack. The regenerated graph,
+lock, notices, project sources and original `arm64-source.zip` must match that target's
+[seven source pins](arm64-source-index.json). The ARM64 source-index generator uses
+`--target aarch64-pc-windows-msvc`.
+
+In the native ARM64 Visual Studio environment on the disposable rewrite runner, provide the
+pinned toolchain and a completed baseline source/graph resolution. Then run
+
+```powershell
+python -B tools/rust-qa/combined-profile/ordinary/windows/native_arm64.py --baseline artifacts/rust/combined-profile/runs/aarch64-pc-windows-msvc --fetch --output artifacts/rust/combined-profile/runs/ordinary-arm64-inputs --observations artifacts/rust/combined-profile/runs/ordinary-arm64-observed
+```
+
+The compiler records two distinct ARM64 release targets and their import reports. Both
+runtime fixtures use these exact PEs. The original Windows storage fixture opens a held
+synthetic file, verifies the bundled SQLite source and options, performs a SQL round trip
+and checks five upload-body identities after rewinding. The transport portion decodes a
+WebSocket ping frame from memory and constructs an HTTPS request. Network exchanges have
+their own [native transport fixture](../../../realtime/README.md).
+
+The editor trial uses the ordinary unlocked input desktop. Its WinEvent observer follows
+one owned HWND through native Close, a hidden interval and a synthetic Open. It records
+reopening of the same HWND and DX12 device, the native presentation modes on a CPU adapter,
+the applied frame latency when Mailbox is offered, and matching frame-pass counts at Quit.
+The fixture runs with a private profile and closes its own process tree. The original
+foreground log, desktop contexts, window events and image digests accompany `native.json`.
+The separate compiler and observation directories must both be retained.
