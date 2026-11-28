@@ -4,11 +4,11 @@ One development executable resolves the desktop, native service bindings, filesy
 
 ## Resolution and feature unification
 
-The ordinary Windows x64 editor has a separate compiler path for the
-automatic CPU painter. The combined executable and its archived SPDX, notices
-and relink results belong to the lock recorded above. A combined executable
-with the painter needs new compiler, licensing and relink evidence against
-its own selected sources. [Ordinary x64 graph and original grants](rw02-gui-dependencies.md#ordinary-windows-x64-painter).
+The archived combined executables, SPDX documents, notices and relink results
+belong to their recorded locks. The current ordinary editors have a separate
+four-target resolution against the combined transport and storage dependencies.
+[Ordinary editor source and lock comparison](#ordinary-editor-with-the-combined-transport-and-storage-graph) ·
+[Original x64 painter grants](rw02-gui-dependencies.md#ordinary-windows-x64-painter).
 
 The manifest selects the GUI's egui/epaint reconstruction, AccessKit, clipboard, X11/Wayland/Vulkan on Linux and DX12 on Windows. Linux adds the reviewed zbus service and parented portal dependencies. Windows adds the Shell, COM and related Win32 bindings. The shared dependencies select bundled rusqlite with backup, both serde-saphyr codec directions, SHA-256, Tokio, reqwest with an explicit rustls/ring provider, and the existing Tungstenite handshake/frame path. The root directly links the five first-party libraries. The ordinary watch-event probe uses first-party Rust and operating-system interfaces. Its operating-system behavior has its own native evidence. [GUI](rw02-gui-dependencies.md) · [Platform services](rw02-portal-dialog.md) · [Windows services](../../tools/rust-qa/windows-services/Cargo.toml) · [Watch events](rw02-watch-events.md) · [Codec](rw02-legacy.md) · [Storage](rw02-storage-inputs.md) · [YAML](rw02-yaml.md) · [Transport](rw02-realtime-transport.md)
 
@@ -483,6 +483,56 @@ digest changed the generator record and document namespace. The archived
 input and output hashes are in
 `artifacts/rust/combined-profile/verification/windows-startup-prior-archives-01/readback.json`,
 SHA-256 `d6040408255e06ee88272f527fb49ee54b23dc69418d1258471f06446c34277b`.
+
+## Ordinary editor with the combined transport and storage graph
+
+Cargo 1.100.0 resolved the ordinary GUI as a path dependency of the existing
+combined assessment. This keeps the original transport, bundled SQLite,
+platform and filesystem dependencies in scope. The comparison re-read
+the four archived normal/build trees and license inventory for the prior
+combined lock `ff44785e595316c7182d7a020b5904f632c67fa0ac0e8d5d239c684794c00793`.
+Linux resolves eframe and winit from the reviewed registry directory. Both
+Windows editors use the retained eframe/winit reconstruction. Only Windows x64 adds the
+patched egui-wgpu and CPU painter. Cargo source overrides apply to the whole
+workspace, so these ordinary source selections require three manifest/lock
+pairs. [Expected hashes, packages and edges](../../tools/rust-qa/combined-profile/ordinary/profile.json).
+
+| Target | Packages, prior → current | Normal/build edges | Current Cargo.lock SHA-256 |
+| --- | ---: | ---: | --- |
+| Linux x64 | 338 → 340 | 969 | `c9d33d5592f40a1b3bd01316e3c620d91dedd169f29b734045b0bdb2190fedf7` |
+| Linux ARM64 | 337 → 339 | 969 | `c9d33d5592f40a1b3bd01316e3c620d91dedd169f29b734045b0bdb2190fedf7` |
+| Windows x64 | 250 → 255 | 624 | `59d5c03f7cda9a52ce16c6ac65f6af312abcda1edbd4e51ea75fd1c6c4b92c3f` |
+| Windows ARM64 | 249 → 251 | 615 | `8a6ac15a26cd142977812901f4fa6145463e944dcb4ec3fe6d318d544a897d08` |
+
+All four gain the repository's editor and YAML packages. On Windows x64,
+`hdrshot-egui-backend 0.2.0`, `constify 0.0.1` and `strength_reduce 0.2.4`
+enter the graph. The only changed feature on a previously selected external
+package is `extra-traits` on `syn 2.0.119`, already used by the ordinary
+x64 painter. Every dependency edge was present in the two input graphs,
+apart from the new direct dependency on the ordinary editor. The inactive
+lock entries were also compared, including their source and checksum.
+
+Two Fedora offline runs produced the same 20 files, including all three
+locks, the four feature/edge reports and both Windows source archives. One
+run reauthenticated the prepared directory, and the other rebuilt it from
+the 473 cached original archives with one extraction worker. The x64 source
+archive matched the original native editor compiler archive member at
+`8357fe7`, SHA-256 `9d10b4d68adb06c954242bddf395df49d9ae8e330d8659c963c17ddf58173863`.
+The supplemental notice ZIP contains 20 original files for x64 and five for
+Windows ARM64. The source inventories and ZIP digests accompany the resolved
+graphs. Native linking, runtime tests and package attribution of a combined
+binary using these selections remain outstanding.
+[Native x64 source archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299757/artifacts/15276036908).
+
+With the pinned toolchain, existing source caches and unpacked prior combined
+reports, reproduce from the repository root. The output must be a new
+directory. The receipt indexes the resulting files by SHA-256.
+
+```sh
+python3 -IB tools/rust-qa/combined-profile/ordinary/run.py \
+  --baseline artifacts/rust/combined-profile/runs/windows-startup-source-review-01 \
+  --output artifacts/rust/combined-profile/ordinary-replay
+```
 
 ## Reproduction
 
