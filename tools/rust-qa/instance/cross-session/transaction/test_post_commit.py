@@ -1,11 +1,15 @@
 """Check the private post-commit inventory and its detached interpretation."""
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+from unittest.mock import Mock
 import unittest
 
 import replay
+from observe_installed_writer import stock_inventory
 
 
 HERE = Path(__file__).resolve().parent
@@ -14,6 +18,22 @@ MODERN = (HERE / 'admin.ps1').read_bytes()
 
 
 class InventoryTests(unittest.TestCase):
+    def test_toolhelp_must_include_the_live_observer_before_reporting_which_wpf_processes_exist(self):
+        pid, image = os.getpid(), Path(sys.executable).name
+        api = Mock()
+        api.processes.side_effect = OSError('process enumeration failed')
+        with self.assertRaises(OSError):
+            stock_inventory(api)
+        api.processes.side_effect = None
+        for missing in ({}, {pid + 1: (0, image)}, {pid: (0, 'other.exe')}):
+            api.processes.return_value = missing
+            with self.assertRaises(ValueError):
+                stock_inventory(api)
+        api.processes.return_value = {pid: (0, image)}
+        self.assertEqual(stock_inventory(api), {'observerPid': pid, 'observerImage': image, 'wpfPids': []})
+        api.processes.return_value[pid + 1] = (0, 'IMMICHFOLDERWATCH.EXE')
+        self.assertEqual(stock_inventory(api)['wpfPids'], [pid + 1])
+
     def test_success_requires_distinct_path_and_complete_process_observations(self):
         class Archive:
             def read(self, key):
@@ -29,6 +49,17 @@ class InventoryTests(unittest.TestCase):
                      processStatus='enumerated', processError=None, processes=[])
         z.files[replay.INVENTORY] = clear
         self.assertEqual(replay.post_commit(z, snapshot, MODERN)['processObserver'], 'Win32_Process and Toolhelp')
+        observer = dict(pid=125, image='python.exe')
+        checked = dict(observerPid=125, observerImage='PYTHON.EXE', wpfPids=[])
+        new = dict(snapshot, toolhelpSnapshot=checked)
+        self.assertEqual(replay.post_commit(z, new, MODERN, observer=observer)['toolhelpSnapshot'], checked)
+        for candidate in (snapshot, dict(snapshot, toolhelpSnapshot=dict(checked, observerPid=126)),
+                          dict(snapshot, toolhelpSnapshot=dict(checked, observerImage='other.exe')),
+                          dict(snapshot, toolhelpSnapshot=dict(checked, wpfPids=[805]))):
+            with self.assertRaises(ValueError):
+                replay.post_commit(z, candidate, MODERN, observer=observer)
+        with self.assertRaises(ValueError):
+            replay.post_commit(z, new, MODERN)
         for changed in (dict(pathStatus='indeterminate'), dict(pathStatus='present'), dict(processStatus='indeterminate'),
                         dict(processes=None), dict(processes=[dict(pid=61, session=2, image='installed-path')])):
             with self.subTest(changed=changed), self.assertRaises(ValueError):

@@ -66,7 +66,7 @@ def verify_running_veto(z, manifest, admin, result):
     return process['pid']
 
 
-def post_commit(z, snapshot, admin_source):
+def post_commit(z, snapshot, admin_source, *, observer=None):
     extended = INVENTORY.encode('ascii') in admin_source
     require((INVENTORY in z.files) == extended, 'Post-commit inventory differs from the original observer')
     state = read(z, 'committed.json')
@@ -82,7 +82,15 @@ def post_commit(z, snapshot, admin_source):
         require(inventory['processStatus'] == 'enumerated' and inventory['processError'] is None,
                 'Post-commit process inventory status: ' + str(inventory['processStatus']))
         require(inventory['processes'] == [], 'Post-commit process snapshot did not report zero matching processes')
-    return {'installedProduct': state['product'], 'originalExecutable': STOCK_EXE,
+    checked = {}
+    require(('toolhelpSnapshot' in snapshot) == (observer is not None), 'Standard-user inventory differs from its observer')
+    if observer is not None:
+        sample = snapshot['toolhelpSnapshot']
+        require(type(sample['observerPid']) is int and sample['observerPid'] == observer['pid'] > 0
+                and sample['observerImage'].casefold() == observer['image'].casefold() and sample['wpfPids'] == [],
+                'Standard-user process snapshot differs from the original observer identity or includes WPF')
+        checked['toolhelpSnapshot'] = sample
+    return {**checked, 'installedProduct': state['product'], 'originalExecutable': STOCK_EXE,
             'originalLaunchWin32Error': snapshot['oldLaunchWin32Error'], 'originalShortcutCount': len(state['shortcuts']),
             'observedWpfProcesses': state['runningWpf'],
             'processObserver': 'Win32_Process and Toolhelp' if extended else 'Get-Process and Toolhelp',
@@ -156,7 +164,9 @@ def replay(guest_zip, compiler_zip, profile_zip, checkout_zip, require_running_v
                 'trialMsiSha256': admin['candidateSha256'].lower(), 'exits': admin['exits'],
                 'ordinarySession': own['sessionId'], 'restoredWpfPid': result['restoredWpf']['token']['pid'], 'profileSha256': files}
         admin_source = subprocess.check_output(['git', 'show', guest['observerRevision'] + ':' + prefix + 'admin.ps1'])
-        receipt['postCommit'] = post_commit(z, result['phases']['committed'], admin_source)
+        standard_source = subprocess.check_output(['git', 'show', guest['observerRevision'] + ':' + prefix + 'standard.py'])
+        observer = own if b"'toolhelpSnapshot'" in standard_source else None
+        receipt['postCommit'] = post_commit(z, result['phases']['committed'], admin_source, observer=observer)
         if require_running_veto or 'util.nupkg' in manifest:
             receipt['activeWpfPid'] = verify_running_veto(z, manifest, admin, result)
         return receipt

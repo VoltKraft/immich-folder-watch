@@ -11,7 +11,7 @@ from zipfile import ZipFile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from observe_installed_writer import (ADMIN, APP, APP_SHA, DECISION, HERE, Accounts, Win32,
                                       desktop_state, identify_window, instance, interactive,
-                                      ordinary, qualifies, require, stage, wpf_tray_receiver, write)
+                                      ordinary, qualifies, require, stage, stock_inventory, wpf_tray_receiver, write)
 
 ARCHIVE = '0f19d7e208bb84aa0aa9839da944cafc0cdf17ea91a3e47bae222af4bdf4b634'
 PROFILE_ARCHIVE = '0f30bc04dfe0337bf4bb5cab177d1ee048a314d342618f59719343c4d42dbcae'
@@ -103,8 +103,8 @@ def run(disc, work, *, rust_yaml_return=False):
     for phase in PHASES:
         if phase != 'baseline':
             wait_for_admin(phase)
-        require(not any(image.lower() == APP.name.lower() for _, image in Win32().processes().values()),
-                f'An old worker was active at {phase}')
+        inventory = stock_inventory(Win32())
+        require(not inventory['wpfPids'], f'An old worker was active at {phase}')
         absent = phase == 'committed'
         require(CANDIDATE.is_file() == absent and APP.is_file() != absent, f'Unexpected installed paths at {phase}')
         if absent:
@@ -130,6 +130,8 @@ def run(disc, work, *, rust_yaml_return=False):
         require(hashes == original, f'The installation changed the application profile at {phase}')
         snapshot = {'profile': hashes, 'preflight': preflight.returncode, 'probeSha256': instance.sha(command),
                     'oldExeSha256': None if absent else APP_SHA, 'oldLaunchWin32Error': 2 if absent else None}
+        if absent:
+            snapshot['toolhelpSnapshot'] = inventory
         result['phases'][phase] = snapshot
         if rust_yaml_return and phase == 'committed':
             from rust_return import prepare

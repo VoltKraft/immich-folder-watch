@@ -238,6 +238,15 @@ unresolved path, a process-query failure or any matching row stops the
 trial. The read-only check samples the known installation at this point
 in time. Other executable names and later launches remain outside it.
 
+The standard user's Toolhelp check now requires the observer's own PID
+and executable name in the system snapshot before it reports zero WPF
+processes. A snapshot with zero total processes cannot satisfy that
+condition while the observer is running. The post-commit result records
+the matching observer row and WPF PIDs. The detached reader checks these
+against the original process identity. Synthetic tests cover missing
+or mismatched observer rows, a failed query and a live WPF process.
+The earlier guest archives predate this additional recorded row.
+
 Local tests exercised the actual PowerShell reader with synthetic CIM
 responses and checked that the detached reader rejected missing, occupied
 and indeterminate observations. The earlier archives used `Get-Process`

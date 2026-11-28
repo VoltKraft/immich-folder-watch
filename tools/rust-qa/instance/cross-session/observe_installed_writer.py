@@ -3,7 +3,7 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 import subprocess
 import sys
@@ -53,8 +53,18 @@ def registered():
         return {name: winreg.QueryValueEx(k, name)[0] for name in ('DisplayName', 'DisplayVersion', 'Publisher', 'WindowsInstaller')}
 
 
+def stock_inventory(api):
+    processes = api.processes()
+    pid = os.getpid()
+    require(pid in processes and processes[pid][1].casefold() == Path(sys.executable).name.casefold(),
+            'The system process snapshot omitted the running observer or returned a different image')
+    stock = PureWindowsPath(APP).name.casefold()
+    return {'observerPid': pid, 'observerImage': processes[pid][1],
+            'wpfPids': sorted(p for p, (_, image) in processes.items() if image.casefold() == stock)}
+
+
 def desktop_state(api, wpf=None):
-    pids = sorted(pid for pid, (_, image) in api.processes().items() if image.lower() == APP.name.lower())
+    pids = stock_inventory(api)['wpfPids']
     expected = [] if wpf is None else [wpf.pid]
     require(pids == expected, 'Unexpected installed process inventory')
     result = {'wpfPids': pids, 'registered': registered()}
