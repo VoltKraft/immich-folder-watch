@@ -18,6 +18,9 @@ ARM = TARGET["ARM64"][0]
 WORKFLOW = "Rust Windows ARM64 notification after quiet time"
 APP_WORKFLOW = "Rust Windows ARM64 notification in app state after quiet time"
 APP_MODE = "after-quiet-app"
+SHOW_WORKFLOW = "Rust Windows ARM64 notification with Show Desktop"
+SHOW_MODE = "show-desktop"
+SHOW_OBSERVERS = ("toast_show_desktop.py", "toast_show_desktop.ps1", "notification_host.py")
 SOURCE = "tools/rust-qa/windows-services/toast_eligibility.py"
 OBSERVERS = ("toast_eligibility.py", "toast_console.py", "toast_console.ps1", "toast_settings.ps1")
 LIMIT = 65 * 60
@@ -54,7 +57,7 @@ class NotificationState:
 def dedicated():
     toast_history.request_identity(ARM)
     mode = os.environ.get("IFW_QA_TOAST_ELIGIBILITY")
-    if ((mode, os.environ.get("GITHUB_WORKFLOW")) not in (("wait", WORKFLOW), (APP_MODE, APP_WORKFLOW))
+    if ((mode, os.environ.get("GITHUB_WORKFLOW")) not in (("wait", WORKFLOW), (APP_MODE, APP_WORKFLOW), (SHOW_MODE, SHOW_WORKFLOW))
             or os.environ.get("GITHUB_JOB") != "observe" or os.environ.get("IFW_QA_TOAST_POLICY") != "permitted"):
         raise ValueError("Use the dedicated ARM64 notification eligibility job")
     return mode
@@ -64,7 +67,8 @@ def identity(desktop):
     head = os.environ["GITHUB_SHA"]
     (_, original) = paths(ARM)
     build = json.loads((original / "result.json").read_bytes())
-    sources = verify_checkout(ROOT, [HERE / name for name in OBSERVERS], head)
+    names = OBSERVERS + (SHOW_OBSERVERS if os.environ.get("IFW_QA_TOAST_ELIGIBILITY") == SHOW_MODE else ())
+    sources = verify_checkout(ROOT, [HERE / name for name in names], head)
     if (build["target"] != ARM or build["head"] != head or build["workflowRun"] != os.environ["GITHUB_RUN_ID"]
             or build["workflowAttempt"] != os.environ["GITHUB_RUN_ATTEMPT"] or build["checkoutVerified"] is not True
             or any(build["sourceFiles"].get(name) != digest for name, digest in sources.items())
@@ -78,7 +82,7 @@ def identity(desktop):
 def reached(mode, previous, current):
     if mode == "wait":
         return "accepts-notifications" if current == ACCEPTS else None
-    if mode == APP_MODE:
+    if mode in (APP_MODE, SHOW_MODE):
         return "app-after-quiet-time" if (previous, current) == (QUIET, APP) else None
     raise ValueError("Unknown Shell notification comparison")
 
@@ -98,7 +102,7 @@ def window_facts(desk):
 
 def sample_console(state, desk, mode):
     row = state.sample()
-    if mode == APP_MODE:
+    if mode in (APP_MODE, SHOW_MODE):
         begin = state.read_counter(state.counter)
         row["windows"] = dict(beginQpc=begin, **window_facts(desk), endQpc=state.read_counter(state.counter))
     return row
@@ -177,7 +181,8 @@ def during_sender():
     before = desk.context()
     out = ART / ("toast-eligibility-" + ARM)
     prior = json.loads((out / "wait.json").read_bytes())
-    report = dict(**identity(before), desktopBefore=before, frequency=state.frequency, samples=[])
+    native = identity(before)
+    report = dict(**native, desktopBefore=before, frequency=state.frequency, samples=[])
     if any(prior[key] != value for key, value in report.items() if key not in ("desktopBefore", "samples")):
         raise ValueError("The waiting console or native source changed before sending")
     requested = APP if mode == APP_MODE else ACCEPTS
@@ -206,7 +211,16 @@ def during_sender():
     try:
         if not ready.wait(5) or not report["samples"] or report["samples"][0]["state"] != requested:
             raise ValueError("The Shell state changed before starting the original sender trial")
-        yield (lambda: guard_app_launch(report, desk, state)) if mode == APP_MODE else None
+        if mode == SHOW_MODE:
+            from toast_show_desktop import guard
+
+            def guard_exposed():
+                row = guard(native, desk, state)
+                report.setdefault("beforeNormalLaunch", []).append(row)
+
+            yield guard_exposed
+        else:
+            yield (lambda: guard_app_launch(report, desk, state)) if mode == APP_MODE else None
     finally:
         stop.set()
         thread.join(5)
@@ -275,13 +289,13 @@ def verify(directory, frames):
     if sha(binary) != native["binarySha256"]:
         raise ValueError("The archived executable differs from the sender that issued the ordinary Show")
     workflow = waited["workflow"]
-    if workflow not in (WORKFLOW, APP_WORKFLOW):
+    if workflow not in (WORKFLOW, APP_WORKFLOW, SHOW_WORKFLOW):
         raise ValueError("Unknown dedicated workflow in the wait receipt")
-    mode = APP_MODE if workflow == APP_WORKFLOW else "wait"
+    mode = {APP_WORKFLOW: APP_MODE, SHOW_WORKFLOW: SHOW_MODE, WORKFLOW: "wait"}[workflow]
     expected = dict(head=native["head"], run=native["run"], attempt=native["attempt"], target=ARM,
                     workflow=workflow, job="observe", session=native["desktop"]["session"],
                     nativeBuildSha256=sha(directory / "native-build.json"))
-    names = [Path(SOURCE).with_name(name).as_posix() for name in OBSERVERS]
+    names = [Path(SOURCE).with_name(name).as_posix() for name in OBSERVERS + (SHOW_OBSERVERS if mode == SHOW_MODE else ())]
     files = {name: native["observerInputs"][name] for name in names}
     for receipt in (waited, trace):
         if (any(receipt[key] != value for key, value in expected.items()) or receipt["sources"] != files
@@ -334,6 +348,14 @@ def verify(directory, frames):
                         or not item["window"]["hwnd"] or item["session"] != expected["session"]):
                     raise ValueError("The original foreground or Shell window owner did not match its console")
         result["beforeNormalLaunch"] = launches
+    elif mode == SHOW_MODE:
+        from toast_show_desktop import verify as verify_switch
+        launches = trace["beforeNormalLaunch"]
+        if (not launches or len(launches) != sum(p["operation"] == "post-normal" for p in native["processes"])
+                or launches[-1]["state"]["endQpc"] > timing[1]):
+            raise ValueError("Missing a qualified desktop readback before the ordinary sender")
+        verify_switch(directory.parent / ("toast-show-desktop-" + ARM) / "transition.json",
+                      {**expected, "sources": files}, launches, waited, timing)
     return result
 
 

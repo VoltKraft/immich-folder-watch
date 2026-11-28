@@ -10,6 +10,8 @@ if ($env:GITHUB_ACTIONS -cne 'true' -or $env:RUNNER_ENVIRONMENT -cne 'github-hos
 $eligibleJob = $env:GITHUB_WORKFLOW -ceq 'Rust Windows ARM64 notification after quiet time' -and $env:IFW_QA_TOAST_ELIGIBILITY -ceq 'wait'
 $eligibleJob = $eligibleJob -or ($env:GITHUB_WORKFLOW -ceq 'Rust Windows ARM64 notification in app state after quiet time' -and
     $env:IFW_QA_TOAST_ELIGIBILITY -ceq 'after-quiet-app')
+$eligibleJob = $eligibleJob -or ($env:GITHUB_WORKFLOW -ceq 'Rust Windows ARM64 notification with Show Desktop' -and
+    $env:IFW_QA_TOAST_ELIGIBILITY -ceq 'show-desktop')
 if ($Action -ne 'Read' -and ($env:GITHUB_JOB -cne 'observe' -or
     ($env:GITHUB_WORKFLOW -cne 'Rust Windows ARM64 notification on a fresh console' -and !$eligibleJob) -or
     $env:IFW_QA_TOAST_POLICY -cne 'permitted')) {

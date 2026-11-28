@@ -415,3 +415,35 @@ Offline replay verified all 55 source hashes, the native sender SHA-256
 the full raw accessibility interval, the physical discovery rows and the
 Settings receipts. The original inputs and `discovery-comparison.json`
 are under `artifacts/rust/hosted-toast-history/app-state-trial/46118613866/`.
+
+### Show Desktop on the original ARM64 Explorer
+
+The [Show Desktop comparison](../../../.github/workflows/rust-windows-arm64-show-desktop.yaml)
+has its own disposable ARM64 runner and artifact, `rust-show-desktop-arm64-<revision>`.
+The earlier app-state run recorded a full-screen WWAHost window in 87 of 87
+physical sweeps. This comparison waits for the same transition from quiet
+time to app state, confirms the notification settings, then asks the original
+Explorer to show the desktop once. It uses the public taskbar operation.
+[Microsoft Shell.ToggleDesktop](https://learn.microsoft.com/en-us/windows/win32/shell/shell-toggledesktop).
+
+The observer records the original Explorer and taskbar HWNDs, owner threads,
+process creation times, unlocked input desktop and two physical hit points.
+The center must initially hit the system WWAHost window identified during
+the wait. After the switch it must hit Explorer's desktop, and the taskbar
+point must hit the original taskbar. An ordinary send requires those hits
+and Shell state 5 immediately before launching the sender. The timed
+observer also measures the state on both sides of the WinRT call. The
+existing independent observers must find the exact title and body on the
+physical Shell banner and verify its screen crop.
+
+The workflow attempts restoration before reopening Settings, even if the
+sender or the first Shell call fails. A run-bound intent is written before
+each call. If the original foreground and physical hits have already
+returned, the observer verifies them directly. An exposed original Explorer
+permits one inverse action. An ambiguous surface or replaced process makes
+restoration fail. The observer checks the original full-screen window,
+Shell state and physical hits again. Its result is
+`toast-show-desktop-aarch64-pc-windows-msvc/transition.json` in the dedicated
+archive. Replay both `toast_eligibility.py --verify` and
+`toast_console.py --require-visible` as above. This comparison awaits its
+first native result.
