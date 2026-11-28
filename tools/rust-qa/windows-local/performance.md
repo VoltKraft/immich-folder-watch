@@ -40,6 +40,42 @@ Retain the complete output, including `inputs.json`, `etw-admission.json`, the o
 
 ## Ordinary x64 result at f997ee8
 
+### Complete repeat with the file observer
+
+The same standard user repeated all six trials after the guest administrator
+enabled the Kernel-File provider for that synthetic user's SID. Both
+PID-filtered observers completed. Each WPF and Rust run completed two verified
+passes over 100,000 files. The three Rust scans yielded 174, 123 and 124
+window responses during confirmed file activity. The benchmark froze the WPF
+limits before starting Rust.
+
+| Metric | WPF median | Rust median | Maximum | Result |
+| --- | ---: | ---: | ---: | --- |
+| Startup to first visible window, ms | 1393.28 | 412.48 | 1671.94 | Pass |
+| Visible CPU, % of one core | 4.86 | 0.00 | 5.86 | Pass |
+| Hidden CPU, % of one core | 8.99 | 0.00 | 10.79 | Pass |
+| Visible job working set, MiB | 129.06 | 183.80 | 141.97 | Exceeded |
+| Hidden job working set, MiB | 126.79 | 38.14 | 139.46 | Pass |
+| Idle close p95, ms | 12.24 | 25.28 | 22.24 | Exceeded |
+| Idle reopen p95, ms | 16.22 | 228.25 | 26.22 | Exceeded |
+| Scan close p95, ms | 35.63 | 23.78 | 45.63 | Pass |
+| Scan reopen p95, ms | 20.92 | 363.67 | 30.92 | Exceeded |
+| Visible presentation calls/s | 0.0662 | 0 | 0.133 | Pass |
+| Hidden presentation calls/s | 0 | 0 | 0.067 | Pass |
+
+The original 39-member ZIP is
+`artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-performance-01/attempt-2/original-guest.zip`,
+SHA-256 `89a4821825555c1a5b38e919363c45be23754805f1029151dea4a44a6288ac19`.
+The independent readback compared all returned members and reproduced the
+eleven decisions, including both application and file-observer clocks,
+job samples, GDI controls and the frozen WPF reference. Its output is
+`artifacts/rust/windows-painter-ordinary/performance-readback/attempt-2.json`,
+SHA-256 `f2fd9394acfe6074619e7d91331d4a604fc72b5caacb51ffe52c7f7c1cfc2b46`.
+The WPF startup check uses three reported durations. Only the Rust subject in
+this observer version also retained both startup counter values.
+
+### First run with partial ETW access
+
 On the 3072 MiB Server 2025 guest, the `bcd26da` observer ran the installed 3.0.4 WPF application three times, froze the reference budget, then ran the ordinary Rust executable three times. Seven limits passed and two were exceeded. The original standard account received Windows error 5 starting both traces. With membership in the guest's Performance Log Users group, the same non-elevated account could record DXGI/D3D9. The Kernel-File provider still refused activation. These six trials therefore have no measured scan limits. [Microsoft's ETW session permissions](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-starttracew).
 
 | Metric | Installed WPF | Ordinary Rust | WPF-derived maximum |

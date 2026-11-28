@@ -25,7 +25,11 @@ At `f997ee8` the archived native compiler source matched the Fedora offline reco
 [Guest procedure](../tools/rust-qa/windows-local/cpu-painter.md) ·
 [Earlier retained-window measurements](rust/rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053).
 
-The ordinary x64 editor at `f997ee8` exceeded two local WPF limits. Its visible job used 186.06 MiB against 142.94 MiB and its idle reopen p95 was 190.14 ms against 18.22 ms. Seven metrics passed. The first six runs lacked the file-provider permission needed to measure scan close and reopen. [Same-host measurements and original archive](../tools/rust-qa/windows-local/performance.md#ordinary-x64-result-at-f997ee8).
+The complete same-host comparison of `f997ee8` measured all eleven WPF limits.
+Seven passed. The Rust editor exceeded the visible working set (183.80 MiB
+against 141.97 MiB), idle close and reopen (25.28 and 228.25 ms) and scan reopen
+(363.67 ms against 30.92 ms). Each of six runs completed both 100,000-file passes.
+[All medians, limits and original archives](../tools/rust-qa/windows-local/performance.md#complete-repeat-with-the-file-observer).
 
 The ordinary x64 compiler now builds the editor with a retained HWND and
 the DX12 memory-usage hint. Two independent offline preparations reproduced
