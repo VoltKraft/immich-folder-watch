@@ -12,14 +12,11 @@
                  self.generation, dx12.latency_waitable_object
 --- a/src/main.rs
 +++ b/src/main.rs
-@@ -454,6 +454,7 @@
+@@ -454,3 +454,4 @@
      if std::env::var("IFW_QA_ISOLATED").as_deref() != Ok("1") {
          return Err("Use the synthetic isolated native QA launcher".into());
      }
 +    let _ready_evidence = ifw_frame_timing::frame_ready::Session::start();
-     let background = match std::env::args().nth(1).as_deref() {
-         Some("--background") => true,
-         #[cfg(windows)]
 --- a/src/native_window.rs
 +++ b/src/native_window.rs
 @@ -94,6 +94,7 @@

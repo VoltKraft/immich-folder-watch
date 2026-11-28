@@ -138,6 +138,11 @@ class WarmTests(unittest.TestCase):
             (project / "Cargo.toml").write_text("[package]\nname='unexpected'\n")
             with self.assertRaisesRegex(ValueError, "Changed source input"):
                 builder.originals(project)
+            (project / "Cargo.toml").write_bytes((builder.GUI / "Cargo.toml").read_bytes())
+            (project / "src").mkdir()
+            (project / "src/main.rs").write_text("fn main() {}\n")
+            with self.assertRaisesRegex(ValueError, "Unreviewed canonical main.rs"):
+                builder.originals(project)
 
     def test_staging_preserves_the_shared_inputs(self):
         if not (builder.GUI / "artifacts/text/egui").is_dir():

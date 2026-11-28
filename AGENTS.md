@@ -272,6 +272,8 @@ to reconcile project decisions, defaults, and recorded state.
   follow the original GUI and both inventory workers through the three
   Plasma menu selections after the private KDED watcher reloads.
   Use the dedicated native service fixtures with disposable profiles.
+  Compare [Linux background arguments](docs/rust/rw02-instance.md#linux-background-arguments-on-the-primary-and-secondary)
+  on a fresh desktop with and without a watcher and on the existing hidden primary.
   For [installed Windows activation](tools/rust-qa/windows-msi-interop/reverse/README.md)
   and [live worker backup](docs/development.md#installed-windows-worker-backup),
   use the pinned 3.0.4 menu helper and verify the worker's own shutdown log.

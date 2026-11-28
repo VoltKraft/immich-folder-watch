@@ -111,6 +111,10 @@ jobs:
             --subject artifacts/rust/performance/subjects/plasma-native \
             --output artifacts/rust/gui-run/delayed-watcher
 
+      - name: Observe legacy autostart arguments with and without a tray
+        if: ${{ !cancelled() && steps.pair.outcome == 'success' }}
+        run: /usr/bin/python3 -B tools/rust-qa/gui/native.py --backend x11 --launch-arguments
+
       - name: Reconstruct the audited Noble Plasma desktop
         if: ${{ !cancelled() && steps.pair.outcome == 'success' }}
         id: desktop
@@ -183,6 +187,7 @@ jobs:
             artifacts/rust/gui-native/${{ matrix.target }}/
             artifacts/rust/gui-run/ordinary-startup/
             artifacts/rust/gui-run/delayed-watcher/
+            artifacts/rust/gui-run/launch-arguments-x11-*/
             artifacts/rust/linux-services/tray-gui-handover/
             artifacts/rust/plasma/runs/
             artifacts/rust/flatpak-gui-launch-assessment/

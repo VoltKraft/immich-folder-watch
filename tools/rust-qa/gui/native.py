@@ -123,13 +123,13 @@ class X11Observer:
         return owner(self.display.display, atom(self.display.display, b"CLIPBOARD", 0))
 
 
-def run_case(stack, observer, name, background, tray, controls):
+def run_case(stack, observer, name, arguments, background, tray, controls):
     from session import checked_start, check_alive, wait_for
     start = clock()
     observer.poll()
     before = len(observer.events)
     log = Path("/qa") / f"{name}.log"
-    process = checked_start(stack, ["/app/native-gui-assessment", *(["--background"] if background else [])], log)
+    process = checked_start(stack, ["/app/native-gui-assessment", *arguments], log)
     steps = []
     launch = {}
 
@@ -204,13 +204,13 @@ def run_case(stack, observer, name, background, tray, controls):
     if not controls and expected_intent == "BackgroundStartup":
         if "DRAINED passes=0" not in messages or any(e["event"] == "map" for e in observer.events[before:]):
             raise RuntimeError("The never-shown process created a window or rendered a frame")
-    return {"case": name, **launch, "steps": [{**s, "time": round(s["time"] - start, 6)} for s in steps],
+    return {"case": name, "arguments": arguments, **launch, "steps": [{**s, "time": round(s["time"] - start, 6)} for s in steps],
             "window_events": [{**e, "time": round(e["time"] - start, 6)} for e in observer.events[before:]],
             "application": messages, "exit": process.returncode}
 
 
 def inside(backend, input_checks, ime, present_mode, capture, screen_reader=False, wayland_ime=False, monitors=False,
-           ibus_engine="anthy"):
+           ibus_engine="anthy", launch_arguments=False):
     sys.path.insert(0, "/driver")
     from session import checked_start, check_alive, private_session, wait_for
     if (Path.home() != Path("/tmp/home") or os.environ["DISPLAY"] != ":93"
@@ -259,21 +259,23 @@ def inside(backend, input_checks, ime, present_mode, capture, screen_reader=Fals
                 Path("/qa/results.json").write_text(json.dumps(evidence, indent=2, ensure_ascii=False) + "\n")
             return
 
-        def record(name, background, tray, controls):
+        def record(name, arguments, background, tray, controls):
             with ExitStack() as child:
-                result = run_case(child, observer, name, background, tray, controls)
+                result = run_case(child, observer, name, arguments, background, tray, controls)
             evidence["runs"].append(result)
             Path("/qa/results.json").write_text(json.dumps(evidence, indent=2) + "\n")
             print(f"{name} passed", flush=True)
 
-        record("absent-tray", True, False, True)
+        background = ["--background"]
+        mixed_alias = ["--unrelated", "--AutoStart"] if launch_arguments else background
+        record("absent-tray", mixed_alias, True, False, True)
         watcher_log = Path("/qa/watcher.log")
         watcher = checked_start(stack, [sys.executable, "/gui/watcher.py"], watcher_log)
         wait_for(lambda: check_alive(watcher, watcher_log) or "WATCHER_READY" in watcher_log.read_text(),
                  5, "Private watcher did not obtain its bus name")
-        record("background-quit", True, True, False)
-        record("background-activate", True, True, True)
-        record("foreground", False, True, True)
+        record("background-quit", mixed_alias, True, True, False)
+        record("background-activate", ["--unrelated", "--BACKground"] if launch_arguments else background, True, True, True)
+        record("foreground", ["--autostart-disabled"] if launch_arguments else [], False, True, True)
         if input_checks:
             from desktop_input import check_input
             evidence["input"] = check_input(stack, observer, backend, ime, screen_reader=screen_reader)
@@ -286,7 +288,8 @@ def launch(args):
     from linux import namespace
     parent = root / "artifacts/rust/gui-run"
     parent.mkdir(parents=True, exist_ok=True)
-    output = Path(tempfile.mkdtemp(prefix=f"{args.backend}-", dir=parent))
+    prefix = "launch-arguments-" if args.launch_arguments else ""
+    output = Path(tempfile.mkdtemp(prefix=f"{prefix}{args.backend}-", dir=parent))
     print("Native evidence directory", output, flush=True)
     (output / "namespace.json").write_text(json.dumps({
         key: os.readlink(f"/proc/self/ns/{key}") for key in ("net", "mnt", "pid", "ipc", "user")}))
@@ -322,6 +325,7 @@ def launch(args):
         *(["--setenv", "MESA_VK_WSI_PRESENT_MODE", args.present_mode] if args.present_mode else []),
         "--chdir", "/qa", "--",
         "/usr/bin/python3", "/gui/native.py", "--inside", "--backend", args.backend,
+        *(["--launch-arguments"] if args.launch_arguments else []),
         *(["--input"] if args.input else []), *(["--ime"] if args.ime else []),
         *(["--screen-reader"] if args.screen_reader else []),
         *(["--wayland-ime"] if args.wayland_ime else []), *(["--monitor-changes"] if args.monitor_changes else []),
@@ -341,6 +345,7 @@ def launch(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--backend", choices=("x11", "wayland"), default="x11")
+    parser.add_argument("--launch-arguments", action="store_true", help="Exercise the shipping Linux autostart arguments")
     parser.add_argument("--binary", type=Path, help="A native assessment executable from a release build")
     parser.add_argument("--input", action="store_true", help="Use the private AT-SPI registry and inject keyboard input")
     parser.add_argument("--ime", action="store_true", help="Exercise a private IBus XIM composition on X11")
@@ -363,5 +368,5 @@ if __name__ == "__main__":
     if (args.wayland_ime or args.monitor_changes) and (args.backend != "wayland" or args.input):
         parser.error("--wayland-ime and --monitor-changes use a dedicated --backend wayland session")
     sys.exit(inside(args.backend, args.input, args.ime, args.present_mode, args.capture, args.screen_reader,
-                    args.wayland_ime, args.monitor_changes, args.ibus_engine or "anthy")
+                    args.wayland_ime, args.monitor_changes, args.ibus_engine or "anthy", args.launch_arguments)
              if args.inside else launch(args))

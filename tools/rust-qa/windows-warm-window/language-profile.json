@@ -1,7 +1,23 @@
 {
-  "main": "4edc76ff7af596588264cf0c6ea8d3f55c13bde1eb21b585ce7dc73bd9abf74e",
+  "editors": {
+    "startupLanguage": {
+      "main": "4edc76ff7af596588264cf0c6ea8d3f55c13bde1eb21b585ce7dc73bd9abf74e",
+      "frameReadyMain": [
+        "0660062611fc6d920fac69b82c793c677e467dcc4881c4ae2ac3e24cc782fcbe",
+        "285d0613ef49348c43f7ac4c80be4b88052a2b9ca3289a2303ccd7c906090b08"
+      ]
+    },
+    "linuxLaunchArguments": {
+      "main": "780e3bec74d44f9ad27ad619c28b38ef4dc7b799c93bc96d734c11f6bf36a08b",
+      "frameReadyMain": [
+        "d091fb951f008ac66e9c92ab6d1fa9ff87d2c8b76ca4189a2fa7f6d7db5c1c1d",
+        "ea78da048bb2b661258d477396e85c8364c76ddf95239bc9189713bfc3288d65"
+      ]
+    }
+  },
   "builds": [
     {
+      "editors": ["startupLanguage"],
       "retained": {
         "canonicalLockSha256": "bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679",
         "canonicalManifestSha256": "40293313b276c9023e69b75741d356af9388c29f80566a892a2e08c0201d85fb",
@@ -14,6 +30,7 @@
       }
     },
     {
+      "editors": ["startupLanguage", "linuxLaunchArguments"],
       "retained": {
         "canonicalLockSha256": "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539",
         "canonicalManifestSha256": "4a71ed38209d72995c372137fdb153756d5b1ce99192c2f61f9ea5bf5c48f474",
@@ -25,9 +42,5 @@
         "manifests/native-gui-assessment/Cargo.toml": "e6f1dff3c9a3547ab3fec9ee0eecb7d638f82f6d051461dd1c625c68b8423072"
       }
     }
-  ],
-  "frameReadyMain": [
-    "0660062611fc6d920fac69b82c793c677e467dcc4881c4ae2ac3e24cc782fcbe",
-    "285d0613ef49348c43f7ac4c80be4b88052a2b9ca3289a2303ccd7c906090b08"
   ]
 }

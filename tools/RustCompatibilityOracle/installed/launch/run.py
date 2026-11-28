@@ -4,6 +4,8 @@ Run from the checkout with python3 -B tools/RustCompatibilityOracle/installed/la
 Place the release bundle in artifacts/rust/legacy-installer-inputs/v3.0.4 and the public
 Pages commit metadata in artifacts/rust/shipping-flatpak-launch/signature/3.0.4[-arm64].commitmeta.
 On a hosted runner, pass --hosted-runtime PATH to its verified native Platform deployment.
+Add --background-arguments to launch the signed application with a nonleading, mixed-case
+--AuToStArT flag both with and without an available tray before the ordinary two-launch check.
 """
 
 import argparse
@@ -69,13 +71,15 @@ def require_original_reopen(report):
             'Both ordinary exits and removal of the private installation are required')
 
 
-def outer(hosted_runtime):
+def outer(hosted_runtime, *, background_arguments=False):
     root = HERE.parents[3]
     qa = root / 'tools/rust-qa'
     drivers = [HERE / 'run.py', HERE / 'observe.py', HERE / 'graphics.py', HERE.parent / 'release.json',
                root / 'packaging/flatpak/repository-signing-key.asc', qa / 'gui/watcher.py',
                *(qa / 'performance' / p for p in ('linux.py', 'session.py', 'observations.py', 'x11.py', 'worker/second_launch.py')),
                *(qa / 'portal-dialog' / p for p in ('runtime_pin.py', 'flatpak_fixture.py'))]
+    if background_arguments:
+        drivers.extend([HERE / 'background_arguments.py', qa / 'gui/native.py'])
     dest = root / 'artifacts/rust/shipping-flatpak-launch'
     dest.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(dir=dest, prefix='x11-'))
@@ -92,10 +96,10 @@ def outer(hosted_runtime):
                 copy = frozen / name
                 copy.parent.mkdir(parents=True, exist_ok=True)
                 copy.write_bytes(data)
-        run_frozen(root, frozen, out, sources, hosted_runtime)
+        run_frozen(root, frozen, out, sources, hosted_runtime, background_arguments=background_arguments)
 
 
-def run_frozen(root, frozen, out, sources, hosted_runtime):
+def run_frozen(root, frozen, out, sources, hosted_runtime, *, background_arguments=False):
     qa = frozen / 'tools/rust-qa'
     launch = frozen / HERE.relative_to(root)
     sys.path[:0] = [str(launch), str(qa / 'portal-dialog'), str(qa / 'performance')]
@@ -122,6 +126,10 @@ def run_frozen(root, frozen, out, sources, hosted_runtime):
                   signatureUrl='https://voltkraft.github.io/immich-folder-watch/repo/objects/' + commit[:2] + '/' + commit[2:] + '.commitmeta',
                   signatureSha256=signature, publicKeySha256=sha(key), platform=runtime_receipt, graphics=graphics,
                   glRef=graphics['ref'], glCommit=graphics['commit'], glMetadata=graphics['metadata_sha256'])
+    optional_mounts = []
+    if background_arguments:
+        inputs['backgroundArguments'] = True
+        optional_mounts = ['--ro-bind', str(qa / 'gui'), '/gui']
     save(out / 'inputs.json', inputs)
     command = namespace(out, launch, None)
     (out / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
@@ -135,7 +143,7 @@ def run_frozen(root, frozen, out, sources, hosted_runtime):
         '--ro-bind', str(metadata), '/original.commitmeta', '--ro-bind', str(key), '/public-key.asc',
         '--ro-bind', str(qa / 'gui/watcher.py'), '/watcher.py', '--ro-bind', str(qa / 'portal-dialog'), '/portal-fixture', '--setenv', 'FLATPAK_SYSTEM_DIR', str(private),
         '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak', '--dir', '/run/user/0',
-        '--setenv', 'XDG_RUNTIME_DIR', '/run/user/0', '--chdir', '/qa', '--', '/usr/bin/python3', '-B', '/app/run.py', '--inside']
+        '--setenv', 'XDG_RUNTIME_DIR', '/run/user/0', *optional_mounts, '--chdir', '/qa', '--', '/usr/bin/python3', '-B', '/app/run.py', '--inside']
     try:
         subprocess.run(command, timeout=175, check=True)
     finally:
@@ -199,6 +207,10 @@ def inside():
                 report['apphostElfMachine'] = native_elf_machine(apphost, arch)
                 report['apphost'] = sha(apphost)
                 report['managedAssembly'] = sha(files / 'lib/immich-folder-watch/immich-folder-watch.dll')
+                if inputs.get('backgroundArguments'):
+                    sys.path.insert(0, '/gui')
+                    from background_arguments import observe_startup
+                    report['shippingAliasTrials'] = observe_startup(display, bus, inputs, report, out)
                 observe.run(display, bus, inputs, report, out)
             finally:
                 setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])
@@ -220,4 +232,7 @@ if __name__ == '__main__':
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--hosted-runtime', type=Path, help='verified native Platform deployment on a disposable runner')
-        outer(parser.parse_args().hosted_runtime)
+        parser.add_argument('--background-arguments', action='store_true',
+                            help='check the signed app with --unrelated-launch-option --AuToStArT with and without a tray')
+        args = parser.parse_args()
+        outer(args.hosted_runtime, background_arguments=args.background_arguments)

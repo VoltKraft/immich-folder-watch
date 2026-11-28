@@ -107,11 +107,11 @@ def reap_secondary(child, report):
             time.sleep(.01)
 
 
-def launch(subject, display, arguments, environment, before, window, report):
+def launch(subject, display, arguments, environment, before, window, report, log_name):
     if display.visible() is not None:
         raise RuntimeError("Launch requires the original window to be hidden")
     report.update(arguments=arguments, hiddenBefore=True, samples=[])
-    output = Path("/qa") / ("second-background.log" if arguments else "second-ordinary.log")
+    output = Path("/qa") / log_name
     with output.open("wb") as log:
         child = subprocess.Popen([GUI, *arguments], env=environment, stdin=subprocess.DEVNULL, stdout=log,
                                  stderr=subprocess.STDOUT, start_new_session=True)
@@ -179,11 +179,12 @@ def observe(stack, subject, display, leaf, window, report):
         raise ValueError("Expected the original subject's private GUI environment")
     report["environmentSha256"] = hashlib.sha256(raw).hexdigest()
     attempts = report["launches"] = []
-    for arguments in ([], ["--background"]):
+    for log_name, arguments in (("second-ordinary.log", []), ("second-background.log", ["--background"]),
+                                ("second-autostart.log", ["--unrelated", "--AutoStart"])):
         action(subject, display, False)
         attempt = {}
         attempts.append(attempt)
-        launch(subject, display, arguments, environment, baseline, window, attempt)
+        launch(subject, display, arguments, environment, baseline, window, attempt, log_name)
     previous = len(subject.inventories)
     start = time.monotonic()
     # Creating a child changes directory mtime and ctime. Enumerating the

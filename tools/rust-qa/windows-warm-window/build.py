@@ -35,8 +35,13 @@ def sha(path):
 def originals(canonical):
     pins = eframe_source.pins_for(canonical)
     eframe_source.checked_bytes(canonical / "Cargo.toml", pins["canonicalManifestSha256"])
-    if language_build(pins["canonicalLockSha256"]) is not None:
-        return {**ORIGINALS, "main.rs": language_profile()["main"]}
+    build = language_build(pins["canonicalLockSha256"])
+    if build is not None:
+        editors = language_profile()["editors"]
+        main = sha(canonical / "src/main.rs")
+        if main not in {editors[name]["main"] for name in build["editors"]}:
+            raise ValueError("Unreviewed canonical main.rs for this GUI lock")
+        return {**ORIGINALS, "main.rs": main}
     return ORIGINALS
 
 
@@ -53,7 +58,7 @@ def stage(project, *, canonical=None):
     shutil.copytree(canonical / "src", gui / "src")
     # Cargo's first-party paths and the reconstructed, audited text source trees retain their layout.
     shutil.copytree(canonical / "artifacts/text", gui / "artifacts/text")
-    if original["main.rs"] == language_profile()["main"]:
+    if language_build(sha(canonical / "Cargo.lock")) is not None:
         from gui.startup import vendor
         yaml = canonical.parent / "yaml"
         copied = gui.parent / "yaml"

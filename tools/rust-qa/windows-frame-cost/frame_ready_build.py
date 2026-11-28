@@ -39,12 +39,13 @@ def expected_sources(base, pins):
 def profile_pins(sources):
     pins = read(HERE / "frame-ready-pins.json")
     original = sources["application"]["main.rs"]
-    if original != pins["files"]["src/main.rs"][0]:
-        language_main = prepare.warm.language_profile()["frameReadyMain"]
-        if original != language_main[0]:
-            raise ValueError("Unreviewed retained main source for frame readiness")
-        pins["files"]["src/main.rs"] = language_main
-    return pins
+    if original == pins["files"]["src/main.rs"][0]:
+        return pins
+    for editor in prepare.warm.language_profile()["editors"].values():
+        if original == editor["frameReadyMain"][0]:
+            pins["files"]["src/main.rs"] = editor["frameReadyMain"]
+            return pins
+    raise ValueError("Unreviewed retained main source for frame readiness")
 
 
 def stage(out, *, canonical=None):

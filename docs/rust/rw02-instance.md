@@ -411,6 +411,50 @@ The report under `upload-readback-xhk9fs1o/readback.json` has SHA-256
 
 ## Ordinary second launch of the Linux GUI
 
+### Linux background arguments on the primary and secondary
+
+The shipping Linux client recognizes `--autostart` and `--background`
+case-insensitively anywhere in the argument list. On Fedora x64 the signed
+3.0.4 Flatpak received `--unrelated-launch-option --AuToStArT` in its
+actual process arguments. Without a tray watcher it opened its window.
+With a watcher it stayed hidden until Open GUI. Both application instances
+exited through Quit and the temporary installation was removed.
+The repeat through the optional signed-reference command is in
+`artifacts/rust/shipping-flatpak-launch/x11-althctjp/result.json`
+(SHA-256 `d9ec6fb7ca514326534ed858041f685f1bfe7b3bb6a5d427453a1089dcdbd9ad`).
+Its original two-launch control also passed.
+
+The earlier Rust GUI at `d4641e5` exited with an argument error before
+creating a window. At `047ed14`, both X11 and Wayland passed four cases.
+With a watcher the GUI started hidden for either flag after an unrelated
+argument. Without a watcher it opened visibly. The unrelated argument
+`--autostart-disabled` alone produced a foreground launch. On X11 the
+secondary launches with no arguments, `--background`, and
+`--unrelated --AutoStart` each reopened window 4194306 on the original
+primary and inventory worker. The worker subsequently discovered the new
+file and exited on Quit.
+[Desktop arguments](../../tools/rust-qa/gui/native.py) ·
+[Worker and secondary launches](../../tools/rust-qa/performance/worker/second_launch.py).
+
+The Fedora `results.json` files under `artifacts/rust/gui-run/` are
+`launch-arguments-x11-7u5hivi7` (SHA-256
+`b230f7bc3fc2ea5c50ab004ef16fa4667507057e0846dae0a675a3214ed1cb14`) and
+`launch-arguments-wayland-0qb4c7it` (`81bd5a8a90f625aa0e9f595ebe740716478bba1b853e73c0ced4ab73875c1e60`).
+The three second launches are recorded in
+`artifacts/rust/performance/linux-background-args-fedora-01-second-launch.json`
+(`7b8198c787748efae92a4863ed1517793da81704d22bbde0cec99695ea3bb7a3`).
+
+From the repository root, run the signed reference with its documented private
+Flatpak inputs and the ordinary Rust GUI on either native display backend.
+
+```sh
+python3 -B tools/RustCompatibilityOracle/installed/launch/run.py --background-arguments
+python3 -B tools/rust-qa/gui/native.py --backend x11 --launch-arguments
+python3 -B tools/rust-qa/gui/native.py --backend wayland --launch-arguments
+```
+
+### Earlier ordinary launch comparisons
+
 The Fedora x64 X11 repeat at `5aeb45f` combined the editor selection
 fix with the worker built from the updated safe-fs inputs. A normal second
 launch and another with `--background` kept the original primary and worker. The next inventory observed

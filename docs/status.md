@@ -22,6 +22,12 @@ worker. The retained control failed to register after the same delayed export.
 Both native Ubuntu jobs now exercise this case.
 [Wire observations and executable comparison](rust/rw02-linux-services.md#tray-watcher-that-exports-its-interface-late).
 
+At `047ed14` the Linux GUI matched the signed 3.0.4 Flatpak for a nonleading,
+mixed-case autostart flag with and without a tray. The Fedora Rust executable
+passed 43 native tests, four X11 and four Wayland argument cases. Three X11
+secondary launches preserved the original window and worker.
+[Signed reference and Rust results](rust/rw02-instance.md#linux-background-arguments-on-the-primary-and-secondary).
+
 At `048b0d7`, Orca spoke the four focused controls of the ordinary installed
 Flatpak in German and English on both Ubuntu x64 and ARM64. Both targets
 used their existing application accessibility proxy. The separate unpackaged
