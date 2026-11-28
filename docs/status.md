@@ -97,9 +97,18 @@ editor frames. [Local WPF results](../tools/rust-qa/windows-local/performance.md
 
 The ordinary ARM64 compiler at `1dc36ee` now applies the measured retained DX12
 settings to the current editor. Offline reconstruction, graph verification
-and ARM64 cross-Clippy passed. Native checks of the new executable are pending.
+and ARM64 cross-Clippy passed. The native build at `483283e` passed its
+private desktop source-frame check. The paired WPF comparison is in progress.
+The private selection observer at `3a5a298` checks the compiler's recorded
+window lifetime through ordinary second launch and the subsequent edit.
 The user currently has no separate Windows ARM64 desktop for mixed DPI or RDP.
 [Compiler and native checks](../tools/rust-qa/gui/windows-arm64/README.md).
+
+The four-target offline resolution at `620b86f` combines the ordinary GUI
+with the reviewed storage and transport sources. Three independent
+reconstructions matched all 20 outputs. The x64 painter adds three packages
+and enables the previously reviewed `syn/extra-traits` feature. ARM64 keeps
+the selected DX12 renderer. [Source selections and original notices](rust/rw02-combined-profile.md#ordinary-editor-with-the-combined-transport-and-storage-graph).
 
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.
