@@ -202,6 +202,33 @@ launching the editor. Its supervisor also restored Default. The confirmed
 run resolved the observer directory in the script body and supplied its
 path to the native worker. [First attempt](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46122814831).
 
+### Backward selection on the ordinary retained ARM64 editor
+
+The first two ordinary ARM64 DX12 builds completed all four keyboard and
+UIA stages on private input desktops in console session 2. In each trial
+the original filename had `üße` selected at UTF-16 offset 2 before Close
+and after the ordinary second launch. The first Shift+Left extended the
+selection to `rüße` at 1. Typing `x` left `Gx – Sommer.jpg` with its caret
+at 2. The foreground HWND, focused UIA element and primary PID matched at
+every stage. The secondary granted foreground to that primary. The primary
+logged `WINDOW_HIDDEN`, accepted Open on the same HWND, then released the
+window and drained on Quit. Both processes exited with code zero.
+
+| Compiler revision | Primary / secondary PID | Original and reopened HWND | Passes at Quit | SHA-256 of original selection.json |
+| --- | --- | --- | --- | --- |
+| `483283e` | 4108 / 5372 | 852618 | 73 | `a47b1007bde742a6368c61161d9253c64a42103bfaa9e6738d302f3bd8b74487` |
+| `3478f92` | 4896 / 3916 | 262298 | 69 | `0d1f180e1f5140ff9203105e682cede57d8c2e0e2916201cf23db3d2a0ea2258` |
+
+Both original selection steps reported failure in their final check,
+which required `WINDOW_RELEASED` before Open. Replaying the UIA and process
+logs with the reader at `3a5a298` confirmed one DX12 generation in each
+trial and both restorations to the unlocked Default desktop. The old
+observer sampled the primary's visible main window and process lifetime
+after Close. A fresh native run is needed for the corrected observer's
+direct Win32 read of the hidden HWND and its owner before the second launch.
+[First original](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46179142872/artifacts/15278270259)
+· [Second original](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46179696322/artifacts/15277702366).
+
 ## Ordinary filename on the reopened retained HWND
 
 The disposable Windows desktop job also runs the same eight glyph crops and three editing sequences on the retained executable. Its separate process starts with the original filename, hides through WM_CLOSE and reopens through the existing supervisor. The native observer verifies the loaded executable path and hash, the process creation time and the original HWND. The GUI must retain generation one in DX12 CPU Mailbox/Wait mode. A create/destroy hook and root hide/show events cover the field observation.

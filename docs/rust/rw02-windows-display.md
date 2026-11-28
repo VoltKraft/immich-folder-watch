@@ -293,6 +293,43 @@ transport actually supplied to this job.
 [Azure Arm64 VM and RDP](https://learn.microsoft.com/en-us/windows/arm/create-arm-vm) ·
 [GitHub runner specifications](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
+### Stationary frames from the ordinary retained ARM64 editor
+
+Two native ARM64 jobs exercised the ordinary DX12 editor and the separately
+compiled retained comparison. Both runners supplied one monitor at 96 DPI
+in console session 2. On each private input desktop the original filename
+field showed `IFW MMMM 27.jpg`, changed to `IFW IIII 27.jpg` and restored
+the first value. Rechecking all eight original 276 × 18 PNGs against their
+SHA-256, then comparing their decoded pixels at the same coordinates, gave
+the following results.
+
+| Revision | Subject | PID / HWND | Changed pixels | Distinct columns × rows |
+| --- | --- | --- | ---: | ---: |
+| `483283e` | Ordinary DX12 | 10572 / 918140 | 681 | 86 × 18 |
+| `483283e` | Retained comparison | 960 / 1180138 | 681 | 86 × 18 |
+| `3478f92` | Ordinary DX12 | 1248 / 1049048 | 645 | 84 × 18 |
+| `3478f92` | Retained comparison | 3376 / 1376874 | 681 | 86 × 18 |
+
+In all four private trials Win32 recorded one creation and a hide on
+the original HWND. The renderer kept DX12 generation 1 at Close. Each process drained
+and its supervisor restored the original input desktop. On each runner's
+Default desktop the center of each editor field belonged to another HWND
+both before and after raising the editor. Those four observations stopped
+before editing, restored the window order and drained. Mixed-DPI movement
+and RDP rendering still require a suitable native ARM64 display session.
+
+The original ordinary executable SHA-256 values were
+`45658d01f0c7e26ce625400fec23a7715d6de0bcad1bb9451f777467d328896b`
+and `3e2b976155e6a8dfdb9d6bef31616abeb6987dd9614ce5e3f2f6080b523c8231`,
+respectively. Both executables matched their native compiler receipts.
+The first Actions ZIP had SHA-256
+`4e8712a085565f27f777e269a3f242a4380bd536c7ac30d869b7356ac4963ceb`.
+The second had SHA-256
+`be26980c33d7b8d0186eb1599e049f822e472679ca3d73fb7c02232c5039f43e`.
+[First original](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46179142872/artifacts/15278270259)
+· [Second original](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46179696322/artifacts/15277702366)
+· [Backward selection after an ordinary second launch](rw02-windows-text.md#backward-selection-on-the-ordinary-retained-arm64-editor).
+
 ### Required observations on a disposable native desktop
 
 On the local Windows x64 guest, use the original `rust-gui-windows-x64-<revision>` archive from the GUI compiler. Verify its Actions SHA-256 and extract it into `artifacts/rust/gui-native/x86_64-pc-windows-msvc/` in a checkout of the same revision. Copy its `native-gui-assessment.exe` to `artifacts/rust/gui-build/release/` and verify the copy against `binarySha256` in `build.json`. Stage the pinned text trees and fallback fonts under `tools/rust-qa/gui/artifacts/` and verify them with `source_profile.validate()`. Keep `cpu-source.zip`, `cpu-graph.json` and the compiler receipts with the executable. Native Python and the system UI Automation PowerShell host run the checks in the desktop session. [Ordinary x64 compiler package](../../tools/rust-qa/windows-local/README.md).
