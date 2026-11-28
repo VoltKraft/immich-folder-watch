@@ -438,6 +438,23 @@ The embedded result has SHA-256 `a138956e6913f8adc20ea218ef9b6656abc6423169b2dbd
 [Native compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169631057/artifacts/15273202690) ·
 [Local console and control](../../tools/rust-qa/windows-local/cpu-painter.md#retained-ordinary-editor-at-4176ed7).
 
+### Local x64 RDP and both displays at 6eb3a12
+
+In standard-user RDP session 2, HWND 131868 of the ordinary GUI (PID 3844)
+kept its per-monitor-v2 awareness as it moved from 96 to 192 DPI. Its
+physical client grew from 640 × 400 to 1280 × 800. Independent comparison
+of the two original PNG pairs found 682 changed pixels on the first
+monitor and 2,157 on the second. The WARP painter completed 45 full
+GDI transfers with zero partials. The original window hid on Close and
+the GUI drained on Quit with exit zero. The profile was removed.
+
+The original 14-file guest ZIP at
+`artifacts/rust/local-windows-server-2025-x64/20261128/entrypoints-6eb3a12/display-share/original-guest.zip`
+has SHA-256 `fd78e7e61ce9059306bf2349213843275ea969b8a6f2d2d179959f3d46b6cbc1`.
+The native result has SHA-256
+`59eaebc51dbc49af5923cde45b4525d5d0612873ea064616387b2e6adb1a82e4`.
+[Ordinary GUI compiler input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46173698080/artifacts/15274578118).
+
 ### Retained build observations
 
 For the ordinary x64 executable, the native desktop compiler receipt identifies

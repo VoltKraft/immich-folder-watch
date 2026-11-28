@@ -60,6 +60,8 @@ device recovery and four activation trials using the ordinary executable.
 It again met all eleven same-host WPF limits. During active scans, 826
 of 827 bounded reopens included a full GDI transfer.
 [Original performance measurements](../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-6eb3a12).
+The same executable drew the edited field at 96 and 192 DPI in a connected
+RDP session. [Local dual-display result](rust/rw02-windows-display.md#local-x64-rdp-and-both-displays-at-6eb3a12).
 Explorer opened it both from hidden startup and after a normal Close.
 After loss while hidden, the device was released and the worker completed
 six further inventories. The observer timed out waiting for destruction
