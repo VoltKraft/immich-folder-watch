@@ -14,6 +14,14 @@ limits on the host at `ead9fb3`.
 [CPU renderer and WPF control](rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053) ·
 [Local x64 display trials](rw02-windows-display.md#local-windows-server-2025-x64-display-trial).
 
+The ordinary Windows ARM64 compiler now applies the retained-window change to
+the current editor and selects Mailbox with one queued frame when the actual
+DX12 CPU surface offers it. Two offline reconstructions produced the same ZIP
+and preserved all 154 packages and 361 dependency edges. Native performance
+and window observations for this compiler are pending. The available hosted
+ARM64 console has one 96-DPI monitor. A separate ARM64 desktop for mixed DPI
+or RDP is currently unavailable. [Ordinary ARM64 compiler and evidence](../../tools/rust-qa/gui/windows-arm64/README.md).
+
 The ordinary Windows x64 GUI at `f997ee8` also selected the WARP CPU painter. On the local Server 2025 guest its visible filename changed in both a 96-DPI and a 192-DPI frame on the same RDP window. Seven of eleven WPF limits passed. The visible working set and idle close, idle reopen and scan reopen exceeded the same-host limits. This build recreated its window and device during each reopen. With a retained HWND and DX12 memory-usage policy, the ordinary `4176ed7` editor met all eleven same-host limits on the 3072 MiB local guest. All six processes completed their two 100,000-file passes. [Ordinary x64 display trial](rw02-windows-display.md#ordinary-x64-editor-on-two-rdp-displays-at-f997ee8) · [Console controls](../../tools/rust-qa/windows-local/cpu-painter.md#local-windows-server-2025-result-at-f997ee8) · [WPF comparison before and after retention](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-4176ed7).
 
 Windows ARM64 still needs native Explorer activation, a visible ordinary

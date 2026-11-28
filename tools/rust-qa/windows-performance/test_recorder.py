@@ -17,9 +17,28 @@ import uuid
 import build
 import metrics
 import native
-from run import present_counts, sample_idle, stop_subject
+from run import present_counts, retained_arm64_window, sample_idle, stop_subject
 import scan
 import subject
+
+
+class Arm64WindowTests(unittest.TestCase):
+    def test_measured_roots_and_actual_device_selection(self):
+        lines = ["ADAPTER Dx12 Cpu Microsoft Basic Render Driver", "GRAPHICS_READY generation=1",
+                 "GRAPHICS_MEMORY generation=1 hint=MemoryUsage", "GRAPHICS_DX12_WAIT generation=1 policy=Wait",
+                 "GRAPHICS_SURFACE generation=1 desktop=WindowsDx12Cpu offered=[Mailbox, Fifo]",
+                 "GRAPHICS_PRESENT generation=1 desktop=WindowsDx12Cpu mode=Mailbox latency=Some(1)"]
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "rust-1.log"
+            path.write_text("\n".join(lines), encoding="utf-8")
+            result = retained_arm64_window(path, {42})
+            self.assertEqual((result["hwnd"], result["presentMode"], result["desiredMaximumFrameLatency"]), (42, "Mailbox", 1))
+            for roots in (set(), {0}, {42, 43}):
+                with self.assertRaises(ValueError):
+                    retained_arm64_window(path, roots)
+            path.write_text("\n".join(lines + ["GRAPHICS_LOST generation=1"]), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                retained_arm64_window(path, {42})
 
 
 class SubjectTreeTests(unittest.TestCase):

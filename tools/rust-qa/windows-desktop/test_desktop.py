@@ -2,6 +2,7 @@
 
 import ctypes as c
 from pathlib import Path
+import runpy
 import struct
 import tempfile
 import unittest
@@ -20,6 +21,48 @@ def active(desktop="Default"):
 
 
 class DesktopTests(unittest.TestCase):
+    def test_healthy_close_preserves_the_original_root_and_device_until_explicit_open(self):
+        cycle = runpy.run_path(str(Path(__file__).resolve().parents[1] / "observe-windows-gui.py"))["retained_cycle"]
+        hwnd = 567
+        initial = "GRAPHICS_ATTEMPT generation=1 policy=preferred\nGRAPHICS_READY generation=1\nADAPTER Dx12 Cpu Test\n"
+        with tempfile.TemporaryDirectory() as folder:
+            log = Path(folder) / "subject.log"
+            for change in ("none", "destroy and reuse handle", "different process", "device release", "unexpected show"):
+                with self.subTest(change=change):
+                    log.write_text(initial, encoding="utf-8")
+                    api = Mock(pid=41, events=[], lifetimes=[(hwnd, "create", 1)])
+                    visible = hwnd
+                    def owner(_window, pointer):
+                        c.cast(pointer, c.POINTER(c.c_ulong))[0] = 42 if change == "different process" else api.pid
+                        return 7
+                    def hide(window):
+                        nonlocal visible
+                        self.assertEqual(window, hwnd)
+                        visible = None
+                        api.events.append(dict(hwnd=hwnd, event="hide"))
+                    def show(command):
+                        nonlocal visible
+                        self.assertEqual(command, b"O")
+                        visible = hwnd
+                        api.events.append(dict(hwnd=hwnd, event="show"))
+                        if change == "destroy and reuse handle":
+                            api.lifetimes.extend([(hwnd, "destroy", 2), (hwnd, "create", 3)])
+                        if change == "device release":
+                            log.write_text(initial + "WINDOW_RELEASED passes=42\n", encoding="utf-8")
+                        if change == "unexpected show":
+                            api.events.append(dict(hwnd=hwnd, event="show"))
+                    def wait(condition, action):
+                        if not condition(visible, log.read_text(encoding="utf-8")):
+                            raise ValueError(action)
+                    api.owner.side_effect, api.close_window.side_effect = owner, hide
+                    if change == "none":
+                        result = cycle(api, hwnd, log, wait, Mock(), show)
+                        self.assertEqual(result["visibility"], ["hide", "show"])
+                        self.assertEqual((result["hwnd"], result["pid"]), (hwnd, 41))
+                    else:
+                        with self.assertRaises(ValueError):
+                            cycle(api, hwnd, log, wait, Mock(), show)
+
     def test_enumeration_counts_only_the_target_and_rejects_partial_failure(self):
         api = object.__new__(Desktop)
         def enumerate_windows(desktop, visit, param):

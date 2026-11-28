@@ -80,9 +80,20 @@ At `8357fe7` the local Windows x64 guest also passed all three device-loss
 cases. Both the already hidden HWND and the HWND receiving WM_CLOSE were
 destroyed before explicit Open. The same worker completed another inventory
 while closed and after reopening. [Three original native trials](rust/rw02-windows-window.md#native-window-destruction-before-an-explicit-open-at-8357fe7).
-[Local activation](../tools/rust-qa/windows-local/activation.md#local-server-2025-result-at-6eb3a12) ·
-[Windows recovery](rust/rw02-windows-window.md#visible-and-hidden-device-loss-in-the-local-x64-editor-at-6eb3a12) ·
+At that same revision all 37 x64 GUI tests passed on the 3072 MiB local guest.
+The ordinary and stock display controls each changed 177 filename pixels.
+The ordinary renderer completed 157 GDI transfers. The second process,
+foreground keyboard launch and both Explorer actions returned to their original
+GUI and worker. [Native tests and edits](../tools/rust-qa/windows-local/cpu-painter.md) ·
+[Four activation cases](../tools/rust-qa/windows-local/activation.md).
+[Earlier Windows recovery](rust/rw02-windows-window.md#visible-and-hidden-device-loss-in-the-local-x64-editor-at-6eb3a12) ·
 [Linux results](rust/rw02-graphics.md#native-close-during-device-loss).
+
+The ordinary ARM64 compiler at `1dc36ee` now applies the measured retained DX12
+settings to the current editor. Offline reconstruction, graph verification
+and ARM64 cross-Clippy passed. Native checks of the new executable are pending.
+The user currently has no separate Windows ARM64 desktop for mixed DPI or RDP.
+[Compiler and native checks](../tools/rust-qa/gui/windows-arm64/README.md).
 
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.

@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import runpy
 import socket
 from statistics import median
 import subprocess
@@ -80,6 +81,26 @@ def present_counts(text, spans, controls, frequency):
 def wait_running(proc):
     if (status := proc.poll()) is not None:
         raise RuntimeError(f"The measured subject exited unexpectedly with {status}")
+
+
+def retained_arm64_window(log, windows):
+    """Bind the observed Close and Open responses to one HWND and its actual DX12 policy."""
+    if not windows or len(windows) != 1 or next(iter(windows)) <= 0:
+        raise ValueError("The native ARM64 editor changed its window during the measured transitions")
+    adapters = [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
+                if line.startswith("ADAPTER ")]
+    if len(adapters) != 1:
+        raise ValueError("Expected the single original ARM64 adapter throughout the measured trial")
+    presentation = runpy.run_path(str(HERE.parent / "windows-display/retained.py"))["presentation"]
+    return dict(hwnd=next(iter(windows)), **presentation(log, adapters[0]))
+
+
+def retained_scan_window(windows, proc, _area, _env, log, hwnd):
+    from ctypes import wintypes
+    owner = wintypes.DWORD()
+    if not windows.is_window(hwnd) or not windows.owner(hwnd, c.byref(owner)) or owner.value != proc.pid:
+        raise ValueError("The final inventory window lost its original ARM64 GUI process")
+    return dict(pid=proc.pid, **retained_arm64_window(log, {hwnd}))
 
 
 def sample_idle(api, proc, tree, windows, visible):
@@ -210,7 +231,7 @@ def wpf_second_launch(api, windows, primary, exe, area, env, log, report):
 
 def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid, expected_machine, phase_log, owner_token,
           *, compare_wpf_launch=False, frame_observer=None, ordinary_frames=None, window_lifetime="teardown", local_temp=None,
-          profile_factory=None, present_unavailable=None, partial=None):
+          profile_factory=None, present_unavailable=None, partial=None, retained_arm64=False):
     rust = subject == "rust"
     area.mkdir()
     media = area / "empty"
@@ -240,6 +261,8 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
         initial_window = visible(True)
         first_visible_qpc = api.clock()
         startup_ms = (first_visible_qpc - proc.benchmark_start_qpc) * 1000 / api.frequency
+        if retained_arm64:
+            observed_roots = {int(initial_window)}
         if frame_observer:
             frame_window = frame_observer(initial_window, proc.pid)
             transitions = []
@@ -302,6 +325,8 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
             issued = api.clock()
             window = (close if action == "close" else reopen)()
             response = api.clock()
+            if retained_arm64:
+                observed_roots.add(int(window))
             if local_temp is not None:
                 local_timing["requests"].append(dict(action=action, issuedQpc=issued, responseQpc=response, hwnd=int(window)))
             if ordinary_frames:
@@ -348,6 +373,8 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
                                                for name in ("show", "hide")}
         result["controls"]["successfulVisibilityCycles"] = SWITCHES
         result["controls"]["wholeProcessTree"] = tree.records
+        if retained_arm64:
+            result["controls"]["retainedDx12Window"] = retained_arm64_window(phase_log, observed_roots)
         if frame_observer:
             if frame_observer(visible(True), proc.pid) != frame_window:
                 raise ValueError("The original native client changed during the frame observations")
@@ -441,12 +468,14 @@ def run(args):
                 offline.bind(("127.0.0.1", 0))  # No listener can accept an update, transfer or reconnect.
                 endpoint = "http://127.0.0.1:" + str(offline.getsockname()[1])
                 for subject, exe in (("wpf", wpf), ("rust", rust)):
+                    retained_arm64 = subject == "rust" and facts.get("rendererProfile") == "ordinary-arm64-dx12"
                     for n in range(TRIALS):
                         print(f"Measuring native {subject} trial {n + 1} of {TRIALS}", flush=True)
                         name = f"{subject}-{n + 1}"
                         observation = trial(api, windows_fixture, subject, exe, observer, area / name, endpoint,
                                             user_sid, expected, output / (name + ".log"), owner_token,
-                                            compare_wpf_launch=subject == "wpf" and n == TRIALS - 1)
+                                            compare_wpf_launch=subject == "wpf" and n == TRIALS - 1,
+                                            retained_arm64=retained_arm64)
                         report["trials"][subject].append(observation)
                         write(output / "result.json", report)
                         if file_observer is None:
@@ -455,7 +484,13 @@ def run(args):
                             try:
                                 observation["scan"] = measure_scan(api, windows_fixture, subject, exe, file_observer,
                                                                    area / (name + "-scan"), endpoint, user_sid, output,
-                                                                   await_value, stop_subject, p95, owner_token)
+                                                                   await_value, stop_subject, p95, owner_token,
+                                                                   after_inventory=retained_scan_window if retained_arm64 else None)
+                                if retained_arm64:
+                                    scan = observation["scan"]
+                                    if (scan["editor"]["pid"] != scan["guiPid"]
+                                            or {r["hwnd"] for r in scan["allRequests"]} != {scan["editor"]["hwnd"]}):
+                                        raise ValueError("The ARM64 scan responses differ from the final retained window")
                                 observation["metrics"].update(observation["scan"]["metrics"])
                             except CleanupUnconfirmed:
                                 raise

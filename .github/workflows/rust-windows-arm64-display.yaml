@@ -28,6 +28,10 @@ on:
         description: Optional original ARM64 display artifact ID for the filename selection trial
         required: false
         type: string
+      compare_resources:
+        description: Measure the ordinary ARM64 GUI against three native WPF trials on this desktop
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,7 +43,7 @@ jobs:
       contents: read
       actions: read
     runs-on: windows-11-arm
-    timeout-minutes: 70
+    timeout-minutes: 120
     env:
       NATIVE_TARGET: aarch64-pc-windows-msvc
     steps:
@@ -77,13 +81,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           SELECTION_ARTIFACT: ${{ inputs.selection_artifact }}
           PREVIOUS_HEAD: ${{ github.event.before }}
+          COMPARE_RESOURCES: ${{ inputs.compare_resources }}
         run: |
           $id = $env:SELECTION_ARTIFACT
           if ($env:PREVIOUS_HEAD -match '^[0-9a-f]{40}$' -and $env:PREVIOUS_HEAD -notmatch '^0+$') {
             $requests = @(git log --format='%(trailers:key=Selection-Artifact,valueonly)' "${env:PREVIOUS_HEAD}..${env:GITHUB_SHA}" | Where-Object { $_ } | Sort-Object -Unique)
             if ($LASTEXITCODE -or $requests.Count -gt 1) { throw 'Expected at most one archived selection subject in this push' }
             if ($requests.Count) { $id = $requests[0] }
+            $comparisons = @(git log --format='%(trailers:key=Measure-ARM64-Resources,valueonly)' "${env:PREVIOUS_HEAD}..${env:GITHUB_SHA}" | Where-Object { $_ } | Sort-Object -Unique)
+            if ($LASTEXITCODE -or ($comparisons | Where-Object { $_ -cne 'true' })) { throw 'Invalid ARM64 resource comparison request' }
+            if ($comparisons.Count) { $env:COMPARE_RESOURCES = 'true' }
           }
+          if ($env:COMPARE_RESOURCES -eq 'true') { 'resources=true' >> $env:GITHUB_OUTPUT }
           if ($id) {
             if ($id -notmatch '^[1-9][0-9]{0,18}$') { throw 'Expected a numeric display artifact ID' }
             python -B tools/rust-qa/windows-display/selection_archive.py $id
@@ -143,6 +152,24 @@ jobs:
         shell: pwsh
         run: python -B tools/rust-qa/windows-display/private_source.py --retained
 
+      - name: Select the native SDK for the WPF reference
+        if: ${{ !cancelled() && steps.selection.outputs.resources == 'true' }}
+        id: wpf_sdk
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.401
+          architecture: arm64
+
+      - name: Compare the ordinary ARM64 GUI with the same desktop's WPF budget
+        if: ${{ !cancelled() && steps.wpf_sdk.outcome == 'success' }}
+        shell: pwsh
+        env:
+          NUGET_PACKAGES: ${{ github.workspace }}/artifacts/rust/assessment-nuget
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture arm64
+          python -B tools/rust-qa/windows-performance/run.py $env:NATIVE_TARGET --output "artifacts/rust/windows-performance/native-$env:NATIVE_TARGET"
+          exit $LASTEXITCODE
+
       - name: Retain both measurements and the original compiler outputs
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -159,5 +186,6 @@ jobs:
             artifacts/rust/gui-native/aarch64-pc-windows-msvc/windows-quit-private/
             artifacts/rust/gui-native/aarch64-pc-windows-msvc/windows-quit-keyboard-private/
             artifacts/rust/gui-native/aarch64-pc-windows-msvc/windows-language-private/
+            artifacts/rust/windows-performance/native-aarch64-pc-windows-msvc/
           if-no-files-found: error
           retention-days: 14

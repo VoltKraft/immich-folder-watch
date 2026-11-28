@@ -50,6 +50,8 @@ def check_build(target, binary, folder):
               "receiptSha256": sha256(folder / "build.json"), "graphSha256": receipt["graphSha256"]}
     if "painter" in receipt:
         result["painter"] = receipt["painter"]
+    if receipt.get("rendererProfile") == "ordinary-arm64-dx12":
+        result.update(rendererProfile=receipt["rendererProfile"], windowLifetime=receipt["windowLifetime"])
     return result
 
 

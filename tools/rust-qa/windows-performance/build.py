@@ -87,6 +87,10 @@ def build(area, output, target):
     if (gui["graphSha256"] != profile["targetReportSha256"][target] or gui["lockSha256"] != profile["lockSha256"]
             or any(sha(ROOT / path) != digest for path, digest in gui["compilerSources"].items())):
         raise ValueError("The native GUI performance subject differs from its reviewed checkout")
+    if arch == "arm64":
+        sys.path.insert(0, str(HERE.parent))
+        from gui import windows_build
+        windows_build.verify_release_sources(ROOT, gui, receipt.parent, target, windows_build.release_sources(ROOT))
     env = dict(os.environ, DOTNET_CLI_HOME=str(area / "dotnet-home"), DOTNET_CLI_TELEMETRY_OPTOUT="1",
                DOTNET_NOLOGO="1", DOTNET_GENERATE_ASPNET_CERTIFICATE="false", DOTNET_SKIP_FIRST_TIME_EXPERIENCE="1")
     project = area / "source"
@@ -126,4 +130,7 @@ def build(area, output, target):
                  drivers={p.name: sha(p) for p in sorted(HERE.iterdir()) if p.suffix in (".py", ".cpp", ".h")},
                  sharedDrivers={name: sha(HERE.parent / name) for name in
                                 ("observe-windows-gui.py", "windows_observer.py", "storage/evidence.py")})
+    if gui.get("rendererProfile") == "ordinary-arm64-dx12":
+        facts.update(rendererProfile=gui["rendererProfile"], windowLifetime=gui["windowLifetime"],
+                     retained=gui["retained"])
     return wpf, rust, native, facts

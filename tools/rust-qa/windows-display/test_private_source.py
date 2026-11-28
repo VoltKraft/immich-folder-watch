@@ -40,6 +40,18 @@ class PrivateSourceTests(unittest.TestCase):
                            profileRemoved=True, drained=True, closedToSupervisor=True, subjectExit=0)
         verify = PRIVATE["verify_session"]
         verify(session, observation, NAME)
+        arm = deepcopy(observation)
+        arm["build"].update(rendererProfile="ordinary-arm64-dx12", windowLifetime="retained")
+        arm["adapter"] = "ADAPTER Dx12 Cpu Test"
+        arm["retainedClose"] = dict(hwnd=567, pid=45, device=dict(adapter=arm["adapter"], generation=1, waitPolicy="Wait"),
+                                    objectEvents=[[567, "create", 123]], hideEvents=[dict(hwnd=567, event="hide")])
+        verify(session, arm, NAME)
+        for field, value in (("objectEvents", [[567, "create", 123], [567, "destroy", 124]]),
+                             ("hideEvents", []), ("pid", 46)):
+            invalid = deepcopy(arm)
+            invalid["retainedClose"][field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify(session, invalid, NAME)
         with self.assertRaisesRegex(ValueError, "original compiler evidence"):
             verify({**session, "workerExit": 1}, {"status": "failed", "error": "original compiler evidence"}, NAME)
         for owner, key, value in (("session", "returnedDesktop", console(NAME)), ("session", "switchToFixture", False),

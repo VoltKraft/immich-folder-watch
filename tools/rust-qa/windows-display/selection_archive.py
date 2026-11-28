@@ -33,7 +33,7 @@ def stage(archive, destination, metadata, workflow, current):
         raw = bundle.read(PREFIX + "build.json")
         receipt = json.loads(raw)
         sources = windows_build.release_sources(ROOT)
-        compiler_files = windows_build.release_compiler_files(sources)
+        compiler_files = windows_build.release_compiler_files(sources, retained=receipt.get("rendererProfile") == "ordinary-arm64-dx12")
         output_fields = {"source", "binarySha256", "unitTestLogSha256"}
         if compiler_files:
             # Revalidate the original stream against the private directory recorded by its own runner.

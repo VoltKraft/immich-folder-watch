@@ -252,9 +252,13 @@ def measure(target, build_dir, output, profile, report, *, require_interactive, 
             binary = TEXT["DESKTOP"]["GUI_BINARY"].resolve(strict=True)
             resources.enter_context(pin_path(processes, binary, False))
             report["build"] = TEXT["check_build"](target, binary, build_dir)
-        painter = report.get("build", {}).get("painter", {}) if not retained else {}
+        build = report.get("build", {})
+        arm64_retained = not retained and build.get("rendererProfile") == "ordinary-arm64-dx12"
+        painter = build.get("painter", {}) if not retained else {}
         ordinary_retained = painter.get("windowLifetime") == "retained"
-        held_window = ordinary_retained or retained or cpu_archive is not None
+        if arm64_retained and (target != "aarch64-pc-windows-msvc" or build["windowLifetime"] != "retained" or painter):
+            raise ValueError("Unexpected native target or presenter for the ordinary retained ARM64 editor")
+        held_window = arm64_retained or ordinary_retained or retained or cpu_archive is not None
         observe_painter = bool(painter) or cpu_archive is not None
         if held_window or observe_painter:
             import retained as retained_gui

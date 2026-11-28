@@ -51,6 +51,15 @@ def verify_session(session, observation, name):
             or not all(observation[k] is True for k in ("inventoryPassed", "sourceFrameObserved", "profileRemoved", "drained", "closedToSupervisor"))
             or observation["subjectExit"] != 0):
         raise ValueError("The stationary source frame, process drain or scope of measurement differs")
+    if session["subject"] == "canonical" and observation["build"].get("rendererProfile") == "ordinary-arm64-dx12":
+        closed = observation["retainedClose"]
+        device = closed["device"]
+        if (observation["build"].get("windowLifetime") != "retained"
+                or (closed["hwnd"], closed["pid"]) != (owner["hwnd"], owner["pid"])
+                or [(row[0], row[1]) for row in closed["objectEvents"]] != [(owner["hwnd"], "create")]
+                or not any(row["hwnd"] == owner["hwnd"] and row["event"] == "hide" for row in closed["hideEvents"])
+                or device["adapter"] != observation["adapter"] or device["generation"] != 1 or device["waitPolicy"] != "Wait"):
+            raise ValueError("The ordinary ARM64 display lost the original window or DX12 device during Close")
 
 
 def main():

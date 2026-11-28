@@ -28,11 +28,12 @@ def bind(library, name, result, *arguments):
 
 
 class Windows:
-    def __init__(self, pid, desktop=None):
+    def __init__(self, pid, desktop=None, *, track_lifetime=False):
         user = ctypes.WinDLL("user32", use_last_error=True)
         self.pid = pid
         self.desktop = desktop
         self.events = []
+        self.lifetimes = []
         self.enum_callback = ctypes.WINFUNCTYPE(w.BOOL, w.HWND, w.LPARAM)
         event_proc = ctypes.WINFUNCTYPE(None, w.HANDLE, w.DWORD, w.HWND, w.LONG, w.LONG, w.DWORD, w.DWORD)
         self.enumerate = bind(user, "EnumDesktopWindows", w.BOOL, w.HANDLE, self.enum_callback, w.LPARAM)
@@ -51,13 +52,16 @@ class Windows:
         @event_proc
         def callback(_hook, event, hwnd, object_id, child, _thread, timestamp):
             if hwnd and object_id == 0 and child == 0:
+                if event in (0x8000, 0x8001):
+                    self.lifetimes.append((hwnd, "create" if event == 0x8000 else "destroy", timestamp))
+                    return
                 self.events.append({"event": "show" if event == SHOW else "hide", "hwnd": hwnd,
                                     "root": self.ancestor(hwnd, 2) == hwnd,
                                     "winEventTimeMs": timestamp})
 
         self.callback = callback
         # Install on the single child before its inherited start pipe is released.
-        self.hook = hook(SHOW, HIDE, None, self.callback, pid, 0, 0)
+        self.hook = hook(0x8000 if track_lifetime else SHOW, HIDE, None, self.callback, pid, 0, 0)
         if not self.hook:
             raise ctypes.WinError(ctypes.get_last_error())
 
@@ -126,7 +130,39 @@ def observe_closing_loss(observer, hwnd, log, wait_for, quiet):
                 logBytes=len(prefix), logSha256=hashlib.sha256(prefix).hexdigest())
 
 
-def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
+def retained_cycle(observer, hwnd, log, wait_for, quiet, command):
+    """Observe a healthy Close and Open on the same native window and DX12 device."""
+    def device():
+        return [line for line in log.read_text(encoding="utf-8").splitlines() if line.startswith((
+            "ADAPTER ", "GRAPHICS_ATTEMPT ", "GRAPHICS_READY ", "GRAPHICS_LOST ",
+            "GRAPHICS_ERROR ", "GRAPHICS_RETRY ", "GRAPHICS_UNAVAILABLE ", "WINDOW_RELEASED "))]
+
+    def root_events():
+        return [e["event"] for e in observer.events[cursor:] if e["hwnd"] == hwnd]
+
+    def check_root():
+        pid = w.DWORD()
+        if (not observer.is_window(hwnd) or not observer.owner(hwnd, ctypes.byref(pid)) or pid.value != observer.pid
+                or [event for window, event, _ in observer.lifetimes if window == hwnd] != ["create"]
+                or device() != initial):
+            raise ValueError("The ordinary Close changed the original HWND, GUI process or graphics device")
+
+    observer.pump()
+    cursor = len(observer.events)
+    initial = device()
+    if not any(line.startswith("ADAPTER Dx12 ") for line in initial):
+        raise ValueError("The original editor has no observed DX12 device")
+    observer.close_window(hwnd)
+    wait_for(lambda window, _: window is None and root_events() == ["hide"], "original HWND hidden by WM_CLOSE")
+    quiet(.25, allow_child_events=True)
+    check_root()
+    command(b"O")
+    wait_for(lambda window, _: window == hwnd and root_events() == ["hide", "show"], "same retained HWND reopened")
+    check_root()
+    return {"hwnd": hwnd, "pid": observer.pid, "visibility": root_events(), "graphics": initial}
+
+
+def run_case(binary, output, name, background, tray, reopen, speech_cues=None, retained=False):
     log = output / (name + ".log")
     actions = []
     with tempfile.TemporaryDirectory(prefix="gui-profile-", dir=output) as scratch:
@@ -137,6 +173,7 @@ def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
         if recovery:
             env["IFW_QA_GRAPHICS"] = "close-loss" if name == "dx12-close-loss" else "recover"
         closing = {}
+        retained_observation = None
         for key in ("APPDATA", "LOCALAPPDATA"):
             folder = profile / key
             folder.mkdir()
@@ -148,7 +185,7 @@ def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
         ) as process:
             observer = None
             try:
-                observer = Windows(process.pid)
+                observer = Windows(process.pid, track_lifetime=retained)
 
                 def command(value):
                     process.stdin.write(value)
@@ -234,15 +271,18 @@ def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
                         else:
                             check_input(hwnd, "input", ["-SpeechCues", str(speech_cues)] if speech_cues else [])
                             actions.append("UI Automation and keyboard input passed")
-                    trace = log.read_text(encoding="utf-8", errors="replace")
-                    releases = trace.count("WINDOW_RELEASED passes=")
-                    adapters = trace.count("ADAPTER Dx12 ")
-                    observer.close_window(hwnd)
-                    wait_for(lambda window, text: window is None and text.count("WINDOW_RELEASED passes=") > releases,
-                             "WM_CLOSE returned to supervisor")
-                    quiet(.25, allow_child_events=True)
-                    command(b"O")
-                    wait_for(lambda window, text: window and text.count("ADAPTER Dx12 ") > adapters, "window reopened")
+                    if retained:
+                        retained_observation = retained_cycle(observer, hwnd, log, wait_for, quiet, command)
+                    else:
+                        trace = log.read_text(encoding="utf-8", errors="replace")
+                        releases = trace.count("WINDOW_RELEASED passes=")
+                        adapters = trace.count("ADAPTER Dx12 ")
+                        observer.close_window(hwnd)
+                        wait_for(lambda window, text: window is None and text.count("WINDOW_RELEASED passes=") > releases,
+                                 "WM_CLOSE returned to supervisor")
+                        quiet(.25, allow_child_events=True)
+                        command(b"O")
+                        wait_for(lambda window, text: window and text.count("ADAPTER Dx12 ") > adapters, "window reopened")
                 command(b"Q")
                 process.wait(timeout=20)
                 observer.pump()
@@ -255,6 +295,8 @@ def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
                 result = {"case": name, "steps": actions, "events": observer.events, "application": messages}
                 if closing:
                     result["beforeExplicitOpen"] = closing
+                if retained_observation:
+                    result["retainedWindow"] = retained_observation
                 return result
             finally:
                 if process.poll() is None:
@@ -269,6 +311,7 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path, help="new evidence directory on the disposable host")
     parser.add_argument("--isolated-vm", action="store_true", help="confirm a dedicated synthetic desktop")
+    parser.add_argument("--build-receipt", type=Path, help="native compiler receipt for the observed executable")
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--input-only", action="store_true", help="exercise UI Automation and foreground keyboard input")
     parser.add_argument("--speech-cues", type=Path, help="wait for observed NVDA announcements in a private fixture")
@@ -287,6 +330,21 @@ def main():
               "binarySha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
               "trayInput": "synthetic inherited pipe", "compilerRequested": "Fxc",
               "cases": []}
+    receipt_path = args.build_receipt
+    if receipt_path is None and os.getenv("RUNNER_ENVIRONMENT") == "github-hosted" and os.getenv("RUNNER_ARCH") == "ARM64":
+        receipt_path = Path(__file__).resolve().parents[2] / "artifacts/rust/gui-native/aarch64-pc-windows-msvc/build.json"
+    retained = False
+    if receipt_path is not None:
+        from gui import windows_build
+        root = Path(__file__).resolve().parents[2]
+        raw = receipt_path.read_bytes()
+        build = json.loads(raw)
+        if build["binarySha256"] != report["binarySha256"] or build["source"] != report["source"]:
+            raise ValueError("The native compiler receipt differs from the observed executable or checkout")
+        windows_build.verify_release_sources(root, build, receipt_path.parent, build["target"], windows_build.release_sources(root))
+        retained = build.get("windowLifetime") == "retained" or build.get("painter", {}).get("windowLifetime") == "retained"
+        report["compilerReceiptSha256"] = hashlib.sha256(raw).hexdigest()
+        report["windowLifetime"] = "retained" if retained else "teardown"
     cases = [("absent-tray", True, False, True), ("background-quit", True, True, False),
              ("background-activate", True, True, True), ("foreground", False, True, True)]
     if args.input_only or args.device_recovery or args.close_loss:
@@ -303,7 +361,7 @@ def main():
         report["observerHostSelectorSha256"] = hashlib.sha256(selector.read_bytes()).hexdigest()
     for case in cases:
         try:
-            report["cases"].append(run_case(binary, output, *case, speech_cues=args.speech_cues))
+            report["cases"].append(run_case(binary, output, *case, speech_cues=args.speech_cues, retained=retained))
         finally:
             (output / "results.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
         print(f"{case[0]} passed", flush=True)

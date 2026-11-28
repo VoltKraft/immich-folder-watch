@@ -40,3 +40,13 @@ The earlier ARM64 measurements compare a separate, frozen editor and an
 ordinary teardown control. For a new explicit teardown control use
 `--comparison-wgpu`; replay archived runs with their recorded checkout and
 original archives. See the [same-host native measurements](../../../../docs/rust/rw02-windows-window.md#native-results-at-5efe1f1).
+
+The [ARM64 display workflow](../../../../.github/workflows/rust-windows-arm64-display.yaml)
+accepts the manual `compare_resources` input or a `Measure-ARM64-Resources: true`
+Git trailer in a push to `rewrite/rust`. The three shipping WPF trials run
+before the three ordinary Rust trials on the same runner. Inspect
+`windows-performance/native-aarch64-pc-windows-msvc/reference-budget.json`
+and `result.json` in the display artifact. Each ordinary trial records its
+original HWND and DX12 presentation policy during idle input and two full
+100,000-file inventories. The display observers separately exercise native
+editing, healthy Close, resource cleanup and restoration of the input desktop.
