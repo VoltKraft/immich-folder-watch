@@ -9,5 +9,5 @@ pub mod encoding;
 #[doc(hidden)]
 pub mod model;
 mod scalar_breaks;
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", windows))]
 pub mod startup_language;

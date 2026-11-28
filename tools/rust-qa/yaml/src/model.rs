@@ -511,7 +511,7 @@ impl TextRules {
 }
 
 impl RawConfig {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", windows))]
     pub(crate) fn startup_language(self) -> Option<String> {
         self.localization.and_then(|settings| settings.language.0)
     }

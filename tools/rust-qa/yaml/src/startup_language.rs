@@ -1,10 +1,14 @@
-//! Read the Linux editor's startup language before its first window or tray menu is created.
+//! Resolve the saved editor and tray language against the original system UI language.
 use crate::{codec, encoding};
+#[cfg(target_os = "linux")]
 use std::env;
 use std::fs::{File, OpenOptions};
 use std::io;
+#[cfg(target_os = "linux")]
 use std::os::unix::fs::OpenOptionsExt;
-use std::path::PathBuf;
+#[cfg(windows)]
+use std::os::windows::fs::OpenOptionsExt;
+use std::path::{Path, PathBuf};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Language {
@@ -12,6 +16,7 @@ pub enum Language {
     German,
 }
 
+#[cfg(target_os = "linux")]
 impl Language {
     fn system() -> Self {
         // The Unix .NET runtime treats a present, empty LC_ALL or LC_MESSAGES
@@ -58,6 +63,7 @@ pub struct StartupLanguage {
 }
 
 /// Resolve the same XDG user configuration path as the Linux app without creating directories.
+#[cfg(target_os = "linux")]
 pub fn config_path() -> io::Result<PathBuf> {
     let configured =
         env::var_os("XDG_CONFIG_HOME").filter(|path| !path.to_string_lossy().trim().is_empty());
@@ -91,29 +97,38 @@ fn read_file(file: File) -> Result<Preference, codec::Failure> {
     })
 }
 
-fn preference() -> Result<Option<Preference>, codec::Failure> {
-    let path = config_path().map_err(|error| codec::Failure::InputIo(error.kind()))?;
+fn open_settings(path: &Path) -> io::Result<Option<File>> {
+    let mut options = OpenOptions::new();
+    options.read(true);
+    #[cfg(windows)]
+    options.share_mode(1); // File.ReadAllText uses FileShare.Read.
     // A FIFO at the settings path must not hang the desktop startup. Only read the
     // held descriptor after checking that it names a regular file.
-    const O_NONBLOCK: i32 = 0x800; // Linux x86_64 and aarch64.
-    const O_NOCTTY: i32 = 0x100;
-    match OpenOptions::new()
-        .read(true)
-        .custom_flags(O_NONBLOCK | O_NOCTTY)
-        .open(path)
+    #[cfg(target_os = "linux")]
     {
-        Ok(file) => read_file(file).map(Some),
+        const O_NONBLOCK: i32 = 0x800; // Linux x86_64 and aarch64.
+        const O_NOCTTY: i32 = 0x100;
+        options.custom_flags(O_NONBLOCK | O_NOCTTY);
+    }
+    match options.open(path) {
+        Ok(file) => Ok(Some(file)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(codec::Failure::InputIo(error.kind())),
+        Err(error) => Err(error),
     }
 }
 
-/// Snapshot the system UI language and read the saved preference with the full
-/// shipping-format reader. Failed reads fall back to the snapshot and preserve
-/// a value-free error for diagnostics.
-pub fn load() -> StartupLanguage {
-    let system = Language::system();
-    let preference = preference();
+/// Read the platform's configuration path with the full shipping-format reader.
+/// Path, I/O and parse failures fall back to the supplied startup snapshot.
+pub fn load_from(system: Language, path: io::Result<PathBuf>) -> StartupLanguage {
+    load_opened(system, path.and_then(|path| open_settings(&path)))
+}
+
+/// Consume an already-opened configuration file, retaining the distinction between
+/// an absent file, a failed lookup and a rejected document.
+pub fn load_opened(system: Language, file: io::Result<Option<File>>) -> StartupLanguage {
+    let preference = file
+        .map_err(|error| codec::Failure::InputIo(error.kind()))
+        .and_then(|file| file.map(read_file).transpose());
     let language = match &preference {
         Ok(Some(setting)) => setting.resolve(system),
         _ => system,
@@ -122,5 +137,73 @@ pub fn load() -> StartupLanguage {
         system,
         language,
         preference,
+    }
+}
+
+/// Snapshot the Linux process's UI language and read its XDG configuration.
+#[cfg(target_os = "linux")]
+pub fn load() -> StartupLanguage {
+    load_from(Language::system(), config_path())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+    use std::time::{SystemTime, UNIX_EPOCH};
+
+    #[test]
+    fn supplied_system_and_path_use_the_complete_typed_document() {
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let root =
+            std::env::temp_dir().join(format!("ifw-language-{}-{nonce}", std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let path = root.join("config.yaml");
+        let read = |system| load_from(system, Ok(path.clone()));
+        let missing = read(Language::German);
+        fs::write(
+            &path,
+            "logging: {target: &code DE}\nlocalization: {language: *code}\n",
+        )
+        .unwrap();
+        let german = read(Language::English);
+        fs::write(&path, "localization: {language: ' En '}\n").unwrap();
+        let english = read(Language::German);
+        #[cfg(windows)]
+        let locked = {
+            let _writer = OpenOptions::new()
+                .write(true)
+                .share_mode(3)
+                .open(&path)
+                .unwrap();
+            read(Language::German)
+        };
+        fs::write(
+            &path,
+            "localization: {language: de}\nretry: {maxAttempts: invalid}\n",
+        )
+        .unwrap();
+        let rejected = read(Language::English);
+        fs::remove_file(path).unwrap();
+        fs::remove_dir(root).unwrap();
+
+        assert_eq!(missing.preference, Ok(None));
+        assert_eq!(missing.language, Language::German);
+        assert_eq!(
+            german.preference,
+            Ok(Some(Preference::Explicit(Language::German)))
+        );
+        assert_eq!(german.language, Language::German);
+        assert_eq!(english.language, Language::English);
+        #[cfg(windows)]
+        {
+            assert!(matches!(locked.preference, Err(codec::Failure::InputIo(_))));
+            assert_eq!(locked.language, Language::German);
+        }
+        assert!(rejected.preference.is_err());
+        assert_eq!(rejected.language, Language::English);
     }
 }
