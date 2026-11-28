@@ -719,3 +719,29 @@ point immediately before and after the read. A changed window or an
 unavailable prerequisite is recorded in `quitHit` alongside the failed
 Quit. The private desktop uses its ordinary shipping Quit and restart.
 [Physical hit reader](../../tools/rust-qa/windows-msi-interop/upload/quit_hit.py).
+
+## Full-screen window covering the installed ARM64 client at 7105262
+
+On the hosted Windows 11 ARM64 Default desktop, all sixteen physical Quit
+points hit the foreground window of `WWAHost.exe` (HWND 66050, PID 7732,
+thread 7132). The original WPF process had PID 8780 and HWND 197242.
+The foreground and the final point at (237, 191) still resolved to HWND
+66050 before and after the metadata read. Its class was
+`Windows.UI.Core.CoreWindow` and its screen bounds were (0, 0) to
+(1024, 768) in active session 2. The earlier Rust editor trial also found
+`WWAHost.exe` covering its field. The hosted app's identity and any
+connection to Windows out-of-box experience (OOBE) remain unknown.
+[Earlier Rust editor observation](rw02-windows-desktop.md#native-observations) ·
+[Default desktop archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46172450217/artifacts/15274790839)
+(`80990054667984a522ceebc16714c1a3f98fb6a408b95f9d59d24f9f0c3523bf`).
+
+On Default the installed worker uploaded the first PNG. Rust returned a
+live backup containing the entry from 16 WAL frames. The Quit observer
+stopped before moving the cursor, leaving the ordinary WPF shutdown and
+restart on that desktop unverified. On the private input desktop, the
+second WPF process reopened the backup and uploaded the second PNG. The
+returned rows had IDs 1 and 2. Both processes exited zero through their
+own tray menus, and the supervisor restored Default. Both original ZIPs
+matched their Actions digests and replayed at `7105262`.
+[Private desktop archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46172450217/artifacts/15274241962)
+(`b9591ae57f72349c5c143754b3f0a5eaf1f28c4e3bac776d9a987420898b6d18`).
