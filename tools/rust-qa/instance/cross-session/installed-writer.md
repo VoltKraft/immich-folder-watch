@@ -284,3 +284,40 @@ readback.
 The [separate profile-return trial](transaction/rust-return.md) checks the
 album value in the reinstalled WPF editor using an archived Windows x64
 Rust configuration and an isolated copy of the database files.
+
+### Standard-user process inventory on Server 2025 x64 at 1199b53
+
+The transaction ran on a fresh SSD overlay using the original 3.0.4 MSI.
+The disposable DVD contained the observation checkout
+`1199b5321f05a4b023aedc64e799e27b28cafcf4` and the same native preflight
+executable used in the preceding trial. In RDP session 2 the standard user
+opened WPF PID 7848. The private installer returned 1603 while that editor
+and its tray receiver were running. The user quit through the original
+tray menu. The deliberate upgrade failure also returned 1603 and Windows
+Installer restored the original executable.
+
+| Observation | Result |
+| --- | --- |
+| Successful upgrade | Windows Installer returned 0. The original shortcut and executable were gone. A launch from the old path returned Win32 error 2. |
+| Standard-user process inventory | The system-wide Toolhelp snapshot contained the observer's own `python.exe`, PID 7292, and zero WPF PIDs. Its held token identified PID 7292 as unelevated in session 2. |
+| Independent administrator check | The stock path was absent and the CIM query completed with zero matching processes. Both error fields were null. |
+| Rust preflight | The private successor returned 21 with `VETO related-registration`. At baseline, after rollback and after reinstallation the original registration produced veto 20. |
+| Return to 3.0.4 | Successor removal and original reinstallation both returned 0. Restored WPF PID 4980 opened and quit through its tray menu. All four synthetic profile hashes matched at every phase. |
+
+The guest exported 43 original files with exit 0. Its 941,489-byte ZIP
+has SHA-256 `6eded9931b5348fc41ac65e62f54e4e1656b96a13b11cfb68f820bcf25a6a579`.
+The detached reader checked it against the original compiler, profile and
+checkout archives. It rejected three separate alterations to the real
+standard-user observation, covering an omitted snapshot, a foreign PID
+and the recorded WPF PID in the process list. The observations apply to
+the completed upgrade. Concurrent launches during removal remain open.
+
+The evidence is under
+`artifacts/rust/local-windows-server-2025-x64/20261128/cutover-toolhelp-1199b53/`.
+`share/original-guest.zip` contains the MSI logs and both process inventories.
+`readback.json` and `altered-receipts.json` record the independent checks.
+QMP reported 3,221,225,472 bytes of base RAM and zero hot-plugged bytes.
+After the export, ACPI shutdown ended the RDP connection (client exit 131).
+The host verified the closed loopback port, unchanged base-disk and firmware
+metadata, removal of both temporary overlays and release of the shared VM
+slot in `shutdown.json` and `slot-released.json`.
