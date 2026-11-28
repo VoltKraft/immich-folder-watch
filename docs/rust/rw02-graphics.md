@@ -155,6 +155,14 @@ receipt matched the commit. The original `results.json` files under
 | `recover-wayland-retired-01` | `57779c23310fa6489df7245deeae50e1a46991c1f25ad1c13a22cda11a110c43` |
 | `recover-x11-retired-01` | `b96b28f133f244c26a0465bd8948f4277d442af9230b5b4763c67a78f98ff205` |
 
+The same executable also passed a Wayland Close during loss of its Intel
+Iris Xe logical device. Mutter unmapped surface 21. Worker PID 52 processed
+a file before explicit activation and another after reopening. The new
+surface 68 rendered on llvmpipe, restored the focused draft and committed
+two buffer updates during the next key. This run observed drawing through
+Mutter's protocol log. Its report in `close-loss-wayland-intel-retired-01`
+has SHA-256 `a2373e600fb42da4b30de107445ccf5247411de0d64b7e79816f550d95d14d59`.
+
 ### Controlled submit on native Linux runners
 
 At `8b071ab`, both Azure Linux jobs drew the native GUI on llvmpipe with LLVM 20.1.2. Both missing-driver controls passed including worker progress, native tray feedback, explicit retry and clean shutdown. The x64 Wayland run completed the original controlled submit case and recorded four successful Vulkan presents after the recovered editor accepted a key. The x64 X11 run and both ARM64 display runs terminated by SIGSEGV after wgpu's `Unknown` callback. None of those three reached the device-drain marker or a second renderer. The archives contain process output, window events and the accessible tree. They contain no crashing native stack. [x64 job 136631860365](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44835826452/job/136631860365) · [ARM64 job 136631860438](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44835826452/job/136631860438)
