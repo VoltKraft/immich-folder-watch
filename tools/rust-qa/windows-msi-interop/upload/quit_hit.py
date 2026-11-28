@@ -5,6 +5,7 @@ from ctypes import wintypes as w
 from common import read, require
 from reverse.evidence import QUIT_SOURCE
 from reverse.foreground import verify_view
+import quit_app_identity
 
 
 def identity(hwnd, pid, tid):
@@ -81,13 +82,22 @@ def record(samples, path):
                     'The metadata read returned a different process or thread')
             stage = 'after the metadata read'
             result['after'] = witness(samples, target, rect, point)
+            view = {'class': raw['class'], 'basename': raw['executable'], 'bounds': raw['rect'],
+                    'desktop': 'Default', 'session': samples.session}
+            verify_view(view, samples.session)
+            if quit_app_identity.qualified(view):
+                stage = 'held app host identity'
+                try:
+                    result['appIdentity'] = quit_app_identity.observe(samples, target, lambda: witness(samples, target, rect, point))
+                except OSError as exc:
+                    result['appIdentity'] = {'unavailable': 'Win32 query failed', 'win32Error': exc.winerror}
+                except ValueError:
+                    result['appIdentity'] = {'unavailable': 'Original process or physical witness changed'}
         finally:
             require(samples.desk.awareness(previous), 'Could not restore the observer thread DPI context')
-        view = {'class': raw['class'], 'basename': raw['executable'], 'bounds': raw['rect'],
-                'desktop': 'Default', 'session': samples.session}
-        verify_view(view, samples.session)
         result.update(status='observed', foreground=view)
     except (OSError, ValueError, KeyError, TypeError) as exc:
+        result.pop('appIdentity', None)
         result['reason'] = f'{stage}: {exc}'
     finally:
         result['endQpc'] = samples.api.clock()
@@ -98,12 +108,22 @@ def replay(row, menu):
     require(row['quit']['issuedQpc'] <= result['beginQpc'] <= result['endQpc'] and
             result['status'] in ('observed', 'unavailable'), 'Unexpected post-refusal interval or status')
     if result['status'] == 'unavailable':
-        require('foreground' not in result and isinstance(result.get('reason'), str) and result['reason'],
+        require('foreground' not in result and 'appIdentity' not in result and isinstance(result.get('reason'), str) and result['reason'],
                 'An unavailable physical foreground needs its failed prerequisite')
     else:
         target, _, _ = refused_anchor(row, menu)
         expected = dict(atPoint=target['hwnd'], foreground=target['hwnd'], session=row['defaultSession'])
-        require(set(result) == {'status', 'beginQpc', 'endQpc', 'before', 'after', 'foreground'}
+        require(set(result) - {'appIdentity'} == {'status', 'beginQpc', 'endQpc', 'before', 'after', 'foreground'}
                 and result['before'] == result['after'] == expected, 'The physical covering foreground changed')
         verify_view(result['foreground'], row['defaultSession'])
+        if 'appIdentity' in result:
+            app = result['appIdentity']
+            require(quit_app_identity.qualified(result['foreground']), 'AppModel evidence belongs to another foreground')
+            if 'unavailable' in app:
+                require(app == {'unavailable': 'Original process or physical witness changed'}
+                        or set(app) == {'unavailable', 'win32Error'} and app['unavailable'] == 'Win32 query failed'
+                        and type(app['win32Error']) is int and app['win32Error'] > 0,
+                        'Unverified app identity includes unexpected data')
+            else:
+                quit_app_identity.verify(app, target, expected)
     return result

@@ -735,6 +735,18 @@ connection to Windows out-of-box experience (OOBE) remain unknown.
 [Default desktop archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46172450217/artifacts/15274790839)
 (`80990054667984a522ceebc16714c1a3f98fb6a408b95f9d59d24f9f0c3523bf`).
 
+The subsequent observer queries AppModel only when all sixteen original
+hits identify one foreground root and two further physical reads confirm
+the same system app host and window class. It opens the covering process
+with `PROCESS_QUERY_LIMITED_INFORMATION`. The held PID, creation time,
+thread, root, physical point and session must match before and after
+the queries. The recorded fields contain the package family and application
+user model ID returned by Windows, or the individual absence or error
+code. The earlier archive contains only the physical foreground record.
+[AppModel observer](../../tools/rust-qa/windows-msi-interop/upload/quit_app_identity.py) ·
+[GetPackageFamilyName](https://learn.microsoft.com/en-us/windows/win32/api/appmodel/nf-appmodel-getpackagefamilyname) ·
+[GetApplicationUserModelId](https://learn.microsoft.com/en-us/windows/win32/api/appmodel/nf-appmodel-getapplicationusermodelid).
+
 On Default the installed worker uploaded the first PNG. Rust returned a
 live backup containing the entry from 16 WAL frames. The Quit observer
 stopped before moving the cursor, leaving the ordinary WPF shutdown and
