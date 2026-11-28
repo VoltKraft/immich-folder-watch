@@ -104,11 +104,12 @@ python3 -B tools/rust-qa/windows-frame-cost/replay_profiles.py \
 ```
 
 For a checkout with the ordinary cross-platform device-loss close handler, the
-retained and frame-ready controls reconstruct `main.rs` and `native_window.rs`
-from `64fb3cfd0bdf0af71d982c008b4e1f21280c30ff`. The builder checks the two
-current source digests as a pair, then authenticates the historical Git blobs
+retained and frame-ready controls reconstruct `main.rs`, `native_window.rs`
+and `graphics.rs` from `64fb3cfd0bdf0af71d982c008b4e1f21280c30ff`. The builder
+checks the three ordinary digests together, including the distinct graphics
+source for the close-triggered loss fixture, then authenticates the historical Git blobs
 before applying the original comparison patches. `comparisonProjection` in the
-native retained build receipt identifies the revision and both pairs of source
+native retained build receipt identifies the revision and both sets of source
 digests. The archived frame-ready compiler hashes still describe the measured
 HWND and frame-readiness implementation.
 

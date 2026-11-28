@@ -179,16 +179,27 @@ class WarmTests(unittest.TestCase):
 
     def test_reviewed_close_handler_cannot_be_paired_with_another_native_window(self):
         frozen = builder.language_profile()["frozenWindowInputs"]
-        if builder.sha(builder.GUI / "src/main.rs") != frozen["current"]["main.rs"]:
+        if not any(row["main.rs"] == builder.sha(builder.GUI / "src/main.rs") for row in frozen["ordinary"]):
             self.skipTest("requires the ordinary shared close-handler source")
         with tempfile.TemporaryDirectory() as directory:
             project = Path(directory)
             (project / "src").mkdir()
-            for name in ("Cargo.toml", "Cargo.lock", "src/main.rs"):
+            for name in ("Cargo.toml", "Cargo.lock", "src/main.rs", "src/graphics.rs"):
                 (project / name).write_bytes((builder.GUI / name).read_bytes())
             blob = frozen["revision"] + ":tools/rust-qa/gui/src/native_window.rs"
             (project / "src/native_window.rs").write_bytes(subprocess.check_output(["git", "cat-file", "blob", blob], cwd=builder.ROOT))
-            with self.assertRaisesRegex(ValueError, "Changed source input: native_window.rs"):
+            with self.assertRaisesRegex(ValueError, "Unreviewed combination"):
+                builder.comparison_inputs(project)
+            for rev in ("5228e8c84bcdad8decfea96cb9aa64a88f897b8e", "c15b0aa71dc9c8cd1342b45e114367550d17c7cb"):
+                for name in builder.ORIGINALS:
+                    blob = rev + ":tools/rust-qa/gui/src/" + name
+                    (project / "src" / name).write_bytes(subprocess.check_output(["git", "cat-file", "blob", blob], cwd=builder.ROOT))
+                receipt = builder.input_receipt(project)["comparisonProjection"]
+                self.assertEqual(receipt["ordinary"], {n: builder.sha(project / "src" / n) for n in builder.ORIGINALS})
+                self.assertEqual(receipt["comparison"]["graphics.rs"], builder.ORIGINALS["graphics.rs"])
+            blob = frozen["revision"] + ":tools/rust-qa/gui/src/graphics.rs"
+            (project / "src/graphics.rs").write_bytes(subprocess.check_output(["git", "cat-file", "blob", blob], cwd=builder.ROOT))
+            with self.assertRaisesRegex(ValueError, "Unreviewed combination"):
                 builder.comparison_inputs(project)
 
     def test_retained_source_archive_replays_identically_and_preserves_original_notices(self):

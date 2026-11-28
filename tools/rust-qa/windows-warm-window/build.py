@@ -43,10 +43,11 @@ def comparison_inputs(canonical):
         profile = language_profile()
         main = sha(canonical / "src/main.rs")
         comparison = profile["frozenWindowInputs"]
-        if main == comparison["current"]["main.rs"] and comparison["editor"] in build["editors"]:
-            for name, digest in comparison["current"].items():
-                eframe_source.checked_bytes(canonical / "src" / name, digest)
-            frozen = comparison
+        if comparison["editor"] in build["editors"] and any(row["main.rs"] == main for row in comparison["ordinary"]):
+            current = {name: sha(canonical / "src" / name) for name in expected}
+            if current not in comparison["ordinary"]:
+                raise ValueError("Unreviewed combination of ordinary window and graphics sources")
+            frozen = {"revision": comparison["revision"], "editor": comparison["editor"], "current": current}
             main = profile["editors"][comparison["editor"]]["main"]
         if main not in {profile["editors"][name]["main"] for name in build["editors"]}:
             raise ValueError("Unreviewed canonical main.rs for this GUI lock")
