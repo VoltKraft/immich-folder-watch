@@ -363,6 +363,14 @@ The ordinary editor and the wgpu control each changed 209 pixels in the observed
 
 The original guest ZIP has SHA-256 `ded272e270dbd69ff9da0ef1081cee11bdbf3f41b4c45a6515066f635be9795e` (37,575 bytes, 41 members). The input media, original byte stream, replay, ACPI shutdown and slot records are under `artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-dual-ecd4ed4/`. After shutdown the host verified release of the exclusive slot, removal of the temporary overlays and preservation of the original disk identities, sizes and modification times.
 
+### Windows x64 on the common four-target revision 0bd198c
+
+On `0bd198cfb81c4369b71f6641672f2d49f503479a`, the Server 2025 x64 guest ran the ordinary editor and combined storage/transport executable from the same revision used by the other three native builds. The offline check reproduced 255 packages and 287 Cargo units. The editor PE had SHA-256 `788c209071a6434e06b7af5380330f203720f457cbd2cea40346637f60ec8983` and its companion `ddf654c5e9fc07b309208de5d57cd11a7429c6a09962af7c7ebd8ec234c1008f`. The two PEs and native imports matched the compiler receipts. [Dual build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46186484076/artifacts/15280995280) · [Baseline inventory](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46186484076/artifacts/15280047827) · [Same-revision worker and wgpu control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46186484035/artifacts/15280072037)
+
+Both guest commands exited zero in standard-user console session 1. The combined smoke passed, and after a rename and replacement all five shipping upload retries returned the original contents from offset zero. Each editor changed 209 filename-field pixels. The ordinary editor completed 152 mesh-bearing GDI transfers, including 95 and 43 during its two observed inputs, with zero partial transfers. The wgpu control emitted zero CPU/GDI records. Both workers exited and both private desktops returned to Default.
+
+The 37,544-byte original guest ZIP (41 members) has SHA-256 `29cd4006b39b8dec51618602d8308e7ee69422e1f9e3f0929fe9ece169f77174`. The input receipts, original logs, PNGs, independent replay and shutdown evidence are in `artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-dual-0bd198c/`. The single offline VM used 3072 MiB. ACPI shutdown released its slot and temporary disks, and the original drive identities, sizes and modification times matched the preflight.
+
 ### Combined profile on Server 2025 at 36190f1
 
 The standard user on the offline 4 GiB Windows Server 2025 VM ran
