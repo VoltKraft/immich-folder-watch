@@ -21,6 +21,14 @@ the two native compiler archives and original guest ZIP. Each Rust idle trial
 kept one HWND and one WARP device. All 726 bounded reopens during verified
 file activity included a complete GDI mesh transfer. [Native measurements and inputs](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-4176ed7).
 
+Its five native test executables passed 35 tests. With that same ordinary
+GUI and worker, the visible editor recovered the draft and focus after
+destruction of its WARP device. The original HWND also rendered both edits
+at 96 and 192 DPI on two displays in one active RDP session. On Windows
+ARM64 both display qualifications remain open. [Local tests and GUI controls](../../tools/rust-qa/windows-local/cpu-painter.md#retained-ordinary-editor-at-4176ed7) ·
+[Native recovery](rw02-windows-window.md#device-recovery-in-the-ordinary-x64-editor-at-4176ed7) ·
+[RDP and mixed DPI](rw02-windows-display.md#retained-ordinary-x64-editor-on-two-rdp-displays-at-4176ed7).
+
 The complete local WPF comparison for the ordinary `f997ee8` x64 editor measured
 all eleven metrics. Seven passed. Visible memory, idle close, idle reopen and
 scan reopen exceeded the WPF limits. Each Rust run recreated its window and

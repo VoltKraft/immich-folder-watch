@@ -1,7 +1,8 @@
 # WARP device replacement while the automatically selected CPU painter is active
 
-On a disposable hosted Windows x64 runner, the test uses the two executables
-from the CPU timing trial. The GUI starts its original inventory worker against
+The original hosted Windows x64 trial used the two executables from its
+CPU timing comparison. New x64 trials run on the [local Windows console](#ordinary-retained-editor-on-the-local-windows-x64-console).
+The GUI starts its original inventory worker against
 an empty synthetic directory and an exclusively bound loopback port. The
 observer holds both original process handles. It enumerates their job and
 matches both executable paths and creation times. The Windows launcher
@@ -19,10 +20,10 @@ replacement's focus and restored text, types `after` and reads the changed pixel
 from the unobscured field on the input desktop. The original worker must finish
 another inventory after the recovered edit. Both processes must exit through
 the GUI's ordinary Quit with status zero, and the owned profile must be removed.
-This trial exercises a visible window on the hosted console.
+The original trial exercised a visible window on the hosted console.
 
-After the [native CPU comparison](../README.md), run these commands with
-`$cpu` set to its target-specific `cpu-paint` directory.
+The archived [native CPU comparison](../README.md) used the following commands,
+with `$cpu` set to its target-specific `cpu-paint` directory.
 
 ```powershell
 python -B -m unittest discover -s tools/rust-qa/windows-cpu-paint/recovery
@@ -65,6 +66,14 @@ recovered field on the replacement HWND, waits for the original worker's next
 inventory and quits. The report records the input desktop before the trial and
 after cleanup.
 
+For the hidden case, supply another fresh output directory and add
+`--hidden-loss` to both the recording and replay commands. After the first
+field edit, the observer delivers WM_CLOSE to the owned editor, checks the
+original hidden HWND and destroys the actual device. The window must stay
+hidden through teardown and another completed inventory before an explicit
+Open. The original job, WinEvents, device log and screen crops bind the
+subsequent replacement window and edit to the same GUI and worker.
+
 Preserve both ZIPs and the complete observation directory, including
 `result.json`, `subject.log`, and the original field reports and PNGs. On
 the recorded observer checkout, pass the same inputs and add `--replay`.
@@ -75,3 +84,10 @@ and physical field evidence.
 ```powershell
 python -B tools/rust-qa/windows-cpu-paint/recovery/ordinary.py @trial --replay
 ```
+
+The visible trial for compiler `4176ed7` used observer `1e9722f`.
+At that revision two local Python helpers used the Windows checkout's CRLF
+line endings. To reproduce their exact recorded bytes on Linux, make a
+fresh checkout with `git clone --no-checkout --config core.autocrlf=true`,
+then check out the full observer commit before replay. Current checkouts
+pin both helpers to LF.

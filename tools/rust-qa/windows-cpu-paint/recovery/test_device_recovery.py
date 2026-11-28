@@ -36,7 +36,7 @@ def sample(root, phase, hwnd, qpc):
     return dict(root=dict(pid=1, tid=3, hwnd=hwnd, width=64, height=40), qpc=qpc, field=device.sha(base))
 
 
-def fixture(root):
+def fixture(root, *, hidden=False):
     old, new = 444, 777
     passes = lambda n: f"INVENTORY_COMPLETE files=0 changed=0 pass={n}\n"
     text = "INVENTORY_WORKER pid=2\n" + generation(1) + draw(old, 11) + passes(0) + passes(1)
@@ -46,24 +46,40 @@ def fixture(root):
         raw = text.encode()
         members = [dict(pid=1, parent=91, image="cpu.exe", role="primary", creation100ns=100),
                    dict(pid=2, parent=1, image=device.WORKER, role="worker", creation100ns=110)]
-        snapshots.append(dict(qpc=qpc, passes=device.completed(text), job=dict(pids=[1, 2], members=members), logBytes=len(raw),
-                              logSha256=sha256(raw).hexdigest()))
+        return dict(qpc=qpc, passes=device.completed(text), job=dict(pids=[1, 2], members=members), logBytes=len(raw),
+                    logSha256=sha256(raw).hexdigest())
 
-    snapshot(17)
+    events = [dict(event="show", hwnd=old, root=True)]
+    snapshots.append(snapshot(17))
+    if hidden:
+        text += "WINDOW_HIDDEN\n"
+        events.append(dict(event="hide", hwnd=old, root=True))
+        closed = dict(**snapshot(19), events=2, lifetimes=1)
     text += ("GRAPHICS_DESTROY generation=1\n" + device.LOSS + "\nGDI_PRESENT_END frames=1 partial=0\n"
              "GRAPHICS_ERROR device_lost=true detail=None\nGRAPHICS_RETRY generation=1\n")
+    if hidden:
+        text += "WINDOW_RELEASED passes=2\n"
+        released = snapshot(25)
+        text += passes(2)
+        opening = dict(**snapshot(32), events=2, lifetimes=2)
+    events.append(dict(event="show", hwnd=new, root=True))
     text += generation(2) + draw(new, 41)
-    snapshot(52)
-    text += passes(2)
-    snapshot(56)
+    snapshots.append(snapshot(52))
+    text += passes(3 if hidden else 2)
+    snapshots.append(snapshot(56))
     text += "GDI_PRESENT_END frames=1 partial=0\nDRAINED passes=7\n"
     log = root / "subject.log"
     log.write_bytes(text.encode())
-    return dict(subjectLog=device.sha(log), pids=[1, 2], creation100ns=[100, 110], fields=[sample(root, "before", old, [5, 15]),
+    record = dict(subjectLog=device.sha(log), pids=[1, 2], creation100ns=[100, 110], fields=[sample(root, "before", old, [5, 15]),
                 sample(root, "after", new, [37, 48])], workers=snapshots, frequency=10_000_000, destroyQpc=20, quitQpc=60,
                 workerExit=0, emptyJob=True, profileRemoved=True, termination=dict(method="control-Q", exitCode=0),
                 lifetimes=[[old, "create", 1], [old, "destroy", 2], [new, "create", 3], [new, "destroy", 4]],
-                windowEvents=[dict(event="show", hwnd=h) for h in (old, new)])
+                windowEvents=events)
+    if hidden:
+        closed["root"] = record["fields"][0]["root"].copy()
+        record.update(lossVisibility="hidden", hiddenLoss=dict(closeCursor=1, closeQpc=18, hidden=closed,
+                      released=released, beforeOpen=opening, openQpc=34))
+    return record
 
 
 class RecoveryTests(unittest.TestCase):
@@ -78,6 +94,28 @@ class RecoveryTests(unittest.TestCase):
         self.assertEqual(observed["meshFramesDuringEdits"], [1, 1])
         self.assertEqual(observed["workerPassesAfterRecovery"], 1)
         self.assertEqual(observed["changedPixels"], 128)
+
+    def test_hidden_loss_waits_for_an_explicit_open_while_the_original_worker_runs(self):
+        good = fixture(self.root, hidden=True)
+        self.assertEqual(device.check(self.root, good)["workerPassesWhileReleased"], 1)
+        for name, change in (
+            ("unrequested show", lambda r: r["windowEvents"].insert(2, dict(event="show", hwnd=777, root=True))),
+            ("early creation", lambda r: r["hiddenLoss"]["beforeOpen"].update(lifetimes=3)),
+            ("missing hide", lambda r: r["windowEvents"][1].update(hwnd=1234)),
+            ("foreign HWND", lambda r: r["hiddenLoss"]["hidden"]["root"].update(pid=3)),
+            ("replaced worker", lambda r: r["hiddenLoss"]["released"]["job"]["members"][1].update(creation100ns=111)),
+            ("no inventory while released", lambda r: r["hiddenLoss"]["beforeOpen"].update(
+                {k: r["hiddenLoss"]["released"][k] for k in ("passes", "logBytes", "logSha256")})),
+            ("implicit open", lambda r: r["hiddenLoss"].update(openQpc=21)),
+            ("unrelated hidden trace", lambda r: r.update(lossVisibility="visible")),
+        ):
+            with self.subTest(name=name):
+                changed = deepcopy(good)
+                change(changed)
+                if name == "unrequested show":
+                    changed["hiddenLoss"]["beforeOpen"]["events"] += 1
+                with self.assertRaises(ValueError):
+                    device.check(self.root, changed)
 
     def test_swapped_gui_or_worker_and_failed_quit_do_not_qualify(self):
         for key, value in (("passes", 2), ("logSha256", "0" * 64)):

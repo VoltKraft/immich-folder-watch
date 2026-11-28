@@ -1320,3 +1320,22 @@ request to completed GDI transfer was 26.26 ms. The original ZIP for
 `483f0534ffdddb0f677b62fcd3b5b48cc2b0fa98` contains 160 entries and has
 SHA-256 `2338eba8784f413b77493bc2d9499d2d2127b5895a748115aaf46ef20407a16b`.
 [Native build, timing, device-loss trace and field captures](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45979619561/artifacts/15191997288).
+
+### Device recovery in the ordinary x64 editor at 4176ed7
+
+The local 3072 MiB Server 2025 guest ran the ordinary executable that passed
+all eleven WPF limits. With the filename editor visible, its own WARP device
+was destroyed. The process (PID 5888) received the device-loss notification,
+recreated the renderer and reopened the same draft with its keyboard focus.
+The window changed from HWND 524724 to 1179960. The two edits coincided with
+96 and 39 complete GDI transfers. The second edit changed 209 physical field
+pixels. The original worker (PID 4308) finished another inventory after the
+replacement. Normal Quit returned zero for both processes, and readback
+confirmed an empty job, removal of the synthetic profile and the return to
+the original input desktop.
+
+The 13-file guest ZIP is
+`artifacts/rust/local-windows-server-2025-x64/20261128/retained-recovery-4176ed7/attempt-1/original-guest.zip`,
+SHA-256 `7f77efa2a9664314cf0054ec2a5698154f35ca3b3d52e8b4d8481e58c44f1193`.
+[Local recovery procedure](../../tools/rust-qa/windows-cpu-paint/recovery/README.md#ordinary-retained-editor-on-the-local-windows-x64-console) ·
+[Ordinary editor and wgpu control](../../tools/rust-qa/windows-local/cpu-painter.md#retained-ordinary-editor-at-4176ed7).

@@ -61,6 +61,7 @@ def compiler_inputs(args, archives, work):
 
 def observations(out, record, inputs, revision, sources, console, gui_name):
     if (record["target"] != TARGET or record["observerRevision"] != revision
+            or record.get("lossVisibility", "visible") != inputs.get("lossVisibility", "visible")
             or record["sources"] != sources or any(record[k] != v for k, v in inputs.items())
             or record["host"]["user"].casefold() != r"ifw-qa25\ifw-test" or record["host"]["vm"] is not True
             or not all(console(record[key], "Default") for key in ("originalConsole", "returnedConsole"))
@@ -85,6 +86,8 @@ def main(args):
             raise ValueError("The initial recovery desktop is no longer the unlocked Default console")
     with tempfile.TemporaryDirectory() as work:
         gui, worker, inputs = compiler_inputs(args, archives, Path(work))
+        if args.hidden_loss:
+            inputs["lossVisibility"] = "hidden"
         if args.replay:
             record = recovery.read(out / "result.json")
             if record["status"] != "passed":
@@ -119,4 +122,6 @@ if __name__ == "__main__":
     for key in ("desktop-sha256", "tray-sha256", "head"):
         parser.add_argument("--" + key, required=True)
     parser.add_argument("--replay", action="store_true")
+    parser.add_argument("--hidden-loss", action="store_true",
+                        help="Close the original editor before device loss and observe it until an explicit Open")
     main(parser.parse_args())

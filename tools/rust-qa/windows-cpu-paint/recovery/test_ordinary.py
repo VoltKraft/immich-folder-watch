@@ -63,6 +63,7 @@ class OrdinaryRecoveryTests(unittest.TestCase):
             return ordinary.observations(self.out, item, inputs, "7" * 40, source, native["ordinary_console"], self.gui.name)
         self.assertEqual(observe(record)["meshFramesDuringEdits"], [1, 1])
         for key, value in (("target", "aarch64-pc-windows-msvc"), ("sources", {}), ("compilerRevision", "8" * 40),
+                           ("lossVisibility", "hidden"),
                            ("returnedConsole", {**console, "threadReceivesInput": False}),
                            ("host", dict(user=r"ifw-qa25\administrator", vm=True))):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "provenance"):

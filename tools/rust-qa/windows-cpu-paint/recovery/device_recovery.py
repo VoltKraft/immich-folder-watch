@@ -88,6 +88,37 @@ def check_members(job, pids, creation, gui_name="cpu.exe"):
         parents.add(row["parent"])
 
 
+def hidden_interval(record, raw):
+    hidden = record["hiddenLoss"]
+    closed, released, opening = (hidden[k] for k in ("hidden", "released", "beforeOpen"))
+    first, second = record["fields"]
+    old, new = (field["root"]["hwnd"] for field in (first, second))
+    events, lifetimes = record["windowEvents"], record["lifetimes"]
+    start, end, reopen = hidden["closeCursor"], closed["events"], opening["events"]
+    if (not 0 <= start < end <= reopen <= len(events)
+            or not 0 < closed["lifetimes"] < opening["lifetimes"] <= len(lifetimes)
+            or not record["workers"][0]["qpc"] <= hidden["closeQpc"] < closed["qpc"] <= record["destroyQpc"]
+            < released["qpc"] < opening["qpc"] <= hidden["openQpc"] < second["qpc"][0]
+            or first["root"] != closed["root"]
+            or [e["event"] for e in events[start:end] if e["hwnd"] == old] != ["hide"]
+            or any(e["event"] == "show" and (e["hwnd"] in (old, new) or e["root"]) for e in events[start:reopen])
+            or not any(e["event"] == "show" and e["hwnd"] == new for e in events[reopen:])
+            or [a for h, a, _ in lifetimes[:closed["lifetimes"]] if h == old] != ["create"]
+            or [a for h, a, _ in lifetimes[:opening["lifetimes"]] if h == old] != ["create", "destroy"]
+            or any(h == new for h, _, _ in lifetimes[:opening["lifetimes"]])):
+        raise ValueError("The hidden editor HWND changed or reopened before the explicit Open")
+    before = raw[:closed["logBytes"]].decode().splitlines()
+    waiting = raw[:released["logBytes"]].decode().splitlines()
+    at_open = raw[:opening["logBytes"]].decode().splitlines()
+    releases = [i for i, line in enumerate(waiting) if re.fullmatch(r"WINDOW_RELEASED passes=\d+", line)]
+    if (before.count("WINDOW_HIDDEN") != 1 or any(line.startswith("GRAPHICS_DESTROY ") for line in before)
+            or len(releases) != 1 or LOSS not in waiting or "GRAPHICS_RETRY generation=1" not in waiting
+            or not len(before) <= waiting.index(LOSS) < waiting.index("GRAPHICS_RETRY generation=1") < releases[0]
+            or RETRY in at_open or opening["passes"] <= released["passes"]):
+        raise ValueError("Missing hidden device release or continued inventory before the explicit Open")
+    return opening["passes"] - released["passes"]
+
+
 def check(out, record, gui_name="cpu.exe"):
     raw = (out / "subject.log").read_bytes()
     text = raw.decode()
@@ -110,8 +141,14 @@ def check(out, record, gui_name="cpu.exe"):
     if len(snapshots) != 3 or not (high <= snapshots[0]["qpc"] <= record["destroyQpc"] < lower <= upper <= snapshots[1]["qpc"]
                                    < snapshots[2]["qpc"] <= quit_at):
         raise ValueError("Missing process observations across device destruction and recovery")
+    ordered = list(snapshots)
+    visibility = record.get("lossVisibility", "visible")
+    if visibility == "hidden":
+        ordered[1:1] = [record["hiddenLoss"][key] for key in ("hidden", "released", "beforeOpen")]
+    elif visibility != "visible" or "hiddenLoss" in record:
+        raise ValueError("Invalid device loss visibility")
     previous = 0
-    for row in snapshots:
+    for row in ordered:
         check_members(row["job"], record["pids"], record["creation100ns"], gui_name)
         length = row["logBytes"]
         prefix = raw[:length]
@@ -139,9 +176,12 @@ def check(out, record, gui_name="cpu.exe"):
         counts.append(count)
     _, difference = visible_fields(out, process, (before["root"]["hwnd"], before["field"]),
                                    (after["root"]["hwnd"], after["field"]))
-    return dict(gui=process, worker=worker, windows=[row["root"]["hwnd"] for row in (before, after)],
-                meshFramesDuringEdits=counts, changedPixels=difference["pixels"],
-                workerPassesAfterRecovery=snapshots[2]["passes"] - snapshots[1]["passes"])
+    result = dict(gui=process, worker=worker, windows=[row["root"]["hwnd"] for row in (before, after)],
+                  meshFramesDuringEdits=counts, changedPixels=difference["pixels"],
+                  workerPassesAfterRecovery=snapshots[2]["passes"] - snapshots[1]["passes"])
+    if visibility == "hidden":
+        result["workerPassesWhileReleased"] = hidden_interval(record, raw)
+    return result
 
 
 def verify(cpu):

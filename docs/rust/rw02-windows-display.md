@@ -408,6 +408,24 @@ The 3072 MiB local Windows Server 2025 guest ran the ordinary x64 editor, SHA-25
 
 The original 14-file guest ZIP is `artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-cpu-01/display-share/original-guest.zip`, SHA-256 `c411ff1a18cb35e659b7d7345ecb03d1265e23851728688fe918f6764bd57e67`. It includes the result, subject log, four field images and their evidence manifest. Both requested qualifications passed on x64. Windows ARM64 still needs native mixed-DPI and connected RDP observations. [Ordinary GUI and native compiler source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263594/artifacts/15271069768) · [Local WARP and wgpu controls](../../tools/rust-qa/windows-local/cpu-painter.md#local-windows-server-2025-result-at-f997ee8).
 
+### Retained ordinary x64 editor on two RDP displays at 4176ed7
+
+The same editor that passed the eleven WPF limits ran on the local 3072 MiB
+Server 2025 guest in connected RDP session 1 (WTS protocol 2). Its original
+HWND 328346, PID 6704, moved from the 96-DPI to the 192-DPI monitor. Its
+physical client grew from 640 × 400 to 1280 × 800. The two filename edits
+changed 646 and 2,157 physical pixels. The ordinary WARP painter completed
+40 GDI transfers with zero partial transfers. Closing the editor hid the
+original window with its first graphics device retained. Quit drained the
+process, which exited with code zero.
+
+The original guest ZIP is
+`artifacts/rust/local-windows-server-2025-x64/20261128/retained-cpu-4176ed7/display-share/original-guest.zip`,
+SHA-256 `069455c5980280f116b059088c2dbe13fc933eb54292a0abaec180c2942eaaff`.
+The embedded result has SHA-256 `a138956e6913f8adc20ea218ef9b6656abc6423169b2dbd17a3861a183b144b1`.
+[Native compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169631057/artifacts/15273202690) ·
+[Local console and control](../../tools/rust-qa/windows-local/cpu-painter.md#retained-ordinary-editor-at-4176ed7).
+
 ### Retained build observations
 
 For the ordinary x64 executable, the native desktop compiler receipt identifies

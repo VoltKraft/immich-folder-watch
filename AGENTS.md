@@ -188,6 +188,9 @@ to reconcile project decisions, defaults, and recorded state.
   on a disposable Windows test desktop.
   Select the [archived x64 CPU executable](docs/rust/rw02-windows-display.md#display-checks-with-the-measured-x64-cpu-executable)
   for display checks of the renderer that passed the WPF limits and device recovery.
+  For the [ordinary retained x64 editor](tools/rust-qa/windows-local/cpu-painter.md#retained-ordinary-editor-at-4176ed7),
+  use one compiler revision for the local WPF comparison, device-loss and RDP trials.
+  Record visible and hidden loss separately with the [ordinary recovery observer](tools/rust-qa/windows-cpu-paint/recovery/README.md#ordinary-retained-editor-on-the-local-windows-x64-console).
 - The [Rust feasibility workspace](rust/Cargo.toml) uses a checksum-pinned native
   toolchain. Assign every workspace member a role in the
   [Cargo dependency check](tools/rust-qa/workspace-boundaries/check.py).

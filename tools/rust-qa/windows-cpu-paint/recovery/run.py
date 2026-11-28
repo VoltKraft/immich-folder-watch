@@ -120,6 +120,40 @@ def observe(gui, worker_image, api, out, record, *, local_temp=None):
             proc.stdin.write(value)
             proc.stdin.flush()
 
+        def hidden_fault(hwnd, root):
+            windows.pump()
+            hidden = record["hiddenLoss"] = dict(closeQpc=api.clock(), closeCursor=len(windows.events))
+            windows.close_window(hwnd)
+
+            def closed():
+                live()
+                return (windows.visible() is None and b"WINDOW_HIDDEN" in text().splitlines()
+                        and any(e["event"] == "hide" and e["hwnd"] == hwnd
+                                for e in windows.events[hidden["closeCursor"]:]))
+
+            recorder.await_value(closed, "Original editor hidden by its native Close", timeout=10)
+            if windows.is_visible(hwnd) or identify(hwnd, proc.pid) != root:
+                raise ValueError("The original root was replaced before the hidden device fault")
+            hidden["hidden"] = dict(**snapshot(), root=root, events=len(windows.events), lifetimes=len(lifetime.events))
+            record["destroyQpc"] = api.clock()
+            command(b"G")
+
+            def released():
+                live()
+                lines = text().splitlines()
+                if windows.visible() is not None or any(s.startswith(b"GRAPHICS_ATTEMPT generation=2 ") for s in lines):
+                    raise ValueError("The hidden editor reopened without an explicit Open")
+                return (b"GRAPHICS_RETRY generation=1" in lines and any(s.startswith(b"WINDOW_RELEASED ") for s in lines)
+                        and any(h == hwnd and action == "destroy" for h, action, _ in lifetime.events))
+
+            recorder.await_value(released, "Hidden device and original HWND released", timeout=30)
+            hidden["released"] = snapshot()
+            recorder.await_value(lambda: released() and completed(text().decode()) > hidden["released"]["passes"],
+                                 "Original inventory progressed while the failed editor stayed hidden", timeout=20)
+            hidden["beforeOpen"] = dict(**snapshot(), events=len(windows.events), lifetimes=len(lifetime.events))
+            hidden["openQpc"] = api.clock()
+            command(b"O")
+
         live()
         command(b"T")
         previous = None
@@ -136,8 +170,11 @@ def observe(gui, worker_image, api, out, record, *, local_temp=None):
             recorder.await_value(lambda: live() and completed(text().decode()) >= 2, "Initial empty inventories", timeout=20)
             record["workers"].append(snapshot())
             if phase == "before":
-                record["destroyQpc"] = api.clock()
-                command(b"G")
+                if record.get("lossVisibility") == "hidden":
+                    hidden_fault(hwnd, root)
+                else:
+                    record["destroyQpc"] = api.clock()
+                    command(b"G")
             previous = hwnd
         last = record["workers"][-1]["passes"]
         recorder.await_value(lambda: live() and completed(text().decode()) > last, "Next original worker inventory", timeout=20)

@@ -39,14 +39,23 @@ for the projected Windows x64 editor. On the local VM `4176ed7` passed all
 eleven same-host WPF limits. Its visible job used 55.13 MiB. Idle and scan
 reopen p95 were 10.73 and 18.32 ms. All 726 file-qualified reopens bounded
 by another close delivered a full editor mesh transfer during that interval.
-The display and device recovery trials are separate observations.
+The five test executables from that build passed 35 native tests. The
+ordinary editor ran beside the wgpu control on the isolated console. It kept
+the draft and focus across actual WARP device replacement. Over connected
+RDP its original HWND rendered edited text at both 96 and 192 DPI.
+[Console tests and controls](../tools/rust-qa/windows-local/cpu-painter.md#retained-ordinary-editor-at-4176ed7) ·
+[Visible device replacement](rust/rw02-windows-window.md#device-recovery-in-the-ordinary-x64-editor-at-4176ed7) ·
+[Two RDP displays](rust/rw02-windows-display.md#retained-ordinary-x64-editor-on-two-rdp-displays-at-4176ed7).
 [Compiler source and graph](rust/rw02-gui-dependencies.md) ·
 [Local WPF comparison](../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-4176ed7).
 
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.
 The Default desktop stopped before the first Quit because another window
-covered all sixteen sampled points. [Native observations and original archives](rust/rw01-storage-contract.md#installed-arm64-worker-and-foreground-at-4176ed7).
+covered all sixteen sampled points. At `7105262` each of those points hit
+one full-screen `WWAHost.exe` window. The private desktop again completed
+both uploads and both real Quit actions. [Native observations at 4176ed7](rust/rw01-storage-contract.md#installed-arm64-worker-and-foreground-at-4176ed7) ·
+[Full-screen window and original archives](rust/rw01-storage-contract.md#full-screen-window-covering-the-installed-arm64-client-at-7105262).
 
 At `3422432` Windows x64 and ARM64 each passed 20 realtime unit tests and
 53 wire cases. Ubuntu x64 and ARM64 each passed 26 unit tests and 76 wire

@@ -14,6 +14,23 @@ The observer edits the visible German filename twice on the same native HWND and
 
 Retain both original ZIPs, their Actions metadata and the entire guest output including the PNGs and logs. Append `--replay` to the command against that output to verify it again. The [three-trial WPF budget and device-recovery results](../../../docs/rust/rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053) belong to the separately compiled, historical CPU executable at `483f053`.
 
+## Retained ordinary editor at 4176ed7
+
+On the 3072 MiB guest, all **35 native tests** passed in five executables.
+The same compiler supplied the ordinary editor for both the resource comparison
+and the physical filename edits. On WARP, the ordinary editor completed 147
+full mesh-bearing GDI transfers, including 94 and 39 during the two edits.
+The original field images differed in 177 pixels. The stock wgpu control
+changed 209 pixels and emitted zero CPU/GDI transfers. On both desktops, the
+ordinary **Beenden** button drained the worker and closed the GUI. Detached
+replay verified both private desktops and the return to the original console.
+
+The guest ZIP is `artifacts/rust/local-windows-server-2025-x64/20261128/retained-cpu-4176ed7/original-guest.zip`,
+SHA-256 `0543cee75a06702a98590cd71991ce3e36be2155d5b0250c9ba5701cc4fa94ea`.
+[Ordinary desktop compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169631057/artifacts/15273202690) ·
+[Five native test executables](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169631057/artifacts/15272893428) ·
+[Same-host WPF measurements](performance.md#retained-ordinary-x64-editor-at-4176ed7).
+
 ## Local Windows Server 2025 result at f997ee8
 
 The standard account ran both original x64 executables at `f997ee86395308fe1e6916e1b19881809d6282a1`. QEMU reported 3072 MiB and zero hot-plugged memory. The console trials ran without a network adapter. The five test executables passed 32 tests. The guest's original unit-test output ZIP has SHA-256 `0f144c7c1f915ff1ae9091b88e7b92c751bacb565eabf1ba1240926dcc9cc460`. [Original test kit](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263594/artifacts/15272060474).
