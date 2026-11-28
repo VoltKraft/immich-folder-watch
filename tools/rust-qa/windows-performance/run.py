@@ -250,6 +250,10 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
         api.verify_job_member(proc.benchmark_job, proc.pid, handle)
         if api.machine(handle) != (expected_machine, expected_machine):
             raise ValueError("Subject process is emulated or belongs to a different native target")
+        if local_temp is not None:
+            local_timing = result["windowTiming"] = dict(pid=proc.pid, creation100ns=api.process_identity(handle),
+                initialHwnd=int(initial_window), frequency=api.frequency,
+                startupQpc=[proc.benchmark_start_qpc, first_visible_qpc], requests=[])
         required_handles = {proc.pid: handle}
         if rust:
             child = owned_worker(api, proc, phase_log, await_value)
@@ -287,18 +291,22 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
             return window
 
         def close():
-            windows.close_window(visible(True))
+            window = visible(True)
+            windows.close_window(window)
             visible(False)
+            return window
 
         def transition(action):
             if ordinary_frames and action == "close":
                 root = ordinary_frames.root_snapshot(visible(True), proc.pid)
             issued = api.clock()
-            opened = (close if action == "close" else reopen)()
+            window = (close if action == "close" else reopen)()
             response = api.clock()
+            if local_temp is not None:
+                local_timing["requests"].append(dict(action=action, issuedQpc=issued, responseQpc=response, hwnd=int(window)))
             if ordinary_frames:
                 if action == "reopen":
-                    root = ordinary_frames.root_snapshot(opened, proc.pid)
+                    root = ordinary_frames.root_snapshot(window, proc.pid)
                 generation_requests.append(dict(action=action, issuedQpc=issued, responseQpc=response, root=root))
             if frame_observer:
                 transitions.append(dict(action=action, issuedQpc=issued, responseQpc=response, hwnd=initial_window))

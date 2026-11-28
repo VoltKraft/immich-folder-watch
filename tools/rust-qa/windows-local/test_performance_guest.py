@@ -71,6 +71,7 @@ class LocalPerformanceTests(unittest.TestCase):
             path = Path(temp)
             guest.write(path / "inputs.json", {"synthetic": True})
             def trial(api, fixture, subject, image, present, area, endpoint, sid, machine, log, token, **kwargs):
+                self.assertEqual(kwargs["window_lifetime"], "retained")
                 self.assertEqual("http://127.0.0.1:54321", endpoint)
                 self.assertEqual(subject == "rust", (path / "reference-budget.json").is_file())
                 ticks.append(subject)
@@ -83,7 +84,7 @@ class LocalPerformanceTests(unittest.TestCase):
             probes = {"files": {"scanEnabled": False, "skipReason": "File ETW admission: START_ERROR 5"},
                       "present": {"admitted": False, "output": "START_ERROR 5"}}
             guest.compare_trials(recorder, Mock(), Mock(), path, SimpleNamespace(output=path), report, path,
-                                 path, path, Mock(), path, "token", probes)
+                                 path, path, Mock(), path, "token", probes, "retained")
             self.assertEqual(ticks, ["wpf"] * 3 + ["rust"] * 3)
             self.assertEqual(["startup_ms"], [k for k,v in report["comparison"].items() if v["passed"] is True])
             self.assertEqual(10, sum(row["passed"] is None for row in report["comparison"].values()))
