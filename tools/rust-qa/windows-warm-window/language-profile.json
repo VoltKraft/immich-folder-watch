@@ -12,6 +12,11 @@
         "main.rs": "7e01d336a3eb6753f5d4fb06ab75db221a9fa41718aa5999f76c8a6a99b47cd6",
         "native_window.rs": "cc85b8b7ba902dd343ff6f432ae13fd7f257edbe8217a154e4d5b2d81d1cdac8",
         "graphics.rs": "318c89e91acf59bb164e3296ef149423e37251c03d0910c84d116a329371f9fc"
+      },
+      {
+        "main.rs": "7e01d336a3eb6753f5d4fb06ab75db221a9fa41718aa5999f76c8a6a99b47cd6",
+        "native_window.rs": "956d9a8e96f5f4410c822a99de2829b8d1c39d8e223c809b1002378a1c55ad15",
+        "graphics.rs": "318c89e91acf59bb164e3296ef149423e37251c03d0910c84d116a329371f9fc"
       }
     ]
   },
