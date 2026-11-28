@@ -101,6 +101,7 @@ jobs:
         run: |
           $extra = @()
           if ($env:IFW_QA_TOAST_ELIGIBILITY -cin @('wait','after-quiet-app','show-desktop')) { $extra += '--after-eligibility' }
+          if ($env:IFW_QA_TOAST_ELIGIBILITY -ceq 'immediate' -and $env:IFW_QA_TOAST_POLICY -ceq 'original') { $extra += '--token-context' }
           python -B tools/rust-qa/windows-services/toast_console.py --observe-arm64 @extra
           exit $LASTEXITCODE
 

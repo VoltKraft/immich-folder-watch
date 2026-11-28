@@ -3,6 +3,8 @@
 from contextlib import ExitStack, contextmanager
 import json
 import os
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,6 +18,30 @@ from toast_console import CleanupUnconfirmed, armed_screen, check_venue, corrobo
 
 
 class PhysicalVenueTests(unittest.TestCase):
+    def test_only_the_immediate_original_console_requests_token_context(self):
+        workflows = Path(__file__).resolve().parents[3] / ".github/workflows"
+        fresh = (workflows / "rust-windows-arm64-notification.yaml").read_text(encoding="utf-8")
+        desktop = (workflows / "rust-desktop-assessment.yaml").read_text(encoding="utf-8")
+        self.assertNotIn("--token-context", desktop)
+        self.assertEqual(fresh.count("--token-context"), 1)
+        step = fresh.split("        id: sender\n", 1)[1].split("\n      - name:", 1)[0]
+        script = step.split("        run: |\n", 1)[1]
+        # Capture the actual workflow arguments while keeping the native sender out of this parameter test.
+        pwsh = os.getenv("IFW_TEST_PWSH") or shutil.which("pwsh")
+        if not pwsh:
+            self.skipTest("PowerShell is required to exercise the workflow arguments")
+        capture = "function python { ConvertTo-Json -InputObject @($args) -Compress; $global:LASTEXITCODE = 0 }\n"
+        sender = ["-B", "tools/rust-qa/windows-services/toast_console.py", "--observe-arm64"]
+        for policy, eligibility, flags in (
+                ("original", "immediate", ["--token-context"]), ("permitted", "immediate", []),
+                ("permitted", "wait", ["--after-eligibility"]), ("permitted", "show-desktop", ["--after-eligibility"]),
+                ("permitted", "after-quiet-app", ["--after-eligibility"])):
+            with self.subTest(policy=policy, eligibility=eligibility):
+                env = {**os.environ, "IFW_QA_TOAST_POLICY": policy, "IFW_QA_TOAST_ELIGIBILITY": eligibility}
+                out = subprocess.check_output([pwsh, "-NoProfile", "-NonInteractive", "-Command", capture + script],
+                                              env=env, text=True)
+                self.assertEqual(json.loads(out), [*sender, *flags])
+
     def test_policy_replay_requires_untouched_original_or_matching_transition_and_restoration(self):
         with TemporaryDirectory() as folder:
             target = TARGET["ARM64"][0]

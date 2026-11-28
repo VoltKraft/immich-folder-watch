@@ -418,9 +418,13 @@ are under `artifacts/rust/hosted-toast-history/app-state-trial/46118613866/`.
 
 ### Reading sender and Explorer integrity on ARM64
 
-On a provisioned, disposable ARM64 console the existing normal history trial
-accepts an optional `--token-context` flag. Supply it on the same invocation
-of `toast_history.py aarch64-pc-windows-msvc`. Before the normal sender's
+The [fresh ARM64 notification workflow](../../../.github/workflows/rust-windows-arm64-notification.yaml)
+passes `--token-context` to the existing sender observation on its immediate,
+original-policy console. In `rust-fresh-console-arm64-<revision>`, the
+`toast-history-aarch64-pc-windows-msvc/result.json` field `normalTokenContext`
+records the measurement request. Read the adjacent `*-normal-token.json`
+for its outcome or run the ordinary detached history replay to obtain the
+samples in `normalTokenContext`. Before the normal sender's
 initial thread resumes, the observer checks the process handle from its
 launch and the Explorer process that owns both the Shell window and the
 visible taskbar on the same unlocked desktop. It rechecks those owners
