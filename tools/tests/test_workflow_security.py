@@ -95,6 +95,15 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.check_rust_workflow("rust-desktop-assessment.yaml",
                                  {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
 
+    def test_combined_editor_is_exercised_by_both_native_linux_runners(self):
+        filename = "rust-linux-ordinary-combined.yaml"
+        self.check_rust_workflow(filename, {"actions/checkout", "actions/upload-artifact"})
+        source = (WORKFLOWS / filename).read_text()
+        self.assertEqual(set(re.findall(r"- runner: (\S+)\s+target: (\S+)", source)), {
+            ("ubuntu-24.04", "x86_64-unknown-linux-gnu"), ("ubuntu-24.04-arm", "aarch64-unknown-linux-gnu")})
+        for backend in ("x11", "wayland"):
+            self.assertIn(f'--backend {backend} --input --binary "$AREA/native/bin/native-gui-assessment"', source)
+
     def test_plasma_menu_and_watcher_have_both_native_linux_runners(self):
         filename = "rust-linux-plasma.yaml"
         self.check_rust_workflow(filename, {"actions/checkout", "actions/upload-artifact"})

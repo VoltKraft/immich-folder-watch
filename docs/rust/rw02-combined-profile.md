@@ -549,6 +549,12 @@ python3 -IB tools/rust-qa/combined-profile/ordinary/native_linux.py \
   --vendor "$REVIEWED_CARGO_DIRECTORY" --output "$NEW_NATIVE_OUTPUT"
 ```
 
+The [native Ubuntu workflow](../../.github/workflows/rust-linux-ordinary-combined.yaml)
+prepares the same Linux sources on x64 and ARM64, builds both executables,
+and starts the resulting editor on private X11 and Wayland desktops. The
+Linux-only selection compares both targets with the reviewed four-target
+profile. Each desktop observer reads the hash of the executable it launched.
+
 ## Reproduction
 
 The native command also runs the [five held-file upload cases](rw02-legacy.md#legacy-upload-identities-from-the-held-file).

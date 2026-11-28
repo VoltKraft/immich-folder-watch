@@ -1,0 +1,87 @@
+name: Ordinary Rust editor and combined profile on native Ubuntu
+
+on:
+  push:
+    branches: [rewrite/rust]
+    paths:
+      - '.github/workflows/rust-linux-ordinary-combined.yaml'
+      - 'tools/rust-qa/combined-profile/ordinary/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  observe:
+    if: github.ref == 'refs/heads/rewrite/rust'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    env:
+      NATIVE_TARGET: ${{ matrix.target }}
+      COMBINED: tools/rust-qa/combined-profile
+      AREA: artifacts/rust/combined-profile
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Prepare the pinned native compiler and private desktops
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends apparmor bubblewrap binutils build-essential pkg-config \
+            dbus libglib2.0-bin python3-gi gir1.2-glib-2.0 gir1.2-atspi-2.0 at-spi2-core libvulkan1 mesa-vulkan-drivers \
+            xvfb x11-utils libx11-6 libxdamage1 libxres1 libxtst6 libxkbcommon-x11-0 libwayland-client0 mutter
+          bash tools/rust-qa/hosted-linux-namespace.sh prepare
+          bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
+
+      - name: Acquire the checked source archives and reconstruct both Linux resolutions
+        run: |
+          PYTHONPATH=tools/rust-qa /usr/bin/python3 -B -c 'from gui import source_profile; source_profile.prepare(fetch=True)'
+          /usr/bin/python3 -B tools/rust-qa/native-notice-input.py cache --fetch-missing
+          /usr/bin/python3 -B "$COMBINED/run.py" --output "$AREA/runs/baseline"
+          /usr/bin/python3 -IB "$COMBINED/ordinary/run.py" --linux-only --baseline "$AREA/runs/baseline" \
+            --prepare-vendor "$AREA/compiler-supply" --output "$AREA/selection"
+
+      - name: Compile both programs offline and exercise the storage and transport fixture
+        id: compiler
+        run: |
+          read -r digest _ < <(sha256sum "$AREA/selection/receipt.json")
+          /usr/bin/python3 -IB "$COMBINED/ordinary/native_linux.py" --baseline "$AREA/runs/baseline" \
+            --selection "$AREA/selection" --selection-sha256 "$digest" \
+            --vendor "$AREA/compiler-supply/registry/src/reviewed" --output "$AREA/native"
+
+      - name: Observe the original editor and native input on X11
+        run: /usr/bin/python3 -B tools/rust-qa/gui/native.py --backend x11 --input --binary "$AREA/native/bin/native-gui-assessment"
+
+      - name: Observe the original editor and native input on Wayland
+        if: ${{ !cancelled() && steps.compiler.outcome == 'success' }}
+        run: /usr/bin/python3 -B tools/rust-qa/gui/native.py --backend wayland --input --binary "$AREA/native/bin/native-gui-assessment"
+
+      - name: Archive source selection, programs, compiler records and desktop observations
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ordinary-combined-${{ matrix.target }}-${{ github.sha }}
+          path: |
+            artifacts/rust/combined-profile/runs/baseline/
+            artifacts/rust/combined-profile/selection/
+            artifacts/rust/combined-profile/native/
+            artifacts/rust/gui-run/*/*.json
+            artifacts/rust/gui-run/*/*.log
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove the disposable namespace helper
+        if: always()
+        run: bash tools/rust-qa/hosted-linux-namespace.sh cleanup

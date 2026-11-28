@@ -225,14 +225,21 @@ def run(args):
     if not output.is_relative_to(SCOPE) or output == SCOPE:
         raise ValueError("Choose a new output directory under artifacts/rust/combined-profile")
     output.mkdir(parents=True, exist_ok=False)
+    kinds = (LINUX,) if args.linux_only else (LINUX, ARM64, X64)
     with TemporaryDirectory(prefix="ordinary-", dir=output) as scratch:
         scratch = Path(scratch)
         if args.vendor:
             directory = args.vendor.resolve()
         else:
+            supply = scratch
+            if args.prepare_vendor:
+                supply = args.prepare_vendor.resolve()
+                if not supply.is_relative_to(SCOPE) or supply == SCOPE:
+                    raise ValueError("Choose a new compiler source directory under artifacts/rust/combined-profile")
+                supply.mkdir(parents=True, exist_ok=False)
             pool = catalog()
             pool[HYPER_KEY] = hyper_util_source.ARCHIVE_SHA
-            directory, _ = prepare_registry(scratch, [p / "registry" for p in local_caches()], False, pool, jobs=1)
+            directory, _ = prepare_registry(supply, [p / "registry" for p in local_caches()], False, pool, jobs=1)
         review = select_inputs(baseline, directory)
         source_profile.validate()
         profile = {"priorLockSha256": review["lockSha256"], "priorInventorySha256": review["inventorySha256"], "targets": {}}
@@ -244,7 +251,7 @@ def run(args):
         version = subprocess.check_output(["cargo", "-Vv"], text=True, env=env).splitlines()
         if "commit-hash: 3acc79c0c841844675bc53a605922dbfc441e750" not in version:
             raise ValueError("Use the reviewed Cargo resolver")
-        for kind in (LINUX, ARM64, X64):
+        for kind in kinds:
             work = scratch / kind
             project = work / "project"
             output_kind = output / kind
@@ -269,19 +276,25 @@ def run(args):
                      "packages": len(both["features"]), "edges": len(both["edges"]), "changes": sorted(diff),
                      "additionalNoticesSha256": source_profile.sha(output_kind / "additional-notices.zip") if rights else None}
     write(output / "profile.json", profile)
-    if read(POLICY) != profile:
+    expected = read(POLICY)
+    if args.linux_only:
+        expected["targets"] = {key: value for key, value in expected["targets"].items() if key.endswith("-linux-gnu")}
+    if expected != profile:
         raise ValueError("The resolved current combined profile differs from the reviewed results")
     outputs = {p.relative_to(output).as_posix(): source_profile.sha(p) for p in sorted(output.rglob("*")) if p.is_file()}
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     write(output / "receipt.json", {"passed": True, "source": revision, "cargo": version, "files": outputs,
                                     "baselineProfileSha256": source_profile.sha(baseline / "profile.json"),
                                     "replayDriverSha256": source_profile.sha(Path(__file__))})
-    print("Verified four offline normal/build graphs, three lock projections and original notice files.")
+    print("Verified offline target graphs: " + ", ".join(sorted(profile["targets"])))
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--vendor", type=Path, help="reuse a complete reviewed registry instead of extracting the cached originals")
+    sources = parser.add_mutually_exclusive_group()
+    sources.add_argument("--vendor", type=Path, help="reuse a complete reviewed registry instead of extracting the cached originals")
+    sources.add_argument("--prepare-vendor", type=Path, help="retain verified compiler sources below this new directory for a native build")
+    parser.add_argument("--linux-only", action="store_true", help="reproduce both Linux targets from the reviewed four-target selection")
     for option in ("baseline", "output"):
         parser.add_argument("--" + option, type=Path, required=True)
     run(parser.parse_args())
