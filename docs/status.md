@@ -15,6 +15,13 @@ display, and the user currently has no separate ARM64 test system.
 [Local x64 display trial](rust/rw02-windows-display.md#local-windows-server-2025-x64-display-trial) ·
 [ARM64 console](rust/rw02-windows-display.md#native-arm64-editor-frames-after-the-selection-fix).
 
+On the hosted Windows ARM64 console at `3b53bd7`, Explorer and the WinRT
+sender ran as the same user at high integrity. Windows accepted both test
+messages on each console and exposed them in notification history. The
+screen observers found no matching banner in 76 sweeps with Do not disturb
+on or 89 with it off. The latter console restored the original setting.
+[Original observations and both archives](../tools/rust-qa/windows-services/toast-history.md#reading-sender-and-explorer-integrity-on-arm64).
+
 The local Windows guest has a 3072 MiB ceiling and one shared QEMU slot.
 The latest boot reported 3,221,225,472 base bytes and no hotplugged RAM.
 Three closed QA overlays moved from the host's memory-backed temporary
