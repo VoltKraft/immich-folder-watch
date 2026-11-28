@@ -453,6 +453,21 @@ python3 -B tools/rust-qa/gui/native.py --backend x11 --launch-arguments
 python3 -B tools/rust-qa/gui/native.py --backend wayland --launch-arguments
 ```
 
+On native Ubuntu 24.04 at `f0f1b61`, both architectures passed these four
+X11 launches, the delayed-watcher comparison and 43 Rust GUI tests. Each
+original second process exited zero and the original primary kept its XID
+and D-Bus connection. Both downloaded ZIPs matched their Actions SHA-256.
+The ARM64 repeat again passed the four launch cases. The separate Plasma
+desktop reconstruction stopped on HTTP 503 for `libnspr4` in the first
+attempt and HTTP 504 for `libappstream5` in the second.
+[ARM64 repeat archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982/artifacts/15264718901) ·
+[Native Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982).
+
+| Target | Original archive SHA-256 | X11 argument result SHA-256 |
+| --- | --- | --- |
+| [Ubuntu x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982/artifacts/15263968448) | `d300a0306f61faaf67d8977697d189301349d97c15916802c6586895b47d0765` | `5ae63d0184ab6c252803995dd21ffbd50589394312d09f06ae258f362a3883af` |
+| [Ubuntu ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982/artifacts/15264044388) | `f4326c5b14c41af298dc33e87c4b6a2516502f596fb8f12ce01a9474a32a73b6` | `dce06970a3167b3123590a388403e5e7819762429759abe01fb3d1773ba4ac52` |
+
 ### Earlier ordinary launch comparisons
 
 The Fedora x64 X11 repeat at `5aeb45f` combined the editor selection

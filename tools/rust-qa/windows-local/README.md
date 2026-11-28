@@ -280,6 +280,25 @@ memory and the guest ran without a network adapter. Windows shut down
 through ACPI. The host verified the original backing-image metadata and
 released the temporary SSD layers.
 
+### Native GUI tests at f0f1b61
+
+The offline Server 2025 x64 VM repeated all 30 GUI tests from
+`f0f1b619dfb1b15807daf5e8cbf9287a56c22f5f` in the standard account's
+console session. The five native executables passed 12 tray, two foreground,
+five GUI library, four launcher delivery and seven application tests.
+QMP reported 3072 MiB, zero hot-plugged memory and no PCI network controller.
+After ACPI shutdown the host checked the backing-file metadata and released
+the shared slot and the disposable SSD layers.
+
+| Original input | Actions SHA-256 |
+| --- | --- |
+| [GUI test kit](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146598006/artifacts/15263782606) | `35517414ac2fc92c941def4cafc3be940625ed6f195256739ca1e0cae36e83c1` |
+| [GUI and compiler receipt](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146598006/artifacts/15263782614) | `4b790e2c540d77f387d30c8090541e6a797dfe6b22f92e0d4cf870ed7234edbe` |
+
+The host verified all eight guest output files. Their original archive in
+`artifacts/rust/local-windows-server-2025-x64/20261128/gui-f0f1b61/original-guest-results.zip`
+has SHA-256 `c4a6162c28268fb89706d3de47459f3122ecfe14c37e21c9a538d85769fa2b02`.
+
 ## Combined native profile
 
 The [x64 profile compiler](../../../.github/workflows/rust-windows-x64-combined-build.yaml)

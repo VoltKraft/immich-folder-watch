@@ -166,6 +166,12 @@ after its late interface export, reopened the original X11 window and
 drained the original worker on Quit. The retained control missed that export.
 [Delayed-watcher comparison](rw02-linux-services.md#tray-watcher-that-exports-its-interface-late).
 
+Both Ubuntu architectures repeated the late export and four X11 argument
+cases at `f0f1b61`. On Fedora the signed 3.0.4 Linux application and the
+Rust GUI both stayed hidden for a nonleading mixed-case autostart argument
+when a watcher was present and opened when it was absent.
+[Signed and native startup observations](rw02-instance.md#linux-background-arguments-on-the-primary-and-secondary).
+
 Both native Ubuntu desktops passed physical Open, Restart and Quit at
 `9487dbe` after KDED reloaded its watcher. Open focused the original
 window, Restart replaced the original worker, and each replacement

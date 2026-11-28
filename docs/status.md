@@ -19,14 +19,32 @@ At `d4641e5` the ordinary Fedora x64 GUI passed 42 native tests and
 registered with the same tray watcher after five replies reporting a missing
 method. The tray menu reopened the original window and Quit drained the original
 worker. The retained control failed to register after the same delayed export.
-Both native Ubuntu jobs now exercise this case.
+At `e81d712` both native Ubuntu jobs repeated the five rejections, reopened
+the original window and passed Quit. Both original archives were verified.
 [Wire observations and executable comparison](rust/rw02-linux-services.md#tray-watcher-that-exports-its-interface-late).
 
 At `047ed14` the Linux GUI matched the signed 3.0.4 Flatpak for a nonleading,
 mixed-case autostart flag with and without a tray. The Fedora Rust executable
 passed 43 native tests, four X11 and four Wayland argument cases. Three X11
 secondary launches preserved the original window and worker.
+Ubuntu x64 and ARM64 repeated the four X11 launches and 43 tests.
+Two Ubuntu snapshot errors interrupted the separate ARM64 Plasma panel
+setup. At `7d31a07` the ARM64 fixture can recover the identical,
+digest-pinned binary package from the official Ubuntu Ports archive.
 [Signed reference and Rust results](rust/rw02-instance.md#linux-background-arguments-on-the-primary-and-secondary).
+
+The local Server 2025 x64 guest passed all 30 native GUI tests at `f0f1b61`
+in five executables. QMP confirmed 3072 MiB, zero hotplug and no network
+controller. The guest shut down and released its slot.
+[Guest readback and both compiler archives](../tools/rust-qa/windows-local/README.md#native-gui-tests-at-f0f1b61).
+
+The Windows ARM64 runner at `f0f1b61` again exposed one 1024 × 768,
+96-DPI console display. On the default desktop both filename checks stopped
+before input because a foreign HWND covered the field. Both private-desktop
+frame comparisons, selection restoration and both Quit checks passed.
+Mixed DPI and connected RDP on Windows ARM64 remain open.
+[ARM64 source-display run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597981) ·
+[Original archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597981/artifacts/15264417989).
 
 At `048b0d7`, Orca spoke the four focused controls of the ordinary installed
 Flatpak in German and English on both Ubuntu x64 and ARM64. Both targets

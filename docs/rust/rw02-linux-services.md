@@ -29,6 +29,19 @@ closed the GUI and released its bus name. The raw results are
 with SHA-256 `b4f18dbcead550c4e6be290c242a5c43826f07744f9791b4e8306799bf5a46dd`
 and `75aac6fcab00e78ee5024ac506c3bc2b5a0cac1ac5823c6ca5ed1dbb4b9a014d`, respectively.
 
+At `e81d712` both native Ubuntu 24.04 desktops reproduced five missing-method
+replies and an acknowledgement 3.105 s after the first call. Each recorded
+one watcher owner, menu calls 13 and 17, the same original and reopened XID,
+a new file seen by the original worker, and a clean Quit. Both archives matched
+their published Actions digest. Their ELF files matched their native compiler
+receipts (310 x64 units and 309 ARM64 units).
+[Ubuntu run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46145759452).
+
+| Target | Original archive SHA-256 | Delayed watcher result SHA-256 |
+| --- | --- | --- |
+| [Ubuntu x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46145759452/artifacts/15264066331) | `5e250eb166b24634cbf09b7ead713bff6cc57cb8a24627c3000596a4e943a688` | `5a46142076d9157d59b97c661815f5aeb883079dd70fc8dca33ca0f9467a191f` |
+| [Ubuntu ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46145759452/artifacts/15263554147) | `eda06c098e42a8cfc13a409a6a9c013eb65fb7742829127c8e37d05170839620` | `85b0c1c465783a04cd1774f923e0390beba3c6ed6cb936a93623f2eb5512d97a` |
+
 On 2026-11-20 a Fedora 45 x86-64 Documents portal granted a real directory,
 accepted handle-relative downloads and refused the shared lock needed for uploads.
 The shipping .NET reader and the Rust reader both returned Linux error 38
