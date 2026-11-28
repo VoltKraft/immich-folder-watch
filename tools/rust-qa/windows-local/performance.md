@@ -89,3 +89,28 @@ On the 3072 MiB Server 2025 guest, the `bcd26da` observer ran the installed 3.0.
 Rust used zero core-percent and recorded zero presentation calls in the visible and hidden idle intervals. Each Rust run created eleven window/device generations. Both deliberate calibration reopens in each run produced five full editor frames. The GUI alone used over 172 MiB while visible in every trial. The reopen measurement runs from the request to the first visible new window. It includes all activity between those observations.
 
 The original 21-file ZIP in `artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-performance-01/attempt-1/original-guest.zip` has SHA-256 `f23508b1e148e4e3ab5adf94cb758e6121fb31624a7e29643ec8e044e4fa23b1`. Independent readback matched every file, the original WPF budget (`ae850a26c18b6ad84238f7cd89704079f7061150355b0e8717adc618804d7274`), the six idle observations, job samples and individual visibility intervals. The WPF startup median uses three recorded durations. The Rust records also retain their individual start/end counter samples. [Original ordinary executable](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263594/artifacts/15271069768) · [Original inventory worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263764/artifacts/15271208170).
+
+## Replay the returned guest archive
+
+Supply the original guest ZIP, both original compiler ZIPs and their independently
+recorded SHA-256 digests. The replay reads the guest ZIP one member at a time.
+It verifies the images and compiler receipts with the observer's recorded Git
+revision in a temporary local checkout. Both revisions must be ancestors of the
+checkout running the replay. Use `--observer` to require a specific recorded
+observer revision.
+
+```sh
+python3 -IB tools/rust-qa/windows-local/performance_replay.py \
+  --guest "$GUEST_ZIP" --guest-sha256 "$GUEST_SHA256" \
+  --desktop "$DESKTOP_ZIP" --desktop-sha256 "$DESKTOP_SHA256" \
+  --tray "$TRAY_ZIP" --tray-sha256 "$TRAY_SHA256" \
+  --head "$COMPILER_COMMIT" --observer "$OBSERVER_COMMIT" --output replay.json
+```
+
+The report recomputes the sealed WPF limits and the paired Rust results and
+identifies any unavailable measurement per trial. For a completed active scan
+it checks both inventory passes against the original decoded PID-bound file
+events and actual window requests. The fixture records the native ETL digest
+and byte count before cleanup. Historical WPF trials recorded elapsed startup
+and individual visibility durations. The newer observer also supplies their
+original QPC endpoints, GUI creation time and HWND for independent replay.
