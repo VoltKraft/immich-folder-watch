@@ -2,7 +2,8 @@ param(
     [Parameter(Mandatory)][string]$Binary,
     [Parameter(Mandatory)][string]$OutputDirectory,
     [string]$QaRoot,
-    [ValidatePattern('^IfwQa_[a-f0-9]{32}$')][string]$HostedDesktop
+    [ValidatePattern('^IfwQa_[a-f0-9]{32}$')][string]$HostedDesktop,
+    [ValidateSet('teardown','retained')][string]$WindowLifetime = 'teardown'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -28,7 +29,7 @@ $image = [IO.File]::OpenRead($binaryPath)
 $sha = [Security.Cryptography.SHA256]::Create()
 try { $imageHash = [BitConverter]::ToString($sha.ComputeHash($image)).Replace('-', '') }
 finally { $sha.Dispose(); $image.Dispose() }
-$report = [ordered]@{ status='failed'; binarySha256=$imageHash; stages=[ordered]@{} }
+$report = [ordered]@{ status='failed'; binarySha256=$imageHash; windowLifetime=$WindowLifetime; stages=[ordered]@{} }
 $primary = $null
 $secondary = $null
 $handle = [IntPtr]::Zero
@@ -66,6 +67,13 @@ function Get-SubjectWindow {
     if ($primary.process.HasExited) { throw 'The original primary exited.' }
     if ($primary.process.MainWindowTitle -cne 'Desktop input probe') { return [IntPtr]::Zero }
     return $primary.process.MainWindowHandle
+}
+
+function Read-ClosedWindow {
+    [uint32]$owner = 0
+    $thread = [IfwObservedWindow]::GetWindowThreadProcessId($handle,[ref]$owner)
+    return [ordered]@{ hwnd=$handle.ToInt64(); exists=[IfwSelectionDesktop]::IsWindow($handle)
+        visible=[IfwSelectionDesktop]::IsWindowVisible($handle); pid=$owner; tid=$thread }
 }
 
 function Read-Filename {
@@ -159,12 +167,13 @@ try {
         $a.StringConstantType -eq 'SingleQuotedHereString' -and $a.Value.Contains('public static class IfwObservedWindow {') },$true))
     if ($errors -or $bridge.Count -ne 1) { throw 'Cannot load the shared native window observer.' }
     Add-Type -TypeDefinition $bridge[0].Value
-    if ($HostedDesktop) {
-        Add-Type -TypeDefinition @'
+    Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class IfwSelectionDesktop {
+    [DllImport("user32.dll")] public static extern bool IsWindow(IntPtr window);
+    [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint thread);
     [DllImport("kernel32.dll")] public static extern uint GetCurrentThreadId();
     [DllImport("user32.dll", CharSet=CharSet.Unicode)]
@@ -176,6 +185,7 @@ public static class IfwSelectionDesktop {
     }
 }
 '@
+    if ($HostedDesktop) {
         $report.observerDesktop = [IfwSelectionDesktop]::ThreadName([IfwSelectionDesktop]::GetCurrentThreadId())
         if ($report.observerDesktop -cne $HostedDesktop) { throw 'The observer did not start on the private desktop.' }
     }
@@ -207,7 +217,15 @@ public static class IfwSelectionDesktop {
     foreach ($n in 1..3) { Send-FilenameKey '+{LEFT}' }
     Expect-Stage beforeClose $initial 2 $initial.Substring(2,3)
     if (-not $primary.process.CloseMainWindow()) { throw 'WM_CLOSE was not accepted.' }
-    [void](Wait-Observation { (Get-SubjectWindow) -eq [IntPtr]::Zero } 'first window close')
+    [void](Wait-Observation {
+        if ((Get-SubjectWindow) -ne [IntPtr]::Zero) { return $false }
+        $state = Read-ClosedWindow
+        $report.closedWindow = $state
+        if ($WindowLifetime -ceq 'retained') {
+            return $state.exists -and -not $state.visible -and $state.pid -eq $primary.process.Id -and $state.tid -ne 0
+        }
+        return -not $state.exists -and -not $state.visible -and $state.pid -eq 0 -and $state.tid -eq 0
+    } "first window close ($WindowLifetime)")
     $report.closedAlive = -not $primary.process.HasExited
     $secondary = Start-Subject
     $report.secondaryPid = $secondary.process.Id
@@ -216,6 +234,9 @@ public static class IfwSelectionDesktop {
     if ($report.secondaryExit -ne 0) { throw 'Second launch failed.' }
     $handle = Wait-Stage { $h = Get-SubjectWindow; if ($h -ne [IntPtr]::Zero) { $h } } 'reopened original primary'
     $report.reopenedHwnd = $handle.ToInt64()
+    if ($WindowLifetime -ceq 'retained' -and $report.reopenedHwnd -ne $report.firstHwnd) {
+        throw 'The ordinary secondary launch opened a different root HWND.'
+    }
     # No focus, foreground, pointer or ValuePattern requests after the normal close.
     Expect-Stage afterReopen $initial 2 $initial.Substring(2,3)
     Send-FilenameKey '+{LEFT}'
@@ -237,7 +258,8 @@ public static class IfwSelectionDesktop {
     if ($report.status -eq 'passed') {
         $p = [IO.File]::ReadAllText((Join-Path $out 'primary.log'))
         $s = [IO.File]::ReadAllText((Join-Path $out 'secondary.log'))
-        $release = $p.IndexOf('WINDOW_RELEASED passes=')
+        $closedLine = if ($WindowLifetime -ceq 'retained') { 'WINDOW_HIDDEN' } else { 'WINDOW_RELEASED passes=[0-9]+' }
+        $closed = [regex]::Match($p, "(?m)^$closedLine\r?$")
         $open = $p.IndexOf("LAUNCHER_OPEN client=$($report.secondaryPid)")
         $foreground = $p.IndexOf("WINDOW_FOREGROUND_REQUEST pid=$($report.primaryPid) hwnd=$($report.reopenedHwnd) accepted=true")
         if ($report.primaryExit -ne 0 -or $report.secondaryExit -ne 0 -or
@@ -245,7 +267,7 @@ public static class IfwSelectionDesktop {
             $p -notmatch "(?m)^LAUNCHER_OPEN client=$($report.secondaryPid)\r?$" -or
             $s -notmatch "(?m)^LAUNCHER_SECONDARY server=$($report.primaryPid)\r?$" -or
             $s -notmatch "(?m)^LAUNCHER_FOREGROUND_GRANT server=$($report.primaryPid) state=granted\r?$" -or
-            $release -lt 0 -or $open -le $release -or $foreground -le $open -or $p.IndexOf('DRAINED passes=') -le $foreground) {
+            -not $closed.Success -or $open -le $closed.Index -or $foreground -le $open -or $p.IndexOf('DRAINED passes=') -le $foreground) {
             $report.status = 'failed'
             $report.error = 'The native launcher, window or drain receipts are incomplete.'
         }

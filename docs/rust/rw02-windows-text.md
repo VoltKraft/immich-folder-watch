@@ -146,6 +146,19 @@ graph and compiler receipts. It compares the original sources and font and
 dependency inputs to the current canonical receipt before using the archived
 executable. This trial exercises one console desktop at its current DPI.
 
+The supervisor takes the expected window lifetime from the verified native
+compiler receipt. For `ordinary-arm64-dx12`, the observer reads the original
+HWND after WM_CLOSE and before starting the secondary process. Win32 must
+still identify a live, invisible window owned by the primary PID. The same
+HWND must receive foreground on reopen, and the original primary log must
+show one DX12 device generation through the edit and Quit. For the earlier
+teardown profile the observer waits for the first HWND to disappear and
+checks for a second device generation after launcher activation. Both
+profiles require the four UIA selection stages, the secondary's foreground
+grant, successful process exits, a final window release and the primary's
+drain receipt. The filename receives its first post-reopen keystroke with
+the focus left by the normal launcher.
+
 ### ARM64 filename selection on the private console
 
 On November 28, 2026, the observer at `d8386a0` exercised the original
