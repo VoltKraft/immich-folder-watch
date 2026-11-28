@@ -68,13 +68,19 @@ class CanonicalWindowQuitTests(unittest.TestCase):
                     "files": {name: "d" * 64 for name in (ordinary.local_tray.GUI, "canonical/" + ordinary.local_tray.GUI)}}
             args = (root / "tray.zip", tray_sha, head, root, root / "desktop.zip", desktop_sha)
             with (patch.object(ordinary.local_tray, "stage", return_value=(tray, {})) as stage,
-                  patch.object(ordinary, "desktop_image", return_value=(image, {"binarySha256": ordinary.sha(image)})) as read):
+                  patch.object(ordinary, "desktop_image", return_value=(image, {"binarySha256": ordinary.sha(image), "painter": {}})) as read):
                 selected, inventory, images, receipts = ordinary.select_pair(*args)
                 stage.assert_called_once_with(args[0], tray_sha, root)
                 read.assert_called_once_with(args[4], desktop_sha, head, image.parent)
                 self.assertEqual((selected, inventory, images), (image, worker, {"gui": ordinary.sha(image), "worker": ordinary.sha(worker)}))
                 self.assertEqual(receipts["compilerReceipt"], ordinary.sha(image.parent / "build.json"))
                 self.assertEqual((receipts["desktopArchiveSha256"], receipts["trayArchiveSha256"]), (desktop_sha, tray_sha))
+                self.assertNotIn("windowLifetime", receipts)
+                read.return_value[1]["painter"]["windowLifetime"] = "retained"
+                self.assertEqual(ordinary.select_pair(*args)[3]["windowLifetime"], "retained")
+                read.return_value[1]["painter"]["windowLifetime"] = "unverified"
+                with self.assertRaisesRegex(ValueError, "window lifetime"):
+                    ordinary.select_pair(*args)
                 tray["revision"] = "e" * 40
                 with self.assertRaisesRegex(ValueError, "same compiler revision"):
                     ordinary.select_pair(*args)

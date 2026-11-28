@@ -97,7 +97,14 @@ def select_pair(archive, digest, head, directory, desktop=None, desktop_digest=N
     if (images["worker"] != tray["inventory"]["worker"] or images["gui"] != build["binarySha256"]
             or images["gui"] in (tray["files"]["canonical/" + local_tray.GUI], tray["files"][local_tray.GUI])):
         raise ValueError("Expected the ordinary desktop PE and the inventory worker from the verified tray ZIP")
-    return gui, worker, images, {
+    receipt = {
         "compilerReceipt": sha(gui.parent / "build.json"), "desktopArchiveSha256": desktop_digest,
         "trayArchiveSha256": digest, "workerCompilerRun": tray["run"], "workerCompilerAttempt": tray["attempt"],
     }
+    # desktop_image independently verified the compiler's archived painter sources and units.
+    painter = build["painter"]
+    if "windowLifetime" in painter:
+        if painter["windowLifetime"] != "retained":
+            raise ValueError("Unknown ordinary CPU painter window lifetime in the compiler receipt")
+        receipt["windowLifetime"] = painter["windowLifetime"]
+    return gui, worker, images, receipt

@@ -171,7 +171,7 @@ def probe_trace(executable, area, present):
                            creationflags=subprocess.CREATE_NO_WINDOW)
 
 
-def compare_trials(rec, frames, api, area, args, report, gui, wpf, observers, profile, temp, token, probes):
+def compare_trials(rec, frames, api, area, args, report, gui, wpf, observers, profile, temp, token, probes, lifetime):
     fixture = rec.load_windows_fixture()
     user_sid = rec.sid()
     output = args.output
@@ -191,7 +191,8 @@ def compare_trials(rec, frames, api, area, args, report, gui, wpf, observers, pr
                 try:
                     rec.trial(api, fixture, subject, image, present, area / name, endpoint, user_sid, 0x8664,
                               output / (name + ".log"), token, ordinary_frames=frames if subject == "rust" else None,
-                              local_temp=temp, profile_factory=profile, present_unavailable=no_present, partial=row)
+                              window_lifetime=lifetime, local_temp=temp, profile_factory=profile,
+                              present_unavailable=no_present, partial=row)
                 except (OSError, TimeoutError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                     if rec.CleanupUnconfirmed.in_chain(exc):
                         raise
@@ -288,7 +289,8 @@ def run_guest(args):
                      "installedProduct": product, "installedPath": str(wpf), "originalInputs": original,
                      "workload": workload, "host": host, "etw": probes, "observerFiles": sources}
             write(args.output / "inputs.json", facts)
-            compare_trials(rec, frames, api, area, args, report, gui, wpf, observed, profile, temp, token, probes)
+            compare_trials(rec, frames, api, area, args, report, gui, wpf, observed, profile, temp, token, probes,
+                           compiler.get("windowLifetime", "teardown"))
         local_profile(native)  # Recheck both known folders after deleting the final owned profile.
         report["returnedDesktop"] = desktop.context()
         if not ordinary_console(report["returnedDesktop"], "Default") or any(i.casefold() == wpf.name.casefold() for _, i in api.processes().values()):

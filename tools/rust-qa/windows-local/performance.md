@@ -30,6 +30,12 @@ The observer checks the current token, native architecture, VM, input desktop, M
 
 The WPF medians establish the budget before the first Rust launch. Each idle trial includes two 15-second intervals, two deliberate reopens and eight measured close/reopen pairs. The scan observer follows a single PID across two passes over 100,000 empty files and checks window responses against the observed file operations. The Rust presentation reader verifies each ordinary window generation, its mesh-bearing GDI transfers, calibration intervals and the independent DXGI/D3D9 trace. [GDI reader](../windows-performance/cpu_frames.py) · [Inventory coverage](../windows-inventory/scan.py)
 
+When the verified compiler receipt declares a retained window, the reader follows
+the original HWND, UI thread and WARP device across all ten close/reopen pairs.
+It checks for full mesh transfers after both calibration reopens and counts
+GDI and DXGI/D3D9 calls in the idle intervals. The earlier teardown reader
+continues to measure the separately created window and device generations.
+
 Retain the complete output, including `inputs.json`, `etw-admission.json`, the original subject and observer logs, `reference-budget.json` and `result.json`. A standard token that receives `START_ERROR 5` keeps its existing privileges. When file ETW is unavailable the two scan limits stay open. When presentation ETW is unavailable the two present rates stay open. Startup, job CPU, working set and idle window responses can still qualify. A metric enters the comparison only with measurements from all three trials on each side. `within-limits` returns zero. A partial result or a measured limit violation returns one and identifies each affected metric.
 
 ## Ordinary x64 result at f997ee8

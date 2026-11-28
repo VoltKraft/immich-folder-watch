@@ -141,12 +141,7 @@ def transfers(lines, gen, root):
     return frames
 
 
-def idle_counts(text, frame_windows, present_text):
-    """Return only the two idle present-rate metrics when GDI and the original ETW trace qualify."""
-    lifetimes = roots(frame_windows)
-    groups = segments(text)
-    if len(groups) != len(lifetimes):
-        raise ValueError("Different numbers of observed root windows and WARP devices")
+def idle_intervals(frame_windows):
     hz = frame_windows["frequency"]
     controls = [interval(pair) for pair in frame_windows["controls"]]
     spans = {name: interval(pair) for name, pair in frame_windows["spans"].items()}
@@ -159,6 +154,60 @@ def idle_counts(text, frame_windows, present_text):
                     <= requests[2]["responseQpc"] <= spans["hidden"][0] < spans["hidden"][1]
                     <= controls[1][0] < controls[1][1] <= requests[4]["issuedQpc"])):
         raise ValueError("Missing the original idle intervals or two deliberate reopen controls")
+    return controls, spans
+
+
+def retained_frames(text, lifetimes, groups, frame_windows, controls, spans):
+    root = lifetimes[0][0]
+    if len(groups) != 1 or any(window != root for window, *_ in lifetimes):
+        raise ValueError("Retained ordinary editor replaced its original HWND or graphics generation")
+    lines = groups[0]
+    raw = text.splitlines()
+    reader = measured_reader()
+    reader.check_device_lifetime(raw)
+    if (lines.count(MODE) != 1 or lines.count(ADAPTER) != 1
+            or not lines[-1].startswith("GDI_PRESENT_END ")
+            or any(line.startswith(("STAGING_", "FRAME_READY_", "DEFERRED_FRAME", "GRAPHICS_RENDER_INTERRUPTED"))
+                   for line in lines)):
+        raise ValueError("Incomplete or unexpected retained ordinary renderer and visibility records")
+    first_blit = next((i for i, s in enumerate(lines) if s.startswith(("GDI_PRESENT ", "GDI_PARTIAL "))), -1)
+    if not lines.index(MODE) < lines.index("GRAPHICS_READY generation=1") < lines.index(ADAPTER) < first_blit:
+        raise ValueError("Retained transfers require a ready WARP device and its original adapter")
+    hidden_at = [i for i, line in enumerate(raw) if line == "WINDOW_HIDDEN"]
+    if (len(hidden_at) != len(lifetimes) - 1
+            or not raw.index(ADAPTER) < hidden_at[0] <= hidden_at[-1] < raw.index(lines[-1])):
+        raise ValueError("Incomplete retained root hide records inside the device lifetime")
+    hz = frame_windows["frequency"]
+    series, costs = reader.frames(text, root, hz)
+    attempts = series.attempts
+    requests = [{**row, "hwnd": row["root"]["hwnd"]} for row in frame_windows["requests"]]
+    hidden = reader.gdi.check_requests(requests, root, attempts)
+    if attempts[0][0] < lifetimes[0][1]:
+        raise ValueError("CPU transfer before the independently observed process startup")
+    openings, positives = [], []
+    for index, (_, issued, visible, close, _) in enumerate(lifetimes):
+        full = [(lo, hi) for lo, hi in series.complete if issued <= lo and (close is None or hi < close)]
+        if index == 0 and not full:
+            raise ValueError("No complete mesh-bearing frame on initial display")
+        if index in (1, 2):
+            count = reader.gdi.inside(full, [visible, controls[index-1][1]])
+            if not count:
+                raise ValueError("No full editor frame after the deliberate reopen became visible")
+            positives.append(count)
+        first = full[0] if full else None
+        openings.append(dict(issuedQpc=issued, visibleQpc=visible, nextCloseIssuedQpc=close,
+                             firstFullBlitQpc=list(first) if first else None,
+                             requestToFirstFullBlitMs=(first[1]-issued)*1000/hz if first else None))
+    return dict(generations=[dict(generation=1, root=root, transfers=costs["transfers"])],
+                visibility=openings, hiddenIntervals=hidden, reopenControls=positives,
+                idleGdiCalls={name: sum(lo <= end < hi for _, end in attempts) for name, (lo, hi) in spans.items()},
+                idlePositiveTransfers={name: sum(lo <= end < hi for _, end in series.positive)
+                                       for name, (lo, hi) in spans.items()})
+
+
+def teardown_frames(lifetimes, groups, hz, controls, spans):
+    if len(groups) != len(lifetimes):
+        raise ValueError("Different numbers of observed root windows and WARP devices")
     observed, all_frames, positives = [], [], []
     for gen, (lines, (window, issued, visible, close, hidden)) in enumerate(zip(groups, lifetimes, strict=True), 1):
         frames = transfers(lines, gen, window)
@@ -181,11 +230,25 @@ def idle_counts(text, frame_windows, present_text):
     counts = {name: sum(lo <= end < hi for _, end, _, _ in all_frames) for name, (lo, hi) in spans.items()}
     positive = {name: sum(lo <= end < hi and rows > 0 for _, end, _, rows in all_frames)
                 for name, (lo, hi) in spans.items()}
-    coverage = dict(generations=observed, idleGdiCalls=counts, idlePositiveTransfers=positive, reopenControls=positives)
+    return dict(generations=observed, idleGdiCalls=counts, idlePositiveTransfers=positive, reopenControls=positives)
+
+
+def idle_counts(text, frame_windows, present_text, *, lifetime="teardown"):
+    """Measure only the two present rates for the ordinary executable's verified window policy."""
+    lifetimes = roots(frame_windows)
+    groups = segments(text)
+    controls, spans = idle_intervals(frame_windows)
+    hz = frame_windows["frequency"]
+    if lifetime == "retained":
+        coverage = retained_frames(text, lifetimes, groups, frame_windows, controls, spans)
+    elif lifetime == "teardown":
+        coverage = teardown_frames(lifetimes, groups, hz, controls, spans)
+    else:
+        raise ValueError("Unknown ordinary window lifetime")
     etw = present_text.splitlines()
     if etw != ["READY", f"QPC {frame_windows['pid']} {hz}", "COMPLETE"]:
         if etw and etw[-1] == "COMPLETE":
             raise ValueError("A different ETW clock, target process or presentation route was recorded")
         return {}, {**coverage, "etwComplete": False, "reason": "The DXGI/D3D9 observer did not complete"}
-    rates = {name + "_present_per_second": counts[name]*hz/(hi-lo) for name, (lo, hi) in spans.items()}
+    rates = {name + "_present_per_second": coverage["idleGdiCalls"][name]*hz/(hi-lo) for name, (lo, hi) in spans.items()}
     return rates, {**coverage, "etwComplete": True}

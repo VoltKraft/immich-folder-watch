@@ -118,6 +118,50 @@ class OrdinaryCpuFrameTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "generations|generation"):
             self.observe(self.log.replace("WINDOW_RELEASED passes=2\n", "", 1))
 
+    def retained_trial(self):
+        windows = deepcopy(self.windows)
+        for request in windows["requests"]:
+            request["root"] = windows["initial"]
+        records = ["GRAPHICS_ATTEMPT generation=1 policy=preferred", "GRAPHICS_MEMORY generation=1 hint=MemoryUsage",
+                   cpu.MODE, "GRAPHICS_READY generation=1", cpu.ADAPTER, *frame(1, 116)]
+        for i, request in enumerate(windows["requests"][1::2], 2):
+            records.extend(["WINDOW_HIDDEN", *frame(1, request["responseQpc"] + 6, index=i, seq=i)])
+        records.extend(["GDI_PRESENT_END frames=11 partial=0", "WINDOW_RELEASED passes=12", "DRAINED passes=12"])
+        return "\n".join(records), windows
+
+    def test_retained_root_uses_one_generation_for_ten_visible_reopens(self):
+        log, windows = self.retained_trial()
+        rates, evidence = cpu.idle_counts(log, windows, ETW, lifetime="retained")
+        self.assertEqual(rates, dict(visible_present_per_second=0, hidden_present_per_second=0))
+        self.assertEqual(evidence["generations"], [dict(generation=1, root=windows["initial"], transfers=11)])
+        self.assertEqual(evidence["hiddenIntervals"], 10)
+        self.assertEqual(evidence["reopenControls"], [1, 1])
+        self.assertTrue(all(opening["firstFullBlitQpc"] for opening in evidence["visibility"]))
+        partial, detail = cpu.idle_counts(log, windows, "START_ERROR 5\n", lifetime="retained")
+        self.assertEqual(partial, {})
+        self.assertFalse(detail["etwComplete"])
+        with self.assertRaisesRegex(ValueError, "numbers"):
+            cpu.idle_counts(log, windows, ETW)
+        with self.assertRaisesRegex(ValueError, "generation"):
+            cpu.idle_counts(self.log, self.windows, ETW, lifetime="retained")
+
+    def test_retained_root_refuses_hidden_draws_new_hwnds_missing_reopens_or_device_recovery(self):
+        log, windows = self.retained_trial()
+        original = "\n".join(frame(1, 191, index=2, seq=2))
+        for before, after in [
+                (original, "\n".join(frame(1, 164, index=2, seq=2))),
+                (original, "\n".join(frame(1, 182, index=2, seq=2))),
+                ("WINDOW_HIDDEN", ""), (cpu.ADAPTER, "ADAPTER other"),
+                ("GDI_PRESENT_END", "GRAPHICS_LOST generation=1 reason=Unknown\nGDI_PRESENT_END"),
+                ("flushed=1", "flushed=0"), ("lines=400", "lines=399")]:
+            with self.subTest(before=before, after=after), self.assertRaises(ValueError):
+                cpu.idle_counts(log.replace(before, after, 1), windows, ETW, lifetime="retained")
+        bad = deepcopy(windows)
+        for idx in (1, 2):
+            bad["requests"][idx]["root"] = sample(2)
+        with self.assertRaisesRegex(ValueError, "replaced"):
+            cpu.idle_counts(log, bad, ETW, lifetime="retained")
+
 
 if __name__ == "__main__":
     unittest.main()

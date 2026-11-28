@@ -209,7 +209,7 @@ def wpf_second_launch(api, windows, primary, exe, area, env, log, report):
 
 
 def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid, expected_machine, phase_log, owner_token,
-          *, compare_wpf_launch=False, frame_observer=None, ordinary_frames=None, local_temp=None,
+          *, compare_wpf_launch=False, frame_observer=None, ordinary_frames=None, window_lifetime="teardown", local_temp=None,
           profile_factory=None, present_unavailable=None, partial=None):
     rust = subject == "rust"
     area.mkdir()
@@ -370,7 +370,8 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
                 startupQpc=[proc.benchmark_start_qpc, first_visible_qpc], spans=spans, controls=controls,
                 requests=generation_requests)
             try:
-                rates, detail = ordinary_frames.idle_counts(phase_log.read_text(encoding="utf8"), times, result["presentTrace"])
+                rates, detail = ordinary_frames.idle_counts(phase_log.read_text(encoding="utf8"), times,
+                                                           result["presentTrace"], lifetime=window_lifetime)
                 result["metrics"].update(rates)
                 result["presentation"] = detail
             except ValueError as error:
