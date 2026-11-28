@@ -23,13 +23,17 @@ PIXELS = HERE / "cpu_painter_pixels.py"
 sha = quit_guest.local_tray.file_sha
 
 
-def observer_sources(head):
+def observer_sources(head, *, combined=False):
     paths = [Path(__file__), PIXELS, HERE / "ordinary_gui_archive.py", HERE / "window_quit_guest.py", QA / "windows-launcher/window_quit.py",
              QA / "windows-launcher/window-quit.ps1", QA / "windows-launcher/local_tray.py",
              QA / "windows-launcher/observe.py", QA / "windows-desktop/run.py", QA / "windows-desktop/win32.py",
              QA / "windows-warm-window/observe.py",
              QA / "windows-warm-window/frame_latency.py", QA / "windows-cpu-paint/measure.py",
              QA / "windows-gdi-present/gdi_case.py", QA / "observe-windows-input.ps1"]
+    if combined:
+        paths.extend([HERE / "ordinary_combined_guest.py", QA / "combined-profile/ordinary/windows/source_index.py",
+                      QA / "combined-profile/ordinary/windows/cargo_witness.py", QA / "combined-profile/units.py",
+                      QA / "windows-imports/formats.py"])
     tracked = {}
     for path in paths:
         name = path.resolve().relative_to(ROOT).as_posix()
@@ -43,8 +47,19 @@ def observer_sources(head):
 
 def stage(args, folder):
     baseline, worker, hashes, tray = quit_guest.canonical_pair(args.tray, args.tray_sha256, args.head, folder)
-    image, build = desktop_image(args.desktop, args.desktop_sha256, args.head, folder / "ordinary")
-    if hashes["gui"] == build["binarySha256"]:
+    ordinary = folder / "ordinary"
+    if getattr(args, "combined", False):
+        command = [sys.executable, "-IB", HERE / "ordinary_combined_guest.py", "--stage", "--archive", args.desktop,
+                   "--archive-sha256", args.desktop_sha256, "--head", args.head, "--output", ordinary]
+        inputs = json.loads(subprocess.check_output(command))
+        image = ordinary / "bin" / quit_guest.local_tray.GUI
+        if sha(image) != inputs["images"]["native-gui-assessment"]["sha256"]:
+            raise ValueError("The staged ordinary editor differs from its dual compiler receipt")
+        selected = {"ordinaryCombined": inputs}
+    else:
+        image, build = desktop_image(args.desktop, args.desktop_sha256, args.head, ordinary)
+        selected = {"desktopBuild": sha(image.parent / "build.json"), "painter": build["painter"]}
+    if hashes["gui"] == sha(image):
         raise ValueError("The ordinary CPU painter and historical wgpu control are the same executable")
     with ZipFile(args.tray) as kit:
         control = json.loads(kit.read("canonical/build.json"))
@@ -52,10 +67,9 @@ def stage(args, folder):
         raise ValueError("Expected the explicitly marked wgpu comparison compiler product")
     observer_revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     evidence = {"source": args.head, "target": TARGET, "observerRevision": observer_revision,
-                "observers": observer_sources(observer_revision),
+                "observers": observer_sources(observer_revision, combined="ordinaryCombined" in selected),
                 "desktopArchive": args.desktop_sha256,
-                "trayArchive": args.tray_sha256, "desktopBuild": sha(image.parent / "build.json"),
-                "painter": build["painter"], "controlBuild": tray["files"]["canonical/build.json"],
+                "trayArchive": args.tray_sha256, **selected, "controlBuild": tray["files"]["canonical/build.json"],
                 "trayCompilerRun": tray["run"], "trayCompilerAttempt": tray["attempt"],
                 "images": {"ordinary-cpu": sha(image), "wgpu-control": hashes["gui"], "worker": hashes["worker"]}}
     return {"ordinary-cpu": image, "wgpu-control": baseline}, worker, evidence
@@ -104,6 +118,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--desktop", required=True, type=Path)
     parser.add_argument("--desktop-sha256", required=True)
+    parser.add_argument("--combined", action="store_true", help="select the editor from the ordinary x64 dual-build ZIP")
     parser.add_argument("--tray", required=True, type=Path)
     parser.add_argument("--tray-sha256", required=True)
     parser.add_argument("--head", required=True, help="full compiler revision shared by both original archives")
@@ -152,6 +167,8 @@ def main():
                     worker_args = ["--desktop", args.desktop, "--desktop-sha256", args.desktop_sha256, "--tray", args.tray,
                                    "--tray-sha256", args.tray_sha256, "--head", args.head, "--output", args.output,
                                    "--worker-desktop", name, "--worker-route", route]
+                    if args.combined:
+                        worker_args.append("--combined")
                     native["run_worker"](Path(__file__).resolve(), worker_args, name, ROOT, session, timeout_seconds=340)
                 session["returnedDesktop"] = desktop.context()
                 session["verified"] = native["ordinary_console"](session["returnedDesktop"], "Default")

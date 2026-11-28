@@ -340,6 +340,19 @@ upload cases. The guest report binds these observations to the original
 compiler archive. The same report directory is an input to
 [`sbom.py`](../combined-profile/sbom.py) for the Windows x64 target.
 
+### Ordinary editor and transport/storage from one Windows x64 build
+
+The ordinary compiler builds `native-gui-assessment.exe` and `ifw-combined-assessment.exe` from one lockfile. Save the Actions metadata and original dual-build and tray ZIPs from the same full revision of `rewrite/rust`. Use their recorded SHA-256 digests. The guest checkout must contain that Git revision and the observers below. Run these commands as `IFW-QA25\ifw-test` on the unlocked disposable console, with a fresh output directory for each command. The shared guest slot is limited to 3072 MiB. [Compiler source selection](../combined-profile/ordinary/windows/source-index.json)
+
+```powershell
+python -IB tools/rust-qa/windows-local/ordinary_combined_guest.py --archive D:\dual.zip --archive-sha256 $dualDigest --head $revision --output C:\QA\dual-smoke
+python -IB tools/rust-qa/windows-local/cpu_painter_guest.py --combined --desktop D:\dual.zip --desktop-sha256 $dualDigest --tray D:\tray.zip --tray-sha256 $trayDigest --head $revision --output C:\QA\dual-editor
+```
+
+The first command runs the combined executable against a temporary profile and the five shipping upload vectors. Keep `result.json`, `smoke.json`, `legacy-upload.json` and the five `upload-*.log` files. To verify inputs offline on either OS, append `--stage` to the first command and select a new output directory. This checks the original ZIP against its Actions digest, reads the pinned selection from the compiler's Git commit, verifies the archived sources and native toolchain identity, reproduces the Cargo units and compares the import tables of both x64 PEs with their original dumpbin reports.
+
+The second command uses the dual-build editor for the CPU painter and the tray archive for its wgpu control and common inventory worker. It checks real filename edits on both private desktops, WARP/GDI transfers on the ordinary editor, worker shutdown and restoration of the console. Keep the complete output with both original archives. Add `--replay` to the second command to read the captured images and logs again from the same observer checkout. [Editor and pixel checks](cpu-painter.md)
+
 ### Combined profile on Server 2025 at 36190f1
 
 The standard user on the offline 4 GiB Windows Server 2025 VM ran
