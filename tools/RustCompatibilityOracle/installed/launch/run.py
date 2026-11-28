@@ -71,7 +71,7 @@ def require_original_reopen(report):
             'Both ordinary exits and removal of the private installation are required')
 
 
-def outer(hosted_runtime, *, background_arguments=False):
+def outer(hosted_runtime, *, background_arguments=False, changed_content_restart=False):
     root = HERE.parents[3]
     qa = root / 'tools/rust-qa'
     drivers = [HERE / 'run.py', HERE / 'observe.py', HERE / 'graphics.py', HERE.parent / 'release.json',
@@ -80,6 +80,8 @@ def outer(hosted_runtime, *, background_arguments=False):
                *(qa / 'portal-dialog' / p for p in ('runtime_pin.py', 'flatpak_fixture.py'))]
     if background_arguments:
         drivers.extend([HERE / 'background_arguments.py', qa / 'gui/native.py'])
+    if changed_content_restart:
+        drivers.extend(HERE.parent / 'interop' / n for n in ('changed_content_restart.py', 'shipping_upload.py'))
     dest = root / 'artifacts/rust/shipping-flatpak-launch'
     dest.mkdir(parents=True, exist_ok=True)
     out = Path(tempfile.mkdtemp(dir=dest, prefix='x11-'))
@@ -96,10 +98,11 @@ def outer(hosted_runtime, *, background_arguments=False):
                 copy = frozen / name
                 copy.parent.mkdir(parents=True, exist_ok=True)
                 copy.write_bytes(data)
-        run_frozen(root, frozen, out, sources, hosted_runtime, background_arguments=background_arguments)
+        run_frozen(root, frozen, out, sources, hosted_runtime, background_arguments=background_arguments,
+                   changed_content_restart=changed_content_restart)
 
 
-def run_frozen(root, frozen, out, sources, hosted_runtime, *, background_arguments=False):
+def run_frozen(root, frozen, out, sources, hosted_runtime, *, background_arguments=False, changed_content_restart=False):
     qa = frozen / 'tools/rust-qa'
     launch = frozen / HERE.relative_to(root)
     sys.path[:0] = [str(launch), str(qa / 'portal-dialog'), str(qa / 'performance')]
@@ -130,6 +133,9 @@ def run_frozen(root, frozen, out, sources, hosted_runtime, *, background_argumen
     if background_arguments:
         inputs['backgroundArguments'] = True
         optional_mounts = ['--ro-bind', str(qa / 'gui'), '/gui']
+    if changed_content_restart:
+        inputs['changedContentRestart'] = True
+        optional_mounts = ['--ro-bind', str(launch.parent / 'interop'), '/interop']
     save(out / 'inputs.json', inputs)
     command = namespace(out, launch, None)
     (out / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
@@ -211,13 +217,19 @@ def inside():
                     sys.path.insert(0, '/gui')
                     from background_arguments import observe_startup
                     report['shippingAliasTrials'] = observe_startup(display, bus, inputs, report, out)
-                observe.run(display, bus, inputs, report, out)
+                if inputs.get('changedContentRestart'):
+                    sys.path.insert(0, '/interop')
+                    from changed_content_restart import run
+                    run(display, inputs, report, out)
+                else:
+                    observe.run(display, bus, inputs, report, out)
             finally:
                 setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])
                 remaining = subprocess.check_output(['flatpak', '--user', 'list', '--app', '--columns=ref'], text=True).strip()
                 report['userInstallationEmpty'] = not remaining
                 require(not remaining, 'Application remains after uninstall')
-        require_original_reopen(report)
+        if not inputs.get('changedContentRestart'):
+            require_original_reopen(report)
         report['passed'] = True
     except Exception as error:
         report['error'] = f'{type(error).__name__}: {error}'
@@ -232,7 +244,11 @@ if __name__ == '__main__':
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument('--hosted-runtime', type=Path, help='verified native Platform deployment on a disposable runner')
-        parser.add_argument('--background-arguments', action='store_true',
+        mode = parser.add_mutually_exclusive_group()
+        mode.add_argument('--background-arguments', action='store_true',
                             help='check the signed app with --unrelated-launch-option --AuToStArT with and without a tray')
+        mode.add_argument('--changed-content-restart', action='store_true',
+                          help='restart the signed worker after changing one file at equal size with a later timestamp')
         args = parser.parse_args()
-        outer(args.hosted_runtime, background_arguments=args.background_arguments)
+        outer(args.hosted_runtime, background_arguments=args.background_arguments,
+              changed_content_restart=args.changed_content_restart)
