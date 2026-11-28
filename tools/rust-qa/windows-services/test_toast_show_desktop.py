@@ -23,11 +23,11 @@ def fixture():
     host = dict(verified=True, taskbar_session=2, taskbar_pid=10, shell_pid=10, taskbar_tid=11, shell_tid=11,
                 taskbar_creation=123, taskbar_desktop="Default", shell_hwnd=41, taskbar_hwnd=53, context=ctx)
     def row(tick, expose):
-        return dict(shell=deepcopy(host), application=app.copy(), appCreation=456, appSession=2, systemApp=True,
+        return dict(shell=deepcopy(host), application=app.copy(), appCreation=456, appSession=2, systemApp=True, appIconic=False,
                     foreground=shell if expose else app, screen=screen, stable=True, points=[[512, 384], [512, 744]],
                     hits=[shell, bar] if expose else [app, app], state=dict(hresult=0, state=5 if expose else 7,
                                                                          beginQpc=tick, endQpc=tick+1))
-    report = dict(before=row(12, False), showIntent=row(15, False), afterShow=row(20, True), beforeRestore=row(55, True), restoreIntent=row(60, True),
+    report = dict(before=row(12, False), showIntent=row(15, False), afterShow=row(20, True), senderEligibility=row(22, True), beforeRestore=row(55, True), restoreIntent=row(60, True),
                   afterRestore=row(70, False), venue=dict(session=2))
     wait = dict(session=2, samples=[dict(windows=dict(endQpc=10, foreground=dict(sameOwner=True, window=app, session=2),
                                                     shell=dict(sameOwner=True, window=shell, session=2)))])
@@ -45,13 +45,29 @@ class ShowDesktopTests(unittest.TestCase):
 
             verify(report)
             minimized = deepcopy(report)
-            minimized["afterShow"]["application"]["rect"] = [-32000, -32000, -31900, -31900]
+            for phase in ("afterShow", "senderEligibility", "beforeRestore", "restoreIntent"):
+                minimized[phase]["application"]["rect"] = [-32000, -32000, -31840, -31972]
+                minimized[phase]["appIconic"] = True
+            verify(minimized)
+            for phase in ("afterShow", "restoreIntent"):
+                ambiguous = deepcopy(minimized)
+                ambiguous[phase]["appIconic"] = False
+                with self.subTest(phase=phase), self.assertRaises(ValueError):
+                    verify(ambiguous)
+            for key, replacement in (("hwnd", "0x1234"), ("pid", 999), ("tid", 9999),
+                                     ("class", "OtherWindow"), ("executable", "explorer.exe")):
+                impostor = deepcopy(minimized)
+                impostor["restoreIntent"]["application"][key] = replacement
+                with self.subTest(key=key), self.assertRaises(ValueError):
+                    verify(impostor)
+            minimized["afterShow"]["state"]["state"] = 7
+            minimized["afterRestore"]["state"]["state"] = 5
             verify(minimized)
             for phase, key, change in [
                     ("showIntent", "appCreation", 812), ("afterShow", "stable", False),
                     ("afterShow", "hits", [report["before"]["application"]] * 2),
                     ("beforeRestore", "foreground", window(234, 500, "OtherFrame", "other.exe", [1, 1, 10, 10])),
-                    ("afterRestore", "foreground", launch["foreground"]), ("afterRestore", "systemApp", False)]:
+                    ("afterRestore", "appIconic", True), ("afterRestore", "foreground", launch["foreground"]), ("afterRestore", "systemApp", False)]:
                 changed = deepcopy(report)
                 changed[phase][key] = change
                 with self.subTest(phase=phase, key=key), self.assertRaises(ValueError):
@@ -112,3 +128,39 @@ class ShowDesktopTests(unittest.TestCase):
                 reset_report()
                 with self.assertRaises(FileExistsError):
                     d.arm("show")
+
+    def test_minimized_original_is_restored_after_show_leaves_notification_state_unchanged(self):
+        record, wait, _ = fixture()
+        native = {**record["venue"], "head": "b" * 40}
+        original = record["before"]
+        desktop = deepcopy(record["afterShow"])
+        desktop.update(appIconic=True, state={**desktop["state"], "state": 7})
+        desktop["application"]["rect"] = [-32000, -32000, -31840, -31972]
+        current = original
+        actions = []
+        def toggle(action):
+            nonlocal current
+            d.arm(action)
+            actions.append(action)
+            current = desktop if action == "show" else original
+        def sample_once(read, classify):
+            row = read()
+            return row if classify(row) else {**row, "stable": False}
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            wait_path = base / ("toast-eligibility-" + d.e.ARM) / "wait.json"
+            wait_path.parent.mkdir()
+            d.save(wait_path, {**native, **wait})
+            with patch.object(d.e, "ART", base), patch.object(d.e, "completed_wait", return_value=True), \
+                 patch.object(d, "venue", return_value=(native, lambda prior=None: current)), \
+                 patch.object(d, "poll", side_effect=sample_once), patch.object(d, "invoke", side_effect=toggle):
+                with self.assertRaisesRegex(ValueError, "notification eligibility"):
+                    d.show()
+                d.restore()
+                saved = d.load_current(d.location(), native)
+            self.assertEqual(actions, ["show", "restore"])
+            for phase in ("afterShow", "beforeRestore", "restoreIntent"):
+                self.assertEqual(d.surface(saved[phase], original), "desktop", phase)
+                self.assertEqual(saved[phase]["state"]["state"], 7)
+            self.assertFalse(d.eligible(saved["senderEligibility"], original))
+            self.assertEqual(d.surface(saved["afterRestore"], original), "covered")

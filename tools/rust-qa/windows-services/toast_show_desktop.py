@@ -40,15 +40,21 @@ def surface(row, original):
             or not app or identity(app) != identity(original["application"])
             or row["appCreation"] != original["appCreation"] or not row["appCreation"]
             or row["screen"] != original["screen"] or original["screen"] != original["application"]["rect"]
+            or row["shell"]["context"] != original["shell"]["context"] or not row["systemApp"]
+            or row["appSession"] != shell["taskbar_session"] or type(row["appIconic"]) is not bool
             or row["points"] != original["points"] or len(row["hits"]) != 2):
         return None
     center, bar = row["hits"]
     taskbar_hit = bool(bar and bar["hwnd"] == hex(shell["taskbar_hwnd"]) and bar["pid"] == shell["taskbar_pid"]
                        and bar["class"] == "Shell_TrayWnd")
-    if (identity(center) == identity(app) and identity(row["foreground"]) == identity(app) and app["rect"] == row["screen"]
+    if (identity(center) == identity(app) and identity(row["foreground"]) == identity(app)
+            and not row["appIconic"] and app["rect"] == row["screen"]
             and (taskbar_hit or identity(bar) == identity(app))):
         return "covered"
     foreground = row["foreground"]
+    rect = app["rect"]
+    if (not isinstance(rect, list) or len(rect) != 4 or rect != row["screen"] and not row["appIconic"]):
+        return None
     if (center and center["pid"] == shell["shell_pid"] and center["class"] in ("Progman", "WorkerW")
             and foreground and foreground["pid"] == shell["shell_pid"]
             and foreground["class"] in ("Progman", "WorkerW", "Shell_TrayWnd") and taskbar_hit):
@@ -72,7 +78,7 @@ def snapshot(desk, state, original=None):
         witness = ShellWitness(api, desk, context["session"], os.environ["SystemRoot"], held)
         shell = witness.sample()
         row = dict(shell=shell, stable=False, state=state.sample(), application=None, appCreation=None, appSession=None,
-                   systemApp=False, screen=None, foreground=None, points=[], hits=[])
+                   systemApp=False, appIconic=None, screen=None, foreground=None, points=[], hits=[])
         if not shell["verified"]:
             return row
         foreground = desk.foreground()
@@ -91,7 +97,7 @@ def snapshot(desk, state, original=None):
             return row
         row.update(application=app, appCreation=api.process_identity(process), appSession=desk.pid_session(app["pid"]),
                    systemApp=PureWindowsPath(path.value) == PureWindowsPath(os.environ["SystemRoot"], "System32", "WWAHost.exe"),
-                   screen=root["rect"], foreground=desk.window(foreground))
+                   appIconic=bool(desk.iconic(hwnd)), screen=root["rect"], foreground=desk.window(foreground))
         for rect in (root["rect"], bar["rect"]):
             if not isinstance(rect, list) or len(rect) != 4 or rect[0] >= rect[2] or rect[1] >= rect[3]:
                 return row
@@ -101,7 +107,8 @@ def snapshot(desk, state, original=None):
             row["hits"].append(desk.window(desk.ancestor(hit, 2)) if hit else None)
         repeat_hits = [desk.window(desk.ancestor(desk.point_window(w.POINT(x, y)), 2)) for x, y in row["points"]]
         row["stable"] = bool(repeat_hits == row["hits"] and witness.wait_process(process, 0) == 258 and desk.window(hwnd) == app
-                             and shell == witness.sample() and desk.foreground() == foreground and row["systemApp"]
+                             and row["appIconic"] == bool(desk.iconic(hwnd)) and shell == witness.sample()
+                             and desk.foreground() == foreground and row["systemApp"]
                              and row["appSession"] == context["session"])
         return row
 
@@ -177,11 +184,16 @@ def show():
         raise ValueError("Expected the waiting trial's full-screen Windows app over its original Explorer")
     invoke("show")
     report = load_current(path, native)
-    after = poll(lambda: read(before), lambda row: eligible(row, before))
+    after = poll(lambda: read(before), lambda row: surface(row, before) == "desktop")
     report["afterShow"] = after
     save(path, report)
-    if not eligible(after, before):
-        raise ValueError("The original Explorer did not become visible and eligible for notifications")
+    if surface(after, before) != "desktop":
+        raise ValueError("The original Explorer desktop did not become visible")
+    permit = after if eligible(after, before) else poll(lambda: read(before), lambda row: eligible(row, before))
+    report["senderEligibility"] = permit
+    save(path, report)
+    if not eligible(permit, before):
+        raise ValueError("The exposed Explorer did not reach the notification eligibility state")
 
 
 def from_wait(row, prior):
@@ -203,7 +215,8 @@ def eligible(row, original):
 def guard(native, desk, state):
     report = load_current(location(), native)
     original = report["before"]
-    if not (eligible(report["afterShow"], original) and "restoreIntent" not in report):
+    if not (surface(report["afterShow"], original) == "desktop" and eligible(report["senderEligibility"], original)
+            and "restoreIntent" not in report):
         raise ValueError("Missing the active Show Desktop observation")
     row = snapshot(desk, state, original)
     if not eligible(row, original):
@@ -234,12 +247,11 @@ def restore():
     elif state != "covered":
         raise ValueError("Cannot attribute the current surface to the recorded switch")
     report = load_current(path, native)
-    result = poll(lambda: read(original), lambda row: original_foreground(row, native["session"])
-                  and surface(row, original) == "covered")
+    result = poll(lambda: read(original), lambda row: surface(row, original) == "covered")
     report["afterRestore"] = result
     save(path, report)
-    if not (surface(result, original) == "covered" and original_foreground(result, native["session"])):
-        raise ValueError("The original foreground, physical hits and Shell state were not restored")
+    if surface(result, original) != "covered":
+        raise ValueError("The original full-screen foreground and physical hits were not restored")
 
 
 def verify(path, native, launch_rows, wait, timing):
@@ -249,13 +261,16 @@ def verify(path, native, launch_rows, wait, timing):
     if (report["venue"] != native or not original_foreground(before, native["session"]) or not from_wait(before, wait)
             or restore_from not in ("desktop", "covered") or (restore_from == "desktop") != ("restoreIntent" in report)
             or surface(report["showIntent"], before) != "covered" or not original_foreground(report["showIntent"], native["session"])
-            or not eligible(report["afterShow"], before) or not launch_rows
+            or surface(report["afterShow"], before) != "desktop" or not eligible(report["senderEligibility"], before) or not launch_rows
             or any(not eligible(row, before) for row in launch_rows)
             or "restoreIntent" in report and surface(report["restoreIntent"], before) != "desktop"
-            or surface(report["afterRestore"], before) != "covered" or not original_foreground(report["afterRestore"], native["session"])):
+            or surface(report["afterRestore"], before) != "covered"):
         raise ValueError("The original foreground, exposed Shell, sender launch and restoration do not agree")
     # All snapshots come from the same native counter. A restore cannot precede the qualified send.
-    ordered = [before, report["showIntent"], report["afterShow"], *launch_rows, report["beforeRestore"]]
+    ordered = [before, report["showIntent"], report["afterShow"]]
+    if report["senderEligibility"] != report["afterShow"]:
+        ordered.append(report["senderEligibility"])
+    ordered.extend([*launch_rows, report["beforeRestore"]])
     if "restoreIntent" in report:
         ordered.append(report["restoreIntent"])
     ordered.append(report["afterRestore"])
