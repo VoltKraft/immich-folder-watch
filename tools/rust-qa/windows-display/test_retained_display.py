@@ -36,6 +36,18 @@ def mesh_frame(seq=1, width=640, height=400):
 
 
 class RetainedDisplayTests(unittest.TestCase):
+    def test_ordinary_close_requires_the_original_device_without_a_benchmark_override(self):
+        ordinary = ["GRAPHICS_ATTEMPT generation=1 policy=preferred", "GRAPHICS_MEMORY generation=1 hint=MemoryUsage",
+                    "GRAPHICS_READY generation=1", CPU]
+        self.write(ordinary)
+        self.assertEqual(retained.ordinary_device(self.log, CPU), {"generation": 1, "adapter": CPU, "memoryHint": "MemoryUsage"})
+        for changed in (ordinary[:1] + ordinary[2:], ordinary + ["WINDOW_RELEASED passes=12"], ordinary + ["GRAPHICS_READY generation=2"],
+                        ordinary + ["GRAPHICS_LOST generation=1 reason=removed"], ordinary[:-1] + [GPU]):
+            with self.subTest(last=changed[-1]):
+                self.write(changed)
+                with self.assertRaises(ValueError):
+                    retained.ordinary_device(self.log, CPU)
+
     def setUp(self):
         self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.log = self.scratch / "subject.log"

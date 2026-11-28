@@ -125,9 +125,20 @@ def archived_presenter(log, adapter, pid, hwnd, *, previous=None):
                 logBytes=len(raw), logSha256=sha256(raw).hexdigest())
 
 
-def close(observer, lifetime, child, hwnd, log, adapter, wait, report, *, archived_cpu=False):
+def ordinary_device(log, adapter):
+    lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
+    transitions = [line for line in lines if line.startswith(("GRAPHICS_ATTEMPT ", "GRAPHICS_MEMORY ", "GRAPHICS_READY ", "GRAPHICS_LOST ",
+                    "GRAPHICS_ERROR ", "GRAPHICS_RETRY ", "GRAPHICS_UNAVAILABLE ", "WINDOW_RELEASED "))]
+    if (not adapter.startswith("ADAPTER Dx12 ") or [line for line in lines if line.startswith("ADAPTER ")] != [adapter]
+            or transitions != ["GRAPHICS_ATTEMPT generation=1 policy=preferred", "GRAPHICS_MEMORY generation=1 hint=MemoryUsage",
+                               "GRAPHICS_READY generation=1"]):
+        raise ValueError("The ordinary retained editor did not keep its first DX12 device")
+    return {"adapter": adapter, "generation": 1, "memoryHint": "MemoryUsage"}
+
+
+def close(observer, lifetime, child, hwnd, log, adapter, wait, report, *, archived_cpu=False, device_readback=presentation):
     record = report["retainedClose"] = dict(hwnd=hwnd, pid=child.pid)
-    before = record["device"] = presentation(log, adapter)
+    before = record["device"] = device_readback(log, adapter)
     if archived_cpu:
         record["visiblePresenter"] = archived_presenter(log, adapter, child.pid, hwnd)
     observer.pump()
@@ -148,6 +159,6 @@ def close(observer, lifetime, child, hwnd, log, adapter, wait, report, *, archiv
         record["hiddenPresenter"] = archived_presenter(log, adapter, child.pid, hwnd, previous=record["visiblePresenter"])
     if (not observer.owner(hwnd, c.byref(pid)) or pid.value != child.pid or observer.is_visible(hwnd)
             or [row[1] for row in record["objectEvents"]] != ["create"] or child.poll() is not None
-            or presentation(log, adapter) != before):
+            or device_readback(log, adapter) != before):
         raise ValueError("The hidden window or DX12 device lost its original owner or lifetime")
     return True

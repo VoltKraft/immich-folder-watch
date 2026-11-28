@@ -18,7 +18,7 @@ display, and the user currently has no separate ARM64 test system.
 The ordinary Windows x64 GUI build now includes the CPU painter previously
 measured in a separate retained-window executable. It selects the GDI path
 when DX12 reports the Microsoft Basic Render Driver for a compatible root
-surface. The ordinary editor keeps its existing window lifecycle. The
+surface. The first ordinary build recreated its window on every reopen. The
 local VM comparison uses this compiler output and a stock wgpu control
 with the same source revision and inventory worker.
 At `f997ee8` the archived native compiler source matched the Fedora offline reconstruction byte for byte. The local guest passed all 32 tests in five executables. The ordinary editor delivered 146 complete GDI frames and the wgpu control displayed the same two edits. The same ordinary executable passed connected RDP and mixed DPI at 96 and 192 DPI. [Native display result](rust/rw02-windows-display.md#ordinary-x64-editor-on-two-rdp-displays-at-f997ee8).
@@ -26,6 +26,15 @@ At `f997ee8` the archived native compiler source matched the Fedora offline reco
 [Earlier retained-window measurements](rust/rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053).
 
 The ordinary x64 editor at `f997ee8` exceeded two local WPF limits. Its visible job used 186.06 MiB against 142.94 MiB and its idle reopen p95 was 190.14 ms against 18.22 ms. Seven metrics passed. The first six runs lacked the file-provider permission needed to measure scan close and reopen. [Same-host measurements and original archive](../tools/rust-qa/windows-local/performance.md#ordinary-x64-result-at-f997ee8).
+
+The ordinary x64 compiler now builds the editor with a retained HWND and
+the DX12 memory-usage hint. Two independent offline preparations reproduced
+the same compiler sources, notices and 158-package graph. Fedora passed all
+46 GUI tests including the three autostart argument cases. Cross-Clippy passed
+for the projected Windows x64 editor. The local VM still needs to measure
+this executable against installed WPF and repeat the display and device
+recovery trials. [Compiler source and graph](rust/rw02-gui-dependencies.md) ·
+[Local resource measurement](../tools/rust-qa/windows-local/performance.md).
 
 At `3422432` Windows x64 and ARM64 each passed 20 realtime unit tests and
 53 wire cases. Ubuntu x64 and ARM64 each passed 26 unit tests and 76 wire

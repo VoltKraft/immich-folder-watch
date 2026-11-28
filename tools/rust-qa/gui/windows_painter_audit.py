@@ -6,7 +6,14 @@ import json
 from pathlib import Path
 import re
 import subprocess
+import sys
 from zipfile import ZipFile
+
+if __package__:
+    from . import windows_retained
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import windows_retained
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -16,7 +23,8 @@ POLICY = ROOT / "rust/audit/gui-windows-x64-painter.json"
 TARGET = "x86_64-pc-windows-msvc"
 SYN = "syn v2.0.119"
 PATHS = {"egui-wgpu": "artifacts/gdi/egui-wgpu",
-         **{name: "artifacts/cpu/" + name for name in ("constify", "hdrshot-egui-backend", "strength_reduce")}}
+         **{name: "artifacts/cpu/" + name for name in ("constify", "hdrshot-egui-backend", "strength_reduce")},
+         **{name: p.as_posix() for name, p in windows_retained.LIBRARIES.items()}}
 
 
 def canonical(value):
@@ -81,7 +89,7 @@ def checked_roots(gui, env):
             raise ValueError(f"Unexpected Cargo identity count for {name}")
         row = rows[0]
         if (row["source"] is not None or Path(row["manifest_path"]).resolve() != (gui / relative / "Cargo.toml").resolve()
-                or row["license"] != "MIT OR Apache-2.0"):
+                or row["license"] != ("Apache-2.0" if name == "winit" else "MIT OR Apache-2.0")):
             raise ValueError(f"Unexpected painter source or license for {name}")
 
 
@@ -95,6 +103,7 @@ def source_records(source_archive, policy):
         filename = "LICENSE-MIT" if license_name == "MIT" else "LICENSE-APACHE"
         notices["notices/egui-wgpu/" + filename] = digest((ROOT / "rust/audit/notices" / ("egui-" + license_name)).read_bytes())
     with ZipFile(source_archive) as archive:
+        retained = windows_retained.library_receipt(archive, policy)
         names = archive.namelist()
         if (len(set(names)) != len(names) or len(review["notices"]) != 12
                 or {p.removeprefix("archives/") for p in names if p.startswith("archives/")} != set(archives)
@@ -129,7 +138,7 @@ def source_records(source_archive, policy):
                 upstream_files.update({f"sources/{name}-{version}/{file}": sha for file, sha in files.items()})
         if upstream["files"] != upstream_files:
             raise ValueError("Painter source and notice files differ from the upstream receipt")
-    return dict(archives=archives, notices=notices, compilerTrees=policy["compilerTrees"])
+    return dict(archives=archives, notices=notices, retainedLibraries=retained, compilerTrees=policy["compilerTrees"])
 
 
 def write_graph(gui, env, base_graph, source_archive, output):

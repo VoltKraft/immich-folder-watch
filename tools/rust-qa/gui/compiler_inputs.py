@@ -39,6 +39,7 @@ def verify_gui_units(log, expected, *, project=PurePosixPath("/project"), vendor
              **{name: "tools/rust-qa/gui/artifacts/text/" + name for name in ("egui", "epaint", "unicode-bidi")}}
     if extra_local:
         local.update(extra_local)
+    linked_local = set()
     for item in units:
         if item["reason"] != "compiler-artifact":
             continue
@@ -56,18 +57,24 @@ def verify_gui_units(log, expected, *, project=PurePosixPath("/project"), vendor
             raise ValueError(f"Unexpected compiler source for {name} {version}")
         if extra_local and name in extra_local:
             crate = {"egui-wgpu": "egui_wgpu", "hdrshot-egui-backend": "egui_software_backend",
-                     "constify": "constify", "strength_reduce": "strength_reduce"}[name]
+                     "constify": "constify", "strength_reduce": "strength_reduce", "eframe": "eframe", "winit": "winit"}[name]
             kind = "proc-macro" if name == "constify" else "lib"
             target = item["target"]
-            if (target["name"] != crate or target["kind"] != [kind]
-                    or native_path(target["src_path"]) != directory / "src/lib.rs"):
+            source_file = directory / "src/lib.rs"
+            if name == "winit" and target["kind"] == ["custom-build"]:
+                crate, kind, source_file = "build-script-build", "custom-build", directory / "build.rs"
+            if target["name"] != crate or target["kind"] != [kind] or native_path(target["src_path"]) != source_file:
                 raise ValueError(f"Unexpected painter compiler target for {name}")
+            if kind != "custom-build":
+                linked_local.add(name)
         if name == "ifw-yaml-assessment" and (item["target"]["kind"] != ["lib"]
                 or native_path(item["target"]["src_path"]) != directory / "src/lib.rs"):
             raise ValueError("The GUI must link the audited YAML library entry point")
         features.setdefault(name + " v" + version, set()).add(tuple(sorted(item["features"])))
     app = [i for i in units if i.get("executable") and native_path(i["executable"]) == executable]
+    expected_local = {package.split()[0] for package in expected}.intersection(extra_local or ())
     if (not units or units[-1] != {"reason": "build-finished", "success": True} or len(app) != 1
+            or linked_local != expected_local
             or {k: sorted(v) for k, v in features.items()} != {k: sorted(map(tuple, v)) for k, v in expected.items()}
             or native_path(app[0]["target"]["src_path"]) != project / "tools/rust-qa/gui/src/main.rs"):
         raise ValueError("The linked native application and its dependency graph differ from the qualified inputs")

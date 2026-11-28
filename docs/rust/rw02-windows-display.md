@@ -398,6 +398,13 @@ The original 14-file guest ZIP is `artifacts/rust/local-windows-server-2025-x64/
 
 ### Retained build observations
 
+For the ordinary x64 executable, the native desktop compiler receipt identifies
+whether the GUI retains its window. When it does, the display observer checks
+the original HWND and first DX12 device after Close and reads the device's
+`MemoryUsage` hint. The executable chooses its presentation policy at startup.
+On the WARP CPU painter, each measured field edit must also produce a full
+mesh transfer to that HWND at the observed physical client size.
+
 The retained observer selects the paired executable from the native compiler
 output, verifies its first-party sources and keeps the image pinned while the
 test runs. On a DX12 CPU adapter advertising Mailbox it verifies the requested

@@ -46,8 +46,11 @@ def check_build(target, binary, folder):
             or receipt["sourceReconstructionSha256"] != sha256(Path(source_profile.__file__))
             or receipt["sourceProfileSha256"] != sha256(source_profile.REVIEW)):
         raise ValueError("Native machine, executable, audited fonts, source trees, graph or compiler inputs changed")
-    return {"source": source, "target": target, "binarySha256": receipt["binarySha256"],
-            "receiptSha256": sha256(folder / "build.json"), "graphSha256": receipt["graphSha256"]}
+    result = {"source": source, "target": target, "binarySha256": receipt["binarySha256"],
+              "receiptSha256": sha256(folder / "build.json"), "graphSha256": receipt["graphSha256"]}
+    if "painter" in receipt:
+        result["painter"] = receipt["painter"]
+    return result
 
 
 def evaluate(record, output, pid, hwnd, report):

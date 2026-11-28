@@ -244,7 +244,6 @@ def private_membership(api, private, window, pid, witness):
 def measure(target, build_dir, output, profile, report, *, require_interactive, retained=False, cpu_archive=None, private=None):
     api, display, processes = Desktop(), Topology(), Win32()
     env = environment(profile)
-    held_window = retained or cpu_archive is not None
     with ExitStack() as resources:
         resources.enter_context(physical_coordinates(api))
         if cpu_archive is not None:
@@ -253,8 +252,13 @@ def measure(target, build_dir, output, profile, report, *, require_interactive, 
             binary = TEXT["DESKTOP"]["GUI_BINARY"].resolve(strict=True)
             resources.enter_context(pin_path(processes, binary, False))
             report["build"] = TEXT["check_build"](target, binary, build_dir)
-        if held_window:
+        painter = report.get("build", {}).get("painter", {}) if not retained else {}
+        ordinary_retained = painter.get("windowLifetime") == "retained"
+        held_window = ordinary_retained or retained or cpu_archive is not None
+        observe_painter = bool(painter) or cpu_archive is not None
+        if held_window or observe_painter:
             import retained as retained_gui
+        if retained or cpu_archive is not None:
             env[retained_gui.DX12_WAIT_OPTION] = "Wait"
         if retained:
             binary = retained_gui.subject(target, binary, build_dir, TEXT["read"], sha256, report, require_interactive)
@@ -357,13 +361,13 @@ def measure(target, build_dir, output, profile, report, *, require_interactive, 
                 report["interactionPrerequisite"] = "An unlocked existing Default input desktop receiving input is required"
             else:
                 def record_frame(name, layout, monitor):
-                    started = processes.clock() if cpu_archive is not None else None
+                    started = processes.clock() if observe_painter else None
                     frame = stage(name, layout, monitor, FIRST)
                     for image in frame_evidence(frame, profile, layout["dpi"]):
                         shutil.copyfile(image, output / image.name)
                     if not input_available() or owned_layout(api, display, hwnd, child.pid) != layout:
                         raise RuntimeError("Session, monitor or physical window metrics changed during the stationary frame control")
-                    if cpu_archive is not None:
+                    if observe_painter:
                         route = retained_gui.archived_presenter(log, adapter, child.pid, hwnd)
                         frame["presenter"] = field_presenter(route, layout["client"], started, processes.clock())
                     return frame
@@ -421,8 +425,9 @@ def measure(target, build_dir, output, profile, report, *, require_interactive, 
             try:
                 if child.poll() is None and observer.visible() == hwnd:
                     if held_window and adapter:
-                        report["closedToSupervisor"] = retained_gui.close(observer, lifetime, child, hwnd, log, adapter, wait_for, report,
-                                                                         archived_cpu=cpu_archive is not None)
+                        device = retained_gui.ordinary_device if ordinary_retained else retained_gui.presentation
+                        report["closedToSupervisor"] = retained_gui.close(observer, lifetime, child, hwnd, log, adapter, wait_for,
+                                                                         report, archived_cpu=observe_painter, device_readback=device)
                     elif not held_window:
                         observer.close_window(hwnd)
                         def hidden():
@@ -462,7 +467,7 @@ def assess(target, build_dir, required, *, require_interactive, retained=False, 
               QA / "windows-desktop/win32.py", QA / "windows-desktop/worker.py"]
     if private is not None:
         inputs.append(QA / "windows-desktop/job.py")
-    if retained or cpu_archive is not None:
+    if retained or cpu_archive is not None or target == "x86_64-pc-windows-msvc":
         inputs.extend(QA / p for p in ("windows-launcher/retained_subject.py", "windows-services/service_sources.py",
             "windows-warm-window/inputs.py", "windows-warm-window/frame_latency.py", "windows-warm-window/window_lifetime.py",
             "windows-performance/build.py", "windows-performance/run.py"))

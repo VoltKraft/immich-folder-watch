@@ -9,14 +9,15 @@ import sys
 import tomllib
 from zipfile import ZipFile
 
-from gui import source_profile
+from gui import source_profile, windows_retained
 from gui.compiler_inputs import project_sources
 
 ROOT = source_profile.ROOT
 TARGET = "x86_64-pc-windows-msvc"
 SPIKE = source_profile.HERE.parent / "windows-cpu-paint"
-LIBRARIES = {"egui-wgpu": Path("artifacts/gdi/egui-wgpu"),
+PAINTER_LIBRARIES = {"egui-wgpu": Path("artifacts/gdi/egui-wgpu"),
              **{name: Path("artifacts/cpu") / name for name in ("hdrshot-egui-backend", "constify", "strength_reduce")}}
+LIBRARIES = {**PAINTER_LIBRARIES, **windows_retained.LIBRARIES}
 LIBRARY_MANIFEST = ("\n[target.'cfg(all(target_os = \"windows\", target_arch = \"x86_64\"))'.dependencies.cpu_painter]\n"
                     'package = "hdrshot-egui-backend"\nversion = "=0.2.0"\npath = "../../cpu/hdrshot-egui-backend"\n')
 PATCHES = "".join(f'\n[patch.crates-io.{name}]\npath = "{LIBRARIES[name].as_posix()}"\n'
@@ -49,9 +50,10 @@ def stage(project, directory, *, fetch=False, env=None):
     vendor.configure_cargo_home(config, directory)
     upstream = measured.upstream.prepare(measured.CACHE, fetch=fetch)
     manifest, lock = gui / "Cargo.toml", gui / "Cargo.lock"
+    members = {"upstream-receipt.json": upstream.receipt.read_bytes()}
+    windows_retained.prepare(gui, canonical, measured.warm.eframe_source, members)
     original_lock = tomllib.loads(lock.read_text(encoding="utf-8"))
     renderer, = [row for row in original_lock["package"] if row["name"] == "egui-wgpu"]
-    members = {"upstream-receipt.json": upstream.receipt.read_bytes()}
     measured.prepare.extract(gui, "egui-wgpu", renderer, members, destination=LIBRARIES["egui-wgpu"])
     archive = "egui-wgpu-" + renderer["version"] + ".crate"
     members["archives/" + archive] = members.pop(archive)
@@ -59,7 +61,7 @@ def stage(project, directory, *, fetch=False, env=None):
     package = gui / LIBRARIES["egui-wgpu"]
     _, patch = measured.gdi.apply_renderer(gui, project, package, members, pins, SPIKE / "cpu-paint.patch")
     members["cpu-paint.patch"] = patch
-    if LIBRARIES != {"egui-wgpu": measured.gdi.PRESENTER, **measured.LOCAL}:
+    if PAINTER_LIBRARIES != {"egui-wgpu": measured.gdi.PRESENTER, **measured.LOCAL}:
         raise ValueError("The ordinary painter and measured renderer have different compiler paths")
     for name, source in upstream.sources.items():
         destination = gui / LIBRARIES[name]
@@ -91,10 +93,11 @@ def stage(project, directory, *, fetch=False, env=None):
     for path in application_files(ROOT):
         relative = path.relative_to(ROOT)
         members["canonical/" + relative.as_posix()] = path.read_bytes()
-        if path.parent != canonical or path.name not in ("Cargo.toml", "Cargo.lock"):
+        projected = path.parent == canonical / "src" and path.name in windows_retained.APP_FILES
+        if not projected and (path.parent != canonical or path.name not in ("Cargo.toml", "Cargo.lock")):
             if (project / relative).read_bytes() != members["canonical/" + relative.as_posix()]:
                 raise ValueError(f"The staged editor source differs from the canonical input {relative}")
-    for path in [Path(__file__), SPIKE / "renderer-inputs.json", SPIKE / "upstream.json"]:
+    for path in [Path(__file__), Path(windows_retained.__file__), SPIKE / "renderer-inputs.json", SPIKE / "upstream.json"]:
         members["tools/" + path.relative_to(source_profile.HERE.parent).as_posix()] = path.read_bytes()
     measured.warm.eframe_source.write_archive(project.parent / "cpu-source.zip", members)
     return gui
@@ -103,7 +106,7 @@ def stage(project, directory, *, fetch=False, env=None):
 def receipt(folder):
     with ZipFile(folder / "cpu-source.zip") as bundle:
         compiled = {name: hashlib.sha256(bundle.read("compiled/" + name)).hexdigest() for name in ("Cargo.toml", "Cargo.lock")}
-    return {"sourceArchiveSha256": source_profile.sha(folder / "cpu-source.zip"),
+    return {"windowLifetime": "retained", "sourceArchiveSha256": source_profile.sha(folder / "cpu-source.zip"),
             "graphSha256": source_profile.sha(folder / "cpu-graph.json"),
             "compilerManifestSha256": compiled["Cargo.toml"], "compilerLockSha256": compiled["Cargo.lock"]}
 
@@ -118,10 +121,11 @@ def verify_application(root, archive):
             if bundle.read(name) != file.read_bytes():
                 raise ValueError(f"Different canonical editor compiler input {name}")
         gui = root / "tools/rust-qa/gui"
-        if bundle.read("compiled/Cargo.toml") != (gui / "Cargo.toml").read_bytes() + PATCHES.encode():
+        windows_retained.verify_app(bundle, root)
+        if bundle.read("compiled/Cargo.toml") != (gui / "Cargo.toml").read_bytes() + (windows_retained.CARGO_PATCHES + PATCHES).encode():
             raise ValueError("Different manifest projection for the ordinary Windows x64 editor")
         markers = {
-            "tools/gui/windows_painter.py": root / "tools/rust-qa/gui/windows_painter.py",
+            **{"tools/gui/" + name: gui / name for name in ("windows_painter.py", "windows_retained.py")},
             **{"tools/windows-cpu-paint/" + name: root / "tools/rust-qa/windows-cpu-paint" / name
                for name in ("renderer-inputs.json", "upstream.json")},
         }
@@ -138,7 +142,12 @@ def verify_stage(project, archive):
         for name in ("Cargo.toml", "Cargo.lock"):
             if (gui / name).read_bytes() != bundle.read("compiled/" + name):
                 raise ValueError("Cargo changed the staged painter manifest or lock")
+        for name in windows_retained.APP_FILES:
+            if (gui / "src" / name).read_bytes() != bundle.read("compiled/src/" + name):
+                raise ValueError("The staged ordinary editor source changed during compilation: " + name)
         for path in application_files(ROOT):
+            if path.parent == source_profile.HERE / "src" and path.name in windows_retained.APP_FILES:
+                continue
             relative = path.relative_to(ROOT)
             if path not in (source_profile.HERE / "Cargo.toml", source_profile.HERE / "Cargo.lock"):
                 if (project / relative).read_bytes() != bundle.read("canonical/" + relative.as_posix()):

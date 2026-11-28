@@ -420,7 +420,7 @@ connect `egui-wgpu` to `hdrshot-egui-backend`, the rasterizer to `ahash`,
 `egui`, `strength_reduce` and `constify`, and the host macro `constify` to
 `proc-macro2`, `quote` and `syn`. The rasterizer enables `default` and `std`.
 The arithmetic library and host macro use empty feature sets. Of the existing
-packages, only `syn` gains a feature, `extra-traits`. The x64 lock SHA-256 is
+packages, only `syn` gains a feature, `extra-traits`. The x64 lock SHA-256 at `f997ee8` was
 `7ece53fb198dcf1452c0cfdb8162f44394f60a5af1f8224a7723969e2260ea5f`.
 [Compiler and offline verifier](../../tools/rust-qa/gui/windows_painter_audit.py).
 
@@ -438,6 +438,31 @@ describe a separately linked executable. A combined release that incorporates
 the new x64 sources still needs its own graph, notices, SPDX and relink evidence.
 [Attribution inventory](../../tools/rust-qa/windows-cpu-paint/upstream.json)
 · [Combined profile](rw02-combined-profile.md).
+
+### Retaining the ordinary x64 window
+
+The x64 compiler also reconstructs eframe 0.37.0 and winit 0.30.13 from their
+published crates. The two qualified patches let the application suppress
+painting of its hidden root and show the original HWND on reopen. The
+application wakes the native event loop for activation and device loss. Its
+DX12 device descriptor selects the `MemoryUsage` allocator policy. WARP
+still selects the CPU/GDI presenter through the observed adapter type.
+[Window and allocator behavior](rw02-windows-window.md) ·
+[Application source projection](../../tools/rust-qa/gui/windows-retained/window.patch).
+
+Starting with the GUI sources at `64fb3cf`, the offline x64 build retains
+the 158 packages, 370 dependency pairs and all previously audited features.
+The compiled lock SHA-256 is
+`9bc7aad8b6a56a2be9746e7a95bfb8e347204f98439497581c762034b572c804`.
+The compiler archive includes all 36 eframe files, 217 winit files, the
+original archives and patches, the eframe MIT and Apache-2.0 notices and the
+winit Apache-2.0 license. It includes the ordinary Rust inputs and the exact
+source files compiled after the application patch. The guest can reconstruct
+those files and verify both libraries' Cargo source paths and crate roots in
+the native compiler stream. The authenticated receipt records
+`painter.windowLifetime = "retained"`. The hosted x64 WGPU comparison keeps
+its own source and compiler receipts. [Library reconstruction](../../tools/rust-qa/gui/windows_retained.py)
+· [Local WPF resource comparison](../../tools/rust-qa/windows-local/performance.md).
 
 ## Native interfaces and outstanding checks
 

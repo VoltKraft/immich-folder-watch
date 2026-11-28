@@ -50,7 +50,7 @@ def release_compiler_files(sources, *, painter=False):
 
 
 def verify_painter_inputs(project, receipt, folder, *, comparison=False):
-    """Read back the real x64 graph and four compiled source trees before accepting any unit stream."""
+    """Read the actual x64 renderer and retained-window compiler sources before accepting their units."""
     if receipt.get("rendererProfile") == "comparison-wgpu":
         if not comparison or "painter" in receipt:
             raise ValueError("The explicit WGPU control cannot stand in for the ordinary x64 editor")

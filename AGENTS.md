@@ -337,6 +337,9 @@ to reconcile project decisions, defaults, and recorded state.
   Verify a partial texture update remains visible in the [native wgpu handoff](tools/rust-qa/windows-cpu-paint/handoff/README.md).
   Exercise [device recovery](tools/rust-qa/windows-cpu-paint/recovery/README.md)
   with the measured CPU executable and its original inventory worker.
+  For the ordinary x64 editor, use the window lifetime in the verified
+  compiler receipt when measuring [local WPF limits](tools/rust-qa/windows-local/performance.md)
+  and [display changes](docs/rust/rw02-windows-display.md#retained-build-observations).
   For the separate [deferred-frame trial](tools/rust-qa/windows-frame-cost/README.md#deferred-readiness-on-the-windows-x64-cpu-adapter),
   retain the native renderer trace and the changed pixels on the reopened window.
   Keep the integrated Linux and Windows inventory subjects bound to the

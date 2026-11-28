@@ -19,6 +19,10 @@
       "files": 8,
       "sha256": "dbd63b04c26856fedde6f4bd1c71598025e14debfa11ffb97ae833a2ba437afa"
     },
+    "eframe": {
+      "files": 36,
+      "sha256": "cde7ad988de8a773354f18255e2f9fc4aff807d1f3be295e2e6acf0d0c1ed820"
+    },
     "egui-wgpu": {
       "files": 15,
       "sha256": "85a368e9c6ce65088700360333b6c8d7cb3c715654adf716de655d7521c38ca5"
@@ -30,15 +34,20 @@
     "strength_reduce": {
       "files": 13,
       "sha256": "da40a14e7a1912f94f91c0f23550d5a869f179ee4ccd10854328ceffc234d719"
+    },
+    "winit": {
+      "files": 217,
+      "sha256": "667058d70beed23b26a7fd3a65d04b326c004395acccd939df06f9e01ccb0084"
     }
   },
   "eguiWgpuArchiveSha256": "0309cbe1febed48af5b974e4bcc424b35e9664863a4d402697147b57a488c864",
-  "lockSha256": "7ece53fb198dcf1452c0cfdb8162f44394f60a5af1f8224a7723969e2260ea5f",
-  "manifestSha256": "ec209d759bc2bdf48eab4055007e479a994d2e9404360ffe80b7e60364341bdf",
+  "lockSha256": "9bc7aad8b6a56a2be9746e7a95bfb8e347204f98439497581c762034b572c804",
+  "manifestSha256": "df5beabdb01b1eedb2db989c4693df4f4baba0d506933d511472c1e155631c71",
   "referenceCommit": "483f0534ffdddb0f677b62fcd3b5b48cc2b0fa98",
   "referenceOriginalSha256": "2338eba8784f413b77493bc2d9499d2d2127b5895a748115aaf46ef20407a16b",
   "referenceSourceSha256": "8e38c8838ce3f98dc9494eb428f90a5fe8806599d27a35ae1de7c4cf7d2c951f",
   "resolutionSha256": "19a722dd7220aa65124d226d5ba632e8e407152b20ceed7c3f4fc6cf9c1a2016",
+  "retainedSourceSha256": "647a52ed57a95f02613a6f457f13f7cfc4bf0acbb6a81e828fbe3b97ee3341ba",
   "synFeatureSets": [
     [
       "clone-impls",
