@@ -24,6 +24,7 @@ enum Failure {
 
 pub(super) struct Graphics {
     device: Option<wgpu::Device>,
+    close_loss: Option<std::sync::mpsc::Receiver<wgpu::DeviceLostReason>>,
     state: Arc<AtomicU8>,
     #[cfg(target_os = "linux")]
     surface_has_mailbox: Arc<std::sync::atomic::AtomicBool>,
@@ -42,6 +43,7 @@ impl Graphics {
         let scenario = std::env::var("IFW_QA_GRAPHICS").unwrap_or_default();
         Self {
             device: None,
+            close_loss: None,
             state: Arc::new(AtomicU8::new(RELEASED)),
             #[cfg(target_os = "linux")]
             surface_has_mailbox: Arc::default(),
@@ -142,12 +144,26 @@ impl Graphics {
         let state = Arc::clone(&self.state);
         let generation = self.generation;
         let wake = creation.winit_window().map(Arc::downgrade);
+        // A close-loss trial waits for the real callback from the first device.
+        let close_loss = if generation == 1
+            && std::env::var("IFW_QA_ISOLATED").as_deref() == Ok("1")
+            && std::env::var("IFW_QA_GRAPHICS").as_deref() == Ok("close-loss")
+        {
+            let (sender, receiver) = std::sync::mpsc::channel();
+            self.close_loss = Some(receiver);
+            Some(sender)
+        } else {
+            None
+        };
         render.device.set_device_lost_callback(move |reason, _| {
             if state
                 .compare_exchange(ACTIVE, LOST, Ordering::AcqRel, Ordering::Acquire)
                 .is_ok()
             {
                 println!("GRAPHICS_LOST generation={generation} reason={reason:?}");
+                if let Some(acknowledgement) = &close_loss {
+                    let _ = acknowledgement.send(reason);
+                }
                 if let Some(w) = wake.as_ref().and_then(|window| window.upgrade()) {
                     w.request_redraw();
                 }
@@ -176,6 +192,26 @@ impl Graphics {
                 self.generation
             );
         }
+    }
+
+    pub(super) fn close_loss_armed(&self) -> bool {
+        self.close_loss.is_some()
+    }
+
+    pub(super) fn destroy_on_root_close(&mut self, id: winit::window::WindowId) {
+        let acknowledgement = self.close_loss.take().expect("armed close-loss trial");
+        assert!(!self.lost(), "close-loss requires a live first device");
+        println!(
+            "GRAPHICS_CLOSE_REQUEST generation={} root={}",
+            self.generation,
+            u64::from(id)
+        );
+        self.destroy();
+        assert_eq!(
+            acknowledgement.recv_timeout(Duration::from_secs(2)),
+            Ok(wgpu::DeviceLostReason::Destroyed),
+            "the root close must observe destruction of its own device"
+        );
     }
 
     pub(super) fn request_test_fault(&mut self) {
@@ -228,6 +264,7 @@ impl Graphics {
 
     pub(super) fn finish(&mut self, failed: bool) -> bool {
         let lost = self.state.swap(RELEASED, Ordering::AcqRel) == LOST;
+        self.close_loss = None;
         self.device = None;
         if failed {
             self.last_failure = Some(if lost {

@@ -45,6 +45,15 @@ impl<'a> Handler<'a> {
         }
     }
 
+    fn root_id(&self) -> Option<WindowId> {
+        self.control
+            .window
+            .lock()
+            .expect("window wake mutex poisoned")
+            .as_ref()
+            .and_then(|wake| wake.root_id)
+    }
+
     fn dispatch(
         &mut self,
         event_loop: &ActiveEventLoop,
@@ -144,21 +153,28 @@ fn exit_for_device_loss(
 
 impl ApplicationHandler<eframe::UserEvent> for Handler<'_> {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+        let close_loss = matches!(event, WindowEvent::CloseRequested)
+            && self.model.borrow().graphics.close_loss_armed()
+            && self.root_id() == Some(id);
+        if close_loss {
+            self.model.borrow_mut().graphics.destroy_on_root_close(id);
+        }
         let lost = self.model.borrow().graphics.lost();
         if exit_for_device_loss(
             lost,
             id,
             &event,
+            || self.root_id(),
             || {
-                self.control
-                    .window
-                    .lock()
-                    .expect("window wake mutex poisoned")
-                    .as_ref()
-                    .and_then(|wake| wake.root_id)
-            },
-            || {
-                self.model.borrow_mut().command(super::Command::Close);
+                let mut model = self.model.borrow_mut();
+                model.command(super::Command::Close);
+                if close_loss {
+                    println!(
+                        "GRAPHICS_CLOSE_APPLIED generation=1 root={} intent={:?}",
+                        u64::from(id),
+                        model.lifecycle.window_intent()
+                    );
+                }
             },
         ) {
             event_loop.exit();

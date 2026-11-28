@@ -499,7 +499,7 @@ then distinguish a hidden editor from a visible editor awaiting recovery.
 [Creation and teardown](../../tools/rust-qa/gui/src/main.rs) ·
 [Window event and unit test](../../tools/rust-qa/gui/src/native_window.rs).
 
-The Fedora x64 release tests passed all 47 GUI checks, including five
+At `5228e8c`, the Fedora x64 release tests passed all 47 GUI checks, including five
 event cases in `device_loss_preserves_only_a_close_requested_for_the_current_root`.
 All four ordinary Cargo graph reports matched their existing target pins.
 Rust 1.100.0 cross-Clippy accepted all crate targets with warnings denied
@@ -511,6 +511,26 @@ in each run from their pinned Git sources. The current headless source tree
 contains 30 files with SHA-256
 `af3faf801bc9123edf151769de8383a8b61ee86752a20c20ef2c4d29b595e68f`.
 [Headless source controls](../../tools/rust-qa/windows-cpu-paint/headless/README.md).
+
+### Native device loss during a delivered root close
+
+Set `IFW_QA_ISOLATED=1` and `IFW_QA_GRAPHICS=close-loss` in the disposable
+editor process. Close its visible window through the window manager.
+On the first renderer generation, the handler logs
+`GRAPHICS_CLOSE_REQUEST generation=1 root=<id>` for the delivered root
+event and destroys its own wgpu device. The callback logs
+`GRAPHICS_LOST generation=1 reason=Destroyed` and acknowledges its actual
+reason to the waiting handler. After the regular close command has run,
+`GRAPHICS_CLOSE_APPLIED generation=1 root=<id> intent=HiddenByUser` reports
+the lifecycle state for the same window. The observer follows the original
+process through window release, a quiet hidden interval and explicit Open.
+Leaving the first generation also drops an unused acknowledgement receiver.
+[Device and callback](../../tools/rust-qa/gui/src/graphics.rs) ·
+[Root and close decision](../../tools/rust-qa/gui/src/native_window.rs).
+
+Two offline reconstructions produced the ordinary Windows x64 compiler
+source archive with SHA-256
+`b9d8ee0766b1e4391bde723d598fe02db7f2a23f52338f053265fc12429bba9a`.
 
 ## Native interfaces and outstanding checks
 

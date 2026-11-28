@@ -124,7 +124,7 @@
  }
  
  impl<'a> Handler<'a> {
-@@ -77,31 +79,67 @@
+@@ -86,31 +88,67 @@
          #[cfg(windows)]
          self.focus_if_requested(event_loop);
      }
@@ -200,7 +200,7 @@
                  Some(HostCommand::StopBackground) => {
                      event_loop.exit();
                      return false;
-@@ -109,11 +147,17 @@
+@@ -118,11 +156,17 @@
                  _ => (),
              }
          }
@@ -219,7 +219,7 @@
      }
  
      fn flush_mapping(&mut self, event_loop: &ActiveEventLoop, window: &Window) {
-@@ -164,15 +208,19 @@
+@@ -180,15 +224,19 @@
              event_loop.exit();
              return;
          }
@@ -244,7 +244,7 @@
                  }
                  WindowEvent::RedrawRequested
                      if !self.controls_allow_redraw(event_loop, &window) =>
-@@ -184,7 +232,9 @@
+@@ -200,7 +248,9 @@
              // Winit marks a mapped X11 window visible after returning from its Occluded callback.
              // Before that acknowledgement eframe paints and sleeps synchronously on each of these
              // notifications. Preserve their order, then dispatch once X11 can schedule normal frames.
@@ -255,7 +255,7 @@
              {
                  match event {
                      WindowEvent::RedrawRequested => {
-@@ -212,9 +262,20 @@
+@@ -228,9 +278,20 @@
          self.dispatch(event_loop, |app| app.resumed(event_loop));
      }
      fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
@@ -276,7 +276,7 @@
          self.dispatch(event_loop, |app| app.user_event(event_loop, event));
      }
      fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
-@@ -225,7 +286,17 @@
+@@ -241,7 +302,17 @@
              event_loop.exit();
              return;
          }
@@ -295,7 +295,7 @@
              self.flush_mapping(event_loop, &window);
          }
          self.dispatch(event_loop, |app| app.about_to_wait(event_loop));
-@@ -254,7 +325,15 @@
+@@ -270,7 +341,15 @@
          empty => empty.insert(EventLoop::with_user_event().build()?),
      };
      event_loop.set_control_flow(ControlFlow::Wait);
@@ -311,7 +311,7 @@
      let app = eframe::create_native("Desktop input probe", options, create, event_loop);
      let mut handler = Handler {
          eframe: app,
-@@ -263,6 +342,7 @@
+@@ -279,6 +358,7 @@
          initial_pass: passes_before,
          mapping_events: Vec::new(),
          repaint_after_map: false,
@@ -321,7 +321,7 @@
      let model = model.borrow();
 --- a/src/graphics.rs
 +++ b/src/graphics.rs
-@@ -72,9 +72,22 @@
+@@ -74,9 +74,22 @@
              unreachable!()
          };
          #[cfg(target_os = "windows")]
@@ -347,7 +347,7 @@
          }
          #[cfg(target_os = "linux")]
          let (mailbox, generation) = (Arc::clone(&self.surface_has_mailbox), self.generation);
-@@ -125,7 +138,11 @@
+@@ -127,7 +140,11 @@
          }));
      }
  
@@ -360,18 +360,19 @@
          #[cfg(target_os = "linux")]
          {
              use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-@@ -142,12 +159,16 @@
+@@ -144,6 +161,8 @@
          let state = Arc::clone(&self.state);
          let generation = self.generation;
          let wake = creation.winit_window().map(Arc::downgrade);
 +        #[cfg(target_os = "windows")]
 +        let dispatcher = Arc::clone(&_control.loop_wake);
-         render.device.set_device_lost_callback(move |reason, _| {
-             if state
-                 .compare_exchange(ACTIVE, LOST, Ordering::AcqRel, Ordering::Acquire)
-                 .is_ok()
-             {
-                 println!("GRAPHICS_LOST generation={generation} reason={reason:?}");
+         // A close-loss trial waits for the real callback from the first device.
+         let close_loss = if generation == 1
+             && std::env::var("IFW_QA_ISOLATED").as_deref() == Ok("1")
+@@ -164,6 +183,8 @@
+                 if let Some(acknowledgement) = &close_loss {
+                     let _ = acknowledgement.send(reason);
+                 }
 +                #[cfg(target_os = "windows")]
 +                dispatcher.notify();
                  if let Some(w) = wake.as_ref().and_then(|window| window.upgrade()) {
