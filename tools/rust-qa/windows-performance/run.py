@@ -2,6 +2,7 @@
 import argparse
 from contextlib import ExitStack
 import ctypes as c
+from functools import partial
 import hashlib
 import importlib.util
 import json
@@ -101,6 +102,20 @@ def retained_scan_window(windows, proc, _area, _env, log, hwnd):
     if not windows.is_window(hwnd) or not windows.owner(hwnd, c.byref(owner)) or owner.value != proc.pid:
         raise ValueError("The final inventory window lost its original ARM64 GUI process")
     return dict(pid=proc.pid, **retained_arm64_window(log, {hwnd}))
+
+
+def arm64_scan_trace(api, observer, device):
+    mode = device.get("presentMode")
+    if observer is None or mode is None:
+        return None
+    if device["generation"] != 1 or mode != "Mailbox" or device["desiredMaximumFrameLatency"] != 1:
+        raise ValueError("The ordinary ARM64 CPU surface did not select its offered Mailbox mode")
+    # The same PID-filtered SDK observer is used by the separate DX12 comparisons.
+    warm = str(HERE.parent / "windows-warm-window")
+    if warm not in sys.path:
+        sys.path.insert(0, warm)
+    from scan_present import start
+    return partial(start, api, observer, mode)
 
 
 def sample_idle(api, proc, tree, windows, visible):
@@ -231,7 +246,7 @@ def wpf_second_launch(api, windows, primary, exe, area, env, log, report):
 
 def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid, expected_machine, phase_log, owner_token,
           *, compare_wpf_launch=False, frame_observer=None, ordinary_frames=None, window_lifetime="teardown", local_temp=None,
-          profile_factory=None, present_unavailable=None, partial=None, retained_arm64=False):
+          profile_factory=None, present_unavailable=None, partial=None, retained_arm64=False, archived_trace=None):
     rust = subject == "rust"
     area.mkdir()
     media = area / "empty"
@@ -273,8 +288,9 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
         api.verify_job_member(proc.benchmark_job, proc.pid, handle)
         if api.machine(handle) != (expected_machine, expected_machine):
             raise ValueError("Subject process is emulated or belongs to a different native target")
-        if local_temp is not None:
-            local_timing = result["windowTiming"] = dict(pid=proc.pid, creation100ns=api.process_identity(handle),
+        record_timing = local_temp is not None or archived_trace is not None
+        if record_timing:
+            window_timing = result["windowTiming"] = dict(pid=proc.pid, creation100ns=api.process_identity(handle),
                 initialHwnd=int(initial_window), frequency=api.frequency,
                 startupQpc=[proc.benchmark_start_qpc, first_visible_qpc], requests=[])
         required_handles = {proc.pid: handle}
@@ -299,7 +315,7 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
             result["controls"]["realWpfWatcher"] = True
         result["metrics"]["startup_ms"] = startup_ms
         finish, trace = trace_start(stack, observer, proc.pid, area,
-                                    timed_log=area / "present.log" if frame_observer or ordinary_frames else None,
+                                    timed_log=area / "present.log" if frame_observer or ordinary_frames else archived_trace,
                                     unavailable=present_unavailable)
 
         def reopen():
@@ -327,8 +343,8 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
             response = api.clock()
             if retained_arm64:
                 observed_roots.add(int(window))
-            if local_temp is not None:
-                local_timing["requests"].append(dict(action=action, issuedQpc=issued, responseQpc=response, hwnd=int(window)))
+            if record_timing:
+                window_timing["requests"].append(dict(action=action, issuedQpc=issued, responseQpc=response, hwnd=int(window)))
             if ordinary_frames:
                 if action == "reopen":
                     root = ordinary_frames.root_snapshot(window, proc.pid)
@@ -406,6 +422,9 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
         result["termination"] = stop_subject(proc, rust, drain_log=phase_log)
         if local_temp is not None:
             result["presentTrace"] = trace.read_text(encoding="ascii", errors="replace")
+        if archived_trace is not None:
+            result["presentLogSha256"] = sha(trace)
+        if record_timing:
             result["presentationTiming"] = dict(spans=spans, controls=controls, frequency=api.frequency)
         if ordinary_frames:
             times = result["ordinaryFrames"] = dict(initial=first_root, pid=proc.pid, frequency=api.frequency,
@@ -476,30 +495,38 @@ def run(args):
                 offline.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
                 offline.bind(("127.0.0.1", 0))  # No listener can accept an update, transfer or reconnect.
                 endpoint = "http://127.0.0.1:" + str(offline.getsockname()[1])
+                paired_arm64 = facts.get("rendererProfile") == "ordinary-arm64-dx12"
                 for subject, exe in (("wpf", wpf), ("rust", rust)):
-                    retained_arm64 = subject == "rust" and facts.get("rendererProfile") == "ordinary-arm64-dx12"
+                    retained_arm64 = subject == "rust" and paired_arm64
                     for n in range(TRIALS):
                         print(f"Measuring native {subject} trial {n + 1} of {TRIALS}", flush=True)
                         name = f"{subject}-{n + 1}"
+                        archived_trace = output / (name + "-presents.log") if paired_arm64 else None
                         observation = trial(api, windows_fixture, subject, exe, observer, area / name, endpoint,
                                             user_sid, expected, output / (name + ".log"), owner_token,
                                             compare_wpf_launch=subject == "wpf" and n == TRIALS - 1,
-                                            retained_arm64=retained_arm64)
+                                            retained_arm64=retained_arm64, archived_trace=archived_trace)
                         report["trials"][subject].append(observation)
                         write(output / "result.json", report)
                         if file_observer is None:
                             observation["scan"] = {"error": "File ETW observer build failed; see file-observer-build.log"}
                         else:
                             try:
+                                device = observation["controls"].get("retainedDx12Window")
+                                capture = arm64_scan_trace(api, observer, device) if retained_arm64 else None
                                 observation["scan"] = measure_scan(api, windows_fixture, subject, exe, file_observer,
                                                                    area / (name + "-scan"), endpoint, user_sid, output,
                                                                    await_value, stop_subject, p95, owner_token,
+                                                                   presentation_trace=capture,
                                                                    after_inventory=retained_scan_window if retained_arm64 else None)
                                 if retained_arm64:
                                     scan = observation["scan"]
                                     if (scan["editor"]["pid"] != scan["guiPid"]
                                             or {r["hwnd"] for r in scan["allRequests"]} != {scan["editor"]["hwnd"]}):
                                         raise ValueError("The ARM64 scan responses differ from the final retained window")
+                                    if (scan["editor"]["adapter"], scan["editor"]["presentMode"]) != (
+                                            device["adapter"], device["presentMode"]):
+                                        raise ValueError("The ARM64 idle and scan processes selected different DX12 surfaces")
                                 observation["metrics"].update(observation["scan"]["metrics"])
                             except CleanupUnconfirmed:
                                 raise

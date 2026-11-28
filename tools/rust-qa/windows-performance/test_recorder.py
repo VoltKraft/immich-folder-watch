@@ -17,12 +17,22 @@ import uuid
 import build
 import metrics
 import native
-from run import present_counts, retained_arm64_window, sample_idle, stop_subject
+from run import arm64_scan_trace, present_counts, retained_arm64_window, sample_idle, stop_subject
 import scan
 import subject
 
 
 class Arm64WindowTests(unittest.TestCase):
+    def test_trace_uses_the_mode_observed_on_the_real_surface(self):
+        api, observer = object(), Path("present.exe")
+        device = dict(generation=1, presentMode="Mailbox", desiredMaximumFrameLatency=1)
+        collector = arm64_scan_trace(api, observer, device)
+        self.assertEqual(collector.args, (api, observer, "Mailbox"))
+        self.assertIsNone(arm64_scan_trace(api, None, device))
+        self.assertIsNone(arm64_scan_trace(api, observer, dict(device, presentMode=None)))
+        with self.assertRaises(ValueError):
+            arm64_scan_trace(api, observer, dict(device, desiredMaximumFrameLatency=2))
+
     def test_measured_roots_and_actual_device_selection(self):
         lines = ["ADAPTER Dx12 Cpu Microsoft Basic Render Driver", "GRAPHICS_READY generation=1",
                  "GRAPHICS_MEMORY generation=1 hint=MemoryUsage", "GRAPHICS_DX12_WAIT generation=1 policy=Wait",

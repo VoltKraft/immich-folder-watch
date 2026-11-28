@@ -50,3 +50,10 @@ and `result.json` in the display artifact. Each ordinary trial records its
 original HWND and DX12 presentation policy during idle input and two full
 100,000-file inventories. The display observers separately exercise native
 editing, healthy Close, resource cleanup and restoration of the input desktop.
+
+New paired recordings also keep each subject's PID-filtered idle ETW trace,
+native startup and window-response counter samples, and the two calibration
+intervals. On a CPU surface that selected Mailbox, the scan additionally
+records the successful DXGI calls from the original GUI against file activity
+in the first inventory. The matching `rust-N-scan-presents.log` and
+`rust-N-scan-files.log` use the same performance-counter clock.
