@@ -466,9 +466,9 @@ its own source and compiler receipts. [Library reconstruction](../../tools/rust-
 
 ### Close requested after the x64 renderer reports device loss
 
-When winit delivers `CloseRequested` for the retained root after its device
-has reported loss, the ordinary x64 handler now records the user's close
-before exiting the event loop. The normal close command also clears any
+At `3bed9b7`, the ordinary x64 handler records a `CloseRequested` event
+for the retained root even when its device has already reported loss. It
+then exits the event loop. The normal close command also clears any
 pending foreground request. The supervisor sees `HiddenByUser` and waits for
 activation. Device loss alone or a close addressed to a different window
 leaves the visible editor eligible for recovery.
@@ -485,7 +485,32 @@ cross-Clippy accepted every target of this staged crate for
 projected sources passed all 29 unit tests in the editor binary, including
 five cases in the close-request regression. The Windows test entry point is
 the ordinary x64 GUI test executable for the local guest.
-[Ordinary x64 source projection](../../tools/rust-qa/gui/windows-retained/window.patch).
+[Ordinary x64 source projection at 3bed9b7](https://github.com/VoltKraft/immich-folder-watch/blob/3bed9b757101ea5223b08bbd085999f02ad82e00/tools/rust-qa/gui/windows-retained/window.patch).
+
+### Identifying the root across renderer generations
+
+The ordinary editor records the winit `WindowId` from each new eframe
+`CreationContext`. Dropping that editor clears its wake record and the ID.
+This also identifies the window on Wayland and in the ordinary Windows
+ARM64 editor, where the application releases the window on close. After
+confirmed device loss, all platforms use the same handler to apply a
+delivered close for the current root before exiting. The supervisor can
+then distinguish a hidden editor from a visible editor awaiting recovery.
+[Creation and teardown](../../tools/rust-qa/gui/src/main.rs) ·
+[Window event and unit test](../../tools/rust-qa/gui/src/native_window.rs).
+
+The Fedora x64 release tests passed all 47 GUI checks, including five
+event cases in `device_loss_preserves_only_a_close_requested_for_the_current_root`.
+All four ordinary Cargo graph reports matched their existing target pins.
+Rust 1.100.0 cross-Clippy accepted all crate targets with warnings denied
+on Windows ARM64 and x64, including the ordinary x64 painter projection.
+Two offline reconstructions of the ordinary Windows x64 source archive
+produced SHA-256 `cd27f85502e03608eb381b746f008a1905c12ce2b776aa0770374caf4fa6325c`.
+The two historical headless controls reconstructed all 30 instrumented files
+in each run from their pinned Git sources. The current headless source tree
+contains 30 files with SHA-256
+`af3faf801bc9123edf151769de8383a8b61ee86752a20c20ef2c4d29b595e68f`.
+[Headless source controls](../../tools/rust-qa/windows-cpu-paint/headless/README.md).
 
 ## Native interfaces and outstanding checks
 

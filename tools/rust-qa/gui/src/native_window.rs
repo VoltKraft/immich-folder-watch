@@ -128,9 +128,39 @@ impl<'a> Handler<'a> {
     }
 }
 
+// Keep a delivered close addressed to this generation's root before leaving the lost renderer.
+fn exit_for_device_loss(
+    lost: bool,
+    id: WindowId,
+    event: &WindowEvent,
+    root: impl FnOnce() -> Option<WindowId>,
+    close: impl FnOnce(),
+) -> bool {
+    if lost && matches!(event, WindowEvent::CloseRequested) && root() == Some(id) {
+        close();
+    }
+    lost
+}
+
 impl ApplicationHandler<eframe::UserEvent> for Handler<'_> {
     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
-        if self.model.borrow().graphics.lost() {
+        let lost = self.model.borrow().graphics.lost();
+        if exit_for_device_loss(
+            lost,
+            id,
+            &event,
+            || {
+                self.control
+                    .window
+                    .lock()
+                    .expect("window wake mutex poisoned")
+                    .as_ref()
+                    .and_then(|wake| wake.root_id)
+            },
+            || {
+                self.model.borrow_mut().command(super::Command::Close);
+            },
+        ) {
             event_loop.exit();
             return;
         }
@@ -243,4 +273,44 @@ pub(super) fn run<'a>(
         return Err("Native renderer exited before its first UI pass".into());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use desktop_lifecycle::DesktopLifecycle;
+
+    #[test]
+    fn device_loss_preserves_only_a_close_requested_for_the_current_root() {
+        use WindowEvent::{CloseRequested, RedrawRequested};
+        use WindowIntent::{HiddenByUser, Visible};
+
+        let root = WindowId::from(1);
+        let other = WindowId::from(2);
+        for (lost, retained, id, event, expected) in [
+            (true, Some(root), root, CloseRequested, HiddenByUser),
+            (true, Some(root), other, CloseRequested, Visible),
+            (true, None, root, CloseRequested, Visible),
+            (true, Some(root), root, RedrawRequested, Visible),
+            (false, Some(root), root, CloseRequested, Visible),
+        ] {
+            let mut state = DesktopLifecycle::new(false);
+            let exit = exit_for_device_loss(
+                lost,
+                id,
+                &event,
+                || retained,
+                || {
+                    assert_eq!(state.close_window(), Some(HostCommand::Hide));
+                },
+            );
+            assert_eq!(exit, lost);
+            assert_eq!(
+                state.window_intent(),
+                expected,
+                "{lost} {retained:?} {id:?} {event:?}"
+            );
+            assert_eq!(state.shutdown(), Shutdown::Running);
+        }
+    }
 }

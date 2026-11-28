@@ -66,6 +66,7 @@ struct Control {
 }
 
 struct Wake {
+    root_id: Option<winit::window::WindowId>,
     context: egui::Context,
     x11: Option<Arc<winit::window::Window>>,
 }
@@ -241,6 +242,7 @@ impl Window {
                 .winit_window()
                 .is_some_and(|w| w.is_visible().is_some());
         *control.window.lock().expect("window wake mutex poisoned") = Some(Wake {
+            root_id: creation.winit_window().map(|window| window.id()),
             context: creation.egui_ctx.clone(),
             x11: creation.winit_window().filter(|_| can_hide).cloned(),
         });
