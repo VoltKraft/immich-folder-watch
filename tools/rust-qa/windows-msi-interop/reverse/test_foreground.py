@@ -25,9 +25,11 @@ class ForegroundTests(unittest.TestCase):
         self.launch = SimpleNamespace(ordinary_console=lambda state, name: state == context and name == "Default")
         self.api = SimpleNamespace(clock=count(1000).__next__, process_identity=lambda handle: 120)
         self.desk = Mock(spec_set=["context", "thread_desktop", "thread", "owner", "pid_session", "ancestor",
-                                  "count_top_level_window", "window", "foreground"])
+                                  "count_top_level_window", "window", "foreground", "name", "receiving_input"])
         self.desk.context.return_value = context
         self.desk.thread_desktop.return_value = 73
+        self.desk.name.return_value = "Default"
+        self.desk.receiving_input.return_value = False
         self.desk.pid_session.return_value = 2
         self.desk.ancestor.side_effect = lambda hwnd, _kind: hwnd
         self.desk.count_top_level_window.return_value = 1
@@ -77,6 +79,26 @@ class ForegroundTests(unittest.TestCase):
                 self.assertEqual(value["relation"], "unavailable")
                 self.assertIsNone(value["foreground"])
                 self.desk.window.assert_called_once_with(70)
+
+    def test_non_enumerated_foreground_must_keep_the_active_default_thread_desktop(self):
+        self.desk.foreground.return_value = 90
+        self.desk.count_top_level_window.side_effect = lambda _, hwnd: int(hwnd == 70)
+        self.desk.receiving_input.return_value = True
+        observed = self.sample()
+        self.assertEqual(observed["relation"], "otherRoot")
+        self.assertEqual(observed["foreground"]["membership"], "activeThreadDesktop")
+        self.assertEqual(observed["foreground"]["basename"], "Shell.exe")
+        self.desk.name.return_value = "Other"
+        self.desk.window.reset_mock()
+        self.assertIsNone(self.sample()["foreground"])
+        self.desk.window.assert_called_once_with(70)
+        self.desk.name.return_value = "Default"
+        self.desk.receiving_input.return_value = {"win32Error": 5}
+        self.desk.window.reset_mock()
+        self.assertIsNone(self.sample()["foreground"])
+        self.desk.window.assert_called_once_with(70)
+        self.desk.receiving_input.side_effect = (True, False)
+        self.assertIsNone(self.sample()["foreground"])
 
     def test_switched_desktop_or_exited_process_discards_the_observation(self):
         self.desk.foreground.return_value = 90

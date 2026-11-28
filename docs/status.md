@@ -40,6 +40,11 @@ this executable against installed WPF and repeat the display and device
 recovery trials. [Compiler source and graph](rust/rw02-gui-dependencies.md) ·
 [Local resource measurement](../tools/rust-qa/windows-local/performance.md).
 
+At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
+hosted desktops. The private desktop passed the full two-upload restore.
+The Default desktop stopped before the first Quit because another window
+covered all sixteen sampled points. [Native observations and original archives](rust/rw01-storage-contract.md#installed-arm64-worker-and-foreground-at-4176ed7).
+
 At `3422432` Windows x64 and ARM64 each passed 20 realtime unit tests and
 53 wire cases. Ubuntu x64 and ARM64 each passed 26 unit tests and 76 wire
 cases. Windows x64 ran on the local 3072 MiB guest. All four targets

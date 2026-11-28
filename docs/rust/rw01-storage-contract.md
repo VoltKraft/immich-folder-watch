@@ -675,3 +675,24 @@ Default and the full restore on the private desktop. Both original ZIPs
 matched the Actions digests and both runners removed the MSI.
 [Private desktop archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46098223429/artifacts/15244666276)
 (`a20ef7c89885a63cf42803cc3f72e20b4a1df54999f67742c247b89287b8189c`).
+
+## Installed ARM64 worker and foreground at 4176ed7
+
+The repeat produced a live backup from 16 WAL frames on both
+native ARM64 desktops. On Default, all sixteen physical Quit coordinates hit
+another foreground window. The helper stopped before moving the pointer.
+On the private input desktop the second installed worker reopened Rust's
+backup and committed the second PNG. The two SQLite ROWIDs were 1 and 2.
+Both WPF processes exited zero through their own tray menus and the observer
+restored the original desktop. Detached readback verified both original ZIPs.
+[Default desktop archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169630918/artifacts/15273730692) ·
+[Private desktop archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169630918/artifacts/15273800161).
+
+If the recorded foreground root is absent from desktop window enumeration,
+the passive observer also queries the desktop of the root's owning thread.
+It reads the class, executable basename and bounds only while that thread
+is attached to the active Default input desktop in the WPF session. It checks the owner
+and desktop again after the read. The physical tray selection still requires
+a real hit on the installed application's client.
+[Thread desktop](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getthreaddesktop) ·
+[Foreground observation](../../tools/rust-qa/windows-msi-interop/reverse/foreground.py).

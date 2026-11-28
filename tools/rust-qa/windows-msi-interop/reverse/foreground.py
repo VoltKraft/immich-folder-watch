@@ -12,20 +12,36 @@ def _owner(desk, hwnd):
     return pid.value, tid
 
 
-def _window(desk, desktop, session, hwnd, expected=None):
+def _membership(desk, desktop, hwnd, tid, foreground):
+    count = desk.count_top_level_window(desktop, hwnd)
+    if count == 1:
+        return "enumerated"
+    if count == 0 and foreground:
+        owner_desktop = desk.thread_desktop(tid)
+        if owner_desktop and desk.name(owner_desktop) == "Default" and desk.receiving_input(owner_desktop) is True:
+            return "activeThreadDesktop"
+    return None
+
+
+def _window(desk, desktop, session, hwnd, expected=None, *, foreground=False):
     # Membership in the held desktop is checked before reading a foreign class or image.
     identity = _owner(desk, hwnd)
     if (not all(identity) or (expected is not None and identity != expected)
-            or desk.pid_session(identity[0]) != session or desk.ancestor(hwnd, 2) != hwnd
-            or desk.count_top_level_window(desktop, hwnd) != 1):
+            or desk.pid_session(identity[0]) != session or desk.ancestor(hwnd, 2) != hwnd):
+        return None
+    membership = _membership(desk, desktop, hwnd, identity[1], foreground)
+    if membership is None:
         return None
     raw = desk.window(hwnd)
     if (not raw or (raw["pid"], raw["tid"]) != identity or _owner(desk, hwnd) != identity
-            or desk.count_top_level_window(desktop, hwnd) != 1):
+            or _membership(desk, desktop, hwnd, identity[1], foreground) != membership):
         return None
     # Desktop.window already reduces the executable path to its basename.
-    return {"class": raw["class"], "basename": raw["executable"], "bounds": raw["rect"],
+    view = {"class": raw["class"], "basename": raw["executable"], "bounds": raw["rect"],
             "desktop": "Default", "session": session}
+    if membership == "activeThreadDesktop":
+        view["membership"] = membership
+    return view
 
 
 class ForegroundSamples:
@@ -63,7 +79,7 @@ class ForegroundSamples:
             elif top == own:
                 relation, fg = "wpfRoot", root
             else:
-                fg = _window(desk, self.desktop, self.session, top) if top else None
+                fg = _window(desk, self.desktop, self.session, top, foreground=True) if top else None
                 relation = "otherRoot" if fg else "unavailable"
             if self.original() and _owner(desk, own) == identity and desk.ancestor(own, 2) == own:
                 if desk.foreground() != first or (first and desk.ancestor(first, 2) != top):
@@ -89,7 +105,12 @@ def verify(row, key, session):
     for view in (root, fg):
         if view is None:
             continue
-        require(set(view) == {"class", "basename", "bounds", "session", "desktop"}
+        fields = {"class", "basename", "bounds", "session", "desktop"}
+        if "membership" in view:
+            require(view is fg and relation == "otherRoot" and view["membership"] == "activeThreadDesktop",
+                    "Only a foreign foreground root can use the input desktop of its owning thread")
+            fields.add("membership")
+        require(set(view) == fields
                 and view["desktop"] == "Default" and type(view["session"]) is int and view["session"] > 0
                 and view["session"] == session, "Unexpected window fields or input desktop")
         name, klass, bounds = view["basename"], view["class"], view["bounds"]
