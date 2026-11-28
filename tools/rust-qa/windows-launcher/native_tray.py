@@ -710,7 +710,7 @@ def ordinary_secondary(api, desk, gui, trial, env, out, before_resume, pump, clo
 
 
 def resident(api, desk, gui, trial, env, out, result, *, subject="canonical", reopen=False):
-    if reopen and subject != "retained":
+    if reopen and subject not in launcher.RETAINED_SUBJECTS:
         raise ValueError("The Shell reopen case requires the retained-window executable")
     desktop = check(desk.thread_desktop(desk.thread()), "GetThreadDesktop(input observer)")
     result["contextBefore"] = desk.context()
@@ -730,9 +730,9 @@ def resident(api, desk, gui, trial, env, out, result, *, subject="canonical", re
         windows = fixture.Windows(proc.pid, desktop)
         stack.callback(launcher.release, windows.close, "Could not release the resident GUI window hook")
         retained = None
-        if subject == "retained":
+        if subject in launcher.RETAINED_SUBJECTS:
             evidence = result["retainedWindow"] = {}
-            retained = launcher.RetainedWindow(desk, windows, fixture.TITLE, "Default", evidence)
+            retained = launcher.RetainedWindow(desk, windows, fixture.TITLE, "Default", evidence, subject=subject)
             stack.callback(launcher.release, retained.close, "Could not remove the Shell activation lifetime hook")
 
         def log():
@@ -1006,7 +1006,7 @@ def resident(api, desk, gui, trial, env, out, result, *, subject="canonical", re
             final_log = log()
             launcher.qualify_secondary(secondary_lines, final_log.splitlines(), fallback,
                                        fallback["rootShow"]["hwnd"], fallback["visibleWindow"]["pid"])
-            launcher.retained_graphics(final_log, evidence, before_quit=False)
+            launcher.retained_graphics(final_log, evidence, before_quit=False, subject=subject)
             shutdown = result["nativeShutdown"]
             if (shutdown["observedHostInstability"] or shutdown["cleanupMethod"] != "deletedAtQuit"
                     or shutdown["receiverAfterExit"] != {"tid": 0, "pid": 0} or shutdown["shellAfterExit"] is None
@@ -1026,7 +1026,7 @@ def resident(api, desk, gui, trial, env, out, result, *, subject="canonical", re
                 or "LAUNCHER_OPEN " in log()):
             raise ValueError("The original provider activation changed before quit")
         if retained is not None:
-            launcher.retained_graphics(log(), evidence, before_quit=False)
+            launcher.retained_graphics(log(), evidence, before_quit=False, subject=subject)
             if reopen and tray_open_root(log(), result["delivery"], evidence["hidden"], observed) != evidence["rootAtTrayOpen"]:
                 raise ValueError("The retained window's tray Open observation changed before Quit")
             if not show_ordered:
@@ -1038,16 +1038,15 @@ def trial_order(target, subject, reopen_first=False):
         if (target, subject) != ("x86_64-pc-windows-msvc", "retained"):
             raise ValueError("--reopen-first requires the retained Windows x64 subject")
         return ("shellLess", "inputDesktopReopen", "inputDesktop")
-    return ("shellLess", "inputDesktop", "inputDesktopReopen") if subject == "retained" else ("shellLess", "inputDesktop")
+    return ("shellLess", "inputDesktop", "inputDesktopReopen") if subject in launcher.RETAINED_SUBJECTS else ("shellLess", "inputDesktop")
 
 
 def assess(target, out, result, *, subject="canonical", reopen_first=False, local_archive=None):
     files = (Path(__file__).resolve(), PROVIDER, launcher.HERE / "tray_msaa.cs", launcher.HERE / "tray_retry.py",
              launcher.QA / "windows-services/tray-overflow.ps1", launcher.QA / "windows-inventory/scan.py",
              launcher.QA / "windows-inventory/subject.py")
-    cases = trial_order(target, subject, reopen_first)
-    result["caseOrder"] = list(cases)
-    result["startedCases"] = []
+    if reopen_first:
+        trial_order(target, subject, reopen_first)
     if local_archive:
         import local_tray
         import tempfile
@@ -1058,6 +1057,9 @@ def assess(target, out, result, *, subject="canonical", reopen_first=False, loca
         profile_options = {}
         assets = launcher.native_subject(target, out, result, files, subject=subject)
     with assets as (api, desk, built_gui, inventory, _revision):
+        observed = result.get("rendererProfile", subject)
+        cases = trial_order(target, observed, reopen_first)
+        result.update(caseOrder=list(cases), startedCases=[])
         for index, case in enumerate(cases):
             result["startedCases"].append(case)
             state = result[case] = dict(cleanupConfirmed=False)
@@ -1082,10 +1084,10 @@ def assess(target, out, result, *, subject="canonical", reopen_first=False, loca
                             with ExitStack() as stack:
                                 native.watch_original(stack, state)
                                 launcher.desktop_cases(api, desk, name, handle, gui, trial, env, case_out, state,
-                                                       native_tray=native, subject=subject)
+                                                       native_tray=native, subject=observed)
                         launcher.private_desktop(desk, select, name, visit, state["desktopCleanup"])
                     else:
-                        resident(api, desk, gui, trial, env, case_out, state, subject=subject,
+                        resident(api, desk, gui, trial, env, case_out, state, subject=observed,
                                  reopen=case == "inputDesktopReopen")
                 if not state["cleanupConfirmed"]:
                     raise CleanupUnconfirmed(f"Cleanup of {case} was not confirmed")

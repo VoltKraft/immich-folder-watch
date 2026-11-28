@@ -12,6 +12,10 @@ TITLE = "Grüße – retained GUI"
 FIRST_RENDER = ("GRAPHICS_ATTEMPT generation=1 policy=preferred\nGRAPHICS_MEMORY generation=1 hint=MemoryUsage\n"
                 "GRAPHICS_READY generation=1\nADAPTER Dx12 Cpu Microsoft Basic Render Driver\n")
 
+ARM64_RENDER = (FIRST_RENDER + "GRAPHICS_DX12_WAIT generation=1 policy=Wait\n"
+                + "GRAPHICS_SURFACE generation=1 desktop=WindowsDx12Cpu offered=[Fifo, Mailbox]\n"
+                + "GRAPHICS_PRESENT generation=1 desktop=WindowsDx12Cpu mode=Mailbox latency=Some(1)\n")
+
 
 class OwnedRoot:
     def __init__(self, pid):
@@ -220,6 +224,27 @@ class RetainedWindowTests(unittest.TestCase):
                          early.replace(hide, show) + hide, early.replace(hide, "") + show):
             with self.subTest(log=mistaken), self.assertRaisesRegex(ValueError, "visibility markers"):
                 retained.graphics(mistaken + drained, self.record, before_quit=False)
+
+    def test_ordinary_arm64_matches_actual_adapter_capabilities_wait_and_single_mailbox_queue(self):
+        final = "WINDOW_RELEASED passes=3\nDRAINED passes=3\n"
+        def observe(log):
+            retained.graphics(log + final, {}, before_quit=False, subject=retained.ARM64_PROFILE)
+
+        observe(ARM64_RENDER)
+        offered = ARM64_RENDER.split("GRAPHICS_PRESENT ")[0]
+        observe(offered.replace("Fifo, Mailbox", "Fifo"))
+        observe(offered.replace("Fifo, Mailbox", ""))
+        hardware = ARM64_RENDER.split("GRAPHICS_SURFACE ")[0].replace("Dx12 Cpu ", "Dx12 IntegratedGpu ")
+        observe(hardware)
+        for altered in (offered, ARM64_RENDER.replace("Some(1)", "Some(2)"),
+                        ARM64_RENDER.replace("policy=Wait", "policy=Auto"),
+                        hardware.replace("Dx12 IntegratedGpu Microsoft Basic Render Driver", "Dx12 Cpu"),
+                        ARM64_RENDER.replace("Fifo, Mailbox", "Fifo"),
+                        ARM64_RENDER.replace("Dx12 Cpu ", "Dx12 IntegratedGpu "),
+                        ARM64_RENDER + "GRAPHICS_READY generation=2\n",
+                        ARM64_RENDER + "GRAPHICS_DX12_WAIT generation=2 policy=Wait\n"):
+            with self.subTest(altered=altered), self.assertRaises(ValueError):
+                observe(altered)
 
     def test_renderer_rejects_diagnostic_measurements_altered_generations_or_early_release(self):
         for row in ("GRAPHICS_ATTEMPT generation=2 policy=preferred", "GRAPHICS_READY generation=2", "WINDOW_RELEASED passes=5",

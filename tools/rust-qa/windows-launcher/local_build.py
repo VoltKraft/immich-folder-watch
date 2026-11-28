@@ -1,4 +1,4 @@
-"""Compile the paired wgpu controls and inventory worker for local x64 Explorer trials."""
+"""Stage native Windows GUI pairs for the local x64 Explorer and hosted ARM64 display trials."""
 import argparse
 import hashlib
 import json
@@ -39,6 +39,37 @@ def hosted_revision():
     return revision
 
 
+def canonical_arm64_profile(receipt, folder):
+    if str(QA) not in sys.path:
+        sys.path.insert(0, str(QA))
+    from gui import windows_build
+    target = "aarch64-pc-windows-msvc"
+    windows_build.verify_release_sources(ROOT, receipt, folder, target, windows_build.release_sources(ROOT))
+    profile = receipt.get("rendererProfile")
+    if profile is None and "windowLifetime" not in receipt and "retained" not in receipt:
+        return {}  # Historical teardown build accepted by the source verifier for its original revision.
+    from gui import windows_arm64
+    if (profile != windows_arm64.PROFILE or receipt.get("windowLifetime") != "retained"
+            or not receipt.get("retained") or "painter" in receipt):
+        raise ValueError("The ordinary ARM64 renderer and retained-window compiler receipt do not agree")
+    return dict(rendererProfile=profile, windowLifetime="retained", retained=receipt["retained"])
+
+
+def ordinary_archive(canonical, exe, target, revision):
+    if target != "aarch64-pc-windows-msvc":
+        return {}
+    ordinary = json.loads((canonical / "build.json").read_bytes())
+    if ordinary["source"] != revision or ordinary["binarySha256"] != sha(exe):
+        raise ValueError("The ARM64 canonical compiler receipt, revision and GUI image differ")
+    profile = canonical_arm64_profile(ordinary, canonical)
+    if not profile:
+        return {}
+    archive = canonical / "arm64-source.zip"
+    if sha(archive) != profile["retained"]["sourceArchiveSha256"]:
+        raise ValueError("The ordinary ARM64 source archive differs from its native compiler receipt")
+    return {"canonical/arm64-source.zip": archive}
+
+
 def stage_built_pair(out, target, revision):
     canonical = ART / "gui-native" / target
     cold = ART / "gui-build/release/native-gui-assessment.exe"
@@ -58,6 +89,7 @@ def stage_built_pair(out, target, revision):
              "canonical/registry-sources.json": canonical / "registry-sources.json",
              "retained/build.json": warm / "build.json", "retained/compiler.jsonl": warm / "compiler.jsonl",
              "retained/eframe-source.zip": warm / "eframe-source.zip"}
+    files.update(ordinary_archive(canonical, cold, target, revision))
     project = warm / "project/tools/rust-qa/gui"
     for source in [project / "Cargo.toml", project / "Cargo.lock", *(project / "src").glob("*.rs"),
                    project / "src/tray-icon.argb"]:
@@ -72,9 +104,13 @@ def stage_built_pair(out, target, revision):
         destination = out / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, destination)
+    hashes = {file.relative_to(out).as_posix(): sha(file) for file in sorted(out.rglob("*")) if file.is_file()}
+    if "canonical/arm64-source.zip" in hashes:
+        copied = json.loads((out / "canonical/build.json").read_bytes())
+        if hashes["canonical/arm64-source.zip"] != copied["retained"]["sourceArchiveSha256"]:
+            raise ValueError("The archived ARM64 source differs from the archived compiler receipt")
     return dict(revision=revision, target=target, run=os.environ["GITHUB_RUN_ID"], attempt=os.environ["GITHUB_RUN_ATTEMPT"],
-                inventory=inventory, files={file.relative_to(out).as_posix(): sha(file)
-                                            for file in sorted(out.rglob("*")) if file.is_file()})
+                inventory=inventory, files=hashes)
 
 
 def build(target):

@@ -9,6 +9,8 @@ import time
 from win32 import bind
 from window_readback import desktop_windows, visible_surface
 
+ARM64_PROFILE = "ordinary-arm64-dx12"
+RETAINED_SUBJECTS = ("retained", ARM64_PROFILE)
 LIFETIME = Path(__file__).resolve().parents[1] / "windows-warm-window/window_lifetime.py"
 WindowLifetime = runpy.run_path(str(LIFETIME), run_name="ifw_launcher_window_lifetime")["WindowLifetime"]
 
@@ -167,7 +169,35 @@ def observe_focus(desk, windows, hwnd, record, *, required=True):
         raise ValueError("The retained GUI did not acquire foreground and keyboard focus on its original input desktop")
 
 
-def graphics(log, record, *, before_quit=True):
+def arm64_presentation(fields, rows, before_quit):
+    wait = [line for line in rows if line.startswith("GRAPHICS_DX12_WAIT ")]
+    if wait != ["GRAPHICS_DX12_WAIT generation=1 policy=Wait"]:
+        raise ValueError("The ordinary ARM64 build must retain its selected DX12 wait policy")
+    fields["GRAPHICS_DX12_WAIT"] = wait
+    caps, active = fields["GRAPHICS_SURFACE"], fields["GRAPHICS_PRESENT"]
+    adapter = re.fullmatch(r"ADAPTER Dx12 (Other|IntegratedGpu|DiscreteGpu|VirtualGpu|Cpu) (.+)", fields["ADAPTER"][0])
+    if adapter is None:
+        raise ValueError("Missing the native ARM64 DX12 adapter type and name")
+    if adapter[1] != "Cpu":
+        if caps or active:
+            raise ValueError("The CPU presentation policy was applied to another native adapter")
+        return
+    match = (re.fullmatch(r"GRAPHICS_SURFACE generation=1 desktop=WindowsDx12Cpu offered=\[([A-Za-z0-9, ]*)\]", caps[0])
+             if len(caps) == 1 else None)
+    if match is None:
+        raise ValueError("Missing the ordinary DX12 CPU surface's native presentation modes")
+    modes = match[1].split(", ") if match[1] else []
+    if any(not re.fullmatch(r"[A-Za-z][A-Za-z0-9]*", mode) for mode in modes) or len(set(modes)) != len(modes):
+        raise ValueError("Malformed native DX12 CPU surface capabilities")
+    mailbox = ["GRAPHICS_PRESENT generation=1 desktop=WindowsDx12Cpu mode=Mailbox latency=Some(1)"]
+    if "Mailbox" in modes:
+        if active != mailbox and not (before_quit and not active):
+            raise ValueError("The offered ARM64 CPU Mailbox was not applied with a single queued frame")
+    elif active:
+        raise ValueError("The ARM64 DX12 CPU surface did not offer the applied Mailbox mode")
+
+
+def graphics(log, record, *, before_quit=True, subject="retained"):
     rows = log.splitlines()
     fields = {name: [line for line in rows if line.startswith(name + " ")]
               for name in ("GRAPHICS_ATTEMPT", "GRAPHICS_MEMORY", "GRAPHICS_READY", "ADAPTER",
@@ -181,6 +211,8 @@ def graphics(log, record, *, before_quit=True):
                                     "GRAPHICS_ERROR ", "GRAPHICS_LOST ", "GRAPHICS_RETRY ")) for line in rows)
             or before_quit and any(line.startswith("WINDOW_RELEASED ") for line in rows)):
         raise ValueError("The retained GUI must use exactly its first ordinary DX12 device")
+    if subject == ARM64_PROFILE:
+        arm64_presentation(fields, rows, before_quit)
     if not before_quit:
         releases = [line for line in rows if line.startswith("WINDOW_RELEASED ")]
         drained = [line for line in rows if line.startswith("DRAINED ")]
@@ -209,9 +241,9 @@ def graphics(log, record, *, before_quit=True):
 class RetainedWindow:
     """Watch this primary before releasing its barrier and until the ordinary quit request."""
 
-    def __init__(self, desk, windows, title, desktop_name, record, private=None):
+    def __init__(self, desk, windows, title, desktop_name, record, private=None, *, subject="retained"):
         self.desk, self.windows, self.title, self.name = desk, windows, title, desktop_name
-        self.record, self.private = record, private
+        self.record, self.private, self.subject = record, private, subject
         self.lifetime = WindowLifetime(windows.pid)
         self.hwnd = None
         self.start = 0
@@ -256,7 +288,7 @@ class RetainedWindow:
         text = log()
         if "WINDOW_HIDDEN" in text.splitlines():
             raise ValueError("The retained GUI had already been closed before its first visible observation")
-        graphics(text, self.record["first"])
+        graphics(text, self.record["first"], subject=self.subject)
 
     def close_window(self):
         self.windows.pump()
@@ -277,7 +309,7 @@ class RetainedWindow:
         row["winitVisibilityShortcut"] = markers == [f"RETAINED_VISIBILITY first=hide hwnd={self.hwnd}"]
         if markers and not row["winitVisibilityShortcut"]:
             raise ValueError("The retained visibility marker does not identify this single observed root")
-        graphics(log, row)
+        graphics(log, row, subject=self.subject)
         return True
 
     def opened(self, hwnd, log, wait):
@@ -299,7 +331,7 @@ class RetainedWindow:
         text = log()
         if text.splitlines().count("WINDOW_HIDDEN") != int("hidden" in self.record):
             raise ValueError("The retained GUI reported another close during activation")
-        graphics(text, row)
+        graphics(text, row, subject=self.subject)
 
     def sample_after_trigger(self, field, trigger, clock):
         """Query the owned GUI state only after its exact launcher or Shell Open was acknowledged."""

@@ -24,7 +24,7 @@ from named_process import start as start_named
 from win32 import Desktop, bind, check, ordinary_console
 from window_readback import PrivateMembership, check_private_snapshot, paint_control, snapshot
 import retained_subject
-from retained_window import LIFETIME, RetainedWindow, ShowOrderUnavailable, check_keyboard_resume, graphics as retained_graphics
+from retained_window import RETAINED_SUBJECTS, LIFETIME, RetainedWindow, ShowOrderUnavailable, check_keyboard_resume, graphics as retained_graphics
 
 TARGETS = {"x86_64-pc-windows-msvc": 0x8664, "aarch64-pc-windows-msvc": 0xaa64}
 SUBJECTS = ("canonical", "retained")
@@ -251,9 +251,9 @@ def cycle(api, desk, name, desktop, witness, fixture, exe, console, trial, env, 
                                            result["primaryCreation100ns"], api, fixture.TITLE,
                                            result["privateWindowMembership"], **input_options)
         retained = None
-        if subject == "retained":
+        if subject in RETAINED_SUBJECTS:
             evidence = result["retainedWindow"] = {}
-            retained = RetainedWindow(desk, windows, fixture.TITLE, name, evidence, membership)
+            retained = RetainedWindow(desk, windows, fixture.TITLE, name, evidence, membership, subject=subject)
             stack.callback(release, retained.close, "Could not remove the retained HWND lifetime hook")
         def log():
             return primary_log.read_text(encoding="utf-8", errors="replace")
@@ -432,7 +432,7 @@ def cycle(api, desk, name, desktop, witness, fixture, exe, console, trial, env, 
                 native_tray.check_drain(proc, job, final_log, result, launcher_only=tray)
                 native_tray.qualify_quiet_shell(final_log, result, no_host=not tray)
             if retained is not None:
-                retained_graphics(final_log, evidence, before_quit=False)
+                retained_graphics(final_log, evidence, before_quit=False, subject=subject)
     if not show_ordered:
         raise ShowOrderUnavailable(evidence["secondaryShow"]["reason"])
 
@@ -857,6 +857,10 @@ def native_subject(target, out, result, extra_inputs=(), *, subject="canonical")
         result["pairedBuild"] = paired
         selected_receipt, selected_binary, lock = paired["buildReceipt"], paired["binary"], paired["lock"]
     else:
+        if target == "aarch64-pc-windows-msvc":
+            from local_build import canonical_arm64_profile
+            result.update(canonical_arm64_profile(receipt, receipt_path.parent))
+            extra_inputs = (*extra_inputs, HERE / "local_build.py", QA / "gui/windows_build.py")
         api = recorder.Win32()
     desk = Desktop()
     if api.machine(-1) != (TARGETS[target], TARGETS[target]):
@@ -890,7 +894,7 @@ def native_subject(target, out, result, extra_inputs=(), *, subject="canonical")
 def run(target, out, result, *, subject="canonical"):
     with native_subject(target, out, result, subject=subject) as (api, desk, gui, inventory, revision):
         first = run_cases(lambda case, state: run_profile(case, state, api, desk, gui, inventory, out, target, revision,
-                                                         subject=subject),
+                                                         subject=result.get("rendererProfile", subject)),
                           result)
         if first is not None:
             raise first

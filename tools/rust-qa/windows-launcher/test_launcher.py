@@ -10,7 +10,7 @@ from unittest.mock import Mock, patch
 
 import observe
 import retained_window
-from test_retained_window import FIRST_RENDER, OwnedRoot, TITLE
+from test_retained_window import ARM64_RENDER, FIRST_RENDER, OwnedRoot, TITLE
 
 
 GUI = PureWindowsPath(r"C:\fixture\subject\native-gui-assessment.exe")
@@ -190,16 +190,17 @@ class LauncherTests(unittest.TestCase):
                     windows.hwnd = 21
                     windows.show(3, create=True)
                     emit("LAUNCHER_PRIMARY pid=12\nREADY Visible " + ("Unavailable" if private else "Available") + "\n")
-                    emit(FIRST_RENDER if subject == "retained" else "GRAPHICS_READY generation=1\nADAPTER Dx12 Cpu\n")
+                    render = {retained_window.ARM64_PROFILE: ARM64_RENDER, "retained": FIRST_RENDER}
+                    emit(render.get(subject, "GRAPHICS_READY generation=1\nADAPTER Dx12 Cpu\n"))
                 elif data == b"Q":
                     primary.poll.return_value = 0
-                    if subject == "retained":
+                    if subject in retained_window.RETAINED_SUBJECTS:
                         emit("WINDOW_RELEASED passes=5\n")
                     emit("DRAINED passes=5\n")
                 else:
                     self.fail("Only the initial tray result and Quit belong on the primary command pipe")
 
-            windows.on_close = lambda: emit("WINDOW_HIDDEN\n" if subject == "retained" else "WINDOW_RELEASED passes=1\n")
+            windows.on_close = lambda: emit("WINDOW_HIDDEN\n" if subject in retained_window.RETAINED_SUBJECTS else "WINDOW_RELEASED passes=1\n")
 
             @contextmanager
             def launch(_api, _desk, name, exe, args, _trial, _env, stream, first, *, private, before_resume=None):
@@ -253,13 +254,13 @@ class LauncherTests(unittest.TestCase):
                                     (name, GUI, [], False, private)])
         self.assertEqual(result["secondaryLaunch"], dict(api="CreateProcessW", source="observer", callerPid=os.getpid()))
         self.assertEqual((result["initialWindow"], result["reopenedWindow"], result["workerAfter"]),
-                         (21, 21 if subject == "retained" else 22, [13, 1300]))
+                         (21, 21 if subject in retained_window.RETAINED_SUBJECTS else 22, [13, 1300]))
         self.assertEqual(list(result["windowReadbacks"]), ["startup-intent", "first-dx12-adapter", "first-visible-window",
                                                           "hidden-before-launch", "reopen"])
         return result
 
     def test_private_activation_and_restart_require_the_witness_on_both_gui_subjects(self):
-        for subject in ("canonical", "retained"):
+        for subject in ("canonical", *retained_window.RETAINED_SUBJECTS):
             for restart in (False, True):
                 with self.subTest(subject=subject, restart=restart):
                     result = self.exercise_cycle(subject, private=True, restart=restart)
@@ -267,6 +268,13 @@ class LauncherTests(unittest.TestCase):
                     for stage in (["first-visible-window"] if restart else ["first-visible-window", "reopen"]):
                         self.assertTrue(members[stage]["qualified"])
                         self.assertEqual(members[stage]["after"]["target"]["desktop"], {"win32Error": 5})
+
+    def test_ordinary_arm64_secondary_shows_original_hwnd_without_replacement_device(self):
+        observed = self.exercise_cycle(retained_window.ARM64_PROFILE)
+        retained = observed["retainedWindow"]
+        self.assertEqual(retained["first"]["hwnd"], retained["reopened"]["hwnd"])
+        self.assertEqual(retained["lifetimeBeforeQuit"], [[21, "create", 3]])
+        self.assertEqual(retained["renderer"]["GRAPHICS_READY"], ["GRAPHICS_READY generation=1"])
 
     def test_retained_no_argument_secondary_and_shellless_fallback_reopen_original_native_root_and_worker(self):
         for private in (False, True):

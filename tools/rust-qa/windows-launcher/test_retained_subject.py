@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 
 import observe
+import local_build
 import retained_subject
 
 
@@ -162,6 +163,38 @@ class SubjectTests(unittest.TestCase):
         self.compiler_log.write_text("".join(json.dumps(row) + "\n" for row in self.messages))
         with self.assertRaisesRegex(ValueError, "winit"):
             self.select(self.build)
+
+
+class OrdinaryArm64CompilerTests(unittest.TestCase):
+    def test_source_verification_precedes_selection_and_binds_the_extra_archive_to_its_gui(self):
+        from gui import windows_arm64, windows_build
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            exe, archive = root / "editor.exe", root / windows_arm64.ARCHIVE
+            exe.write_bytes(b"native compiler image")
+            archive.write_bytes(b"archived ARM64 source")
+            old = dict(source="b" * 40, binarySha256=local_build.sha(exe))
+            current = dict(**old, rendererProfile=windows_arm64.PROFILE, windowLifetime="retained",
+                           retained={"sourceArchiveSha256": local_build.sha(archive)})
+            def select(receipt):
+                (root / "build.json").write_text(json.dumps(receipt))
+                return local_build.ordinary_archive(root, exe, windows_arm64.TARGET, old["source"])
+            with patch.object(windows_build, "release_sources", return_value={"canonical": "sha"}), \
+                 patch.object(windows_build, "verify_release_sources") as verified:
+                self.assertEqual(select(old), {})
+                self.assertEqual(select(current), {"canonical/arm64-source.zip": archive})
+                verified.assert_called_with(local_build.ROOT, current, root, windows_arm64.TARGET, {"canonical": "sha"})
+                self.assertEqual(local_build.ordinary_archive(root, exe, local_build.TARGET, old["source"]), {})
+                for altered in ({"rendererProfile": "comparison-wgpu"}, {"windowLifetime": "teardown"},
+                                {"retained": {}}, {"painter": {}}, {"source": "a" * 40}, {"binarySha256": "bad"}):
+                    with self.subTest(altered=altered), self.assertRaises(ValueError):
+                        select({**current, **altered})
+                archive.write_bytes(b"different source")
+                with self.assertRaisesRegex(ValueError, "source archive"):
+                    select(current)
+                verified.side_effect = ValueError("Original compiler units differ")
+                with self.assertRaisesRegex(ValueError, "compiler units"):
+                    select(current)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 import native_tray as tray
 import retained_window
-from test_retained_window import FIRST_RENDER, OwnedRoot, TITLE
+from test_retained_window import ARM64_RENDER, FIRST_RENDER, OwnedRoot, TITLE
 
 TOKEN = "1234567890abcdef" * 2
 KEY = "18", "43", "23"
@@ -262,7 +262,7 @@ class ResidentTests(unittest.TestCase):
                     startup = "Visible" if reopen else "BackgroundStartup"
                     append("LAUNCHER_PRIMARY pid=18\n" + registration(refusal != "shell") + f"READY {startup} Available\n")
                     if reopen:
-                        append(FIRST_RENDER)
+                        append(ARM64_RENDER if subject == retained_window.ARM64_PROFILE else FIRST_RENDER)
                         windows.show(3, create=True)
                     report_icon("initial", RGB)
                 elif data in (b"M", b"P"):
@@ -275,7 +275,7 @@ class ResidentTests(unittest.TestCase):
                             append("TRAY_HOST pid=18 previous=81 current=82 previous_hwnd=51 current_hwnd=53\n")
                     report_icon("changed" if data == b"M" else "sample", COMPLEMENT if b"M" in commands else RGB)
                 elif data == b"Q":
-                    if subject == "retained" and windows.visible():
+                    if subject in retained_window.RETAINED_SUBJECTS and windows.visible():
                         append("WINDOW_RELEASED passes=2\n")
                     ending = closed(refusal != "shell")
                     append(ending.replace("passes=2", "passes=0") if refusal == "no-frame" else ending)
@@ -303,7 +303,8 @@ class ResidentTests(unittest.TestCase):
                 if stage == "invoked":
                     append(callback("20", 20, counter=190) if refusal == "early" else callback(counter=240))
                     if not reopen:
-                        append(FIRST_RENDER if subject == "retained" else "ADAPTER Dx12 Cpu\n")
+                        render = {retained_window.ARM64_PROFILE: ARM64_RENDER, "retained": FIRST_RENDER}
+                        append(render.get(subject, "ADAPTER Dx12 Cpu\n"))
                     if refusal == "second-generation":
                         append("GRAPHICS_READY generation=2\n")
                     if refusal == "different-window":
@@ -453,6 +454,16 @@ class ResidentTests(unittest.TestCase):
             self.assertNotIn("delivery", state)
         _, _, rejected = self.exercise("recycled-at-invoke", flyout=True)
         self.assertNotIn("delivery", rejected)
+
+    def test_ordinary_arm64_real_shell_callback_checks_first_show_and_retained_reopen(self):
+        for reopen in (False, True):
+            with self.subTest(reopen=reopen):
+                _, _, state = self.exercise(None, subject=retained_window.ARM64_PROFILE, reopen=reopen)
+                window = state["retainedWindow"]
+                self.assertEqual(window["renderer"]["GRAPHICS_READY"], ["GRAPHICS_READY generation=1"])
+                if reopen:
+                    self.assertEqual(window["hidden"]["hwnd"], window["reopened"]["hwnd"])
+                    self.assertEqual(window["lifetimeBeforeQuit"], [[99, "create", 3]])
 
     def test_real_callback_covers_first_activation_and_reopening_the_previously_closed_retained_hwnd(self):
         for reopen in (False, True):
@@ -611,7 +622,9 @@ class TrialSelectionTests(unittest.TestCase):
         with TemporaryDirectory() as scratch:
             root = Path(scratch)
             @contextmanager
-            def subject(*_, **_options):
+            def subject(target, _out, report, _files, *, subject):
+                if target == "aarch64-pc-windows-msvc" and subject == "canonical" and len(residents) == 2:
+                    report.update(rendererProfile=retained_window.ARM64_PROFILE, windowLifetime="retained")
                 yield Mock(), Mock(), root / "selected-gui", {}, "revision"
             @contextmanager
             def profile(state, *_):
@@ -627,13 +640,14 @@ class TrialSelectionTests(unittest.TestCase):
                     raise tray.Unavailable("Provider declined this profile")
             background, reopen = "inputDesktop", "inputDesktopReopen"
             trials = (("x86_64", "retained", False, [background, reopen]), ("x86_64", "retained", True, [reopen, background]),
-                      ("x86_64", "canonical", False, [background]), ("aarch64", "retained", False, [background, reopen]))
+                      ("x86_64", "canonical", False, [background]), ("aarch64", "retained", False, [background, reopen]),
+                      ("aarch64", "canonical", False, [background]), ("aarch64", "canonical", False, [background, reopen]))
             for arch, variant, reopen_first, residents in trials:
                 target = arch + "-pc-windows-msvc"
                 order = ["shellLess", *residents]
                 for unconfirmed in [None, *map(str, range(len(order)))]:
                     with self.subTest(target=target, subject=variant, reopen_first=reopen_first, unconfirmed=unconfirmed):
-                        out = root / f"{arch}-{variant}-{reopen_first}-{unconfirmed}"
+                        out = root / f"{arch}-{variant}-{len(residents)}-{reopen_first}-{unconfirmed}"
                         out.mkdir()
                         profiles, calls, result = [], [], {}
                         with (patch.object(tray.launcher, "native_subject", subject), patch.object(tray.launcher, "staged_profile", profile),
@@ -659,7 +673,8 @@ class TrialSelectionTests(unittest.TestCase):
                         self.assertEqual(result["startedCases"], started)
                         self.assertEqual(len(profiles), len(started))
                         msaa = arch == "x86_64" and variant == "retained"
-                        self.assertEqual(calls, [("selected-gui", variant, case == reopen, out / case if case == reopen else out,
+                        selected = result.get("rendererProfile", variant)
+                        self.assertEqual(calls, [("selected-gui", selected, case == reopen, out / case if case == reopen else out,
                                                   str(int(msaa and case == reopen)), str(int(msaa))) for case in started[1:]])
 
     def test_reopen_first_rejects_other_subjects_before_native_setup(self):
