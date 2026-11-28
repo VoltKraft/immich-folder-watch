@@ -21,13 +21,18 @@ def prepare(private, env, manifest):
     return directory, {**env, "CARGO_HOME": str(home), "CARGO_TARGET_DIR": str(private / "t"), "CARGO_NET_OFFLINE": "true"}
 
 
-def compiler_units(stream, graph, project, directory, executable, *, painter=None):
+def compiler_units(stream, graph, project, directory, executable, *, painter=None, retained=False):
     if (not project.is_absolute() or not directory.is_absolute() or directory.parts[-4:] != ("r", "registry", "src", "reviewed")
             or executable != directory.parents[3] / "t/release/native-gui-assessment.exe"):
         raise ValueError("Unexpected Windows compiler directory or release image")
     packages = json.loads(graph)["packages"]
     features = {p["name"] + " v" + p["version"]: p["featureSets"] for p in packages}
     local = None
+    if retained:
+        from gui import windows_retained
+        if painter is not None or project != directory.parents[3] / "project":
+            raise ValueError("Unexpected staged Windows ARM64 editor inputs")
+        local = {name: "tools/rust-qa/gui/" + p.as_posix() for name, p in windows_retained.LIBRARIES.items()}
     if painter is not None:
         from gui import windows_painter
         if project != directory.parents[3] / "project":
@@ -43,9 +48,10 @@ def release_sources(project):
             for p in project_sources(project, "windows") if p != lock}
 
 
-def release_compiler_files(sources, *, painter=False):
+def release_compiler_files(sources, *, painter=False, retained=False):
     if "tools/rust-qa/yaml/Cargo.toml" in sources:
-        return ("compiler.jsonl", "registry-sources.json", *(("cpu-graph.json", "cpu-source.zip") if painter else ()))
+        return ("compiler.jsonl", "registry-sources.json", *(("cpu-graph.json", "cpu-source.zip") if painter else ()),
+                *(("arm64-source.zip",) if retained else ()))
     return ()
 
 
@@ -72,6 +78,24 @@ def verify_painter_inputs(project, receipt, folder, *, comparison=False):
     return None
 
 
+def verify_arm64_inputs(project, receipt, folder, *, comparison=False):
+    from gui import windows_arm64
+    profile = receipt.get("rendererProfile")
+    if profile == windows_arm64.PROFILE:
+        if ("painter" in receipt or receipt.get("windowLifetime") != "retained"
+                or receipt.get("retained") != windows_arm64.verify(project, folder / windows_arm64.ARCHIVE)):
+            raise ValueError("The ARM64 editor differs from the ordinary retained DX12 compiler evidence")
+        return True
+    if profile == "comparison-wgpu" and comparison and not {"painter", "retained", "windowLifetime"}.intersection(receipt):
+        return False
+    revision = receipt.get("source", receipt.get("revision"))
+    if (profile is not None or {"painter", "retained", "windowLifetime"}.intersection(receipt)
+            or not isinstance(revision, str) or len(revision) != 40
+            or subprocess.check_output(["git", "ls-tree", revision, "--", "tools/rust-qa/gui/windows_arm64.py"], cwd=project)):
+        raise ValueError("The selected revision requires the ordinary ARM64 DX12 evidence")
+    return False
+
+
 def verify_release_sources(project, receipt, folder, target, sources, *, comparison=False):
     policy = json.loads((project / "rust/audit/gui-profile.json").read_bytes())
     graph = folder / "graph.json"
@@ -82,6 +106,7 @@ def verify_release_sources(project, receipt, folder, target, sources, *, compari
         raise ValueError("The Windows GUI compiler inputs, lock or native graph differ from the checkout")
     painter = (verify_painter_inputs(project, receipt, folder, comparison=comparison)
                if target == "x86_64-pc-windows-msvc" else None)
+    retained = (target == "aarch64-pc-windows-msvc" and verify_arm64_inputs(project, receipt, folder, comparison=comparison))
     if release_compiler_files(sources):
         stream = folder / "compiler.jsonl"
         registry = folder / "registry-sources.json"
@@ -90,14 +115,15 @@ def verify_release_sources(project, receipt, folder, target, sources, *, compari
                 or not (source_profile.sha(registry) == receipt.get("registryReceiptSha256") == vendor.GUI_LOCK_RECEIPTS[lock])):
             raise ValueError("The original Windows compiler stream or reviewed registry receipt differs")
         units = compiler_units(stream, graph.read_bytes(), PureWindowsPath(receipt["compilerProject"]),
-                               PureWindowsPath(receipt["compilerDirectory"]), PureWindowsPath(receipt["compilerExecutable"]), painter=painter)
+                               PureWindowsPath(receipt["compilerDirectory"]), PureWindowsPath(receipt["compilerExecutable"]),
+                               painter=painter, retained=retained)
         if receipt["compilerUnits"] != units:
             raise ValueError("The Windows release compiler unit count differs from its original stream")
 
 
-def release_evidence(output, project, directory, executable, lock, *, painter=None):
+def release_evidence(output, project, directory, executable, lock, *, painter=None, retained=False):
     stream = output / "compiler.jsonl"
-    units = compiler_units(stream, (output / "graph.json").read_bytes(), project, directory, executable, painter=painter)
+    units = compiler_units(stream, (output / "graph.json").read_bytes(), project, directory, executable, painter=painter, retained=retained)
     inventory = output / "registry-sources.json"
     shutil.copyfile(directory.parents[2] / inventory.name, inventory)
     digest = source_profile.sha(inventory)

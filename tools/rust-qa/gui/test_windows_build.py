@@ -32,6 +32,10 @@ class WindowsGuiCompilerTests(unittest.TestCase):
             policy.write_text(json.dumps({"lockSha256": lock, "targetReportSha256": {target: graph}}))
             sources = windows_build.release_sources(root)
             receipt = dict(target=target, compilerSources=sources, graphSha256=graph, lockSha256=lock)
+            # This fixture isolates the original source/registry receipt without an ARM64 projection.
+            historical = patch.object(windows_build, "verify_arm64_inputs", return_value=False)
+            self.addCleanup(historical.stop)
+            historical.start()
             verify = windows_build.verify_release_sources
             self.assertEqual(windows_build.release_compiler_files(sources), ())
             verify(root, receipt, root, target, sources)

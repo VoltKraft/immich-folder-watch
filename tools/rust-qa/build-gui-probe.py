@@ -10,10 +10,10 @@ import subprocess
 import sys
 import tempfile
 
+QA = Path(__file__).resolve().parent
+sys.path.insert(0, str(QA))
 from gui import source_profile
 
-
-QA = Path(__file__).resolve().parent
 ROOT = QA.parents[1]
 ARTIFACTS = ROOT / "artifacts/rust"
 MANIFEST = QA / "gui/Cargo.toml"
@@ -27,10 +27,10 @@ def main():
     parser.add_argument("--local-x64-inputs", type=Path, metavar="DIRECTORY",
                         help="compile the ordinary x64 GUI and its native test executables for the local VM")
     parser.add_argument("--comparison-wgpu", action="store_true",
-                        help="compile the explicit ordinary WGPU control for the Windows x64 retained comparison")
+                        help="compile the explicit unmodified WGPU control for a native Windows lifetime comparison")
     args = parser.parse_args()
-    if args.comparison_wgpu and (os.name != "nt" or args.target != "x86_64-pc-windows-msvc"):
-        parser.error("--comparison-wgpu requires the native Windows x64 comparison compiler")
+    if args.comparison_wgpu and (os.name != "nt" or args.target not in ("x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc")):
+        parser.error("--comparison-wgpu requires a native Windows comparison compiler")
     if args.comparison_wgpu and not args.offline and os.getenv("GITHUB_REF") != "refs/heads/rewrite/rust":
         parser.error("Select the rewrite branch compiler or use --offline for the WGPU comparison")
     if args.local_x64_inputs and (os.name != "nt" or args.target != "x86_64-pc-windows-msvc"):
@@ -82,18 +82,27 @@ def compile_gui(args, output, private=None):
                                                                   directory_source=directory)
         project, manifest, painter = ROOT, MANIFEST, None
         renderer = {}
-        if args.target == "x86_64-pc-windows-msvc":
-            if args.comparison_wgpu:
-                renderer["rendererProfile"] = "comparison-wgpu"
-            else:
-                from gui import windows_painter
-                from gui.windows_painter_audit import write_graph
-                project = private / "project"
-                gui = windows_painter.stage(project, directory, fetch=not args.offline, env=env)
-                manifest = gui / "Cargo.toml"
-                shutil.copyfile(private / "cpu-source.zip", output / "cpu-source.zip")
-                painter = write_graph(gui, env, output / "graph.json", output / "cpu-source.zip", output / "cpu-graph.json")
-                renderer = {"rendererProfile": "ordinary-x64-warp", "painter": windows_painter.receipt(output)}
+        retained = False
+        if args.comparison_wgpu:
+            renderer["rendererProfile"] = "comparison-wgpu"
+        elif args.target == "aarch64-pc-windows-msvc":
+            from gui import windows_arm64
+            project = private / "project"
+            gui = windows_arm64.stage(project, directory, env)
+            manifest = gui / "Cargo.toml"
+            shutil.copyfile(private / windows_arm64.ARCHIVE, output / windows_arm64.ARCHIVE)
+            retained = True
+            renderer = {"rendererProfile": windows_arm64.PROFILE, "windowLifetime": "retained",
+                        "retained": windows_arm64.verify(ROOT, output / windows_arm64.ARCHIVE)}
+        elif args.target == "x86_64-pc-windows-msvc":
+            from gui import windows_painter
+            from gui.windows_painter_audit import write_graph
+            project = private / "project"
+            gui = windows_painter.stage(project, directory, fetch=not args.offline, env=env)
+            manifest = gui / "Cargo.toml"
+            shutil.copyfile(private / "cpu-source.zip", output / "cpu-source.zip")
+            painter = write_graph(gui, env, output / "graph.json", output / "cpu-source.zip", output / "cpu-graph.json")
+            renderer = {"rendererProfile": "ordinary-x64-warp", "painter": windows_painter.receipt(output)}
         if not args.local_x64_inputs:
             subprocess.run(["cargo", "clippy", "--manifest-path", str(manifest), "--frozen",
                             "--all-targets", "--", "-D", "warnings"], env=env, check=True)
@@ -101,7 +110,7 @@ def compile_gui(args, output, private=None):
             subprocess.run(["cargo", "build", "--manifest-path", str(manifest), "--release", "--frozen",
                             "--message-format=json-render-diagnostics"], stdout=stream, env=env, check=True)
         binary = Path(env["CARGO_TARGET_DIR"]) / "release/native-gui-assessment.exe"
-        compiler_evidence = {**windows_build.release_evidence(output, project, directory, binary, lock_hash, painter=painter), **renderer}
+        compiler_evidence = {**windows_build.release_evidence(output, project, directory, binary, lock_hash, painter=painter, retained=retained), **renderer}
         release_sha = source_profile.sha(binary)
         tests = ["cargo", "test", "--manifest-path", str(manifest), "--release", "--frozen",
                  "--lib", "--bin", "native-gui-assessment"]
@@ -149,6 +158,8 @@ def compile_gui(args, output, private=None):
             outcome.check_returncode()
         test_evidence = {"unitTestLogSha256": source_profile.sha(test_log)}
     if private is not None:
+        if retained:
+            windows_arm64.verify(ROOT, output / windows_arm64.ARCHIVE, project=project)
         if painter is not None:
             windows_painter.verify_application(ROOT, output / "cpu-source.zip")
             windows_painter.verify_stage(project, output / "cpu-source.zip")
