@@ -464,6 +464,29 @@ the native compiler stream. The authenticated receipt records
 its own source and compiler receipts. [Library reconstruction](../../tools/rust-qa/gui/windows_retained.py)
 · [Local WPF resource comparison](../../tools/rust-qa/windows-local/performance.md).
 
+### Close requested after the x64 renderer reports device loss
+
+When winit delivers `CloseRequested` for the retained root after its device
+has reported loss, the ordinary x64 handler now records the user's close
+before exiting the event loop. The normal close command also clears any
+pending foreground request. The supervisor sees `HiddenByUser` and waits for
+activation. Device loss alone or a close addressed to a different window
+leaves the visible editor eligible for recovery.
+
+The projected binary's unit test
+`native_window::tests::device_loss_preserves_only_a_close_requested_for_the_retained_root`
+exercises the handler's decision with winit events and the actual desktop
+lifecycle. Two offline reconstructions produced the same `cpu-source.zip`,
+SHA-256 `c2da96b0aef9d7f1deb746484bea60b70014f1542fdc6a960927e9a5ea12f80b`.
+The archive contains the projected handler and its test alongside the
+canonical source and the patch needed to reproduce them. Rust 1.100.0
+cross-Clippy accepted every target of this staged crate for
+`x86_64-pc-windows-msvc` with warnings denied. On Fedora x64 the same
+projected sources passed all 29 unit tests in the editor binary, including
+five cases in the close-request regression. The Windows test entry point is
+the ordinary x64 GUI test executable for the local guest.
+[Ordinary x64 source projection](../../tools/rust-qa/gui/windows-retained/window.patch).
+
 ## Native interfaces and outstanding checks
 
 At `8b071ab`, each native host rebuilt the integrated GUI. The archived

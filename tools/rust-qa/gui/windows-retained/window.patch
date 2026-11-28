@@ -218,7 +218,37 @@
      }
  
      fn flush_mapping(&mut self, event_loop: &ActiveEventLoop, window: &Window) {
-@@ -134,15 +178,19 @@
+@@ -128,21 +172,48 @@
+     }
+ }
+ 
++// Ignore renderer events after loss, but keep a close addressed to this generation's root.
++fn exit_for_device_loss(
++    lost: bool,
++    id: WindowId,
++    event: &WindowEvent,
++    root: impl FnOnce() -> Option<WindowId>,
++    close: impl FnOnce(),
++) -> bool {
++    if lost && matches!(event, WindowEvent::CloseRequested) && root() == Some(id) {
++        close();
++    }
++    lost
++}
++
+ impl ApplicationHandler<eframe::UserEvent> for Handler<'_> {
+     fn window_event(&mut self, event_loop: &ActiveEventLoop, id: WindowId, event: WindowEvent) {
+-        if self.model.borrow().graphics.lost() {
++        let lost = self.model.borrow().graphics.lost();
++        if exit_for_device_loss(
++            lost,
++            id,
++            &event,
++            || self.retained_root().map(|window| window.id()),
++            || {
++                self.model.borrow_mut().command(super::Command::Close);
++            },
++        ) {
              event_loop.exit();
              return;
          }
@@ -243,7 +273,7 @@
                  }
                  WindowEvent::RedrawRequested
                      if !self.controls_allow_redraw(event_loop, &window) =>
-@@ -154,7 +202,9 @@
+@@ -154,7 +225,9 @@
              // Winit marks a mapped X11 window visible after returning from its Occluded callback.
              // Before that acknowledgement eframe paints and sleeps synchronously on each of these
              // notifications. Preserve their order, then dispatch once X11 can schedule normal frames.
@@ -254,7 +284,7 @@
              {
                  match event {
                      WindowEvent::RedrawRequested => {
-@@ -182,9 +232,20 @@
+@@ -182,9 +255,20 @@
          self.dispatch(event_loop, |app| app.resumed(event_loop));
      }
      fn new_events(&mut self, event_loop: &ActiveEventLoop, cause: StartCause) {
@@ -275,7 +305,7 @@
          self.dispatch(event_loop, |app| app.user_event(event_loop, event));
      }
      fn device_event(&mut self, event_loop: &ActiveEventLoop, id: DeviceId, event: DeviceEvent) {
-@@ -195,7 +256,17 @@
+@@ -195,7 +279,17 @@
              event_loop.exit();
              return;
          }
@@ -294,7 +324,7 @@
              self.flush_mapping(event_loop, &window);
          }
          self.dispatch(event_loop, |app| app.about_to_wait(event_loop));
-@@ -224,7 +295,14 @@
+@@ -224,7 +318,15 @@
          empty => empty.insert(EventLoop::with_user_event().build()?),
      };
      event_loop.set_control_flow(ControlFlow::Wait);
@@ -302,6 +332,7 @@
 +    control.loop_wake.install(event_loop);
      let passes_before = model.borrow().passes;
 +    let hidden_root = Arc::new(std::sync::atomic::AtomicBool::new(false));
++    #[cfg(target_os = "windows")]
 +    let options = eframe::NativeOptions {
 +        externally_hidden_root: Some(Arc::clone(&hidden_root)),
 +        ..options
@@ -309,7 +340,7 @@
      let app = eframe::create_native("Desktop input probe", options, create, event_loop);
      let mut handler = Handler {
          eframe: app,
-@@ -233,6 +311,7 @@
+@@ -233,6 +335,7 @@
          initial_pass: passes_before,
          mapping_events: Vec::new(),
          repaint_after_map: false,
@@ -317,6 +348,50 @@
      };
      event_loop.run_app_on_demand(&mut handler)?;
      let model = model.borrow();
+@@ -244,3 +347,43 @@
+     }
+     Ok(())
+ }
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++    use desktop_lifecycle::DesktopLifecycle;
++
++    #[test]
++    fn device_loss_preserves_only_a_close_requested_for_the_retained_root() {
++        use WindowEvent::{CloseRequested, RedrawRequested};
++        use WindowIntent::{HiddenByUser, Visible};
++
++        let root = WindowId::from(1);
++        let other = WindowId::from(2);
++        for (lost, retained, id, event, expected) in [
++            (true, Some(root), root, CloseRequested, HiddenByUser),
++            (true, Some(root), other, CloseRequested, Visible),
++            (true, None, root, CloseRequested, Visible),
++            (true, Some(root), root, RedrawRequested, Visible),
++            (false, Some(root), root, CloseRequested, Visible),
++        ] {
++            let mut state = DesktopLifecycle::new(false);
++            let exit = exit_for_device_loss(
++                lost,
++                id,
++                &event,
++                || retained,
++                || {
++                    assert_eq!(state.close_window(), Some(HostCommand::Hide));
++                },
++            );
++            assert_eq!(exit, lost);
++            assert_eq!(
++                state.window_intent(),
++                expected,
++                "{lost} {retained:?} {id:?} {event:?}"
++            );
++            assert_eq!(state.shutdown(), Shutdown::Running);
++        }
++    }
++}
 --- a/src/graphics.rs
 +++ b/src/graphics.rs
 @@ -72,9 +72,22 @@
