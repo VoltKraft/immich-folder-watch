@@ -36,7 +36,7 @@ def sample(root, phase, hwnd, qpc):
     return dict(root=dict(pid=1, tid=3, hwnd=hwnd, width=64, height=40), qpc=qpc, field=device.sha(base))
 
 
-def fixture(root, *, hidden=False, closing=False):
+def fixture(root, *, hidden=False, closing=False, error_detail="None"):
     old, new = 444, 777
     passes = lambda n: f"INVENTORY_COMPLETE files=0 changed=0 pass={n}\n"
     text = "INVENTORY_WORKER pid=2\n" + generation(1) + draw(old, 11) + passes(0) + passes(1)
@@ -62,7 +62,7 @@ def fixture(root, *, hidden=False, closing=False):
     if closing:
         text += f"GRAPHICS_CLOSE_APPLIED generation=1 root={old} intent=HiddenByUser\n"
         events.append(dict(event="hide", hwnd=old, root=True))
-    text += ("GDI_PRESENT_END frames=1 partial=0\nGRAPHICS_ERROR device_lost=true detail=None\n"
+    text += (f"GDI_PRESENT_END frames=1 partial=0\nGRAPHICS_ERROR device_lost=true detail={error_detail}\n"
              "GRAPHICS_RETRY generation=1\n")
     if hidden or closing:
         text += "WINDOW_RELEASED passes=2\n"
@@ -144,6 +144,12 @@ class RecoveryTests(unittest.TestCase):
                 device.generations(raw.replace(before, after), 444)
         with self.assertRaises(ValueError):
             device.generations(raw)
+
+    def test_hidden_device_loss_rejects_late_destruction_after_the_release_deadline(self):
+        record = fixture(self.root, hidden=True, error_detail=(
+            'Some("Native window 444 did not finish its destruction dispatch before the release deadline")'))
+        with self.assertRaisesRegex(ValueError, "hidden device release"):
+            device.check(self.root, record)
 
     def test_close_loss_binds_initial_visible_root_release_idle_worker_and_explicit_open(self):
         good = fixture(self.root, closing=True)

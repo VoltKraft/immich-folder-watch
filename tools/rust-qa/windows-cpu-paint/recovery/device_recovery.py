@@ -117,9 +117,12 @@ def hidden_interval(record, raw):
     waiting = raw[:released["logBytes"]].decode().splitlines()
     at_open = raw[:opening["logBytes"]].decode().splitlines()
     releases = [i for i, line in enumerate(waiting) if re.fullmatch(r"WINDOW_RELEASED passes=\d+", line)]
+    clean_loss = "GRAPHICS_ERROR device_lost=true detail=None"
     if (before.count("WINDOW_HIDDEN") != 1 or any(line.startswith("GRAPHICS_DESTROY ") for line in before)
-            or len(releases) != 1 or LOSS not in waiting or "GRAPHICS_RETRY generation=1" not in waiting
-            or not len(before) <= waiting.index(LOSS) < waiting.index("GRAPHICS_RETRY generation=1") < releases[0]
+            or len(releases) != 1 or LOSS not in waiting or clean_loss not in waiting
+            or "GRAPHICS_RETRY generation=1" not in waiting or not (
+                len(before) <= waiting.index(LOSS) < waiting.index(clean_loss)
+                < waiting.index("GRAPHICS_RETRY generation=1") < releases[0])
             or RETRY in at_open or opening["passes"] <= released["passes"]):
         raise ValueError("Missing hidden device release or continued inventory before the explicit Open")
     return opening["passes"] - released["passes"]
