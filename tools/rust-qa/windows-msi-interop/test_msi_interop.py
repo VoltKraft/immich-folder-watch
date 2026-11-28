@@ -100,9 +100,14 @@ from msi_evidence import verify
 native = launcher()
 assert Path(sys.modules[native.recorder.build_subject.__module__].__file__).resolve() == base.parent / 'windows-inventory/subject.py'
 assert Path(sys.modules[verify.__module__].__file__).resolve() == base / 'msi_evidence.py'
+from gui.compiler_inputs import project_sources
+assert Path(sys.modules[project_sources.__module__].__file__).resolve() == base.parent / 'gui/compiler_inputs.py'
+inputs = project_sources(native.ROOT, "windows")
+assert base.parent / 'yaml/Cargo.toml' in inputs
+assert base.parent / 'gui/src/windows_launcher.rs' in inputs
 """
         for script in ("run.py","observe.py","readback.py"):
-            subprocess.run([sys.executable, "-B", "-c", code, str(HERE), script], cwd=HERE, check=True)
+            subprocess.run([sys.executable, "-I", "-B", "-c", code, str(HERE), script], cwd=HERE, check=True)
 
     def test_reviewed_patch_changes_only_the_private_launcher(self):
         original = QA / "gui/src/windows_launcher.rs"

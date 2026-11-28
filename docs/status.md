@@ -45,6 +45,19 @@ German. All three workers stopped and the original console was restored.
 Five separate selection and display checks in the same job failed.
 [ARM64 observations and archive](../tools/rust-qa/gui/windows-language/README.md#windows-11-arm64-result).
 
+At `0b006b9`, the 3072 MiB offline x64 guest repeated Japanese filename
+composition on the ordinary GUI built at `2e938b1`. UI Automation
+confirmed the committed あ after Enter. The original keyboard and
+language list returned, and the guest shut down with the temporary
+capability removed. [Local composition trial](rust/rw02-windows-ime.md#local-x64-composition-after-the-startup-language-change).
+
+The private ARM64 MSI activation job at `0b006b9` passed the updated
+compiler and launcher checks. Its observer then failed to import the GUI
+source list before installation. The launcher now adds the QA module
+root to the standalone interpreter's search path. An isolated interpreter
+test checks each MSI entry point against the real Windows GUI and YAML inputs.
+[Original ARM64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46156576184/job/141014442588).
+
 At `d4641e5` the ordinary Fedora x64 GUI passed 42 native tests and
 registered with the same tray watcher after five replies reporting a missing
 method. The tray menu reopened the original window and Quit drained the original

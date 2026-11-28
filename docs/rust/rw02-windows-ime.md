@@ -110,6 +110,24 @@ and preservation of an already configured Japanese keyboard.
 [Servicing controls](../../tools/rust-qa/windows-ime/test_guest.ps1) ·
 [Language-list controls](../../tools/rust-qa/windows-ime/test_language_list.ps1).
 
+### Local x64 composition after the startup-language change
+
+On Server 2025 x64 the observer at `0b006b9` verified the five-file
+Windows compiler archive from `2e938b1`, including 41 first-party
+source entries and 179 compiler units. The standard user's initial IME
+inventory returned exit 3 with Japanese Basic Typing absent. After
+offline installation, the original GUI in console session 1 showed a
+Japanese composition in its focused filename field before Enter. Pressing
+Enter committed U+3042 (あ), which UI Automation read from the same HWND.
+The GUI drained and exited with code zero. The test restored the German
+keyboard and original language list, removed the capability and observed
+`NotPresent` without a reboot request.
+
+The local archive `artifacts/rust/windows-ime/server2025-local-0b006b9/original-guest.zip`
+contains 21 members and has SHA-256
+`084143c58b681c095b77189c1fb10473563e876e2d4478687f5aace9075f07ae`.
+[Original x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867682/artifacts/15266379424).
+
 ## Hosted language provisioning
 
 The hosted wrapper first runs the actual field test with the installed

@@ -17,7 +17,7 @@ import uuid
 
 HERE = Path(__file__).resolve().parent
 QA, ROOT = HERE.parent, HERE.parents[2]
-sys.path[:0] = [str(QA / "windows-performance"), str(QA / "windows-desktop")]
+sys.path[:0] = [str(QA / "windows-performance"), str(QA / "windows-desktop"), str(QA)]
 import run as recorder
 from native import CleanupUnconfirmed, JobAccounting, ThreadEntry, dispose_empty_directory, pin_new_marker
 from named_process import start as start_named
