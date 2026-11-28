@@ -81,3 +81,27 @@ the applied frame latency when Mailbox is offered, and matching frame-pass count
 The fixture runs with a private profile and closes its own process tree. The original
 foreground log, desktop contexts, window events and image digests accompany `native.json`.
 The separate compiler and observation directories must both be retained.
+
+## Original fonts in native Windows images
+
+Use the extracted original compiler archive and its authenticated `compiler.json` digest. The same
+combined-profile `inventory.json` supplies the five source and license pins for both architectures.
+The detached reader runs on Linux or Windows.
+
+```sh
+python3 -IB tools/rust-qa/combined-profile/ordinary/windows/pe_fonts.py "$compiler_directory" \
+  --compiler-sha256 "$compiler_digest" --inventory "$baseline/inventory.json"
+```
+
+The reader follows the two actual executable targets in the Cargo stream and checks each PE
+against its compiler digest and native architecture. It locates the complete bytes of each
+reviewed font exactly once in each original file. Each match must lie wholly in the file-backed
+part of a readable section with write and discard flags clear. The report includes the section,
+file offset and relative virtual address. [Microsoft PE section layout](https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#section-table-section-headers)
+
+As controls, the separately built ordinary x64 editor at `8357fe7` and ARM64 editor at
+`19bcd33` each contained the five original Noto font files in `.rdata`. The full CJK font
+began at file offset 12,137,063 on x64 and 10,084,167 on ARM64. Both original editor images
+matched the digests from their respective native performance runs.
+[Windows x64 editor](../../../windows-local/performance.md#retained-ordinary-x64-editor-at-8357fe7) ·
+[Windows ARM64 editor](../../../gui/windows-arm64/performance.md#native-presentation-and-window-clocks-at-19bcd33).
