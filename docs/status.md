@@ -149,6 +149,10 @@ fonts in a read-only load segment.
 On native Ubuntu at `b8cd1ad` x64 compiled 340 packages and ARM64 compiled
 339. Both original archives passed the independent ELF, X11, Wayland,
 AT-SPI and embedded-font checks. [Native Ubuntu measurements](rust/rw02-native-gui.md#ordinary-editor-and-combined-native-build-on-ubuntu-at-b8cd1ad).
+The Ubuntu builds at `2980ed1` also archived the same 66 source files as the
+Fedora reconstruction. Both detached desktop and embedded-font reports
+matched the originals byte for byte on x64 and ARM64.
+[Native source archives and replay](rust/rw02-combined-profile.md#native-ubuntu-source-archives-and-desktop-replay-at-2980ed1).
 
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.

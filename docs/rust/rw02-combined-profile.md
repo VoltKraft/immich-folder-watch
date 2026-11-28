@@ -594,6 +594,28 @@ a 66-file `project-sources.zip` with SHA-256
 Changing either the combined manifest or lock caused the archiver to
 reject the staged input.
 
+### Native Ubuntu source archives and desktop replay at 2980ed1
+
+Both Ubuntu builds archived the same 66 source files used by the Fedora
+reconstruction above, with the same archive digest. An independent replay
+checked the selected SHA-256 for each of the 64 project files, the combined
+lock and the project license. Both Actions ZIPs passed their published
+digest, size and member CRC checks.
+
+| Ubuntu target | Packages / compiler units | Original Actions ZIP | ZIP SHA-256 |
+| --- | --- | --- | --- |
+| x64 | 340 / 406 | [50,710,922 bytes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46183616092/artifacts/15278827607) | `b5416dd38c5a677e3815dd974d61191aefdbc72e5c853b192f9a13f744d002cd` |
+| ARM64 | 339 / 405 | [50,772,496 bytes](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46183616092/artifacts/15279451061) | `781112ecd7639286cdd0bb68537757bcdd8ecdaa73890599920c1e48f19217d4` |
+
+For each target, the [desktop reader](../../tools/rust-qa/combined-profile/ordinary/desktop_readback.py)
+reproduced the uploaded report byte for byte from the two original ELFs,
+X11 and Wayland results. Each backend completed all four lifetime cases,
+restored the backwards selection after the ordinary second launch, and
+accepted the subsequent filename edit. The [font reader](../../tools/rust-qa/combined-profile/ordinary/elf_fonts.py)
+also reproduced each uploaded report byte for byte. In each of the four
+ELFs it found the complete bytes of each of the five reviewed fonts
+exactly once in read-only load segments.
+
 ## Reproduction
 
 The native command also runs the [five held-file upload cases](rw02-legacy.md#legacy-upload-identities-from-the-held-file).
