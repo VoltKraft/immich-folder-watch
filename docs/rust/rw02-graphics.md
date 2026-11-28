@@ -100,6 +100,37 @@ Three runs scanning 100,000 synthetic files each passed all eleven pre-establish
 
 The same executable passed ordinary four-case lifecycle checks and real Orca speech on X11 and Wayland. On the private GNOME Wayland desktop, IBus Anthy delivered `commit_string("あ")` to the actual focused field with the normal presentation policy, and the surface traversed 120, 240, 150 and 120 scale units per 120. These runs used synthetic inputs and private session services. [Input evidence and monitor transitions](rw02-wayland-input.md)
 
+### Native Close during device loss
+
+The integrated observer can deliver `WM_DELETE_WINDOW` on X11 or Alt+F4
+via Mutter's private input session while the ordinary filename editor
+has focus. With `--case close-loss`, the first real native root close
+destroys the GUI's own Vulkan device in the event handler. The observer
+reads the device-loss callback and window intent, checks that the original
+surface disappears, and waits for the original worker to inventory a
+new file while the editor stays closed. Explicit desktop activation must
+then create the replacement. A second key and file change verify the
+recovered editor and the original worker. The Windows ARM64 desktop uses
+the same [ordered trace reader](../../tools/rust-qa/graphics/close_trace.py)
+with the observed HWND. The local x64 test additionally verifies the job
+members, original worker identity and GDI transfers.
+
+At `5228e8c`, loss with the editor visible passed on both Fedora x64
+desktops. X11 recorded four successful presents during the recovered edit
+and Wayland recorded two. Each worker observed another filesystem change
+and exited on Quit. In the separate Close trial at `c15b0aa`, X11 retired
+window 6291458, stayed closed while worker PID 26 inventoried the new
+file, and reopened window 6291463 only after explicit activation. On
+Wayland Mutter delivered the native close, the application recorded the
+destroyed device and hidden intent, and its worker completed another pass.
+Surface 21 remained mapped past the eight-second observation. The result
+and failure are retained under `artifacts/rust/graphics/close-loss-{x11,wayland}-c15b0aa/`.
+Their respective SHA-256 digests are
+`34bdfda6ebb21aa13b91eeadf5e4b2eff7545f8418176d01d41625c926e7ac3a` and
+`d4f72ba356bd111759af392dc32cd501d6450d46aede42ab6aadf2e3a3a91e6b`.
+[Native fault and ownership](rw02-gui-dependencies.md#native-device-loss-during-a-delivered-root-close) ·
+[Linux observation](../../tools/rust-qa/graphics/scenarios.py).
+
 ### Controlled submit on native Linux runners
 
 At `8b071ab`, both Azure Linux jobs drew the native GUI on llvmpipe with LLVM 20.1.2. Both missing-driver controls passed including worker progress, native tray feedback, explicit retry and clean shutdown. The x64 Wayland run completed the original controlled submit case and recorded four successful Vulkan presents after the recovered editor accepted a key. The x64 X11 run and both ARM64 display runs terminated by SIGSEGV after wgpu's `Unknown` callback. None of those three reached the device-drain marker or a second renderer. The archives contain process output, window events and the accessible tree. They contain no crashing native stack. [x64 job 136631860365](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44835826452/job/136631860365) · [ARM64 job 136631860438](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44835826452/job/136631860438)

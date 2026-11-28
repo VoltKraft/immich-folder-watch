@@ -55,6 +55,19 @@ RDP its original HWND rendered edited text at both 96 and 192 DPI.
 [Compiler source and graph](rust/rw02-gui-dependencies.md) ·
 [Local WPF comparison](../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-4176ed7).
 
+On the local x64 guest `6eb3a12` passed 36 native tests, visible WARP
+device recovery and four activation trials using the ordinary executable.
+Explorer opened it both from hidden startup and after a normal Close.
+After loss while hidden, the device was released and the worker completed
+six further inventories. The observer timed out waiting for destruction
+of the original HWND. On Fedora x64 the editor at `c15b0aa` also retained
+the user's Close when the device was destroyed during its native callback.
+The X11 window retired before another inventory and explicit activation.
+The original Wayland surface was still mapped under Mutter after eight seconds.
+[Local activation](../tools/rust-qa/windows-local/activation.md#local-server-2025-result-at-6eb3a12) ·
+[Windows recovery](rust/rw02-windows-window.md#visible-and-hidden-device-loss-in-the-local-x64-editor-at-6eb3a12) ·
+[Linux results](rust/rw02-graphics.md#native-close-during-device-loss).
+
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.
 The Default desktop stopped before the first Quit because another window

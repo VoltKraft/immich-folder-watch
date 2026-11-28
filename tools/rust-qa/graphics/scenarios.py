@@ -190,10 +190,10 @@ def exercise(stack, case, process, observer, damage, frames, log, media, tray, *
     evidence["initial_worker"] = worker
     reads = DirectoryReads(stack, media)
 
-    def background_change():
+    def background_change(filename="after-graphics-change.jpg", files=1):
         start = time.monotonic()
-        (media / "d0000/after-graphics-change.jpg").touch(exist_ok=False)
-        took(lambda: has("INVENTORY_COMPLETE files=1 changed=1"), 12, "Worker did not reconcile after graphics fault")
+        (media / "d0000" / filename).touch(exist_ok=False)
+        took(lambda: has(f"INVENTORY_COMPLETE files={files} changed=1"), 12, "Worker did not reconcile after graphics fault")
         end = time.monotonic()
         _, _, observed = reads.scan_bounds(start, end)
         current = worker_identity(process.pid)
@@ -231,7 +231,9 @@ def exercise(stack, case, process, observer, damage, frames, log, media, tray, *
     field = edit_draft(observer, process)
     before = len(observer.events)
     damage.drain()
-    if case == "driver-loss":
+    if case == "close-loss":
+        evidence["native_close"] = observer.close()
+    elif case == "driver-loss":
         (Path("/qa") / "fault-on-next-submit").touch(exist_ok=False)
         observer.key(0xffe1, True)
         observer.key(0xffe1, False)
@@ -245,6 +247,20 @@ def exercise(stack, case, process, observer, damage, frames, log, media, tray, *
         return evidence
     reason = "Unknown" if case == "driver-loss" else "Destroyed"
     wait_for(lambda: has(f"GRAPHICS_LOST generation=1 reason={reason}"), 5, "wgpu did not acknowledge the selected device loss")
+    if case == "close-loss":
+        from close_trace import closed_root
+        took(lambda: not observer.poll() and has("WINDOW_RELEASED passes="), 8, "Original root did not retire at Close")
+        evidence["worker_while_closed"] = background_change("while-editor-closed.jpg")
+        mapped = observer.poll()
+        events = observer.events[before:]
+        prefix = log.read_bytes()
+        root = closed_root(prefix, first["native_window"] if x11 else None)
+        if (mapped or any(e["event"] == "map" for e in events)
+                or not any(e["event"] == "unmap" and e[key] == first["native_window"] for e in events)):
+            raise RuntimeError("The native close did not retire its original root before explicit activation")
+        evidence["before_explicit_open"] = dict(root_id=root, events=list(events), log_bytes=len(prefix),
+                                                log_sha256=hashlib.sha256(prefix).hexdigest())
+        call("org.example.IfwGuiProbe", "/org/example/IfwGuiProbe", "org.freedesktop.Application.Activate", "{}")
     if case == "driver-loss" and not has("GRAPHICS_DRIVER_SIGNAL vkQueueSubmit returned VK_ERROR_DEVICE_LOST after VK_SUCCESS"):
         raise RuntimeError("No software-driver fault was observed at vkQueueSubmit")
     if case == "driver-loss" and require_queue_completion:
@@ -303,7 +319,7 @@ def exercise(stack, case, process, observer, damage, frames, log, media, tray, *
         if not has("GRAPHICS_LOST generation=2 reason=Destroyed"):
             raise RuntimeError("Missing second independent device-loss callback")
         evidence["attention_without_window"] = took(lambda: tray.read(True), 5, "Missing actionable native status")
-    evidence["background_after_failure"] = background_change()
+    evidence["background_after_failure"] = background_change(files=2 if case == "close-loss" else 1)
     if case == "repeated-loss":
         if observer.poll() or log.read_text().count("GRAPHICS_ATTEMPT") != 2:
             raise RuntimeError("Exhausted renderer retried without a user request")

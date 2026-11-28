@@ -20,6 +20,8 @@ from inputs import GUI_SOURCES, WORKER_SOURCES, sha, source_digest
 HERE = Path(__file__).resolve().parent
 NAMESPACES = ("net", "mnt", "pid", "ipc", "user")
 HELPER_REVISION = "9e189bf06662a2286a1cbadd2efc14ac4a8e22e4"
+# This session helper supplies the editor-only locale used by the accessibility checks.
+SESSION_REVISION = "0944dd24b1add4f7b5ead55fa0b098aed0ac6e99"
 GRAPHICS_FREEZE = "27462474116603be88e476ed32a943b4fa1126c7"
 FIRST_INTEGRATION = "8b071ab9089a87a65ae1cc23325fcbba452fe4d2"
 # The first integrated graphics.rs recorded only software Mailbox requests.
@@ -76,7 +78,7 @@ def verify_surface_modes(lines, backend, adapters, source):
 
 def freeze_drivers(destination):
     root = HERE.parents[2]
-    files = {"graphics": ("probe.py", "scenarios.py", "inputs.py", "monitor_capture.py"),
+    files = {"graphics": ("probe.py", "scenarios.py", "inputs.py", "monitor_capture.py", "close_trace.py"),
              "performance": ("linux.py", "session.py", "x11.py", "observations.py"),
              "gui": ("native.py", "desktop_input.py", "wayland.py")}
     hashes = {}
@@ -89,12 +91,15 @@ def freeze_drivers(destination):
                 shutil.copyfile(root / path, target)
             else:
                 # A read of a fixed local Git object also works during unrelated observer edits.
-                target.write_bytes(subprocess.check_output(["git", "show", f"{HELPER_REVISION}:{path}"], cwd=root))
+                revision = SESSION_REVISION if path == Path("tools/rust-qa/performance/session.py") else HELPER_REVISION
+                target.write_bytes(subprocess.check_output(["git", "show", f"{revision}:{path}"], cwd=root))
             hashes[path.as_posix()] = sha(target)
     return hashes
 
 
 def launch(args):
+    if args.case == "close-loss" and not args.integrated:
+        raise ValueError("The close-loss observation uses the ordinary GUI's native root event handler")
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", args.name):
         raise ValueError("A fresh result label is required")
     if args.case == "driver-loss" and args.driver != "mesa":
@@ -203,7 +208,8 @@ def launch(args):
         if {path: sha(snapshot / path) for path in sources} != sources:
             raise RuntimeError("Graphics observation snapshot changed during execution")
     shutil.copyfile(subject / "native-gui-assessment.inputs.json", output / "build.json")
-    proof = dict(driver=sources, helper_revision=HELPER_REVISION, icd=manifests, platform=platform.machine(), kernel=platform.release(),
+    proof = dict(driver=sources, helper_revision=HELPER_REVISION, session_revision=SESSION_REVISION,
+                 icd=manifests, platform=platform.machine(), kernel=platform.release(),
                  build_receipt_sha256=sha(output / "build.json"), observer_exit=completed.returncode)
     for filename in ("results.json", "failure.json"):
         if (output / filename).is_file():
@@ -311,7 +317,7 @@ def inside():
             try:
                 evidence.update(exercise(stack, spec["case"], subject, observer, damage, frames, log, media, tray,
                                          require_queue_completion=spec["integrated"]))
-            except (TimeoutError, RuntimeError) as exc:
+            except (TimeoutError, RuntimeError, ValueError) as exc:
                 evidence["observation_error"] = str(exc)
                 evidence["subject_exit_at_failure"] = subject.poll()
                 observer.poll()
@@ -370,7 +376,8 @@ if __name__ == "__main__":
     else:
         parser = argparse.ArgumentParser(description=__doc__)
         parser.add_argument("--name", required=True)
-        parser.add_argument("--case", choices=("stock", "raw-loss", "recover", "repeated-loss", "during-paint", "unrelated-panic", "driver-loss", "init-fallback", "unavailable"), default="stock")
+        parser.add_argument("--case", choices=("stock", "raw-loss", "recover", "repeated-loss", "close-loss", "during-paint",
+                                               "unrelated-panic", "driver-loss", "init-fallback", "unavailable"), default="stock")
         parser.add_argument("--driver", choices=("mesa", "intel", "intel-and-mesa", "absent"), default="mesa")
         parser.add_argument("--backend", choices=("x11", "wayland"), default="x11")
         parser.add_argument("--subject", type=Path, default=HERE.parents[2] / "artifacts/rust/performance/subjects/native-map-confirmed")

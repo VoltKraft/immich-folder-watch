@@ -39,6 +39,7 @@ class Windows:
         self.owner = bind(user, "GetWindowThreadProcessId", w.DWORD, w.HWND, ctypes.POINTER(w.DWORD))
         self.caption = bind(user, "GetWindowTextW", ctypes.c_int, w.HWND, w.LPWSTR, ctypes.c_int)
         self.is_visible = bind(user, "IsWindowVisible", w.BOOL, w.HWND)
+        self.is_window = bind(user, "IsWindow", w.BOOL, w.HWND)
         self.ancestor = bind(user, "GetAncestor", w.HWND, w.HWND, w.UINT)
         self.post = bind(user, "PostMessageW", w.BOOL, w.HWND, w.UINT, w.WPARAM, w.LPARAM)
         self.peek = bind(user, "PeekMessageW", w.BOOL, ctypes.POINTER(w.MSG), w.HWND, w.UINT, w.UINT, w.UINT)
@@ -108,6 +109,23 @@ class Windows:
             raise ctypes.WinError(ctypes.get_last_error())
 
 
+def observe_closing_loss(observer, hwnd, log, wait_for, quiet):
+    from graphics.close_trace import closed_root
+    observer.pump()
+    cursor = len(observer.events)
+    observer.close_window(hwnd)
+    wait_for(lambda window, trace: not window and not observer.is_window(hwnd) and "WINDOW_RELEASED passes=" in trace,
+             "native Close retired the original root and lost DX12 device")
+    quiet(.5, allow_child_events=True)
+    prefix = log.read_bytes()
+    closed_root(prefix, hwnd)
+    if (not any(e["hwnd"] == hwnd and e["event"] == "show" for e in observer.events[:cursor])
+            or any(e["root"] and e["event"] == "show" for e in observer.events[cursor:])):
+        raise ValueError("The two generations do not show a delivered root Close held until explicit Open")
+    return dict(hwnd=hwnd, eventsBeforeClose=cursor, eventsBeforeOpen=len(observer.events),
+                logBytes=len(prefix), logSha256=hashlib.sha256(prefix).hexdigest())
+
+
 def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
     log = output / (name + ".log")
     actions = []
@@ -115,8 +133,10 @@ def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
         profile = Path(scratch)
         env = {**os.environ, "IFW_QA_ISOLATED": "1", "WGPU_DX12_COMPILER": "Fxc",
                "USERPROFILE": scratch, "HOME": scratch, "TEMP": scratch, "TMP": scratch}
-        if name == "dx12-recovery":
-            env["IFW_QA_GRAPHICS"] = "recover"
+        recovery = name in ("dx12-recovery", "dx12-close-loss")
+        if recovery:
+            env["IFW_QA_GRAPHICS"] = "close-loss" if name == "dx12-close-loss" else "recover"
+        closing = {}
         for key in ("APPDATA", "LOCALAPPDATA"):
             folder = profile / key
             folder.mkdir()
@@ -174,7 +194,7 @@ def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
                     hwnd = wait_for(lambda window, text: window and "ADAPTER Dx12 " in text, "DX12 window visible")
                     wait_for(lambda _, text: any(e["event"] == "show" and e["hwnd"] == hwnd
                                                  for e in observer.events), "native show event observed")
-                    if name in ("keyboard-accessibility", "dx12-recovery"):
+                    if name == "keyboard-accessibility" or recovery:
                         driver = Path(__file__).with_name("observe-windows-input.ps1").resolve()
                         program, attempts = select_powershell(profile, "accessibility")
                         (output / "observer-hosts.json").write_text(json.dumps(attempts, indent=2), encoding="utf-8")
@@ -194,10 +214,14 @@ def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
                             if record.get("status") != "passed" or record["processId"] != process.pid:
                                 raise ValueError("UI Automation observation did not verify the tested process")
 
-                        if name == "dx12-recovery":
+                        if recovery:
                             check_input(hwnd, "before", ["-RecoveryPhase", "before"])
                             previous = hwnd
-                            command(b"G")
+                            if name == "dx12-close-loss":
+                                closing = observe_closing_loss(observer, previous, log, wait_for, quiet)
+                                command(b"O")
+                            else:
+                                command(b"G")
                             hwnd = wait_for(lambda window, text: window and window != previous
                                             and text.count("ADAPTER Dx12 ") >= 2
                                             and "GRAPHICS_LOST generation=1 reason=Destroyed" in text
@@ -228,7 +252,10 @@ def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
                 if hidden and not reopen and ("DRAINED passes=0" not in messages
                         or any(e["event"] == "show" for e in observer.events)):
                     raise RuntimeError("The never-shown process created a window or rendered a frame")
-                return {"case": name, "steps": actions, "events": observer.events, "application": messages}
+                result = {"case": name, "steps": actions, "events": observer.events, "application": messages}
+                if closing:
+                    result["beforeExplicitOpen"] = closing
+                return result
             finally:
                 if process.poll() is None:
                     process.kill()
@@ -242,17 +269,17 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("output", type=Path, help="new evidence directory on the disposable host")
     parser.add_argument("--isolated-vm", action="store_true", help="confirm a dedicated synthetic desktop")
-    parser.add_argument("--input-only", action="store_true", help="exercise UI Automation and foreground keyboard input")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--input-only", action="store_true", help="exercise UI Automation and foreground keyboard input")
     parser.add_argument("--speech-cues", type=Path, help="wait for observed NVDA announcements in a private fixture")
-    parser.add_argument("--device-recovery", action="store_true", help="exercise the fixture's own DX12 device and replacement")
+    mode.add_argument("--device-recovery", action="store_true", help="exercise the fixture's own DX12 device and replacement")
+    mode.add_argument("--close-loss", action="store_true", help="deliver a native Close while the first DX12 device is lost")
     args = parser.parse_args()
     if os.name != "nt" or not (args.isolated_vm or os.getenv("RUNNER_ENVIRONMENT") == "github-hosted"):
         parser.error("A disposable native Windows GUI test host is required")
     binary = args.binary.resolve(strict=True)
     if args.speech_cues and (not args.input_only or not args.speech_cues.is_dir()):
         parser.error("the private speech observer requires the keyboard scenario")
-    if args.device_recovery and args.input_only:
-        parser.error("choose the keyboard or rendering scenario")
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=False)
     report = {"source": subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip(),
@@ -262,8 +289,13 @@ def main():
               "cases": []}
     cases = [("absent-tray", True, False, True), ("background-quit", True, True, False),
              ("background-activate", True, True, True), ("foreground", False, True, True)]
-    if args.input_only or args.device_recovery:
-        case_name = "keyboard-accessibility" if args.input_only else "dx12-recovery"
+    if args.input_only or args.device_recovery or args.close_loss:
+        case_name = "keyboard-accessibility"
+        if not args.input_only:
+            case_name = "dx12-close-loss" if args.close_loss else "dx12-recovery"
+        if args.close_loss:
+            report["closeTraceSha256"] = hashlib.sha256(
+                (Path(__file__).parent / "graphics/close_trace.py").read_bytes()).hexdigest()
         cases = [(case_name, False, True, True)]
         driver = Path(__file__).with_name("observe-windows-input.ps1")
         report["inputObserverSha256"] = hashlib.sha256(driver.read_bytes()).hexdigest()

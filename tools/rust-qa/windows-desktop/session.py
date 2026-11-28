@@ -15,7 +15,7 @@ from worker import HERE, QA, hosted, named_desktop, write
 
 
 # Bounds include the subprocess's normal shutdown. Language servicing runs outside this job.
-TIMEOUTS = {"keyboard": 220, "recovery": 320, "mixed": 600, "text": 260, "retained-text": 320,
+TIMEOUTS = {"keyboard": 220, "recovery": 320, "close-loss": 320, "mixed": 600, "text": 260, "retained-text": 320,
             "reader": 720, "ime-installed": 245, "ime-japanese": 245, "warm": 900}
 
 
@@ -30,6 +30,8 @@ def command(target, case):
         return [QA / "observe-windows-gui.py", GUI_BINARY, folder / "windows-input", "--input-only"]
     if case == "recovery":
         return [QA / "observe-windows-gui.py", GUI_BINARY, folder / "windows-recovery", "--device-recovery"]
+    if case == "close-loss":
+        return [QA / "observe-windows-gui.py", GUI_BINARY, folder / "windows-close-loss", "--close-loss"]
     if case == "mixed":
         return [QA / "font-coverage/observe.py", target, "--bidi-candidate", "--require-bidi"]
     if case == "text":

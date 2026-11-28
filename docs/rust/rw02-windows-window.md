@@ -1339,3 +1339,27 @@ The 13-file guest ZIP is
 SHA-256 `7f77efa2a9664314cf0054ec2a5698154f35ca3b3d52e8b4d8481e58c44f1193`.
 [Local recovery procedure](../../tools/rust-qa/windows-cpu-paint/recovery/README.md#ordinary-retained-editor-on-the-local-windows-x64-console) ·
 [Ordinary editor and wgpu control](../../tools/rust-qa/windows-local/cpu-painter.md#retained-ordinary-editor-at-4176ed7).
+
+### Visible and hidden device loss in the local x64 editor at 6eb3a12
+
+The local 3072 MiB x64 VM passed all 36 native GUI tests, including the
+regression for the lost renderer's root close. The normal editor and stock
+wgpu control both drew the input field. The ordinary renderer completed
+145 GDI transfers with no partial transfers. In the separate visible-loss
+trial, the editor replaced HWND 393894 with 656054, restored keyboard
+focus and text, and changed 177 field pixels. Worker PID 1072 completed
+another inventory. The original guest archives have SHA-256
+`34e216cae92386edf9a5986302265b531a62c2282dd5ba5609d6a1d3ec1ba422`
+for the native tests and control, and
+`b71fce93b7a3fb795280183b485ddd85400ac4ee410139a85bad05c1daf1faed`
+for visible recovery. The [four real activation cases](../../tools/rust-qa/windows-local/activation.md#local-server-2025-result-at-6eb3a12)
+used the same ordinary executable.
+
+After a normal Close on the same build, destruction of its hidden device
+produced the loss callback, an empty GPU queue, the GDI end and
+`WINDOW_RELEASED`. Worker PID 2676 completed six further inventories.
+The observer timed out after 30 seconds waiting for Windows to report
+the original HWND destroyed. That trial stopped before deliberate Open.
+Its original ZIP is under `artifacts/rust/local-windows-server-2025-x64/20261128/entrypoints-6eb3a12/hidden/attempt-1/`
+with SHA-256 `24ee5e7190b5a0b8ff57af433a8b4ec541952a79934cd1dd288742fa135ca4cc`.
+[Recovery and hidden-state checks](../../tools/rust-qa/windows-cpu-paint/recovery/README.md#ordinary-retained-editor-on-the-local-windows-x64-console).

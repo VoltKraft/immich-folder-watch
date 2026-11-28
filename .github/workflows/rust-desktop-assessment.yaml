@@ -445,6 +445,11 @@ jobs:
         shell: bash
         run: python3 tools/rust-qa/windows-desktop/session.py "$NATIVE_TARGET" recovery
 
+      - name: Observe a native ARM64 close during DX12 device loss
+        if: ${{ !cancelled() && matrix.target == 'aarch64-pc-windows-msvc' && steps.gui.outcome == 'success' }}
+        shell: bash
+        run: python3 tools/rust-qa/windows-desktop/session.py "$NATIVE_TARGET" close-loss
+
       - name: Observe rendered font coverage and mixed-direction editing on the native desktop
         if: ${{ !cancelled() && steps.gui.outcome == 'success' }}
         shell: bash
@@ -706,6 +711,15 @@ jobs:
       - name: Observe Vulkan loss and redraw on Wayland
         if: ${{ !cancelled() && steps.worker.outcome == 'success' }}
         run: python3 tools/rust-qa/graphics/probe.py --integrated --name wayland-loss-ci --case driver-loss --backend wayland --driver mesa --subject artifacts/rust/graphics/runtime-ci/subject
+
+      - name: Close the native editor during Vulkan device loss
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.worker.outcome == 'success' }}
+        shell: bash
+        run: |
+          for backend in x11 wayland; do
+            python3 tools/rust-qa/graphics/probe.py --integrated --case close-loss --backend "$backend" \
+              --name "$backend-close-loss-ci" --driver mesa --subject artifacts/rust/graphics/runtime-ci/subject
+          done
 
       - name: Destroy the owned X11 render device during a frame and verify recovery
         if: ${{ !cancelled() && steps.worker.outcome == 'success' }}
