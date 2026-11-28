@@ -439,6 +439,21 @@ journal. Banner visibility still requires a matching on-screen observation.
 [SID equality](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-equalsid) ·
 [Mandatory integrity control](https://learn.microsoft.com/en-us/windows/win32/secauthz/mandatory-integrity-control)
 
+At `3b53bd7`, the normal sender (PID 3156) and Explorer (PID 7232) on the
+original console had the same TokenUser and both had high integrity in
+session 2. Notifications and Do not disturb were on. The sibling job
+verified Do not disturb off before its sender ran and restored it to on.
+Both ordinary Show calls returned S_OK. Independent history readers found
+the normal and quiet messages, verified their separate removal and read
+an empty history. The physical observers found zero matching popup views
+in 76 and 89 sweeps respectively. Both jobs failed the visible-label check.
+Both removed their synthetic profiles and Start Menu folders and returned
+to their original unlocked desktops. The original-console ZIP had 44 CRC-checked
+members and 43,694 bytes, SHA-256 `ab0db813fd418d151c1fb3aaca3dee121adf7ad904778f704c5e1263aa9cb0cb`.
+The sibling ZIP had 46 members and 45,314 bytes, SHA-256
+`c0db85e80387850eca8ac33677cd1e18a6270d028da52230cbca6c1b2a52e916`.
+Both matched their Actions digests. [Original console](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46188154479/artifacts/15280990944) · [Permitted console](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46188154479/artifacts/15281161256)
+
 ### Show Desktop on the original ARM64 Explorer
 
 The [Show Desktop comparison](../../../.github/workflows/rust-windows-arm64-show-desktop.yaml)
