@@ -1380,3 +1380,24 @@ pre-Quit activation on Default.
 [Rust primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46098223502/artifacts/15244303161) ·
 [Private WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46098223502/artifacts/15244522728) ·
 [Default WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46098223502/artifacts/15244439309).
+
+## Installed ARM64 activation after the startup-language change
+
+At `b6844c1` the installed 3.0.4 secondary reopened the original Rust
+window on the default desktop. The original worker remained active and
+completed two file queries confirmed by ETW. In the opposite order,
+the Rust secondary reopened the original WPF window on both desktops.
+On the private desktop, the first physical hit reached that WPF window.
+Its ordinary menu Quit signalled worker shutdown and began flushing.
+WPF exited with code zero, and the supervisor restored the original
+desktop in session 2. The worker log has no flush-completion event.
+
+On the default desktop, all 16 client points tested before Quit hit a
+different process, so the observer stopped before sending input.
+Installation and removal of the original MSI succeeded in all three
+trials. The overall workflow reports a failure for the default WPF
+trial. Detached replay confirmed both complete trials and the preceding
+activation on that desktop.
+[Rust primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46157898792/artifacts/15268164232) ·
+[Private WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46157898792/artifacts/15268084667) ·
+[Default WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46157898792/artifacts/15268717808).

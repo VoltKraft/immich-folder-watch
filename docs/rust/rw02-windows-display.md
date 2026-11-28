@@ -241,6 +241,20 @@ and different monitor scales remain outstanding. The original archive
 SHA-256 is `ca7f1e67e246548a663f39939969f380184d3bbb67e94bb22140285ae35c6f1f`.
 [Original ARM64 display archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46120848150/artifacts/15253874143).
 
+At `0b006b9` all five ARM64 display and selection observers reached
+their actual windows with the settings reader in the native build. On
+the private input desktop the selected `üße` survived close and reopen.
+Shift+Left extended it to `rüße`, and typing produced `Gx – Sommer.jpg`.
+Independent comparison of the original field images counted 645 changed
+pixels for the ordinary GUI and 681 for the retained GUI. Each private
+observer restored the original desktop. On the default desktop UI
+Automation found both filename fields, but the native hit at each field
+center belonged to another window. Both observers restored the window
+order and stopped before sending input. The workflow therefore reports a
+failure. Its console again had a single 96-DPI monitor. The archive
+SHA-256 is `dd6e672ccb31c82b95bb1f2dd3d8db35fc89fc46475bdf5da90f8762b3ba56d6`.
+[Original archive with images and selection](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46156576183/artifacts/15268811494).
+
 The local Intel x64 KVM host has a Windows Server x64 guest. For native
 Windows ARM64 mixed-DPI and RDP measurements, Microsoft documents local
 Windows 11 guests on Arm hardware and Windows Arm64 VMs on Azure that

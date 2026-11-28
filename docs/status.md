@@ -45,18 +45,25 @@ German. All three workers stopped and the original console was restored.
 Five separate selection and display checks in the same job failed.
 [ARM64 observations and archive](../tools/rust-qa/gui/windows-language/README.md#windows-11-arm64-result).
 
+At `0b006b9` all five ARM64 display checks reached their real windows.
+On the private desktop the selection survived reopening and both native
+GUI variants showed the edited pixels. On the default desktop another
+window covered both fields. The two observers stopped before input.
+[Original ARM64 images and selection](rust/rw02-windows-display.md#native-arm64-editor-frames-after-the-selection-fix).
+
 At `0b006b9`, the 3072 MiB offline x64 guest repeated Japanese filename
 composition on the ordinary GUI built at `2e938b1`. UI Automation
 confirmed the committed あ after Enter. The original keyboard and
 language list returned, and the guest shut down with the temporary
 capability removed. [Local composition trial](rust/rw02-windows-ime.md#local-x64-composition-after-the-startup-language-change).
 
-The private ARM64 MSI activation job at `0b006b9` passed the updated
-compiler and launcher checks. Its observer then failed to import the GUI
-source list before installation. The launcher now adds the QA module
-root to the standalone interpreter's search path. An isolated interpreter
-test checks each MSI entry point against the real Windows GUI and YAML inputs.
-[Original ARM64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46156576184/job/141014442588).
+At `b6844c1` all three ARM64 MSI trials installed and removed 3.0.4.
+The installed secondary reactivated the original Rust window and worker.
+In the opposite order Rust reopened WPF on both desktops. WPF's own menu
+Quit passed on the private desktop. On the default desktop another
+window covered all 16 tested points. An isolated interpreter test now
+covers the missing GUI source import that stopped the `0b006b9` jobs.
+[Three native activation results](rust/rw02-instance.md#installed-arm64-activation-after-the-startup-language-change).
 
 At `d4641e5` the ordinary Fedora x64 GUI passed 42 native tests and
 registered with the same tray watcher after five replies reporting a missing
