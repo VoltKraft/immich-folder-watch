@@ -156,3 +156,12 @@ python3 -IB tools/rust-qa/combined-profile/ordinary/elf_fonts.py \
   --native-sha256 75ac38ddf79ba74831ac9bcaafa3247ab4cbad83add8da7c6aa0e5a9a95c42c5 \
   --inventory artifacts/rust/combined-profile/runs/windows-startup-source-review-01/inventory.json
 ```
+
+## Ordinary Ubuntu editor and combined executable at 2980ed1
+
+The [offline generator](../../tools/rust-qa/combined-profile/ordinary/sbom_ordinary.py) produced one SPDX 2.3 document and original notice bundle from each [native Ubuntu archive](rw02-combined-profile.md#native-ubuntu-source-archives-and-desktop-replay-at-2980ed1). The combined executable has 30 direct Cargo dependencies and its build reaches all 340 x64 or 339 ARM64 packages. The editor has eight direct dependencies and reaches 252 or 251 packages respectively, including its own crate in each count. All four ELFs contain the five reviewed fonts. Only the combined executables define SQLite and ring functions. The manifest distinguishes each ELF's interpreter and direct shared-library names. The original archives supply no installed system library bytes, runtime module trace or object-level map for all statically linked inputs. Both SPDX documents passed the pinned 2.3.1 schema and all notice member digests passed. Run the generator with the original ZIP, its published `--archive-sha256` and a fresh `--output` ZIP.
+
+| Ubuntu native build | SPDX packages | SPDX SHA-256 | SPDX and notices ZIP SHA-256 |
+| --- | ---: | --- | --- |
+| x64 | 454 | `6e2fe0f31c8f512c0a77357ae1f97a4cf9521ecb2af8329b0b626f3b5d1aa7ba` | `fd7d9cc39b1333496f83e661403dd1cb56eb7fca62a4cf947ce3662cf123cc96` |
+| ARM64 | 453 | `dab7ef95914a9d0f453e76201831aab7807dc37d7142b5aeb6937de031a3c5f3` | `02be00d7bcbb6996e5b37dcd7dbbaa133ce89ec0be1b29473be37e966aeebc93` |
