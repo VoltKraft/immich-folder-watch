@@ -20,6 +20,13 @@
         "726c78c0d301db5dd15083412eb138920f22706aef5eb0d749dacdb631666714",
         "91401613bb204876c94fa56c9fdad91af7e6808a596c0db913105a8e7c1dfbd0"
       ]
+    },
+    "windowsLaunchArguments": {
+      "main": "4bfe677a8e5a2faaf049caed781358d58befb3989a5be90b79c416b38a5d5e71",
+      "frameReadyMain": [
+        "62443a6e73f94d1641502b786670b3d65b25c809f55222ca899d911b16271bce",
+        "e369b8b00a60013c4ae407d59ed2f5a2a2f6413b146c1c8091521e6e85e9179e"
+      ]
     }
   },
   "builds": [
@@ -50,7 +57,7 @@
       }
     },
     {
-      "editors": ["windowsStartupLanguage"],
+      "editors": ["windowsStartupLanguage", "windowsLaunchArguments"],
       "windowsYaml": true,
       "retained": {
         "canonicalLockSha256": "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539",

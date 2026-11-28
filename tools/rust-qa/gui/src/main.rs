@@ -517,15 +517,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("Use the synthetic isolated native QA launcher".into());
     }
     #[cfg(windows)]
-    let background = match std::env::args().nth(1).as_deref() {
-        Some("--background") => true,
-        #[cfg(windows)]
-        Some("--autostart") if std::env::var("IFW_QA_WINDOWS_LAUNCHER").as_deref() == Ok("1") => {
-            true
-        }
-        None => false,
-        _ => return Err("Expected no argument or --background".into()),
-    };
+    let background = windows_background_launch(std::env::args_os().skip(1))?;
     #[cfg(target_os = "linux")]
     let background = linux::background_launch(std::env::args_os().skip(1));
     let (sender, commands) = mpsc::sync_channel(8);
@@ -755,4 +747,73 @@ fn windows_fixture_input(
         },
         available,
     ))
+}
+
+#[cfg(any(windows, test))]
+fn windows_background_launch(
+    arguments: impl IntoIterator<Item = std::ffi::OsString>,
+) -> Result<bool, &'static str> {
+    let mut background = false;
+    for argument in arguments {
+        // The shipping Windows entry point routes migration before electing an instance.
+        if argument.eq_ignore_ascii_case("--migrate-legacy-user") {
+            return Err(
+                "Legacy user migration requires the separate Windows migration entry point; it is unavailable in this GUI assessment",
+            );
+        }
+        if argument.eq_ignore_ascii_case("--autostart") || argument == "--background" {
+            background = true;
+        }
+    }
+    Ok(background)
+}
+
+#[cfg(test)]
+mod windows_launch_tests {
+    use super::windows_background_launch;
+    use std::ffi::OsString;
+
+    fn launch<const N: usize>(arguments: [&str; N]) -> Result<bool, &'static str> {
+        windows_background_launch(arguments.map(OsString::from))
+    }
+
+    #[test]
+    fn ordinary_and_background_launch_use_complete_arguments_in_any_position() {
+        assert_eq!(launch([]), Ok(false));
+        assert_eq!(
+            launch(["unknown", "--autostart-extra", " --autostart"]),
+            Ok(false)
+        );
+        assert_eq!(launch(["unknown", "--AuToStArT", "tail"]), Ok(true));
+        assert_eq!(launch(["--autostart", "--AUTOSTART"]), Ok(true));
+        assert_eq!(launch(["--background"]), Ok(true));
+    }
+
+    #[test]
+    fn migration_takes_precedence_over_either_launch_mode() {
+        let migration = launch(["--migrate-legacy-user"]).unwrap_err();
+        assert!(migration.contains("Windows migration entry point"));
+        assert_eq!(
+            launch(["--autostart", "unknown", "--MiGrAtE-LeGaCy-UsEr"]),
+            Err(migration)
+        );
+        assert_eq!(
+            launch(["--MIGRATE-LEGACY-USER", "--background"]),
+            Err(migration)
+        );
+        assert_eq!(launch(["--migrate-legacy-user-extra"]), Ok(false));
+    }
+
+    #[test]
+    fn an_unrepresentable_foreign_option_does_not_mask_a_later_switch() {
+        #[cfg(windows)]
+        let foreign = <OsString as std::os::windows::ffi::OsStringExt>::from_wide(&[0xd800]);
+        #[cfg(unix)]
+        let foreign = <OsString as std::os::unix::ffi::OsStringExt>::from_vec(vec![0xff]);
+        assert_eq!(windows_background_launch([foreign.clone()]), Ok(false));
+        assert_eq!(
+            windows_background_launch([foreign, "--AutoStart".into()]),
+            Ok(true)
+        );
+    }
 }

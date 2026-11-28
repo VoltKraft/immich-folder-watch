@@ -625,6 +625,8 @@ Its evidence manifest SHA-256 is
 
 ## Ordinary second launch of the Windows GUI
 
+The Windows feasibility GUI reads the full native argument list. An exact `--autostart` flag requests a hidden start in any position, including alternate letter case. Other arguments leave the ordinary startup decision in effect. The native QA entry also accepts `--background`. An exact `--migrate-legacy-user` flag in any letter case takes priority and reports that migration needs its separate entry point. The current GUI feasibility host does not implement the installed migration action. [Shipping entry point](../../src/ImmichFolderWatch.App/Program.cs) · [Rust entry point and regression cases](../../tools/rust-qa/gui/src/main.rs).
+
 The shipping desktop shortcut starts the executable without arguments. A second
 launch sends `SHOW_GUI` to the primary and exits. The WPF dispatcher shows and
 activates the existing window. The Startup shortcut uses `--autostart` to
