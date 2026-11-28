@@ -1,5 +1,34 @@
 # RW-02 Linux desktop services
 
+## Tray watcher that exports its interface late
+
+An Ubuntu x64 run observed a watcher that owned its well-known D-Bus name
+before exporting `/StatusNotifierWatcher`. The ordinary GUI at `d4641e5`
+retries while the same unique owner reports an unknown object, interface or
+method. The first retry follows after 100 ms. The delay doubles up to 30 s.
+The GUI keeps its visible startup fallback, and an owner change interrupts
+the wait. A successful acknowledgement or an explicit refusal puts the
+observer back to waiting for an ownership change.
+[Original Ubuntu observation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46141403406) ·
+[Private D-Bus and X11 comparison](../../tools/rust-qa/gui/delayed-watcher/README.md).
+
+The Linux GUI now calls the timer in the already linked `async-io` 2.6.0
+directly. The four regenerated GUI package and feature reports differ from
+the preceding reports only in the lockfile digest. The existing registry
+archives, compiler sources and licenses were used for the comparison.
+[Target digests](../../rust/audit/gui-profile.json).
+
+On Fedora x64 the retained GUI (`87013387…`) made one call. It missed
+the export after 2.009 s and remained unregistered five seconds later.
+The corrected GUI (`65851a15…`) received five errors from the same
+owner and an acknowledgement on its sixth call, 3.109 s after its first.
+The owner selected Open and reopened X11 window 4194306. The original
+worker inventoried the second file while hidden. Quit drained that worker,
+closed the GUI and released its bus name. The raw results are
+`artifacts/rust/delayed-watcher-fedora/{control-04,candidate-01}/result.json`,
+with SHA-256 `b4f18dbcead550c4e6be290c242a5c43826f07744f9791b4e8306799bf5a46dd`
+and `75aac6fcab00e78ee5024ac506c3bc2b5a0cac1ac5823c6ca5ed1dbb4b9a014d`, respectively.
+
 On 2026-11-20 a Fedora 45 x86-64 Documents portal granted a real directory,
 accepted handle-relative downloads and refused the shared lock needed for uploads.
 The shipping .NET reader and the Rust reader both returned Linux error 38

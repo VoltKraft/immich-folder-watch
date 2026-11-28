@@ -104,6 +104,13 @@ jobs:
             --gui artifacts/rust/performance/subjects/plasma-native/native-gui-assessment \
             --output artifacts/rust/linux-services/tray-gui-handover
 
+      - name: Reopen the original window after the same watcher exports its interface
+        if: ${{ !cancelled() && steps.pair.outcome == 'success' }}
+        run: |
+          /usr/bin/python3 -B tools/rust-qa/gui/delayed-watcher/run.py \
+            --subject artifacts/rust/performance/subjects/plasma-native \
+            --output artifacts/rust/gui-run/delayed-watcher
+
       - name: Reconstruct the audited Noble Plasma desktop
         if: ${{ !cancelled() && steps.pair.outcome == 'success' }}
         id: desktop
@@ -175,6 +182,7 @@ jobs:
             artifacts/rust/performance/subjects/plasma-native/worker.inputs.json
             artifacts/rust/gui-native/${{ matrix.target }}/
             artifacts/rust/gui-run/ordinary-startup/
+            artifacts/rust/gui-run/delayed-watcher/
             artifacts/rust/linux-services/tray-gui-handover/
             artifacts/rust/plasma/runs/
             artifacts/rust/flatpak-gui-launch-assessment/

@@ -15,7 +15,7 @@ sys.path.insert(0, str(QA))
 from gui import source_profile
 sys.path.append(str(QA / "combined-profile"))
 from notices import write_archive
-from compiler_units import language_profile, retained_pins
+from compiler_units import language_build, retained_pins
 
 ROOT = source_profile.ROOT
 CANONICAL = source_profile.HERE
@@ -136,7 +136,7 @@ def source_bundle(gui, destination, canonical=None):
     for family, folder in (("canonical", canonical), ("retained", gui)):
         for name in ("Cargo.lock", "Cargo.toml"):
             members[family + "/" + name] = (folder / name).read_bytes()
-    if pins["canonicalLockSha256"] == language_profile()["retained"]["canonicalLockSha256"]:
+    if language_build(pins["canonicalLockSha256"]) is not None:
         original = canonical.parent / "yaml"
         sibling = gui.parent / "yaml"
         for path in [original / "Cargo.toml", original / "Cargo.lock", *sorted((original / "src").rglob("*.rs"))]:

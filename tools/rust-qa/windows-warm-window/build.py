@@ -24,7 +24,7 @@ sys.path.insert(0, str(QA))
 from gui import source_profile
 from windows_observer import isolated_windows_vm
 import eframe_source
-from compiler_units import VARIANT_INPUTS, compiled_library, language_profile
+from compiler_units import VARIANT_INPUTS, compiled_library, language_build, language_profile
 
 
 def sha(path):
@@ -35,9 +35,8 @@ def sha(path):
 def originals(canonical):
     pins = eframe_source.pins_for(canonical)
     eframe_source.checked_bytes(canonical / "Cargo.toml", pins["canonicalManifestSha256"])
-    language = language_profile()
-    if pins["canonicalLockSha256"] == language["retained"]["canonicalLockSha256"]:
-        return {**ORIGINALS, "main.rs": language["main"]}
+    if language_build(pins["canonicalLockSha256"]) is not None:
+        return {**ORIGINALS, "main.rs": language_profile()["main"]}
     return ORIGINALS
 
 

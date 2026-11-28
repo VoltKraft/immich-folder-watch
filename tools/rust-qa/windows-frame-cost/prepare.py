@@ -61,9 +61,13 @@ def extract(gui, name, row, bundle, *, destination=None):
 
 def verify_compiler_sources(read, trees, *, pins=PINS, canonical_lock=None):
     files_expected = pins["compilerFiles"]
-    language = warm.language_profile()
-    if canonical_lock == language["retained"]["canonicalLockSha256"]:
+    language = warm.language_build(canonical_lock)
+    if language is not None:
         files_expected = {**files_expected, **language["frameCompilerFiles"]}
+    elif canonical_lock is not None:
+        original = json.loads(warm.eframe_source.PINS.read_bytes())
+        if canonical_lock != original["canonicalLockSha256"]:
+            raise ValueError("Unreviewed canonical GUI lock for the frame diagnostic")
     files = {"Cargo.lock", *(f"manifests/{name}/Cargo.toml" for name in (*LIBS, "native-gui-assessment"))}
     if (set(files_expected) != files or trees != pins["compilerTrees"]
             or any(sha256(read(name)).hexdigest() != files_expected[name] for name in files)):

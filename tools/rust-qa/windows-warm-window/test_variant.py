@@ -122,10 +122,14 @@ class WarmTests(unittest.TestCase):
     def test_selects_only_the_reviewed_manifest_pair_for_each_canonical_lock(self):
         source = builder.eframe_source
         base = json.loads(source.PINS.read_bytes())
-        language = builder.language_profile()["retained"]
         self.assertIs(source.retained_pins(base, base["canonicalLockSha256"]), base)
-        expected = {**base, **language}
-        self.assertEqual(source.retained_pins(base, language["canonicalLockSha256"]), expected)
+        builds = builder.language_profile()["builds"]
+        locks = [build["retained"]["canonicalLockSha256"] for build in builds]
+        self.assertIn("bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679", locks)
+        self.assertIn(builder.sha(builder.GUI / "Cargo.lock"), locks)
+        for build in builds:
+            language = build["retained"]
+            self.assertEqual(source.retained_pins(base, language["canonicalLockSha256"]), {**base, **language})
         with self.assertRaisesRegex(ValueError, "Unreviewed canonical GUI lock"):
             source.retained_pins(base, "0" * 64)
         with tempfile.TemporaryDirectory() as directory:

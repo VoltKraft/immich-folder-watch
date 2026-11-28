@@ -266,6 +266,8 @@ to reconcile project decisions, defaults, and recorded state.
   The Plasma fixture uses separate audited Ubuntu package sets for x64 and
   ARM64. The [native Plasma jobs](.github/workflows/rust-linux-plasma.yaml)
   run the matching GUI, worker and panel on both architectures.
+  For a [watcher that exports its interface late](tools/rust-qa/gui/delayed-watcher/README.md),
+  keep the same D-Bus owner through rejection, registration and reopening the original window.
   For [Linux tray menu changes](docs/rust/rw02-plasma.md#open-restart-and-quit-from-the-plasma-menu),
   follow the original GUI and both inventory workers through the three
   Plasma menu selections after the private KDED watcher reloads.

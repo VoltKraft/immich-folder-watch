@@ -161,6 +161,11 @@ different owners and kept its window hidden through both delayed replies.
 [Explorer menu and replay](../../tools/rust-qa/windows-launcher/tray-menu.md#local-server-2025-result-at-56b7ae8) ·
 [Linux bus and process observations](rw02-linux-services.md#watcher-handover-in-the-original-background-gui).
 
+At `d4641e5`, the Fedora x64 GUI registered with the original watcher
+after its late interface export, reopened the original X11 window and
+drained the original worker on Quit. The retained control missed that export.
+[Delayed-watcher comparison](rw02-linux-services.md#tray-watcher-that-exports-its-interface-late).
+
 Both native Ubuntu desktops passed physical Open, Restart and Quit at
 `9487dbe` after KDED reloaded its watcher. Open focused the original
 window, Restart replaced the original worker, and each replacement

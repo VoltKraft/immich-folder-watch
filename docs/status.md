@@ -15,6 +15,13 @@ display, and the user currently has no separate ARM64 test system.
 [Local x64 display trial](rust/rw02-windows-display.md#local-windows-server-2025-x64-display-trial) ·
 [ARM64 console](rust/rw02-windows-display.md#native-arm64-editor-frames-after-the-selection-fix).
 
+At `d4641e5` the ordinary Fedora x64 GUI passed 42 native tests and
+registered with the same tray watcher after five replies reporting a missing
+method. The tray menu reopened the original window and Quit drained the original
+worker. The retained control failed to register after the same delayed export.
+Both native Ubuntu jobs now exercise this case.
+[Wire observations and executable comparison](rust/rw02-linux-services.md#tray-watcher-that-exports-its-interface-late).
+
 At `048b0d7`, Orca spoke the four focused controls of the ordinary installed
 Flatpak in German and English on both Ubuntu x64 and ARM64. Both targets
 used their existing application accessibility proxy. The separate unpackaged
