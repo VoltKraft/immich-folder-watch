@@ -40,8 +40,10 @@ from the subsequent complete inventory and their own policy checks.
 [Engine.IO protocol](https://socket.io/docs/v4/engine-io-protocol/) and
 [Socket.IO protocol](https://socket.io/docs/v4/socket-io-protocol/).
 
-RW-02 still needs an audited HTTP, TLS and WebSocket stack and native sessions
-with a synthetic server. Exercise authentication headers, origin and redirect
-checks, namespace connect, polling, probe/upgrade, heartbeat, subscribed events,
-fragmentation limits, reconnect cancellation and continued inventory polling
-after disconnect. Frame tests alone cover only the protocol boundary.
+The standalone Rust adapter subsequently ran native sessions against a synthetic
+peer on all four targets. Its receipts cover authentication, namespace joins,
+polling and WebSocket upgrades, heartbeat, payload limits and shutdown. The peer
+also observed periodic inventory requests after a disconnect. The product worker
+still needs to consume those refresh requests and reconcile a complete inventory.
+[Four native transport results](rw02-realtime-transport.md#four-native-transport-results-at-e2f161b) ·
+[Integration estimate](rw02-stack-decision.md#realtime-adapter-integration).

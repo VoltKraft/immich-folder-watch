@@ -256,3 +256,29 @@ At `1b95ba0` the Ubuntu x64 and ARM64 X11 guests both passed the eleven
 same-host limits and the Plasma panel reopened the retained GUI twice on
 each. The standard Noble Documents daemon continued to refuse the upload
 lock. [Pinned native rehearsals](rw02-native-gui.md#ubuntu-native-results-at-1b95ba0).
+
+### Realtime adapter integration
+
+Allow **6–11 engineer-days** to integrate the first-party Socket.IO adapter
+with the product worker once its inventory and shutdown interfaces are stable.
+This planning estimate assumes the reviewed HTTP/TLS/WebSocket dependencies and
+the nine shipping event names stay the same. The existing framing module and
+four native loopback runs cover the wire protocol. The standalone supervisor
+currently sends refresh requests to a fixture inventory reader.
+[Framing](../../rust/crates/ifw-immich/src/realtime.rs) ·
+[Supervisor](../../tools/rust-qa/realtime/src/main.rs) ·
+[Native wire evidence](rw02-realtime-transport.md#four-native-transport-results-at-e2f161b).
+
+| Remaining work | Estimated engineer-days |
+| --- | ---: |
+| Expose the tested session and transport through `ifw-immich`, bind credentials, origin and trust to the active connection configuration, and keep fixture keys and loopback controls in QA | 2–4 |
+| Connect refreshes to the worker's complete inventory, coalesce bursts, keep periodic polling alive through a disconnect, and drain reconnect or long-poll work on Stop and Apply | 2–4 |
+| Compare the integrated worker with the shipping C# client against the same synthetic peer, including configuration changes, namespace rejection, disconnect and restart, across the four native targets | 2–3 |
+
+Budget a further **4–8 engineer-days** for Windows automatic proxy selection,
+multiple-proxy failover and changes to system settings during a session. That
+range assumes a disposable Windows environment with controlled proxy discovery
+and a replayable shipping-client reference. The current x64 measurements cover
+manual routing and bypass. With PAC or WPAD enabled, the Rust probe declined
+the connection before sending any credentials. Environment provisioning and
+runner queue time are outside both estimates. [Windows proxy evidence](rw02-realtime-transport.md#windows-per-user-system-proxy-on-the-local-x64-guest).
