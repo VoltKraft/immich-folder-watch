@@ -7,7 +7,7 @@ use tokio_tungstenite::tungstenite::protocol::{CloseFrame, frame::coding::CloseC
 
 use crate::protocol::{Action, Open, socket_packet};
 use crate::transport::{CONNECT_TIMEOUT, Socket, Transport};
-use crate::{Error, Observation};
+use crate::{DISCONNECT_TIMEOUT, Error, Observation};
 
 pub(crate) type Observe<'a> = &'a dyn Fn(Observation);
 
@@ -16,14 +16,16 @@ enum NamespaceState {
     Joining,
     Subscribed,
     ServerDisconnected,
+    ReconnectRejected,
 }
 
 struct Session<'a> {
     transport: &'a Transport,
-    open: Open,
+    open: &'a Open,
     socket: Option<Socket>,
     heartbeat: Instant,
     namespace: NamespaceState,
+    previously_connected: bool,
     refresh: &'a mpsc::Sender<()>,
     observe: Observe<'a>,
 }
@@ -34,6 +36,7 @@ pub(crate) async fn run(
     observe: Observe<'_>,
     stopping: &mut watch::Receiver<bool>,
     prefer_websocket: &mut bool,
+    previously_connected: bool,
 ) -> Result<(), Error> {
     let connect_deadline = Instant::now() + CONNECT_TIMEOUT;
     let mut body = Vec::new();
@@ -70,9 +73,10 @@ pub(crate) async fn run(
     let mut session = Session {
         transport,
         heartbeat: Instant::now() + open.heartbeat_window(),
-        open,
+        open: &open,
         socket,
         namespace: NamespaceState::Joining,
+        previously_connected,
         refresh,
         observe,
     };
@@ -97,16 +101,10 @@ pub(crate) async fn run(
     match session.listen(connect_deadline, stopping).await {
         Err(Error::PeerClosed) => {
             let socket = session.socket.as_mut().ok_or(Error::Protocol)?;
-            return finish_peer_close(session.namespace, socket.flush(), observe).await;
+            finish_peer_close(session.namespace, socket.flush(), observe).await
         }
-        result => result?,
+        result => result,
     }
-    if session.namespace != NamespaceState::Joining
-        && let Err(error) = session.disconnect().await
-    {
-        observe(Observation::StopFailed(error));
-    }
-    Ok(())
 }
 
 async fn direct_open(transport: &Transport) -> Result<(Open, Socket), Error> {
@@ -178,19 +176,42 @@ impl Session<'_> {
             && self.open.websocket
             && !self.upgrade(connect_deadline, stopping).await?
         {
+            self.finish_stop().await;
             return Ok(());
+        }
+        if self.socket.is_none() {
+            loop {
+                let deadline = self.read_deadline(connect_deadline);
+                let poll = self.transport.poll(Some(&self.open.sid));
+                tokio::pin!(poll);
+                let Some(response) =
+                    timeout_at(deadline, until_stop(stopping, poll.as_mut())).await?
+                else {
+                    // Dropping an outstanding GET retires the SID on Engine.IO servers.
+                    // Keep it alive until the namespace disconnect POST is acknowledged.
+                    self.finish_stop().await;
+                    return Ok(());
+                };
+                for packet in polling_packets(&response?).map_err(|_| Error::Protocol)? {
+                    timeout_at(deadline, self.handle(packet.map_err(|_| Error::Protocol)?))
+                        .await??;
+                }
+            }
         }
         loop {
             // The original upgraded transport remains available to Stop after
             // the server has unsubscribed it from Engine.IO heartbeat events.
-            let active = if self.namespace == NamespaceState::ServerDisconnected
-                && self.socket.is_some()
-            {
-                self.receive(stopping).await?
+            let active = if self.namespace == NamespaceState::ServerDisconnected {
+                self.receive_websocket(stopping).await?
             } else {
-                timeout_at(self.read_deadline(connect_deadline), self.receive(stopping)).await??
+                timeout_at(
+                    self.read_deadline(connect_deadline),
+                    self.receive_websocket(stopping),
+                )
+                .await??
             };
             if !active {
+                self.finish_stop().await;
                 return Ok(());
             }
         }
@@ -248,6 +269,14 @@ impl Session<'_> {
         Ok(())
     }
 
+    async fn finish_stop(&mut self) {
+        if self.namespace != NamespaceState::Joining
+            && let Err(error) = self.disconnect().await
+        {
+            (self.observe)(Observation::StopFailed(error));
+        }
+    }
+
     async fn send(&mut self, text: String) -> Result<(), Error> {
         if let Some(ws) = &mut self.socket {
             ws.send(Message::text(text)).await?;
@@ -259,32 +288,23 @@ impl Session<'_> {
         }
     }
 
-    /// Interrupt reads at shutdown. Finish any current write before issuing the
-    /// disconnect, so the session cannot have two polling POSTs in flight.
-    async fn receive(&mut self, stopping: &mut watch::Receiver<bool>) -> Result<bool, Error> {
-        if let Some(ws) = &mut self.socket {
-            let Some(frame) = until_stop(stopping, ws.next()).await else {
-                return Ok(false);
-            };
-            match frame.ok_or(Error::Disconnected)?? {
-                Message::Text(text) => {
-                    self.handle(websocket_packet(text.as_bytes()).map_err(|_| Error::Protocol)?)
-                        .await?
-                }
-                Message::Close(_) => return Err(Error::PeerClosed),
-                Message::Ping(_) => tokio::time::timeout(CONNECT_TIMEOUT, ws.flush()).await??,
-                Message::Binary(_) | Message::Pong(_) => {}
-                Message::Frame(_) => return Err(Error::Protocol),
+    async fn receive_websocket(
+        &mut self,
+        stopping: &mut watch::Receiver<bool>,
+    ) -> Result<bool, Error> {
+        let ws = self.socket.as_mut().ok_or(Error::Protocol)?;
+        let Some(frame) = until_stop(stopping, ws.next()).await else {
+            return Ok(false);
+        };
+        match frame.ok_or(Error::Disconnected)?? {
+            Message::Text(text) => {
+                self.handle(websocket_packet(text.as_bytes()).map_err(|_| Error::Protocol)?)
+                    .await?
             }
-        } else {
-            let Some(response) =
-                until_stop(stopping, self.transport.poll(Some(&self.open.sid))).await
-            else {
-                return Ok(false);
-            };
-            for packet in polling_packets(&response?).map_err(|_| Error::Protocol)? {
-                self.handle(packet.map_err(|_| Error::Protocol)?).await?;
-            }
+            Message::Close(_) => return Err(Error::PeerClosed),
+            Message::Ping(_) => tokio::time::timeout(CONNECT_TIMEOUT, ws.flush()).await??,
+            Message::Binary(_) | Message::Pong(_) => {}
+            Message::Frame(_) => return Err(Error::Protocol),
         }
         Ok(true)
     }
@@ -301,7 +321,11 @@ impl Session<'_> {
                 self.heartbeat = Instant::now() + self.open.heartbeat_window();
                 (self.observe)(Observation::Heartbeat);
             }
-            EnginePacket::Message(_) if self.namespace == NamespaceState::ServerDisconnected => {}
+            EnginePacket::Message(_)
+                if matches!(
+                    self.namespace,
+                    NamespaceState::ServerDisconnected | NamespaceState::ReconnectRejected
+                ) => {}
             EnginePacket::Message(data) => {
                 match socket_packet(
                     data,
@@ -311,6 +335,26 @@ impl Session<'_> {
                     Action::Connected => {
                         self.namespace = NamespaceState::Subscribed;
                         (self.observe)(Observation::Connected);
+                    }
+                    Action::NamespaceRejected => {
+                        (self.observe)(Observation::NamespaceRejected);
+                        if self.previously_connected {
+                            // The shipping client retains this transport for heartbeats and Stop.
+                            self.namespace = NamespaceState::ReconnectRejected;
+                        } else {
+                            if self.socket.is_none() {
+                                // Release the polling SID. This namespace was never admitted.
+                                let close =
+                                    tokio::time::timeout(DISCONNECT_TIMEOUT, self.send("1".into()))
+                                        .await;
+                                if let Err(error) =
+                                    close.map_err(Error::from).and_then(|result| result)
+                                {
+                                    (self.observe)(Observation::RejectionCleanupFailed(error));
+                                }
+                            }
+                            return Err(Error::NamespaceRejected);
+                        }
                     }
                     Action::ServerDisconnected => {
                         self.namespace = NamespaceState::ServerDisconnected;
@@ -341,6 +385,50 @@ mod tests {
     use std::cell::Cell;
     use std::io::ErrorKind;
     use tokio_tungstenite::tungstenite;
+
+    #[tokio::test]
+    async fn a_rejected_rejoin_cannot_resume_event_delivery_on_the_same_session() {
+        let transport = Transport::new(
+            "http://127.0.0.1/api".parse().unwrap(),
+            true,
+            "synthetic",
+            Some(Vec::new()),
+            None,
+        )
+        .unwrap();
+        let open =
+            Open::parse(r#"{"sid":"s2","upgrades":[],"pingInterval":25000,"pingTimeout":20000}"#)
+                .unwrap();
+        let (refresh, mut refreshes) = mpsc::channel(1);
+        let rejected = Cell::new(0);
+        let observe = |event| match event {
+            Observation::NamespaceRejected => rejected.set(rejected.get() + 1),
+            other => panic!("unexpected observation: {other:?}"),
+        };
+        let mut session = Session {
+            transport: &transport,
+            open: &open,
+            socket: None,
+            heartbeat: Instant::now(),
+            namespace: NamespaceState::Joining,
+            previously_connected: true,
+            refresh: &refresh,
+            observe: &observe,
+        };
+        for packet in [
+            r#"4{"message":"unavailable"}"#,
+            r#"0{"sid":"late"}"#,
+            r#"2["on_album_update",{}]"#,
+        ] {
+            session.handle(EnginePacket::Message(packet)).await.unwrap();
+        }
+        assert_eq!(rejected.get(), 1);
+        assert!(session.namespace == NamespaceState::ReconnectRejected);
+        assert!(matches!(
+            refreshes.try_recv(),
+            Err(mpsc::error::TryRecvError::Empty)
+        ));
+    }
 
     #[tokio::test]
     async fn a_failed_close_reply_preserves_the_decision_made_at_receipt() {

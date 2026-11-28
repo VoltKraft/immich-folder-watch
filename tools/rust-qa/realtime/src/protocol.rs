@@ -96,6 +96,7 @@ impl<'de> Deserialize<'de> for EventName {
 
 pub(crate) enum Action {
     Connected,
+    NamespaceRejected,
     ServerDisconnected,
     Refresh,
     Ignore,
@@ -126,6 +127,16 @@ pub(crate) fn socket_packet(raw: &str, namespace: &str, connected: bool) -> Resu
             }
         }
         "1" if connected && data.is_empty() => Ok(Action::ServerDisconnected),
+        "4" if !connected => {
+            // Socket.IO CONNECT_ERROR carries a JSON object or string. The server's
+            // explanation may contain private data and is not needed by the worker.
+            if !data.trim_start().starts_with(['{', '"'])
+                || serde_json::from_str::<IgnoredAny>(data).is_err()
+            {
+                return Err(Error::Protocol);
+            }
+            Ok(Action::NamespaceRejected)
+        }
         "1" | "4" => Err(Error::Disconnected),
         "2" if connected => {
             let json = data.trim_start_matches(|c: char| c.is_ascii_digit());
@@ -175,6 +186,36 @@ mod tests {
             socket_packet(r#"0{"sid":""}"#, "/", false),
             Err(Error::Protocol)
         ));
+    }
+
+    #[test]
+    fn only_a_complete_error_for_the_joining_namespace_ends_admission() {
+        for (raw, ns) in [
+            (
+                r#"4{"message":"temporarily unavailable","data":{"detail":1}}"#,
+                "/",
+            ),
+            (r#"4/collection,"temporarily unavailable""#, "/collection"),
+        ] {
+            assert!(matches!(
+                socket_packet(raw, ns, false),
+                Ok(Action::NamespaceRejected)
+            ));
+            assert!(matches!(
+                socket_packet(raw, ns, true),
+                Err(Error::Disconnected)
+            ));
+            assert!(matches!(
+                socket_packet(raw, "/other", false),
+                Ok(Action::Ignore)
+            ));
+        }
+        for raw in ["4", "4null", "4[]", "4{", "4{} extra"] {
+            assert!(matches!(
+                socket_packet(raw, "/", false),
+                Err(Error::Protocol)
+            ));
+        }
     }
 
     #[test]

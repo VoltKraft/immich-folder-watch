@@ -54,7 +54,7 @@ WINDOWS_SYSTEM_CASES = ("windows-system-proxy-empty", "windows-system-proxy-inva
 
 PRE_ACK_REFUSALS = {"upgrade-redirect": "Status(302)", "upgrade-http-503": "Status(503)", "probe-refused": "Disconnected"}
 BUFFERED_EVENT = {"websocket", "ack-after-upgrade", "stalled-probe", *PRE_ACK_REFUSALS}
-WEBSOCKET_OFFER = {"websocket", "ws-size", "tls", "close-timeout", "ack-after-upgrade", "stalled-probe",
+WEBSOCKET_OFFER = {"websocket", "ws-size", "tls", "close-timeout", "ack-after-upgrade", "stalled-probe", "namespace-refused-upgrade",
                    "server-disconnect-ws", "engine-close-ws", "peer-close-ws", *DIRECT_RECONNECT, *PRE_ACK_REFUSALS}
 
 
@@ -162,6 +162,13 @@ class Handler(BaseHTTPRequestHandler):
     def redirect(self):
         self.body(b"", 302, {"Location": f"http://127.0.0.1:{self.server.redirect_port}/other"})
 
+    def namespace_reply(self, sid, namespace_id):
+        return ("40" + self.server.ns + json.dumps({"sid": namespace_id}, separators=(",", ":"))).encode()
+
+    def polling_disconnect(self, sid, packet):
+        self.server.mark("pollingDisconnects")
+        self.server.close_packets.append({"httpPost": packet.decode("ascii")})
+
     def routing(self):
         peer = self.server
         if peer.scenario == "redirect-destination":
@@ -204,16 +211,19 @@ class Handler(BaseHTTPRequestHandler):
             self.server.mark("namespacePosts")
             self.server.namespace_posts.append(packet.decode("ascii"))
             if self.server.scenario in WEBSOCKET_OFFER:
-                queued = [("40" + self.server.ns + '{"sid":"promoted-namespace-id"}').encode()]
+                queued = [self.namespace_reply(sid, "promoted-namespace-id")]
                 if self.server.scenario in BUFFERED_EVENT:
                     queued.append(event("on_album_invite", self.server.ns))
                 self.server.queued[sid] = queued
                 self.server.queued_on_join.extend(p.decode() for p in queued)
+        elif packet == b"1" and self.server.scenario == "namespace-refused-poll":
+            assert sid == self.server.refuse_sid and self.server.refusal_packet
+            self.server.polls.pop(sid)
+            self.server.close_packets.append({"httpPost": "1", "sid": sid})
         elif packet == b"3":
             self.server.mark("pollingPongs")
         elif packet == ("41" + self.server.ns).encode():
-            self.server.mark("pollingDisconnects")
-            self.server.close_packets.append({"httpPost": packet.decode("ascii")})
+            self.polling_disconnect(sid, packet)
         else:
             raise AssertionError("unexpected polling POST")
         self.body(b"ok")
@@ -267,8 +277,7 @@ class Handler(BaseHTTPRequestHandler):
             peer.stopping.wait(6)
             self.close_connection = True
         elif number == 1:
-            ack = ("40" + peer.ns + '{"sid":"separate-socket-id"}').encode()
-            self.body(ack)
+            self.body(self.namespace_reply(sid, "separate-socket-id"))
         elif peer.scenario == "poll-size" and number == 2:
             self.send_response(200)
             self.send_header("Transfer-Encoding", "chunked")
@@ -347,7 +356,7 @@ class Handler(BaseHTTPRequestHandler):
             assert (opcode, join) == (1, ("40" + peer.ns).encode()), "expected a direct masked namespace join"
             peer.direct_joins.append(join.decode("ascii"))
             peer.mark("directSessions")
-            send_frame(self.wfile, 1, ("40" + peer.ns + '{"sid":"direct-namespace-id"}').encode())
+            send_frame(self.wfile, 1, self.namespace_reply("synthetic-direct", "direct-namespace-id"))
         elif not self.probe_upgrade(sid):
             return
         self.websocket_session(direct)
@@ -752,6 +761,9 @@ def run_proxy_scenario(executable, platform_name, name, directory, contexts, red
 
 
 def run_scenario(executable, name, directory, contexts, redirect):
+    if name.startswith("namespace-refused-"):
+        from namespace_refusal import run_refusal
+        return run_refusal(executable, name, directory)
     if name in WINDOWS_SYSTEM_CASES:
         env = proxy_environment(directory)
         if name.endswith("-invalid"):
@@ -991,7 +1003,8 @@ def main():
              "reconnect-no-max-payload",
              "cancel-poll", "missed-heartbeat", "stop-before-ack", "close-timeout", "ack-after-upgrade",
              "stalled-probe", "server-disconnect-poll", "server-disconnect-ws", "server-disconnect-then-close",
-             "engine-close-poll", "engine-close-ws", *PEER_CLOSE_PATHS, *ESCAPED_PATHS)
+             "engine-close-poll", "engine-close-ws", *PEER_CLOSE_PATHS, *ESCAPED_PATHS,
+             "namespace-refused-poll", "namespace-refused-upgrade", "namespace-refused-rejoin", "namespace-refused-rejoin-poll")
     if platform.system() == "Linux":
         cases += ("linux-platform-tls", "linux-platform-directory-tls", "linux-platform-untrusted-tls",
                   "linux-platform-wrong-host-tls")

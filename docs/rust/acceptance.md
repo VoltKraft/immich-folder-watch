@@ -44,6 +44,12 @@ RW-08 is outside this goal. Success at an earlier row does not complete the goal
 
 ## Overall acceptance
 
+The realtime reference distinguishes a rejected join from the loss of an
+established connection. It continues periodic album inventory in both cases.
+The original Socket.IO server reproduced an extra Rust admission and album
+event at `57cd937` after rejecting the namespace.
+[Signed 3.0.4 comparison and wire controls](rw02-realtime-transport.md#server-rejects-a-namespace-join).
+
 The Windows startup language uses the Rust reader for shipping YAML and
 the process UI culture before the first editor and Explorer menu. Windows
 x64 and ARM64 source graphs and compiler type checks passed. At `2e938b1`,

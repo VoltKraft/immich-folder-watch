@@ -15,6 +15,14 @@ display, and the user currently has no separate ARM64 test system.
 [Local x64 display trial](rust/rw02-windows-display.md#local-windows-server-2025-x64-display-trial) ·
 [ARM64 console](rust/rw02-windows-display.md#native-arm64-editor-frames-after-the-selection-fix).
 
+The signed 3.0.4 realtime client kept reading albums after the Socket.IO
+server rejected a namespace join. The Rust probe at `57cd937` retried the
+rejected join and processed an extra album event. Both the original server
+and an independent loopback fixture reproduced the difference. The corrected
+Fedora executable passed all four first-join and rejoin controls. It kept
+the pending polling GET open through the disconnect POST at shutdown.
+[Server observations](rust/rw02-realtime-transport.md#server-rejects-a-namespace-join).
+
 The Windows startup reader now uses the account's UI language and shipping
 configuration for the first editor and tray. All four dependency graphs
 passed source and feature checks. The signed 3.0.4 reference and the

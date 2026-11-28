@@ -214,6 +214,8 @@ to reconcile project decisions, defaults, and recorded state.
   using metadata from the held file. Verify [legacy upload identities](docs/rust/rw02-legacy.md#legacy-upload-identities-from-the-held-file)
   and the rewound retry body against the C# multipart cases. For realtime changes, verify the
   [disconnect packets observed by the peer](docs/rust/rw02-realtime-transport.md#stopping-an-established-session).
+  Compare a rejected first join and a rejected reconnect with the
+  [shipping client on the stock Socket.IO server](tools/rust-qa/realtime/stock-socketio/README.md).
   Use the [transport workflow](.github/workflows/rust-realtime.yaml) on
   Windows ARM64 and both Linux targets. For comparison with the x64 shipping
   MSI, use the [compiler archive on the local VM](tools/rust-qa/windows-local/README.md#workspace-and-network).

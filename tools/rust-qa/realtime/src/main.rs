@@ -22,6 +22,8 @@ use tokio::sync::{mpsc, watch};
 use tokio::time::{self, Instant, MissedTickBehavior};
 use transport::Transport;
 
+const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(2);
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Error {
     Origin,
@@ -35,6 +37,7 @@ enum Error {
     #[cfg(windows)]
     AutomaticProxy,
     Disconnected,
+    NamespaceRejected,
     PeerClosed,
 }
 
@@ -48,6 +51,7 @@ impl From<time::error::Elapsed> for Error {
 enum Observation {
     Attempt,
     Connected,
+    NamespaceRejected,
     ServerDisconnected,
     PeerClosed,
     Upgraded,
@@ -57,6 +61,7 @@ enum Observation {
     Event,
     Periodic,
     Lost(Error),
+    RejectionCleanupFailed(Error),
     StopFailed(Error),
     Inventory,
     Stopped,
@@ -67,6 +72,7 @@ impl Observation {
         match self {
             Self::Lost(e) => println!("Lost {e:?}"),
             Self::StopFailed(e) => println!("StopFailed {e:?}"),
+            Self::RejectionCleanupFailed(e) => println!("RejectionCleanupFailed {e:?}"),
             Self::UpgradeDeclined(e) => println!("UpgradeDeclined {e:?}"),
             other => println!("{other:?}"),
         }
@@ -85,10 +91,16 @@ async fn supervise(
     let mut interval = time::interval_at(Instant::now() + inventory_period, inventory_period);
     interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
     let retry = Cell::new(Some(initial_retry));
+    let previously_connected = Cell::new(false);
     let report = |event| {
         match event {
-            Observation::Connected => retry.set(Some(initial_retry)),
-            Observation::ServerDisconnected | Observation::PeerClosed => retry.set(None),
+            Observation::Connected => {
+                previously_connected.set(true);
+                retry.set(Some(initial_retry));
+            }
+            Observation::ServerDisconnected
+            | Observation::PeerClosed
+            | Observation::NamespaceRejected => retry.set(None),
             _ => {}
         }
         observe(event);
@@ -98,16 +110,18 @@ async fn supervise(
         let mut prefer_websocket = false;
         loop {
             report(Observation::Attempt);
-            let Err(error) = session::run(
+            let error = match session::run(
                 transport,
                 refresh,
                 &report,
                 &mut stopping,
                 &mut prefer_websocket,
+                previously_connected.get(),
             )
             .await
-            else {
-                return;
+            {
+                Ok(()) | Err(Error::NamespaceRejected) => return,
+                Err(error) => error,
             };
             report(Observation::Lost(error));
             let Some(delay) = retry.get() else {
@@ -132,11 +146,7 @@ async fn supervise(
         }
     }
     let _ = request_stop.send(true);
-    if !connection_finished
-        && time::timeout(Duration::from_secs(2), connection)
-            .await
-            .is_err()
-    {
+    if !connection_finished && time::timeout(DISCONNECT_TIMEOUT, connection).await.is_err() {
         observe(Observation::StopFailed(Error::Timeout));
     }
     observe(Observation::Stopped);

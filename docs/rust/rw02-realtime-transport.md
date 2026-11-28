@@ -117,6 +117,47 @@ the expected namespace disconnect and WebSocket close packets.
 [Windows x64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46025437251/artifacts/15220358518) ·
 [Windows ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46025437251/artifacts/15218787911).
 
+### Server rejects a namespace join
+
+The signed 3.0.4 client and the Rust executable at `57cd937` were run
+against the original Socket.IO server libraries pinned for Immich 3.4.2.
+Ordinary middleware rejected one join with a Socket.IO `CONNECT_ERROR`
+and allowed the next. On the root and `/collection` namespaces the
+shipping client stopped trying to join and continued reading albums over
+REST. Rust retried, accepted an album event and requested an extra
+refresh. This occurred with polling alone and with a WebSocket upgrade.
+
+The shipping client's behavior depends on whether a previous join
+succeeded. After an initial rejection it releases the transport. After
+an admitted connection loses its transport it tries to reconnect. If
+that join is rejected, it retains the second transport, answers
+Engine.IO heartbeats and sends the namespace disconnect when stopped.
+On WebSocket the peer then observes close code 1000 and reason
+`io client disconnect`. In both rejection cases periodic REST remains
+available. [Original server comparison](../../tools/rust-qa/realtime/stock-socketio/README.md) ·
+[Native wire cases](../../tools/rust-qa/realtime/namespace_refusal.py).
+
+The corrected Fedora executable passed all four independent refusal
+cases. The executable from `57cd937` failed each one. On first rejection
+over polling, the shipping client aborts an outstanding GET. Rust has
+already consumed the GET response and sends Engine.IO CLOSE (`1`) on
+the same SID. Both release that server session while REST continues.
+After a rejected polling rejoin, stopping must send the namespace
+disconnect while the GET is still open. The original server rejected
+the intermediate executable's late disconnect with HTTP 400 because
+the aborted GET had already retired the SID. The corrected client
+keeps the GET open until the disconnect POST returns. The independent
+fixture checks the same order on the accepted TCP connection.
+
+All 24 Fedora comparisons against the original server passed replay
+from the recorded TCP streams. They cover the signed client, the earlier
+Rust executable and the corrected Rust executable, each with four transport
+scenarios on two namespaces. In the corrected polling rejoin cases the
+server observed 11 pongs and answered the final disconnect with HTTP 200
+and body `ok`. The receipt is
+`artifacts/rust/realtime-assessment/namespace-refusal-57cd937/stock-wire-polling-stop/result.json`,
+SHA-256 `23a39b6c517f8f6cf368bc40b5c0ab8dcb99935ed98c1e1f96cd4557b6a51f46`.
+
 ### Server ends the selected namespace
 
 On Fedora x64 a loopback peer acknowledged a subscription, delivered one

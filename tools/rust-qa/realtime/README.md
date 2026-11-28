@@ -22,7 +22,10 @@ The runner uses `artifacts/rust/realtime-cargo` by default. Supply `--cargo-home
 to select another isolated cache and `--offline` after fetching the locked archives.
 The native runner verifies the active compiler/host, locked target graph, archive
 and unpacked source bytes, notice evidence, formatting, unit tests, Clippy, release
-build and 35 shared wire scenarios. Each platform also runs five HTTPS
+build and 39 shared wire scenarios. Four cases exercise namespace refusal
+on the first join or after losing an established transport, with polling
+and WebSocket peers. [Shipping comparison](../../../docs/rust/rw02-realtime-transport.md#server-rejects-a-namespace-join).
+Each platform also runs five HTTPS
 and five explicitly enabled HTTP proxy cases. Windows adds two HTTP routing
 cases and two system-provider selection controls. Linux adds four platform
 trust cases and five named HTTP Basic proxy cases for explicitly enabled plaintext.
