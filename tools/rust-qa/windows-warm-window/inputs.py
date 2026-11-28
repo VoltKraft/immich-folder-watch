@@ -11,6 +11,7 @@ QA, ROOT = HERE.parent, HERE.parents[2]
 TARGETS = ("x86_64-pc-windows-msvc", "aarch64-pc-windows-msvc")
 DX12_WAIT_OPTION = "WGPU_DX12_USE_FRAME_LATENCY_WAITABLE_OBJECT"
 TWO_FRAME_EDIT = "mailbox-two-retained-edit"
+ORDINARY_ARM64_RESIDENCY = "ordinary-arm64-retained-residency"
 sys.path[:0] = [str(QA / "windows-performance"), str(HERE), str(QA)]
 import run as recorder
 from compiler_units import VARIANT_INPUTS
@@ -20,6 +21,25 @@ from windows_observer import isolated_windows_vm
 def sha(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def baseline_residency(target, run):
+    from gui import windows_arm64, windows_build
+
+    folder = ROOT / "artifacts/rust/gui-native" / target
+    path = folder / "build.json"
+    receipt = json.loads(path.read_bytes())
+    if (sha(path) != run["baselineReceipt"] or receipt["source"] != run["revision"]
+            or receipt["binarySha256"] != run["baseline"] or "painter" in receipt):
+        raise ValueError("The residency subject differs from the original wgpu baseline")
+    windows_build.verify_release_sources(ROOT, receipt, folder, target, windows_build.release_sources(ROOT), comparison=True)
+    profile = receipt.get("rendererProfile")
+    if target == windows_arm64.TARGET and profile == windows_arm64.PROFILE:
+        return ORDINARY_ARM64_RESIDENCY, {"rendererProfile": profile, "windowLifetime": receipt["windowLifetime"],
+                                        "sourceArchiveSha256": receipt["retained"]["sourceArchiveSha256"]}
+    if profile not in (None, "comparison-wgpu"):
+        raise ValueError("The baseline has no reviewed teardown residency control")
+    return "cold-residency", {"rendererProfile": profile, "windowLifetime": "teardown"}
 
 
 def subjects(target, *, isolated_vm=False):

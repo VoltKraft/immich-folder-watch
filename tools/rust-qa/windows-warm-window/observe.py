@@ -8,10 +8,12 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import time
 import uuid
 
-from inputs import DX12_WAIT_OPTION, HERE, QA, ROOT, TARGETS, TWO_FRAME_EDIT, recorder, sha, subjects
+from inputs import (DX12_WAIT_OPTION, HERE, ORDINARY_ARM64_RESIDENCY, QA, ROOT, TARGETS, TWO_FRAME_EDIT,
+                    baseline_residency, recorder, sha, subjects)
 from native import owned_directory, pin_path
 from residency import sample
 from window_lifetime import WindowLifetime
@@ -32,10 +34,26 @@ def capture_field(shell, root, env, output, hwnd, pid, log, phase):
     return sha(evidence)
 
 
+def ordinary_residency_result(rows, transition):
+    # Share the ordinary launcher's native adapter, capability and single-device drain checks.
+    for directory in (QA / "windows-launcher", QA / "windows-desktop"):
+        if str(directory) not in sys.path:
+            sys.path.append(str(directory))
+    from retained_window import ARM64_PROFILE, graphics
+    record = {}
+    graphics("\n".join(rows), record, before_quit=False, subject=ARM64_PROFILE)
+    ready = record["renderer"]["GRAPHICS_READY"]
+    if (transition["hidden"] != transition["reopened"] or transition["generationBefore"] != ready
+            or transition["generationAfter"] != ready):
+        raise ValueError("The ordinary residency samples did not retain the original HWND and DX12 generation until Quit")
+    return record["renderer"]
+
+
 def drive(api, fixture, binary, output, name, *, single_wake=False, mailbox_two=False, after_reopen=None,
           desktop=None, evidence=None, gdi_frame_observer=None):
     background = name.startswith("background") or name == "absent-tray"
     warm = name != "cold-residency"
+    diagnostic = warm and name != ORDINARY_ARM64_RESIDENCY
     has_tray = name != "absent-tray"
     recovery = name in ("visible-loss", "edited-loss", "hidden-loss")
     result = {} if evidence is None else evidence
@@ -50,8 +68,10 @@ def drive(api, fixture, binary, output, name, *, single_wake=False, mailbox_two=
             if name != "retained-edit":
                 raise ValueError("The GDI frame observer requires the retained editor control")
             env["IFW_QA_WINDOWS_GDI_PRESENT"] = "1"
-        if warm:
+        if diagnostic:
             env[DX12_WAIT_OPTION] = "Wait"
+        elif name == ORDINARY_ARM64_RESIDENCY:
+            env.pop(DX12_WAIT_OPTION, None)
         if mailbox_two:
             env["IFW_QA_WINDOWS_PRESENT_CONTROL"] = "mailbox-two"
         if single_wake:
@@ -63,7 +83,7 @@ def drive(api, fixture, binary, output, name, *, single_wake=False, mailbox_two=
         seed_german_editor(root, env)
         if recovery:
             env["IFW_QA_GRAPHICS"] = "recover"
-        if warm and name.endswith("residency"):
+        if diagnostic and name.endswith("residency"):
             env["IFW_QA_WINDOWS_RESIDENCY"] = "performance-control" if name == "performance-residency" else "1"
         stream = stack.enter_context(log.open("wb"))
         proc = subprocess.Popen([binary, *(["--background"] if background else [])], cwd=root, env=env,
@@ -118,10 +138,17 @@ def drive(api, fixture, binary, output, name, *, single_wake=False, mailbox_two=
             return (observer.owner(hwnd, c.byref(pid)) and pid.value == proc.pid
                     and observer.caption(hwnd, caption, len(caption)) and caption.value == fixture.TITLE)
 
-        def residency_at(phase):
+        def residency_at(phase, hwnd):
             time.sleep(3)
             snapshot = sample(api, handle)
-            if warm:
+            if name == ORDINARY_ARM64_RESIDENCY:
+                observer.pump()
+                events = [item[1] for item in lifetime.events if item[0] == hwnd]
+                visible = bool(observer.is_visible(hwnd))
+                if not still_owned(hwnd) or visible != (phase != "hidden") or events != ["create"]:
+                    raise ValueError(f"The original ARM64 HWND changed during the {phase} residency measurement")
+                snapshot["root"] = dict(hwnd=hwnd, pid=proc.pid, visible=visible, lifetimeEvents=events)
+            if diagnostic:
                 def reports():
                     return [s for s in logs() if s.startswith("WGPU_ALLOCATOR ")]
                 previous = len(reports())
@@ -166,7 +193,7 @@ def drive(api, fixture, binary, output, name, *, single_wake=False, mailbox_two=
             if not warm:
                 wait(lambda: any(s.startswith("WINDOW_RELEASED ") for s in logs()), "cold graphics teardown")
             if name.endswith("residency"):
-                residency_at("hidden")
+                residency_at("hidden", hwnd)
             result["transitions"].append(dict(hidden=hwnd, generationBefore=generations))
             if gdi_frame_observer:
                 result["transitions"][-1]["hiddenQpc"] = api.clock()
@@ -218,7 +245,7 @@ def drive(api, fixture, binary, output, name, *, single_wake=False, mailbox_two=
         if name != "background-quit":
             hwnd = wait(ready, "first DX12 HWND")
             if name.endswith("residency"):
-                residency_at("visible")
+                residency_at("visible", hwnd)
             if name in ("retained-edit", "edited-loss"):
                 field(hwnd, "before")
             if recovery:
@@ -263,11 +290,13 @@ def drive(api, fixture, binary, output, name, *, single_wake=False, mailbox_two=
             if name == "retained-edit":
                 field(normal, "after")
             if name.endswith("residency"):
-                residency_at("reopened")
+                residency_at("reopened", normal)
             if name == "background-open":
                 cycle(normal, quit_hidden=True)
         if evidence is not None:
             result["phase"] = "drain and release"
+        if name == ORDINARY_ARM64_RESIDENCY and any(s.startswith("WINDOW_RELEASED ") for s in logs()):
+            raise ValueError("The ordinary ARM64 editor released its renderer before Quit")
         send(b"Q")
         proc.wait(timeout=20)
         observer.pump()
@@ -280,7 +309,10 @@ def drive(api, fixture, binary, output, name, *, single_wake=False, mailbox_two=
                 or any(line.startswith("GRAPHICS_ATTEMPT ") for line in logs())
                 or any(e["event"] == "show" for e in observer.events)):
             raise ValueError("Quitting the never-shown supervisor allocated or displayed a window")
-        if warm and name != "background-quit":
+        if name == ORDINARY_ARM64_RESIDENCY:
+            transition, = result["transitions"]
+            result["ordinaryRenderer"] = ordinary_residency_result(logs(), transition)
+        elif warm and name != "background-quit":
             hint = "Performance" if name == "performance-residency" else "MemoryUsage"
             hints = [s for s in logs() if s.startswith("GRAPHICS_MEMORY ")]
             expected = [f"GRAPHICS_MEMORY generation={number} hint={hint}" for number in range(1, 3 if recovery else 2)]
@@ -301,20 +333,24 @@ def observer_inputs():
 
 
 def main(target):
-    api, cold, warm, output, record = subjects(target)
+    api, canonical, warm, output, record = subjects(target)
+    baseline_case, record["baselineResidency"] = baseline_residency(target, record)
     out = output / "observed"
     out.mkdir()
     record["controls"] = {}
     record["observerInputs"] = observer_inputs()
+    if baseline_case == ORDINARY_ARM64_RESIDENCY:
+        for name in ("windows-launcher/retained_window.py", "windows-launcher/window_readback.py", "windows-desktop/win32.py"):
+            record["observerInputs"]["tools/rust-qa/" + name] = sha(QA / name)
     fixture = recorder.load_windows_fixture()
     for name in ("background-quit", "background-open", "absent-tray", "retained-edit", "visible-loss", "edited-loss", "hidden-loss",
-                 "cold-residency", "performance-residency", "warm-residency", "single-wake-retained-edit", "single-wake-hidden-loss",
+                 baseline_case, "performance-residency", "warm-residency", "single-wake-retained-edit", "single-wake-hidden-loss",
                  TWO_FRAME_EDIT):
         case = name.removeprefix("single-wake-").removeprefix("mailbox-two-")
-        binary = cold if case == "cold-residency" else warm
+        binary = canonical if case == baseline_case else warm
         try:
             with pin_path(api, binary, False):
-                if sha(binary) != record["baseline" if binary == cold else "binary"]:
+                if sha(binary) != record["baseline" if binary == canonical else "binary"]:
                     raise ValueError("The pinned executable changed")
                 record["controls"][name] = drive(api, fixture, binary, out / name, case,
                                                  single_wake=name.startswith("single-wake-"), mailbox_two=name == TWO_FRAME_EDIT)
