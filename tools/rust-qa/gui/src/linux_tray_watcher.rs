@@ -13,7 +13,14 @@ pub(super) struct Watcher {
 
 enum Registration {
     Changed,
+    AwaitingExport(String),
     Observed(bool),
+}
+
+const FIRST_EXPORT_DELAY: Duration = Duration::from_millis(100);
+
+fn next_export_delay(delay: Duration) -> Duration {
+    (delay * 2).min(Duration::from_secs(30))
 }
 
 async fn current_owner(bus: &fdo::DBusProxy<'_>) -> zbus::Result<Option<String>> {
@@ -47,11 +54,34 @@ fn accepted(
     empty_reply && sender == Some(expected) && current == Some(expected)
 }
 
+fn missing_export(owner: &str, error: &zbus::Error) -> bool {
+    matches!(error, zbus::Error::MethodError(name, _, reply)
+        if matches!(name.as_str(),
+            "org.freedesktop.DBus.Error.UnknownObject" | "org.freedesktop.DBus.Error.UnknownInterface"
+                | "org.freedesktop.DBus.Error.UnknownMethod")
+            && reply.header().sender().is_some_and(|sender| sender.as_str() == owner))
+}
+
+async fn wait_for_owner_or_retry(
+    changes: &mut fdo::NameOwnerChangedStream,
+    delay: Duration,
+) -> zbus::Result<bool> {
+    future::or(
+        async { owner_change(changes).await.map(|()| true) },
+        async {
+            async_io::Timer::after(delay).await;
+            Ok(false)
+        },
+    )
+    .await
+}
+
 async fn register(
     connection: &Connection,
     bus: &fdo::DBusProxy<'_>,
     changes: &mut fdo::NameOwnerChangedStream,
     item_name: &str,
+    retrying_owner: Option<&str>,
 ) -> zbus::Result<Registration> {
     future::or(
         async {
@@ -62,6 +92,9 @@ async fn register(
             let Some(owner) = current_owner(bus).await? else {
                 return Ok(Registration::Observed(false));
             };
+            if retrying_owner.is_some_and(|previous| previous != owner) {
+                return Ok(Registration::Changed);
+            }
             // Send to the unique owner. A name transition while the RPC or either
             // ownership query is in flight invalidates even a later successful reply.
             let result = connection
@@ -77,23 +110,33 @@ async fn register(
             if current.as_ref() != Some(&owner) {
                 return Ok(Registration::Changed);
             }
-            let available = match result {
-                Ok(reply) => accepted(
+            let observation = match result {
+                Ok(reply) => Registration::Observed(accepted(
                     &owner,
                     reply.header().sender().map(|s| s.as_str()),
                     reply.body().is_empty(),
                     current.as_deref(),
-                ),
+                )),
                 Err(error) => {
+                    let missing = missing_export(&owner, &error);
+                    if missing && retrying_owner.is_some() {
+                        // The first miss was already reported for this owner.
+                        return Ok(Registration::AwaitingExport(owner));
+                    }
                     eprintln!("Tray registration with {owner} failed: {error}");
-                    false
+                    if missing {
+                        Registration::AwaitingExport(owner.clone())
+                    } else {
+                        Registration::Observed(false)
+                    }
                 }
             };
             println!(
-                "TRAY_REGISTRATION owner={owner} confirmed={} available={available}",
-                current.as_deref().unwrap_or("none")
+                "TRAY_REGISTRATION owner={owner} confirmed={} available={}",
+                current.as_deref().unwrap_or("none"),
+                matches!(observation, Registration::Observed(true))
             );
-            Ok(Registration::Observed(available))
+            Ok(observation)
         },
     )
     .await
@@ -138,9 +181,9 @@ impl Watcher {
         // Resolve the replacement before deciding hidden startup. Under
         // continuous churn, bound retries as well as each two-second RPC.
         let deadline = Instant::now() + Duration::from_secs(3);
-        let mut first = register(connection, &bus, &mut changes, item_name).await?;
+        let mut first = register(connection, &bus, &mut changes, item_name, None).await?;
         while matches!(first, Registration::Changed) && Instant::now() < deadline {
-            first = register(connection, &bus, &mut changes, item_name).await?;
+            first = register(connection, &bus, &mut changes, item_name, None).await?;
         }
         if let Registration::Observed(value) = first {
             available.store(value, Ordering::Release);
@@ -148,20 +191,37 @@ impl Watcher {
         let client = connection.clone();
         Ok(connection.executor().spawn(
             async move {
-                let mut retry = matches!(first, Registration::Changed);
+                let mut observation = first;
+                let mut delay = FIRST_EXPORT_DELAY;
                 let result: zbus::Result<()> = async {
                     loop {
-                        if !retry {
-                            owner_change(&mut changes).await?;
-                        }
-                        publish(&available, &control, false);
-                        match register(&client, &bus, &mut changes, item_name).await? {
-                            Registration::Changed => retry = true,
-                            Registration::Observed(value) => {
-                                publish(&available, &control, value);
-                                retry = false;
+                        // A watcher can acquire its name before exporting its object.
+                        // Retry in the observer so it never holds up the visible fallback.
+                        let retrying_owner = match &observation {
+                            Registration::Changed => None,
+                            Registration::AwaitingExport(owner) => {
+                                let changed = wait_for_owner_or_retry(&mut changes, delay).await?;
+                                (!changed).then_some(owner.as_str())
                             }
-                        }
+                            Registration::Observed(_) => {
+                                owner_change(&mut changes).await?;
+                                None
+                            }
+                        };
+                        delay = if retrying_owner.is_some() {
+                            next_export_delay(delay)
+                        } else {
+                            FIRST_EXPORT_DELAY
+                        };
+                        publish(&available, &control, false);
+                        observation =
+                            register(&client, &bus, &mut changes, item_name, retrying_owner)
+                                .await?;
+                        publish(
+                            &available,
+                            &control,
+                            matches!(observation, Registration::Observed(true)),
+                        );
                     }
                 }
                 .await;
@@ -187,6 +247,51 @@ mod tests {
         assert!(!accepted(":1.2", Some(":1.3"), true, Some(":1.3")));
         assert!(!accepted(":1.2", Some(":1.2"), true, None));
         assert!(!accepted(":1.2", Some(":1.2"), false, Some(":1.2")));
+    }
+
+    #[test]
+    fn only_an_absent_export_reported_by_the_watcher_can_trigger_a_retry() {
+        let request =
+            zbus::Message::method_call("/StatusNotifierWatcher", "RegisterStatusNotifierItem")
+                .unwrap()
+                .build(&"test-item")
+                .unwrap();
+        let error = |name: &'static str, sender: &'static str| {
+            let reply = zbus::Message::error(&request.header(), name)
+                .unwrap()
+                .sender(sender)
+                .unwrap()
+                .build(&"unspecified detail")
+                .unwrap();
+            zbus::Error::from(reply)
+        };
+        for name in [
+            "org.freedesktop.DBus.Error.UnknownObject",
+            "org.freedesktop.DBus.Error.UnknownInterface",
+            "org.freedesktop.DBus.Error.UnknownMethod",
+        ] {
+            assert!(missing_export(":1.2", &error(name, ":1.2")));
+            assert!(!missing_export(":1.2", &error(name, ":1.3")));
+        }
+        for name in [
+            "org.freedesktop.DBus.Error.AccessDenied",
+            "org.freedesktop.DBus.Error.Failed",
+            "org.freedesktop.DBus.Error.NoReply",
+            "org.freedesktop.DBus.Error.NotSupported",
+        ] {
+            assert!(!missing_export(":1.2", &error(name, ":1.2")));
+        }
+    }
+
+    #[test]
+    fn retry_spacing_doubles_until_it_reaches_thirty_seconds() {
+        let mut delay = FIRST_EXPORT_DELAY;
+        for expected_ms in [
+            100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 30000, 30000,
+        ] {
+            assert_eq!(delay, Duration::from_millis(expected_ms));
+            delay = next_export_delay(delay);
+        }
     }
 
     #[test]

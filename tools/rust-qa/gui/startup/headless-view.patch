@@ -1,6 +1,9 @@
 --- a/Cargo.toml
 +++ b/Cargo.toml
-@@ -34,0 +35,6 @@
+@@ -32,3 +32,9 @@
+ [patch.crates-io]
+ egui = { path = "artifacts/text/egui" }
+ epaint = { path = "artifacts/text/epaint" }
 +
 +constify = { path = "/review/constify-0.0.1" }
 +strength_reduce = { path = "/review/strength_reduce-0.2.4" }
@@ -9,7 +12,10 @@
 +cpu_painter = { package = "hdrshot-egui-backend", version = "=0.2.0", path = "/review/hdrshot-egui-backend-0.2.0" }
 --- a/Cargo.lock
 +++ b/Cargo.lock
-@@ -645,0 +646,9 @@
+@@ -643,6 +643,15 @@
+ checksum = "4ca0197aee26d1ae37445ee532fefce43251d24cc7c166799f4d46817f1d3973"
+ dependencies = [
+  "crossbeam-utils",
 +]
 +
 +[[package]]
@@ -19,7 +25,13 @@
 + "proc-macro2",
 + "quote",
 + "syn 2.0.119",
-@@ -1410,0 +1420,10 @@
+ ]
+
+ [[package]]
+@@ -1408,6 +1417,16 @@
+ ]
+
+ [[package]]
 +name = "hdrshot-egui-backend"
 +version = "0.2.0"
 +dependencies = [
@@ -30,19 +42,43 @@
 +]
 +
 +[[package]]
-@@ -1744,0 +1764 @@
+ name = "hermit-abi"
+ version = "0.5.3"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+@@ -1742,6 +1761,7 @@
+  "desktop-lifecycle",
+  "eframe",
+  "futures-lite",
 + "hdrshot-egui-backend",
-@@ -2854,0 +2875,4 @@
+  "ifw-yaml-assessment",
+  "wgpu",
+  "windows",
+@@ -2852,6 +2872,10 @@
+ version = "1.1.0"
+ source = "registry+https://github.com/rust-lang/crates.io-index"
+ checksum = "a2eb9349b6444b326872e140eb1cf5e7c522154d69e7a0ffb0fb81c06b37543f"
 +
 +[[package]]
 +name = "strength_reduce"
 +version = "0.2.4"
+
+ [[package]]
+ name = "syn"
 --- a/src/main.rs
 +++ b/src/main.rs
-@@ -229 +229 @@
+@@ -226,7 +226,7 @@
+         }
+         fonts::add_fallbacks(&mut fonts);
+         creation.egui_ctx.set_fonts(fonts);
 -        model.borrow_mut().graphics.attach(creation);
 +        if creation.wgpu_render_state.is_some() { model.borrow_mut().graphics.attach(creation); }
-@@ -752,0 +753,6 @@
+         if let Some(render) = &creation.wgpu_render_state {
+             let info = render.adapter.get_info();
+             println!(
+@@ -750,3 +750,9 @@
+         available,
+     ))
+ }
 +
 +#[cfg(all(test, target_os = "linux"))]
 +mod cpu_view_observation;

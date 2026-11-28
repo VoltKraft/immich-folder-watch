@@ -29,6 +29,9 @@ STARTUP_SUBJECT_SHA = "4edc76ff7af596588264cf0c6ea8d3f55c13bde1eb21b585ce7dc73bd
 STARTUP_LOCK_SHA = "b5a1e53f83d3f17811fc88bd0bdfed3b304b3ae8be2c95d337d4662ef771b8ca"
 STARTUP_MANIFEST_SHA = "2f75fc0557786f859b3f1c0a879fd3a37ac1198be3e6da3ece58b72fbbebe5dc"
 STARTUP_SOURCE_TREE = {"files": 28, "sha256": "46845aa2c309ab78d60a25aea61223e0dd0d47dc56c8e76343ff797eb2d4712a"}
+ORDINARY_LOCK_SHA = "73aae302f91082239e3b6d418601a8a07a25278e994b0fc69d1140c28411a8b0"
+ORDINARY_MANIFEST_SHA = "696a3457b0e9cce409dd6fd80247eb1b042ab24da7f72a7a5b4e2d4fb195b618"
+ORDINARY_SOURCE_TREE = {"files": 28, "sha256": "70458942db7cc153c8f2b6f25bab6a52909ce2cbd3279096855c54a6995b8212"}
 AREA = ROOT / "artifacts/rust"
 SCOPE = AREA / "egui-cpu-assessment"
 ICD = Path("/usr/share/vulkan/icd.d/lvp_icd.x86_64.json")
@@ -41,6 +44,9 @@ def sha(path):
 def stage(out, gui, *, original_control=False):
     subject_sha = SUBJECT_SHA if original_control else STARTUP_SUBJECT_SHA
     lock_sha = LOCK_SHA if original_control else STARTUP_LOCK_SHA
+    manifest_sha, source_tree = STARTUP_MANIFEST_SHA, STARTUP_SOURCE_TREE
+    if gui == GUI:
+        lock_sha, manifest_sha, source_tree = ORDINARY_LOCK_SHA, ORDINARY_MANIFEST_SHA, ORDINARY_SOURCE_TREE
     patch = HERE / "test-view.patch" if original_control else GUI / "startup/headless-view.patch"
     if sha(gui / "src/main.rs") != subject_sha:
         raise ValueError("The ordinary application's source differs from the qualified Window::ui")
@@ -53,9 +59,9 @@ def stage(out, gui, *, original_control=False):
                     "--whitespace=error", str(patch)], cwd=out, check=True)
     for name in ("cpu_view_observation.rs", "view_gpu_reference.rs"):
         shutil.copyfile(HERE / name, out / "src" / name)
-    if not original_control and (sha(out / "Cargo.toml") != STARTUP_MANIFEST_SHA
-                                 or source_profile.tree_info(out / "src") != STARTUP_SOURCE_TREE):
-        raise ValueError("The startup editor instrumentation differs from the originally measured sources")
+    if not original_control and (sha(out / "Cargo.toml") != manifest_sha
+                                 or source_profile.tree_info(out / "src") != source_tree):
+        raise ValueError("The instrumented editor differs from the selected source profile")
     if sha(out / "Cargo.lock") != lock_sha:
         raise ValueError("The headless test's lockfile changed")
     return patch

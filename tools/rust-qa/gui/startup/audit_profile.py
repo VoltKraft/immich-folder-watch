@@ -12,6 +12,9 @@ BASE = "c63d91c42eae9f71f07a2d1816214a1e16609ef8"
 UPDATED = "bb3afd5bb27becb6ab1143861196acc004b9556a"
 UPDATED_YAML = "7c317d1ec009960a6ec7c279539c5380358de956b9846fde7a18ddc0b579f450"
 LOCK = "bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679"
+CANONICAL_LOCK = "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539"
+CANONICAL_GUI = ("tools/rust-qa/gui", "4a71ed38209d72995c372137fdb153756d5b1ce99192c2f61f9ea5bf5c48f474",
+                 "9a0344477daa6a01c5f93d2c7a3cb6e706a3a5fa869488ad4718aa1f1b6ea3a6")
 ORDINARY_LOCK = "6716b1cc5835c1fbec9c9485773bdacfd63c4f5d01568a9aa94a8839c2e81d25"
 ORDINARY_GUI = ("tools/rust-qa/gui", "aa1d480aebc839c4c5a742be3a547af19273739bcd6634c36afd556a353139ed",
                 "04a43e887aa4440b29a87b9d36e545e51dbc39f36c388a4bc24b3544ba2d6205")
@@ -57,7 +60,9 @@ class StartupAudit:
             allowed["native-gui-assessment"] = ORDINARY_GUI
             if "linux" in target:
                 count, digest = ORDINARY_LINUX_FEATURES
-        elif lock == LOCK:
+        elif lock == (CANONICAL_LOCK if canonical else LOCK):
+            if canonical:
+                allowed["native-gui-assessment"] = CANONICAL_GUI
             path, manifest_sha, _ = LOCAL["ifw-yaml-assessment"]
             actual = source_profile.tree_info(self.project / path / "src")["sha256"]
             if actual == UPDATED_YAML:

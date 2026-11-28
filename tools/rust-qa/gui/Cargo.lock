@@ -1739,6 +1739,7 @@ dependencies = [
 name = "native-gui-assessment"
 version = "0.0.0"
 dependencies = [
+ "async-io",
  "desktop-lifecycle",
  "eframe",
  "futures-lite",
