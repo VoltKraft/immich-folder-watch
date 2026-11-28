@@ -616,6 +616,44 @@ also reproduced each uploaded report byte for byte. In each of the four
 ELFs it found the complete bytes of each of the five reviewed fonts
 exactly once in read-only load segments.
 
+### Two native Windows x64 programs at ecd4ed4
+
+One native MSVC Cargo invocation built the ordinary WARP editor and the
+combined assessment from the selected 255-package, 624-edge graph. The
+compiler emitted 287 units. Detached replay verified all seven original
+source-selection files, both Cargo binary targets, both PE architectures
+and the DLL imports of each program against its original dumpbin output.
+The [compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46184824224/artifacts/15279014541)
+is 44,127,082 bytes with SHA-256 `6af3cc361f41bf7bc928b9f0e42909134f94d1d2a9bd4ebebffa7c9b882e7c32`.
+
+| Program | PE SHA-256 | CJK font file offset in `.rdata` |
+| --- | --- | ---: |
+| `native-gui-assessment.exe` | `3a6322c6c1055ccce70a85298139cf326d8d3503e33d50ef56ed16c93fc6b2e8` | 12,142,711 |
+| `ifw-combined-assessment.exe` | `3b873c9d102e62a0bea2f3890eddb440a841b35534bf130473e9b3919a1c9cad` | 14,504,287 |
+
+The [detached PE reader](../../tools/rust-qa/combined-profile/ordinary/windows/README.md#original-fonts-in-native-windows-images)
+found the exact bytes of all five reviewed fonts once in each PE's read-only
+`.rdata` section. The CJK font occupies 16,467,736 bytes in each image. The
+original compiler receipt digest is `e44fb3d04de932875444e06db476ef78636afcb1c3a42d5f1482d6e18251631d`.
+The [baseline archive from the same job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46184824224/artifacts/15279413713)
+supplied the original font inventory. The detached report under
+`artifacts/rust/combined-profile/hosted-ordinary/ecd4ed4-x64/dual/pe-fonts.json`
+has SHA-256 `1525f5dba40f2bba6d35d60f4ea06f0b5ec50da762cac6c0bcf29e4aa84c0c39`.
+
+The standard user on the offline 3072 MiB Server 2025 guest ran these
+two original PEs. The combined executable passed the SQLite, YAML,
+WebSocket-frame and Windows Shell API checks. All five held-file cases
+read the original body again from offset zero after the path changed.
+On its original HWND the ordinary editor completed 151 mesh-bearing GDI
+transfers, including 91 and 42 during the two edits. The restored field
+matched the previous crop byte for byte. The next edit changed 209 pixels.
+The separate wgpu control from the [tray compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46184824182/artifacts/15279274391)
+also changed 209 pixels. Both workers and GUI processes exited and both
+private desktops returned to Default. Detached replay used the 41 original
+guest files under `artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-dual-ecd4ed4/`.
+The 37,575-byte `original-guest.zip` has SHA-256
+`ded272e270dbd69ff9da0ef1081cee11bdbf3f41b4c45a6515066f635be9795e`.
+
 ## Reproduction
 
 The native command also runs the [five held-file upload cases](rw02-legacy.md#legacy-upload-identities-from-the-held-file).

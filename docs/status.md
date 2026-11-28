@@ -158,6 +158,13 @@ and original notice bundles. They identify both programs, all five embedded
 fonts in each, and the SQLite and ring symbols in the combined executable.
 [Native Ubuntu SPDX and notice bundles](rust/rw02-combined-sbom.md#ordinary-ubuntu-editor-and-combined-executable-at-2980ed1).
 
+The Windows x64 two-program build at `ecd4ed4` passed its storage checks
+and five held-file retries on the local 3072 MiB guest. The editor showed
+the next filename edit on the original window after reopening. It completed
+151 full GDI transfers. Both this program and its separate wgpu control
+drained their workers and returned to the original desktop.
+[Compiler, fonts and local guest originals](rust/rw02-combined-profile.md#two-native-windows-x64-programs-at-ecd4ed4).
+
 The first ordinary two-program Windows ARM64 job at `f10f327` reproduced the
 source selection, then stopped before Cargo build. Its Python launcher looked
 up a differently capitalized output-directory key. The corrected launcher
