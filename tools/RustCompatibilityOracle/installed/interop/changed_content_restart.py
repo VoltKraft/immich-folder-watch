@@ -111,6 +111,27 @@ def snapshot(database, output):
     return {r['relative_path']: r for r in entries}, histories[0]['last_successful_sync_utc']
 
 
+def verify_snapshots(first, second):
+    for launch, fixtures in ((first, ORIGINAL), (second, RESTARTED)):
+        entries = launch['entries']
+        require(entries.keys() == fixtures.keys(), 'Unexpected files in the post-Quit database')
+        for name, (data, asset_id, ns) in fixtures.items():
+            row = entries[name]
+            seconds, fraction = divmod(ns, 10**9)
+            prefix = datetime.fromtimestamp(seconds, timezone.utc).strftime('%Y-%m-%dT%H:%M:%S')
+            expected_mtime = f'{prefix}.{fraction // 100:07d}+00:00'
+            require(row['last_write_time_utc'] == expected_mtime, f'Wrong post-Quit modification time for {name}')
+            require((row['asset_id'], row['file_size'], row['direction'], row['status']) == (asset_id, len(data), 0, 0),
+                    f'Wrong post-Quit upload mapping for {name}')
+    before, after = first['entries'][EDITED], second['entries'][EDITED]
+    keys = ('rowid', 'account_scope', 'source_key', 'relative_path_key', 'source_path', 'relative_path')
+    require(all(before[key] == after[key] for key in keys), 'The edited file changed its durable identity')
+    require(before['last_synchronized_at_utc'] < after['last_synchronized_at_utc'] <= second['lastSync']
+            and before['last_synchronized_at_utc'] <= first['lastSync'] < second['lastSync'],
+            'The edit did not advance both the file and account synchronization history')
+    require(first['entries'][CONTROL] == second['entries'][CONTROL], 'The unchanged file mapping was altered')
+
+
 def phase_files(phase, fixtures, media, out):
     observed = {}
     for name, (data, asset, ns) in fixtures.items():
@@ -222,9 +243,7 @@ logging:
     require(first['instance'] != second['instance'] and first['gui']['pid'] != second['gui']['pid'] and
             first['databaseIdentity'] == second['databaseIdentity'] and first['directoryIdentity'] == second['directoryIdentity'],
             'Expected two fresh ordinary processes on the same original database and directories')
-    require(first['entries'][CONTROL] == second['entries'][CONTROL] and second['lastSync'] > first['lastSync']
-            and second['entries'][EDITED]['last_synchronized_at_utc'] <= second['lastSync'],
-            'Unchanged-file history moved or the replacement did not advance Last Sync')
+    verify_snapshots(first, second)
     original, restarted = details['fixtures']['original'], details['fixtures']['restarted']
     require(original[CONTROL] == restarted[CONTROL] and original[EDITED]['inode'] == restarted[EDITED]['inode']
             and original[EDITED]['size'] == restarted[EDITED]['size'] and original[EDITED]['sha256'] != restarted[EDITED]['sha256']
