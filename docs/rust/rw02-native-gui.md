@@ -1350,3 +1350,16 @@ before its corresponding button message and records whether the physical
 screen point belonged to the foreground test window. Acceptance still requires
 the expected visual caret, selection, deletion and follow-up edit.
 [Native run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44835826452).
+
+## Ordinary editor and combined native build on Ubuntu at b8cd1ad
+
+The first Ubuntu dual build at `b8cd1ad068a92509b50fafca434db44d16c9d77e` produced a separate ordinary editor and combined transport/storage executable on each host. Both jobs passed. Each original ZIP contained 83 members. Offline readback matched the Actions size and SHA-256, every member CRC, the selected Git sources and both native ELF identities. Replaying the Cargo compiler stream reproduced the archived units report byte for byte, including the static SQLite and ring link directives. The combined executable recorded the SQLite round trip and WebSocket ping on each host. [Workflow run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46182641683) · [Combined profile](rw02-combined-profile.md)
+
+| Ubuntu host | Original archive | Bytes | ZIP SHA-256 | Compiled packages / units |
+| --- | --- | ---: | --- | ---: |
+| x64 | [15278711192](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46182641683/artifacts/15278711192) | 50,504,294 | `2e55dbae586e836422759eca01a826a5655251186da85f544c394211999adc36` | 340 / 406 |
+| ARM64 | [15278811259](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46182641683/artifacts/15278811259) | 50,569,988 | `4bf932f4c36e6388a911cbe2bbeee8c7ac001faf850ce5fc54c82bfb4ac67d09` | 339 / 405 |
+
+Both private desktops on each host exercised the same ordinary editor. With the tray absent, the window opened visibly. With the tray available, the hidden Quit case drained at zero render passes and the activation case mapped the window. After a visible launch and Close, an ordinary second process exited successfully while the same primary kept its D-Bus name. Xvfb observed the original X11 window hide and map again. Mutter's headless virtual monitor observed window release after compositor Alt+F4 and a subsequent map. Each input run also recorded German and English AT-SPI controls, the masked password, native clipboard text and keyboard traversal. After reopen the first Shift+Left extended the backward selection in `Grüße – Sommer.jpg` from offsets 2–5 to 1–5. Typing `x` then produced `Gx – Sommer.jpg`. [Desktop replay](../../tools/rust-qa/combined-profile/ordinary/desktop_readback.py)
+
+The separate font replay found the complete reviewed Noto Sans, Mono, Arabic, CJK Japanese and Symbols 2 files in readable, nonwritable load segments of all four ELF images. Each target's ZIP contains the compiler stream, editor input logs and both binaries under `combined-profile/native` and `gui-run`. The local replay reports are beside the original ZIP in `artifacts/rust/combined-profile/hosted-ordinary/46182641683/<target>/`. These desktop observations cover the two virtual display servers used in this run. [Font byte and source check](../../tools/rust-qa/combined-profile/ordinary/elf_fonts.py)
