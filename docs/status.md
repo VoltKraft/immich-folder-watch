@@ -26,6 +26,13 @@ redirected LocalAppData directory. Native GUI results are pending.
 [Compiler evidence](rust/rw02-gui-dependencies.md#windows-startup-language-and-compiler-inputs) ·
 [Windows desktop trial](../tools/rust-qa/gui/windows-language/README.md).
 
+At `2e938b1` the offline Server 2025 x64 guest passed all 15 native
+YAML tests, including reader behavior with a live writer. The 110
+synthetic cases supplied 475 comparisons, 330 byte checks and 268
+.NET 10.0.12 readbacks. Fedora x64 passed 43 GUI tests and four
+private X11 editor/tray comparisons with the signed 3.0.4 reference.
+[Original Windows compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867756/artifacts/15266677048).
+
 At `d4641e5` the ordinary Fedora x64 GUI passed 42 native tests and
 registered with the same tray watcher after five replies reporting a missing
 method. The tray menu reopened the original window and Quit drained the original

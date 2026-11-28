@@ -213,6 +213,14 @@ The four [complete report digests](../../rust/audit/gui-profile.json) include
 the shared reader at `d74d4f9`. Both Linux graphs changed only in that
 first-party source record.
 
+The local Windows Server 2025 x64 VM ran all five ordinary GUI test
+executables at `2e938b1`. All 32 tests passed, including the native
+regional ISO language lookup and known-folder fallback. The compiler
+stream contained 184 units. The separate native settings suite passed
+15 tests and the signed-reference Fedora comparison passed all four
+editor and tray starts. [x64 GUI compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867682/artifacts/15266534239) ·
+[x64 settings archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867756/artifacts/15266677048).
+
 ## Offline compiler inputs for the ordinary Linux GUI
 
 The normal Linux [build entry point](../../tools/rust-qa/build-gui-probe.py)

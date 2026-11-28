@@ -82,3 +82,42 @@ observers use separate temporary profiles with an explicitly saved German
 preference. The NVDA case starts its GUI through the same keyboard observer.
 Historical retained-renderer recordings keep their original sources and
 compiler receipts.
+
+## First editor on hosted Windows ARM64
+
+The [native display job](../../../../.github/workflows/rust-windows-arm64-display.yaml)
+runs `python -B tools/rust-qa/gui/windows-language/arm64.py` after it archives
+the canonical ARM64 executable and matching worker. The supervisor creates a
+private input desktop on the original unlocked console. It launches three
+fresh primaries with an absent preference, a saved English preference and a
+saved German preference. Each has its own marked LocalAppData folder.
+
+Before each start, a fresh native PowerShell process reads the ordered Win32
+user UI languages and its own managed UI culture. Its receipt identifies the
+process and OS machine types, PowerShell executable, edition, version, CLR
+and core library. Windows PowerShell uses .NET Framework. This observer
+compares the first editor with the OS language and saved settings. The
+separate x64 run above uses the shipping .NET language resolver.
+
+With the actual tray registration refused on this desktop, UI Automation
+reads the filename, protected password, language switch and fallback Quit
+button on the original visible HWND. A command-pipe Quit drains the GUI and
+its worker after the capture. The report records the cleanup of all three
+profiles and the return to the original input desktop. The native Explorer
+menu requires a separate interactive Shell observation.
+
+Replay the original workflow ZIP from a checkout containing the compiler
+revision and use the digest reported by Actions.
+
+```sh
+python3 -B tools/rust-qa/gui/windows-language/arm64_replay.py "$display_zip" \
+  --archive-sha256 "$actions_digest" --head "$revision"
+```
+
+The focused tests also accept the original German control from
+[artifact 15261487514](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46138706469/artifacts/15261487514)
+for the four localized roles and password masking.
+
+```sh
+python3 -B tools/rust-qa/gui/windows-language/arm64_replay.py "$original_control_zip" --historical-control
+```

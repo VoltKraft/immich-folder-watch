@@ -64,6 +64,11 @@ jobs:
           python -B tools/rust-qa/windows-display/archive_pair.py
           exit $LASTEXITCODE
 
+      - name: Read the first editor in the saved and system languages on ARM64
+        if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
+        shell: pwsh
+        run: python -B tools/rust-qa/gui/windows-language/arm64.py
+
       - name: Select the current or requested original ARM64 selection subject
         if: ${{ !cancelled() && steps.inputs.outcome == 'success' }}
         id: selection
@@ -153,5 +158,6 @@ jobs:
             artifacts/rust/gui-native/aarch64-pc-windows-msvc/windows-selection-private/
             artifacts/rust/gui-native/aarch64-pc-windows-msvc/windows-quit-private/
             artifacts/rust/gui-native/aarch64-pc-windows-msvc/windows-quit-keyboard-private/
+            artifacts/rust/gui-native/aarch64-pc-windows-msvc/windows-language-private/
           if-no-files-found: error
           retention-days: 14
