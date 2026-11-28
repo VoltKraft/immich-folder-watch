@@ -35,10 +35,10 @@ def await_value(get, label, timeout=35, delay=.002):
         time.sleep(delay)
 
 
-def trace_start(stack, observer, pid, area, *, timed_log=None):
+def trace_start(stack, observer, pid, area, *, timed_log=None, unavailable=None):
     log = timed_log if timed_log is not None else area / "present.log"
     if observer is None:
-        log.write_text("The Windows SDK observer did not compile; see observer-build.log.\n")
+        log.write_text((unavailable or "The Windows SDK observer did not compile; see observer-build.log.") + "\n")
         return lambda: None, log
     stream = stack.enter_context(log.open("wb", buffering=0))
     etl, name = area / "subject.etl", "IFW-RW02-" + uuid.uuid4().hex
@@ -209,17 +209,19 @@ def wpf_second_launch(api, windows, primary, exe, area, env, log, report):
 
 
 def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid, expected_machine, phase_log, owner_token,
-          *, compare_wpf_launch=False, frame_observer=None):
+          *, compare_wpf_launch=False, frame_observer=None, ordinary_frames=None, local_temp=None,
+          profile_factory=None, present_unavailable=None, partial=None):
     rust = subject == "rust"
     area.mkdir()
     media = area / "empty"
     media.mkdir()
-    env = environment(area, endpoint, rust, media, owner_token)
-    result = {"metrics": {}, "idleSamples": {}, "controls": {}}
+    env = environment(area, endpoint, rust, media, owner_token, local_temp=local_temp)
+    result = partial if partial is not None else {}
+    result.update(metrics={}, idleSamples={}, controls={})
     with ExitStack() as stack:
         if not rust:
             api.ensure_no_primary(user_sid)
-        profile = None if rust else stack.enter_context(wpf_profile(media, endpoint))
+        profile = None if rust else stack.enter_context((profile_factory or wpf_profile)(media, endpoint))
         log = stack.enter_context(phase_log.open("wb"))
         windows_fixture.TITLE = "Desktop input probe" if rust else "Immich Folder Watch"
         proc = start_owned_subject(stack, api, exe, area, env, log, rust, stop_subject)
@@ -237,10 +239,13 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
             return await_value(poll, f"{subject} did not become {'visible' if state else 'hidden'}")
         initial_window = visible(True)
         first_visible_qpc = api.clock()
-        result["metrics"]["startup_ms"] = (first_visible_qpc - proc.benchmark_start_qpc) * 1000 / api.frequency
+        startup_ms = (first_visible_qpc - proc.benchmark_start_qpc) * 1000 / api.frequency
         if frame_observer:
             frame_window = frame_observer(initial_window, proc.pid)
             transitions = []
+        if ordinary_frames:
+            first_root = ordinary_frames.root_snapshot(initial_window, proc.pid)
+            generation_requests = []
         handle = int(proc._handle)  # Popen owns the GUI's original process handle until teardown.
         api.verify_job_member(proc.benchmark_job, proc.pid, handle)
         if api.machine(handle) != (expected_machine, expected_machine):
@@ -265,10 +270,10 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
                         and logs.count("Persistent reconciliation for uploadNew queued 0 changed file(s)") >= 2)
             await_value(engine_ready, "The real WPF host did not start its synthetic watcher", delay=.05)
             result["controls"]["realWpfWatcher"] = True
-        if frame_observer:
-            finish, trace = trace_start(stack, observer, proc.pid, area, timed_log=area / "present.log")
-        else:
-            finish, trace = trace_start(stack, observer, proc.pid, area)
+        result["metrics"]["startup_ms"] = startup_ms
+        finish, trace = trace_start(stack, observer, proc.pid, area,
+                                    timed_log=area / "present.log" if frame_observer or ordinary_frames else None,
+                                    unavailable=present_unavailable)
 
         def reopen():
             if rust:
@@ -286,9 +291,15 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
             visible(False)
 
         def transition(action):
+            if ordinary_frames and action == "close":
+                root = ordinary_frames.root_snapshot(visible(True), proc.pid)
             issued = api.clock()
-            (close if action == "close" else reopen)()
+            opened = (close if action == "close" else reopen)()
             response = api.clock()
+            if ordinary_frames:
+                if action == "reopen":
+                    root = ordinary_frames.root_snapshot(opened, proc.pid)
+                generation_requests.append(dict(action=action, issuedQpc=issued, responseQpc=response, root=root))
             if frame_observer:
                 transitions.append(dict(action=action, issuedQpc=issued, responseQpc=response, hwnd=initial_window))
             return issued, response
@@ -322,7 +333,7 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
         result["idleVisibilityMs"] = {"close": close_ms, "reopen": open_ms}
         result["metrics"].update(idle_close_p95_ms=p95(close_ms), idle_reopen_p95_ms=p95(open_ms))
         finish()
-        if frame_observer is None:
+        if frame_observer is None and ordinary_frames is None:
             present, result["presentation"] = present_counts(trace.read_text(errors="replace"), spans, controls, api.frequency)
             result["metrics"].update(present)
         result["controls"]["windowEvents"] = {name: sum(e["event"] == name and e["root"] for e in windows.events)
@@ -351,6 +362,19 @@ def trial(api, windows_fixture, subject, exe, observer, area, endpoint, user_sid
                 finally:
                     write(phase_log.with_suffix(".second-launch.json"), reference)
         result["termination"] = stop_subject(proc, rust, drain_log=phase_log)
+        if local_temp is not None:
+            result["presentTrace"] = trace.read_text(encoding="ascii", errors="replace")
+            result["presentationTiming"] = dict(spans=spans, controls=controls, frequency=api.frequency)
+        if ordinary_frames:
+            times = result["ordinaryFrames"] = dict(initial=first_root, pid=proc.pid, frequency=api.frequency,
+                startupQpc=[proc.benchmark_start_qpc, first_visible_qpc], spans=spans, controls=controls,
+                requests=generation_requests)
+            try:
+                rates, detail = ordinary_frames.idle_counts(phase_log.read_text(encoding="utf8"), times, result["presentTrace"])
+                result["metrics"].update(rates)
+                result["presentation"] = detail
+            except ValueError as error:
+                result["presentation"] = {"error": str(error)}
     return result
 
 

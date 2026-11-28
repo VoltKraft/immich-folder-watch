@@ -6,8 +6,10 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import stat
 import subprocess
+import tempfile
 import time
 import uuid
 
@@ -20,14 +22,25 @@ MIN_RESPONSES = 5
 INTERVAL = .025
 
 
-def create_fixture(top, resources, api):
+def create_fixture(top, resources, api, *, local_temp=None, populate=True):
     from native import pin_new_marker
-    if not hosted() or top.parent.resolve() != Path(os.environ["RUNNER_TEMP"]).resolve() or not top.name.startswith("ifw-rw02-"):
+    if local_temp is None:
+        if not hosted():
+            raise ValueError("The hosted corpus requires the disposable native Windows runner")
+        temp = Path(os.environ["RUNNER_TEMP"]).resolve()
+    else:
+        temp = Path(tempfile.gettempdir()).resolve()
+        if (os.name != "nt" or socket.gethostname().casefold() != "ifw-qa25" or os.getlogin().casefold() != "ifw-test"
+                or os.environ.get("GITHUB_ACTIONS") or os.environ.get("RUNNER_ENVIRONMENT") or temp != local_temp.resolve()):
+            raise ValueError("The local corpus requires the disposable standard Windows account")
+    if top.parent.resolve() != temp or not top.name.startswith("ifw-rw02-"):
         raise ValueError("Create the inventory only under the owned native runner temporary directory")
     token = uuid.uuid4().hex
     pin_new_marker(resources, api, top / "inventory.owner", token)
     media = top / "files"
     media.mkdir()
+    if not populate:
+        return token, {"directories": 0, "files": 0, "fileBytes": 0, "scanPrepared": False}
     name_set = hashlib.sha256()
     for d in range(DIRECTORIES):
         folder = media / f"d{d:04d}"
@@ -53,7 +66,7 @@ def verify_marker(area, owner_token):
             raise ValueError("The inventory marker differs from the originally issued token")
 
 
-def environment(area, endpoint, rust, media, owner_token):
+def environment(area, endpoint, rust, media, owner_token, *, local_temp=None):
     verify_marker(area, owner_token)
     env = {**os.environ, "TEMP": str(area), "TMP": str(area), "IFW_QA_ISOLATED": "1", "WGPU_DX12_COMPILER": "Fxc",
            "HTTP_PROXY": endpoint, "HTTPS_PROXY": endpoint, "ALL_PROXY": endpoint, "NO_PROXY": "localhost,127.0.0.1,::1",
@@ -62,6 +75,10 @@ def environment(area, endpoint, rust, media, owner_token):
                 "IFW_QA_INVENTORY_TRIAL", "IFW_QA_INVENTORY_PORT", "IFW_QA_DWM_TRANSITIONS"):
         env.pop(key, None)
     if rust:
+        if local_temp is not None:
+            if area.parent.parent.resolve() != local_temp.resolve():
+                raise ValueError("The local inventory is outside the admitted guest directory")
+            env.update(IFW_QA_LOCAL_WINDOWS="1", IFW_QA_LOCAL_TEMP=str(local_temp))
         for key in ("APPDATA", "LOCALAPPDATA", "HOME", "USERPROFILE"):
             folder = area / key
             folder.mkdir()
@@ -231,12 +248,13 @@ def coverage(text, requests, first_complete, second_complete, frequency, target,
 
 
 def measure(api, fixture, subject, exe, observer, area, endpoint, user_sid, output, await_value, stop_subject, p95, owner_token,
-            *, presentation_trace=None, visibility_witness=None, dwm_transitions=None, after_inventory=None):
+            *, presentation_trace=None, visibility_witness=None, dwm_transitions=None, after_inventory=None,
+            local_temp=None, profile_factory=None):
     from native import CleanupUnconfirmed, finish_owned_trace, start_owned_subject
     rust = subject == "rust"
     area.mkdir()
     media = area.parent / "files"
-    env = environment(area, endpoint, rust, media, owner_token)
+    env = environment(area, endpoint, rust, media, owner_token, local_temp=local_temp)
     if dwm_transitions is not None:
         if not rust or dwm_transitions not in ("ordinary", "disabled") or after_inventory is None:
             raise ValueError("The DWM comparison requires a Rust scan and post-scan editor observer")
@@ -247,7 +265,7 @@ def measure(api, fixture, subject, exe, observer, area, endpoint, user_sid, outp
     with ExitStack() as stack:
         if not rust:
             api.ensure_no_primary(user_sid)
-        profile = None if rust else stack.enter_context(wpf_profile(media, endpoint))
+        profile = None if rust else stack.enter_context((profile_factory or wpf_profile)(media, endpoint))
         log = stack.enter_context(target_log.open("wb"))
         proc = start_owned_subject(stack, api, exe, area, env, log, rust, stop_subject)
         if rust:

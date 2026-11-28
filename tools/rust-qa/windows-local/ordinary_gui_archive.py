@@ -68,7 +68,7 @@ def canonical_pair(archive, digest, head, directory):
     return gui, worker, images, receipt
 
 
-def select_pair(archive, digest, head, directory, desktop=None, desktop_digest=None):
+def select_pair(archive, digest, head, directory, desktop=None, desktop_digest=None, *, archived_scan_observer=False):
     """Return the ordinary GUI, inventory worker and receipts of their original compiler(s)."""
     if not re.fullmatch(r"[0-9a-f]{40}", head) or not re.fullmatch(r"[0-9a-f]{64}", digest):
         raise ValueError("Expected the full compiler revision and the Actions SHA-256 of its tray ZIP")
@@ -87,7 +87,8 @@ def select_pair(archive, digest, head, directory, desktop=None, desktop_digest=N
         return gui, worker, images, {"compilerReceipt": tray["files"]["canonical/build.json"],
                                      "compilerRun": tray["run"], "compilerAttempt": tray["attempt"]}
 
-    tray, _ = local_tray.stage(archive, digest, directory)
+    selection = {"scan_observer_revision": head} if archived_scan_observer else {}
+    tray, _ = local_tray.stage(archive, digest, directory, **selection)
     if tray["revision"] != head:
         raise ValueError("The inventory worker and ordinary editor need the same compiler revision")
     gui, build = desktop_image(desktop, desktop_digest, head, directory / "ordinary")

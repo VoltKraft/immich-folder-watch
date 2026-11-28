@@ -48,7 +48,7 @@ def check_compiler(stream, record):
             raise ValueError(f"The original {name} library differs from the retained compiler stream")
 
 
-def stage(archive, digest, destination):
+def stage(archive, digest, destination, *, scan_observer_revision=None):
     if not re.fullmatch("[0-9a-f]{64}", digest) or file_sha(archive) != digest:
         raise ValueError("The tray archive differs from the original Actions SHA-256")
     with ZipFile(archive) as kit:
@@ -109,6 +109,14 @@ def stage(archive, digest, destination):
         for paths, root in [(normal["compilerSources"], ROOT), (inventory["sources"], ROOT),
                             (warm["variantInputs"], QA / "windows-warm-window")]:
             for relative, expected in paths.items():
+                if (scan_observer_revision is not None and paths is inventory["sources"]
+                        and relative == "tools/rust-qa/windows-inventory/scan.py"):
+                    if scan_observer_revision != index["revision"]:
+                        raise ValueError("The archived inventory observer needs the original compiler revision")
+                    blob = subprocess.check_output(["git", "cat-file", "blob", index["revision"] + ":" + relative], cwd=ROOT)
+                    if hashlib.sha256(blob).hexdigest() != expected:
+                        raise ValueError("The original inventory observer differs from the authenticated tray archive")
+                    continue
                 source = (root / relative).resolve()
                 if not source.is_relative_to(root) or file_sha(source) != expected:
                     raise ValueError(f"The checked-out tray build source differs: {relative}")

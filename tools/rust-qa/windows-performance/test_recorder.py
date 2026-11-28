@@ -370,8 +370,10 @@ class RecorderTests(unittest.TestCase):
             self.assertEqual(inventory(old), inventory(new))
             for marker in ("fn main()", "Two immediate initial reconciliation passes"):
                 self.assertIn(marker, new)
-            self.assertEqual(subject.sha(worker / "Cargo.lock"), subject.LOCK_HASH)
-            self.assertEqual(subject.sha(worker / "Cargo.toml"), subject.MANIFEST_HASH)
+            reviewed = json.loads(subject.WORKER_PROFILE.read_bytes())
+            for name in ("Cargo.lock", "Cargo.toml"):
+                key = (subject.ORIGINAL / name).relative_to(subject.ROOT).as_posix()
+                self.assertEqual(subject.sha(worker / name), reviewed[key])
             self.assertIn("inventory_release()?;", new)
 
     def test_inventory_staging_requires_the_exact_reviewed_filesystem(self):

@@ -1,0 +1,33 @@
+# WPF and the ordinary Windows x64 editor on the local console
+
+Use the dedicated Windows Server 2025 VM with its 3072 MiB memory allocation. Compare three launches of the installed 3.0.4 WPF application with three launches of the ordinary Rust desktop executable on the same unlocked console. The inventory worker comes from the tray compiler at the desktop compiler's revision. The eleven metrics and their [predeclared tolerances](../windows-performance/metrics.py) apply to this guest and this run.
+
+## Prepare the original inputs
+
+In a checkout containing the original compiler commits, extract the two native ETW observers into a new directory for the read-only input disc.
+
+```sh
+python3 -IB tools/rust-qa/windows-local/performance_guest.py prepare \
+  --file-archive artifacts/rust/hosted-msi-interop/45902089309/x64-Rust.zip \
+  --present-archive artifacts/rust/hosted-windows-transitions/45979619561/windows-x64.zip \
+  --msi artifacts/rust/legacy-installer-inputs/v3.0.4/immich-folder-watch-3.0.4-win-x64.msi \
+  --output artifacts/rust/windows-painter-ordinary/performance-observers
+```
+
+The preparation verifies the original ZIP against its Actions SHA-256 and hashes its exact executable member. It compares the C++ and header bytes with the historical compiler commits. The receipt identifies both [file observer run 45902089309](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45902089309) and [presentation observer run 45979619561](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45979619561). Use the original x64 MSI with SHA-256 `419938c3fec0c113bf0f33dbf1a9bd4a6748df1e7930acb20fec5fc3f265a187` and install it on the disposable guest before signing in to the measurement account.
+
+For the ordinary compiler at `f997ee86395308fe1e6916e1b19881809d6282a1`, use desktop artifact `15271069768` and tray artifact `15271208170`. Retain both unmodified ZIPs and their Actions metadata. Include the observer checkout, its Git objects and the compiler commit in the offline source bundle. The new recorder reads the original inventory observer blob at the requested compiler commit and verifies its digest against the authenticated tray ZIP. This identifies the file in the old compiler receipt separately from the local measurement script. [Desktop compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263594) · [Tray compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263764)
+
+## Run under the standard account
+
+Sign in to the console as `IFW-QA25\ifw-test` with the network disconnected. Exit the installer administrator session first. The product's Local AppData directory and Startup shortcut must be absent, and the shipping application must be stopped. Use a fresh writable output directory outside the test profile. The full scan needs at least 4 GiB free for the sequential ETL and empty media corpus.
+
+```powershell
+python -IB tools/rust-qa/windows-local/performance_guest.py run --observers D:\observers --desktop D:\desktop.zip --desktop-sha256 6c231020d3b4174907438b2094829188a7e605ec9958c8ce61c15795d7d9bd45 --tray D:\tray.zip --tray-sha256 a0c30917b512be7689d824c66eace3e5758a31a50c97e1e63dc3acb31134e602 --head f997ee86395308fe1e6916e1b19881809d6282a1 --output C:\ifw-qa\performance-result
+```
+
+The observer checks the current token, native architecture, VM, input desktop, MSI registration and installed executable. The WPF process uses the standard account’s genuine Known Folders. The observer creates its settings directory exclusively and pins its identity throughout the run. The Rust worker uses a private directory with its own marker and config. Both subjects point at an exclusive, unserved loopback socket. Cleanup removes owned data and checks the original desktop, settings directory, Startup shortcut and WPF process state.
+
+The WPF medians establish the budget before the first Rust launch. Each idle trial includes two 15-second intervals, two deliberate reopens and eight measured close/reopen pairs. The scan observer follows a single PID across two passes over 100,000 empty files and checks window responses against the observed file operations. The Rust presentation reader verifies each ordinary window generation, its mesh-bearing GDI transfers, calibration intervals and the independent DXGI/D3D9 trace. [GDI reader](../windows-performance/cpu_frames.py) · [Inventory coverage](../windows-inventory/scan.py)
+
+Retain the complete output, including `inputs.json`, `etw-admission.json`, the original subject and observer logs, `reference-budget.json` and `result.json`. A standard token that receives `START_ERROR 5` keeps its existing privileges. When file ETW is unavailable the two scan limits stay open. When presentation ETW is unavailable the two present rates stay open. Startup, job CPU, working set and idle window responses can still qualify. A metric enters the comparison only with measurements from all three trials on each side. `within-limits` returns zero. A partial result or a measured limit violation returns one and identifies each affected metric.

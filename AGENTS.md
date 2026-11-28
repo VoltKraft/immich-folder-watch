@@ -314,7 +314,7 @@ to reconcile project decisions, defaults, and recorded state.
   for the isolated x64 console. For the [ARM64 banner](tools/rust-qa/windows-services/toast-history.md#visible-normal-winrt-popup),
   replay the separate screen capture against the notification history from the same job.
   Preserve the [original job CPU and member working sets](docs/rust/rw02-windows-window.md#process-accounting-for-the-same-host-wpf-budget)
-  in the three-trial WPF budget. Compare Windows renderer timings with the same host's WPF reference and
+  in the three-trial WPF budget. On the local Windows x64 VM use the [installed WPF and ordinary GUI comparison](tools/rust-qa/windows-local/performance.md) with the original ETW observers. Compare Windows renderer timings with the same host's WPF reference and
   qualify the [GDI control](tools/rust-qa/windows-gdi-control/README.md)
   with observed screen pixels and independent file activity.
   Use the [Windows x64 frame observer](tools/rust-qa/windows-frame-cost/README.md)

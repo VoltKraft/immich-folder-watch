@@ -324,6 +324,13 @@ def wpf_profile(media, endpoint):
         raise ValueError("The genuine WPF host requires the disposable GitHub-hosted Windows profile")
     product = known_folder("f1b32785-6fba-4fcf-9d55-7b8e7f157091") / "Immich Folder Watch"
     shortcut = known_folder("b97d20bb-f46a-4c97-ba10-5e3608430854") / "Immich Folder Watch.lnk"
+    with owned_wpf_profile(media, endpoint, product, shortcut) as path:
+        yield path
+
+
+@contextlib.contextmanager
+def owned_wpf_profile(media, endpoint, product, shortcut):
+    """Own only the newly created settings directory on an authenticated disposable desktop."""
     absent(shortcut)
     absent(product)
     api = Win32()
