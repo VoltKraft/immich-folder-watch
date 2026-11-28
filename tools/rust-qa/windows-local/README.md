@@ -353,6 +353,16 @@ The first command runs the combined executable against a temporary profile and t
 
 The second command uses the dual-build editor for the CPU painter and the tray archive for its wgpu control and common inventory worker. It checks real filename edits on both private desktops, WARP/GDI transfers on the ordinary editor, worker shutdown and restoration of the console. Keep the complete output with both original archives. Add `--replay` to the second command to read the captured images and logs again from the same observer checkout. [Editor and pixel checks](cpu-painter.md)
 
+### Ordinary dual build on Server 2025 at ecd4ed4
+
+The standard user ran both commands in console session 1 on the offline 3072 MiB guest at `ecd4ed442b4f558a834e9f450b74a0289c463339`. The guest verified the original compiler ZIPs against their Actions digests. A separate host replay reproduced the dual build's 255 packages and 287 Cargo units, both PE identities and their imports. The combined executable's SHA-256 was `3b873c9d102e62a0bea2f3890eddb440a841b35534bf130473e9b3919a1c9cad`. The ordinary editor's SHA-256 was `3a6322c6c1055ccce70a85298139cf326d8d3503e33d50ef56ed16c93fc6b2e8`. [Dual compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46184824224/artifacts/15279014541) · [Tray compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46184824182/artifacts/15279274391)
+
+The smoke test passed the SQLite identity and extension-loading check, YAML timestamp round trip, mesh and native eframe checks, Windows Shell binding and WebSocket ping. For all five shipping upload vectors, Windows allowed renaming the held file and replacing its original path. Each retry started at offset zero and returned the original contents and device asset ID.
+
+The ordinary editor and the wgpu control each changed 209 pixels in the observed filename field. Both selected the Microsoft Basic Render Driver. The ordinary editor completed 151 full, mesh-bearing GDI transfers, including 91 and 42 during the two input intervals, with zero partial transfers. The wgpu control emitted zero CPU/GDI frame records. In each trial the visible Quit button stopped the original GUI and inventory worker and the supervisor restored the Default desktop. [Native WARP and pixel observer](cpu-painter.md)
+
+The original guest ZIP has SHA-256 `ded272e270dbd69ff9da0ef1081cee11bdbf3f41b4c45a6515066f635be9795e` (37,575 bytes, 41 members). The input media, original byte stream, replay, ACPI shutdown and slot records are under `artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-dual-ecd4ed4/`. After shutdown the host verified release of the exclusive slot, removal of the temporary overlays and preservation of the original disk identities, sizes and modification times.
+
 ### Combined profile on Server 2025 at 36190f1
 
 The standard user on the offline 4 GiB Windows Server 2025 VM ran
