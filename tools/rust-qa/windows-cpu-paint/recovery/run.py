@@ -55,7 +55,8 @@ def observe(gui, worker_image, api, out, record, *, local_temp=None):
         if local_temp is not None:
             inventory_keys.update(("IFW_QA_LOCAL_WINDOWS", "IFW_QA_LOCAL_TEMP"))
         env = {key: value for key, value in generated.items() if not key.startswith("IFW_QA_") or key in inventory_keys}
-        env.update(IFW_QA_GRAPHICS="recover")
+        closing = record.get("lossVisibility") == "closing"
+        env.update(IFW_QA_GRAPHICS="close-loss" if closing else "recover")
         if local_temp is None:
             env[DX12_WAIT_OPTION] = "Wait"
         else:
@@ -84,6 +85,7 @@ def observe(gui, worker_image, api, out, record, *, local_temp=None):
         record.update(pids=[proc.pid, worker], creation100ns=[api.process_identity(h) for h in handles],
                       fields=[], workers=[], frequency=api.frequency)
         identify = native_root()
+        is_window = recorder.bind(c.WinDLL("user32", use_last_error=True), "IsWindow", w.BOOL, w.HWND)
 
         def text():
             # Ignore a possibly incomplete last write while the worker is logging.
@@ -120,9 +122,31 @@ def observe(gui, worker_image, api, out, record, *, local_temp=None):
             proc.stdin.write(value)
             proc.stdin.flush()
 
-        def hidden_fault(hwnd, root):
+        def root_state(hwnd):
+            owner = w.DWORD()
+            exists = bool(is_window(hwnd))
+            thread = int(windows.owner(hwnd, c.byref(owner)))
+            return dict(hwnd=hwnd, exists=exists, pid=owner.value, tid=thread,
+                        visible=bool(windows.is_visible(hwnd)), existsAfter=bool(is_window(hwnd)))
+
+        def close_failure(hwnd):
             windows.pump()
-            hidden = record["hiddenLoss"] = dict(closeQpc=api.clock(), closeCursor=len(windows.events))
+            raw = text()
+            fault_lines = [line for line in raw.decode().splitlines() if line.startswith(("GRAPHICS_", "WINDOW_"))]
+            return dict(qpc=api.clock(), root=root_state(hwnd), logBytes=len(raw), logSha256=sha256(raw).hexdigest(),
+                        deviceAndWindowLines=fault_lines, windowEvents=list(windows.events),
+                        lifetimes=list(lifetime.events), eventCursor=len(windows.events), lifetimeCursor=len(lifetime.events))
+
+        def after_close(hwnd, root):
+            windows.pump()
+            if identify(hwnd, proc.pid) != root:
+                raise ValueError("The editor root changed before its native Close")
+            hidden = record["closeLoss" if closing else "hiddenLoss"] = {}
+            if closing:
+                hidden["beforeClose"] = dict(**snapshot(), root=root, lifetimes=len(lifetime.events))
+            hidden.update(closeQpc=api.clock(), closeCursor=len(windows.events))
+            if closing:
+                record["destroyQpc"] = hidden["closeQpc"]
             windows.close_window(hwnd)
 
             def closed():
@@ -131,26 +155,34 @@ def observe(gui, worker_image, api, out, record, *, local_temp=None):
                         and any(e["event"] == "hide" and e["hwnd"] == hwnd
                                 for e in windows.events[hidden["closeCursor"]:]))
 
-            recorder.await_value(closed, "Original editor hidden by its native Close", timeout=10)
-            if windows.is_visible(hwnd) or identify(hwnd, proc.pid) != root:
-                raise ValueError("The original root was replaced before the hidden device fault")
-            hidden["hidden"] = dict(**snapshot(), root=root, events=len(windows.events), lifetimes=len(lifetime.events))
-            record["destroyQpc"] = api.clock()
-            command(b"G")
+            if not closing:
+                recorder.await_value(closed, "Original editor hidden by its native Close", timeout=10)
+                if windows.is_visible(hwnd) or identify(hwnd, proc.pid) != root:
+                    raise ValueError("The original root was replaced before the hidden device fault")
+                hidden["hidden"] = dict(**snapshot(), root=root, events=len(windows.events), lifetimes=len(lifetime.events))
+                record["destroyQpc"] = api.clock()
+                command(b"G")
 
             def released():
                 live()
                 lines = text().splitlines()
-                if windows.visible() is not None or any(s.startswith(b"GRAPHICS_ATTEMPT generation=2 ") for s in lines):
+                shown = windows.visible()
+                if any(s.startswith(b"GRAPHICS_ATTEMPT generation=2 ") for s in lines) or (
+                        shown is not None and (not closing or shown != hwnd)):
                     raise ValueError("The hidden editor reopened without an explicit Open")
-                return (b"GRAPHICS_RETRY generation=1" in lines and any(s.startswith(b"WINDOW_RELEASED ") for s in lines)
+                return (shown is None and not is_window(hwnd) and b"GRAPHICS_RETRY generation=1" in lines
+                        and any(s.startswith(b"WINDOW_RELEASED ") for s in lines)
                         and any(h == hwnd and action == "destroy" for h, action, _ in lifetime.events))
 
             recorder.await_value(released, "Hidden device and original HWND released", timeout=30)
             hidden["released"] = snapshot()
+            if closing:
+                hidden["released"].update(events=len(windows.events), lifetimes=len(lifetime.events), rootState=root_state(hwnd))
             recorder.await_value(lambda: released() and completed(text().decode()) > hidden["released"]["passes"],
                                  "Original inventory progressed while the failed editor stayed hidden", timeout=20)
             hidden["beforeOpen"] = dict(**snapshot(), events=len(windows.events), lifetimes=len(lifetime.events))
+            if closing:
+                hidden["beforeOpen"]["rootState"] = root_state(hwnd)
             hidden["openQpc"] = api.clock()
             command(b"O")
 
@@ -170,8 +202,15 @@ def observe(gui, worker_image, api, out, record, *, local_temp=None):
             recorder.await_value(lambda: live() and completed(text().decode()) >= 2, "Initial empty inventories", timeout=20)
             record["workers"].append(snapshot())
             if phase == "before":
-                if record.get("lossVisibility") == "hidden":
-                    hidden_fault(hwnd, root)
+                if record.get("lossVisibility") in ("hidden", "closing"):
+                    try:
+                        after_close(hwnd, root)
+                    except Exception:
+                        try:
+                            record["closeFailure"] = close_failure(hwnd)
+                        except Exception as detail:
+                            record["closeFailureError"] = f"{type(detail).__name__}: {detail}"
+                        raise
                 else:
                     record["destroyQpc"] = api.clock()
                     command(b"G")

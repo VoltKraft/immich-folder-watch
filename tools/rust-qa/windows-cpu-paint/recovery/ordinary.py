@@ -44,6 +44,7 @@ def observer_sources(head):
         "windows-warm-window/observe.py", "windows-warm-window/frame_latency.py", "windows-cpu-paint/measure.py",
         "windows-gdi-present/gdi_case.py", "windows-performance/run.py", "windows-performance/native.py",
         "windows-inventory/scan.py", "windows_observer.py", "observe-windows-gui.py", "observe-windows-input.ps1",
+        "graphics/close_trace.py",
         "windows-reader/Keyboard.cs", "windows-reader/clipboard.ps1")]
     verify = runpy.run_path(str(QA / "windows-services/service_sources.py"))["verify_checkout"]
     return verify(ROOT, paths, head)
@@ -88,6 +89,8 @@ def main(args):
         gui, worker, inputs = compiler_inputs(args, archives, Path(work))
         if args.hidden_loss:
             inputs["lossVisibility"] = "hidden"
+        elif args.close_loss:
+            inputs["lossVisibility"] = "closing"
         if args.replay:
             record = recovery.read(out / "result.json")
             if record["status"] != "passed":
@@ -108,6 +111,8 @@ def main(args):
                 record["status"] = "passed"
             except Exception as exc:
                 record.update(status="incomplete", error=f"{type(exc).__name__}: {exc}")
+                if (out / "subject.log").is_file():
+                    record["subjectLog"] = recovery.sha(out / "subject.log")
                 record["returnedConsole"] = desk.context()
                 raise
             finally:
@@ -122,6 +127,9 @@ if __name__ == "__main__":
     for key in ("desktop-sha256", "tray-sha256", "head"):
         parser.add_argument("--" + key, required=True)
     parser.add_argument("--replay", action="store_true")
-    parser.add_argument("--hidden-loss", action="store_true",
-                        help="Close the original editor before device loss and observe it until an explicit Open")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--hidden-loss", action="store_true",
+                       help="Close the original editor before device loss and observe it until an explicit Open")
+    modes.add_argument("--close-loss", action="store_true",
+                       help="Destroy the original WARP device during delivery of its visible root's WM_CLOSE")
     main(parser.parse_args())

@@ -36,7 +36,7 @@ def sample(root, phase, hwnd, qpc):
     return dict(root=dict(pid=1, tid=3, hwnd=hwnd, width=64, height=40), qpc=qpc, field=device.sha(base))
 
 
-def fixture(root, *, hidden=False):
+def fixture(root, *, hidden=False, closing=False):
     old, new = 444, 777
     passes = lambda n: f"INVENTORY_COMPLETE files=0 changed=0 pass={n}\n"
     text = "INVENTORY_WORKER pid=2\n" + generation(1) + draw(old, 11) + passes(0) + passes(1)
@@ -55,9 +55,16 @@ def fixture(root, *, hidden=False):
         text += "WINDOW_HIDDEN\n"
         events.append(dict(event="hide", hwnd=old, root=True))
         closed = dict(**snapshot(19), events=2, lifetimes=1)
-    text += ("GRAPHICS_DESTROY generation=1\n" + device.LOSS + "\nGDI_PRESENT_END frames=1 partial=0\n"
-             "GRAPHICS_ERROR device_lost=true detail=None\nGRAPHICS_RETRY generation=1\n")
-    if hidden:
+    if closing:
+        held = dict(**snapshot(18), lifetimes=1)
+        text += f"GRAPHICS_CLOSE_REQUEST generation=1 root={old}\n"
+    text += "GRAPHICS_DESTROY generation=1\n" + device.LOSS + "\n"
+    if closing:
+        text += f"GRAPHICS_CLOSE_APPLIED generation=1 root={old} intent=HiddenByUser\n"
+        events.append(dict(event="hide", hwnd=old, root=True))
+    text += ("GDI_PRESENT_END frames=1 partial=0\nGRAPHICS_ERROR device_lost=true detail=None\n"
+             "GRAPHICS_RETRY generation=1\n")
+    if hidden or closing:
         text += "WINDOW_RELEASED passes=2\n"
         released = snapshot(25)
         text += passes(2)
@@ -65,7 +72,7 @@ def fixture(root, *, hidden=False):
     events.append(dict(event="show", hwnd=new, root=True))
     text += generation(2) + draw(new, 41)
     snapshots.append(snapshot(52))
-    text += passes(3 if hidden else 2)
+    text += passes(3 if hidden or closing else 2)
     snapshots.append(snapshot(56))
     text += "GDI_PRESENT_END frames=1 partial=0\nDRAINED passes=7\n"
     log = root / "subject.log"
@@ -78,6 +85,13 @@ def fixture(root, *, hidden=False):
     if hidden:
         closed["root"] = record["fields"][0]["root"].copy()
         record.update(lossVisibility="hidden", hiddenLoss=dict(closeCursor=1, closeQpc=18, hidden=closed,
+                      released=released, beforeOpen=opening, openQpc=34))
+    if closing:
+        held["root"] = record["fields"][0]["root"].copy()
+        gone = dict(hwnd=old, exists=False, existsAfter=False, pid=0, tid=0, visible=False)
+        released.update(lifetimes=2, events=2, rootState=gone)
+        opening["rootState"] = gone
+        record.update(lossVisibility="closing", closeLoss=dict(closeCursor=1, closeQpc=20, beforeClose=held,
                       released=released, beforeOpen=opening, openQpc=34))
     return record
 
@@ -116,6 +130,43 @@ class RecoveryTests(unittest.TestCase):
                     changed["hiddenLoss"]["beforeOpen"]["events"] += 1
                 with self.assertRaises(ValueError):
                     device.check(self.root, changed)
+
+    def test_visible_root_close_is_applied_during_confirmed_loss_before_retry(self):
+        record = fixture(self.root, closing=True)
+        self.assertEqual(device.check(self.root, record)["workerPassesWhileReleased"], 1)
+        raw = (self.root / "subject.log").read_text()
+        applied = "GRAPHICS_CLOSE_APPLIED generation=1 root=444 intent=HiddenByUser"
+        for before, after in (("GRAPHICS_CLOSE_REQUEST generation=1 root=444", ""),
+                              (applied, applied.replace("444", "777")), (applied, applied.replace("HiddenByUser", "Visible")),
+                              (applied, applied + "\n" + applied),
+                              (device.LOSS + "\n" + applied, applied + "\n" + device.LOSS)):
+            with self.subTest(change=after), self.assertRaises(ValueError):
+                device.generations(raw.replace(before, after), 444)
+        with self.assertRaises(ValueError):
+            device.generations(raw)
+
+    def test_close_loss_binds_initial_visible_root_release_idle_worker_and_explicit_open(self):
+        good = fixture(self.root, closing=True)
+        for field, changes in (
+                ("beforeClose", {"root": {**good["fields"][0]["root"], "hwnd": 777}}),
+                ("released", {"lifetimes": 1}), ("released", {"qpc": 20}),
+                ("released", {"rootState": {**good["closeLoss"]["released"]["rootState"], "exists": True}}),
+                ("beforeOpen", {"events": 3}), ("beforeOpen", {"lifetimes": 3}),
+                ("released", {"logSha256": "9" * 64}),
+                ("beforeOpen", {k: good["closeLoss"]["released"][k] for k in ("passes", "logSha256", "logBytes")})):
+            with self.subTest(field=field, changes=changes), self.assertRaises(ValueError):
+                changed = deepcopy(good)
+                changed["closeLoss"][field].update(changes)
+                device.check(self.root, changed)
+        for replacement in ({"openQpc": 25}, {"closeCursor": 0}):
+            with self.subTest(replacement=replacement), self.assertRaises(ValueError):
+                changed = deepcopy(good)
+                changed["closeLoss"].update(replacement)
+                device.check(self.root, changed)
+        changed = deepcopy(good)
+        changed["closeLoss"]["beforeOpen"]["job"]["members"][1]["creation100ns"] += 1
+        with self.assertRaises(ValueError):
+            device.check(self.root, changed)
 
     def test_swapped_gui_or_worker_and_failed_quit_do_not_qualify(self):
         for key, value in (("passes", 2), ("logSha256", "0" * 64)):

@@ -13,6 +13,7 @@ sys.path.insert(0, str(HERE.parent))
 import cpu_build
 from inputs import recorder, sha
 from frame_latency import visible_fields
+from graphics.close_trace import closed_root
 
 spec = importlib.util.spec_from_file_location("cpu_paint_measurement", HERE.parent / "measure.py")
 paint = importlib.util.module_from_spec(spec)
@@ -41,15 +42,20 @@ def sources(revision):
     return result
 
 
-def generations(text):
+def generations(text, close_hwnd=None):
     lines = text.splitlines()
     tags = ("GRAPHICS_ATTEMPT ", "GRAPHICS_MEMORY ", "GRAPHICS_READY ", "GRAPHICS_DESTROY ", "GRAPHICS_LOST ",
-            "GRAPHICS_ERROR ", "GRAPHICS_RETRY ", "GRAPHICS_UNAVAILABLE ", "ADAPTER ", "CPU_PAINT_FALLBACK")
+            "GRAPHICS_ERROR ", "GRAPHICS_RETRY ", "GRAPHICS_UNAVAILABLE ", "GRAPHICS_CLOSE_",
+            "ADAPTER ", "CPU_PAINT_FALLBACK")
     sequence = [line for line in lines if line.startswith(tags)]
     error = [line for line in sequence if line.startswith("GRAPHICS_ERROR ")]
+    request, applied = [], []
+    if close_hwnd is not None:
+        request = [f"GRAPHICS_CLOSE_REQUEST generation=1 root={close_hwnd}"]
+        applied = [f"GRAPHICS_CLOSE_APPLIED generation=1 root={close_hwnd} intent=HiddenByUser"]
     if (len(error) != 1 or not error[0].startswith("GRAPHICS_ERROR device_lost=true detail=")
             or sequence != ["GRAPHICS_ATTEMPT generation=1 policy=preferred", "GRAPHICS_MEMORY generation=1 hint=MemoryUsage",
-                            "GRAPHICS_READY generation=1", ADAPTER, "GRAPHICS_DESTROY generation=1", LOSS, error[0],
+                            "GRAPHICS_READY generation=1", ADAPTER, *request, "GRAPHICS_DESTROY generation=1", LOSS, *applied, error[0],
                             "GRAPHICS_RETRY generation=1", RETRY, "GRAPHICS_MEMORY generation=2 hint=MemoryUsage",
                             "GRAPHICS_READY generation=2", ADAPTER]):
         raise ValueError("Expected exactly one real WARP loss and one successful CPU-policy recreation")
@@ -119,11 +125,42 @@ def hidden_interval(record, raw):
     return opening["passes"] - released["passes"]
 
 
+def close_interval(record, raw):
+    fault = record["closeLoss"]
+    held, released, opening = (fault[key] for key in ("beforeClose", "released", "beforeOpen"))
+    first, second = record["fields"]
+    old, new = first["root"]["hwnd"], second["root"]["hwnd"]
+    events, lifetimes = record["windowEvents"], record["lifetimes"]
+    start, end, reopen = fault["closeCursor"], released["events"], opening["events"]
+    gone = dict(hwnd=old, exists=False, existsAfter=False, pid=0, tid=0, visible=False)
+    if (held["root"] != first["root"] or any(row["rootState"] != gone for row in (released, opening))
+            or not record["workers"][0]["qpc"] <= held["qpc"]
+            <= fault["closeQpc"] == record["destroyQpc"] < released["qpc"] < opening["qpc"]
+            <= fault["openQpc"] < second["qpc"][0]
+            or not 0 < held["lifetimes"] < released["lifetimes"] <= opening["lifetimes"] <= len(lifetimes)
+            or not 0 < start <= end <= reopen <= len(events)
+            or not any(e["event"] == "show" and e["hwnd"] == old for e in events[:start])
+            or any(e["event"] == "show" and (e["hwnd"] in (old, new) or e["root"]) for e in events[start:reopen])
+            or not any(e["event"] == "show" and e["hwnd"] == new for e in events[reopen:])
+            or [a for h, a, _ in lifetimes[:held["lifetimes"]] if h == old] != ["create"]
+            or [a for h, a, _ in lifetimes[:released["lifetimes"]] if h == old] != ["create", "destroy"]
+            or any(h == new for h, _, _ in lifetimes[:opening["lifetimes"]])):
+        raise ValueError("The original WM_CLOSE root, destruction or explicit Open was not observed in order")
+    before = raw[:held["logBytes"]].decode().splitlines()
+    for row in (released, opening):
+        closed_root(raw[:row["logBytes"]], old)
+    if (any(line.startswith(("GRAPHICS_CLOSE_", "GRAPHICS_DESTROY ", "WINDOW_RELEASED ")) for line in before)
+            or opening["passes"] <= released["passes"]):
+        raise ValueError("The original worker did not advance after the closing device and HWND were released")
+    return opening["passes"] - released["passes"]
+
+
 def check(out, record, gui_name="cpu.exe"):
     raw = (out / "subject.log").read_bytes()
     text = raw.decode()
-    first, second = generations(text)
     before, after = record["fields"]
+    visibility = record.get("lossVisibility", "visible")
+    first, second = generations(text, before["root"]["hwnd"] if visibility == "closing" else None)
     process, worker = record["pids"]
     low, high = before["qpc"]
     lower, upper = after["qpc"]
@@ -142,10 +179,11 @@ def check(out, record, gui_name="cpu.exe"):
                                    < snapshots[2]["qpc"] <= quit_at):
         raise ValueError("Missing process observations across device destruction and recovery")
     ordered = list(snapshots)
-    visibility = record.get("lossVisibility", "visible")
-    if visibility == "hidden":
+    if visibility == "hidden" and "closeLoss" not in record:
         ordered[1:1] = [record["hiddenLoss"][key] for key in ("hidden", "released", "beforeOpen")]
-    elif visibility != "visible" or "hiddenLoss" in record:
+    elif visibility == "closing" and "hiddenLoss" not in record:
+        ordered[1:1] = [record["closeLoss"][key] for key in ("beforeClose", "released", "beforeOpen")]
+    elif visibility != "visible" or "hiddenLoss" in record or "closeLoss" in record:
         raise ValueError("Invalid device loss visibility")
     previous = 0
     for row in ordered:
@@ -181,6 +219,8 @@ def check(out, record, gui_name="cpu.exe"):
                   workerPassesAfterRecovery=snapshots[2]["passes"] - snapshots[1]["passes"])
     if visibility == "hidden":
         result["workerPassesWhileReleased"] = hidden_interval(record, raw)
+    elif visibility == "closing":
+        result["workerPassesWhileReleased"] = close_interval(record, raw)
     return result
 
 

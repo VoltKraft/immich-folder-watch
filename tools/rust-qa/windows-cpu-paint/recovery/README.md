@@ -74,6 +74,20 @@ hidden through teardown and another completed inventory before an explicit
 Open. The original job, WinEvents, device log and screen crops bind the
 subsequent replacement window and edit to the same GUI and worker.
 
+To exercise device loss during delivery of the visible editor's own Close
+request, add `--close-loss` to recording and replay and use a fresh output
+directory. The observer delivers `WM_CLOSE` to the verified original HWND.
+The isolated GUI's `IFW_QA_GRAPHICS=close-loss` mode destroys its first WARP
+device inside that root's event handler and waits for the real `Destroyed`
+callback. The reader matches the request and applied `HiddenByUser` intent to
+the same HWND, followed by retry and release. Before sending Open it verifies
+the first HWND's destruction, the absence of an intervening show or second
+device, and another completed inventory from the same worker. Use this mode
+with an ordinary x64 compiler containing the close-loss fixture.
+An incomplete close records the original HWND's current Win32 existence,
+visibility and owner, the collected window events and the SHA-256 of the
+complete log prefix inspected before the job is cleaned up.
+
 Preserve both ZIPs and the complete observation directory, including
 `result.json`, `subject.log`, and the original field reports and PNGs. On
 the recorded observer checkout, pass the same inputs and add `--replay`.

@@ -1,6 +1,8 @@
 """Bind the ordinary device loss to the original compiler evidence, console and changed HWNDs."""
 from copy import deepcopy
 from pathlib import Path
+import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
@@ -11,6 +13,15 @@ from test_device_recovery import fixture
 
 
 class OrdinaryRecoveryTests(unittest.TestCase):
+    def test_native_close_and_hidden_loss_flags_cannot_select_the_same_observation(self):
+        cli = Path(ordinary.__file__)
+        result = subprocess.run([sys.executable, "-IB", str(cli), "--desktop", "desktop.zip",
+                                 "--desktop-sha256", "1" * 64, "--tray", "tray.zip", "--tray-sha256", "2" * 64,
+                                 "--head", "3" * 40, "--output", "test", "--hidden-loss", "--close-loss"],
+                                capture_output=True, text=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("not allowed with argument --hidden-loss", result.stderr)
+
     def setUp(self):
         temp = TemporaryDirectory()
         self.addCleanup(temp.cleanup)
