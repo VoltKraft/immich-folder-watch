@@ -134,6 +134,48 @@ The independent `root-verified.json` has SHA-256
 [Ordinary GUI compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299757/artifacts/15276036908) ·
 [Worker and recorder](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299691/artifacts/15276495985).
 
+### Direct observation of the same HWND during the two calibration reopens
+
+Observer `1b64f3e` takes a second visibility reading during each deliberate
+Rust calibration. A separate thread first checks that the retained top-level
+HWND is hidden. It then samples `IsWindowVisible` until the call returns true.
+The observer verifies the HWND's owning PID, UI thread and root before and
+after the change. It records both endpoints of each native call on the
+performance-counter clock. A complete mesh-bearing GDI transfer must start
+after either the positive call returned or the independent enumeration
+confirmed the visible editor. The eight timed close/reopen pairs continue
+to use the original enumeration. [Visibility sampler](../windows-performance/calibration_visibility.py)
+
+In a separate native calibration on the original `8357fe7` executable, HWND
+`262704` belonged to GUI PID 732 and UI thread 2264. Two threads of observer
+PID 1068 saw it become visible 6.4203 and 7.5763 ms before the corresponding
+enumerations returned. Three complete mesh-bearing transfers followed each
+direct reading. The original guest ZIP has SHA-256
+`79efa0781c6fa46905b2903d2e7b8ffc8d8aec89823bdd1032a9a12c9d79c4da`.
+
+The subsequent single comparison on a 3072 MiB Server 2025 VM completed
+three WPF and three Rust trials. All eleven metrics met the limits calculated
+from that run's WPF reference. Each application completed both 100,000-file
+passes in each scan. Across the six Rust calibration reopens the direct
+visible reading preceded enumeration by 4.8321 to 11.7507 ms. Three
+complete editor transfers followed the direct reading in every control.
+
+| Metric | Rust median | Same-run WPF limit |
+| --- | ---: | ---: |
+| Startup, ms | 261.34 | 1627.18 |
+| Visible / hidden CPU, % of one core | 0 / 0 | 5.140 / 5.554 |
+| Visible / hidden working set, MiB | 57.30 / 56.20 | 143.57 / 140.86 |
+| Idle close / reopen p95, ms | 14.6602 / 12.5284 | 18.221 / 18.683 |
+| Scan close / reopen p95, ms | 10.9266 / 16.3746 | 35.259 / 25.943 |
+| Visible / hidden presentations per second | 0 / 0 | 0.133 / 0.067 |
+
+The original 39-file `direct-calibration-8357fe7/perf/attempt-1/original-guest.zip`
+has SHA-256 `423e59dfa60306a541b0e7bf6bfc15a13fe226c4d1ae25077f363ae12f10c57d`.
+The detached replay of all six trials produced `host-verified.json`,
+SHA-256 `150fad8281237e692c66dd091cdbf59c8eb50b8cdc516770717e85b6105b8486`.
+The earlier comparison on the same executable recorded an idle reopen p95
+of 18.6807 ms against its independently frozen 17.603 ms limit.
+
 ## Ordinary x64 result at f997ee8
 
 ### Complete repeat with the file observer
