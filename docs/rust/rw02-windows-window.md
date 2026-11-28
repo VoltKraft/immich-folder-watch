@@ -1363,3 +1363,32 @@ the original HWND destroyed. That trial stopped before deliberate Open.
 Its original ZIP is under `artifacts/rust/local-windows-server-2025-x64/20261128/entrypoints-6eb3a12/hidden/attempt-1/`
 with SHA-256 `24ee5e7190b5a0b8ff57af433a8b4ec541952a79934cd1dd288742fa135ca4cc`.
 [Recovery and hidden-state checks](../../tools/rust-qa/windows-cpu-paint/recovery/README.md#ordinary-retained-editor-on-the-local-windows-x64-console).
+
+### Native window destruction before an explicit Open at 8357fe7
+
+The local Server 2025 x64 guest ran the ordinary editor from `8357fe7`.
+The following trials used the same executable and original inventory
+worker. In each case the DX12 device reported destruction, the editor
+recovered the focused draft, the next edit changed 177 field pixels, and
+Quit drained the worker and GUI with exit zero.
+
+| State at device loss | Original → replacement HWND | Worker PID | Full frames during the two edits | Original guest ZIP SHA-256 |
+| --- | --- | ---: | --- | --- |
+| Visible | 655752 → 590250 | 4904 | 94 and 43 | `8464aef0092e60331ed4244776d8c26543aa680e69cf0e362409f48e56df3fcf` |
+| Already hidden by Close | 131420 → 196956 | 1520 | 99 and 44 | `0f4f1bb5c50a891df314b34ea62316f28bd567ebcbcaf4a5c63689a23c166736` |
+| During delivery of WM_CLOSE | 262668 → 328204 | 5348 | 99 and 43 | `2ecc86eae7bd3bec7b271859459d66ac7ed5fb80dcf9fe93769a73d1e3193902` |
+
+In both Close cases the owner loop returned successfully. The native
+observer recorded destruction of the original HWND and an additional
+inventory while the window was closed. The replacement appeared only after
+explicit Open. Each worker completed another inventory after reopening.
+In the simultaneous case the original HWND received WM_CLOSE before device
+destruction, and the GUI recorded the hidden intent before retrying.
+
+The three `original-guest.zip` files are in the `recovery`, `hidden` and
+`closing` subdirectories of
+`artifacts/rust/local-windows-server-2025-x64/20261128/dispatch-8357fe7/`
+under `attempt-1/`. The ordinary GUI SHA-256 was
+`40b0936a3cbbdf90d8d19e8fc6753f779a2f442b3eec4a9172ea6dbee0a66949`.
+[Original GUI compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299757/artifacts/15276036908) ·
+[Original worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299691/artifacts/15276495985).

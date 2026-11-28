@@ -76,6 +76,10 @@ trial inventoried a new file while closed and another after reopening. Separate
 visible-loss controls also passed on both desktops.
 With an Intel Iris Xe the same Wayland Close retired the original window.
 Explicit Open rendered the recovered editor on llvmpipe.
+At `8357fe7` the local Windows x64 guest also passed all three device-loss
+cases. Both the already hidden HWND and the HWND receiving WM_CLOSE were
+destroyed before explicit Open. The same worker completed another inventory
+while closed and after reopening. [Three original native trials](rust/rw02-windows-window.md#native-window-destruction-before-an-explicit-open-at-8357fe7).
 [Local activation](../tools/rust-qa/windows-local/activation.md#local-server-2025-result-at-6eb3a12) ·
 [Windows recovery](rust/rw02-windows-window.md#visible-and-hidden-device-loss-in-the-local-x64-editor-at-6eb3a12) ·
 [Linux results](rust/rw02-graphics.md#native-close-during-device-loss).

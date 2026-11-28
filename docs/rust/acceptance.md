@@ -73,6 +73,12 @@ second file afterward. Both visible-loss controls also recovered the
 focused draft and accepted another key.
 [Original graphics observations](rw02-graphics.md#native-close-during-device-loss).
 
+At `8357fe7` Windows x64 passed visible, already hidden and simultaneous
+Close/device-loss trials on the local guest. Both closed HWNDs were
+destroyed before explicit Open. Each original worker continued while
+closed and after the new editor accepted input.
+[Native windows, frame counts and original archives](rw02-windows-window.md#native-window-destruction-before-an-explicit-open-at-8357fe7).
+
 On the local Windows x64 guest at `6eb3a12` all eleven WPF resource limits
 passed in three paired trials. All 827 bounded reopens recorded a full
 editor mesh transfer before the next Close. In 826 intervals a transfer
