@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import time
 
-from windows_observer import select_powershell
+from windows_observer import seed_german_editor, select_powershell
 
 
 TITLE = "Desktop input probe"
@@ -121,6 +121,7 @@ def run_case(binary, output, name, background, tray, reopen, speech_cues=None):
             folder = profile / key
             folder.mkdir()
             env[key] = str(folder)
+        seed_german_editor(profile, env)
         with log.open("wb") as stream, subprocess.Popen(
             [str(binary), *(["--background"] if background else [])], stdin=subprocess.PIPE,
             stdout=stream, stderr=subprocess.STDOUT, cwd=profile, env=env,

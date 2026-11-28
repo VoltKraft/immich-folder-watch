@@ -70,8 +70,14 @@ def stage(archive, digest, destination):
         policy = json.loads((ROOT / "rust/audit/gui-profile.json").read_bytes())
         directory = QA / "windows-warm-window"
         choose = runpy.run_path(str(directory / "compiler_units.py"))["retained_pins"]
-        pins = choose(json.loads((directory / "eframe-source.json").read_bytes()), normal["lockSha256"])
+        pins = choose(json.loads((directory / "eframe-source.json").read_bytes()), normal["lockSha256"],
+                      normal["compilerSources"]["tools/rust-qa/gui/Cargo.toml"])
         winit_pins = json.loads((QA / "windows-warm-window/winit-source.json").read_bytes())
+        if any(row["name"] == "ifw-yaml-assessment" for row in graph["packages"]):
+            if (files["canonical/compiler.jsonl"] != normal["compilerStreamSha256"]
+                    or files["canonical/registry-sources.json"] != normal["registryReceiptSha256"]
+                    or normal["compilerUnits"] < len(graph["packages"])):
+                raise ValueError("The canonical compiler evidence differs from the Windows startup build")
         if (index["target"] != TARGET or normal["target"] != TARGET or warm["target"] != TARGET
                 or not re.fullmatch("[0-9a-f]{40}", index["revision"])
                 or normal["source"] != index["revision"] or warm["revision"] != index["revision"]

@@ -12,8 +12,8 @@ use windows::core::{HSTRING, Owned, PCWSTR, Result};
 pub struct TrayLanguage(Arc<AtomicBool>);
 
 impl TrayLanguage {
-    pub(crate) fn german() -> Self {
-        Self(Arc::new(AtomicBool::new(true)))
+    pub(crate) fn new(german: bool) -> Self {
+        Self(Arc::new(AtomicBool::new(german)))
     }
 
     pub fn set_german(&self, german: bool) {

@@ -59,9 +59,9 @@ def extract(gui, name, row, bundle, *, destination=None):
         bundle[f"notices/{name}/{notice}"] = checked(package / notice, digest)
 
 
-def verify_compiler_sources(read, trees, *, pins=PINS, canonical_lock=None):
+def verify_compiler_sources(read, trees, *, pins=PINS, canonical_lock=None, canonical_manifest=None):
     files_expected = pins["compilerFiles"]
-    language = warm.language_build(canonical_lock)
+    language = warm.language_build(canonical_lock, canonical_manifest)
     if language is not None:
         files_expected = {**files_expected, **language["frameCompilerFiles"]}
     elif canonical_lock is not None:
@@ -145,7 +145,8 @@ def stage(out, *, canonical=None):
         bundle[f"manifests/{name}/Cargo.toml"] = (folder / "Cargo.toml").read_bytes()
     bundle["Cargo.lock"] = (gui / "Cargo.lock").read_bytes()
     trees = {name: warm.source_profile.tree_info(gui / path) for name, path in LIBS.items()}
-    verify_compiler_sources(bundle.__getitem__, trees, canonical_lock=ordinary["pins"]["canonicalLockSha256"])
+    verify_compiler_sources(bundle.__getitem__, trees, canonical_lock=ordinary["pins"]["canonicalLockSha256"],
+                            canonical_manifest=ordinary["pins"]["canonicalManifestSha256"])
     sources = dict(ordinarySource=ordinary["archiveSha256"], ordinaryInputs=pre,
                    archive=warm.eframe_source.write_archive(out / "source.zip", bundle),
                    trees=trees,

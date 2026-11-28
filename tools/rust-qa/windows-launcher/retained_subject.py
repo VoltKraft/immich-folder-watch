@@ -13,7 +13,8 @@ def select(target, canonical_exe, canonical, graph_path, sha, *, isolated_vm=Fal
     report = directory / "build.json"
     record = json.loads(report.read_bytes())
     units = runpy.run_path(str(WARM / "compiler_units.py"), run_name="ifw_launcher_compiler_units")
-    pins = units["retained_pins"](json.loads((WARM / "eframe-source.json").read_bytes()), canonical["lockSha256"])
+    pins = units["retained_pins"](json.loads((WARM / "eframe-source.json").read_bytes()), canonical["lockSha256"],
+                                  canonical["compilerSources"]["tools/rust-qa/gui/Cargo.toml"])
     winit_pins = json.loads((WARM / "winit-source.json").read_bytes())
     graph = json.loads(graph_path.read_bytes())
     if (cold != canonical_exe or warm == cold or record["binary"] == record["baseline"]

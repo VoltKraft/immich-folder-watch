@@ -836,11 +836,9 @@ def native_subject(target, out, result, extra_inputs=(), *, subject="canonical")
     profile = json.loads(profile_path.read_bytes())
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     gui_source = QA / "gui"
-    lifecycle = ROOT / "rust/crates/desktop-lifecycle"
-    required = {path.relative_to(ROOT).as_posix() for path in
-                [gui_source / "Cargo.toml", *sorted((gui_source / "src").glob("*.rs")),
-                 gui_source / "src/tray-icon.argb", ROOT / "rust/Cargo.toml",
-                 lifecycle / "Cargo.toml", lifecycle / "src/lib.rs"]}
+    from gui.compiler_inputs import project_sources
+    required = {path.relative_to(ROOT).as_posix() for path in project_sources(ROOT, "windows")
+                if path != gui_source / "Cargo.lock"}
     if (revision != os.environ["GITHUB_SHA"] or receipt["source"] != revision or receipt["target"] != target
             or recorder.sha(exe) != receipt["binarySha256"]
             or recorder.pe_machine(exe) != TARGETS[target] or receipt["graphSha256"] != profile["targetReportSha256"][target]

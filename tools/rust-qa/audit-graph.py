@@ -154,7 +154,7 @@ def main():
     parser.add_argument("--verify-unpacked", action="store_true",
                         help="compare the selected compiler input trees to the authenticated crate archives")
     parser.add_argument("--startup-vendor", type=Path, metavar="DIRECTORY",
-                        help="audit the qualified staged Linux startup profile using its filtered directory source")
+                        help="audit the selected native GUI startup profile using its reviewed directory source")
     args = parser.parse_args()
     if args.startup_vendor and not args.verify_unpacked:
         parser.error("--startup-vendor requires --verify-unpacked")

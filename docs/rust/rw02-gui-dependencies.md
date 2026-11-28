@@ -187,6 +187,32 @@ The [Linux x64 receipt](../../tools/rust-qa/gui/evidence/text-profile-linux-x64.
 binds the native results, both build records, the source graph, observation
 drivers and the application's orderly shutdown.
 
+## Windows startup language and compiler inputs
+
+The Windows primary reads the shipping YAML configuration before creating
+its first editor or tray menu. Both receive the same language. An absent
+file, an invalid document or an automatic preference selects the account's
+startup UI language. The read uses the existing bounded settings codec.
+The Windows adapter asks the Shell for LocalAppData. If that call fails,
+it checks the corresponding process environment variable, following
+[.NET 10.0.12's special-folder resolution](https://github.com/dotnet/runtime/blob/v10.0.12/src/libraries/System.Private.CoreLib/src/System/Environment.Win32.cs#L355-L361).
+The [local Windows trial](../../tools/rust-qa/gui/windows-language/README.md)
+compares UI Automation and the original Explorer menu with the shipping
+known-folder and localization code under the disposable account.
+
+The [Windows compiler](../../tools/rust-qa/gui/windows_build.py) reconstructs
+the reviewed 385-package directory in a private Cargo home. Release, Clippy
+and the native test executables use that offline directory. The release
+receipt binds the original Cargo stream, registry receipt and first-party
+settings sources to the PE. Both Windows graphs retain every previous
+package and feature row. The x64 graph grows from 135 to 155 packages,
+the ARM64 graph from 135 to 154. Every additional external feature set
+matches the original combined Windows review. The filtering of the
+upstream base64 promotional asset also applies to the Windows compiler.
+The four [complete report digests](../../rust/audit/gui-profile.json) include
+the shared reader at `d74d4f9`. Both Linux graphs changed only in that
+first-party source record.
+
 ## Offline compiler inputs for the ordinary Linux GUI
 
 The normal Linux [build entry point](../../tools/rust-qa/build-gui-probe.py)

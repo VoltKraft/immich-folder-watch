@@ -605,10 +605,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         commands,
         filename: "Grüße – Sommer.jpg".to_owned(),
         password: String::new(),
-        #[cfg(target_os = "linux")]
         german: native.startup_german,
-        #[cfg(windows)]
-        german: true,
         passes: 0,
         graphics: graphics::Graphics::new(),
         last_focus: None,
@@ -662,6 +659,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 struct WindowsInput {
     reader: native_gui_assessment::windows_control_input::ControlReader,
     tray: Option<native_gui_assessment::NativeTray>,
+    startup_german: bool,
 }
 
 #[cfg(target_os = "windows")]
@@ -674,6 +672,7 @@ fn windows_fixture_input(
     let mut input = Input::stdin()?;
     let observe_ime = std::env::var("IFW_QA_FILENAME_IME").as_deref() == Ok("1");
     let bootstrap = input.read_byte()?;
+    let startup_german = native_gui_assessment::startup_german();
     let (tray, available) = match std::env::var("IFW_QA_WINDOWS_TRAY").as_deref() {
         Ok("1")
             if bootstrap == b'B'
@@ -683,8 +682,10 @@ fn windows_fixture_input(
             // B releases the observer barrier. This process obtains the registration result from the Shell.
             let target = control.clone();
             let observe_open = std::env::var("IFW_QA_TRAY_REOPEN").as_deref() == Ok("1");
-            let (tray, registered) =
-                NativeTray::start(std::env::var("IFW_QA_INVENTORY_TOKEN")?, move |event| {
+            let (tray, registered) = NativeTray::start(
+                std::env::var("IFW_QA_INVENTORY_TOKEN")?,
+                startup_german,
+                move |event| {
                     target.sender.try_send(match event {
                         TrayEvent::Open(ordinal) if observe_open => {
                             Command::ObserveTrayOpen(ordinal)
@@ -696,7 +697,8 @@ fn windows_fixture_input(
                     })?;
                     target.wake();
                     Ok(())
-                })?;
+                },
+            )?;
             (Some(tray), registered)
         }
         Err(std::env::VarError::NotPresent) if matches!(bootstrap, b'T' | b'N') => {
@@ -749,6 +751,7 @@ fn windows_fixture_input(
         WindowsInput {
             reader: handle,
             tray,
+            startup_german,
         },
         available,
     ))

@@ -144,7 +144,6 @@ def replay(out, archive, digest):
                 or sorted(sources.namelist()) != sorted(["observer.json", *report["observerInputs"]])
                 or any(hashlib.sha256(sources.read(path)).hexdigest() != digest for path, digest in manifest["files"].items())):
             raise ValueError("The archived observer sources are not bound to their recorded revision")
-    verify_focus(report["openedWindow"], report["openFocus"])
     files = {p.relative_to(out).as_posix(): launcher.recorder.sha(p) for p in out.rglob("*") if p.is_file() and p != out / "result.json"}
     if files != report["evidenceFiles"]:
         raise ValueError("The native menu evidence files changed")
@@ -152,6 +151,11 @@ def replay(out, archive, digest):
         index, warm = local_tray.stage(archive, digest, Path(staging))
         if (report["revision"], report["gui"], report["inventory"]) != (index["revision"], warm["binary"], index["inventory"]):
             raise ValueError("The original native menu binaries differ from their compiler archive")
+    return replay_actions(out, report)
+
+
+def replay_actions(out, report):
+    verify_focus(report["openedWindow"], report["openFocus"])
     text = (out / "primary.log").read_text(encoding="utf-8")
     pid = report["primaryPid"]
     reg = report["registration"]
@@ -183,7 +187,7 @@ def replay(out, archive, digest):
     return dict(primary=pid, workerBefore=first, workerAfter=second, sequence=report["sequence"], lifecycle=lifecycle(text, first[0], second[0]))
 
 
-def select_actions(api, desk, gui, trial, env, out, result):
+def select_actions(api, desk, gui, trial, env, out, result, *, first_editor=None):
     token = env["IFW_QA_INVENTORY_TOKEN"]
     colors = tray.marker_colors(token)
     native = tray.NativeTray(api, desk, "Default", token)
@@ -299,6 +303,8 @@ def select_actions(api, desk, gui, trial, env, out, result):
                 focus = result["openFocus"] = dict(hwnd=hwnd, pid=proc.pid)
                 observe_focus(desk, windows, hwnd, focus)
                 verify_focus(result["openedWindow"], focus)
+                if first_editor is not None:
+                    first_editor(proc.pid, hwnd)
                 if worker_at(first_pid, "openedJob")[0] != first:
                     raise ValueError("Open GUI replaced the original worker")
             elif action == "restart":

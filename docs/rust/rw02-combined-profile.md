@@ -448,6 +448,36 @@ The resulting `verification.json` has SHA-256
 [SPDX](rw02-combined-sbom.md#fedora-x64-accesskit-unix-source-at-f47753b) ·
 [Original notices](rw02-combined-notices.md#accesskit-unix-attributions-on-fedora-x64)
 
+## Windows GUI startup language
+
+The ordinary Windows GUI now also selects the shipping-format YAML reader.
+Its x64 graph grew from 135 to 155 packages and its ARM64 graph from 135
+to 154. The combined executable already selected the codec and its external
+dependencies on both architectures. The four combined feature maps and
+dependency trees reproduced their previous values, as did the inventory of
+352 external components and all 473 compiler source trees. Only the two
+individual Windows GUI counts changed in the combined review, whose file
+SHA-256 is `272fecea4ce9d9b88e986778a9ff3da76ede58b56047700c2979f68010bb9f94`.
+[Combined review](../../tools/rust-qa/combined-profile/review.json)
+
+The Fedora x64 replay matched 123 working-tree inputs across the run,
+reproduced the combined lock from an empty directory, and verified both
+Microsoft import libraries and their two license files against the original
+source archive. All 11 indexed outputs matched the receipt at
+`artifacts/rust/combined-profile/runs/windows-startup-sources-01/result.json`,
+SHA-256 `46fec7e480c245253bde364db98cdf5eb6edb744eddeb4fc41f374ca81c1f5ea`.
+
+An independent offline replay regenerated the SPDX 2.3 inventories and
+notice archives from the earlier native inputs for Fedora x64 at
+`f47753b` and Ubuntu ARM64, Windows x64 and Windows ARM64 at `6cd7757`.
+All four SPDX documents validated against the 2.3.1 schema. The Fedora
+notice ZIP reproduced its original bytes. Its SPDX packages and
+relationships matched the original document. The current audit script's
+digest changed the generator record and document namespace. The archived
+input and output hashes are in
+`artifacts/rust/combined-profile/verification/windows-startup-prior-archives-01/readback.json`,
+SHA-256 `d6040408255e06ee88272f527fb49ee54b23dc69418d1258471f06446c34277b`.
+
 ## Reproduction
 
 The native command also runs the [five held-file upload cases](rw02-legacy.md#legacy-upload-identities-from-the-held-file).

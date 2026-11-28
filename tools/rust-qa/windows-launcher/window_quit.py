@@ -115,6 +115,8 @@ def observe_hosted(name, desktop, launcher, native, result, output, keyboard):
 def observe_window(name, desktop, launcher, native, result, *, gui, worker, images, output, local_temp=None, keyboard=False):
     if not native["ordinary_console"](desktop.context(), name) or not re.fullmatch(r"IfwQa_[0-9a-f]{32}", name):
         raise ValueError("Expected the observer on its private active console desktop")
+    from windows_observer import seed_german_editor
+
     recorder = launcher.recorder
     win = recorder.Win32()
     result.update(observerPid=os.getpid(), images=images, before=desktop.context())
@@ -123,6 +125,7 @@ def observe_window(name, desktop, launcher, native, result, *, gui, worker, imag
         shutil.copyfile(gui, pair / "native-gui-assessment.exe")
         shutil.copyfile(worker, pair / "ifw-performance-worker.exe")
         with launcher.staged_profile(result, win, pair / "native-gui-assessment.exe", images, local_temp=local_temp) as (exe, trial, env):
+            seed_german_editor(trial, env)
             (trial / "empty/quit-fixture.jpg").write_bytes(b"synthetic inventory")
             env["IFW_QA_WINDOWS_TRAY"] = "1"
             env["PSModuleAnalysisCachePath"] = str(trial / "ModuleAnalysisCache")

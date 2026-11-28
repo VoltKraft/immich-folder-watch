@@ -35,7 +35,7 @@ def sha(path):
 def originals(canonical):
     pins = eframe_source.pins_for(canonical)
     eframe_source.checked_bytes(canonical / "Cargo.toml", pins["canonicalManifestSha256"])
-    build = language_build(pins["canonicalLockSha256"])
+    build = language_build(pins["canonicalLockSha256"], pins["canonicalManifestSha256"])
     if build is not None:
         editors = language_profile()["editors"]
         main = sha(canonical / "src/main.rs")
@@ -58,7 +58,8 @@ def stage(project, *, canonical=None):
     shutil.copytree(canonical / "src", gui / "src")
     # Cargo's first-party paths and the reconstructed, audited text source trees retain their layout.
     shutil.copytree(canonical / "artifacts/text", gui / "artifacts/text")
-    if language_build(sha(canonical / "Cargo.lock")) is not None:
+    build = language_build(sha(canonical / "Cargo.lock"), sha(canonical / "Cargo.toml"))
+    if build is not None:
         from gui.startup import vendor
         yaml = canonical.parent / "yaml"
         copied = gui.parent / "yaml"
@@ -66,7 +67,7 @@ def stage(project, *, canonical=None):
         for name in ("Cargo.toml", "Cargo.lock"):
             shutil.copyfile(yaml / name, copied / name)
         registry = ROOT / "artifacts/rust/assessment-cache/registry"
-        reviewed_directory = vendor.compiler_directory(registry, canonical, stock=True)
+        reviewed_directory = vendor.compiler_directory(registry, canonical, stock=not build.get("windowsYaml", False))
         config = project / ".cargo"
         config.mkdir()
         vendor.configure_cargo_home(config, reviewed_directory)
@@ -121,6 +122,8 @@ def compiler_graph(messages, gui, selected, *, extra_local=None):
              **{name: gui / "artifacts/text" / name for name in ("egui", "epaint", "unicode-bidi")}}
     if extra_local:
         local.update(extra_local)
+    if ("ifw-yaml-assessment", "0.0.0", ()) in selected:
+        local["ifw-yaml-assessment"] = gui.parent / "yaml"
     observed = set()
     units = [item for item in messages if item["reason"] == "compiler-artifact"]
     for unit in units:
@@ -183,7 +186,11 @@ def main(target, *, isolated_vm=False, compile_only=False):
     compiler_version = subprocess.check_output([sys.executable, str(QA / "check-toolchain.py"), target], text=True)
     print(compiler_version, end="")
     manifest = str(gui / "Cargo.toml")
-    lock, graph = source_profile.verify_native_graph(target, env)
+    lock = sha(GUI / "Cargo.lock")
+    graph = sha(ordinary_path.with_name("graph.json"))
+    policy = json.loads((ROOT / "rust/audit/gui-profile.json").read_bytes())
+    if lock != policy["lockSha256"] or graph != policy["targetReportSha256"][target]:
+        raise ValueError("The ordinary GUI compiler graph differs from the reviewed target")
     selected = feature_rows(gui / "Cargo.toml", target, env)
     if (lock != ordinary["lockSha256"] or graph != ordinary["graphSha256"] or selected != feature_rows(GUI / "Cargo.toml", target, env)
             or any(source_profile.tree_info(gui / "artifacts/text" / name) != info for name, info in approved["trees"].items())):

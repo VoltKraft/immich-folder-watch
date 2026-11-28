@@ -13,6 +13,13 @@
         "d091fb951f008ac66e9c92ab6d1fa9ff87d2c8b76ca4189a2fa7f6d7db5c1c1d",
         "ea78da048bb2b661258d477396e85c8364c76ddf95239bc9189713bfc3288d65"
       ]
+    },
+    "windowsStartupLanguage": {
+      "main": "58e4950d5d0e855639493552b15ce0e57b61abc68e82bddcb95ec5de43bbfa02",
+      "frameReadyMain": [
+        "726c78c0d301db5dd15083412eb138920f22706aef5eb0d749dacdb631666714",
+        "91401613bb204876c94fa56c9fdad91af7e6808a596c0db913105a8e7c1dfbd0"
+      ]
     }
   },
   "builds": [
@@ -40,6 +47,20 @@
       "frameCompilerFiles": {
         "Cargo.lock": "d0a6ed6e98864fa2ee69df9396f911454508d2232112ebd1018014816b88d587",
         "manifests/native-gui-assessment/Cargo.toml": "e6f1dff3c9a3547ab3fec9ee0eecb7d638f82f6d051461dd1c625c68b8423072"
+      }
+    },
+    {
+      "editors": ["windowsStartupLanguage"],
+      "windowsYaml": true,
+      "retained": {
+        "canonicalLockSha256": "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539",
+        "canonicalManifestSha256": "1aa374e9c69411aeffabb1889f8856897914b6e65db9d353076a586ea7b0eb59",
+        "retainedLockSha256": "350317b0d30c1183c9f2e120bf48435b539c9b769d5c746500d1333eee9e6128",
+        "retainedManifestSha256": "678af50ca9c60cda22ca16d2dcfbdbcbc371913e11d50b1123aad3f292ef004a"
+      },
+      "frameCompilerFiles": {
+        "Cargo.lock": "d0a6ed6e98864fa2ee69df9396f911454508d2232112ebd1018014816b88d587",
+        "manifests/native-gui-assessment/Cargo.toml": "fdd0f965f51431808a06e6a790217e27a43436f8a7379cab2305a56b33c7b222"
       }
     }
   ]

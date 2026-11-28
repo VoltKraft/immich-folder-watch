@@ -15,6 +15,23 @@ def isolated_windows_vm(selected):
     return selected and sys.platform == "win32" and os.getenv("GITHUB_ACTIONS") != "true"
 
 
+def seed_german_editor(profile, env):
+    """Set up the saved preference for observers that exercise German then English controls."""
+    root = profile.resolve(strict=True)
+    local = (root / "LOCALAPPDATA").resolve(strict=True)
+    if root != profile or local.parent != root or Path(env["LOCALAPPDATA"]) != local:
+        raise ValueError("Expected the observer's original private LocalAppData directory")
+    if os.path.lexists(root / "language.owner"):
+        raise FileExistsError("The language fixture already has an owner")
+    product = local / "Immich Folder Watch"
+    product.mkdir()
+    with (product / "config.yaml").open("xb") as config:
+        config.write(b"localization:\n  language: de\n")
+    with (root / "language.owner").open("xb") as marker:
+        marker.write(b"ifw-language-profile-v1\n")
+    env.update(USERPROFILE=str(root), IFW_QA_LANGUAGE_PROFILE=str(root))
+
+
 def private_gui_environment(profile):
     """Give a desktop subject synthetic user directories and only its required Windows environment."""
     keys = {"SYSTEMROOT", "WINDIR", "SYSTEMDRIVE", "COMSPEC", "PATH", "PATHEXT", "PROGRAMFILES",
@@ -26,6 +43,7 @@ def private_gui_environment(profile):
     for key in ("APPDATA", "LOCALAPPDATA"):
         (profile / key).mkdir()
         env[key] = str(profile / key)
+    seed_german_editor(profile, env)
     return env
 
 

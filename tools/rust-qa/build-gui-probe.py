@@ -1,7 +1,6 @@
 """Verify the target graph and build the GUI fixture with the pinned native compiler."""
 
 import argparse
-import hashlib
 import json
 import os
 from pathlib import Path
@@ -43,6 +42,14 @@ def main():
 
 
 def build_gui(args, output):
+    if os.name == "nt":
+        # Keep the registry and MSVC output paths short on the native builders.
+        with tempfile.TemporaryDirectory(prefix="ifwg-") as private:
+            return compile_gui(args, output, Path(private))
+    return compile_gui(args, output)
+
+
+def compile_gui(args, output, private=None):
     cargo_home = ARTIFACTS / "assessment-cache"
     build = ARTIFACTS / "gui-build"
     profile = source_profile.prepare(fetch=not args.offline, registry=cargo_home / "registry")
@@ -59,20 +66,25 @@ def build_gui(args, output):
         subprocess.run(["cargo", "fetch", "--locked", "--manifest-path", str(MANIFEST)], env=env, check=True)
     source_profile.validate()
     compiler_evidence = {}
-    if os.name == "nt":
-        source_paths = [MANIFEST, *sorted((MANIFEST.parent / "src").glob("*.rs")), MANIFEST.parent / "src/tray-icon.argb",
-                        ROOT / "rust/Cargo.toml", ROOT / "rust/crates/desktop-lifecycle/Cargo.toml",
-                        ROOT / "rust/crates/desktop-lifecycle/src/lib.rs"]
-        lock_hash, graph_hash = source_profile.verify_native_graph(args.target, env, output / "graph.json")
+    if private is not None:
+        from gui import windows_build
+        from gui.compiler_inputs import project_sources
+        directory, env = windows_build.prepare(private, env, MANIFEST)
+        source_paths = project_sources(ROOT, "windows")
+        compiler_sources = {p.relative_to(ROOT).as_posix(): source_profile.sha(p) for p in source_paths}
+        lock_hash, graph_hash = source_profile.verify_native_graph(args.target, env, output / "graph.json",
+                                                                  directory_source=directory)
         if not args.local_x64_inputs:
             subprocess.run(["cargo", "clippy", "--manifest-path", str(MANIFEST), "--frozen",
                             "--all-targets", "--", "-D", "warnings"], env=env, check=True)
-        subprocess.run(["cargo", "build", "--manifest-path", str(MANIFEST), "--release", "--frozen"],
-                       env=env, check=True)
-        binary = build / "release/native-gui-assessment.exe"
+        with (output / "compiler.jsonl").open("wb") as stream:
+            subprocess.run(["cargo", "build", "--manifest-path", str(MANIFEST), "--release", "--frozen",
+                            "--message-format=json-render-diagnostics"], stdout=stream, env=env, check=True)
+        binary = Path(env["CARGO_TARGET_DIR"]) / "release/native-gui-assessment.exe"
+        compiler_evidence = windows_build.release_evidence(output, ROOT, directory, binary, lock_hash)
+        release_sha = source_profile.sha(binary)
         tests = ["cargo", "test", "--manifest-path", str(MANIFEST), "--release", "--frozen",
                  "--lib", "--bin", "native-gui-assessment"]
-        compiler_sources = {p.relative_to(ROOT).as_posix(): source_profile.sha(p) for p in source_paths}
     else:
         builder = [sys.executable, str(QA / "gui/build.py"), "--registry", str(cargo_home / "registry")]
         if args.jobs:
@@ -105,7 +117,7 @@ def build_gui(args, output):
         test_inputs = kit / "tests"
         pack = runpy.run_path(str(QA / "windows-local/workspace.py"))["build_harnesses"]
         pack(test_inputs, "gui", ["cargo", "test", "--release", "--all-targets", "--frozen"], env,
-             graph=output / "graph.json")
+             graph=output / "graph.json", directory=directory, executable=binary)
         test_evidence = {"testHarnessReceiptSha256": source_profile.sha(test_inputs / "build.json")}
     else:
         test_log = output / "gui-unit-tests.log"
@@ -115,10 +127,23 @@ def build_gui(args, output):
             print(test_log.read_text(encoding="utf-8", errors="replace")[-8000:], file=sys.stderr)
             outcome.check_returncode()
         test_evidence = {"unitTestLogSha256": source_profile.sha(test_log)}
+    if private is not None:
+        if any(source_profile.sha(ROOT / path) != digest for path, digest in compiler_sources.items()):
+            raise ValueError("The Windows GUI sources changed during compilation")
+        if compiler_sources.pop("tools/rust-qa/gui/Cargo.lock") != lock_hash:
+            raise ValueError("The audited Windows GUI lock differs from the compiler input")
+        if source_profile.sha(binary) != release_sha:
+            raise ValueError("The GUI test build changed the original Windows release image")
+        published = build / "release" / binary.name
+        published.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=published.parent) as scratch:
+            ready = Path(scratch) / binary.name
+            shutil.copyfile(binary, ready)
+            ready.replace(published)
     record = {"source": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
               "target": args.target, "graphSha256": graph_hash, "lockSha256": lock_hash,
               **test_evidence, **compiler_evidence,
-              "binarySha256": hashlib.sha256(binary.read_bytes()).hexdigest(),
+              "binarySha256": source_profile.sha(binary),
               "sourceTrees": profile["trees"], "fallbackFonts": profile["fonts"],
               "textNotices": profile["noticeFiles"], "sourceProfileSha256": source_profile.sha(source_profile.REVIEW),
               "sourceReconstructionSha256": source_profile.sha(Path(source_profile.__file__)),
@@ -127,8 +152,9 @@ def build_gui(args, output):
     if args.local_x64_inputs:
         desktop = kit / "desktop"
         desktop.mkdir()
-        for path in (binary, output / "graph.json", output / "build.json"):
-            shutil.copyfile(path, desktop / path.name)
+        shutil.copyfile(binary, desktop / binary.name)
+        for name in ("graph.json", "build.json", "compiler.jsonl", "registry-sources.json"):
+            shutil.copyfile(output / name, desktop / name)
     print(f"{args.target} built {record['binarySha256']}")
 
 

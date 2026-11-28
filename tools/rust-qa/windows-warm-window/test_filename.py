@@ -197,8 +197,12 @@ class RetainedFilenameTests(unittest.TestCase):
                 elif data == b"O":
                     visibility(42, "show")
             proc.stdin.write.side_effect = command
-            def lost(_proc, hwnd, _env):
+            def lost(_proc, hwnd, env):
                 self.assertEqual(hwnd, 42)
+                self.assertEqual(Path(env["IFW_QA_LANGUAGE_PROFILE"]), Path(env["USERPROFILE"]))
+                self.assertEqual((root / "language.owner").read_bytes(), b"ifw-language-profile-v1\n")
+                self.assertEqual((Path(env["LOCALAPPDATA"]) / "Immich Folder Watch/config.yaml").read_bytes(),
+                                 b"localization:\n  language: de\n")
                 objects.append([42, "destroy", 11])
                 visibility(43, "show")
             def stop(child, rust):

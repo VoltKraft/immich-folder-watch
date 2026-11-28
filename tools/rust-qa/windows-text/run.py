@@ -21,7 +21,7 @@ from gui import source_profile
 from storage.evidence import sha256, write_json
 from win32 import Desktop, ordinary_console, same_name
 from worker import hosted, powershell, shared_windows
-from windows_observer import private_profile, select_powershell
+from windows_observer import seed_german_editor, private_profile, select_powershell
 
 DESKTOP = runpy.run_path(str(QA / "windows-desktop/run.py"))
 TARGETS = dict(DESKTOP["TARGET"].values())
@@ -186,6 +186,7 @@ def main():
             for key in ("APPDATA", "LOCALAPPDATA"):
                 (profile / key).mkdir()
                 env[key] = str(profile / key)
+            seed_german_editor(profile, env)
             ps, report["observerHosts"] = select_powershell(output, "accessibility", env=env)
             if not ps:
                 report["status"] = "unavailable"

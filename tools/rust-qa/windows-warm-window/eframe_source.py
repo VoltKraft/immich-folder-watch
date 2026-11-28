@@ -78,7 +78,8 @@ def reconstruct(source, pins, archive, patch):
 
 
 def pins_for(canonical):
-    return retained_pins(json.loads(PINS.read_bytes()), source_profile.sha(canonical / "Cargo.lock"))
+    return retained_pins(json.loads(PINS.read_bytes()), source_profile.sha(canonical / "Cargo.lock"),
+                         source_profile.sha(canonical / "Cargo.toml"))
 
 
 def verify_lock(gui, pins, *, canonical=None):
@@ -136,7 +137,7 @@ def source_bundle(gui, destination, canonical=None):
     for family, folder in (("canonical", canonical), ("retained", gui)):
         for name in ("Cargo.lock", "Cargo.toml"):
             members[family + "/" + name] = (folder / name).read_bytes()
-    if language_build(pins["canonicalLockSha256"]) is not None:
+    if language_build(pins["canonicalLockSha256"], pins["canonicalManifestSha256"]) is not None:
         original = canonical.parent / "yaml"
         sibling = gui.parent / "yaml"
         for path in [original / "Cargo.toml", original / "Cargo.lock", *sorted((original / "src").rglob("*.rs"))]:

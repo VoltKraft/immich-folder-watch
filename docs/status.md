@@ -15,6 +15,17 @@ display, and the user currently has no separate ARM64 test system.
 [Local x64 display trial](rust/rw02-windows-display.md#local-windows-server-2025-x64-display-trial) ·
 [ARM64 console](rust/rw02-windows-display.md#native-arm64-editor-frames-after-the-selection-fix).
 
+The Windows startup reader now uses the account's UI language and shipping
+configuration for the first editor and tray. All four dependency graphs
+passed source and feature checks. The signed 3.0.4 reference and the
+updated Fedora reader agreed in all 22 startup cases. Linux-hosted Clippy
+passed for both Windows targets. Seven processes on Server 2025 x64
+compared the Shell and .NET 10.0.12 known-folder lookup. Redirecting
+both profile variables made the Shell call fail and .NET select the
+redirected LocalAppData directory. Native GUI results are pending.
+[Compiler evidence](rust/rw02-gui-dependencies.md#windows-startup-language-and-compiler-inputs) ·
+[Windows desktop trial](../tools/rust-qa/gui/windows-language/README.md).
+
 At `d4641e5` the ordinary Fedora x64 GUI passed 42 native tests and
 registered with the same tray watcher after five replies reporting a missing
 method. The tray menu reopened the original window and Quit drained the original

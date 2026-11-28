@@ -18,6 +18,7 @@ from win32 import Desktop, GWL_EXSTYLE, WS_EX_TOPMOST, check, ordinary_console, 
 HERE = Path(__file__).resolve().parent
 QA = HERE.parent
 sys.path.insert(0, str(QA))
+from windows_observer import seed_german_editor
 
 
 def write(path, value):
@@ -144,6 +145,7 @@ def trial(api, args, result):
             folder = profile / key
             folder.mkdir()
             private[key] = str(folder)
+        seed_german_editor(profile, private)
         # Select in the supervisor before switching desktops so host capability probes cannot steal focus.
         # A fully qualified selected system host is passed to both read-only and input observers.
         host = args.powershell

@@ -31,6 +31,7 @@ impl NativeTray {
     /// The caller must already hold the launcher's elected primary and the worker's pinned synthetic profile.
     pub fn start<T>(
         token: String,
+        startup_german: bool,
         deliver: impl Fn(TrayEvent) -> Result<(), TrySendError<T>> + Send + 'static,
     ) -> io::Result<(Self, bool)> {
         if token.len() != 32 || !token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
@@ -40,7 +41,7 @@ impl NativeTray {
         let (ready, outcome) = sync_channel(1);
         let menu = Arc::new(MenuControl::default());
         let owner = Arc::clone(&menu);
-        let language = TrayLanguage::german();
+        let language = TrayLanguage::new(startup_german);
         let thread_language = language.clone();
         let thread = thread::Builder::new()
             .name("native-tray".into())

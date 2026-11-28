@@ -19,7 +19,7 @@ ROOT = QA.parents[1]
 sys.path.insert(0, str(QA / "windows-desktop"))
 from win32 import Desktop, check, ordinary_console, same_name
 from worker import shared_windows
-from windows_observer import private_profile, select_powershell
+from windows_observer import seed_german_editor, private_profile, select_powershell
 
 KEYBOARD_CATEGORY = "34745c63-b2f0-4784-8b67-5e12c8701a31"
 FIELD_SOURCES = (QA / "gui/src/main.rs", QA / "gui/src/lib.rs")
@@ -186,6 +186,7 @@ def run(args, result):
             folder = private / key
             folder.mkdir()
             env[key] = str(folder)
+        seed_german_editor(private, env)
         host, attempts = select_powershell(args.output, "accessibility", env=env)
         result["observerHosts"] = attempts
         if not host:

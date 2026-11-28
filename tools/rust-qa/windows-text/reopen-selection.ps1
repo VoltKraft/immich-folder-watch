@@ -42,9 +42,11 @@ function Start-Subject {
     $info.RedirectStandardInput = $true
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
-    foreach ($name in @('HOME','USERPROFILE','TEMP','TMP','APPDATA','LOCALAPPDATA')) {
+    foreach ($name in @('HOME','USERPROFILE','TEMP','TMP','APPDATA')) {
         $info.EnvironmentVariables[$name] = $trial
     }
+    $info.EnvironmentVariables['LOCALAPPDATA'] = Join-Path $trial 'LOCALAPPDATA'
+    $info.EnvironmentVariables['IFW_QA_LANGUAGE_PROFILE'] = $trial
     $info.EnvironmentVariables['IFW_QA_ISOLATED'] = '1'
     if (-not $HostedDesktop) {
         $info.EnvironmentVariables['IFW_QA_LOCAL_WINDOWS'] = '1'
@@ -145,6 +147,10 @@ function Save-Process($Child, [string]$Name) {
 }
 
 try {
+    $local = (New-Item -ItemType Directory -Path (Join-Path $trial 'LOCALAPPDATA') -ErrorAction Stop).FullName
+    $product = (New-Item -ItemType Directory -Path (Join-Path $local 'Immich Folder Watch') -ErrorAction Stop).FullName
+    [IO.File]::WriteAllText((Join-Path $product 'config.yaml'), "localization:`n  language: de`n", [Text.Encoding]::ASCII)
+    [IO.File]::WriteAllText((Join-Path $trial 'language.owner'), "ifw-language-profile-v1`n", [Text.Encoding]::ASCII)
     Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
     $scope = [Windows.Automation.TreeScope]::Descendants
     $errors = $null

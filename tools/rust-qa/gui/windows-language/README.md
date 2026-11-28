@@ -1,0 +1,84 @@
+# First editor and Windows Shell menu language
+
+Run this trial on the unlocked Explorer console of the disposable 3072 MiB
+Windows Server 2025 x64 VM as its standard user `IFW-QA25\ifw-test`. Start
+with a fresh overlay and an absent `Immich Folder Watch` directory in the
+account's LocalAppData. The observer creates that directory exclusively. It
+checks file contents and identity before removing its own YAML. An existing
+profile or shipping WPF process stops the run.
+
+## Inputs
+
+Use the [x64 tray compiler](../../../../.github/workflows/rust-windows-x64-tray-build.yaml)
+for the candidate revision. Keep the original `rust-tray-windows-x64-<revision>`
+ZIP and its Actions SHA-256. This observer selects the ordinary executable
+under `canonical/` and its matching inventory worker. It checks both against
+the compiler manifest and checks the guest checkout against the same revision.
+
+Build the read-only .NET reference from the repository root using the SDK
+in `global.json`. The project links the shipping installation path and
+localization classes and uses the SDK's local reference packs.
+
+```sh
+dotnet build tools/rust-qa/gui/windows-language/reference/LanguageReference.csproj \
+  -c Release --artifacts-path "$PWD/artifacts/rust/windows-language/reference" \
+  -p:ContinuousIntegrationBuild=true
+```
+
+Copy `LanguageReference.dll`, `LanguageReference.deps.json` and
+`LanguageReference.runtimeconfig.json` from
+`artifacts/rust/windows-language/reference/bin/LanguageReference/release/` to
+a read-only input directory. Provide the
+[private .NET 10.0.12 x64 runtime](../../windows-local/yaml.md) on the guest.
+The native console and UI Automation observers use the system's Windows
+PowerShell. Use the compiler revision's checkout including its Git objects,
+the original ZIP and the three read-only .NET inputs.
+
+```powershell
+python -B tools/rust-qa/gui/windows-language/guest.py --archive D:\tray.zip `
+  --archive-sha256 $digest --head $revision --dotnet C:\QA\dotnet\dotnet.exe `
+  --reference D:\language-reference --output C:\QA\language-run
+```
+
+## Native readback
+
+A fresh .NET process records its `CurrentUICulture`, the shipping
+`LocalizationService.ResolveCulture` result, the actual LocalAppData known
+folder and `InstallationPaths.GetConfigPath()`. For three ordinary starts, the
+.NET process and GUI inherit the test account's original `USERPROFILE` and
+`LOCALAPPDATA`. They have an absent config, an explicit German config and an
+explicit English config in turn. The separate worker inventories its synthetic
+test directory throughout.
+
+For the fourth start, both processes receive the same two redirected directories
+from the inventory fixture. The original .NET process must resolve the staged
+LocalAppData. The config there selects the opposite of the account's UI
+language. Each trial puts the opposite saved language in the unused location
+and verifies both locations after Quit. The guest archives each existing YAML
+file and the .NET path and culture readback. Its Windows language settings stay
+in effect throughout.
+
+The ordinary primary starts hidden with its inventory worker. The
+[Explorer menu observer](../../windows-launcher/tray-menu.md) identifies the
+registered icon on the account's taskbar, opens the first popup with a physical
+context click and reads the command labels from the owned native menu. Its
+Open command reveals the first editor. Windows UI Automation reads the two
+visible field names, password masking and language-switch button on that PID
+and HWND. The observer then selects Restart and Quit from the same Shell menu,
+keeps the original provider transcripts, and checks worker exits and cleanup.
+
+Copy the entire guest output directory to the host. On the matching checkout,
+supply the original compiler ZIP, its digest and the independently built
+reference directory to replay the recorded results.
+
+```sh
+python3 -B tools/rust-qa/gui/windows-language/replay.py "$guest_output" \
+  --archive "$tray_zip" --archive-sha256 "$digest" --head "$revision" \
+  --reference artifacts/rust/windows-language/reference/bin/LanguageReference/release
+```
+
+The German accessibility, display, IME, contrast and keyboard regression
+observers use separate temporary profiles with an explicitly saved German
+preference. The NVDA case starts its GUI through the same keyboard observer.
+Historical retained-renderer recordings keep their original sources and
+compiler receipts.

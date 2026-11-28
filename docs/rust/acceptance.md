@@ -44,6 +44,13 @@ RW-08 is outside this goal. Success at an earlier row does not complete the goal
 
 ## Overall acceptance
 
+The Windows startup language uses the Rust reader for shipping YAML and
+the process UI culture before the first editor and Explorer menu. Windows
+x64 and ARM64 source graphs and compiler type checks passed. The native
+desktop comparison tracks the actual selected file and both visible
+surfaces. [Windows trial](../../tools/rust-qa/gui/windows-language/README.md) ·
+[Compiler inputs](rw02-gui-dependencies.md#windows-startup-language-and-compiler-inputs).
+
 For the desktop accessibility requirement, the Fedora x64 private Flatpak
 at `9cbbf41` exposed four focused controls to the external reader in each
 saved language. Orca spoke all eight labels. The ordinary GUI integrated

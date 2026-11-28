@@ -198,6 +198,9 @@ to reconcile project decisions, defaults, and recorded state.
   and retain source-bound observations for each target in the acceptance record.
   Preserve the [source-reviewed GUI notices and font pins](docs/rust/rw02-gui-dependencies.md)
   when changing the candidate desktop profile.
+  Check the [Windows startup language](tools/rust-qa/gui/windows-language/README.md)
+  against the shipping known-folder and UI-culture selection. Observe the
+  first editor and the original Explorer menu on the disposable account.
   Build the ordinary Linux GUI with its [reviewed AccessKit directory source](tools/rust-qa/gui/flatpak-accessibility/README.md#cargo-directory-source-for-the-normal-compiler)
   and keep its Cargo target cache separate from the stock control.
   Run the [Windows x64 YAML exchange in the local guest](tools/rust-qa/windows-local/yaml.md).

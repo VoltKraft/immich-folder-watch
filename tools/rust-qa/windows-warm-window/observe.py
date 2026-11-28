@@ -15,6 +15,7 @@ from inputs import DX12_WAIT_OPTION, HERE, QA, ROOT, TARGETS, TWO_FRAME_EDIT, re
 from native import owned_directory, pin_path
 from residency import sample
 from window_lifetime import WindowLifetime
+from windows_observer import seed_german_editor
 
 
 def capture_field(shell, root, env, output, hwnd, pid, log, phase):
@@ -59,6 +60,7 @@ def drive(api, fixture, binary, output, name, *, single_wake=False, mailbox_two=
             folder = root / key
             folder.mkdir()
             env[key] = str(folder)
+        seed_german_editor(root, env)
         if recovery:
             env["IFW_QA_GRAPHICS"] = "recover"
         if warm and name.endswith("residency"):

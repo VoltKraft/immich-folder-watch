@@ -79,7 +79,7 @@
   "targets": {
     "aarch64-pc-windows-msvc": {
       "individualPackageCounts": {
-        "gui": 135,
+        "gui": 154,
         "performance/worker": 25,
         "realtime": 114,
         "storage": 26,
@@ -118,7 +118,7 @@
     },
     "x86_64-pc-windows-msvc": {
       "individualPackageCounts": {
-        "gui": 135,
+        "gui": 155,
         "performance/worker": 26,
         "realtime": 111,
         "storage": 26,

@@ -16,16 +16,22 @@ def language_profile():
     return json.loads(Path(__file__).with_name("language-profile.json").read_bytes())
 
 
-def language_build(canonical_lock):
-    return next((build for build in language_profile()["builds"]
-                 if build["retained"]["canonicalLockSha256"] == canonical_lock), None)
+def language_build(canonical_lock, canonical_manifest):
+    matches = [build for build in language_profile()["builds"]
+               if build["retained"]["canonicalLockSha256"] == canonical_lock]
+    if not matches:
+        return None
+    for build in matches:
+        if build["retained"]["canonicalManifestSha256"] == canonical_manifest:
+            return build
+    raise ValueError("Changed source input: canonical Cargo.toml")
 
 
-def retained_pins(base, canonical_lock):
+def retained_pins(base, canonical_lock, canonical_manifest):
     """Select the reviewed manifest/lock pair without changing the legacy source receipt."""
-    if canonical_lock == base["canonicalLockSha256"]:
+    if canonical_lock == base["canonicalLockSha256"] and canonical_manifest == base["canonicalManifestSha256"]:
         return base
-    build = language_build(canonical_lock)
+    build = language_build(canonical_lock, canonical_manifest)
     if build is None:
         raise ValueError("Unreviewed canonical GUI lock for Windows reconstruction")
     return {**base, **build["retained"]}

@@ -115,13 +115,22 @@ impl Drop for Listener {
     }
 }
 
-fn pinned(path: &Path, directory: bool, writable: bool) -> io::Result<File> {
+pub(crate) fn pinned(path: &Path, directory: bool, writable: bool) -> io::Result<File> {
+    open_pinned(path, directory, writable, if writable { 1 } else { 3 })
+}
+
+pub(crate) fn pinned_settings(path: &Path) -> io::Result<File> {
+    // Match File.ReadAllText's FileShare.Read while reading a synthetic configuration.
+    open_pinned(path, false, false, 1)
+}
+
+fn open_pinned(path: &Path, directory: bool, writable: bool, share: u32) -> io::Result<File> {
     // Hold the directory and original regular files without delete sharing. Only the elected
     // primary may rewrite the pre-created PID file. Check the opened object before writing.
     let file = OpenOptions::new()
         .read(true)
         .write(writable)
-        .share_mode(if writable { 1 } else { 3 })
+        .share_mode(share)
         .custom_flags(0x0220_0000)
         .open(path)?;
     let md = file.metadata()?;

@@ -54,6 +54,8 @@ def stage_built_pair(out, target, revision):
         shutil.copyfile(subject.with_name("ifw-performance-worker.exe"), out / "ifw-performance-worker.exe")
     files = {"canonical/native-gui-assessment.exe": cold, "canonical/build.json": canonical / "build.json",
              "canonical/graph.json": canonical / "graph.json", "native-gui-assessment.exe": gui,
+             "canonical/compiler.jsonl": canonical / "compiler.jsonl",
+             "canonical/registry-sources.json": canonical / "registry-sources.json",
              "retained/build.json": warm / "build.json", "retained/compiler.jsonl": warm / "compiler.jsonl",
              "retained/eframe-source.zip": warm / "eframe-source.zip"}
     project = warm / "project/tools/rust-qa/gui"

@@ -15,6 +15,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / "tools/rust-qa"))
 TARGET = "x86_64-pc-windows-msvc"
 LOCKS = {"workspace": ROOT / "rust/Cargo.lock", "gui": ROOT / "tools/rust-qa/gui/Cargo.lock",
          "yaml": ROOT / "tools/rust-qa/yaml/Cargo.lock"}
@@ -60,16 +61,14 @@ def check_gui_targets(rows):
 
 
 def gui_test_sources():
-    gui = LOCKS["gui"].parent
-    lifecycle = ROOT / "rust/crates/desktop-lifecycle"
-    files = [gui / "Cargo.toml", gui / "src/tray-icon.argb", lifecycle / "Cargo.toml",
-             *gui.joinpath("tests").glob("*.rs"), *gui.joinpath("src").rglob("*.rs"),
-             *lifecycle.joinpath("src").rglob("*.rs")]
-    return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(files)}
+    from gui.compiler_inputs import project_sources
+    files = [*project_sources(ROOT, "windows"), *LOCKS["gui"].parent.joinpath("tests").glob("*.rs")]
+    return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(files) if path != LOCKS["gui"]}
 
 
-def build_harnesses(output, suite, command, env=None, *, graph=None):
+def build_harnesses(output, suite, command, env=None, *, graph=None, directory=None, executable=None):
     output.mkdir(parents=True, exist_ok=False)
+    originals = gui_test_sources() if suite == "gui" else None
     compiler = output / "compiler.jsonl"
     with compiler.open("xb") as log:
         subprocess.run([*command, "--no-run", "--message-format=json-render-diagnostics"],
@@ -86,8 +85,18 @@ def build_harnesses(output, suite, command, env=None, *, graph=None):
                "suite": suite, "lockSha256": digest(LOCKS[suite]), "compilerSha256": digest(compiler),
                "binaries": binaries}
     if suite == "gui":
+        from gui import windows_build
+        if gui_test_sources() != originals:
+            raise ValueError("The GUI test sources changed during compilation")
         shutil.copyfile(graph, output / "graph.json")
-        receipt.update(graphSha256=digest(output / "graph.json"), testSources=gui_test_sources())
+        shutil.copyfile(directory.parents[2] / "registry-sources.json", output / "registry-sources.json")
+        registry_sha = digest(output / "registry-sources.json")
+        if registry_sha != windows_build.vendor.GUI_LOCK_RECEIPTS[receipt["lockSha256"]]:
+            raise ValueError("The GUI test registry differs from the reviewed compiler source")
+        units = windows_build.compiler_units(compiler, graph.read_bytes(), ROOT, directory, executable)
+        receipt.update(graphSha256=digest(output / "graph.json"), testSources=originals, compilerUnits=units,
+                       registryReceiptSha256=registry_sha, compilerProject=str(ROOT),
+                       compilerDirectory=str(directory), compilerExecutable=str(executable))
     (output / "build.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
 
@@ -111,11 +120,20 @@ def run(archive, expected, output, suite="workspace"):
         rows = harnesses(stream)
         extra = []
         if suite == "gui":
+            from gui import windows_build
             check_gui_targets(rows)
-            extra.append("graph.json")
+            extra.extend(["graph.json", "registry-sources.json"])
+            graph = kit.read("graph.json")
+            (root / "compiler.jsonl").write_bytes(stream)
+            units = windows_build.compiler_units(root / "compiler.jsonl", graph, PureWindowsPath(manifest["compilerProject"]),
+                                                PureWindowsPath(manifest["compilerDirectory"]),
+                                                PureWindowsPath(manifest["compilerExecutable"]))
             reviewed = json.loads((ROOT / "rust/audit/gui-profile.json").read_bytes())
-            if (hashlib.sha256(kit.read("graph.json")).hexdigest() != manifest["graphSha256"]
+            if (hashlib.sha256(graph).hexdigest() != manifest["graphSha256"]
                     or manifest["graphSha256"] != reviewed["targetReportSha256"][TARGET]
+                    or units != manifest["compilerUnits"]
+                    or hashlib.sha256(kit.read("registry-sources.json")).hexdigest() != manifest["registryReceiptSha256"]
+                    or manifest["registryReceiptSha256"] != windows_build.vendor.GUI_LOCK_RECEIPTS[reviewed["lockSha256"]]
                     or manifest["testSources"] != gui_test_sources()):
                 raise ValueError("The GUI graph or native test sources differ from the compiler inputs")
         checkout = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()

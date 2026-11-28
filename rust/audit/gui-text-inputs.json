@@ -9,16 +9,16 @@
   "reconstructedTableSha256": "8cbe4b6a4fc690e76107d4654047d3f0d8988b870fc3234f76dc265ad2e2a9ca",
   "nativeFeatureReports": {
     "aarch64-pc-windows-msvc": {
-      "packages": 135,
-      "nativeFeatureSetsSha256": "d4257db8af496165dd32d43172d7d39142a5108fbccbab9a3105f8cf855d313b"
+      "packages": 154,
+      "nativeFeatureSetsSha256": "a9e072663592764bcd3606d41b03a9da3de2b253f3da064f793047c79012fef8"
     },
     "aarch64-unknown-linux-gnu": {
       "packages": 250,
       "nativeFeatureSetsSha256": "c428080cb3223c510832051d449526a6f6b125324d9b51a4337cb5f0fdac3201"
     },
     "x86_64-pc-windows-msvc": {
-      "packages": 135,
-      "nativeFeatureSetsSha256": "b32b53dc0616ce7d73e664dcdc5eb19f6ade2f1c6c6d8a96a4ef5e7b9e49a3e1"
+      "packages": 155,
+      "nativeFeatureSetsSha256": "4b6bae94593a327f4f580855e5f6eb762178803c478a3eaa27321b67e034717c"
     },
     "x86_64-unknown-linux-gnu": {
       "packages": 251,

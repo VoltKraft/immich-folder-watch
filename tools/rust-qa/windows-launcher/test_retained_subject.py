@@ -101,7 +101,8 @@ class SubjectTests(unittest.TestCase):
         self.compiler_log = self.area / "compiler.jsonl"
         self.compiler_log.write_text("".join(json.dumps(row) + "\n" for row in self.messages))
         self.graph.write_text(json.dumps(dict(target=target, lockSha256="original-lock", packages=packages)))
-        pins = dict(canonicalLockSha256="original-lock", retainedLockSha256=sha(self.staged / "Cargo.lock"),
+        pins = dict(canonicalLockSha256="original-lock", canonicalManifestSha256="original-manifest",
+                    retainedLockSha256=sha(self.staged / "Cargo.lock"),
                     retainedManifestSha256=sha(self.staged / "Cargo.toml"), archiveSha256="eframe-source")
         (self.area / "eframe-source.json").write_text(json.dumps(pins))
         winit_pins = dict(archiveSha256="winit-source")
@@ -113,7 +114,8 @@ class SubjectTests(unittest.TestCase):
                           eframeSource=dict(pins=pins, winitPins=winit_pins, archiveSha256="verified-archive"), **libraries,
                           compilerEvidence={"sha256": sha(self.compiler_log)}, baseFonts=fonts, fallbackFonts={"qa.ttf": "font"})
         self.canonical = dict(source="revision", binarySha256=sha(self.cold), graphSha256=sha(self.graph),
-                              lockSha256="original-lock", fallbackFonts={"qa.ttf": {"sha256": "font"}})
+                              lockSha256="original-lock", compilerSources={"tools/rust-qa/gui/Cargo.toml": "original-manifest"},
+                              fallbackFonts={"qa.ttf": {"sha256": "font"}})
         def subjects(_target, *, isolated_vm=False):
             paired = dict(target=target, revision="revision", buildReceipt=sha(self.record), baselineReceipt="canonical-receipt",
                           binary=sha(self.warm), baseline=sha(self.cold))
