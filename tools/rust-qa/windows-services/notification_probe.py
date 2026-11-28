@@ -117,7 +117,7 @@ def fixture_profile(api, temp, token, record):
 
 
 @contextmanager
-def child(api, exe, args, area, env, log, record):
+def child(api, exe, args, area, env, log, record, *, before_resume=None):
     job, process = api.new_job(), None
     try:
         with log.open("xb") as stream:
@@ -127,7 +127,11 @@ def child(api, exe, args, area, env, log, record):
             record.update(pid=process.pid, creation100ns=api.process_identity(int(process._handle)), machine=machine)
             if machine != api.machine(-1):
                 raise RuntimeError("The observer and the retained subject must execute natively on this runner")
-            process.resume()
+            try:
+                if before_resume is not None:
+                    before_resume(process)
+            finally:
+                process.resume()
             yield process
     finally:
         try:

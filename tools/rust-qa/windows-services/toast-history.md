@@ -416,6 +416,25 @@ the full raw accessibility interval, the physical discovery rows and the
 Settings receipts. The original inputs and `discovery-comparison.json`
 are under `artifacts/rust/hosted-toast-history/app-state-trial/46118613866/`.
 
+### Reading sender and Explorer integrity on ARM64
+
+On a provisioned, disposable ARM64 console the existing normal history trial
+accepts an optional `--token-context` flag. Supply it on the same invocation
+of `toast_history.py aarch64-pc-windows-msvc`. Before the normal sender's
+initial thread resumes, the observer checks the process handle from its
+launch and the Explorer process that owns both the Shell window and the
+visible taskbar on the same unlocked desktop. It rechecks those owners
+after reading the tokens. The numbered `*-normal-token.json` file records
+the process IDs, session numbers, sender integrity class and whether the
+two accounts match. For a matching account it also records Explorer's
+integrity class. The account comparison uses `EqualSid` in memory. An
+unverified Shell or failed query produces an unavailable observation.
+The ordinary detached history replay verifies the file against the sender
+journal. Banner visibility still requires a matching on-screen observation.
+[Token information](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-gettokeninformation) ·
+[SID equality](https://learn.microsoft.com/en-us/windows/win32/api/securitybaseapi/nf-securitybaseapi-equalsid) ·
+[Mandatory integrity control](https://learn.microsoft.com/en-us/windows/win32/secauthz/mandatory-integrity-control)
+
 ### Show Desktop on the original ARM64 Explorer
 
 The [Show Desktop comparison](../../../.github/workflows/rust-windows-arm64-show-desktop.yaml)

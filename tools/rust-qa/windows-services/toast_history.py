@@ -15,6 +15,7 @@ import uuid
 from activation import ART, HERE, QA, ROOT, TARGET, hosted, module, paths, sha, write
 from service_sources import service_files, verify_checkout
 import toast_banner
+import toast_token_context
 import toast_vm
 from toast_display_name import DISPLAY, PARENT, MissingNamespace, display_name, identity_absent
 
@@ -377,6 +378,10 @@ def replay(directory, result):
     if DISPLAY_NAME_SOURCE in build["sourceFiles"] and result.get("registryIdentityInitiallyAbsent") is not True:
         raise ValueError("Missing the pre-registration notification identity collision check")
     isolated_vm = result.get("host") == "isolated-vm"
+    token_context = "normalTokenContext" in result
+    if token_context and (result["normalTokenContext"] is not True or target != TARGET["ARM64"][0]
+                          or isolated_vm or toast_token_context.SOURCE not in build["sourceFiles"]):
+        raise ValueError("Expected the optional hosted ARM64 token observer")
     if isolated_vm and (target != toast_vm.TARGET or not re.fullmatch("[0-9a-f]{64}", result["senderArchiveSha256"])
                         or "run" in result or "attempt" in result):
         raise ValueError("Missing the distinct VM observation and native compiler archive identities")
@@ -466,6 +471,16 @@ def replay(directory, result):
 
     original = {}
     status = assess_registration(archived, token, original, registration, delay=lambda _: None, clock=lambda: 0)
+    if token_context:
+        samples = []
+        for number, proc in enumerate(journal):
+            if proc["operation"] == "post-normal":
+                name = f"{number:03}-normal-token.json"
+                required.add(name)
+                sample = json.loads((directory / name).read_bytes())
+                toast_token_context.verify(sample, proc["pid"], context["session"])
+                samples.append(sample)
+        original["normalTokenContext"] = samples
     if set(result["evidenceFiles"]) != required:
         raise ValueError("Missing or unexpected raw native evidence")
     if toast_banner.SOURCE in build["sourceFiles"]:
@@ -484,12 +499,16 @@ def replay(directory, result):
     return original
 
 
-def measure(target, exe, out, record, *, isolated_vm=False, before_normal=None):
+def measure(target, exe, out, record, *, isolated_vm=False, before_normal=None, token_context=False):
     from notification_probe import (Desktop, Win32, child, fixture_profile, ordinary_console, owned_directory,
                                     pin_new_marker, pin_path)
     from native import known_folder
     from build import pe_machine
     api, desktop = Win32(), Desktop()
+    if token_context:
+        if target != TARGET["ARM64"][0] or isolated_vm:
+            raise ValueError("The optional token observation belongs to the hosted ARM64 console")
+        record["normalTokenContext"] = True
     record["desktop"] = desktop.context()
     write(out / "desktop.json", record["desktop"])
     session = record["desktop"]["session"]
@@ -523,7 +542,14 @@ def measure(target, exe, out, record, *, isolated_vm=False, before_normal=None):
             def run():
                 if operation == "post-normal" and before_normal is not None:
                     before_normal()
-                with child(api, exe, [mode, str(area), token, operation], area, env, log, info) as proc:
+
+                def capture(process):
+                    sample = toast_token_context.observe(api, desktop, session, process)
+                    toast_token_context.verify(sample, process.pid, session)
+                    write(out / f"{index:03}-normal-token.json", sample)
+
+                observer = capture if operation == "post-normal" and token_context else None
+                with child(api, exe, [mode, str(area), token, operation], area, env, log, info, before_resume=observer) as proc:
                     proc.wait(timeout=25)
                 item = parse_log(log.read_bytes(), operation, token, info["pid"], session, info["exit"],
                                  require_readiness=True, direct_show=True)
@@ -596,10 +622,14 @@ def main():
     mode.add_argument("--replay", type=Path, help="Verify an original positive observation using its saved files")
     mode.add_argument("--isolated-vm", type=Path, metavar="SENDER_ZIP", help="Use the native sender on a disposable x64 VM")
     parser.add_argument("--archive-sha256", help="Actions digest for the original native sender archive")
+    parser.add_argument("--token-context", action="store_true",
+                        help="Read the normal ARM64 sender and verified Explorer token context during this trial")
     args = parser.parse_args()
     target = args.target
     if bool(args.isolated_vm) != bool(args.archive_sha256):
         parser.error("--isolated-vm requires --archive-sha256")
+    if args.token_context and (target != TARGET["ARM64"][0] or args.isolated_vm or args.replay):
+        parser.error("--token-context requires a live hosted ARM64 sender")
     if args.replay:
         result = json.loads((args.replay / "result.json").read_bytes())
         if result["target"] != target or result["status"] != "passed":
@@ -613,10 +643,10 @@ def main():
         request_identity(target)
         sender = nullcontext((*paths(target), None))
     with sender as (exe, original, build):
-        return observe_sender(target, exe, original, build, args.archive_sha256)
+        return observe_sender(target, exe, original, build, args.archive_sha256, token_context=args.token_context)
 
 
-def observe_sender(target, exe, original, archived, archive_digest, *, before_normal=None):
+def observe_sender(target, exe, original, archived, archive_digest, *, before_normal=None, token_context=False):
     out = ART / ("toast-history-" + target)
     out.mkdir(parents=True, exist_ok=False)
     result = dict(status="failed", target=target)
@@ -657,7 +687,7 @@ def observe_sender(target, exe, original, archived, archive_digest, *, before_no
         (out / table.name).write_bytes(table.read_bytes())
         (out / "native-build.json").write_bytes((original / "result.json").read_bytes())
         result["historyStatus"] = result["status"] = measure(target, exe, out, result, isolated_vm=archived is not None,
-                                                             before_normal=before_normal)
+                                                             before_normal=before_normal, token_context=token_context)
         if result["status"] == "passed":
             result["evidenceFiles"] = evidence_files(out)
             replay(out, result)
