@@ -50,6 +50,10 @@ x64 and ARM64 source graphs and compiler type checks passed. At `2e938b1`,
 the offline Server 2025 x64 guest displayed German for automatic and
 saved German. Both English configurations displayed English in the first
 editor and first Explorer menu. Its real account UI culture was `de-DE`.
+On Windows 11 ARM64 at `5570c18`, automatic and saved English opened an
+English editor on the `en-US` console. Saved German opened a German editor.
+The observer verified four accessible controls and password masking in
+each fresh window. The ARM64 Explorer menu remains unverified.
 [Windows trial](../../tools/rust-qa/gui/windows-language/README.md) ·
 [Compiler inputs](rw02-gui-dependencies.md#windows-startup-language-and-compiler-inputs).
 

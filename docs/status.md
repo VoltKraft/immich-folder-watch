@@ -38,6 +38,13 @@ private X11 editor/tray comparisons with the signed 3.0.4 reference.
 [Original Windows GUI and worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867609/artifacts/15267267153) ·
 [Settings compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867756/artifacts/15266677048).
 
+At `5570c18` three fresh Windows 11 ARM64 editors showed the expected
+language on the private input desktop. The native UI culture was `en-US`.
+Automatic and saved English displayed English, and saved German displayed
+German. All three workers stopped and the original console was restored.
+Five separate selection and display checks in the same job failed.
+[ARM64 observations and archive](../tools/rust-qa/gui/windows-language/README.md#windows-11-arm64-result).
+
 At `d4641e5` the ordinary Fedora x64 GUI passed 42 native tests and
 registered with the same tray watcher after five replies reporting a missing
 method. The tray menu reopened the original window and Quit drained the original

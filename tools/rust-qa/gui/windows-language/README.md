@@ -139,3 +139,23 @@ for the four localized roles and password masking.
 ```sh
 python3 -B tools/rust-qa/gui/windows-language/arm64_replay.py "$original_control_zip" --historical-control
 ```
+
+## Windows 11 ARM64 result
+
+At `5570c18`, Win32 returned `en-US` as the first preferred UI language
+and native Windows PowerShell 5.1 reported the same current UI culture.
+With no preference and with saved English, the first editor exposed
+`Filename`, `Password`, `Deutsch` and `Quit`. With saved German it
+exposed `Dateiname`, `Kennwort`, `English` and `Beenden`. The password
+field was protected in every case. The observer bound each set of
+controls to its own visible HWND and primary PID. All three GUI processes
+exited with code zero, their workers stopped and the observer restored
+the original input desktop in session 2.
+
+Detached replay verified the native ARM64 images, 41 compiler source
+files and the observations against the original 44,516,179-byte archive
+with SHA-256 `2781a41a93332306a12554c0b35e2d96a5ac30aa4df5921ee0c3db93c1309146`.
+Five separate selection and display checks in this run failed. The ARM64
+Explorer menu, mixed-DPI desktop and connected RDP session are still open.
+[Original display archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46155025644/artifacts/15268045863) ·
+[Native workflow run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46155025644).
