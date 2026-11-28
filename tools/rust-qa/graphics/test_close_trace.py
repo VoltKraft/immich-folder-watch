@@ -9,6 +9,7 @@ GRAPHICS_CLOSE_REQUEST generation=1 root=99
 GRAPHICS_DESTROY generation=1
 GRAPHICS_LOST generation=1 reason=Destroyed
 GRAPHICS_CLOSE_APPLIED generation=1 root=99 intent=HiddenByUser
+GRAPHICS_ERROR device_lost=true detail=None
 GRAPHICS_RETRY generation=1
 WINDOW_RELEASED passes=13
 """
@@ -24,6 +25,9 @@ class CloseTraceTests(unittest.TestCase):
                            (TRACE.replace(b"reason=Destroyed", b"reason=Unknown"), 99),
                            (TRACE.replace(b"GRAPHICS_LOST", b"IGNORED"), 99),
                            (TRACE.replace(b"HiddenByUser", b"Visible"), 99),
+                           (TRACE.replace(b"detail=None", b'detail=Some("Native window retirement timed out")'), 99),
+                           (TRACE.replace(b"device_lost=true", b"device_lost=false"), 99),
+                           (TRACE.replace(b"GRAPHICS_ERROR", b"IGNORED"), 99),
                            (TRACE + b"GRAPHICS_ATTEMPT generation=2 policy=cpu\n", 99)):
             with self.subTest(data=data, root=root), self.assertRaises(ValueError):
                 closed_root(data, root)
