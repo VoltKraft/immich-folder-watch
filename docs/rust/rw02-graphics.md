@@ -131,6 +131,30 @@ Their respective SHA-256 digests are
 [Native fault and ownership](rw02-gui-dependencies.md#native-device-loss-during-a-delivered-root-close) ·
 [Linux observation](../../tools/rust-qa/graphics/scenarios.py).
 
+At `1e769b4` the owner event loop dispatched destruction of the closed
+Wayland root before the supervisor waited for another Open. Mutter unmapped
+surface 21 after Alt+F4. Worker PID 77 inventoried the first new file while
+the editor was closed. Only explicit application activation mapped surface
+135. The editor restored its focused draft and presented four frames during
+the next key. The same worker inventoried a second file and drained on Quit.
+On X11 the same executable passed the corresponding trial with windows
+6291458 and 6291463 and worker PID 30. Each original log prefix through the
+closed interval recorded one device generation and a successful return from
+the window loop. Separate visible-loss controls recovered the focused draft
+and presented four frames during the next key on each desktop.
+
+All 42 source digests in executable
+`85da251c074f57dcf8a032abbc7b55df47e5e8d45a7f2b59f24a24330746320f`'s
+receipt matched the commit. The original `results.json` files under
+`artifacts/rust/graphics/` have these SHA-256 digests.
+
+| Trial directory | Report SHA-256 |
+| --- | --- |
+| `close-loss-wayland-retired-01` | `299c0136df3ba6ceee021c85af3947bbeba12b2d2e1052ca086fae8300ffdd3f` |
+| `close-loss-x11-retired-01` | `451ed0a74b3cf345c27b493983819439f5732aba8a7b628048b00dea92402b9e` |
+| `recover-wayland-retired-01` | `57779c23310fa6489df7245deeae50e1a46991c1f25ad1c13a22cda11a110c43` |
+| `recover-x11-retired-01` | `b96b28f133f244c26a0465bd8948f4277d442af9230b5b4763c67a78f98ff205` |
+
 ### Controlled submit on native Linux runners
 
 At `8b071ab`, both Azure Linux jobs drew the native GUI on llvmpipe with LLVM 20.1.2. Both missing-driver controls passed including worker progress, native tray feedback, explicit retry and clean shutdown. The x64 Wayland run completed the original controlled submit case and recorded four successful Vulkan presents after the recovered editor accepted a key. The x64 X11 run and both ARM64 display runs terminated by SIGSEGV after wgpu's `Unknown` callback. None of those three reached the device-drain marker or a second renderer. The archives contain process output, window events and the accessible tree. They contain no crashing native stack. [x64 job 136631860365](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44835826452/job/136631860365) · [ARM64 job 136631860438](https://github.com/VoltKraft/immich-folder-watch/actions/runs/44835826452/job/136631860438)

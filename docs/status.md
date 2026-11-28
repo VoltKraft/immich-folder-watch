@@ -64,6 +64,10 @@ of the original HWND. On Fedora x64 the editor at `c15b0aa` also retained
 the user's Close when the device was destroyed during its native callback.
 The X11 window retired before another inventory and explicit activation.
 The original Wayland surface was still mapped under Mutter after eight seconds.
+At `1e769b4`, Mutter retired the original surface before explicit activation.
+Both Fedora desktops recovered the focused editor, and the same worker in each
+trial inventoried a new file while closed and another after reopening. Separate
+visible-loss controls also passed on both desktops.
 [Local activation](../tools/rust-qa/windows-local/activation.md#local-server-2025-result-at-6eb3a12) ·
 [Windows recovery](rust/rw02-windows-window.md#visible-and-hidden-device-loss-in-the-local-x64-editor-at-6eb3a12) ·
 [Linux results](rust/rw02-graphics.md#native-close-during-device-loss).

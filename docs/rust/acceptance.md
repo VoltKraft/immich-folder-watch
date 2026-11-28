@@ -66,6 +66,13 @@ RW-08 is outside this goal. Success at an earlier row does not complete the goal
 
 ## Overall acceptance
 
+On Fedora x64 at `1e769b4`, both X11 and Wayland retired the original
+window when its native Close coincided with destruction of the Vulkan
+device. Its original worker processed a file before explicit Open and a
+second file afterward. Both visible-loss controls also recovered the
+focused draft and accepted another key.
+[Original graphics observations](rw02-graphics.md#native-close-during-device-loss).
+
 At `3422432` the realtime client stopped retrying a rejected Socket.IO
 namespace join and kept reading albums. The local Windows x64 guest and
 native Windows ARM64 each passed 20 unit and 53 wire cases. Both native
