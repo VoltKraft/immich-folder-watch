@@ -5,7 +5,11 @@ on:
     branches: [rewrite/rust]
     paths:
       - '.github/workflows/rust-linux-ordinary-combined.yaml'
-      - 'tools/rust-qa/combined-profile/ordinary/**'
+      - 'tools/rust-qa/combined-profile/ordinary/run.py'
+      - 'tools/rust-qa/combined-profile/ordinary/profile.json'
+      - 'tools/rust-qa/combined-profile/ordinary/native_linux.py'
+      - 'tools/rust-qa/combined-profile/ordinary/elf_fonts.py'
+      - 'tools/rust-qa/combined-profile/ordinary/desktop_readback.py'
       - 'tools/rust-qa/combined-profile/src/**'
       - 'tools/rust-qa/combined-profile/Cargo.*'
       - 'tools/rust-qa/gui/Cargo.*'

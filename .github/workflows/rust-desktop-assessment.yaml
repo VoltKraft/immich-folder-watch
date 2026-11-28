@@ -7,6 +7,9 @@ on:
       - '.github/workflows/rust-desktop-assessment.yaml'
       - 'rust/**'
       - 'tools/rust-qa/**'
+      # The ordinary dual builds have their own native workflows and offline readers.
+      - '!tools/rust-qa/combined-profile/ordinary/**'
+      - '!tools/rust-qa/windows-local/*ordinary_combined_guest.py'
       # Windows x64-only renderer comparisons run on the local VM.
       - '!tools/rust-qa/windows-warm-window/dwm_transitions.py'
       - '!tools/rust-qa/windows-warm-window/test_dwm_transitions.py'

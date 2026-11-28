@@ -4,11 +4,20 @@ on:
   push:
     branches: [rewrite/rust]
     paths:
-      # Both compiler archives are consumed together at one revision on the local guest.
+      # The local guest combines the ordinary compiler outputs and worker from one revision.
       - '.github/workflows/rust-windows-x64-gui-build.yaml'
       - '.github/workflows/rust-windows-x64-tray-build.yaml'
       - '.github/workflows/rust-windows-x64-combined-build.yaml'
-      - 'tools/rust-qa/combined-profile/ordinary/windows/**'
+      - 'tools/rust-qa/combined-profile/Cargo.*'
+      - 'tools/rust-qa/combined-profile/src/**'
+      - 'tools/rust-qa/combined-profile/ordinary/run.py'
+      - 'tools/rust-qa/combined-profile/ordinary/profile.json'
+      - 'tools/rust-qa/combined-profile/ordinary/native_linux.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/windows_compiler.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/cargo_witness.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/source_index.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/compile_x64.py'
+      - 'tools/rust-qa/combined-profile/ordinary/windows/source-index.json'
       - 'tools/rust-qa/windows-local/ordinary_combined_guest.py'
       - '.gitattributes'
       - 'rust/Cargo.toml'

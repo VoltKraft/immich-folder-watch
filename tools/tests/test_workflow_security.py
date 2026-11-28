@@ -113,6 +113,50 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertIn("native_arm64.py --baseline artifacts/rust/combined-profile/runs/aarch64-pc-windows-msvc", source)
         self.assertIn("--observations artifacts/rust/combined-profile/runs/ordinary-arm64-observed", source)
 
+    def test_ordinary_native_jobs_follow_their_own_inputs(self):
+        linux = {"linux-ordinary-combined"}
+        arm = {"windows-arm64-ordinary-combined"}
+        x64 = {"windows-x64-" + kind + "-build" for kind in ("combined", "gui", "tray")}
+        desktop = {"desktop-assessment"}
+        jobs = {}
+        for job in linux | arm | x64 | desktop:
+            workflow = WORKFLOWS / ("rust-" + job + ".yaml")
+            push, dispatch, _ = workflow.read_text().partition("  workflow_dispatch:")
+            self.assertTrue(dispatch, workflow.name)
+            jobs[job] = re.findall(r"^      - '([^']+)'$", push, re.M)
+
+        def selected(path, filters):
+            # These filters use literal path components, * and **. The last match wins.
+            for rule in reversed(filters):
+                pattern = re.escape(rule.removeprefix("!")).replace(r"\*\*/", "(?:.*/)?")
+                pattern = pattern.replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
+                if re.fullmatch(pattern, path):
+                    return not rule.startswith("!")
+            return False
+
+        ordinary = "tools/rust-qa/combined-profile/ordinary/"
+        cases = {
+            "run.py": linux | arm | x64, "profile.json": linux | arm | x64,
+            "native_linux.py": linux | arm | x64,  # The Windows compiler imports archive_project from here.
+            "desktop_readback.py": linux, "elf_fonts.py": linux,
+            "windows/compile_x64.py": x64, "windows/source-index.json": x64,
+            "windows/windows_compiler.py": arm | x64, "windows/cargo_witness.py": arm | x64,
+            "windows/source_index.py": arm | x64,
+            "windows/native_arm64.py": arm, "windows/arm64_editor.py": arm, "windows/arm64-source-index.json": arm,
+            "sbom_inputs.py": set(), "sbom_ordinary.py": set(), "windows/pe_fonts.py": set(),
+            "windows/test_pe_fonts.py": set(), "windows/sbom_inputs_windows.py": set(),
+            "windows/sbom_sources.py": set(), "windows/sbom_windows.py": set(),
+        }
+        expected = {ordinary + name: selection for name, selection in cases.items()}
+        expected["tools/rust-qa/combined-profile/src/main.rs"] = linux | arm | x64 | desktop
+        expected["tools/rust-qa/windows-local/ordinary_combined_guest.py"] = x64
+        expected["tools/rust-qa/windows-local/test_ordinary_combined_guest.py"] = set()
+        for job in x64:
+            expected[".github/workflows/rust-" + job + ".yaml"] = x64
+        for path, wanted in expected.items():
+            with self.subTest(path=path):
+                self.assertEqual({job for job, filters in jobs.items() if selected(path, filters)}, wanted)
+
     def test_plasma_menu_and_watcher_have_both_native_linux_runners(self):
         filename = "rust-linux-plasma.yaml"
         self.check_rust_workflow(filename, {"actions/checkout", "actions/upload-artifact"})
@@ -237,7 +281,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         for required in ("tools/rust-qa/yaml/**", "tools/rust-qa/performance/worker/**",
                          "tools/rust-qa/windows-cpu-paint/**", "tools/rust-qa/gui/**",
                          ".github/workflows/rust-windows-x64-combined-build.yaml",
-                         "tools/rust-qa/combined-profile/ordinary/windows/**"):
+                         "tools/rust-qa/combined-profile/ordinary/windows/windows_compiler.py"):
             self.assertIn(required, paired_filters)
         self.assertEqual(re.findall(r"^          python -B (.+)$", tray, re.M), [
             "tools/rust-qa/windows-launcher/local_build.py $env:NATIVE_TARGET",
