@@ -46,7 +46,13 @@ def first_party(project, revision):
     return rows
 
 
-def generate(build, archive_hash, caches):
+def cargo_id(key):
+    return sbom.ident("Cargo", key)
+
+
+def source_components(build, caches, additional=None):
+    """Emit rights for every compiled package, preserving native compiler roles and original notices."""
+    additional = {} if additional is None else additional
     receipt, inventory = build["receipt"], build["inventory"]
     revision, target = receipt["revision"], receipt["target"]
     checked = {r["name"] + " v" + r["version"]: r for r in inventory["packages"]}
@@ -54,17 +60,18 @@ def generate(build, archive_hash, caches):
     groups = defaultdict(list)
     for unit in build["units"]["units"]:
         groups[unit["package"]].append({k: v for k, v in unit.items() if k != "package"})
-    require(groups.keys() == build["graph"]["features"].keys() and groups.keys() - checked.keys() == local.keys(),
+    require(groups.keys() == build["graph"]["features"].keys() and groups.keys() - checked.keys() == local.keys() | additional.keys()
+            and not (additional.keys() & checked.keys() or additional.keys() & local.keys()),
             "Unreviewed or missing first-party or dependency sources")
     reuse = source_notices.protocol_license_texts(inventory, groups)
     entries, extracts, edges = {}, {}, set()
     files = {"repository/LICENSE": build["project"]["LICENSE"]}
     package_notices = {}
-    def cid(key):
-        return sbom.ident("Cargo", key)
     directives = build["units"]["nativeBuildDirectives"]
     for key, compiled in sorted(groups.items()):
-        if key in local:
+        if key in additional:
+            entry, refs = additional[key]
+        elif key in local:
             entry = local[key]
             refs = {"notices": ["repository/LICENSE"], "source": entry["sourceInfo"], "reviewedTopLevelLicense": "AGPL-3.0-only"}
         else:
@@ -74,13 +81,13 @@ def generate(build, archive_hash, caches):
             for path, protocol in row.get("protocols", {}).items():
                 xml = sbom.protocol_package(key, path, protocol, row, extracts, reuse)
                 entries[xml["SPDXID"]] = xml
-                edges.add((cid(key), "CONTAINS", xml["SPDXID"]))
+                edges.add((cargo_id(key), "CONTAINS", xml["SPDXID"]))
             if row["name"] == "granit-parser" and entry["licenseConcluded"] == sbom.UNKNOWN:
                 lic = sbom.extract(extracts, "GranitParserNotice", sbom.GRANIT_NOTICE)
                 part = sbom.package(sbom.ident("Notice", key + "/LICENSE"), "granit-parser inherited LICENSE", "SOURCE",
                                     lic, lic, checksum=row["notices"]["LICENSE"])
                 entries[part["SPDXID"]] = part
-                edges.add((cid(key), "CONTAINS", part["SPDXID"]))
+                edges.add((cargo_id(key), "CONTAINS", part["SPDXID"]))
         entry["comment"] = sbom.canonical(dict(compiledUnits=compiled, nativeLinkDirectives=directives.get(key, [])))
         entries[entry["SPDXID"]] = entry
         package_notices[key] = refs
@@ -88,8 +95,31 @@ def generate(build, archive_hash, caches):
     for source, role, dep in build["roles"]:
         if role == "DEPENDS_ON" and all(unit["compiledFor"] == ["host"] for unit in groups[dep]):
             source, role, dep = dep, "BUILD_DEPENDENCY_OF", source
-        edges.add((cid(source), role, cid(dep)))
+        edges.add((cargo_id(source), role, cargo_id(dep)))
 
+    return entries, extracts, edges, files, package_notices
+
+
+def document(revision, target, platform, binary_ids, entries, extracts, edges, comment):
+    epoch = int(sbom.git("show", "-s", "--format=%ct", revision))
+    doc = dict(spdxVersion="SPDX-2.3", dataLicense="CC0-1.0", SPDXID=sbom.DOCUMENT, name="Ordinary " + platform + " " + target,
+               documentDescribes=sorted(binary_ids), creationInfo=dict(created=datetime.fromtimestamp(
+                   epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), creators=["Tool: ifw-ordinary-" + platform.lower() + "-sbom"]),
+               comment=comment,
+               packages=sorted(entries.values(), key=lambda p: p["SPDXID"]),
+               relationships=[dict(spdxElementId=a, relationshipType=r, relatedSpdxElement=b) for a, r, b in sorted(edges)],
+               hasExtractedLicensingInfos=sorted(extracts.values(), key=lambda p: p["licenseId"]))
+    doc["documentNamespace"] = "https://github.com/VoltKraft/immich-folder-watch/spdx/" + sbom.sha(sbom.canonical(doc).encode())
+    sbom.validate_references(doc)
+    return json_bytes(doc)
+
+
+def generate(build, archive_hash, caches):
+    receipt, inventory = build["receipt"], build["inventory"]
+    revision, target = receipt["revision"], receipt["target"]
+    checked = {r["name"] + " v" + r["version"]: r for r in inventory["packages"]}
+    groups, directives = build["graph"]["features"], build["units"]["nativeBuildDirectives"]
+    entries, extracts, edges, files, package_notices = source_components(build, caches)
     sqlite, = (key for key in groups if key.startswith("libsqlite3-sys v"))
     ring, = (key for key in groups if key.startswith("ring v"))
     pin = json.loads(sbom.blob(revision, "tools/rust-qa/storage/inputs.json"))["sqlite"]
@@ -99,7 +129,7 @@ def generate(build, archive_hash, caches):
                            checksum=checked[sqlite]["native"]["sqlite3/sqlite3.c"])
     amalgam.update(versionInfo=pin["version"], packageFileName="sqlite3/sqlite3.c", sourceInfo=pin["source_id"])
     entries[amalgam["SPDXID"]] = amalgam
-    edges.add((cid(sqlite), "CONTAINS", amalgam["SPDXID"]))
+    edges.add((cargo_id(sqlite), "CONTAINS", amalgam["SPDXID"]))
     font_rows = list(sbom.fonts(revision, inventory))
     for font in font_rows:
         entries[font["SPDXID"]] = font
@@ -118,11 +148,11 @@ def generate(build, archive_hash, caches):
         if sqlite in keys:
             edges.add((bid, "GENERATED_FROM", amalgam["SPDXID"]))
         if ring in keys:
-            edges.add((bid, "STATIC_LINK", cid(ring)))
+            edges.add((bid, "STATIC_LINK", cargo_id(ring)))
         binary["sourceInfo"] = sbom.canonical(dict(cargo=receipt["programs"][name], nativeReceiptSha256=build["nativeSha"],
                                                     elfDynamic=native, archiveSha256=archive_hash))
         entries[bid] = binary
-        edges.add((bid, "GENERATED_FROM", cid(name + " v0.0.0")))
+        edges.add((bid, "GENERATED_FROM", cargo_id(name + " v0.0.0")))
         for font in font_rows:
             edges.add((font["SPDXID"], "DATA_FILE_OF", bid))
         for soname in set(native["needed"]) | {native["interpreter"].rsplit("/", 1)[1]}:
@@ -133,18 +163,9 @@ def generate(build, archive_hash, caches):
         programs[name] = dict(sha256=receipt["images"][name]["sha256"], direct=sorted(b for a, b in build["graph"]["edges"]
                              if a == name + " v0.0.0"), cargoClosure=keys, dynamic=native,
                              fonts=build["fonts"]["images"][name]["matches"])
-    epoch = int(sbom.git("show", "-s", "--format=%ct", revision))
-    doc = dict(spdxVersion="SPDX-2.3", dataLicense="CC0-1.0", SPDXID=sbom.DOCUMENT, name="Ordinary Linux " + target,
-               documentDescribes=sorted(binary_ids), creationInfo=dict(created=datetime.fromtimestamp(
-                   epoch, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), creators=["Tool: ifw-ordinary-linux-sbom"]),
-               comment="Cargo edges describe the joint normal/build resolution. Host-only units, ELF shared-library "
-                       "names and verified embedded fonts are identified separately.",
-               packages=sorted(entries.values(), key=lambda p: p["SPDXID"]),
-               relationships=[dict(spdxElementId=a, relationshipType=r, relatedSpdxElement=b) for a, r, b in sorted(edges)],
-               hasExtractedLicensingInfos=sorted(extracts.values(), key=lambda p: p["licenseId"]))
-    doc["documentNamespace"] = "https://github.com/VoltKraft/immich-folder-watch/spdx/" + sbom.sha(sbom.canonical(doc).encode())
-    sbom.validate_references(doc)
-    files["ordinary.spdx.json"] = json_bytes(doc)
+    files["ordinary.spdx.json"] = document(revision, target, "Linux", binary_ids, entries, extracts, edges,
+                                          "Cargo edges describe the joint normal/build resolution. Host-only units, ELF shared-library "
+                                          "names and verified embedded fonts are identified separately.")
     manifest = dict(revision=revision, target=target, actionsArchiveSha256=archive_hash, nativeReceiptSha256=build["nativeSha"],
                     sourceInventorySha256=sbom.sha(sbom.canonical(inventory).encode()), projectArchiveSha256=receipt["projectArchiveSha256"],
                     lockSha256=receipt["lockSha256"], compiler=receipt["compiler"], programs=programs,

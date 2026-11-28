@@ -94,8 +94,11 @@ def dependency_roles(graph, baseline, manifests):
         require(manifest is not None, "New edge outside the ordinary project manifests")
         name = child.split(" v")[0]
         sections = [manifest, *manifest.get("target", {}).values()]
-        require(any(name in section.get("dependencies", {}) for section in sections)
-                and not any(name in section.get("build-dependencies", {}) for section in sections),
+        def declares(section, kind):
+            return any((spec.get("package", alias) if isinstance(spec, dict) else alias) == name
+                       for alias, spec in section.get(kind, {}).items())
+        require(any(declares(section, "dependencies") for section in sections)
+                and not any(declares(section, "build-dependencies") for section in sections),
                 "Ambiguous new dependency role for " + child)
         roles.add((parent, "DEPENDS_ON", child))
     return roles
