@@ -145,6 +145,16 @@ def prepare(project, libraries):
     return combined
 
 
+def project_hashes(project, gui, combined, platform):
+    paths = project_sources(project, platform)
+    paths.extend((gui / "src").glob("*.rs"))
+    for name in FIRST_PARTY:
+        crate = project / "rust/crates" / name
+        paths.extend([crate / "Cargo.toml", *(crate / "src").rglob("*.rs")])
+    paths.extend([combined / "Cargo.toml", *(combined / "src").glob("*.rs")])
+    return {p.relative_to(project).as_posix(): source_profile.sha(p) for p in set(paths)}
+
+
 def save_lock(combined, output, env):
     args = ["cargo", "generate-lockfile", "--offline", "--manifest-path", str(combined / "Cargo.toml")]
     for i in range(2):
@@ -241,14 +251,7 @@ def run(args):
             output_kind.mkdir()
             gui, libraries, records, rights = editor_stage(project, kind, directory, env, output_kind)
             combined = prepare(project, libraries)
-            source_paths = project_sources(project, LINUX if kind == LINUX else "windows")
-            source_paths.extend((gui / "src").glob("*.rs"))
-            for name in FIRST_PARTY:
-                crate = project / "rust/crates" / name
-                source_paths.extend([crate / "Cargo.toml", *(crate / "src").rglob("*.rs")])
-            source_paths.extend([combined / "Cargo.toml", *(combined / "src").glob("*.rs")])
-            write(output_kind / "project-sources.json", {p.relative_to(project).as_posix(): source_profile.sha(p)
-                                                        for p in set(source_paths)})
+            write(output_kind / "project-sources.json", project_hashes(project, gui, combined, LINUX if kind == LINUX else "windows"))
             lock = save_lock(combined, output_kind, env)
             verify_lock(combined, gui, libraries)
             verify_paths(combined, gui, libraries, directory, env)

@@ -46,9 +46,9 @@ def linux_namespace(toolchain, vendor, build, fixture, flags, alternate_profile=
     return command + ["--"]
 
 
-def linux_renderer_symbols(binary, output, env):
+def linux_renderer_symbols(binary, output, env, *, entry_name="run_native"):
     symbols = subprocess.check_output(["nm", "--defined-only", "--demangle", str(binary)], env=env, encoding="utf-8")
-    entry = [row for row in symbols.splitlines() if row.endswith(" eframe::run_native")]
+    entry = [row for row in symbols.splitlines() if row.endswith(" eframe::" + entry_name)]
     vulkan = [row for row in symbols.splitlines() if "wgpu_hal::vulkan" in row]
     if not entry or not vulkan:
         raise ValueError("ELF lacks the native eframe entry or Vulkan backend")

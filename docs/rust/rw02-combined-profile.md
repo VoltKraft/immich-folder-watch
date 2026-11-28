@@ -534,6 +534,21 @@ python3 -IB tools/rust-qa/combined-profile/ordinary/run.py \
   --output artifacts/rust/combined-profile/ordinary-replay
 ```
 
+On native Linux, the following entry point compiles the ordinary editor and
+the storage/transport smoke executable together. Supply the SHA-256 of the
+selection receipt and its reviewed Cargo source directory. The two binaries
+share one frozen resolution. The compiler runs with one build job in a
+private network and mount namespace. The original Cargo messages, binary
+hashes, native renderer symbols and five held-file upload results identify
+what the run exercised.
+
+```sh
+python3 -IB tools/rust-qa/combined-profile/ordinary/native_linux.py \
+  --baseline artifacts/rust/combined-profile/runs/windows-startup-source-review-01 \
+  --selection "$ORDINARY_SELECTION" --selection-sha256 "$SELECTION_SHA256" \
+  --vendor "$REVIEWED_CARGO_DIRECTORY" --output "$NEW_NATIVE_OUTPUT"
+```
+
 ## Reproduction
 
 The native command also runs the [five held-file upload cases](rw02-legacy.md#legacy-upload-identities-from-the-held-file).
