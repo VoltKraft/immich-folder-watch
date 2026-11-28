@@ -10,8 +10,11 @@ import platform
 import shutil
 import sqlite3
 import subprocess
+import sys
 import tempfile
 
+# The local Windows guest uses the isolated embeddable Python distribution.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from evidence import sha256, verify_fixture, write_json
 
 

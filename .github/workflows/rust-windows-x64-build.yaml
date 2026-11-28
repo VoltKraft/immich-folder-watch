@@ -9,6 +9,7 @@ on:
       - 'tools/rust-qa/windows-local/workspace.py'
       - 'tools/rust-qa/workspace_sources.py'
       - 'tools/rust-qa/storage/evidence.py'
+      - 'tools/rust-qa/storage/product_snapshot.py'
       - 'tools/rust-qa/storage/inputs.json'
       - 'tools/rust-qa/storage/product_snapshot.py'
       - 'tools/rust-qa/instance/cross-session/build_msi_endpoint.py'

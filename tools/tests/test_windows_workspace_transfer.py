@@ -3,6 +3,8 @@
 import json
 from pathlib import Path
 import runpy
+import subprocess
+import sys
 import unittest
 
 
@@ -10,6 +12,10 @@ RUNNER = runpy.run_path(str(Path(__file__).resolve().parents[1] / "rust-qa/windo
 
 
 class WorkspaceTransferTests(unittest.TestCase):
+    def test_product_comparison_starts_with_an_isolated_guest_interpreter(self):
+        comparison = Path(__file__).resolve().parents[1] / "rust-qa/storage/product_snapshot.py"
+        subprocess.run([sys.executable, "-IB", comparison, "--help"], capture_output=True, check=True)
+
     def test_only_executable_test_targets_are_transferred(self):
         artifact = {"reason": "compiler-artifact", "package_id": "safe-fs", "profile": {"test": True},
                     "target": {"name": "handles", "kind": ["test"]}, "executable": r"D:\build\handles-abc.exe"}
