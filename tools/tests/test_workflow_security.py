@@ -128,12 +128,12 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
             self.assertIn(command, broad)
 
     def test_focused_windows_workflows_are_branch_bound_and_cannot_publish(self):
-        for name in ("rust-windows-msi-interop.yaml", "rust-windows-installed-upload.yaml"):
+        for name in ("rust-windows-msi-interop.yaml", "rust-windows-installed-upload.yaml", "rust-windows-arm64-display.yaml"):
             with self.subTest(workflow=name):
                 self.check_rust_workflow(name, {"actions/checkout", "actions/setup-dotnet", "actions/upload-artifact"})
         for name in ("rust-windows-x64-build.yaml", "rust-windows-x64-gui-build.yaml",
                      "rust-windows-x64-combined-build.yaml", "rust-windows-x64-tray-build.yaml",
-                     "rust-windows-arm64-notification.yaml", "rust-windows-arm64-display.yaml"):
+                     "rust-windows-arm64-notification.yaml"):
             self.check_rust_workflow(name, {"actions/checkout", "actions/upload-artifact"})
 
     def test_arm64_display_keeps_both_attempts_and_the_native_builds(self):
@@ -149,6 +149,16 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         private = steps["Measure the canonical source frame on a private input desktop"]
         private_retained = steps["Measure the retained source frame on a private input desktop"]
         selection = steps["Select the current or requested original ARM64 selection subject"]
+        sdk = steps["Select the native SDK for the WPF reference"]
+        resources = steps["Compare the ordinary ARM64 GUI with the same desktop's WPF budget"]
+        setup_pin = re.search(r"uses: (actions/setup-dotnet@[a-f0-9]{40})",
+                              (WORKFLOWS / "rust-desktop-assessment.yaml").read_text())[1]
+        self.assertIn(f"uses: {setup_pin}", sdk)
+        self.assertIn("steps.selection.outputs.resources == 'true'", sdk)
+        self.assertIn("architecture: arm64", sdk)
+        self.assertIn("dotnet-version: " + json.loads((WORKFLOWS.parents[1] / "global.json").read_bytes())["sdk"]["version"], sdk)
+        self.assertIn("steps.wpf_sdk.outcome == 'success'", resources)
+        self.assertIn("tools/rust-qa/windows-performance/run.py $env:NATIVE_TARGET", resources)
         reopened = steps["Reopen the selected filename in the original ARM64 primary"]
         archive = steps["Retain both measurements and the original compiler outputs"]
         self.assertIn("windows-display/run.py $env:NATIVE_TARGET --require source-frame", canonical)
