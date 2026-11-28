@@ -89,6 +89,25 @@ file-qualified full frames.
 [Resource comparison](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-8357fe7) ·
 [RDP window](rw02-windows-display.md#local-x64-rdp-and-both-displays-at-8357fe7).
 
+A separate comparison of the unchanged x64 executable met all eleven
+same-run WPF limits. A direct native observer found the original visible
+window before three complete transfers on each of the six calibration
+reopens. All six scans completed both 100,000-file passes. Two detached
+readbacks produced the same SHA-256 for the complete result.
+[Three WPF and three Rust trials](../../tools/rust-qa/windows-local/performance.md#direct-observation-of-the-same-hwnd-during-the-two-calibration-reopens).
+
+On Windows ARM64 the ordinary retained editor at `483283e` passed all
+eleven same-host resource limits. Six original file traces cover all
+twelve 100,000-file passes. Each Rust idle trial recorded zero presentations
+in the visible and hidden intervals and a positive DXGI control at each
+reopen. At `483283e` and `3478f92`, private-desktop edits confirmed focus
+and the backwards selection on the original HWND after ordinary second
+launch. The hidden-HWND query was absent from both originals. Four
+Default-desktop trials stopped when another window covered the field.
+[Native ARM64 comparison](../../tools/rust-qa/gui/windows-arm64/performance.md) ·
+[Private selections](rw02-windows-text.md#backward-selection-on-the-ordinary-retained-arm64-editor) ·
+[Native editor crops](rw02-windows-display.md#stationary-frames-from-the-ordinary-retained-arm64-editor).
+
 On the local Windows x64 guest at `6eb3a12` all eleven WPF resource limits
 passed in three paired trials. All 827 bounded reopens recorded a full
 editor mesh transfer before the next Close. In 826 intervals a transfer

@@ -95,14 +95,29 @@ editor frames. [Local WPF results](../tools/rust-qa/windows-local/performance.md
 [Earlier Windows recovery](rust/rw02-windows-window.md#visible-and-hidden-device-loss-in-the-local-x64-editor-at-6eb3a12) ·
 [Linux results](rust/rw02-graphics.md#native-close-during-device-loss).
 
+In a separate three-WPF/three-Rust trial on the same 3072 MiB guest, the
+unchanged `8357fe7` GUI met all eleven limits. All six deliberate reopens
+produced three complete editor transfers after a direct native reading
+of the original window's visibility. Idle reopen p95 was 12.53 ms against
+18.68 ms. Scan reopen p95 was 16.37 ms against 25.94 ms. Two independent
+readbacks of the original archives produced the same result. The guest
+shut down and released its shared slot.
+[Same-run limits and original archives](../tools/rust-qa/windows-local/performance.md#direct-observation-of-the-same-hwnd-during-the-two-calibration-reopens).
+
 The ordinary ARM64 compiler at `1dc36ee` now applies the measured retained DX12
 settings to the current editor. Offline reconstruction, graph verification
-and ARM64 cross-Clippy passed. The native build at `483283e` passed its
-private desktop source-frame check. The paired WPF comparison is in progress.
-The private selection observer at `3a5a298` checks the compiler's recorded
-window lifetime through ordinary second launch and the subsequent edit.
+and ARM64 cross-Clippy passed. At `483283e` the ordinary native editor
+met all eleven limits in three paired WPF/Rust trials. Startup was 210 ms
+and inventory reopen p95 was 4.40 ms. All six subjects completed both
+100,000-file passes. The original archive records the idle presentation
+controls. Individual DXGI calls during the scan were added to a later
+observer. Both this build and `3478f92` retained the backwards selection
+and focus across ordinary second launch on their private 96-DPI desktops.
+On each Default desktop another window covered the editor field. The
+selection observer at `3a5a298` adds a direct hidden-HWND reading.
 The user currently has no separate Windows ARM64 desktop for mixed DPI or RDP.
-[Compiler and native checks](../tools/rust-qa/gui/windows-arm64/README.md).
+[Native ARM64 performance comparison](../tools/rust-qa/gui/windows-arm64/performance.md) ·
+[Original selection observations](rust/rw02-windows-text.md#backward-selection-on-the-ordinary-retained-arm64-editor).
 
 The four-target offline resolution at `620b86f` combines the ordinary GUI
 with the reviewed storage and transport sources. Three independent
