@@ -14,6 +14,28 @@ The observer edits the visible German filename twice on the same native HWND and
 
 Retain both original ZIPs, their Actions metadata and the entire guest output including the PNGs and logs. Append `--replay` to the command against that output to verify it again. The [three-trial WPF budget and device-recovery results](../../../docs/rust/rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053) belong to the separately compiled, historical CPU executable at `483f053`.
 
+## Native tests and filename edits at 8357fe7
+
+All **37 tests** passed on Windows Server 2025 x64. The original five executable
+logs report 12 Windows tray tests, two foreground-request tests, four launcher
+delivery tests and 19 tests across the two GUI executables. Each log matched
+its guest receipt, with zero failures, ignored or filtered tests.
+[Original test kit](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299757/artifacts/15276011731).
+
+| Private input desktop | Editor HWND | Complete GDI transfers | During first / second edit | Changed field pixels |
+| --- | ---: | ---: | ---: | ---: |
+| Ordinary retained x64 editor | 524772 | 157 | 96 / 44 | 177 |
+| Stock wgpu control | 852360 | 0 | 0 / 0 | 177 |
+
+Both used the DX12 Microsoft Basic Render Driver. Each ordinary-editor transfer
+contained meshes and flushed all 400 rows of the 640-pixel-wide frame. Each
+**Beenden** action closed the original GUI and worker, and both supervisors
+restored the Default input desktop. Detached replay used the original 39-file
+guest ZIP at `artifacts/rust/local-windows-server-2025-x64/20261128/dispatch-8357fe7/original-guest.zip`,
+SHA-256 `bcf2ebfd93895ec9fd061048cf5763808ee04d63e8129e319a025c725eaf1cca`.
+The test kit SHA-256 is `c4fd7f4c2e01ca74e02ba2ffe8c963680450495fd534159dab4de63209bc3abe`.
+[Desktop and worker compiler archives for these trials](activation.md#four-activation-routes-at-8357fe7).
+
 ## Retained ordinary editor at 4176ed7
 
 On the 3072 MiB guest, all **35 native tests** passed in five executables.

@@ -27,6 +27,34 @@ in the observer checkout with local archive and output paths and append
 `--replay` to validate the original artifact pair, activation logs and
 recorded identities.
 
+## Four activation routes at 8357fe7
+
+The 3072 MiB Server 2025 guest ran the ordinary editor
+`40b0936a3cbbdf90d8d19e8fc6753f779a2f442b3eec4a9172ea6dbee0a66949` and worker
+`370a378be55fc7000824f5dffe0956c65bfacda5dcaac85b4800e4da297b5919` as
+`IFW-QA25\ifw-test`. Each route observed foreground keyboard focus on the
+primary, verified its original inventory worker through activation and
+confirmed cleanup after Quit.
+
+| Activation | Primary PID | Worker PID | Focused editor HWND |
+| --- | ---: | ---: | ---: |
+| Second launch with no arguments after Close | 5232 | 5464 | 655844 |
+| F24 launch from the foreground test window after Close | 1152 | 5248 | 1180042 |
+| Explorer notification icon after Close | 4536 | 5844 | 655944 |
+| Explorer notification icon after hidden `--autostart` | 1968 | 5884 | 1179920 |
+
+Both second launches received a foreground grant and the primary accepted it
+on its original HWND. Both Explorer trials recorded the accessible provider's
+action and the matching native callback from the primary's registered icon.
+Detached replay verified all 13 files in
+`artifacts/rust/local-windows-server-2025-x64/20261128/dispatch-8357fe7/activation/attempt-1/original-guest.zip`,
+SHA-256 `e9e0f8e5379bfff29f9f9a2503ec2ee155cf3eb043ebf2ce049f78f1c5189e54`.
+The desktop and tray ZIP SHA-256 values matched the Actions catalog at
+`49c6158791f7b4dff827fc1d7d7632d5d15a4934942fa48719966b8901a48eeb` and
+`067db5e4ca732f697c8c5ea579d4e639fbcb4f30a56b4a7477b6ca20953eafde`.
+[Desktop compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299757/artifacts/15276036908) ·
+[Tray and worker compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299691/artifacts/15276495985).
+
 ## Local Server 2025 result at 6eb3a12
 
 The 3072 MiB guest ran the ordinary editor with SHA-256
