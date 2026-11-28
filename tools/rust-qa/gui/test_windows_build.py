@@ -11,6 +11,58 @@ from gui import windows_build
 
 
 class WindowsGuiCompilerTests(unittest.TestCase):
+    def test_release_receipt_selects_required_evidence_from_the_checked_out_manifest(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            gui = root / "tools/rust-qa/gui"
+            manifest = gui / "Cargo.toml"
+            gui.mkdir(parents=True)
+            target = "aarch64-pc-windows-msvc"
+            platform = """[target.'cfg(target_os = "windows")'.dependencies]"""
+            manifest.write_text("[dependencies]\n" + platform)
+            for p in windows_build.project_sources(root, "windows"):
+                p.parent.mkdir(exist_ok=True, parents=True)
+                p.touch()
+            (root / "graph.json").write_text("synthetic graph")
+            digest = windows_build.source_profile.sha
+            lock = digest(gui / "Cargo.lock")
+            graph = digest(root / "graph.json")
+            policy = root / "rust/audit/gui-profile.json"
+            policy.parent.mkdir()
+            policy.write_text(json.dumps({"lockSha256": lock, "targetReportSha256": {target: graph}}))
+            sources = windows_build.release_sources(root)
+            receipt = dict(target=target, compilerSources=sources, graphSha256=graph, lockSha256=lock)
+            verify = windows_build.verify_release_sources
+            self.assertEqual(windows_build.release_compiler_files(sources), ())
+            verify(root, receipt, root, target, sources)
+
+            manifest.write_text('[dependencies]\nifw-yaml-assessment = { path = "../yaml" }\n' + platform)
+            yaml = gui.parent / "yaml"
+            (yaml / "src").mkdir(parents=True)
+            (yaml / "Cargo.toml").touch()
+            (yaml / "src/lib.rs").touch()
+            selected = windows_build.release_sources(root)
+            with self.assertRaisesRegex(ValueError, "compiler inputs"):
+                verify(root, receipt, root, target, selected)
+            receipt["compilerSources"] = selected
+            with self.assertRaisesRegex(ValueError, "compiler stream"):
+                verify(root, receipt, root, target, selected)
+            stream, registry = [root / name for name in windows_build.release_compiler_files(selected)]
+            stream.write_text("original stream")
+            registry.write_text("reviewed registry receipt")
+            receipt.update(compilerStreamSha256=digest(stream), registryReceiptSha256=digest(registry),
+                           compilerProject="C:/project", compilerDirectory="C:/root/r/registry/src/reviewed",
+                           compilerExecutable="C:/root/t/release/native-gui-assessment.exe", compilerUnits=3)
+            with patch.dict(windows_build.vendor.GUI_LOCK_RECEIPTS, {lock: digest(registry)}), \
+                    patch.object(windows_build, "compiler_units", return_value=3) as replay:
+                verify(root, receipt, root, target, selected)
+                replay.assert_called_once()
+                with self.assertRaisesRegex(ValueError, "unit count"):
+                    verify(root, {**receipt, "compilerUnits": 2}, root, target, selected)
+                registry.write_text("other registry receipt")
+                with self.assertRaisesRegex(ValueError, "registry receipt"):
+                    verify(root, {**receipt, "registryReceiptSha256": digest(registry)}, root, target, selected)
+
     def test_acquisition_home_is_separate_from_all_compilers(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

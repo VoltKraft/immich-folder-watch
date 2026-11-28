@@ -14,8 +14,15 @@ INSTALLED = ROOT / "tools/RustCompatibilityOracle/installed"
 AREA = ROOT / "artifacts/rust/windows-msi-interop"
 TARGETS = {"x86_64-pc-windows-msvc": ("windows-x64", 0x8664),
            "aarch64-pc-windows-msvc": ("windows-arm64", 0xaa64)}
-BEFORE = "67c3359dbbb352a0db36a4b9dbfa98ee7c305965e463d8cb3827cace9a987288"
-AFTER = "58c04d0ea71fd89846499c79214572db3645eff933c0197e0f80034a1f526c01"
+# SHA-256 of the original launcher maps to its Rust-primary and WPF-primary patches.
+LAUNCHER_PAIRS = {
+    "67c3359dbbb352a0db36a4b9dbfa98ee7c305965e463d8cb3827cace9a987288":
+        ("58c04d0ea71fd89846499c79214572db3645eff933c0197e0f80034a1f526c01",
+         "7a7f5efbcddff0b17a77aed5d69ffe34cefdfda693ad020dc1a2f12154b20941"),
+    "2b335f39e5613dc35f6f3655fab61619c4bcec4c866194224fefe74d1e530abd":
+        ("a6c388155d272993649f4f0777c47c3c7555afcb169bfc0f23b8da686b6c78b4",
+         "d78d2f0fc2b551d654e99055efdd01eceaebc7fe08562b6270fca390d2e2b5ac"),
+}
 
 
 def require(condition, message):
@@ -48,10 +55,11 @@ def launcher():
     return module("ifw_installed_secondary_observer", QA / "windows-launcher/observe.py")
 
 
-def launcher_variant(wpf_primary):
-    if wpf_primary:
-        return HERE / "reverse/launcher.patch", "7a7f5efbcddff0b17a77aed5d69ffe34cefdfda693ad020dc1a2f12154b20941"
-    return HERE / "launcher.patch", AFTER
+def launcher_variant(before, wpf_primary):
+    if before not in LAUNCHER_PAIRS:
+        raise ValueError("The ordinary launcher differs from its reviewed source")
+    patch = "reverse/launcher.patch" if wpf_primary else "launcher.patch"
+    return HERE / patch, LAUNCHER_PAIRS[before][int(wpf_primary)]
 
 
 def inputs(wpf_primary=False):

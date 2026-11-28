@@ -221,6 +221,15 @@ stream contained 184 units. The separate native settings suite passed
 editor and tray starts. [x64 GUI compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867682/artifacts/15266534239) ·
 [x64 settings archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867756/artifacts/15266677048).
 
+The filename, display and IME observers derive the required compiler
+sources from the checked-out GUI manifest. For the Windows settings
+reader they also replay the original Cargo stream and verify the registry
+receipt. At `2e938b1`, the Windows ARM64 GUI includes 41 first-party
+source entries and 178 compiler units. The older Windows build at
+`f0f1b61` has 30 source entries. The MSI activation comparison selects
+the two private launcher patches by the digest of the original launcher.
+[Original ARM64 GUI and worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867740/artifacts/15266869384).
+
 ## Offline compiler inputs for the ordinary Linux GUI
 
 The normal Linux [build entry point](../../tools/rust-qa/build-gui-probe.py)

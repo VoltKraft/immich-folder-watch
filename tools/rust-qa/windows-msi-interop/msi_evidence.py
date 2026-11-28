@@ -8,7 +8,7 @@ import subprocess
 from urllib.parse import unquote
 from zipfile import ZipFile
 
-from common import BEFORE, HERE, INSTALLED, QA, ROOT, TARGETS, launcher_variant, read, sha, verify_source_inputs
+from common import HERE, INSTALLED, QA, ROOT, TARGETS, launcher_variant, read, sha, verify_source_inputs
 
 
 def independent_session(text, worker, earliest, latest):
@@ -139,7 +139,8 @@ def compiler_rows(lines):
 
 
 def verify_build(out, result):
-    patch, after = launcher_variant(result.get("direction") == "wpf-primary")
+    before = sha(QA / "gui/src/windows_launcher.rs")
+    patch, after = launcher_variant(before, result.get("direction") == "wpf-primary")
     b = read(out / "build.json")
     if (b["source"], b["target"]) != (result["revision"], result["target"]) or (
             b["sourceArchive"], b["compiler"]) != (sha(out / "sources.zip"), sha(out / "compiler.jsonl")):
@@ -149,10 +150,11 @@ def verify_build(out, result):
         ordinary = json.loads(z.read("ordinary/build.json"))
         raw = z.read("after/windows_launcher.rs")
         base = b["base"]
-        if (bytes_sha(z.read("before/windows_launcher.rs")) != BEFORE or bytes_sha(raw) != after
-                or sha(QA / "gui/src/windows_launcher.rs") != BEFORE or z.read("launcher.patch") != patch.read_bytes()
+        if (bytes_sha(z.read("before/windows_launcher.rs")) != before or bytes_sha(raw) != after
+                or z.read("launcher.patch") != patch.read_bytes()
                 or b["sources"] != {**ordinary["compilerInputs"], "windows_launcher.rs": after}
-                or ordinary["compilerInputs"]["windows_launcher.rs"] != BEFORE
+                or not (ordinary["compilerInputs"]["windows_launcher.rs"] == before
+                        == canonical["compilerSources"]["tools/rust-qa/gui/src/windows_launcher.rs"])
                 or ordinary["revision"] != b["source"] or ordinary["target"] != b["target"]
                 or canonical["target"] != b["target"] or canonical["source"] != b["source"]
                 or ordinary["baseline"] != canonical["binarySha256"] or base["gui"] != ordinary["binary"]

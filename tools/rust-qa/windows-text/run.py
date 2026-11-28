@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 QA = HERE.parent
 ROOT = QA.parents[1]
 sys.path[:0] = [str(QA / "windows-desktop"), str(QA)]
-from gui import source_profile
+from gui import source_profile, windows_build
 from storage.evidence import sha256, write_json
 from win32 import Desktop, ordinary_console, same_name
 from worker import hosted, powershell, shared_windows
@@ -37,19 +37,14 @@ def check_build(target, binary, folder):
     receipt = read(folder / "build.json")
     runpy.run_path(str(QA / "verify-gui-inputs.py"))["verify"]()
     approved = source_profile.validate()
-    manifests = read(ROOT / "rust/audit/gui-profile.json")
-    expected = [QA / "gui/Cargo.toml", *sorted((QA / "gui/src").glob("*.rs")), QA / "gui/src/tray-icon.argb", ROOT / "rust/Cargo.toml",
-                ROOT / "rust/crates/desktop-lifecycle/Cargo.toml", ROOT / "rust/crates/desktop-lifecycle/src/lib.rs"]
+    windows_build.verify_release_sources(ROOT, receipt, folder, target, windows_build.release_sources(ROOT))
     if (target != f"{native_arch}-pc-windows-msvc" or DESKTOP["pe_machine"](binary) != TARGETS[target]
             or receipt["source"] != source or (os.getenv("GITHUB_SHA") and source != os.environ["GITHUB_SHA"])
             or receipt["target"] != target or receipt["binarySha256"] != sha256(binary)
-            or receipt["compilerSources"] != {p.relative_to(ROOT).as_posix(): sha256(p) for p in expected}
             or receipt["sourceTrees"] != approved["trees"] or receipt["fallbackFonts"] != approved["fonts"]
             or receipt["textNotices"] != approved["noticeFiles"]
             or receipt["sourceReconstructionSha256"] != sha256(Path(source_profile.__file__))
-            or receipt["sourceProfileSha256"] != sha256(source_profile.REVIEW)
-            or not (receipt["lockSha256"] == manifests["lockSha256"] == sha256(QA / "gui/Cargo.lock"))
-            or not (receipt["graphSha256"] == manifests["targetReportSha256"][target] == sha256(folder / "graph.json"))):
+            or receipt["sourceProfileSha256"] != sha256(source_profile.REVIEW)):
         raise ValueError("Native machine, executable, audited fonts, source trees, graph or compiler inputs changed")
     return {"source": source, "target": target, "binarySha256": receipt["binarySha256"],
             "receiptSha256": sha256(folder / "build.json"), "graphSha256": receipt["graphSha256"]}

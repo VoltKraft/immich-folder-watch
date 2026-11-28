@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import zipfile
 
@@ -13,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[3]
 BUILD = ROOT / "artifacts/rust/gui-native" / TARGET
 REPO = "VoltKraft/immich-folder-watch"
 PREFIX = "windows-display-inputs/canonical/"
+sys.path.insert(0, str(ROOT / "tools/rust-qa"))
+from gui import windows_build
 
 
 def stage(archive, destination, metadata, workflow, current):
@@ -29,13 +32,22 @@ def stage(archive, destination, metadata, workflow, current):
     with zipfile.ZipFile(archive) as bundle:
         raw = bundle.read(PREFIX + "build.json")
         receipt = json.loads(raw)
+        sources = windows_build.release_sources(ROOT)
+        compiler_files = windows_build.release_compiler_files(sources)
         output_fields = {"source", "binarySha256", "unitTestLogSha256"}
+        if compiler_files:
+            # Revalidate the original stream against the private directory recorded by its own runner.
+            output_fields.update(("compilerStreamSha256", "compilerProject", "compilerDirectory", "compilerExecutable"))
         if (receipt["source"] != expected_source or receipt["target"] != TARGET
                 or {k: v for k, v in receipt.items() if k not in output_fields}
                 != {k: v for k, v in current.items() if k not in output_fields}):
             raise ValueError("Archived compiler sources, graph, target, fonts or reconstruction differ from the current build")
-        for name, key in (("gui-unit-tests.log", "unitTestLogSha256"), ("graph.json", "graphSha256"),
-                          ("native-gui-assessment.exe", "binarySha256")):
+        with tempfile.TemporaryDirectory() as temporary:
+            evidence = Path(temporary)
+            for name in ("graph.json", *compiler_files):
+                (evidence / name).write_bytes(bundle.read(PREFIX + name))
+            windows_build.verify_release_sources(ROOT, receipt, evidence, TARGET, sources)
+        for name, key in (("gui-unit-tests.log", "unitTestLogSha256"), ("native-gui-assessment.exe", "binarySha256")):
             data = bundle.read(PREFIX + name)
             if hashlib.sha256(data).hexdigest() != receipt[key]:
                 raise ValueError("Original ARM64 compiler artifact mismatch for " + name)
@@ -65,7 +77,9 @@ def main():
         with path.open("xb") as target:
             subprocess.run(endpoint(f"artifacts/{args.artifact}/zip"), stdout=target, check=True)
         current = (BUILD / "build.json").read_bytes()
-        receipt = stage(path, out, metadata, workflow, json.loads(current))
+        current_build = json.loads(current)
+        windows_build.verify_release_sources(ROOT, current_build, BUILD, TARGET, windows_build.release_sources(ROOT))
+        receipt = stage(path, out, metadata, workflow, current_build)
         receipt["currentReceiptSha256"] = hashlib.sha256(current).hexdigest()
     (out / "replay.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 

@@ -13,6 +13,8 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from run import HERE, QA, ROOT, checked_build, digest, native_target, read
+sys.path.insert(0, str(QA))
+from gui import windows_build
 
 TARGET = "x86_64-pc-windows-msvc"
 BINARY = "native-gui-assessment.exe"
@@ -24,10 +26,13 @@ def prepare(archive, expected_digest, source, staging):
     expected_digest = expected_digest.removeprefix("sha256:")
     if not re.fullmatch(r"[0-9a-f]{64}", expected_digest) or digest(archive) != expected_digest:
         raise ValueError("The original desktop ZIP differs from the Actions digest")
+    sources = windows_build.release_sources(ROOT)
     with zipfile.ZipFile(archive) as kit:
         limits = {"build.json": 1024 * 1024, "graph.json": 4 * 1024 * 1024, BINARY: 64 * 1024 * 1024}
+        for name in windows_build.release_compiler_files(sources):
+            limits[name] = 8 * 1024 * 1024
         if sorted(kit.namelist()) != sorted(limits):
-            raise ValueError("Expected the original three desktop compiler outputs")
+            raise ValueError("Expected the exact desktop compiler outputs for the checked-out build")
         for name, limit in limits.items():
             if not 0 < kit.getinfo(name).file_size <= limit:
                 raise ValueError(f"Unexpected compiler output size for {name}")
@@ -36,16 +41,7 @@ def prepare(archive, expected_digest, source, staging):
     receipt = staging / "build.json"
     build = read(receipt)
     checked_build(staging / BINARY, receipt, TARGET, 0x8664, source)
-    audited = read(ROOT / "rust/audit/gui-profile.json")
-    if (build["graphSha256"] != digest(staging / "graph.json")
-            or build["graphSha256"] != audited["targetReportSha256"][TARGET]
-            or build["lockSha256"] != digest(QA / "gui/Cargo.lock")):
-        raise ValueError("The GUI lockfile or the archived native graph differs from the GUI profile")
-    rust_sources = [QA / "gui/Cargo.toml", *sorted((QA / "gui/src").glob("*.rs")), QA / "gui/src/tray-icon.argb",
-                    ROOT / "rust/Cargo.toml", ROOT / "rust/crates/desktop-lifecycle/Cargo.toml",
-                    ROOT / "rust/crates/desktop-lifecycle/src/lib.rs"]
-    if build["compilerSources"] != {p.relative_to(ROOT).as_posix(): digest(p) for p in rust_sources}:
-        raise ValueError("The checkout differs from the original Rust GUI compiler inputs")
+    windows_build.verify_release_sources(ROOT, build, staging, TARGET, sources)
     return {"target": TARGET, "compilerRevision": source, "archiveSha256": expected_digest,
             "receiptSha256": digest(receipt), "binarySha256": build["binarySha256"],
             "graphSha256": build["graphSha256"], "lockSha256": build["lockSha256"]}

@@ -6,16 +6,14 @@ import subprocess
 import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
-from common import BEFORE, QA, ROOT, launcher_variant, module, read, sha, write
+from common import QA, ROOT, launcher_variant, module, read, sha, write
 
 
 def stage(work, wpf_primary=False):
-    patch, expected = launcher_variant(wpf_primary)
     warm = module("ifw_installed_warm_build", QA / "windows-warm-window/build.py")
     gui = warm.stage(work / "project")
     path = gui / "src/windows_launcher.rs"
-    if sha(path) != BEFORE:
-        raise ValueError("The ordinary launcher differs from its reviewed source")
+    patch, expected = launcher_variant(sha(path), wpf_primary)
     original = path.read_bytes()
     env = dict(os.environ, GIT_CEILING_DIRECTORIES=str(work.resolve()))
     for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR"):
@@ -28,9 +26,9 @@ def stage(work, wpf_primary=False):
 
 
 def build(target, work, out, base, ordinary_gui, inventory, *, wpf_primary=False):
-    patch, expected = launcher_variant(wpf_primary)
     warm, gui, original = stage(work, wpf_primary)
     paired = base["pairedBuild"]
+    patch, expected = launcher_variant(paired["compilerInputs"]["windows_launcher.rs"], wpf_primary)
     compiled = {p.name: sha(p) for p in (gui / "src").iterdir() if p.is_file()}
     if (compiled != {**paired["compilerInputs"], "windows_launcher.rs": expected}
             or sha(gui / "Cargo.lock") != paired["lock"] or sha(ordinary_gui) != paired["binary"]):

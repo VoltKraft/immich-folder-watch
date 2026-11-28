@@ -40,6 +40,8 @@ class PrivateSourceTests(unittest.TestCase):
                            profileRemoved=True, drained=True, closedToSupervisor=True, subjectExit=0)
         verify = PRIVATE["verify_session"]
         verify(session, observation, NAME)
+        with self.assertRaisesRegex(ValueError, "original compiler evidence"):
+            verify({**session, "workerExit": 1}, {"status": "failed", "error": "original compiler evidence"}, NAME)
         for owner, key, value in (("session", "returnedDesktop", console(NAME)), ("session", "switchToFixture", False),
                                   ("session", "workerExit", 1), ("observation", "privateWorkerPid", 191),
                                   ("observation", "sourceFrameObserved", False), ("observation", "mixedDpiPassed", True),

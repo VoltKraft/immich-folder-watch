@@ -27,16 +27,18 @@ def verify_restoration(session, name):
 
 def verify_session(session, observation, name):
     verify_restoration(session, name)
+    if session["workerExit"] != 0 or observation.get("status") != "observed":
+        raise ValueError(f"Private source worker exited {session['workerExit']}: {observation.get('error') or observation.get('status')}")
     owner = observation["originalWindow"]
     membership = observation["privateWindowBefore"]
     original = session["beforeSwitch"]
-    if (session["workerExit"] != 0 or session.get("jobClosed") is not True or observation["privateWorkerPid"] != session["workerPid"]
+    if (session.get("jobClosed") is not True or observation["privateWorkerPid"] != session["workerPid"]
             or observation["requestedPrivateDesktop"] != name or not DESKTOP["ordinary_console"](observation["desktop"], name)
             or observation["protocol"] != {"status": "observed", "code": 0, "transport": "console"}
             or owner["session"] != original["session"] or observation["subject"] != session["subject"]
             or observation["host"] != "github-hosted" or observation["target"] != TARGET
             or observation["build"]["source"] != session["source"] or observation["run"] != session["run"]
-            or observation["attempt"] != session["attempt"] or observation["status"] != "observed"
+            or observation["attempt"] != session["attempt"]
             or observation["requiredQualifications"] != ["source-frame"] or observation["unmetQualifications"]):
         raise ValueError("The source observation differs from its requested worker, console or native build")
     if (observation["privateWindowAfter"] != membership or membership["desktop"] != name

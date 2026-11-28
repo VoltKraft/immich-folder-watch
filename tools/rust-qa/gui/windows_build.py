@@ -1,10 +1,10 @@
 """Bind the ordinary Windows compiler and local test kit to the reviewed Cargo directory."""
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import shutil
 
 from gui import source_profile
-from gui.compiler_inputs import verify_gui_units
+from gui.compiler_inputs import project_sources, verify_gui_units
 from gui.startup import vendor
 
 
@@ -27,6 +27,39 @@ def compiler_units(stream, graph, project, directory, executable):
     packages = json.loads(graph)["packages"]
     features = {p["name"] + " v" + p["version"]: p["featureSets"] for p in packages}
     return verify_gui_units(stream, features, project=project, vendor=directory, executable=executable)
+
+
+def release_sources(project):
+    lock = project / "tools/rust-qa/gui/Cargo.lock"
+    return {p.relative_to(project).as_posix(): source_profile.sha(p)
+            for p in project_sources(project, "windows") if p != lock}
+
+
+def release_compiler_files(sources):
+    if "tools/rust-qa/yaml/Cargo.toml" in sources:
+        return ("compiler.jsonl", "registry-sources.json")
+    return ()
+
+
+def verify_release_sources(project, receipt, folder, target, sources):
+    policy = json.loads((project / "rust/audit/gui-profile.json").read_bytes())
+    graph = folder / "graph.json"
+    lock = source_profile.sha(project / "tools/rust-qa/gui/Cargo.lock")
+    if (receipt["compilerSources"] != sources or receipt["target"] != target
+            or not (lock == receipt["lockSha256"] == policy["lockSha256"])
+            or not (source_profile.sha(graph) == receipt["graphSha256"] == policy["targetReportSha256"][target])):
+        raise ValueError("The Windows GUI compiler inputs, lock or native graph differ from the checkout")
+    if release_compiler_files(sources):
+        stream = folder / "compiler.jsonl"
+        registry = folder / "registry-sources.json"
+        if (not stream.is_file() or not registry.is_file()
+                or receipt.get("compilerStreamSha256") != source_profile.sha(stream)
+                or not (source_profile.sha(registry) == receipt.get("registryReceiptSha256") == vendor.GUI_LOCK_RECEIPTS[lock])):
+            raise ValueError("The original Windows compiler stream or reviewed registry receipt differs")
+        units = compiler_units(stream, graph.read_bytes(), PureWindowsPath(receipt["compilerProject"]),
+                               PureWindowsPath(receipt["compilerDirectory"]), PureWindowsPath(receipt["compilerExecutable"]))
+        if receipt["compilerUnits"] != units:
+            raise ValueError("The Windows release compiler unit count differs from its original stream")
 
 
 def release_evidence(output, project, directory, executable, lock):
