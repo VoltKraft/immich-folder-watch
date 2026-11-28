@@ -448,6 +448,33 @@ permits one inverse action. An ambiguous surface or replaced process makes
 restoration fail. The observer verifies the restored full-screen window and
 physical hits independently of the sampled notification state. Its result is
 `toast-show-desktop-aarch64-pc-windows-msvc/transition.json` in the dedicated
-archive. Replay both `toast_eligibility.py --verify` and
-`toast_console.py --require-visible` as above. This comparison awaits its
-first native result.
+archive. When the sender runs, replay both `toast_eligibility.py --verify`
+and `toast_console.py --require-visible` as above.
+
+### Show Desktop result at 5ab3940
+
+On November 28, 2026, the original Windows 11 ARM64 console reported
+`QUNS_QUIET_TIME` in its first 105 samples. At 3,150.429 seconds the next
+sample reported `QUNS_APP`. Session 2 remained unlocked. Explorer PID
+2860 owned the desktop and taskbar, while the full-screen WWAHost window
+`0x10202` (PID 8292, thread 7056) covered both the screen center
+(512, 384) and the taskbar point (512, 744). Both hits and the foreground
+matched immediately before the single Shell call. [Native job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46177332699/job/141078888394)
+
+`Shell.ToggleDesktop()` returned. The observer's six-second window
+expired before it could confirm a stable Explorer desktop. In its final
+sample both physical hits and the foreground still named the original
+WWAHost HWND. Its rectangle was (0, 0) to (1024, 768), `IsIconic` was
+false and the Shell still reported `QUNS_APP`. That sample failed its
+stability check. Both subsequent cleanup reads confirmed the original
+full-screen foreground and physical hits, so cleanup completed without a
+second toggle. The workflow skipped the ordinary sender. This trial
+therefore produced neither a normal WinRT call nor a physical banner
+capture. The independent Settings readback confirmed that notifications
+stayed on and Do not disturb returned from off to its original on state.
+
+The detached check matched all 58 source hashes, the native sender,
+17 native evidence files and all 27 ZIP members to this run. The original
+187,115-byte artifact has SHA-256
+`96e74bd2baa05b646d63947967f66c3dcb5e65abe206435f748a5673821c3249`.
+[Original ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46177332699/artifacts/15278232101)
