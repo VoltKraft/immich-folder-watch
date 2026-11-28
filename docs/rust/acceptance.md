@@ -66,6 +66,15 @@ RW-08 is outside this goal. Success at an earlier row does not complete the goal
 
 ## Overall acceptance
 
+The ordinary Linux x64 editor and the storage and transport assessment
+linked as separate executables from one frozen resolution at `7caa663`.
+The original GUI ELF passed native input and lifecycle trials on Fedora
+X11 and Wayland. The other ELF passed the five legacy upload-identity
+and retry-body cases. [Native compiler, programs and both desktop results](rw02-combined-profile.md#two-native-fedora-x64-executables-at-7caa663).
+The five original font files were individually located by their complete
+contents within a read-only segment of each executable.
+[Ten source-bound ELF offsets](rw02-combined-sbom.md#font-bytes-in-both-ordinary-fedora-x64-executables-at-7caa663).
+
 On Fedora x64 at `1e769b4`, both X11 and Wayland retired the original
 window when its native Close coincided with destruction of the Vulkan
 device. Its original worker processed a file before explicit Open and a

@@ -520,8 +520,9 @@ archive matched the original native editor compiler archive member at
 `8357fe7`, SHA-256 `9d10b4d68adb06c954242bddf395df49d9ae8e330d8659c963c17ddf58173863`.
 The supplemental notice ZIP contains 20 original files for x64 and five for
 Windows ARM64. The source inventories and ZIP digests accompany the resolved
-graphs. Native linking, runtime tests and package attribution of a combined
-binary using these selections remain outstanding.
+graphs. The Fedora x64 result below covers two native executables built
+from the ordinary selection. Package attribution for a release candidate
+remains open.
 [Native x64 source archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299757/artifacts/15276036908).
 
 With the pinned toolchain, existing source caches and unpacked prior combined
@@ -554,6 +555,44 @@ prepares the same Linux sources on x64 and ARM64, builds both executables,
 and starts the resulting editor on private X11 and Wayland desktops. The
 Linux-only selection compares both targets with the reviewed four-target
 profile. Each desktop observer reads the hash of the executable it launched.
+Subsequent builds also archive the 64 staged project files, the generated
+combined lock and the repository license. The separate Cargo source and
+font pins identify the remaining inputs needed for reconstruction.
+
+### Two native Fedora x64 executables at 7caa663
+
+The offline compiler at `7caa66357f001b7c47a26f039fc7f340125aa428`
+built 340 packages and 406 compiler units from the selected 969-edge
+Linux x64 graph. One Cargo process built both original executable targets
+in a private namespace. The GUI ELF has SHA-256
+`283448bf1f3764f57afd1c597f6eb82df7030b11ce843923bfde11b852af9020`.
+The storage and transport ELF has SHA-256
+`30e3f8ed1907181d89b39e0c42b5dd012171f13e0be521beaa49620fa71c967b`.
+The latter ran with the bundled SQLite core, the WebSocket ping fixture
+and the original KDE blur interface at version one. All five held-file
+cases checked the legacy upload identity and the retried file body.
+The compiler receipt under
+`artifacts/rust/combined-profile/ordinary-native-linux-x64-01/native.json`
+has SHA-256 `75ac38ddf79ba74831ac9bcaafa3247ab4cbad83add8da7c6aa0e5a9a95c42c5`.
+
+The editor ran separately on an isolated X11 display and on a private
+Mutter Wayland display. Each desktop read the same GUI ELF digest before
+launching the scenarios. With the tray absent and during each of the three
+ordinary launch scenarios the process exited zero. On both desktops AT-SPI
+reported the restored backwards selection on the focused filename field
+after an ordinary second launch. Shift+Left extended it and the next key
+changed the field to `Gx – Sommer.jpg`.
+
+| Desktop | Original results under `artifacts/rust/gui-run/` | SHA-256 of results.json |
+| --- | --- | --- |
+| X11 | `x11-33yw799d/results.json` | `1262b02c9cdf14a14d7eb681680bce9e1b2a09cab4ddaa05faa65772d2bd662f` |
+| Wayland | `wayland-ae1xsta5/results.json` | `b837cec72d04817e3505cd20db1e539daa4f37f6f9466db5c094277090fe6c75` |
+
+A separate reconstruction from the same selected source hashes produced
+a 66-file `project-sources.zip` with SHA-256
+`8e00178d8dd661797526dc41fecaadbec409a651008368219dd413884dd2c4c5`.
+Changing either the combined manifest or lock caused the archiver to
+reject the staged input.
 
 ## Reproduction
 

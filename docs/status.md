@@ -21,6 +21,13 @@ Three closed QA overlays moved from the host's memory-backed temporary
 directory to its private VM directory on SSD, freeing 3.38 GiB of tmpfs
 space. The five launch-limit tests passed. [Local VM setup](../tools/rust-qa/windows-local/README.md).
 
+The same limit held during the install, rollback and reinstall at
+`1199b53`. After the private upgrade the standard user's process list
+contained the observer itself (PID 7292) and no WPF process. The separate
+administrator inventory was empty and the Rust preflight kept its writer
+veto (exit 21). The guest shut down through ACPI, released the exclusive
+slot and removed both overlays. [Installed path and process inventory](../tools/rust-qa/instance/cross-session/installed-writer.md#installed-path-and-process-snapshot-after-commit).
+
 The ordinary Windows x64 GUI build now includes the CPU painter previously
 measured in a separate retained-window executable. It selects the GDI path
 when DX12 reports the Microsoft Basic Render Driver for a compatible root
@@ -125,6 +132,17 @@ reconstructions matched all 20 outputs. The x64 painter adds three packages
 and enables the previously reviewed `syn/extra-traits` feature. ARM64 keeps
 the selected DX12 renderer. [Source selections and original notices](rust/rw02-combined-profile.md#ordinary-editor-with-the-combined-transport-and-storage-graph).
 
+At `7caa663` one offline Fedora x64 compiler invocation built both the
+ordinary editor and the storage and transport executable from this graph.
+The latter passed all five held-file cases. X11 and Wayland ran the same
+editor ELF, restored the backwards selection on the focused filename
+field after second launch and accepted its replacement. Both desktops
+also completed the four tray and lifecycle scenarios. Each of the two
+native executables contained the full original bytes of all five reviewed
+fonts in a read-only load segment.
+[Programs, compiler and desktop originals](rust/rw02-combined-profile.md#two-native-fedora-x64-executables-at-7caa663).
+[Native font bytes and licenses](rust/rw02-combined-sbom.md#font-bytes-in-both-ordinary-fedora-x64-executables-at-7caa663).
+
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.
 The Default desktop stopped before the first Quit because another window
@@ -132,6 +150,25 @@ covered all sixteen sampled points. At `7105262` each of those points hit
 one full-screen `WWAHost.exe` window. The private desktop again completed
 both uploads and both real Quit actions. [Native observations at 4176ed7](rust/rw01-storage-contract.md#installed-arm64-worker-and-foreground-at-4176ed7) ·
 [Full-screen window and original archives](rust/rw01-storage-contract.md#full-screen-window-covering-the-installed-arm64-client-at-7105262).
+
+On ARM64 at `19bcd33` the held foreground window covering the WPF client
+belonged to Microsoft's CloudExperienceHost. Rust returned the backup
+from 16 WAL frames. The private desktop completed both uploads and menu
+Quits. In a separate notification trial the runner left quiet time after
+52 minutes and 30 seconds. The Shell's Show Desktop action did not expose
+a stable Explorer surface. The sender never posted the test banner and
+the observer restored the original Do Not Disturb state.
+[AppModel identity and private restart](rust/rw01-storage-contract.md#appmodel-identity-of-the-covering-arm64-window-at-19bcd33) ·
+[Notification trial](../tools/rust-qa/windows-services/toast-history.md#show-desktop-result-at-5ab3940).
+
+At `19bcd33` the Ubuntu CI job passed 572 C# core tests and failed the
+existing reconnect-stop test when its final TCP accept returned. The
+unmodified 3.0.4 test then passed in five fresh local Linux x64 processes
+using SDK 10.0.401. Thirty-two earlier native reports also passed. The
+failed job did not time the start of the accepted connection. CI and both
+CodeQL workflows completed successfully on the following `b8cd1ad` PR revision.
+[Original Ubuntu job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46181266554/job/141091123985) ·
+[Following CI run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46182646377).
 
 At `3422432` Windows x64 and ARM64 each passed 20 realtime unit tests and
 53 wire cases. Ubuntu x64 and ARM64 each passed 26 unit tests and 76 wire
