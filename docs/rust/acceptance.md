@@ -15,6 +15,12 @@ The ordinary Windows x64 editor at `f997ee8` selected the CPU painter on the loc
 
 ## Baseline and provenance
 
+The retained ordinary x64 editor at `4176ed7` passed all eleven WPF limits on
+the local Server 2025 guest. The detached reader replayed all six trials from
+the two native compiler archives and original guest ZIP. Each Rust idle trial
+kept one HWND and one WARP device. All 726 bounded reopens during verified
+file activity included a complete GDI mesh transfer. [Native measurements and inputs](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-4176ed7).
+
 The complete local WPF comparison for the ordinary `f997ee8` x64 editor measured
 all eleven metrics. Seven passed. Visible memory, idle close, idle reopen and
 scan reopen exceeded the WPF limits. Each Rust run recreated its window and

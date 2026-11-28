@@ -257,6 +257,18 @@ SHA-256 is `dd6e672ccb31c82b95bb1f2dd3d8db35fc89fc46475bdf5da90f8762b3ba56d6`.
 
 At `f997ee8` both Windows ARM64 editors again displayed the edited filename on their private input desktops. Each original 276 × 18 filename crop changed in 645 pixels across 84 columns and 18 rows. On the Default desktop both runs read the filename, found a different window at the field center, restored the original window order and stopped before sending input. Neither identified the covering window. All four observations saw one active 1024 × 768 display at 96 DPI. WTS recorded one active console and no RDP session. The original ZIP has SHA-256 `e959c7a5361e3a5ba0aabbd177a59953a08895c6e2fa1426c7576dacac2c4ed5`. [Original ARM64 images and observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263655/artifacts/15272430519).
 
+At `4176ed7` the private ARM64 input desktops passed the ordinary and retained
+filename edits. Independent comparison of the 276 × 18 PNG pairs found 645
+changed pixels for the ordinary editor and 681 for the retained editor. The
+original selection survived reopen. Both the visible Quit button and keyboard
+Quit stopped the GUI and its worker. All three startup language cases passed.
+On Default, a different window continued to cover the field after each test
+raised its own window. Both runs restored the original window order and exited
+cleanly. Windows again reported one active 1024 × 768, 96-DPI console display.
+The original 121-file ZIP has SHA-256
+`e4db37323a7ad500310657d6dc1af75ab6e52fc8d1daee0e33796695c8eaffff`.
+[Native ARM64 display archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169631022/artifacts/15273935632).
+
 The local Intel x64 KVM host has a Windows Server x64 guest. For native
 Windows ARM64 mixed-DPI and RDP measurements, Microsoft documents local
 Windows 11 guests on Arm hardware and Windows Arm64 VMs on Azure that

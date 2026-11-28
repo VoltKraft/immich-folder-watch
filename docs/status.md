@@ -35,10 +35,13 @@ The ordinary x64 compiler now builds the editor with a retained HWND and
 the DX12 memory-usage hint. Two independent offline preparations reproduced
 the same compiler sources, notices and 158-package graph. Fedora passed all
 46 GUI tests including the three autostart argument cases. Cross-Clippy passed
-for the projected Windows x64 editor. The local VM still needs to measure
-this executable against installed WPF and repeat the display and device
-recovery trials. [Compiler source and graph](rust/rw02-gui-dependencies.md) ·
-[Local resource measurement](../tools/rust-qa/windows-local/performance.md).
+for the projected Windows x64 editor. On the local VM `4176ed7` passed all
+eleven same-host WPF limits. Its visible job used 55.13 MiB. Idle and scan
+reopen p95 were 10.73 and 18.32 ms. All 726 file-qualified reopens bounded
+by another close delivered a full editor mesh transfer during that interval.
+The display and device recovery trials are separate observations.
+[Compiler source and graph](rust/rw02-gui-dependencies.md) ·
+[Local WPF comparison](../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-4176ed7).
 
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.

@@ -38,6 +38,40 @@ continues to measure the separately created window and device generations.
 
 Retain the complete output, including `inputs.json`, `etw-admission.json`, the original subject and observer logs, `reference-budget.json` and `result.json`. A standard token that receives `START_ERROR 5` keeps its existing privileges. When file ETW is unavailable the two scan limits stay open. When presentation ETW is unavailable the two present rates stay open. Startup, job CPU, working set and idle window responses can still qualify. A metric enters the comparison only with measurements from all three trials on each side. `within-limits` returns zero. A partial result or a measured limit violation returns one and identifies each affected metric.
 
+## Retained ordinary x64 editor at 4176ed7
+
+The ordinary x64 editor at `4176ed7` met all eleven limits on the
+3072 MiB Windows Server 2025 guest. The installed 3.0.4 WPF application ran first
+in three fresh processes. The `1e9722f` observer froze their medians and
+limits before the first of three Rust launches. Each subject completed two
+100,000-file inventories per run. The Rust trials retained one HWND and one
+WARP device across all ten idle close/reopen pairs. Their deliberate reopens
+produced 6/3, 3/3 and 3/1 full mesh transfers during calibration.
+
+| Metric | WPF median | Rust median | WPF-derived maximum |
+| --- | ---: | ---: | ---: |
+| Startup to first visible window, ms | 1387.50 | 509.63 | 1665.006 |
+| Visible CPU, % of one core | 3.31 | 0.00 | 4.312 |
+| Hidden CPU, % of one core | 4.45 | 0.00 | 5.447 |
+| Visible job working set, MiB | 129.04 | 55.13 | 141.948 |
+| Hidden job working set, MiB | 127.09 | 53.99 | 139.795 |
+| Idle close p95, ms | 10.89 | 18.19 | 20.886 |
+| Idle reopen p95, ms | 8.38 | 10.73 | 18.378 |
+| Scan close p95, ms | 33.21 | 16.53 | 43.207 |
+| Scan reopen p95, ms | 17.47 | 18.32 | 27.467 |
+| Visible presentation calls/s | 0.0662 | 0 | 0.133 |
+| Hidden presentation calls/s | 0 | 0 | 0.067 |
+
+Both programs ran as the standard test user. The guest recorded both startup
+counter values, the PID, process creation time, HWND and all twenty idle
+requests per process. The original 39-file guest ZIP is
+`artifacts/rust/local-windows-server-2025-x64/20261128/retained-performance-4176ed7/attempt-1/original-guest.zip`,
+SHA-256 `bc46e722182f894764afc6c5ddea3dd71354b29d27e8826b0f30110f63b03108`.
+The desktop executable has SHA-256
+`702deec4939a6536aa2da171d43bc862ceb4ef4085e72d91b8fc18c1475a30c7`.
+[Desktop compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169631057/artifacts/15273202690) ·
+[Inventory worker and wgpu control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46169630895/artifacts/15273682385).
+
 ## Ordinary x64 result at f997ee8
 
 ### Complete repeat with the file observer
@@ -137,3 +171,23 @@ their intervals. The request-to-first-flush p95 was 355.92, 373.70 and
 observer reported the HWND visible. The installed WPF window became visible
 at p95 values of 20.90, 28.36 and 20.92 ms. The sealed comparison uses those
 window timings. [Window and renderer clocks](performance_scan_frames.py)
+
+With the retained window at `4176ed7`, the three Rust scans recorded 290,
+213 and 225 file-qualified reopens. Two final reopens had no following
+close. Each of the other 726 had a full mesh transfer before the next close.
+
+| Scan trial | Reopens with a following close | Full transfers | Request to first flush, p95 | Reopens with a full transfer starting after observed visibility | Request to that flush, p95 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 289 | 1,136 | 15.60 ms | 267 | 32.66 ms |
+| 2 | 213 | 639 | 14.18 ms | 107 | 18.00 ms |
+| 3 | 224 | 893 | 13.94 ms | 217 | 31.75 ms |
+
+The first transfer began before the visibility poll on 203, 172 and 162
+reopens. Each process kept one device and reported its transfers on one UI
+thread with a 640 × 400 surface. The installed WPF reference's request to
+observed visibility took 17.22, 17.99 and 17.47 ms at p95. The original
+39-member guest ZIP has SHA-256
+`bc46e722182f894764afc6c5ddea3dd71354b29d27e8826b0f30110f63b03108`.
+The full replay with all individual window intervals is
+`artifacts/rust/windows-painter-ordinary/performance-readback/retained-4176ed7.json`,
+SHA-256 `2f2954078e6d2efb32c0a77f8bf5585cf29de5ac546c922f2cb8375ffec97da7`.
