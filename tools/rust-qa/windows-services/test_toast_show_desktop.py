@@ -1,6 +1,9 @@
 """Exercise the guarded public Shell switch without acting on a real desktop."""
 from copy import deepcopy
 from pathlib import Path
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -35,6 +38,14 @@ def fixture():
 
 
 class ShowDesktopTests(unittest.TestCase):
+    def test_workflow_entry_imports_with_only_the_script_directory(self):
+        script = Path(d.__file__).resolve()
+        env = {name: value for name, value in os.environ.items() if not name.startswith("PYTHON")}
+        with tempfile.TemporaryDirectory() as cwd:
+            result = subprocess.run([sys.executable, "-B", str(script), "--help"], cwd=cwd, env=env,
+                                    capture_output=True, text=True, check=True)
+        self.assertIn("--restore", result.stdout)
+
     def test_positive_and_replay_refusals(self):
         report, wait, launch = fixture()
         with tempfile.TemporaryDirectory() as area:

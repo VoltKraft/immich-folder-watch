@@ -10,8 +10,8 @@ import subprocess
 import sys
 import time
 
-from notification_host import HOST_FIELDS, ShellWitness
 import toast_eligibility as e
+from notification_host import HOST_FIELDS, ShellWitness
 
 
 def location():
