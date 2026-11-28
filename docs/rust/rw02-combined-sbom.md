@@ -112,3 +112,47 @@ of the modified source. The native verifier also checked the original
 Git witnesses for the patch, review and reconstructor.
 [Native compiler evidence](rw02-combined-profile.md#linux-accessibility-adapter-in-the-combined-profile) ·
 [Original grants](rw02-combined-notices.md#accesskit-unix-attributions-on-fedora-x64)
+
+## Font bytes in both ordinary Fedora x64 executables at 7caa663
+
+The ordinary build produced two executables. Each contained exactly one
+complete copy of every reviewed font file in its read-only `PT_LOAD`
+segment at program header index 2. The table gives decimal byte offsets
+from the start of each original ELF. The scan checked every readable,
+non-writable load segment, restricted each search to its file-backed
+bytes, and excluded any file range also mapped writable. It counted zero
+missing fonts and zero duplicate copies across the ten image/font pairs.
+[ELF verifier](../../tools/rust-qa/combined-profile/ordinary/elf_fonts.py)
+
+| Original OFL-1.1 font | Bytes | ifw-combined-assessment offset | native-gui-assessment offset |
+| --- | ---: | ---: | ---: |
+| NotoSans-Regular.ttf | 569208 | 1137001 | 19638324 |
+| NotoSansMono-Regular.ttf | 512836 | 1706218 | 20207541 |
+| NotoSansArabic-Regular.ttf | 240456 | 2898476 | 2883737 |
+| NotoSansCJKjp-Regular.otf | 16467736 | 3138932 | 3124193 |
+| NotoSansSymbols2-Regular.ttf | 656852 | 2241605 | 2226866 |
+
+The combined executable had SHA-256
+`30e3f8ed1907181d89b39e0c42b5dd012171f13e0be521beaa49620fa71c967b`
+and the editor had
+`283448bf1f3764f57afd1c597f6eb82df7030b11ce843923bfde11b852af9020`.
+Both matched the original `native.json`. The verifier reuses the SPDX
+font reader to authenticate each original file, source URL and applicable
+OFL notice against the reviewed inventory. The JSON report includes the
+individual SHA-256 values of font and notice files plus every match in
+each ELF. Its SHA-256 was
+`6cb74428166223feb22b8e93c715ba18dad130163c9bc502ed181d9b2f3a4343`.
+These offsets support the ten font-to-executable `DATA_FILE_OF` links.
+The ordinary build's other compiled dependencies need separate
+per-executable attribution. [Native build](rw02-combined-profile.md) ·
+[Format and identity tests](../../tools/rust-qa/combined-profile/ordinary/test_elf_fonts.py)
+
+Reproduce the inspection with the original offline font cache and
+combined-profile inventory. The command reads both executables as files.
+
+```sh
+python3 -IB tools/rust-qa/combined-profile/ordinary/elf_fonts.py \
+  artifacts/rust/combined-profile/ordinary-native-linux-x64-01 \
+  --native-sha256 75ac38ddf79ba74831ac9bcaafa3247ab4cbad83add8da7c6aa0e5a9a95c42c5 \
+  --inventory artifacts/rust/combined-profile/runs/windows-startup-source-review-01/inventory.json
+```
