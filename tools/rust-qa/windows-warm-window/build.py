@@ -173,6 +173,8 @@ def main(target, *, isolated_vm=False, compile_only=False):
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     ordinary_path = ROOT / f"artifacts/rust/gui-native/{target}/build.json"
     ordinary = json.loads(ordinary_path.read_text(encoding="utf-8"))
+    if "painter" in ordinary:
+        raise ValueError("Build the x64 wgpu control with --comparison-wgpu before comparing window lifetimes")
     canonical = ROOT / "artifacts/rust/gui-build/release/native-gui-assessment.exe"
     if (ordinary["source"] != revision or ordinary["target"] != target or ordinary["binarySha256"] != sha(canonical)
             or any(sha(ROOT / name) != digest for name, digest in ordinary["compilerSources"].items())):

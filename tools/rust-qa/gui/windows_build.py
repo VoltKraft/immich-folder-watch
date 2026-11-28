@@ -2,6 +2,7 @@
 import json
 from pathlib import Path, PureWindowsPath
 import shutil
+import subprocess
 
 from gui import source_profile
 from gui.compiler_inputs import project_sources, verify_gui_units
@@ -20,13 +21,20 @@ def prepare(private, env, manifest):
     return directory, {**env, "CARGO_HOME": str(home), "CARGO_TARGET_DIR": str(private / "t"), "CARGO_NET_OFFLINE": "true"}
 
 
-def compiler_units(stream, graph, project, directory, executable):
+def compiler_units(stream, graph, project, directory, executable, *, painter=None):
     if (not project.is_absolute() or not directory.is_absolute() or directory.parts[-4:] != ("r", "registry", "src", "reviewed")
             or executable != directory.parents[3] / "t/release/native-gui-assessment.exe"):
         raise ValueError("Unexpected Windows compiler directory or release image")
     packages = json.loads(graph)["packages"]
     features = {p["name"] + " v" + p["version"]: p["featureSets"] for p in packages}
-    return verify_gui_units(stream, features, project=project, vendor=directory, executable=executable)
+    local = None
+    if painter is not None:
+        from gui import windows_painter
+        if project != directory.parents[3] / "project":
+            raise ValueError("Unexpected staged Windows x64 editor project")
+        features = painter
+        local = {name: "tools/rust-qa/gui/" + path.as_posix() for name, path in windows_painter.LIBRARIES.items()}
+    return verify_gui_units(stream, features, project=project, vendor=directory, executable=executable, extra_local=local)
 
 
 def release_sources(project):
@@ -35,13 +43,36 @@ def release_sources(project):
             for p in project_sources(project, "windows") if p != lock}
 
 
-def release_compiler_files(sources):
+def release_compiler_files(sources, *, painter=False):
     if "tools/rust-qa/yaml/Cargo.toml" in sources:
-        return ("compiler.jsonl", "registry-sources.json")
+        return ("compiler.jsonl", "registry-sources.json", *(("cpu-graph.json", "cpu-source.zip") if painter else ()))
     return ()
 
 
-def verify_release_sources(project, receipt, folder, target, sources):
+def verify_painter_inputs(project, receipt, folder, *, comparison=False):
+    """Read back the real x64 graph and four compiled source trees before accepting any unit stream."""
+    if receipt.get("rendererProfile") == "comparison-wgpu":
+        if not comparison or "painter" in receipt:
+            raise ValueError("The explicit WGPU control cannot stand in for the ordinary x64 editor")
+        return None
+    if "painter" in receipt:
+        from gui import windows_painter
+        from gui.windows_painter_audit import verify_graph
+        if receipt.get("rendererProfile") != "ordinary-x64-warp" or receipt["painter"] != windows_painter.receipt(folder):
+            raise ValueError("The Windows x64 compiled painter lock, graph or source archive differs")
+        windows_painter.verify_application(project, folder / "cpu-source.zip")
+        return verify_graph(folder / "graph.json", folder / "cpu-source.zip", folder / "cpu-graph.json")
+    revision = receipt.get("source", receipt.get("revision"))
+    if not revision or not isinstance(revision, str) or len(revision) != 40:
+        raise ValueError("Missing x64 GUI compiler revision")
+    tree = subprocess.check_output(["git", "ls-tree", revision, "--", "tools/rust-qa/gui/windows_painter.py"],
+                                   cwd=project)
+    if tree or receipt.get("rendererProfile") is not None:
+        raise ValueError("The selected revision requires the ordinary x64 painter evidence")
+    return None
+
+
+def verify_release_sources(project, receipt, folder, target, sources, *, comparison=False):
     policy = json.loads((project / "rust/audit/gui-profile.json").read_bytes())
     graph = folder / "graph.json"
     lock = source_profile.sha(project / "tools/rust-qa/gui/Cargo.lock")
@@ -49,6 +80,8 @@ def verify_release_sources(project, receipt, folder, target, sources):
             or not (lock == receipt["lockSha256"] == policy["lockSha256"])
             or not (source_profile.sha(graph) == receipt["graphSha256"] == policy["targetReportSha256"][target])):
         raise ValueError("The Windows GUI compiler inputs, lock or native graph differ from the checkout")
+    painter = (verify_painter_inputs(project, receipt, folder, comparison=comparison)
+               if target == "x86_64-pc-windows-msvc" else None)
     if release_compiler_files(sources):
         stream = folder / "compiler.jsonl"
         registry = folder / "registry-sources.json"
@@ -57,14 +90,14 @@ def verify_release_sources(project, receipt, folder, target, sources):
                 or not (source_profile.sha(registry) == receipt.get("registryReceiptSha256") == vendor.GUI_LOCK_RECEIPTS[lock])):
             raise ValueError("The original Windows compiler stream or reviewed registry receipt differs")
         units = compiler_units(stream, graph.read_bytes(), PureWindowsPath(receipt["compilerProject"]),
-                               PureWindowsPath(receipt["compilerDirectory"]), PureWindowsPath(receipt["compilerExecutable"]))
+                               PureWindowsPath(receipt["compilerDirectory"]), PureWindowsPath(receipt["compilerExecutable"]), painter=painter)
         if receipt["compilerUnits"] != units:
             raise ValueError("The Windows release compiler unit count differs from its original stream")
 
 
-def release_evidence(output, project, directory, executable, lock):
+def release_evidence(output, project, directory, executable, lock, *, painter=None):
     stream = output / "compiler.jsonl"
-    units = compiler_units(stream, (output / "graph.json").read_bytes(), project, directory, executable)
+    units = compiler_units(stream, (output / "graph.json").read_bytes(), project, directory, executable, painter=painter)
     inventory = output / "registry-sources.json"
     shutil.copyfile(directory.parents[2] / inventory.name, inventory)
     digest = source_profile.sha(inventory)

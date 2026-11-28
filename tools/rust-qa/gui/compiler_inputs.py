@@ -30,13 +30,15 @@ def project_sources(project, target_os):
 
 
 def verify_gui_units(log, expected, *, project=PurePosixPath("/project"), vendor=PurePosixPath("/vendor"),
-                     executable=PurePosixPath("/build/release/native-gui-assessment")):
+                     executable=PurePosixPath("/build/release/native-gui-assessment"), extra_local=None):
     units = [json.loads(line) for line in log.read_bytes().splitlines()]
     native_path = type(project)
     features = {}
     local = {"native-gui-assessment": "tools/rust-qa/gui", "ifw-yaml-assessment": "tools/rust-qa/yaml",
              "desktop-lifecycle": "rust/crates/desktop-lifecycle",
              **{name: "tools/rust-qa/gui/artifacts/text/" + name for name in ("egui", "epaint", "unicode-bidi")}}
+    if extra_local:
+        local.update(extra_local)
     for item in units:
         if item["reason"] != "compiler-artifact":
             continue
@@ -52,6 +54,14 @@ def verify_gui_units(log, expected, *, project=PurePosixPath("/project"), vendor
             correct = source == "registry+https://github.com/rust-lang/crates.io-index"
         if not correct or manifest != directory / "Cargo.toml":
             raise ValueError(f"Unexpected compiler source for {name} {version}")
+        if extra_local and name in extra_local:
+            crate = {"egui-wgpu": "egui_wgpu", "hdrshot-egui-backend": "egui_software_backend",
+                     "constify": "constify", "strength_reduce": "strength_reduce"}[name]
+            kind = "proc-macro" if name == "constify" else "lib"
+            target = item["target"]
+            if (target["name"] != crate or target["kind"] != [kind]
+                    or native_path(target["src_path"]) != directory / "src/lib.rs"):
+                raise ValueError(f"Unexpected painter compiler target for {name}")
         if name == "ifw-yaml-assessment" and (item["target"]["kind"] != ["lib"]
                 or native_path(item["target"]["src_path"]) != directory / "src/lib.rs"):
             raise ValueError("The GUI must link the audited YAML library entry point")

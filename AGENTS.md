@@ -331,6 +331,9 @@ to reconcile project decisions, defaults, and recorded state.
   The separate [CPU paint comparison](tools/rust-qa/windows-cpu-paint/README.md)
   uses the retained meshes and atlas. Preserve its original crate notices,
   native adapter decision, compiler outputs, real editor pixels and same-host WPF limits.
+  For the ordinary x64 GUI, use the [desktop compiler and local VM](tools/rust-qa/windows-local/README.md).
+  Bind the actual painter graph and source archive to the executable.
+  The paired Explorer builds use the stock wgpu renderer to compare window lifetimes.
   Verify a partial texture update remains visible in the [native wgpu handoff](tools/rust-qa/windows-cpu-paint/handoff/README.md).
   Exercise [device recovery](tools/rust-qa/windows-cpu-paint/recovery/README.md)
   with the measured CPU executable and its original inventory worker.

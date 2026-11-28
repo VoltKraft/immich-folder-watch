@@ -102,14 +102,21 @@ compiler receipt, checks all executable digests and runs each harness
 sequentially. For an interactive assessment, the separate
 `rust-gui-windows-x64-` archive contains the ordinary executable,
 native dependency graph and build receipt. Its `testHarnessReceiptSha256`
-identifies the companion test kit. The retained-window and CPU-renderer
-comparisons use their own executables and measurements.
+identifies the companion test kit. For the ordinary x64 editor with the
+WARP painter, the desktop archive also includes `cpu-graph.json` and
+`cpu-source.zip`. The former describes the packages and features selected
+for this build. The latter contains the patched renderer, its original
+archives and notices, and the editor inputs. The `painter` entry in
+`build.json` identifies both files and the manifest and lock used by Cargo.
+[Local WARP and editor comparison](cpu-painter.md).
 
 ### Visible Quit when the Windows tray is unavailable
 
 On the standard account's unlocked Server 2025 console, use the original
-`rust-tray-windows-x64-<revision>` ZIP. It contains the ordinary GUI under
-`canonical/`, its build and graph receipts, and the inventory worker.
+`rust-tray-windows-x64-<revision>` ZIP. Its two executables compare window
+lifetime with the same wgpu renderer. The original editor is under
+`canonical/`. The ZIP also contains the build receipts and the inventory
+worker. The ordinary x64 WARP painter is in the separate desktop archive above.
 Supply the full compiler commit and the Actions digest of that ZIP.
 
 ```powershell

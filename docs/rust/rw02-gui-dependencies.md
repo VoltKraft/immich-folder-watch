@@ -401,6 +401,42 @@ A standalone relink and installed-package delivery remain unverified for
 this executable. The combined development SPDX documents describe their own
 executables. [Combined SPDX subjects](rw02-combined-sbom.md).
 
+## Ordinary Windows x64 painter
+
+The ordinary Windows x64 editor builds the automatic WARP presenter from the
+four library source trees measured at `483f053`. Their complete file inventories
+match that native build. The x64 compiler stages the current editor, lifecycle
+and YAML startup reader alongside these libraries and resolves its own lockfile
+offline. The shared GUI manifest still supplies the 154-package Windows ARM64,
+251-package Linux x64 and 250-package Linux ARM64 graphs.
+[Original x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45979619561/artifacts/15191997288)
+· [Source and graph pins](../../rust/audit/gui-windows-x64-painter.json).
+
+The x64 normal/build graph grows from 155 packages and 362 distinct
+parent–dependency pairs to 158 packages and 370 pairs. The eight additions
+connect `egui-wgpu` to `hdrshot-egui-backend`, the rasterizer to `ahash`,
+`egui`, `strength_reduce` and `constify`, and the host macro `constify` to
+`proc-macro2`, `quote` and `syn`. The rasterizer enables `default` and `std`.
+The arithmetic library and host macro use empty feature sets. Of the existing
+packages, only `syn` gains a feature, `extra-traits`. The x64 lock SHA-256 is
+`7ece53fb198dcf1452c0cfdb8162f44394f60a5af1f8224a7723969e2260ea5f`.
+[Compiler and offline verifier](../../tools/rust-qa/gui/windows_painter_audit.py).
+
+The source archive preserves the four original crate archives, the twelve
+rasterizer and inherited attribution files listed above, the egui MIT and
+Apache-2.0 texts and the project license for the presenter changes. The
+project retains the permissive grants for the imported code and the original
+attributions for adapted routines. For an extracted ordinary compiler
+directory containing `graph.json`, `cpu-graph.json` and `cpu-source.zip`,
+replay the dependency graph and original files offline with
+`python3 tools/rust-qa/gui/windows_painter_audit.py DIRECTORY`. The actual
+native build receipt binds the compiler stream and PE to these inputs.
+The full combined profile, its notices and its existing SPDX documents
+describe a separately linked executable. A combined release that incorporates
+the new x64 sources still needs its own graph, notices, SPDX and relink evidence.
+[Attribution inventory](../../tools/rust-qa/windows-cpu-paint/upstream.json)
+· [Combined profile](rw02-combined-profile.md).
+
 ## Native interfaces and outstanding checks
 
 At `8b071ab`, each native host rebuilt the integrated GUI. The archived

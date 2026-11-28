@@ -12,6 +12,10 @@ The canonical Windows GUI tears down its root window and renderer on ordinary cl
 
 Both idle intervals recorded zero CPU and zero successful presentations. The 150.30 MiB difference between the visible and hidden medians occurred with renderer teardown. The historical GUI ran before integration of its inventory worker. The source revision was `8a8adaa400abc7303335c624ea68abed197158da`, the x64 archive SHA-256 was `ce09fae0f455e589a50971c8db1aca44aa3f8a58171c7b149563941991c083f6`, and its `windows-performance/native-x86_64-pc-windows-msvc/result.json` had SHA-256 `45aa56a15810b8ee301fcd060ba53f531879269de19a2329c8041847838c9b97`. The new paired comparison obtains its own reference on the same runner.
 
+## Ordinary Windows x64 editor
+
+The ordinary x64 build now includes the CPU painter for compatible root surfaces on the DX12 Microsoft Basic Render Driver. Its existing close and reopen behavior still tears down and recreates the window. The eleven WPF limits and device recovery recorded below were measured with the retained-window executable. The local guest compares the ordinary editor with a wgpu control built from the same revision and checks edited text on the screen, actual GDI transfers, Quit and worker exit. [Compiler sources](rw02-gui-dependencies.md#ordinary-windows-x64-painter) · [Local comparison](../../tools/rust-qa/windows-local/cpu-painter.md).
+
 ## Window and renderer ownership
 
 On ordinary `WM_CLOSE`, the native handler records the user's hidden intent and calls winit's `set_visible(false)`. The same UI thread owns the HWND, eframe application, surface and device until an explicit quit or graphics failure. Activation restores a minimized window if needed, shows it, requests native focus and repaints. The edit control's logical focus survives hide and recovery. On background startup the supervisor waits for an activation before creating the first window. [First-party variant](../../tools/rust-qa/windows-warm-window/candidate.patch).

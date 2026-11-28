@@ -26,7 +26,13 @@ def main():
     parser.add_argument("--jobs", type=int, choices=range(1, 9), help="limit parallel Cargo build jobs")
     parser.add_argument("--local-x64-inputs", type=Path, metavar="DIRECTORY",
                         help="compile the ordinary x64 GUI and its native test executables for the local VM")
+    parser.add_argument("--comparison-wgpu", action="store_true",
+                        help="compile the explicit ordinary WGPU control for the Windows x64 retained comparison")
     args = parser.parse_args()
+    if args.comparison_wgpu and (os.name != "nt" or args.target != "x86_64-pc-windows-msvc"):
+        parser.error("--comparison-wgpu requires the native Windows x64 comparison compiler")
+    if args.comparison_wgpu and not args.offline and os.getenv("GITHUB_REF") != "refs/heads/rewrite/rust":
+        parser.error("Select the rewrite branch compiler or use --offline for the WGPU comparison")
     if args.local_x64_inputs and (os.name != "nt" or args.target != "x86_64-pc-windows-msvc"):
         parser.error("--local-x64-inputs requires the native Windows x64 compiler")
     output = ARTIFACTS / "gui-native" / args.target
@@ -74,16 +80,30 @@ def compile_gui(args, output, private=None):
         compiler_sources = {p.relative_to(ROOT).as_posix(): source_profile.sha(p) for p in source_paths}
         lock_hash, graph_hash = source_profile.verify_native_graph(args.target, env, output / "graph.json",
                                                                   directory_source=directory)
+        project, manifest, painter = ROOT, MANIFEST, None
+        renderer = {}
+        if args.target == "x86_64-pc-windows-msvc":
+            if args.comparison_wgpu:
+                renderer["rendererProfile"] = "comparison-wgpu"
+            else:
+                from gui import windows_painter
+                from gui.windows_painter_audit import write_graph
+                project = private / "project"
+                gui = windows_painter.stage(project, directory, fetch=not args.offline, env=env)
+                manifest = gui / "Cargo.toml"
+                shutil.copyfile(private / "cpu-source.zip", output / "cpu-source.zip")
+                painter = write_graph(gui, env, output / "graph.json", output / "cpu-source.zip", output / "cpu-graph.json")
+                renderer = {"rendererProfile": "ordinary-x64-warp", "painter": windows_painter.receipt(output)}
         if not args.local_x64_inputs:
-            subprocess.run(["cargo", "clippy", "--manifest-path", str(MANIFEST), "--frozen",
+            subprocess.run(["cargo", "clippy", "--manifest-path", str(manifest), "--frozen",
                             "--all-targets", "--", "-D", "warnings"], env=env, check=True)
         with (output / "compiler.jsonl").open("wb") as stream:
-            subprocess.run(["cargo", "build", "--manifest-path", str(MANIFEST), "--release", "--frozen",
+            subprocess.run(["cargo", "build", "--manifest-path", str(manifest), "--release", "--frozen",
                             "--message-format=json-render-diagnostics"], stdout=stream, env=env, check=True)
         binary = Path(env["CARGO_TARGET_DIR"]) / "release/native-gui-assessment.exe"
-        compiler_evidence = windows_build.release_evidence(output, ROOT, directory, binary, lock_hash)
+        compiler_evidence = {**windows_build.release_evidence(output, project, directory, binary, lock_hash, painter=painter), **renderer}
         release_sha = source_profile.sha(binary)
-        tests = ["cargo", "test", "--manifest-path", str(MANIFEST), "--release", "--frozen",
+        tests = ["cargo", "test", "--manifest-path", str(manifest), "--release", "--frozen",
                  "--lib", "--bin", "native-gui-assessment"]
     else:
         builder = [sys.executable, str(QA / "gui/build.py"), "--registry", str(cargo_home / "registry")]
@@ -116,8 +136,9 @@ def compile_gui(args, output, private=None):
         kit.mkdir(parents=True, exist_ok=False)
         test_inputs = kit / "tests"
         pack = runpy.run_path(str(QA / "windows-local/workspace.py"))["build_harnesses"]
-        pack(test_inputs, "gui", ["cargo", "test", "--release", "--all-targets", "--frozen"], env,
-             graph=output / "graph.json", directory=directory, executable=binary)
+        pack(test_inputs, "gui", ["cargo", "test", "--manifest-path", str(manifest), "--release", "--all-targets", "--frozen"],
+             env, graph=output / "graph.json", directory=directory, executable=binary, project=project,
+             renderer=renderer)
         test_evidence = {"testHarnessReceiptSha256": source_profile.sha(test_inputs / "build.json")}
     else:
         test_log = output / "gui-unit-tests.log"
@@ -128,6 +149,9 @@ def compile_gui(args, output, private=None):
             outcome.check_returncode()
         test_evidence = {"unitTestLogSha256": source_profile.sha(test_log)}
     if private is not None:
+        if painter is not None:
+            windows_painter.verify_application(ROOT, output / "cpu-source.zip")
+            windows_painter.verify_stage(project, output / "cpu-source.zip")
         if any(source_profile.sha(ROOT / path) != digest for path, digest in compiler_sources.items()):
             raise ValueError("The Windows GUI sources changed during compilation")
         if compiler_sources.pop("tools/rust-qa/gui/Cargo.lock") != lock_hash:
@@ -153,7 +177,7 @@ def compile_gui(args, output, private=None):
         desktop = kit / "desktop"
         desktop.mkdir()
         shutil.copyfile(binary, desktop / binary.name)
-        for name in ("graph.json", "build.json", "compiler.jsonl", "registry-sources.json"):
+        for name in ("graph.json", "build.json", *windows_build.release_compiler_files(compiler_sources, painter=painter is not None)):
             shutil.copyfile(output / name, desktop / name)
     print(f"{args.target} built {record['binarySha256']}")
 

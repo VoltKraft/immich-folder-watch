@@ -66,7 +66,7 @@ def gui_test_sources():
     return {path.relative_to(ROOT).as_posix(): digest(path) for path in sorted(files) if path != LOCKS["gui"]}
 
 
-def build_harnesses(output, suite, command, env=None, *, graph=None, directory=None, executable=None):
+def build_harnesses(output, suite, command, env=None, *, graph=None, directory=None, executable=None, project=ROOT, renderer=None):
     output.mkdir(parents=True, exist_ok=False)
     originals = gui_test_sources() if suite == "gui" else None
     compiler = output / "compiler.jsonl"
@@ -93,9 +93,16 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
         registry_sha = digest(output / "registry-sources.json")
         if registry_sha != windows_build.vendor.GUI_LOCK_RECEIPTS[receipt["lockSha256"]]:
             raise ValueError("The GUI test registry differs from the reviewed compiler source")
-        units = windows_build.compiler_units(compiler, graph.read_bytes(), ROOT, directory, executable)
+        if renderer:
+            receipt.update(renderer)
+        if "painter" in receipt:
+            for name in ("cpu-graph.json", "cpu-source.zip"):
+                shutil.copyfile(graph.parent / name, output / name)
+        painter = windows_build.verify_painter_inputs(ROOT, receipt, output,
+                                                    comparison=receipt.get("rendererProfile") == "comparison-wgpu")
+        units = windows_build.compiler_units(compiler, graph.read_bytes(), project, directory, executable, painter=painter)
         receipt.update(graphSha256=digest(output / "graph.json"), testSources=originals, compilerUnits=units,
-                       registryReceiptSha256=registry_sha, compilerProject=str(ROOT),
+                       registryReceiptSha256=registry_sha, compilerProject=str(project),
                        compilerDirectory=str(directory), compilerExecutable=str(executable))
     (output / "build.json").write_text(json.dumps(receipt, indent=2) + "\n", encoding="utf-8")
 
@@ -125,9 +132,15 @@ def run(archive, expected, output, suite="workspace"):
             extra.extend(["graph.json", "registry-sources.json"])
             graph = kit.read("graph.json")
             (root / "compiler.jsonl").write_bytes(stream)
+            if "painter" in manifest:
+                extra.extend(["cpu-graph.json", "cpu-source.zip"])
+                for name in ("cpu-graph.json", "cpu-source.zip"):
+                    (root / name).write_bytes(kit.read(name))
+            (root / "graph.json").write_bytes(graph)
+            painter = windows_build.verify_painter_inputs(ROOT, manifest, root)
             units = windows_build.compiler_units(root / "compiler.jsonl", graph, PureWindowsPath(manifest["compilerProject"]),
                                                 PureWindowsPath(manifest["compilerDirectory"]),
-                                                PureWindowsPath(manifest["compilerExecutable"]))
+                                                PureWindowsPath(manifest["compilerExecutable"]), painter=painter)
             reviewed = json.loads((ROOT / "rust/audit/gui-profile.json").read_bytes())
             if (hashlib.sha256(graph).hexdigest() != manifest["graphSha256"]
                     or manifest["graphSha256"] != reviewed["targetReportSha256"][TARGET]

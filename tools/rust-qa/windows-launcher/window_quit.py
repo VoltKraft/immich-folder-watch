@@ -112,7 +112,8 @@ def observe_hosted(name, desktop, launcher, native, result, output, keyboard):
     observe_window(name, desktop, launcher, native, result, gui=gui, worker=worker, images=images, output=output, keyboard=keyboard)
 
 
-def observe_window(name, desktop, launcher, native, result, *, gui, worker, images, output, local_temp=None, keyboard=False):
+def observe_window(name, desktop, launcher, native, result, *, gui, worker, images, output, local_temp=None,
+                   keyboard=False, arguments=("--autostart",), before_quit=None):
     if not native["ordinary_console"](desktop.context(), name) or not re.fullmatch(r"IfwQa_[0-9a-f]{32}", name):
         raise ValueError("Expected the observer on its private active console desktop")
     from windows_observer import seed_german_editor
@@ -134,7 +135,7 @@ def observe_window(name, desktop, launcher, native, result, *, gui, worker, imag
                 raise RuntimeError("Missing native UI Automation observer")
             logfile = output / "gui.log"
             with logfile.open("xb", buffering=0) as stream:
-                with subprocess.Popen([exe, "--autostart"], cwd=trial, env=env, stdin=subprocess.PIPE,
+                with subprocess.Popen([exe, *arguments], cwd=trial, env=env, stdin=subprocess.PIPE,
                                       stdout=stream, stderr=subprocess.STDOUT,
                                       creationflags=subprocess.CREATE_NO_WINDOW) as app:
                     try:
@@ -161,6 +162,8 @@ def observe_window(name, desktop, launcher, native, result, *, gui, worker, imag
                         result["workerAtButton"] = [parent, image.casefold()]
                         if result["workerAtButton"] != [app.pid, "ifw-performance-worker.exe"]:
                             raise ValueError("Inventory exited before the window was actionable")
+                        if before_quit:
+                            before_quit(program, trial, env, output, app.pid, hwnd)
                         cmd = [program, "-NoLogo", "-NoProfile", "-NonInteractive", "-Sta", "-ExecutionPolicy", "Bypass",
                                "-File", str(HERE / "window-quit.ps1"), "-SubjectPid", str(app.pid),
                                "-Window", str(hwnd), "-OutputPath", str(output / "button.json")]

@@ -15,6 +15,15 @@ display, and the user currently has no separate ARM64 test system.
 [Local x64 display trial](rust/rw02-windows-display.md#local-windows-server-2025-x64-display-trial) ·
 [ARM64 console](rust/rw02-windows-display.md#native-arm64-editor-frames-after-the-selection-fix).
 
+The ordinary Windows x64 GUI build now includes the CPU painter previously
+measured in a separate retained-window executable. It selects the GDI path
+when DX12 reports the Microsoft Basic Render Driver for a compatible root
+surface. The ordinary editor keeps its existing window lifecycle. The
+local VM comparison uses this compiler output and a stock wgpu control
+with the same source revision and inventory worker.
+[Guest procedure](../tools/rust-qa/windows-local/cpu-painter.md) ·
+[Earlier retained-window measurements](rust/rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053).
+
 At `3422432` Windows x64 and ARM64 each passed 20 realtime unit tests and
 53 wire cases. Ubuntu x64 and ARM64 each passed 26 unit tests and 76 wire
 cases. Windows x64 ran on the local 3072 MiB guest. All four targets

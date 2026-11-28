@@ -63,6 +63,49 @@ class WindowsGuiCompilerTests(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "registry receipt"):
                     verify(root, {**receipt, "registryReceiptSha256": digest(registry)}, root, target, selected)
 
+    def test_ordinary_x64_requires_its_painter_and_rejects_an_explicit_wgpu_control(self):
+        root = Path("checkout")
+        source = {"source": "1" * 40}
+        with patch.object(windows_build.subprocess, "check_output", return_value=b"100644 blob source\n"):
+            with self.assertRaisesRegex(ValueError, "requires the ordinary"):
+                windows_build.verify_painter_inputs(root, source, root)
+        with patch.object(windows_build.subprocess, "check_output", return_value=b""):
+            self.assertIsNone(windows_build.verify_painter_inputs(root, source, root))
+        control = {**source, "rendererProfile": "comparison-wgpu"}
+        with self.assertRaisesRegex(ValueError, "control"):
+            windows_build.verify_painter_inputs(root, control, root)
+        self.assertIsNone(windows_build.verify_painter_inputs(root, control, root, comparison=True))
+        with self.assertRaisesRegex(ValueError, "control"):
+            windows_build.verify_painter_inputs(root, {**control, "painter": {}}, root, comparison=True)
+
+    def test_x64_painter_compiler_requires_the_staged_library_and_correct_macro_target(self):
+        private = PureWindowsPath("C:/private")
+        project = private / "project"
+        directory = private / "r/registry/src/reviewed"
+        exe = private / "t/release/native-gui-assessment.exe"
+        gui = project / "tools/rust-qa/gui"
+        macro = gui / "artifacts/cpu/constify"
+        units = [
+            {"reason": "compiler-artifact", "package_id": "path+file:///C:/private/project/tools/rust-qa/gui#native-gui-assessment@0.0.0",
+             "manifest_path": str(gui / "Cargo.toml"), "target": {"src_path": str(gui / "src/main.rs")},
+             "features": [], "executable": str(exe)},
+            {"reason": "compiler-artifact", "package_id": "path+file:///C:/private/project/tools/rust-qa/gui/artifacts/cpu/constify#0.0.1",
+             "manifest_path": str(macro / "Cargo.toml"), "features": [],
+             "target": {"name": "constify", "kind": ["proc-macro"], "src_path": str(macro / "src/lib.rs")}},
+            {"reason": "build-finished", "success": True},
+        ]
+        with TemporaryDirectory() as tmp:
+            stream = Path(tmp) / "compiler.jsonl"
+            def verify():
+                stream.write_text("\n".join(json.dumps(row) for row in units))
+                return windows_build.compiler_units(stream, b'{"packages":[]}', project, directory, exe,
+                                                    painter={"native-gui-assessment v0.0.0": [[]], "constify v0.0.1": [[]]})
+            self.assertEqual(2, verify())
+            with patch.dict(units[1]["target"], kind=["lib"]), self.assertRaisesRegex(ValueError, "painter compiler target"):
+                verify()
+            with patch.dict(units[1], manifest_path=str(directory / "constify-0.0.1/Cargo.toml")), self.assertRaisesRegex(ValueError, "compiler source"):
+                verify()
+
     def test_acquisition_home_is_separate_from_all_compilers(self):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)

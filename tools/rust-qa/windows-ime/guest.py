@@ -29,7 +29,10 @@ def prepare(archive, expected_digest, source, staging):
     sources = windows_build.release_sources(ROOT)
     with zipfile.ZipFile(archive) as kit:
         limits = {"build.json": 1024 * 1024, "graph.json": 4 * 1024 * 1024, BINARY: 64 * 1024 * 1024}
-        for name in windows_build.release_compiler_files(sources):
+        if not 0 < kit.getinfo("build.json").file_size <= limits["build.json"]:
+            raise ValueError("Unexpected desktop compiler receipt size")
+        build = json.loads(kit.read("build.json"))
+        for name in windows_build.release_compiler_files(sources, painter="painter" in build):
             limits[name] = 8 * 1024 * 1024
         if sorted(kit.namelist()) != sorted(limits):
             raise ValueError("Expected the exact desktop compiler outputs for the checked-out build")

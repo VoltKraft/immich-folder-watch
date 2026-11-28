@@ -1,4 +1,4 @@
-"""Compile a paired retained GUI and inventory worker for the local x64 Explorer trial."""
+"""Compile the paired wgpu controls and inventory worker for local x64 Explorer trials."""
 import argparse
 import hashlib
 import json
@@ -83,7 +83,8 @@ def build(target):
     revision = hosted_revision()
     out = ART / "local-vm-inputs/tray"
     out.mkdir(parents=True, exist_ok=False)
-    subprocess.run([sys.executable, "-B", str(QA / "build-gui-probe.py"), target,
+    # Both window-lifetime controls must keep the same stock wgpu renderer.
+    subprocess.run([sys.executable, "-B", str(QA / "build-gui-probe.py"), target, "--comparison-wgpu",
                     "--local-x64-inputs", str(ART / "local-vm-inputs/gui")], check=True)
     subprocess.run([sys.executable, "-B", str(QA / "windows-warm-window/build.py"), target, "--compile-only"], check=True)
     receipt = stage_built_pair(out, target, revision)

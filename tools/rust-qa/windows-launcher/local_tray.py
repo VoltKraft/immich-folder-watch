@@ -64,6 +64,8 @@ def stage(archive, digest, destination):
                 if hashlib.file_digest(stream, "sha256").hexdigest() != sha:
                     raise ValueError(f"Unexpected compiler kit member: {name}")
         normal = json.loads(kit.read("canonical/build.json"))
+        if "painter" in normal:
+            raise ValueError("The paired window controls require the same stock wgpu renderer")
         warm = json.loads(kit.read("retained/build.json"))
         graph = json.loads(kit.read("canonical/graph.json"))
         inventory = index["inventory"]
