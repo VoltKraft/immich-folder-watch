@@ -86,6 +86,12 @@ The ordinary renderer completed 157 GDI transfers. The second process,
 foreground keyboard launch and both Explorer actions returned to their original
 GUI and worker. [Native tests and edits](../tools/rust-qa/windows-local/cpu-painter.md) ·
 [Four activation cases](../tools/rust-qa/windows-local/activation.md).
+In connected RDP the same x64 GUI drew the edited filename on both 96- and
+192-DPI monitors. Eight WPF resource limits passed, idle reopen exceeded its
+limit by 1.08 ms, and two idle presentation rates lacked a positive control.
+The three Rust scans completed all 798 bounded reopens with file-qualified
+editor frames. [Local WPF results](../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-8357fe7) ·
+[RDP and mixed DPI](rust/rw02-windows-display.md#local-x64-rdp-and-both-displays-at-8357fe7).
 [Earlier Windows recovery](rust/rw02-windows-window.md#visible-and-hidden-device-loss-in-the-local-x64-editor-at-6eb3a12) ·
 [Linux results](rust/rw02-graphics.md#native-close-during-device-loss).
 

@@ -79,6 +79,16 @@ destroyed before explicit Open. Each original worker continued while
 closed and after the new editor accepted input.
 [Native windows, frame counts and original archives](rw02-windows-window.md#native-window-destruction-before-an-explicit-open-at-8357fe7).
 
+The same x64 GUI passed 37 native tests, four launch/Explorer cases and the
+96/192-DPI edit on one window in a connected RDP session. Eight of eleven
+same-host WPF resource limits passed. Idle reopen exceeded its 17.603 ms
+limit at 18.6807 ms. All three second calibration reopens finished drawing
+before the observer reported the visible window, leaving the two idle
+presentation rates unqualified. All 798 bounded scan reopens contained
+file-qualified full frames.
+[Resource comparison](../../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-8357fe7) ·
+[RDP window](rw02-windows-display.md#local-x64-rdp-and-both-displays-at-8357fe7).
+
 On the local Windows x64 guest at `6eb3a12` all eleven WPF resource limits
 passed in three paired trials. All 827 bounded reopens recorded a full
 editor mesh transfer before the next Close. In 826 intervals a transfer

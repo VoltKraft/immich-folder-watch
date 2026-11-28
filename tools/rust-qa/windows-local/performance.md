@@ -102,6 +102,38 @@ The adjacent `root-verified.json` has SHA-256
 [Native GUI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46173698080/artifacts/15274578118) ·
 [Worker and recorder](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46173698046/artifacts/15275291276).
 
+## Retained ordinary x64 editor at 8357fe7
+
+On the 3072 MiB local Server 2025 guest, three installed WPF trials fixed the
+limits before the three ordinary Rust trials. Eight limits passed. Idle reopen
+p95 was 18.6807 ms against a 17.603 ms limit. The visible and hidden idle
+presentation rates had no qualified value.
+
+| Metric | Rust median | Same-host limit |
+| --- | ---: | ---: |
+| Startup, ms | 286.68 | 1972.10 |
+| Visible / hidden working set, MiB | 57.36 / 56.20 | 143.08 / 140.31 |
+| Idle close / reopen p95, ms | 10.66 / 18.68 | 19.37 / 17.60 |
+| Scan close / reopen p95, ms | 14.18 / 20.91 | 45.80 / 29.51 |
+
+Each of the six subjects completed both 100,000-file passes. The three Rust
+scans recorded 308, 255 and 235 bounded reopens. All 798 contained three
+complete editor transfers that also satisfied the file-activity timing check.
+The two deliberate calibration reopens in each Rust trial each produced
+three full frames. All three frames in the first control followed the
+observer's visible-window response. In the second control the final transfer
+ended 0.20, 0.72 and 0.14 ms before that response in trials one, two and three.
+The recorder requires a full frame after independently observing visibility
+in both controls. The successful ETW traces and zero GDI transfers in the idle
+intervals alone do not qualify the two missing rates.
+
+The original 39-file `dispatch-8357fe7/perf/attempt-1/original-guest.zip`
+has SHA-256 `39c91a2376f6babc26d622879c2934b71d85a7b13fb654b8a70f47f93bbeccc1`.
+The independent `root-verified.json` has SHA-256
+`39bded4d64f9848c58d823b8dba62c8f4df8b3f5b49db60c510cfa89cb12af0c`.
+[Ordinary GUI compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299757/artifacts/15276036908) ·
+[Worker and recorder](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299691/artifacts/15276495985).
+
 ## Ordinary x64 result at f997ee8
 
 ### Complete repeat with the file observer

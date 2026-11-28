@@ -455,6 +455,25 @@ The native result has SHA-256
 `59eaebc51dbc49af5923cde45b4525d5d0612873ea064616387b2e6adb1a82e4`.
 [Ordinary GUI compiler input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46173698080/artifacts/15274578118).
 
+### Local x64 RDP and both displays at 8357fe7
+
+The same ordinary executable used for the local resource and device-loss
+trials drew the edited filename on both monitors of connected RDP session 2
+(WTS protocol 2). PID 4660 kept HWND 131722 and per-monitor-v2 awareness.
+The 640 × 400 client at 96 DPI became 1280 × 800 at 192 DPI. Re-reading
+the 276 × 18 and 556 × 39 PNG pairs gave 646 and 2,157 changed pixels.
+The WARP painter completed 52 GDI transfers with zero partials. Close hid
+the original HWND, Quit drained the worker, and the GUI exited zero. After
+profile cleanup the host removed the RDP adapter and shut down the guest.
+
+The original `dispatch-8357fe7/display-share/original-guest.zip` under
+`artifacts/rust/local-windows-server-2025-x64/20261128/` has SHA-256
+`0d61231fe017bb7e022e538db82215c932dd4a3ac8b93fbe7b3b951608d28444`.
+The embedded result has SHA-256
+`957257e6d2b68a5d2042b637a4be4ba3fc023fbcbb016cd1e7ca292a844dc440`.
+[Native compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46176299757/artifacts/15276036908) ·
+[Same executable on the console](../../tools/rust-qa/windows-local/cpu-painter.md#native-tests-and-filename-edits-at-8357fe7).
+
 ### Retained build observations
 
 For the ordinary x64 executable, the native desktop compiler receipt identifies
