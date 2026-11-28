@@ -65,6 +65,9 @@ class TokenContext(unittest.TestCase):
             self.assertEqual(context.observe(api, desktop, 2, proc), observation())
             shell.sample.side_effect = [before, {**before, "taskbar_hwnd": 666}]
             self.assertEqual(context.observe(api, desktop, 2, proc)["reason"], "shell-changed")
+            shell.sample.side_effect = [before]
+            reader.return_value.compare.side_effect = PermissionError()
+            self.assertEqual(context.observe(api, desktop, 2, proc), {"status": "unavailable", "reason": "query-unavailable"})
             for pid, sample in ((481, {**before, "verified": False}), (480, before)):
                 reader.reset_mock()
                 shell.sample.side_effect = [sample]
@@ -103,6 +106,13 @@ class TokenContext(unittest.TestCase):
                 else:
                     with self.subTest(fault=fault), self.assertRaises(ValueError):
                         toast_history.replay(directory, result)
+            denied = {"status": "unavailable", "reason": "query-unavailable"}
+            toast_history.write(path, denied)
+            result["evidenceFiles"] = toast_history.evidence_files(directory)
+            self.assertEqual(toast_history.replay(directory, result)["normalTokenContext"], [denied])
+            for key in ("finallyEmpty", "profileRemoved", "ownedFolderRemoved"):
+                with self.subTest(missing=key), self.assertRaises(ValueError):
+                    toast_history.replay(directory, {**result, key: False})
 
 
 if __name__ == "__main__":

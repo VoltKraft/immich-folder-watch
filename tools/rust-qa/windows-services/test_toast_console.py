@@ -113,14 +113,16 @@ class PhysicalVenueTests(unittest.TestCase):
             stubs.enter_context(patch.object(toast_console, "ART", work))
             stubs.enter_context(patch.object(toast_console, "ordinary_console", return_value=True))
             stubs.enter_context(patch.object(toast_console.toast_history, "request_identity"))
-            stubs.enter_context(patch.object(toast_console.toast_history, "observe_sender", return_value=0))
+            sender = stubs.enter_context(patch.object(toast_console.toast_history, "observe_sender", return_value=0))
             for name, stub in {"Win32": MagicMock(), "Desktop": MagicMock(), "fixture_profile": profile,
                                "pin_new_marker": lambda _, _api, p, t: p.write_text(t),
                                "select_powershell": lambda *_: ("powershell.exe", []),
                                "pe_machine": lambda _: machine, "child": child}.items():
                 stubs.enter_context(patch.object(notification_probe, name, stub))
             notification_probe.Desktop.return_value.context.return_value = {"session": 2}
-            self.assertEqual(toast_console.observe_arm64(), 0)
+            self.assertEqual(toast_console.observe_arm64(token_context=True), 0)
+            sender.assert_called_once_with(target, *toast_console.paths(target), None, None, before_normal=None,
+                                           token_context=True)
             receipt = json.loads((frames / "observer.json").read_bytes())
             self.assertTrue(receipt["armedBeforeSender"] and receipt["profileRemoved"])
 

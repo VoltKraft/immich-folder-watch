@@ -236,7 +236,7 @@ def armed_screen(child_context, frames, receipt):
         yield
 
 
-def observe_arm64(*, eligible=False):
+def observe_arm64(*, eligible=False, token_context=False):
     target, machine = TARGET["ARM64"]
     toast_history.request_identity(target)
     from notification_probe import Desktop, Win32, child, fixture_profile, pe_machine, pin_new_marker, select_powershell
@@ -259,7 +259,8 @@ def observe_arm64(*, eligible=False):
                 frames.mkdir()
                 write(frames / "physical.json", dict(status="unavailable", reason="No native observer on the unlocked console",
                                                      hosts=receipt["hosts"], desktop=receipt["desktopBefore"]))
-                return 2 if eligible else toast_history.observe_sender(target, exe, original, None, None)
+                return 2 if eligible else toast_history.observe_sender(target, exe, original, None, None,
+                                                                       token_context=token_context)
             args = ["-NoProfile", "-NoLogo", "-NonInteractive", "-STA", "-ExecutionPolicy", "Bypass", "-File",
                     str(HERE / "toast_console.ps1"), "-HostedArm64", "-NativeDirectory", str(directory),
                     "-OutputDirectory", str(frames)]
@@ -271,7 +272,8 @@ def observe_arm64(*, eligible=False):
                         return 2
                     from toast_eligibility import during_sender
                     with during_sender() if eligible else nullcontext() as before_normal:
-                        return toast_history.observe_sender(target, exe, original, None, None, before_normal=before_normal)
+                        return toast_history.observe_sender(target, exe, original, None, None, before_normal=before_normal,
+                                                            token_context=token_context)
             finally:
                 if log.is_file():
                     frames.mkdir(exist_ok=True)
@@ -285,12 +287,15 @@ def observe_arm64(*, eligible=False):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--observe-arm64", action="store_true", help="Observe the existing sender in its native rewrite job")
+    parser.add_argument("--token-context", action="store_true", help="Read the normal sender and Explorer token context")
     parser.add_argument("--after-eligibility", action="store_true", help="Require the dedicated job's native state observer")
     parser.add_argument("--require-visible", action="store_true", help="require independent confirmation of both visible labels")
     parser.add_argument("--check-policy", choices=("original", "permitted"), help="verify the Settings receipts beside the sender directory")
     parser.add_argument("native", type=Path, nargs="?")
     parser.add_argument("frames", type=Path, nargs="?")
     args = parser.parse_args()
+    if args.token_context and (not args.observe_arm64 or args.after_eligibility):
+        parser.error("--token-context requires the ordinary --observe-arm64 trial")
     if args.after_eligibility and not args.observe_arm64:
         parser.error("--after-eligibility requires --observe-arm64")
     if args.check_policy and args.native and not (args.observe_arm64 or args.frames or args.require_visible):
@@ -299,7 +304,7 @@ if __name__ == "__main__":
     if args.check_policy:
         parser.error("--check-policy takes just the native sender directory")
     if args.observe_arm64 and not (args.native or args.frames or args.require_visible):
-        raise SystemExit(observe_arm64(eligible=args.after_eligibility))
+        raise SystemExit(observe_arm64(eligible=args.after_eligibility, token_context=args.token_context))
     if args.observe_arm64 or not (args.native and args.frames):
         parser.error("Select --observe-arm64 or supply both native and physical evidence directories")
     result = verify(args.native, args.frames)
