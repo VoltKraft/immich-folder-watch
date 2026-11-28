@@ -7,6 +7,7 @@ from pathlib import Path, PureWindowsPath
 from shared import INSTALLED, TARGETS, backup, configuration, endpoint_port, module, observer_sources, peer, read, require, sha
 from database import main_rows, replay_pair
 import private_desktop
+import quit_hit
 from owners import decode_connection
 from msi_evidence import payload_details, verify_transactions
 from reverse.evidence import engine_lines, shutdown
@@ -163,10 +164,20 @@ def verify(out, report, live_only):
         if private:
             result["desktop"] = private_desktop.replay(out, report, first, [])
         elif default_arm and (out / "upload-observation.json").is_file():
-            original = read(out / "upload-observation.json")["original"]
+            observation = read(out / "upload-observation.json")
+            original = observation["original"]
             require(all(original[k] == v for k,v in first.items()), "The later WPF differs from the live backup")
             if "foregroundBeforeQuit" in original:
                 result["defaultForeground"]["original"] = default_foreground(original, before_quit=True)
+            for label, phase in observation.items():
+                if label not in ("original", "restored"):
+                    continue
+                path = out / label / "quit-menu.json"
+                menu = read(path) if path.exists() else {}
+                if menu.get("stage") == "anchor-before" and menu.get("status") == "incomplete":
+                    require("quitHit" in phase, "The refused physical anchor is missing its passive observation")
+                if "quitHit" in phase:
+                    result.setdefault("physicalQuitHit", {})[label] = quit_hit.replay(phase, menu)
         return result
     row = read(out / "upload-observation.json")
     original, second = row["original"], row["restored"]

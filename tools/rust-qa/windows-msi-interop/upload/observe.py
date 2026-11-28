@@ -7,6 +7,7 @@ import re
 import shutil
 import socket
 import sqlite3
+import subprocess
 import threading
 import time
 
@@ -16,6 +17,7 @@ from database import live_backup, restore, run_helper
 from msi_evidence import payload_details
 from owners import client_connection, database_owner
 import private_desktop
+import quit_hit
 from reverse import observe as wpf
 from reverse.foreground import ForegroundSamples
 
@@ -97,7 +99,12 @@ def process(launch, api, desk, image, work, folder, row, machine, private):
             if private:
                 row["beforeQuitDesktop"] = private.root(row)
             samples.record("foregroundBeforeQuit")
-            wpf.invoke_quit(launch, api, windows, proc, folder, row, start_helper=private.quit if private else None)
+            try:
+                wpf.invoke_quit(launch, api, windows, proc, folder, row, start_helper=private.quit if private else None)
+            except subprocess.CalledProcessError:
+                if samples.enabled:
+                    quit_hit.record(samples, folder / "quit-menu.json")
+                raise
             row["quit"]["empty"] = api.wait_job_empty(proc.benchmark_job, 5)
             row["quit"]["jobDrainedQpc"] = api.clock()
             require(row["quit"]["empty"], "The installed primary job did not empty after Quit")

@@ -696,3 +696,26 @@ and desktop again after the read. The physical tray selection still requires
 a real hit on the installed application's client.
 [Thread desktop](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-getthreaddesktop) ·
 [Foreground observation](../../tools/rust-qa/windows-msi-interop/reverse/foreground.py).
+
+## Physical Quit hits on the installed ARM64 Default desktop
+
+At `2dfd0c3` the foreground class and executable remained unavailable at
+startup and before Quit, including the lookup through the owning thread's
+desktop. All sixteen positions on the installed WPF client hit HWND 66044,
+PID 8256, which also held foreground. The WPF process itself had PID 1328.
+The live backup replay passed. On the private input desktop both uploads,
+ROWIDs 1 and 2, both shipping Quit commands and restoration of Default
+passed independent replay at the original revision.
+[Default archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46171089294/artifacts/15273906440) ·
+[Private archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46171089294/artifacts/15274425131).
+
+When the original shipping helper refuses all sixteen positions before
+moving the cursor, the upload observer retains WPF and checks the final
+physical point again on the active Default desktop. It reads the covering
+window's class, executable basename and screen bounds only when every
+original hit matches the recorded foreground owner. It verifies the held
+WPF client rectangle, both window owners, session, foreground and physical
+point immediately before and after the read. A changed window or an
+unavailable prerequisite is recorded in `quitHit` alongside the failed
+Quit. The private desktop uses its ordinary shipping Quit and restart.
+[Physical hit reader](../../tools/rust-qa/windows-msi-interop/upload/quit_hit.py).

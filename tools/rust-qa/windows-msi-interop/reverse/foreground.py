@@ -52,12 +52,19 @@ class ForegroundSamples:
         self.launch, self.api, self.desk = launch, api, desk
         self.desktop, self.session, self.proc, self.row = desktop, session, proc, row
 
-    def original(self):
+    def original_failure(self):
         state = self.desk.context()
-        return (state["session"] == self.session and self.launch.ordinary_console(state, "Default")
-                and self.desk.thread_desktop(self.desk.thread()) == self.desktop
-                and self.proc.poll() is None
-                and self.api.process_identity(int(self.proc._handle)) == self.row["primary"]["created"])
+        if state["session"] != self.session:
+            return "The observer moved out of the original WPF session"
+        if not self.launch.ordinary_console(state, "Default"):
+            return f"The observer no longer has the active unlocked WinSta0 Default console: {state}"
+        if self.desk.thread_desktop(self.desk.thread()) != self.desktop:
+            return "The observer thread left its original held desktop"
+        if self.proc.poll() is not None:
+            return "The installed WPF process exited"
+        if self.api.process_identity(int(self.proc._handle)) != self.row["primary"]["created"]:
+            return "The held WPF process no longer matches its recorded creation time"
+        return None
 
     def record(self, key):
         if not self.enabled:
@@ -67,7 +74,7 @@ class ForegroundSamples:
         own = original["hwnd"]
         identity = (self.proc.pid, original["tid"])
         try:
-            if not self.original() or original["pid"] != self.proc.pid:
+            if self.original_failure() is not None or original["pid"] != self.proc.pid:
                 return
             root = _window(desk, self.desktop, self.session, own, identity)
             if not root:
@@ -81,7 +88,7 @@ class ForegroundSamples:
             else:
                 fg = _window(desk, self.desktop, self.session, top, foreground=True) if top else None
                 relation = "otherRoot" if fg else "unavailable"
-            if self.original() and _owner(desk, own) == identity and desk.ancestor(own, 2) == own:
+            if self.original_failure() is None and _owner(desk, own) == identity and desk.ancestor(own, 2) == own:
                 if desk.foreground() != first or (first and desk.ancestor(first, 2) != top):
                     relation, fg = "changed", None
                 sample.update(root=root, foreground=fg, relation=relation)
@@ -92,6 +99,27 @@ class ForegroundSamples:
             sample["endQpc"] = self.api.clock()
 
 
+def native_error(value):
+    return isinstance(value, dict) and set(value) == {"win32Error"} and type(value["win32Error"]) is int
+
+
+def verify_view(view, session, *, thread_desktop=False):
+    fields = {"class", "basename", "bounds", "session", "desktop"}
+    if thread_desktop:
+        fields.add("membership")
+    require(set(view) == fields
+            and view["desktop"] == "Default" and type(view["session"]) is int and view["session"] > 0
+            and view["session"] == session, "Unexpected window fields or input desktop")
+    name, klass, bounds = view["basename"], view["class"], view["bounds"]
+    require((native_error(name) or isinstance(name, str) and name and name.isprintable() and name not in (".", "..")
+             and PureWindowsPath(name).name == name and ":" not in name)
+            and (native_error(klass) or isinstance(klass, str) and 0 < len(klass) < 256)
+            and (native_error(bounds) or isinstance(bounds, list) and len(bounds) == 4
+                 and all(type(n) is int and -2**31 <= n < 2**31 for n in bounds)
+                 and bounds[0] <= bounds[2] and bounds[1] <= bounds[3]),
+            "Invalid recorded window class, basename or bounds")
+
+
 def verify(row, key, session):
     """Replay a diagnostic, including an absent or changing foreground."""
     sample = row[key]
@@ -100,28 +128,15 @@ def verify(row, key, session):
             and all(type(sample[k]) is int for k in ("beginQpc", "endQpc"))
             and 0 < sample["beginQpc"] <= sample["endQpc"], "Invalid foreground observation interval")
     root, fg, relation = sample["root"], sample["foreground"], sample["relation"]
-    def error(value):
-        return isinstance(value, dict) and set(value) == {"win32Error"} and type(value["win32Error"]) is int
     for view in (root, fg):
         if view is None:
             continue
-        fields = {"class", "basename", "bounds", "session", "desktop"}
-        if "membership" in view:
+        thread_desktop = "membership" in view
+        if thread_desktop:
             require(view is fg and relation == "otherRoot" and view["membership"] == "activeThreadDesktop",
                     "Only a foreign foreground root can use the input desktop of its owning thread")
-            fields.add("membership")
-        require(set(view) == fields
-                and view["desktop"] == "Default" and type(view["session"]) is int and view["session"] > 0
-                and view["session"] == session, "Unexpected window fields or input desktop")
-        name, klass, bounds = view["basename"], view["class"], view["bounds"]
-        require((error(name) or isinstance(name, str) and name and name.isprintable() and name not in (".", "..")
-                 and PureWindowsPath(name).name == name and ":" not in name)
-                and (error(klass) or isinstance(klass, str) and 0 < len(klass) < 256)
-                and (error(bounds) or isinstance(bounds, list) and len(bounds) == 4
-                     and all(type(n) is int and -2**31 <= n < 2**31 for n in bounds)
-                     and bounds[0] <= bounds[2] and bounds[1] <= bounds[3]),
-                "Invalid recorded window class, basename or bounds")
-    if root is not None and not error(root["basename"]):
+        verify_view(view, session, thread_desktop=thread_desktop)
+    if root is not None and not native_error(root["basename"]):
         require(root["basename"].casefold() == PureWindowsPath(row["primary"]["image"]).name.casefold(),
                 "The sampled WPF root belongs to another executable")
     require((relation == "wpfRoot" and root is not None and root == fg
