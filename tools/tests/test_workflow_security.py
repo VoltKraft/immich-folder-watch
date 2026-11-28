@@ -104,6 +104,15 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         for backend in ("x11", "wayland"):
             self.assertIn(f'--backend {backend} --input --binary "$AREA/native/bin/native-gui-assessment"', source)
 
+    def test_combined_windows_gui_and_storage_are_exercised_only_on_native_arm64(self):
+        filename = "rust-windows-arm64-ordinary-combined.yaml"
+        self.check_rust_workflow(filename, {"actions/checkout", "actions/upload-artifact"})
+        source = (WORKFLOWS / filename).read_text()
+        self.assertEqual(re.findall(r"^    runs-on: (\S+)$", source, re.M), ["windows-11-arm"])
+        self.assertIn("NATIVE_TARGET: aarch64-pc-windows-msvc", source)
+        self.assertIn("native_arm64.py --baseline artifacts/rust/combined-profile/runs/aarch64-pc-windows-msvc", source)
+        self.assertIn("--observations artifacts/rust/combined-profile/runs/ordinary-arm64-observed", source)
+
     def test_plasma_menu_and_watcher_have_both_native_linux_runners(self):
         filename = "rust-linux-plasma.yaml"
         self.check_rust_workflow(filename, {"actions/checkout", "actions/upload-artifact"})
