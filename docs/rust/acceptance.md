@@ -15,6 +15,8 @@ The ordinary Windows x64 editor at `f997ee8` selected the CPU painter on the loc
 
 ## Baseline and provenance
 
+The local WPF comparison for the ordinary `f997ee8` x64 editor exceeded the visible-memory and idle-reopen limits. Each Rust run created eleven window/device generations. Seven of eleven metrics passed, and the first comparison left both active-inventory response times unmeasured. [Original WPF and Rust observations](../../tools/rust-qa/windows-local/performance.md#ordinary-x64-result-at-f997ee8).
+
 - Starting rewrite revision: `009246552cb4c0091196bab9a58cd64d44e5b629`, clean tree.
 - Shipping/reference revision: `19dcbaf63be583c4cf9071302abeb9ccdc2bd3dc`, product 3.0.4.
 - Local and live GitHub `main` both inspected at that reference on 2026-11-14.

@@ -25,6 +25,8 @@ At `f997ee8` the archived native compiler source matched the Fedora offline reco
 [Guest procedure](../tools/rust-qa/windows-local/cpu-painter.md) ·
 [Earlier retained-window measurements](rust/rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053).
 
+The ordinary x64 editor at `f997ee8` exceeded two local WPF limits. Its visible job used 186.06 MiB against 142.94 MiB and its idle reopen p95 was 190.14 ms against 18.22 ms. Seven metrics passed. The first six runs lacked the file-provider permission needed to measure scan close and reopen. [Same-host measurements and original archive](../tools/rust-qa/windows-local/performance.md#ordinary-x64-result-at-f997ee8).
+
 At `3422432` Windows x64 and ARM64 each passed 20 realtime unit tests and
 53 wire cases. Ubuntu x64 and ARM64 each passed 26 unit tests and 76 wire
 cases. Windows x64 ran on the local 3072 MiB guest. All four targets

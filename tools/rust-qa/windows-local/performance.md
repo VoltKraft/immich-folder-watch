@@ -31,3 +31,19 @@ The observer checks the current token, native architecture, VM, input desktop, M
 The WPF medians establish the budget before the first Rust launch. Each idle trial includes two 15-second intervals, two deliberate reopens and eight measured close/reopen pairs. The scan observer follows a single PID across two passes over 100,000 empty files and checks window responses against the observed file operations. The Rust presentation reader verifies each ordinary window generation, its mesh-bearing GDI transfers, calibration intervals and the independent DXGI/D3D9 trace. [GDI reader](../windows-performance/cpu_frames.py) · [Inventory coverage](../windows-inventory/scan.py)
 
 Retain the complete output, including `inputs.json`, `etw-admission.json`, the original subject and observer logs, `reference-budget.json` and `result.json`. A standard token that receives `START_ERROR 5` keeps its existing privileges. When file ETW is unavailable the two scan limits stay open. When presentation ETW is unavailable the two present rates stay open. Startup, job CPU, working set and idle window responses can still qualify. A metric enters the comparison only with measurements from all three trials on each side. `within-limits` returns zero. A partial result or a measured limit violation returns one and identifies each affected metric.
+
+## Ordinary x64 result at f997ee8
+
+On the 3072 MiB Server 2025 guest, the `bcd26da` observer ran the installed 3.0.4 WPF application three times, froze the reference budget, then ran the ordinary Rust executable three times. Seven limits passed and two were exceeded. The original standard account received Windows error 5 starting both traces. With membership in the guest's Performance Log Users group, the same non-elevated account could record DXGI/D3D9. The Kernel-File provider still refused activation. These six trials therefore have no measured scan limits. [Microsoft's ETW session permissions](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-starttracew).
+
+| Metric | Installed WPF | Ordinary Rust | WPF-derived maximum |
+| --- | ---: | ---: | ---: |
+| Startup to first visible window, ms | 1,855.74 | 286.29 | 2,226.89 |
+| Visible job working set, MiB | 129.94 | 186.06 | 142.94 |
+| Hidden job working set, MiB | 127.68 | 40.60 | 140.45 |
+| Idle close p95, ms | 10.39 | 13.26 | 20.39 |
+| Idle reopen p95, ms | 8.22 | 190.14 | 18.22 |
+
+Rust used zero core-percent and recorded zero presentation calls in the visible and hidden idle intervals. Each Rust run created eleven window/device generations. Both deliberate calibration reopens in each run produced five full editor frames. The GUI alone used over 172 MiB while visible in every trial. The reopen measurement runs from the request to the first visible new window. It includes all activity between those observations.
+
+The original 21-file ZIP in `artifacts/rust/local-windows-server-2025-x64/20261128/ordinary-performance-01/attempt-1/original-guest.zip` has SHA-256 `f23508b1e148e4e3ab5adf94cb758e6121fb31624a7e29643ec8e044e4fa23b1`. Independent readback matched every file, the original WPF budget (`ae850a26c18b6ad84238f7cd89704079f7061150355b0e8717adc618804d7274`), the six idle observations, job samples and individual visibility intervals. The WPF startup median uses three recorded durations. The Rust records also retain their individual start/end counter samples. [Original ordinary executable](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263594/artifacts/15271069768) · [Original inventory worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263764/artifacts/15271208170).
