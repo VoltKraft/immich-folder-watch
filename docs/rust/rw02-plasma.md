@@ -297,6 +297,23 @@ match the signed size and SHA-256 on offline replay.
 [Package acquisition and table selection](../../tools/rust-qa/plasma/prepare.py) ·
 [Transfer regression cases](../../tools/rust-qa/plasma/test_package_fetch.py).
 
+Run `46149741404` at `0397d58` reconstructed the complete desktop on
+each native host. All 696 x64 and 691 ARM64 packages came from the dated
+archives. The GUI and worker binaries on each target matched those at
+`f0f1b61` byte for byte. Two physical panel activations reopened the
+original window. The real Open, Restart and Quit menu selections replaced
+the worker and then drained it. Both hosts also passed the late export and
+four startup argument cases. Independent readback verified the original
+archives, panel captures, bus and process observations.
+[x64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46149741404/artifacts/15265617672) ·
+[ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46149741404/artifacts/15265233403).
+
+The separate Fedora acquisition replay simulated the two HTTP errors only
+at the snapshot endpoint and downloaded both actual packages from Ports.
+The packages matched the signed sizes and hashes and reopened offline.
+Its `results.json` under `artifacts/rust/plasma/arm64-ports-replay-t18k4qrm/trial-s7rlkju0/`
+has SHA-256 `4eed1e3bf1cd022d823bdc156ec14c563a1575c9be4ba46696fbe7784f4664cd`.
+
 The local x64 guest rebuilt offline from Ubuntu Base and all 696 reviewed
 archives. Its first probe used a Fedora-linked binary. The Noble loader
 reported missing GLIBC_2.43 and GLIBC_2.44 before the application started.

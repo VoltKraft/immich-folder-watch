@@ -31,6 +31,9 @@ Ubuntu x64 and ARM64 repeated the four X11 launches and 43 tests.
 Two Ubuntu snapshot errors interrupted the separate ARM64 Plasma panel
 setup. At `7d31a07` the ARM64 fixture can recover the identical,
 digest-pinned binary package from the official Ubuntu Ports archive.
+At `0397d58` both native desktops completed all panel, startup and
+late-watcher trials. The snapshot supplied the complete package sets.
+[Both native panel archives](rust/rw02-plasma.md#panel-activation-and-artwork).
 [Signed reference and Rust results](rust/rw02-instance.md#linux-background-arguments-on-the-primary-and-secondary).
 
 The local Server 2025 x64 guest passed all 30 native GUI tests at `f0f1b61`
