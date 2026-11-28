@@ -68,6 +68,7 @@ jobs:
         run: |
           python3 -B -m unittest discover -s tools/RustCompatibilityOracle/installed -p test_linux.py
           /usr/bin/python3 -B -m unittest discover -s tools/RustCompatibilityOracle/installed/launch -p test_graphics.py
+          /usr/bin/python3 -B -m unittest discover -s tools/RustCompatibilityOracle/installed/interop -p test_changed_content_restart.py
 
       - name: Exercise the published package against the synthetic profile
         run: python -B tools/RustCompatibilityOracle/installed/run.py "${{ matrix.target }}" "${{ runner.temp }}/shipping-install"
@@ -79,6 +80,7 @@ jobs:
 
       - name: Verify the native GL extension and original shipping inputs
         if: runner.os == 'Linux'
+        id: shipping_inputs
         env:
           PLATFORM_DEPLOYMENT: ${{ steps.platform.outputs.deployment }}
         run: /usr/bin/python3 -B tools/RustCompatibilityOracle/installed/launch/hosted.py "$PLATFORM_DEPLOYMENT"
@@ -89,6 +91,12 @@ jobs:
         env:
           PLATFORM_DEPLOYMENT: ${{ steps.platform.outputs.deployment }}
         run: /usr/bin/python3 -B tools/RustCompatibilityOracle/installed/launch/run.py --hosted-runtime "$PLATFORM_DEPLOYMENT"
+
+      - name: Restart the signed worker after an equal-size offline edit
+        if: ${{ !cancelled() && runner.os == 'Linux' && steps.shipping_inputs.outcome == 'success' }}
+        env:
+          PLATFORM_DEPLOYMENT: ${{ steps.platform.outputs.deployment }}
+        run: /usr/bin/python3 -B tools/RustCompatibilityOracle/installed/launch/run.py --hosted-runtime "$PLATFORM_DEPLOYMENT" --changed-content-restart
 
       - name: Remove the job-specific namespace launcher
         if: ${{ always() && runner.os == 'Linux' }}

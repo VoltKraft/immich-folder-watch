@@ -8,6 +8,16 @@ qualifying the desktop stack. RW-03 through RW-07 depend on that decision.
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The signed 3.0.4 Flatpak on Fedora x64 now supplies a restart reference for an
+offline edit that keeps the original path, inode and size. The second worker
+uploaded only the changed file. Its mapping and account history advanced,
+and the unchanged control kept its original SQLite row. On the same three
+captured uploads, the native Rust held-file code matched the shipping legacy
+IDs and both request-body hashes. The product worker comparison belongs to
+RW-04. RW-02 also records the estimated work to integrate the tested realtime
+adapter. [Restart and multipart evidence](rust/rw01-behavior-contract.md#equal-size-edit-between-two-installed-worker-runs) ·
+[Realtime integration estimate](rust/rw02-stack-decision.md#realtime-adapter-integration).
+
 The local Windows Server 2025 x64 VM passed the connected RDP and
 mixed-DPI trials with 96- and 192-DPI displays. Windows ARM64 still
 needs both observations. Its runner reported a single 96-DPI console

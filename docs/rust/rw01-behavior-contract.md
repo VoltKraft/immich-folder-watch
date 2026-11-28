@@ -16,8 +16,8 @@ They are independent, language-neutral data for the later Rust differential
 suite, rather than a substitute implementation of those APIs.
 
 All media bytes, album/asset IDs, credentials, server URLs and files are synthetic.
-HTTP ends at an in-memory `HttpMessageHandler`; it never performs DNS or socket
-requests. Worker tests use the real worker, filesystem boundary, file readiness
+In the JSON fixture suite, HTTP ends at an in-memory `HttpMessageHandler`.
+Worker tests use the real worker, filesystem boundary, file readiness
 checker, queue and SQLite store with a synthetic Immich client. Unexpected remote
 deletion, rename or download fails that fixture. Each test creates a disposable
 `ifw-rw01-behavior-*` directory. No installed application host or personal profile
@@ -112,6 +112,57 @@ current operation, not lifetime transfers; a single-page oversized inventory
 fails parsing before the aggregate-limit branch). The final harness waits for
 current durable completion and exercises the aggregate limit across two valid
 pages. No production behavior was changed to make fixtures pass.
+
+## Equal-size edit between two installed worker runs
+
+This reference covers a file edited while the worker is stopped. Run the signed
+3.0.4 Flatpak on its disposable Linux desktop with the original package, detached
+signature, Platform and GL extension described in the [installed package setup](../development.md#original-package-install-and-repair).
+
+```bash
+python3 -B tools/RustCompatibilityOracle/installed/launch/run.py --changed-content-restart
+```
+
+The first worker uploads two distinct 72-byte PNGs. After the worker exits, the
+fixture writes new bytes to `edited.png` at the same inode and advances its
+modification time by 60 seconds. `control.png` retains its bytes and timestamp.
+The second worker starts normally with the same profile and SQLite database.
+The loopback peer requires legacy identifiers. For each changed file it records
+the initial multipart body, returns HTTP 422, then records the retry and returns
+the assigned asset ID with HTTP 201. Each launch also sends an empty permission
+probe. The original request bodies, source PNGs, scan and shutdown logs and both
+post-Quit databases are under `artifacts/rust/shipping-flatpak-launch/x11-*/`.
+The [recorder](../../tools/RustCompatibilityOracle/installed/interop/changed_content_restart.py)
+verifies the two mappings and account history after each Quit. The
+[native Ubuntu installer workflow](../../.github/workflows/rust-legacy-install.yaml)
+runs the same command with its architecture's signed runtime.
+
+On Fedora x64 both ordinary launches used signed
+Flatpak commit `abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da`.
+The final run is `artifacts/rust/shipping-flatpak-launch/x11-ieyyiy7m/`.
+The 15 archived observer files match `70d90b2`. The source ZIP has SHA-256
+`b188bb29431b298b7a9de043f79bc218a17b34e859470a7fa67e267f17d1c487`
+and `result.json` has `f8e4034b5b38ce6167edb57d2028b7e5149bb362afdef24b7621a2b9069d9808`.
+Linux refused the inotify registration on both starts. The shipping worker
+used its five-second polling fallback. Its initial scans queued two files
+and one file respectively. Both processes acknowledged Quit and exited.
+
+| Captured file | First worker | Second worker |
+| --- | --- | --- |
+| `control.png` | One successful legacy retry | Zero media requests. Its complete SQLite row, including ROWID and sync time, matched the first snapshot. |
+| `edited.png` | One successful legacy retry | One successful legacy retry with the changed bytes and a new device asset ID. ROWID 2 and the mapping keys were preserved. File and account sync times advanced. |
+
+The native Rust x64 combined assessment from `0bd198c` then processed those
+three successful uploads offline. For each one, the original multipart file
+part supplied the bytes, and the recorded `fileModifiedAt` and SQLite source
+directory supplied the timestamp and display path. The [held-file program](../../tools/rust-qa/combined-profile/src/upload_trial.rs)
+read both bodies from the same handle. All three retry positions were zero
+and all three computed `deviceAssetId` strings matched the original C#
+multipart fields. The result is `artifacts/rust/combined-profile/equal-size-worker-0bd198c/final/report.json`,
+SHA-256 `ea3755c9f3ccef76207f288e8c221d2d6823cb9dbc3e5d259147ecf05573a087`.
+The full restart is a shipping-worker reference for RW-04. The Rust result
+covers the held-file identity and retry bytes. Local hashing of the unchanged
+control was not measured. [Original Rust compiler and runtime](rw02-combined-profile.md#four-native-targets-at-one-revision).
 
 ## Remaining evidence and reuse limits
 

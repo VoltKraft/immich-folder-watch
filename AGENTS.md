@@ -396,6 +396,8 @@ to reconcile project decisions, defaults, and recorded state.
   after the Rust primary has drained and released its endpoint.
   The [installed 3.0.4 reference](docs/rust/rw01-installed-packages.md) uses
   original release packages, disposable installs and the synthetic legacy corpus.
+  For an [equal-size edit between worker runs](docs/rust/rw01-behavior-contract.md#equal-size-edit-between-two-installed-worker-runs),
+  retain both post-Quit databases and the original multipart attempts for each file.
   For the [installed Windows second launch](docs/rust/rw02-instance.md#ordinary-launch-of-the-installed-windows-application-with-rust-running),
   follow the installed executable, original Rust HWND and inventory worker
   through the close and reopen on the same disposable desktop.
