@@ -304,7 +304,7 @@ def cycle(api, desk, name, desktop, witness, fixture, exe, console, trial, env, 
             command(b"T" if tray else b"N")
         else:
             command(b"B")
-            native_tray.registration(proc, log, wait, result, no_host=True, private=membership)
+            native_tray.registration(proc, log, wait, result, no_host=not tray, private=membership)
         expected = "READY Visible " + ("Available" if tray else "Unavailable")
         observe_at("startup-intent", lambda: expected in log().splitlines(),
                    "The supervisor did not select the expected visible startup")
@@ -314,7 +314,8 @@ def cycle(api, desk, name, desktop, witness, fixture, exe, console, trial, env, 
         observe_at("first-dx12-adapter", lambda: "ADAPTER Dx12 " in log(), "The primary did not initialize its DX12 adapter")
         initial = observe_at("first-visible-window", is_visible, f"No visible primary window on {name}")
         if native_tray is not None:
-            native_tray.visible_window(proc, initial, result, "fallbackWindow", private=membership)
+            native_tray.visible_window(proc, initial, result, "initialWindowSurface" if tray else "fallbackWindow",
+                                       private=membership)
         result.update(initialWindow=initial, initialWindowPid=verify_hwnd(initial),
                       initialPrimaryForeground=desk.foreground() == initial)
         if retained is not None:
@@ -428,8 +429,8 @@ def cycle(api, desk, name, desktop, witness, fixture, exe, console, trial, env, 
                 raise ValueError("The primary and its owned inventory did not drain normally")
             result.update(stage="drained", primaryUiPassesAtQuit=int(drained[0]))
             if native_tray is not None:
-                native_tray.check_drain(proc, job, final_log, result)
-                native_tray.qualify_quiet_shell(final_log, result, no_host=True)
+                native_tray.check_drain(proc, job, final_log, result, launcher_only=tray)
+                native_tray.qualify_quiet_shell(final_log, result, no_host=not tray)
             if retained is not None:
                 retained_graphics(final_log, evidence, before_quit=False)
     if not show_ordered:

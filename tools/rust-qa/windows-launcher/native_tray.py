@@ -389,14 +389,14 @@ class NativeTray:
         visible_surface(self.desk, self.name, proc.pid, hwnd, result, stage, private=private,
                         monitor_area=monitor_work_area, unavailable=Unavailable)
 
-    def check_drain(self, proc, job, log, result):
+    def check_drain(self, proc, job, log, result, *, launcher_only=False):
         """Retain normal app exit, job accounting and exact icon removal even on observation failure."""
         try:
-            self._shutdown(proc, job, log, result)
+            self._shutdown(proc, job, log, result, launcher_only=launcher_only)
         except (ValueError, OSError) as exc:
             raise CleanupUnconfirmed("Could not verify the original notification icon's cleanup") from exc
 
-    def _shutdown(self, proc, job, log, result):
+    def _shutdown(self, proc, job, log, result, *, launcher_only=False):
         rows = records(log, "TRAY_REGISTER")
         cleanup = records(log, "TRAY_CLEANUP")
         report = result["nativeShutdown"] = dict(registrations=rows, cleanup=cleanup, exit=proc.poll(),
@@ -440,6 +440,12 @@ class NativeTray:
             changes = [ok for event, ok in report["shellOperations"] if event == "change"]
             stable = bool(quiet and all(self.activation_checks.get(step) is True for step in steps)
                           and self.witness and self.witness.markers == 1 and changes == [True])
+            if launcher_only:
+                # Activation came from the second process. Explorer keeps its original,
+                # untouched icon throughout the launch and must acknowledge its deletion.
+                stable = bool(quiet and self.activation_checks == {"initialAck": True, "afterQuit": True}
+                              and self.witness and self.witness.markers == 0 and not changes
+                              and not records(log, "TRAY_CALLBACK") and not records(log, "TRAY_OPEN"))
         report["observedHostInstability"] = not quiet or False in self.activation_checks.values()
         report["stableRegistration"] = stable
 
