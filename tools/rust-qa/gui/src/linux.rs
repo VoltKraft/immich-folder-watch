@@ -9,6 +9,7 @@ pub(super) use menu::TrayLanguage;
 use super::{Command, Control};
 use std::collections::HashMap;
 use std::error::Error;
+use std::ffi::OsString;
 use std::ops::Deref;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::TrySendError;
@@ -29,6 +30,12 @@ const APP_INTERFACE: &str = "org.freedesktop.Application";
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const NO_DISPLAY: &str = "Graphics unavailable. Activate to retry. Background work continues.";
 type PlatformData = HashMap<String, OwnedValue>;
+
+pub(super) fn background_launch(arguments: impl IntoIterator<Item = OsString>) -> bool {
+    arguments.into_iter().any(|arg| {
+        arg.eq_ignore_ascii_case("--background") || arg.eq_ignore_ascii_case("--autostart")
+    })
+}
 
 struct Application {
     actions: Actions,
@@ -323,7 +330,28 @@ pub(super) fn start(control: Control) -> Result<Option<(Primary, bool)>, Box<dyn
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::os::unix::ffi::OsStringExt;
     use std::sync::mpsc::sync_channel;
+
+    #[test]
+    fn background_flags_match_whole_arguments_anywhere_in_the_linux_command_line() {
+        let unrelated = OsString::from_vec(vec![0xff]);
+        for flag in ["--background", "--BaCkGrOuNd", "--autostart", "--AUTOSTART"] {
+            assert!(background_launch([
+                unrelated.clone(),
+                flag.into(),
+                "--other".into()
+            ]));
+        }
+        assert!(!background_launch([]));
+        assert!(!background_launch([
+            unrelated,
+            "--background=true".into(),
+            "--autostart-suffix".into(),
+            " --autostart".into(),
+            "media/--background".into(),
+        ]));
+    }
 
     #[test]
     fn secondary_activation_reports_full_closed_and_quitting_queues() {

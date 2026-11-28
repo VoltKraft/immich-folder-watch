@@ -516,6 +516,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     if std::env::var("IFW_QA_ISOLATED").as_deref() != Ok("1") {
         return Err("Use the synthetic isolated native QA launcher".into());
     }
+    #[cfg(windows)]
     let background = match std::env::args().nth(1).as_deref() {
         Some("--background") => true,
         #[cfg(windows)]
@@ -525,6 +526,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         None => false,
         _ => return Err("Expected no argument or --background".into()),
     };
+    #[cfg(target_os = "linux")]
+    let background = linux::background_launch(std::env::args_os().skip(1));
     let (sender, commands) = mpsc::sync_channel(8);
     let control = Control {
         sender,
