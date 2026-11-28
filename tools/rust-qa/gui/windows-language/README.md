@@ -83,6 +83,24 @@ preference. The NVDA case starts its GUI through the same keyboard observer.
 Historical retained-renderer recordings keep their original sources and
 compiler receipts.
 
+## Windows Server 2025 x64 result
+
+At `2e938b1` the disposable standard user's UI culture was `de-DE`.
+The first Explorer menu and the first editor used German with an absent
+configuration and with an explicit German setting. Both displayed
+English with a saved English setting and with English in the redirected
+LocalAppData. The German editor exposed `Dateiname`, `Kennwort` and
+`English`. The English editor exposed `Filename`, `Password` and
+`Deutsch`. The password control remained masked in all four cases.
+Each primary received Open, Restart and Quit from its original Explorer
+menu and exited with code zero. The synthetic account directory was removed.
+
+The ordinary PE SHA-256 is
+`bc7f8191b00a3a83bf3d7aece7754d16764a9b19c9dbc56d6915555f7cd43211`.
+The host replay verified the 50-member guest archive with SHA-256
+`e67d32477cf960fa4bc8dd284369315c7d69a9ab7d8256f6ed35037a06a5f923`.
+[Original native compiler and worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867609/artifacts/15267267153).
+
 ## First editor on hosted Windows ARM64
 
 The [native display job](../../../../.github/workflows/rust-windows-arm64-display.yaml)

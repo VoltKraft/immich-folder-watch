@@ -46,9 +46,11 @@ RW-08 is outside this goal. Success at an earlier row does not complete the goal
 
 The Windows startup language uses the Rust reader for shipping YAML and
 the process UI culture before the first editor and Explorer menu. Windows
-x64 and ARM64 source graphs and compiler type checks passed. The native
-desktop comparison tracks the actual selected file and both visible
-surfaces. [Windows trial](../../tools/rust-qa/gui/windows-language/README.md) ·
+x64 and ARM64 source graphs and compiler type checks passed. At `2e938b1`,
+the offline Server 2025 x64 guest displayed German for automatic and
+saved German. Both English configurations displayed English in the first
+editor and first Explorer menu. Its real account UI culture was `de-DE`.
+[Windows trial](../../tools/rust-qa/gui/windows-language/README.md) ·
 [Compiler inputs](rw02-gui-dependencies.md#windows-startup-language-and-compiler-inputs).
 
 For the desktop accessibility requirement, the Fedora x64 private Flatpak

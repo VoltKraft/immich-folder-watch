@@ -22,16 +22,21 @@ updated Fedora reader agreed in all 22 startup cases. Linux-hosted Clippy
 passed for both Windows targets. Seven processes on Server 2025 x64
 compared the Shell and .NET 10.0.12 known-folder lookup. Redirecting
 both profile variables made the Shell call fail and .NET select the
-redirected LocalAppData directory. Native GUI results are pending.
+redirected LocalAppData directory.
 [Compiler evidence](rust/rw02-gui-dependencies.md#windows-startup-language-and-compiler-inputs) ·
 [Windows desktop trial](../tools/rust-qa/gui/windows-language/README.md).
 
-At `2e938b1` the offline Server 2025 x64 guest passed all 15 native
+At `2e938b1` the first physical Explorer menu and the first editor on
+Server 2025 x64 agreed in four fresh starts. Automatic and saved German
+used German. Saved English and the redirected English profile used
+English. All four processes exited through the real menu. The guest
+passed 32 GUI tests and all 15 native
 YAML tests, including reader behavior with a live writer. The 110
 synthetic cases supplied 475 comparisons, 330 byte checks and 268
 .NET 10.0.12 readbacks. Fedora x64 passed 43 GUI tests and four
 private X11 editor/tray comparisons with the signed 3.0.4 reference.
-[Original Windows compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867756/artifacts/15266677048).
+[Original Windows GUI and worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867609/artifacts/15267267153) ·
+[Settings compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867756/artifacts/15266677048).
 
 At `d4641e5` the ordinary Fedora x64 GUI passed 42 native tests and
 registered with the same tray watcher after five replies reporting a missing
