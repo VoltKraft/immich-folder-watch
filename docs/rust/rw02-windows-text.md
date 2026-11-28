@@ -224,10 +224,28 @@ which required `WINDOW_RELEASED` before Open. Replaying the UIA and process
 logs with the reader at `3a5a298` confirmed one DX12 generation in each
 trial and both restorations to the unlocked Default desktop. The old
 observer sampled the primary's visible main window and process lifetime
-after Close. A fresh native run is needed for the corrected observer's
-direct Win32 read of the hidden HWND and its owner before the second launch.
+after Close. Neither of those two runs sampled the hidden HWND directly.
 [First original](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46179142872/artifacts/15278270259)
 · [Second original](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46179696322/artifacts/15277702366).
+
+### Original HWND while hidden at 19bcd33
+
+The updated observer on native Windows ARM64 directly queried HWND 524762
+after WM_CLOSE. The window still existed, was hidden and belonged to the
+original PID 2432 and thread 11108. A second ordinary launch (PID 7124)
+reopened the same HWND. At every keyboard stage the primary had foreground
+and the original UI Automation element had focus. Shift+Left extended the
+restored backwards selection from `üße` to `rüße`. Typing `x` produced
+`Gx – Sommer.jpg` with an empty selection and caret at 2. The primary
+released its window on Quit, drained at 75 passes and the supervisor
+restored the original desktop.
+
+Detached replay checked the original two process logs, the four UI
+Automation snapshots, the actual hidden-window reading, the session
+cleanup, and the GUI SHA-256 against the native compiler receipt.
+The GUI digest was `4c2a68521c21be270c5a8de644f962543cb3717a7948bc98ce1055ce734de301`.
+The whole source-display workflow also ran two Default-desktop trials
+whose fields were covered. [Original compiler and observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46181261409/artifacts/15278214893).
 
 ## Ordinary filename on the reopened retained HWND
 

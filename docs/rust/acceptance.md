@@ -117,6 +117,17 @@ Default-desktop trials stopped when another window covered the field.
 [Private selections](rw02-windows-text.md#backward-selection-on-the-ordinary-retained-arm64-editor) ·
 [Native editor crops](rw02-windows-display.md#stationary-frames-from-the-ordinary-retained-arm64-editor).
 
+The second ordinary ARM64 comparison at `19bcd33` also met all eleven
+limits. Three idle and three scan records trace the original DX12
+renderer. Of 582 successful scan presentations, 561 occurred wholly
+inside a qualified reopen interval with file activity before and after
+the call. The private keyboard trial at that revision directly confirmed
+the original hidden HWND and its owner before reopening. Both private
+96-DPI display controls changed 645 pixels on their respective original
+fields. The two Default fields remained covered.
+[Native ARM64 timing and original ETW traces](../../tools/rust-qa/gui/windows-arm64/performance.md) ·
+[Hidden HWND and native input](rw02-windows-text.md#original-hwnd-while-hidden-at-19bcd33).
+
 On the local Windows x64 guest at `6eb3a12` all eleven WPF resource limits
 passed in three paired trials. All 827 bounded reopens recorded a full
 editor mesh transfer before the next Close. In 826 intervals a transfer

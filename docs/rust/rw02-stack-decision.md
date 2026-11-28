@@ -21,7 +21,9 @@ and preserved all 154 packages and 361 dependency edges. At `483283e`
 the ordinary native editor met all eleven same-host WPF limits. Its six
 idle and inventory logs record one DX12 generation. Two private 96-DPI
 desktop runs showed native editing on the original HWND after a second
-launch. A different window covered the field on the Default desktop.
+launch. At `19bcd33` all eleven limits passed again and Win32 confirmed
+the same hidden HWND immediately before the second launch. A different
+window covered the field on the Default desktop.
 The available hosted
 ARM64 console has one 96-DPI monitor. A separate ARM64 desktop for mixed DPI
 or RDP is currently unavailable. [Ordinary ARM64 measurements](../../tools/rust-qa/gui/windows-arm64/performance.md) ·

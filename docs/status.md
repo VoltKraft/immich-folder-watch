@@ -117,14 +117,18 @@ and ARM64 cross-Clippy passed. At `483283e` the ordinary native editor
 met all eleven limits in three paired WPF/Rust trials. Startup was 210 ms
 and inventory reopen p95 was 4.40 ms. All six subjects completed both
 100,000-file passes. The original archive records the idle presentation
-controls. Individual DXGI calls during the scan were added to a later
-observer. Both this build and `3478f92` retained the backwards selection
+controls. A second comparison at `19bcd33` also met all eleven limits
+and recorded 582 successful DXGI presentations during the scans. In 561
+of the 582 reopens a complete presentation occurred after confirmed
+visibility and before the next Close, with file activity on both sides.
+Both the earlier build and `3478f92` retained the backwards selection
 and focus across ordinary second launch on their private 96-DPI desktops.
 On each Default desktop another window covered the editor field. The
-selection observer at `3a5a298` adds a direct hidden-HWND reading.
+updated selection observer at `19bcd33` directly observed the original
+hidden HWND and its owning thread before second launch restored the selection.
 The user currently has no separate Windows ARM64 desktop for mixed DPI or RDP.
 [Native ARM64 performance comparison](../tools/rust-qa/gui/windows-arm64/performance.md) ·
-[Original selection observations](rust/rw02-windows-text.md#backward-selection-on-the-ordinary-retained-arm64-editor).
+[Original selection observations](rust/rw02-windows-text.md#original-hwnd-while-hidden-at-19bcd33).
 
 The four-target offline resolution at `620b86f` combines the ordinary GUI
 with the reviewed storage and transport sources. Three independent
@@ -142,6 +146,9 @@ native executables contained the full original bytes of all five reviewed
 fonts in a read-only load segment.
 [Programs, compiler and desktop originals](rust/rw02-combined-profile.md#two-native-fedora-x64-executables-at-7caa663).
 [Native font bytes and licenses](rust/rw02-combined-sbom.md#font-bytes-in-both-ordinary-fedora-x64-executables-at-7caa663).
+On native Ubuntu at `b8cd1ad` x64 compiled 340 packages and ARM64 compiled
+339. Both original archives passed the independent ELF, X11, Wayland,
+AT-SPI and embedded-font checks. [Native Ubuntu measurements](rust/rw02-native-gui.md#ordinary-editor-and-combined-native-build-on-ubuntu-at-b8cd1ad).
 
 At `4176ed7` the installed Windows ARM64 worker returned a live backup on both
 hosted desktops. The private desktop passed the full two-upload restore.
