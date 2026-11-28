@@ -729,8 +729,8 @@ The foreground and the final point at (237, 191) still resolved to HWND
 66050 before and after the metadata read. Its class was
 `Windows.UI.Core.CoreWindow` and its screen bounds were (0, 0) to
 (1024, 768) in active session 2. The earlier Rust editor trial also found
-`WWAHost.exe` covering its field. The hosted app's identity and any
-connection to Windows out-of-box experience (OOBE) remain unknown.
+`WWAHost.exe` covering its field. The package identity was still
+unknown in that run.
 [Earlier Rust editor observation](rw02-windows-desktop.md#native-observations) ·
 [Default desktop archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46172450217/artifacts/15274790839)
 (`80990054667984a522ceebc16714c1a3f98fb6a408b95f9d59d24f9f0c3523bf`).
@@ -757,3 +757,30 @@ own tray menus, and the supervisor restored Default. Both original ZIPs
 matched their Actions digests and replayed at `7105262`.
 [Private desktop archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46172450217/artifacts/15274241962)
 (`b9591ae57f72349c5c143754b3f0a5eaf1f28c4e3bac776d9a987420898b6d18`).
+
+## AppModel identity of the covering ARM64 window at 19bcd33
+
+On the hosted Windows 11 ARM64 Default desktop, Windows returned
+`Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy` from
+`GetPackageFamilyName` and `Microsoft.Windows.CloudExperienceHost_cw5n1h2txyewy!App`
+from `GetApplicationUserModelId`. Both queries used the same WWAHost process
+handle. All sixteen WPF client probes hit its foreground HWND 66052.
+The physical point (237, 191), session 2, PID 8212, thread 8508 and
+process creation time 134403675446003560 (100 ns units) matched before
+and after the AppModel reads. Its `Windows.UI.Core.CoreWindow` covered
+the 1024 × 768 screen. Which page CloudExperienceHost displayed remains
+unknown. [Default job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46181261349/job/141091106911)
+
+The installed WPF process, PID 1036, completed its first upload and Rust
+returned a backup from 16 WAL frames. The original Quit helper stopped at
+its physical anchor before moving the cursor. The live-only replay passed
+at the exact source revision. The 484,016-byte archive has SHA-256
+`07e65b0d572c1516b00bcce1f607e55c92790eef953cfa2b3c4089e3970df067`.
+[Default archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46181261349/artifacts/15276909813)
+
+The private-input run completed both installed uploads and both shipping
+tray Quits with exit code zero, preserved rows 1 and 2, and restored
+Default. Its full detached replay passed at the same source revision.
+The 495,945-byte archive has SHA-256
+`7c353e4538958b85f2179a1a478c0c69941f6ca58c0c9329be6e610673709e86`.
+[Private-input archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46181261349/artifacts/15277453044)
