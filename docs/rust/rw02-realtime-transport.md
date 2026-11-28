@@ -158,6 +158,21 @@ and body `ok`. The receipt is
 `artifacts/rust/realtime-assessment/namespace-refusal-57cd937/stock-wire-polling-stop/result.json`,
 SHA-256 `23a39b6c517f8f6cf368bc40b5c0ab8dcb99935ed98c1e1f96cd4557b6a51f46`.
 
+On Fedora x64 at `76e61c5`, 26 Rust tests and all 76 wire cases passed
+with the pinned offline compiler and package cache. The executable matched
+the one used for the stock server comparison. The source and output
+receipts are in `artifacts/rust/realtime-assessment/namespace-refusal-76e61c5-native/`.
+The SHA-256 of `result.json` is `6d6624873b94100a74b8cc4daf6532896db3e1fcc0d8f7c896ea515c0b787284`.
+
+At the same revision Ubuntu ARM64 passed all 26 unit and 76 wire cases.
+Ubuntu x64 stopped in the new rejected-rejoin unit test before running its
+wire cases. Running that test alone on Fedora reproduced the panic. The
+test constructed a client before installing its TLS provider and could
+pass if another test had already installed it. Initializing the same
+pinned ring provider in the test itself passed the isolated rerun.
+[Ubuntu x64 run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46161926508/job/141030925779) ·
+[Ubuntu ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46161926508/artifacts/15270531107).
+
 ### Server ends the selected namespace
 
 On Fedora x64 a loopback peer acknowledged a subscription, delivered one

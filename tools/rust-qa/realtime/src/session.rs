@@ -388,6 +388,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_rejected_rejoin_cannot_resume_event_delivery_on_the_same_session() {
+        let _ = rustls::crypto::ring::default_provider().install_default();
         let transport = Transport::new(
             "http://127.0.0.1/api".parse().unwrap(),
             true,
