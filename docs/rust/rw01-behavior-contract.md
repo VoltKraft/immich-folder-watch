@@ -164,6 +164,18 @@ The full restart is a shipping-worker reference for RW-04. The Rust result
 covers the held-file identity and retry bytes. Local hashing of the unchanged
 control was not measured. [Original Rust compiler and runtime](rw02-combined-profile.md#four-native-targets-at-one-revision).
 
+Ubuntu x64 and ARM64 both ran the signed-worker restart at `ae546da`. Each
+archive contains 74 CRC-checked members. All 15 archived observer sources
+matched the Git revision. An offline readback of the raw HTTP bodies and both
+SQLite databases on each target reproduced the three legacy identifiers found
+on Fedora. On both Ubuntu hosts the worker registered its watch and completed
+the two-file and one-file startup scans without a file watcher error.
+
+| Native target | Original Actions archive | ZIP SHA-256 |
+| --- | --- | --- |
+| Ubuntu x64 | [15282205736](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46191106520/artifacts/15282205736) | `73a8af3055e3c17a61ad63ac987bcf428713468009a5227a3f434553df202b9f` |
+| Ubuntu ARM64 | [15281756655](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46191106520/artifacts/15281756655) | `de248c43d37313ac35d80561a799cf9b07882ac64969abef14bf2ce2f84d5da4` |
+
 ## Remaining evidence and reuse limits
 
 The corpus is a compatibility baseline, not complete PAR acceptance. Existing
