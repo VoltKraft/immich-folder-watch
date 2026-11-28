@@ -82,12 +82,15 @@ scan reopen p95 were 18.64 and 19.28 ms (limits 22.22 and 29.31 ms).
 Visible and hidden idle CPU and presentation rates were zero.
 
 The three Rust scans had 342, 241 and 244 file-qualified reopens bounded
-by another Close. Of these 827 intervals, 826 included a full GDI mesh
-transfer. On the first scan, HWND 983654 was reported visible 6.77 ms
-after the request, but no complete transfer was recorded before the
-next Close at 148.85 ms. The observer captured timing and transfers for
-this interval. Its on-screen contents are unknown. Among intervals with a
-transfer, request-to-flush p95 was 21.16, 17.24 and 16.91 ms.
+by another Close. All 827 intervals included a full GDI mesh transfer.
+In 826 intervals a transfer also met the independent file-activity
+condition at both the start and the finish of the transfer.
+In the remaining interval the observer saw HWND 983654 become visible
+6.77 ms after the request. Frames 498, 499 and 500 each flushed the full
+640 × 400 client before the next Close at 148.85 ms. Their timestamps
+fell outside the observer's 500 ms tolerance for nearby file events.
+Among transfers meeting the file-activity condition, request-to-flush
+p95 was 21.16, 17.24 and 16.91 ms.
 
 The original 39-member guest ZIP at
 `artifacts/rust/local-windows-server-2025-x64/20261128/entrypoints-6eb3a12/perf/attempt-1/original-guest.zip`

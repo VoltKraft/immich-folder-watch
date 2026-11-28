@@ -57,8 +57,9 @@ RDP its original HWND rendered edited text at both 96 and 192 DPI.
 
 On the local x64 guest `6eb3a12` passed 36 native tests, visible WARP
 device recovery and four activation trials using the ordinary executable.
-It again met all eleven same-host WPF limits. During active scans, 826
-of 827 bounded reopens included a full GDI transfer.
+It again met all eleven same-host WPF limits. Each of 827 bounded
+reopens included a full GDI transfer. In 826 cases the transfer also
+met the independent file-activity timing condition.
 [Original performance measurements](../tools/rust-qa/windows-local/performance.md#retained-ordinary-x64-editor-at-6eb3a12).
 The same executable drew the edited field at 96 and 192 DPI in a connected
 RDP session. [Local dual-display result](rust/rw02-windows-display.md#local-x64-rdp-and-both-displays-at-6eb3a12).
