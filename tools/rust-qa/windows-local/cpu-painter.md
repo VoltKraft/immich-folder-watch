@@ -1,10 +1,12 @@
 # Ordinary Windows x64 CPU painting on the local guest
 
-Use the original **desktop** ZIP `rust-gui-windows-x64-<revision>` and the original **tray** ZIP `rust-tray-windows-x64-<revision>` from the same checkout. Record both SHA-256 digests from Actions. On the unlocked `IFW-QA25\ifw-test` console of the offline 3072 MiB Windows Server 2025 VM, run from a checkout of that full revision:
+Use the original **desktop** ZIP `rust-gui-windows-x64-<revision>` and the original **tray** ZIP `rust-tray-windows-x64-<revision>` from the same checkout. Record both SHA-256 digests from Actions. On the unlocked `IFW-QA25\ifw-test` console of the offline 3072 MiB Windows Server 2025 VM, use their common compiler revision for `$revision` and run the observer from a clean checkout:
 
 ```powershell
 python -B tools/rust-qa/windows-local/cpu_painter_guest.py --desktop D:\desktop.zip --desktop-sha256 $desktopDigest --tray D:\tray.zip --tray-sha256 $trayDigest --head $revision --output C:\QA\cpu-result
 ```
+
+The two compiler workflows watch the same build inputs. A change limited to the guest observer can use the existing pair. The guest records its own checkout revision and checks its observer files against that revision. It checks the GUI and worker inputs against the original compiler receipts before either process starts. Replay uses the checkout that recorded the trial.
 
 Each GUI starts with no arguments on its own private input desktop. The tray compiler supplies the inventory worker for both trials and its explicitly marked wgpu comparison GUI for the first. The ordinary GUI comes from the separate desktop ZIP, alongside its original compiler stream, `cpu-source.zip` and `cpu-graph.json`. Both use the existing synthetic profile, two inventory passes and the test harness's DX12 shader compiler setting. Adapter and painter selection run inside the application.
 

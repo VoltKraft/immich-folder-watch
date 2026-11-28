@@ -4,6 +4,8 @@ on:
   push:
     branches: [rewrite/rust]
     paths:
+      # Both compiler archives are consumed together at one revision on the local guest.
+      - '.github/workflows/rust-windows-x64-gui-build.yaml'
       - '.github/workflows/rust-windows-x64-tray-build.yaml'
       - '.gitattributes'
       - 'rust/Cargo.toml'
@@ -13,7 +15,6 @@ on:
       - 'rust/audit/notices/**'
       - 'rust/toolchain-inputs.json'
       - 'tools/rust-qa/gui/**'
-      # The local ordinary-renderer trial uses this revision's inventory worker.
       - 'tools/rust-qa/windows-cpu-paint/**'
       - 'tools/rust-qa/windows-gdi-present/dib_layout.rs'
       - 'tools/rust-qa/windows-gdi-present/gdi_build.py'

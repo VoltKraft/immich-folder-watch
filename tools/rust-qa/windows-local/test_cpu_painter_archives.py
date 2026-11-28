@@ -1,4 +1,5 @@
 import json
+from copy import deepcopy
 from pathlib import Path
 import runpy
 import sys
@@ -9,6 +10,27 @@ from zipfile import ZipFile
 original_path = list(sys.path)
 guest = runpy.run_path(str(Path(__file__).with_name("cpu_painter_guest.py")))
 sys.path[:] = original_path
+
+
+class PainterDesktopRestoration(unittest.TestCase):
+    def test_replay_requires_the_worker_on_its_original_console_and_closed_desktop(self):
+        name = "IfwQa_" + "a" * 32
+        original = dict(windowStation="WinSta0", stationVisible=True, session=1, activeConsoleSession=1,
+                        threadReceivesInput=True, inputObjectReceivesInput=True, threadDesktop="Default",
+                        inputDesktop="Default", wts=dict(session=1, connectionState=0, lockFlags=1))
+        private = dict(original, threadDesktop=name, inputDesktop=name)
+        run = dict(observerPid=521, before=private, after=private)
+        session = dict(workerPid=521, created=dict(actual=name), beforeSwitch=original, returnedDesktop=original,
+                       cleanup=dict(inputBeforeRestore=name, inputAfterRestore="Default", switchBack=True,
+                                    namedClosed=True, originalHandleClosed=True))
+        guest["verify_console"](run, session)
+        for section, field, value in (("cleanup", "switchBack", False), ("cleanup", "namedClosed", False),
+                                      ("cleanup", "originalHandleClosed", False), ("returnedDesktop", "session", 2),
+                                      ("returnedDesktop", "inputDesktop", name), ("", "workerPid", 928)):
+            changed = deepcopy(session)
+            (changed[section] if section else changed)[field] = value
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                guest["verify_console"](run, changed)
 
 
 class DesktopArchiveAdmission(unittest.TestCase):

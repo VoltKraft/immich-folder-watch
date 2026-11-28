@@ -360,6 +360,8 @@ by the resulting source inventory digest. The target's `gui-native` output conta
 complete release compiler messages, source inventory and native graph.
 [Compiler input checks](rust/rw02-gui-dependencies.md#offline-compiler-inputs-for-the-ordinary-linux-gui).
 
+The ordinary Windows x64 GUI package contains its native executable, compiler stream, audited base graph, and the final painter graph and source archive. Use the local Server 2025 VM for GUI tests. For the renderer comparison, also obtain the same revision's tray archive for the stock wgpu control and inventory worker. [Local test instructions](../tools/rust-qa/windows-local/cpu-painter.md).
+
 The [desktop assessment workflow](../.github/workflows/rust-desktop-assessment.yaml)
 records native Rust and C# storage results, loopback sessions, graph digests,
 adapters and observed window transitions. The transport's `sessions.json`

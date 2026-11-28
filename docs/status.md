@@ -21,6 +21,7 @@ when DX12 reports the Microsoft Basic Render Driver for a compatible root
 surface. The ordinary editor keeps its existing window lifecycle. The
 local VM comparison uses this compiler output and a stock wgpu control
 with the same source revision and inventory worker.
+At `f997ee8` the native compiler linked the editor and its five test harnesses. The archived compiler source matched the Fedora offline reconstruction byte for byte. The language and window-Quit observers now authenticate the ordinary GUI from the desktop ZIP and its worker from the tray ZIP. Historical observations retain their original checkout and binaries.
 [Guest procedure](../tools/rust-qa/windows-local/cpu-painter.md) ·
 [Earlier retained-window measurements](rust/rw02-windows-window.md#warp-device-recovery-on-windows-x64-at-483f053).
 

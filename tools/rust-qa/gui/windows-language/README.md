@@ -9,11 +9,15 @@ profile or shipping WPF process stops the run.
 
 ## Inputs
 
-Use the [x64 tray compiler](../../../../.github/workflows/rust-windows-x64-tray-build.yaml)
-for the candidate revision. Keep the original `rust-tray-windows-x64-<revision>`
-ZIP and its Actions SHA-256. This observer selects the ordinary executable
-under `canonical/` and its matching inventory worker. It checks both against
-the compiler manifest and checks the guest checkout against the same revision.
+Keep the original `rust-gui-windows-x64-<revision>` and
+`rust-tray-windows-x64-<revision>` ZIPs for the same full compiler revision
+and record both SHA-256 digests from Actions. The observer takes the ordinary
+editor from the desktop ZIP and the inventory worker from the tray ZIP. It
+checks the editor against its original source archive, compiler stream,
+painter graph and text resources. The worker must match its own compiler
+inventory and PE digest. Keep the exact observer checkout used on the guest
+for replay. [Desktop compiler](../../../../.github/workflows/rust-windows-x64-gui-build.yaml)
+· [Worker compiler](../../../../.github/workflows/rust-windows-x64-tray-build.yaml).
 
 Build the read-only .NET reference from the repository root using the SDK
 in `global.json`. The project links the shipping installation path and
@@ -31,12 +35,14 @@ Copy `LanguageReference.dll`, `LanguageReference.deps.json` and
 a read-only input directory. Provide the
 [private .NET 10.0.12 x64 runtime](../../windows-local/yaml.md) on the guest.
 The native console and UI Automation observers use the system's Windows
-PowerShell. Use the compiler revision's checkout including its Git objects,
-the original ZIP and the three read-only .NET inputs.
+PowerShell. Use a tracked observer checkout containing the compiler revision
+and its matching compiler inputs, both original ZIPs and the three read-only
+.NET files. The result records the observer revision separately.
 
 ```powershell
 python -B tools/rust-qa/gui/windows-language/guest.py --archive D:\tray.zip `
-  --archive-sha256 $digest --head $revision --dotnet C:\QA\dotnet\dotnet.exe `
+  --archive-sha256 $trayDigest --desktop D:\desktop.zip --desktop-sha256 $desktopDigest `
+  --head $revision --dotnet C:\QA\dotnet\dotnet.exe `
   --reference D:\language-reference --output C:\QA\language-run
 ```
 
@@ -67,13 +73,14 @@ visible field names, password masking and language-switch button on that PID
 and HWND. The observer then selects Restart and Quit from the same Shell menu,
 keeps the original provider transcripts, and checks worker exits and cleanup.
 
-Copy the entire guest output directory to the host. On the matching checkout,
-supply the original compiler ZIP, its digest and the independently built
+Copy the entire guest output directory to the host. On the recorded observer
+checkout, supply both original compiler ZIPs, their Actions digests and the independently built
 reference directory to replay the recorded results.
 
 ```sh
 python3 -B tools/rust-qa/gui/windows-language/replay.py "$guest_output" \
-  --archive "$tray_zip" --archive-sha256 "$digest" --head "$revision" \
+  --archive "$tray_zip" --archive-sha256 "$tray_digest" --head "$revision" \
+  --desktop "$desktop_zip" --desktop-sha256 "$desktop_digest" \
   --reference artifacts/rust/windows-language/reference/bin/LanguageReference/release
 ```
 
@@ -100,6 +107,11 @@ The ordinary PE SHA-256 is
 The host replay verified the 50-member guest archive with SHA-256
 `e67d32477cf960fa4bc8dd284369315c7d69a9ab7d8256f6ed35037a06a5f923`.
 [Original native compiler and worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46153867609/artifacts/15267267153).
+
+To replay this historical run, use the observer checkout at `2e938b1` with
+its original single tray ZIP, digest, reference directory and guest output.
+Its ordinary editor was then the `canonical/` image in that ZIP. The original
+command takes `--archive` and `--archive-sha256` without a desktop ZIP.
 
 ## First editor on hosted Windows ARM64
 

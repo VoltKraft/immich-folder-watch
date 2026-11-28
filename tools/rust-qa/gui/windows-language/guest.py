@@ -129,6 +129,8 @@ def main():
     for option in ("archive", "dotnet", "reference", "output"):
         p.add_argument("--" + option, required=True, type=Path)
     p.add_argument("--archive-sha256", required=True)
+    p.add_argument("--desktop", type=Path, help="original ordinary x64 desktop compiler ZIP")
+    p.add_argument("--desktop-sha256")
     p.add_argument("--head", required=True)
     args = p.parse_args()
     if os.name != "nt":
@@ -138,24 +140,29 @@ def main():
     if args.dotnet.name.casefold() != "dotnet.exe" or sha(args.dotnet) != replay.DOTNET:
         p.error("Select the pinned .NET 10.0.12 Windows x64 host")
     args.archive, args.dotnet, args.reference = [path.resolve(strict=True) for path in (args.archive, args.dotnet, args.reference)]
+    if (args.desktop is None) != (args.desktop_sha256 is None):
+        p.error("Supply --desktop and --desktop-sha256 together")
+    if args.desktop is not None:
+        args.desktop = args.desktop.resolve(strict=True)
     out = args.output.resolve()
     out.mkdir(parents=True, exist_ok=False)
     report = dict(status="failed", host=identity, desktop=desk.context(), head=args.head,
+                  observerRevision=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
                   archiveSha256=args.archive_sha256, dotnetSha256=sha(args.dotnet),
                   oracle=replay.verify_oracle(args.reference))
     try:
         if any(image.casefold() == "immichfolderwatch.exe" for _, image in api.processes().values()):
             raise ValueError("The shipping application must be closed on the disposable guest")
         verify = runpy.run_path(str(QA / "windows-services/service_sources.py"))["verify_checkout"]
-        report["sources"] = verify(ROOT, replay.SOURCES, args.head)
+        report["sources"] = verify(ROOT, [*replay.SOURCES, replay.PAIR_SOURCE], report["observerRevision"])
         with ZipFile(out / "observers.zip", "x", compression=ZIP_DEFLATED) as kit:
             for name in report["sources"]:
                 kit.write(ROOT / name, name)
         with tempfile.TemporaryDirectory(prefix="ifw-shell-language-") as staging:
-            gui, worker, images, compiled = window_quit_guest.canonical_pair(args.archive, args.archive_sha256,
-                                                                             args.head, Path(staging))
+            gui, worker, images, receipts = window_quit_guest.select_pair(args.archive, args.archive_sha256, args.head,
+                                                                          Path(staging), args.desktop, args.desktop_sha256)
             shutil.copyfile(worker, gui.with_name(worker.name))
-            report.update(images=images, compilerReceipt=compiled["files"]["canonical/build.json"])
+            report.update(receipts, images=images)
             original = net_reference(args.dotnet, args.reference, os.environ.copy(), "auto", out / "account.json")
             check_reference(original, "auto")
             with owned_product(api, Path(original["knownFolder"]), report) as product:
@@ -164,7 +171,7 @@ def main():
         report["status"] = "passed"
         report["evidence"] = {p.relative_to(out).as_posix(): sha(p) for p in out.rglob("*") if p.is_file()}
         write(out / "result.json", report)
-        replay.verify(out, args.archive, args.archive_sha256, args.head, args.reference)
+        replay.verify(out, args.archive, args.archive_sha256, args.head, args.reference, args.desktop, args.desktop_sha256)
     except Exception as error:
         report.update(status="failed", error=str(error))
         raise

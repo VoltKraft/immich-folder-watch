@@ -269,16 +269,13 @@ transport actually supplied to this job.
 
 ### Required observations on a disposable native desktop
 
-Use a dedicated Windows x64 or ARM64 test VM with the matching MSVC build
-tools, Windows SDK, native Python, Git Bash and a working system UI Automation
-PowerShell host. Use the same rewrite revision for the build and both
-observations. The repository's compiler installer verifies and installs the
-selected native toolchain inside the checkout. In Git Bash on x64, build once
-from the repository root. Use `aarch64-pc-windows-msvc` for the ARM64 VM.
+On the local Windows x64 guest, use the original `rust-gui-windows-x64-<revision>` archive from the GUI compiler. Verify its Actions SHA-256 and extract it into `artifacts/rust/gui-native/x86_64-pc-windows-msvc/` in a checkout of the same revision. Copy its `native-gui-assessment.exe` to `artifacts/rust/gui-build/release/` and verify the copy against `binarySha256` in `build.json`. Stage the pinned text trees and fallback fonts under `tools/rust-qa/gui/artifacts/` and verify them with `source_profile.validate()`. Keep `cpu-source.zip`, `cpu-graph.json` and the compiler receipts with the executable. Native Python and the system UI Automation PowerShell host run the checks in the desktop session. [Ordinary x64 compiler package](../../tools/rust-qa/windows-local/README.md).
+
+On a dedicated native ARM64 Windows VM with MSVC, Windows SDK and Git Bash, the following commands build the ordinary and retained subjects for the same revision. Use native Python and a working system UI Automation PowerShell host for the observations.
 [Native prerequisites](../development.md#rust-feasibility-workspace) · [Compiler installer](../../tools/rust-qa/install-toolchain.sh)
 
 ```bash
-target=x86_64-pc-windows-msvc
+target=aarch64-pc-windows-msvc
 bash tools/rust-qa/install-toolchain.sh "$target"
 export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
 python3 tools/rust-qa/build-gui-probe.py "$target"
@@ -298,17 +295,14 @@ supply both trials in one session when Windows actually reports two DPI values.
 
 ```powershell
 $target = 'x86_64-pc-windows-msvc'
-python tools/rust-qa/windows-display/run.py $target --isolated-vm --retained --require mixed-dpi
-python tools/rust-qa/windows-display/run.py $target --isolated-vm --retained --require rdp
+python tools/rust-qa/windows-display/run.py $target --isolated-vm --require mixed-dpi
+python tools/rust-qa/windows-display/run.py $target --isolated-vm --require rdp
 ```
 
 Run each command in its corresponding desktop. Repeating `--require` on
 one command requires both results from that session. Each required run prints
-a fresh result path under `artifacts/rust/gui-native/<target>/windows-display-retained-runs/`.
-For comparison, omit `--retained` to use the canonical teardown build and its
-`windows-display-runs/` directory. Preserve the full run, the canonical
-`build.json` and `graph.json`, and the retained build's `build.json`,
-`compiler.jsonl` and `eframe-source.zip`. A requested observation that
+a fresh result path under `artifacts/rust/gui-native/<target>/windows-display-runs/`.
+For the separately built retained subject on ARM64, set `$target` to `aarch64-pc-windows-msvc` and add `--retained`. Its results go under `windows-display-retained-runs/`. Preserve the full run and the selected GUI compiler package. The retained comparison also uses its original `build.json`, `compiler.jsonl` and `eframe-source.zip`. A requested observation that
 could not run returns a nonzero exit and lists the missing qualification.
 
 ### Display checks with the measured x64 CPU executable

@@ -6,19 +6,18 @@ import os
 from pathlib import Path
 import re
 import runpy
-import shutil
 import socket
 import subprocess
 import sys
 import tempfile
-from zipfile import ZipFile
 
 HERE = Path(__file__).resolve().parent
 QA, ROOT = HERE.parent, HERE.parents[2]
 TARGET = "x86_64-pc-windows-msvc"
 OUT = ROOT / "artifacts/rust/gui-native" / TARGET / "windows-quit-private"
 sys.path.insert(0, str(QA / "windows-launcher"))
-import local_tray
+sys.path.insert(0, str(HERE))
+from ordinary_gui_archive import canonical_pair, local_tray, select_pair
 import window_quit as observer
 
 
@@ -40,27 +39,12 @@ def host_identity(launcher, desktop, name):
     return identity
 
 
-def canonical_pair(archive, digest, head, directory):
-    receipt, _ = local_tray.stage(archive, digest, directory)
-    if receipt["revision"] != head:
-        raise ValueError("The original tray compiler did not build the requested revision")
-    folder = directory / "canonical"
-    folder.mkdir()
-    gui = folder / local_tray.GUI
-    worker = directory / local_tray.WORKER
-    key = "canonical/" + gui.name
-    with ZipFile(archive) as kit, kit.open(key) as src, gui.open("xb") as dst:
-        shutil.copyfileobj(src, dst)
-    images = {"gui": local_tray.file_sha(gui), "worker": local_tray.file_sha(worker)}
-    if images != {"gui": receipt["files"][key], "worker": receipt["inventory"]["worker"]}:
-        raise ValueError("Unexpected canonical GUI or inventory worker after staging")
-    return gui, worker, images, receipt
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--archive-sha256", required=True)
+    parser.add_argument("--desktop", type=Path, help="ordinary x64 desktop compiler ZIP")
+    parser.add_argument("--desktop-sha256", help="Actions SHA-256 of the ordinary desktop ZIP")
     parser.add_argument("--head", required=True, help="full revision of the original compiler archive")
     parser.add_argument("--worker-desktop", help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -75,6 +59,12 @@ def main():
     desktop = native["Desktop"]()
     identity = host_identity(launcher, desktop, args.worker_desktop or "Default")
     archive = args.archive.resolve(strict=True)
+    if (args.desktop is None) != (args.desktop_sha256 is None):
+        parser.error("Supply --desktop and --desktop-sha256 together")
+    if args.desktop is not None:
+        args.desktop = args.desktop.resolve(strict=True)
+        if not re.fullmatch(r"[0-9a-f]{64}", args.desktop_sha256) or local_tray.file_sha(args.desktop) != args.desktop_sha256:
+            raise ValueError("The desktop archive differs from the original Actions digest")
     if local_tray.file_sha(archive) != args.archive_sha256:
         raise ValueError("The archive differs from the original Actions digest")
     result = {"verified": False, "host": identity, "source": args.head, "target": TARGET,
@@ -83,11 +73,11 @@ def main():
     if args.worker_desktop:
         try:
             with tempfile.TemporaryDirectory(prefix="ifw-quit-") as directory:
-                gui, worker, images, receipt = canonical_pair(archive, args.archive_sha256, args.head, Path(directory))
+                gui, worker, images, receipts = select_pair(archive, args.archive_sha256, args.head, Path(directory),
+                                                          args.desktop, args.desktop_sha256)
                 if any(native["pe_machine"](p) != 0x8664 for p in (gui, worker)):
                     raise ValueError("Expected two native x64 PE images")
-                result.update(compilerRun=receipt["run"], compilerAttempt=receipt["attempt"],
-                              compilerReceipt=receipt["files"]["canonical/build.json"], images=images)
+                result.update(receipts, images=images)
                 observer.observe_window(args.worker_desktop, desktop, launcher, native, result,
                                         gui=gui, worker=worker, images=images, output=OUT,
                                         local_temp=Path(tempfile.gettempdir()))
@@ -103,6 +93,9 @@ def main():
         with native["named_input_desktop"](desktop, result) as name:
             worker_args = ["--archive", str(archive), "--archive-sha256", args.archive_sha256,
                            "--head", args.head, "--worker-desktop", name]
+            if args.desktop is not None:
+                result["desktopArchiveSha256"] = args.desktop_sha256
+                worker_args.extend(["--desktop", str(args.desktop), "--desktop-sha256", args.desktop_sha256])
             native["run_worker"](Path(__file__).resolve(), worker_args, name, ROOT, result)
         result["returnedDesktop"] = desktop.context()
         if (result["workerExit"] or not result["jobClosed"] or result["cleanup"]["inputAfterRestore"] != "Default"

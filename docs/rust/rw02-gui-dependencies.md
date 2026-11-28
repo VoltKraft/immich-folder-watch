@@ -403,6 +403,8 @@ executables. [Combined SPDX subjects](rw02-combined-sbom.md).
 
 ## Ordinary Windows x64 painter
 
+At `f997ee8` MSVC linked the ordinary x64 editor from 182 compiler units. The executable has SHA-256 `d72dd266af384e783d20d70bdfb3086efc5c985f9f824f152e32593f3948ae52`. The five native test harnesses used 187 units. The native and offline compiler source archives were byte-identical (SHA-256 `ec44337fb37a6d3aa7ed4f37b2beace1324bd368f28ef764257d39c5926e3157`). [Original editor and sources](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263594/artifacts/15271069768) · [Original test harnesses](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46165263594/artifacts/15272060474).
+
 The ordinary Windows x64 editor builds the automatic WARP presenter from the
 four library source trees measured at `483f053`. Their complete file inventories
 match that native build. The x64 compiler stages the current editor, lifecycle

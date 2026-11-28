@@ -5,7 +5,6 @@ import os
 from pathlib import Path
 import re
 import runpy
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -14,10 +13,10 @@ from zipfile import ZipFile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # Embedded Python on the guest does not add the script directory.
 import window_quit_guest as quit_guest
+from ordinary_gui_archive import desktop_image
 sys.path[:] = [p for p in sys.path if Path(p).resolve() != HERE]
 QA, ROOT, TARGET = quit_guest.QA, quit_guest.ROOT, quit_guest.TARGET
 sys.path.insert(0, str(QA))
-from gui import source_profile, windows_build
 
 ROUTES = ("wgpu-control", "ordinary-cpu")
 PIXELS = HERE / "cpu_painter_pixels.py"
@@ -25,9 +24,10 @@ sha = quit_guest.local_tray.file_sha
 
 
 def observer_sources(head):
-    paths = [Path(__file__), PIXELS, HERE / "window_quit_guest.py", QA / "windows-launcher/window_quit.py",
+    paths = [Path(__file__), PIXELS, HERE / "ordinary_gui_archive.py", HERE / "window_quit_guest.py", QA / "windows-launcher/window_quit.py",
              QA / "windows-launcher/window-quit.ps1", QA / "windows-launcher/local_tray.py",
-             QA / "windows-launcher/observe.py", QA / "windows-warm-window/observe.py",
+             QA / "windows-launcher/observe.py", QA / "windows-desktop/run.py", QA / "windows-desktop/win32.py",
+             QA / "windows-warm-window/observe.py",
              QA / "windows-warm-window/frame_latency.py", QA / "windows-cpu-paint/measure.py",
              QA / "windows-gdi-present/gdi_case.py", QA / "observe-windows-input.ps1"]
     tracked = {}
@@ -41,34 +41,6 @@ def observer_sources(head):
     return tracked
 
 
-def desktop_image(archive, expected, head, destination):
-    if sha(archive) != expected:
-        raise ValueError("The ordinary desktop ZIP differs from its supplied Actions digest")
-    destination.mkdir()
-    with ZipFile(archive) as kit:
-        build = json.loads(kit.read("build.json"))
-        if build["source"] != head or build["target"] != TARGET or not build.get("painter"):
-            raise ValueError("Expected the ordinary integrated Windows x64 compiler at the selected revision")
-        sources = windows_build.release_sources(ROOT)
-        names = ["build.json", "graph.json", quit_guest.local_tray.GUI,
-                 *windows_build.release_compiler_files(sources, painter=True)]
-        if (sorted(kit.namelist()) != sorted(names) or any(Path(n).name != n for n in names)
-                or sum(row.file_size for row in kit.infolist()) > 512 * 1024**2):
-            raise ValueError("Unexpected members in the ordinary desktop compiler ZIP")
-        for name in names:
-            with kit.open(name) as src, (destination / name).open("xb") as dst:
-                shutil.copyfileobj(src, dst)
-    windows_build.verify_release_sources(ROOT, build, destination, TARGET, sources)
-    image = destination / quit_guest.local_tray.GUI
-    approved = source_profile.profile()
-    if (sha(image) != build["binarySha256"] or build["sourceTrees"] != approved["trees"]
-            or build["fallbackFonts"] != approved["fonts"] or build["textNotices"] != approved["noticeFiles"]
-            or build["sourceProfileSha256"] != sha(source_profile.REVIEW)
-            or build["sourceReconstructionSha256"] != sha(Path(source_profile.__file__))):
-        raise ValueError("The ordinary GUI image, audited text resources or reconstruction differs")
-    return image, build
-
-
 def stage(args, folder):
     baseline, worker, hashes, tray = quit_guest.canonical_pair(args.tray, args.tray_sha256, args.head, folder)
     image, build = desktop_image(args.desktop, args.desktop_sha256, args.head, folder / "ordinary")
@@ -78,7 +50,9 @@ def stage(args, folder):
         control = json.loads(kit.read("canonical/build.json"))
     if control.get("rendererProfile") != "comparison-wgpu" or "painter" in control:
         raise ValueError("Expected the explicitly marked wgpu comparison compiler product")
-    evidence = {"source": args.head, "target": TARGET, "observers": observer_sources(args.head),
+    observer_revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+    evidence = {"source": args.head, "target": TARGET, "observerRevision": observer_revision,
+                "observers": observer_sources(observer_revision),
                 "desktopArchive": args.desktop_sha256,
                 "trayArchive": args.tray_sha256, "desktopBuild": sha(image.parent / "build.json"),
                 "painter": build["painter"], "controlBuild": tray["files"]["canonical/build.json"],
@@ -98,6 +72,20 @@ def capture(program, trial, env, output, pid, hwnd):
                        creationflags=subprocess.CREATE_NO_WINDOW, timeout=195, check=True)
 
 
+def verify_console(run, session):
+    ordinary_console = runpy.run_path(str(QA / "windows-desktop/win32.py"))["ordinary_console"]
+    name = session["created"]["actual"]
+    cleanup = session["cleanup"]
+    contexts = ((session["beforeSwitch"], "Default"), (run["before"], name),
+                (run["after"], name), (session["returnedDesktop"], "Default"))
+    if (not re.fullmatch(r"IfwQa_[0-9a-f]{32}", name) or run["observerPid"] != session["workerPid"]
+            or any(not ordinary_console(context, desktop) or context["session"] != session["beforeSwitch"]["session"]
+                   for context, desktop in contexts)
+            or cleanup["inputBeforeRestore"] != name or cleanup["inputAfterRestore"] != "Default"
+            or not all(cleanup.get(flag) is True for flag in ("switchBack", "namedClosed", "originalHandleClosed"))):
+        raise ValueError("The original observer, Windows session and restored console are required")
+
+
 def replay(folder, route, compiler):
     run = json.loads((folder / "run.json").read_bytes())
     session = json.loads((folder / "session.json").read_bytes())
@@ -105,12 +93,9 @@ def replay(folder, route, compiler):
             or run["route"] != route or session["route"] != route
             or run["images"] != {"gui": compiler["images"][route], "worker": compiler["images"]["worker"]}
             or run["cleanupConfirmed"] is not True or session["verified"] is not True
-            or session["workerExit"] != 0 or session["jobClosed"] is not True
-            or session["returnedDesktop"]["session"] != session["beforeSwitch"]["session"]
-            or session["cleanup"]["inputAfterRestore"] != "Default" or session["returnedDesktop"]["inputDesktop"] != "Default"
-            or run["before"]["inputDesktop"] != session["created"]["actual"]
-            or run["after"]["inputDesktop"] != run["before"]["inputDesktop"]):
+            or session["workerExit"] != 0 or session["jobClosed"] is not True):
         raise ValueError("Missing the original inputs, private desktop, cleanup or console restoration")
+    verify_console(run, session)
     quit_guest.observer.verify_quit((folder / "gui.log").read_text(encoding="utf-8"), run)
     return json.loads(subprocess.check_output([sys.executable, "-B", PIXELS, "replay", folder, route]))
 
@@ -121,7 +106,7 @@ def main():
     parser.add_argument("--desktop-sha256", required=True)
     parser.add_argument("--tray", required=True, type=Path)
     parser.add_argument("--tray-sha256", required=True)
-    parser.add_argument("--head", required=True)
+    parser.add_argument("--head", required=True, help="full compiler revision shared by both original archives")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--worker-desktop", help=argparse.SUPPRESS)
@@ -130,9 +115,8 @@ def main():
     if (not all(re.fullmatch(r"[0-9a-f]{64}", s) for s in (args.desktop_sha256, args.tray_sha256))
             or not re.fullmatch(r"[0-9a-f]{40}", args.head)
             or bool(args.worker_desktop) != bool(args.worker_route)
-            or args.worker_desktop and not re.fullmatch(r"IfwQa_[0-9a-f]{32}", args.worker_desktop)
-            or args.head != subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()):
-        parser.error("Use both original Actions digests and the matching full source revision")
+            or args.worker_desktop and not re.fullmatch(r"IfwQa_[0-9a-f]{32}", args.worker_desktop)):
+        parser.error("Use both original Actions digests and their full compiler revision")
     args.desktop, args.tray, args.output = (p.resolve() for p in (args.desktop, args.tray, args.output))
     with tempfile.TemporaryDirectory(prefix="ifw-cpu-pair-") as temp:
         images, worker, compiler = stage(args, Path(temp))

@@ -112,15 +112,16 @@ archives and notices, and the editor inputs. The `painter` entry in
 
 ### Visible Quit when the Windows tray is unavailable
 
-On the standard account's unlocked Server 2025 console, use the original
-`rust-tray-windows-x64-<revision>` ZIP. Its two executables compare window
-lifetime with the same wgpu renderer. The original editor is under
-`canonical/`. The ZIP also contains the build receipts and the inventory
-worker. The ordinary x64 WARP painter is in the separate desktop archive above.
-Supply the full compiler commit and the Actions digest of that ZIP.
+On the standard account's unlocked Server 2025 console, use the ordinary
+`rust-gui-windows-x64-<revision>` desktop ZIP and the inventory worker in the
+`rust-tray-windows-x64-<revision>` ZIP. Supply their shared compiler commit and
+both original Actions SHA-256 digests. The observer authenticates the ordinary
+editor's compiler, painter sources, lock, graph and PE, and verifies the
+worker against the inventory in the second archive.
 
 ```powershell
-python -B tools/rust-qa/windows-local/window_quit_guest.py --archive D:\tray.zip --archive-sha256 $digest --head $revision
+python -B tools/rust-qa/windows-local/window_quit_guest.py --archive D:\tray.zip `
+  --archive-sha256 $trayDigest --desktop D:\desktop.zip --desktop-sha256 $desktopDigest --head $revision
 ```
 
 The supervisor temporarily selects a private input desktop without Explorer.
@@ -130,6 +131,10 @@ Windows UI Automation. It records both inventory passes, the GUI and worker
 exits, job closure and return to the original desktop. Keep the original
 `artifacts/rust/gui-native/x86_64-pc-windows-msvc/windows-quit-private/`
 directory with the guest and compiler archives.
+
+The historical `245a921` trial used the ordinary image then packaged under
+`canonical/` in the tray ZIP. Use its original checkout, single ZIP and
+original `--archive`, `--archive-sha256` and `--head` arguments for that run.
 
 On November 28, 2026, the offline 3072 MiB guest ran the ordinary GUI at
 `245a921` on two fresh input desktops in standard-user console session 1.

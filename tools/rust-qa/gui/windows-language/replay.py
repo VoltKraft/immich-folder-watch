@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path, PureWindowsPath
 import re
+import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
@@ -34,6 +35,7 @@ SOURCES = [*tray_menu.OBSERVERS, Path(__file__).resolve(), HERE / "guest.py", HE
                                     "windows-inventory/scan.py", "observe-windows-gui.py",
                                     "windows-launcher/window_readback.py", "windows-desktop/job.py",
                                     "windows-warm-window/window_lifetime.py")]]
+PAIR_SOURCE = QA / "windows-local/ordinary_gui_archive.py"
 
 
 def read(path):
@@ -86,7 +88,13 @@ def check_reference(reference, case, expected_local=ACCOUNT_LOCAL):
     return expected
 
 
-def verify(folder, archive, digest, head, oracle):
+def verify(folder, archive, digest, head, oracle, desktop=None, desktop_digest=None):
+    # The ARM64 editor uses this module's language checks without the x64 guest archive reader.
+    sys.path.insert(0, str(QA / "windows-local"))
+    try:
+        from ordinary_gui_archive import select_pair
+    finally:
+        sys.path.pop(0)
     manifest = read(folder / "result.json")
     if (manifest["status"] != "passed" or manifest["archiveSha256"] != digest or manifest["head"] != head
             or not re.fullmatch("[a-f0-9]{40}", head) or manifest["host"]["user"].lower() != r"ifw-qa25\ifw-test"
@@ -99,6 +107,11 @@ def verify(folder, archive, digest, head, oracle):
         raise ValueError("The original guest evidence changed")
     with ZipFile(folder / "observers.zip") as kit:
         paths = {p.relative_to(ROOT).as_posix() for p in SOURCES}
+        if "observerRevision" in manifest:
+            expected_observer = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+            if manifest["observerRevision"] != expected_observer:
+                raise ValueError("Select the observer checkout that recorded the native language run")
+            paths.add(PAIR_SOURCE.relative_to(ROOT).as_posix())
         if sorted(kit.namelist()) != sorted(paths) or set(manifest["sources"]) != paths:
             raise ValueError("The archived native observer source list changed")
         for name in paths:
@@ -107,11 +120,11 @@ def verify(folder, archive, digest, head, oracle):
                     raw.replace(b"\r\n", b"\n") != (ROOT / name).read_bytes().replace(b"\r\n", b"\n")):
                 raise ValueError(f"Native observer source changed: {name}")
     with TemporaryDirectory() as stage:
-        kit, _ = local_tray.stage(archive, digest, Path(stage))
-        images = {"gui": kit["files"]["canonical/" + local_tray.GUI], "worker": kit["files"][local_tray.WORKER]}
-        if (kit["revision"] != head or manifest["images"] != images or manifest["compilerReceipt"] != kit["files"]["canonical/build.json"]
-                or images["gui"] == kit["files"][local_tray.GUI]):
-            raise ValueError("The canonical GUI or native worker differs from the Actions archive")
+        _, _, images, receipts = select_pair(archive, digest, head, Path(stage), desktop, desktop_digest)
+        required = receipts if desktop is not None else {"compilerReceipt": receipts["compilerReceipt"]}
+        if (manifest["images"] != images or ("desktopArchiveSha256" in manifest) != (desktop is not None)
+                or any(manifest.get(key) != value for key, value in required.items())):
+            raise ValueError("The ordinary GUI or its inventory worker differs from the original compiler evidence")
     account = read(folder / "account.json")
     check_reference(account, "auto")
     result = {}
@@ -157,7 +170,10 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("--archive", type=Path, required=True)
     parser.add_argument("--archive-sha256", required=True)
+    parser.add_argument("--desktop", type=Path, help="original ordinary x64 desktop ZIP")
+    parser.add_argument("--desktop-sha256")
     parser.add_argument("--head", required=True)
     parser.add_argument("--reference", type=Path, required=True)
     args = parser.parse_args()
-    print(json.dumps(verify(args.output, args.archive, args.archive_sha256, args.head, args.reference), indent=2))
+    print(json.dumps(verify(args.output, args.archive, args.archive_sha256, args.head, args.reference,
+                            args.desktop, args.desktop_sha256), indent=2))

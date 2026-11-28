@@ -4,7 +4,9 @@ on:
   push:
     branches: [rewrite/rust]
     paths:
+      # Both compiler archives are consumed together at one revision on the local guest.
       - '.github/workflows/rust-windows-x64-gui-build.yaml'
+      - '.github/workflows/rust-windows-x64-tray-build.yaml'
       - '.gitattributes'
       - 'rust/Cargo.toml'
       - 'rust/crates/desktop-lifecycle/**'
@@ -18,9 +20,6 @@ on:
       - 'tools/rust-qa/windows-gdi-present/gdi_build.py'
       - 'tools/rust-qa/windows-frame-cost/prepare.py'
       - 'tools/rust-qa/windows-frame-cost/sources.json'
-      - 'tools/rust-qa/windows-warm-window/eframe-source.json'
-      - 'tools/rust-qa/windows-warm-window/eframe_source.py'
-      - 'tools/rust-qa/yaml/prepare.py'
       - 'tools/rust-qa/verify-gui-inputs.py'
       - 'tools/rust-qa/build-gui-probe.py'
       - 'tools/rust-qa/windows-local/workspace.py'
@@ -29,6 +28,14 @@ on:
       - 'tools/rust-qa/enter-windows-build.ps1'
       - 'tools/rust-qa/check-toolchain.py'
       - 'tools/rust-qa/audit-graph.py'
+      - 'tools/rust-qa/windows-launcher/local_build.py'
+      - 'tools/rust-qa/windows-warm-window/**'
+      - 'tools/rust-qa/windows-inventory/**'
+      - 'tools/rust-qa/windows-performance/**'
+      - 'tools/rust-qa/yaml/**'
+      - 'tools/rust-qa/performance/worker/**'
+      - 'tools/rust-qa/performance/worker-inputs.json'
+      - 'rust/crates/safe-fs/**'
       - '!**/*.md'
   workflow_dispatch:
 
