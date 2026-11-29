@@ -95,6 +95,11 @@ errors. The nonnumeric retry count must fail typed decoding. The test
 explicitly selects the Unicode 15.1 profile for these casing-independent
 values. The full shipping validator still supplies the approval digest.
 
+For each of the four sealed originals the Rust editing model also prepares
+a changed retry count. The observer writes the returned UTF-8 bytes into a
+new private file. Both the shipping editing loader and runtime normalizer
+must read the new value. The observer rechecks the original file's digest.
+
 The Rust initializer seals the exact configuration bytes and the standalone
 SQLite snapshot. The product verifier reopens the generation with its expected
 profile identity and sequence. The Rust restore operation writes both files

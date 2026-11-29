@@ -440,6 +440,22 @@ separate. The same signed exchange passed with the revised model.
 `artifacts/rust/yaml-assessment/shared-extensions-a957181/verified.json`
 has SHA-256 `ab6978d58d44d98af8cdac6276fac4423d58e06b76c7f5c8cc188c6e95199719`.
 
+At `649b970` all four native targets agreed with C# on the twelve
+configuration inputs, reopened four recovered profiles and refused the
+fourteen damaged donors both at verification and restore. Ubuntu x64 and
+ARM64 each passed 126 workspace checks. The hosted Windows ARM64 workspace
+passed 118. The native Windows x64 guest passed all 117 runtime tests in its
+28 compiled harnesses and the four worker restarts. Its standalone YAML
+exchange retained 122 originals. The offline 3 GiB guest shut down with its
+base image intact and both temporary overlays removed. The three hosted
+results in `artifacts/rust/rw03-yaml-admission-hosted/649b970/verified.json`
+have SHA-256 `15f5220f8cd3953dfa13f0d0bad0d624b3f648594cbc214b13ac6469cd9e57d6`.
+The x64 guest replay in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-native-yaml/verified.json`
+has SHA-256 `12f1df87279083e2707c84b538aa903a81188ff1696bba65626dbfc262577057`.
+[Native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594956) ·
+[Local x64 YAML compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594981).
+
 The product can prepare a normalized UTF-8 save from a losslessly decoded
 editing model. It returns the original file's SHA-256 with the new bytes.
 The writer traverses borrowed fields into a bounded buffer and checks that
@@ -458,6 +474,14 @@ matched the earlier assessment writer byte for byte. The isolated source,
 compiler, signed reader and tests in
 `artifacts/rust/rw03-yaml-save-649b970/verified.json` have receipt SHA-256
 `a002b06de4342f5503765f6d40313ac18f249db6b95f30c4b6511ea3ea2a1092`.
+The [paired native test](../../tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together)
+also prepares four edits from its own UTF-8 and UTF-16 originals. On Fedora
+both shipping read paths recovered retry values 18 and 19 from the four
+new copies. The original and recovery files kept their initial bytes.
+An independent replay of these four files used the original signed 3.0.4
+Flatpak runtime and assemblies. Its receipt in
+`artifacts/rust/rw03-prepare-save-readback/signed-readback/verified.json`
+has SHA-256 `7ad92791c92de47c908516bffbfbc476898483bd0dc07a4f699f79b2b2fbc3e2`.
 
 At `58de610` the native workspace passed 118 tests on each Ubuntu target
 and 110 on each Windows target. Each host checked four original approvals

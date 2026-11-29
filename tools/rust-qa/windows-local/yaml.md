@@ -35,6 +35,15 @@ including `guest.json`, `reference/`, `rust-output/` and the stage logs.
 A completed compiler run establishes the availability of the inputs.
 The guest's own receipt records the native comparisons.
 
+## Local Windows x64 exchange at 649b970
+
+The Server 2025 x64 guest ran all three source-filter tests and 19 Rust
+tests. The exchange retained all 122 original inputs and passed 522 Rust
+comparisons and 296 shipping C# readbacks. The independent replay of the
+returned guest evidence has SHA-256
+`0b2ffc91bda8e4e40db2ae2ee00bbe1f517a56ac1844a5b1a3e648f604d111ea`.
+[Recovery results on the same guest](../../../docs/rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
+
 ## Local Windows x64 exchange at 14541fb (2026-11-28)
 
 The compiler built `14541fb4e1c885651d383cda4f579f6d3fd5f623`. Its

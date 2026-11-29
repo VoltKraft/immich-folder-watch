@@ -68,13 +68,17 @@ fn report(root: &Path, result: Initialization) -> Result<(), Box<dyn Error>> {
 }
 
 // These synthetic scheduling cases contain no profile-dependent casing.
-fn check_scheduling() -> Result<(), Box<dyn Error>> {
+fn input_bytes() -> Result<Vec<u8>, io::Error> {
     let mut bytes = Vec::new();
     io::stdin()
         .lock()
         .take(MAX_FILE_BYTES as u64 + 1)
         .read_to_end(&mut bytes)?;
-    let report = match decode_with_profile(&bytes, LegacyTextProfile::IcuUnicode15_1) {
+    Ok(bytes)
+}
+
+fn check_scheduling() -> Result<(), Box<dyn Error>> {
+    let report = match decode_with_profile(&input_bytes()?, LegacyTextProfile::IcuUnicode15_1) {
         Ok(doc) => json!({
             "parsed": true,
             "sha256": doc.original_sha256(),
@@ -90,10 +94,29 @@ fn check_scheduling() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+fn prepare_config_save(attempts: &OsStr) -> Result<(), Box<dyn Error>> {
+    let attempts = attempts.to_str().ok_or("invalid retry value")?.parse()?;
+    let mut editing =
+        decode_with_profile(&input_bytes()?, LegacyTextProfile::IcuUnicode15_1)?.into_editable()?;
+    let previous = editing.document().settings().retry.max_attempts;
+    editing.set_retry_max_attempts(attempts);
+    let save = editing.prepare_save()?;
+    println!(
+        "{}",
+        json!({
+            "originalSha256": save.original_sha256(),
+            "previousAttempts": previous,
+            "yaml": std::str::from_utf8(save.yaml())?,
+        })
+    );
+    Ok(())
+}
+
 fn main() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
         [op] if op == "--check-scheduling" => check_scheduling()?,
+        [op, attempts] if op == "--prepare-config-save" => prepare_config_save(attempts)?,
         [dir, mode, seq] => {
             let root = marked_root(dir, b"ifw-initialize-existing-v1")?;
             let result = initialize_existing(

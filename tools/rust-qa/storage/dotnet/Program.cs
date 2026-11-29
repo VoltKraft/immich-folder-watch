@@ -24,6 +24,11 @@ internal static class Program
             await ProductClock.RunAsync(clockRoot, clockPhase);
             return;
         }
+        if (args is ["--read-prepared-config", var preparedRoot])
+        {
+            ProductRecovery.ReadPreparedConfig(preparedRoot);
+            return;
+        }
         if (args is ["--check-migration-config", var configRoot, var configName])
         {
             ProductRecovery.CheckMigrationConfig(configRoot, configName);

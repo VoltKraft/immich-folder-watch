@@ -17,6 +17,31 @@ internal static class ProductRecovery
         return Convert.ToHexStringLower(SHA256.HashData(file));
     }
 
+    internal static void ReadPreparedConfig(string directory)
+    {
+        var root = CasingCases.ArtifactDirectory(directory);
+        var marker = Path.Combine(root, "qa.marker");
+        var source = Path.Combine(root, "config.yaml");
+        foreach (var file in new[] { marker, source })
+        {
+            if ((File.GetAttributes(file) & (FileAttributes.Directory | FileAttributes.ReparsePoint)) != 0)
+                throw new IOException("Expected ordinary synthetic input files.");
+        }
+        if (!File.ReadAllBytes(marker).AsSpan().SequenceEqual("ifw-recovery-profile-v1"u8))
+            throw new InvalidDataException("Expected a marked recovery trial.");
+
+        var identity = Hash(source);
+        var editing = new AppConfigLoader().LoadForEditing(source);
+        var editingAttempts = editing.Retry.MaxAttempts;
+        var runtimeConfig = AppConfigLoader.NormalizeForRuntime(editing, root);
+        if (Hash(source) != identity)
+            throw new InvalidDataException("The prepared configuration changed during readback.");
+        var (os, arch) = CasingCases.NativeTarget();
+        Console.WriteLine(JsonSerializer.Serialize(new { os, arch, runtime = Environment.Version.ToString(),
+            assembly = Hash(typeof(ProductRecovery).Assembly.Location), core = Hash(typeof(AppConfigLoader).Assembly.Location),
+            sha256 = identity, editingAttempts, runtimeAttempts = runtimeConfig.Retry.MaxAttempts }));
+    }
+
     internal static void CheckMigrationConfig(string directory, string name)
     {
         var root = CasingCases.ArtifactDirectory(directory);

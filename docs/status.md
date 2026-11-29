@@ -45,10 +45,22 @@ installed-WPF trial. The corresponding private-desktop trial passed.
 [Transport run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594970) ·
 [Installed WPF comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594949).
 
+The same twelve configuration verdicts and four recovered pairs passed on
+Ubuntu ARM64, Windows ARM64 and the local Windows x64 VM at `649b970`.
+The local guest passed 117 runtime tests, returned its 122 original YAML
+fixtures and shut down after using 3072 MiB. The hosted Windows ARM64
+workspace passed 118 checks. The interactive ARM64 desktop cases remain open.
+At `80eff8e` the corrected transport suite passed on Ubuntu x64, Ubuntu
+ARM64 and Windows ARM64. [Native transport results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46238254135).
+
 The Rust editing API also prepares normalized UTF-8 save bytes in memory.
 On Fedora x64 the signed 3.0.4 loader passed 296 editing/runtime readbacks on
-148 product outputs and a further 72 Unicode readbacks. The isolated comparison
-passed 129 workspace tests. On the previous reader revision `8c795b9`,
+148 product outputs and a further 72 Unicode readbacks. At `47b8db2` the
+clean Fedora workspace passed 129 tests and all 16 validation steps. Four
+additional edits from the recovery fixture changed the retry count from 5
+to 18 or 19. The signed 3.0.4 reader recovered each value through both
+loading paths. The original and backup bytes were preserved.
+On the previous reader revision `8c795b9`,
 the four Fedora worker restarts passed with local loopback enabled. The signed
 reader confirmed twelve config verdicts and reopened four recovered pairs.
 The signed replay in `artifacts/rust/rw03-product-yaml-signed/paired-8c795b9-final/verified.json`

@@ -71,6 +71,29 @@ def config_verdict(area, writer, csharp, env, identity, name, category):
     return report
 
 
+def prepared_save(area, seq, generation, writer, csharp, env, identity):
+    source = generation / "config.yaml"
+    raw = source.read_bytes()
+    original = hashlib.sha256(raw).hexdigest()
+    root = marked(area / f"prepared-{seq}")
+    attempts = 17 + seq
+    preparation = root / "preparation.json"
+    result = command([writer, "--prepare-config-save", str(attempts)], env, preparation, input_bytes=raw)
+    data = result["yaml"].encode("utf-8")
+    if (bytes(result["originalSha256"]).hex() != original or result["previousAttempts"] != 5
+            or data.startswith(b"\xef\xbb\xbf") or data == raw):
+        raise ValueError("Rust prepared a save from different bytes or from an unexpected editing value")
+    with (root / "config.yaml").open("xb") as output:
+        output.write(data)
+    digest = hashlib.sha256(data).hexdigest()
+    receipt = root / "shipping.json"
+    observed = command([*csharp, "--read-prepared-config", root], env, receipt)
+    if (observed != {**identity, "sha256": digest, "editingAttempts": attempts, "runtimeAttempts": attempts}
+            or sha256(source) != original or sha256(root / "config.yaml") != digest):
+        raise ValueError("The shipping reader did not recover the prepared edit or an original file changed")
+    return {"original": original, "prepared": digest, "preparation": sha256(preparation), "shipping": sha256(receipt)}
+
+
 def check_approval(area, seq, yaml, encoding, signature, writer, args, csharp, env, identity):
     config = area / "profile/config.yaml"
     original = config.read_bytes()
@@ -242,7 +265,8 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
             generation, language, size, journal = publish(area, seq, mode, external_id, writer, env, fixtures, csharp, identity)
             original = tree(generation)
             readback = restore_and_read(area, generation, seq, mode, writer, external_id, csharp, env, identity, language, size)
-            generations[str(seq)] = {"files": original, "journal": journal, "shipping": readback,
+            saved = prepared_save(area, seq, generation, writer, csharp, env, identity)
+            generations[str(seq)] = {"files": original, "journal": journal, "shipping": readback, "preparedSave": saved,
                                      "approval": sha256(area / f"approved-{seq}.json"),
                                      "staleApproval": sha256(area / f"stale-{seq}.json"),
                                      "alternateApproval": sha256(area / f"alternate-{seq}.json"),
@@ -260,5 +284,5 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
     result = {**identity, "writer": sha256(writer), "profiles": report}
     write_json(output / "result.json", result)
     return {"writer": result["writer"], "assembly": identity["assembly"], "core": identity["core"],
-            "generations": 4, "refusals": 14, "staleApprovals": 4, "invalidConfigs": 4, "nativeConfigReads": 12,
+            "generations": 4, "refusals": 14, "staleApprovals": 4, "invalidConfigs": 4, "nativeConfigReads": 12, "preparedConfigSaves": 4,
             "receipt": sha256(output / "result.json")}
