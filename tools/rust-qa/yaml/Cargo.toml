@@ -9,6 +9,9 @@ rust-version = "1.100"
 license = "AGPL-3.0-only"
 publish = false
 
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
 [dependencies]
 serde = { version = "=1.0.229", default-features = false, features = ["std", "derive"] }
 serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }

@@ -1,5 +1,6 @@
 //! Exercise initialization and verification in a marked, disposable native profile.
 use ifw_persistence::{
+    config_yaml::{Failure, LegacyTextProfile, MAX_FILE_BYTES, decode_with_profile},
     initialization::{
         Initialization, InitializationFailure, SourceJournal, SourceOutcome, initialize_existing,
         initialize_profile,
@@ -11,6 +12,7 @@ use std::{
     error::Error,
     ffi::OsStr,
     fs,
+    io::{self, Read},
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -65,9 +67,33 @@ fn report(root: &Path, result: Initialization) -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
+// These synthetic scheduling cases contain no profile-dependent casing.
+fn check_scheduling() -> Result<(), Box<dyn Error>> {
+    let mut bytes = Vec::new();
+    io::stdin()
+        .lock()
+        .take(MAX_FILE_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)?;
+    let report = match decode_with_profile(&bytes, LegacyTextProfile::IcuUnicode15_1) {
+        Ok(doc) => json!({
+            "parsed": true,
+            "sha256": doc.original_sha256(),
+            "codePage": doc.encoding() as u32,
+            "hadDecodingErrors": doc.had_decoding_errors(),
+            "schedulingErrors": doc.settings().scheduling_errors()
+                .map(|error| error.to_string()).collect::<Vec<_>>()
+        }),
+        Err(Failure::InvalidYaml | Failure::InvalidDocument) => json!({"parsed": false}),
+        Err(error) => return Err(error.into()),
+    };
+    println!("{report}");
+    Ok(())
+}
+
 fn main() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
+        [op] if op == "--check-scheduling" => check_scheduling()?,
         [dir, mode, seq] => {
             let root = marked_root(dir, b"ifw-initialize-existing-v1")?;
             let result = initialize_existing(

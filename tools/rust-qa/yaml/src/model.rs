@@ -371,9 +371,9 @@ pub struct Watch {
     pub sources: Vec<Source>,
     transfer_order: String,
     extensions: Vec<String>,
-    batch_interval_seconds: i32,
-    max_batch_size: i32,
-    file_ready_timeout_seconds: i32,
+    pub batch_interval_seconds: i32,
+    pub max_batch_size: i32,
+    pub file_ready_timeout_seconds: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -393,7 +393,7 @@ pub struct Source {
 #[serde(rename_all = "camelCase")]
 pub struct Retry {
     pub max_attempts: i32,
-    base_delay_milliseconds: i32,
+    pub base_delay_milliseconds: i32,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

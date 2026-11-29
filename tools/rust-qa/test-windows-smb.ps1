@@ -68,9 +68,13 @@ try {
     $record.uncReadMatchedLocalBacking = $true
     $env:IFW_RUST_SMB_FIXTURE = $id
     $log = Join-Path $evidence 'tests.log'
-    cargo test --manifest-path (Join-Path $repo 'rust/Cargo.toml') --frozen -p safe-fs -- --show-output 2>&1 |
-        Tee-Object -FilePath $log
-    if ($LASTEXITCODE -ne 0) { throw "Native SMB handle tests failed ($LASTEXITCODE)." }
+    Push-Location (Join-Path $repo 'rust')
+    try {
+        cargo test --frozen -p safe-fs -- --show-output 2>&1 | Tee-Object -FilePath $log
+        if ($LASTEXITCODE -ne 0) { throw "Native SMB handle tests failed ($LASTEXITCODE)." }
+    } finally {
+        Pop-Location
+    }
     $markers = @(Select-String -LiteralPath $log -Pattern "^smb_fixture=$folder$")
     if ($markers.Count -eq 0) { throw 'The Rust tests did not exercise the selected UNC fixture.' }
     $record.syntheticRootsOpened = $markers.Count

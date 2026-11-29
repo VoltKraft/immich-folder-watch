@@ -31,14 +31,15 @@ def sha256(data):
 def verify(work, revision, target, bundle_digest):
     out = work / "results"
     tree = git("rev-parse", revision + ":rust").decode().strip()
-    tracked = {name for name in git("ls-tree", "-r", "-z", "--name-only", tree).decode().split("\0")
-               if name.endswith(".rs")}
-    if not tracked or not CFG_SKIPPED[target] <= tracked:
+    files = git("ls-tree", "-r", "-z", "--name-only", revision, "--", "rust", "tools/rust-qa/yaml/src")
+    tracked = {name for name in files.decode().split("\0") if name.endswith(".rs")}
+    skipped = {"rust/" + name for name in CFG_SKIPPED[target]}
+    if not tracked or not skipped <= tracked:
         raise ValueError("The Rust tree is missing the reviewed target-specific sources")
     with (out / "coverage.csv").open(newline="", encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream))
     coverage = {row["path"]: row["status"] for row in rows}
-    expected = {name: "cfg-skipped" if name in CFG_SKIPPED[target] else "active" for name in tracked}
+    expected = {name: "cfg-skipped" if name in skipped else "active" for name in tracked}
     if len(rows) != len(tracked) or coverage != expected:
         raise ValueError(f"Rust extraction differs from the expected {target} semantic coverage. See coverage.csv")
     hashes = {}
@@ -46,7 +47,7 @@ def verify(work, revision, target, bundle_digest):
         prefix = (work / "source").as_posix().lstrip("/") + "/"
         for name in sorted(tracked):
             extracted = archive.read(prefix + name)
-            if extracted != git("cat-file", "blob", tree + ":" + name):
+            if extracted != git("cat-file", "blob", revision + ":" + name):
                 raise ValueError(f"CodeQL archived different source bytes for {name}")
             hashes[name] = sha256(extracted)
 
@@ -80,7 +81,7 @@ def verify(work, revision, target, bundle_digest):
     low_quality = any(n.get("descriptor", {}).get("id") == "rust/diagnostic/database-quality" for n in notifications)
     alerts = Counter(result["ruleId"] for result in run["results"])
     report = {
-        "revision": revision, "rustTree": tree, "target": target, "bundleSha256": bundle_digest,
+        "revision": revision, "rustTree": tree, "yamlSourceTree": git("rev-parse", revision + ":tools/rust-qa/yaml/src").decode().strip(), "target": target, "bundleSha256": bundle_digest,
         "cliVersion": driver["semanticVersion"], "packs": packs, "analysisCompleted": True,
         "sourceSha256": hashes, "semanticCoverage": coverage, "lowDatabaseQuality": low_quality, "executedQueries": queries,
         "securityRules": rules, "suiteSha256": SUITE_SHA256, "alerts": dict(alerts), "notificationLevels": dict(levels),

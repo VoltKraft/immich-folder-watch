@@ -7,6 +7,7 @@ mod album_and_repair;
 pub mod album_store;
 pub mod backup;
 pub mod config_validation;
+pub mod config_yaml;
 pub mod initialization;
 pub mod pre_migration;
 pub mod recovery;

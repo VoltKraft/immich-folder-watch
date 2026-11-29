@@ -325,7 +325,11 @@ The `ifw-persistence` library reads persisted synchronization state from a
 standalone SQLite v1 backup in a caller-controlled directory. Supply a
 detached backup made after Quit or by a consistent backup operation.
 From the repository root, use the same compiler and Cargo home as above.
-After source verification the build can run offline.
+Prepare the Cargo directory source before the first workspace build. The
+preparation verifies the SQLite and YAML archive pins and original notices,
+and applies the reviewed base64 source filter. The normal Cargo build then
+uses the resulting directory offline. Run Cargo from `rust/` so it loads
+the repository's SQLite flags and source configuration.
 
 ```bash
 python3 -B tools/rust-qa/workspace_sources.py x86_64-unknown-linux-gnu --fetch
@@ -342,6 +346,14 @@ snapshot. The album writer operates on an initialized database in an existing
 transaction using the original stored keys.
 [Album ownership and compatibility](rust/acceptance.md#rw-03-album-ownership-and-repair-records) ·
 [Replay on signed backups](../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
+
+The same product library decodes a bounded slice of original YAML bytes.
+It returns the original digest and encoding together with the normalized
+settings. A decoding error permits inspection and prevents conversion to
+an editable document. The borrowed view checks the typed watch and retry
+integers in shipping validation order.
+[Shared configuration model](../tools/rust-qa/yaml/src/model.rs) ·
+[Rust product reader](../rust/crates/ifw-persistence/src/config_yaml.rs).
 
 On Linux, `--repair-codec` in the native storage assessment also runs the
 shipping journal reader on synthetic databases and compares its timestamp

@@ -1,77 +1,213 @@
-"""Verify the product's locked SQLite, JSON and SHA-256 inputs before running build scripts."""
-
+"""Materialize the reviewed directory source, then check the actual frozen product graphs."""
 import argparse
+from collections import defaultdict
+import hashlib
 import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import tomllib
-
-from storage.evidence import sha256, target_graph, verify_sources
 
 
 QA = Path(__file__).resolve().parent
 ROOT = QA.parents[1]
-REVIEW = QA / "storage/inputs.json"
+STORAGE = QA / "storage/inputs.json"
+YAML = QA / "yaml/inputs.json"
+
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
-# Locked product subset of the reviewed storage assessment, including inactive dependencies.
-PRODUCT_PACKAGES = {
-    "bitflags", "block-buffer", "cc", "cfg-if", "cpufeatures", "crypto-common", "digest",
-    "fallible-iterator", "fallible-streaming-iterator", "find-msvc-tools", "hybrid-array",
-    "itoa", "libc", "libsqlite3-sys", "memchr", "pkg-config", "proc-macro2", "quote", "rusqlite",
-    "serde", "serde_core", "serde_derive", "serde_json", "sha2", "shlex", "smallvec", "syn",
-    "typenum", "unicode-ident", "vcpkg", "zmij",
-}
+MANIFEST_SHA256 = "eb2fc39e7d7b7adc518f7353e6408d21187166fd7dd0c16545a1a76e9d4b829d"
+DIRECTORY = Path("..", "artifacts", "rust", "workspace-sources", MANIFEST_SHA256, "vendor")
 
 
-def verify(workspace, target, env, fetch):
-    review = json.loads(REVIEW.read_bytes())
-    expected = [p for p in review["packages"] if p["name"] in PRODUCT_PACKAGES]
-    lock = workspace / "Cargo.lock"
+def sha256(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def yaml_inputs():
+    pins = ROOT / "rust/audit/yaml-text-profiles.json"
+    digests = json.loads(pins.read_bytes())
+    tables = ROOT / "rust/crates/ifw-persistence/src/config_yaml/profiles"
+    profiles = ["icu-15.1.0", "icu-17.0.0", "managed-10.0.12"]
+    if set(digests["profileSha256"]) != set(profiles):
+        raise ValueError("The expected set of qualified text profiles changed")
+    assets = {tables / (name + ".json"): digests["profileSha256"][name] for name in profiles}
+    assets[tables / "Unicode-LICENSE.txt"] = digests["unicodeNoticeSha256"]
+    for path, expected in assets.items():
+        if sha256(path) != expected:
+            raise ValueError("Unexpected embedded YAML text input: " + path.name)
+    return [pins, *assets, YAML.parent / "text-profiles/generate.py", QA / "legacy/casing_profiles.py",
+            QA / "legacy/licenses/Unicode-LICENSE.txt", QA / "legacy-invariant/managed-invariant-10.0.12.tsv",
+            YAML, YAML.parent / "prepare.py", YAML.parent / "Cargo.lock", YAML.parent / "Cargo.toml",
+            *sorted((YAML.parent / "src").rglob("*.rs"))]
+
+
+def yaml_hashes():
+    return {p.relative_to(ROOT).as_posix(): sha256(p) for p in yaml_inputs()}
+
+
+def union_packages(storage, yaml):
+    packages = {p["name"]: p for p in storage["packages"]}
+    for item in yaml["packages"]:
+        previous = packages.get(item["name"])
+        if previous:
+            def identity(row):
+                return (row["version"], row["archive_sha256"], row["license_selected"],
+                        {n["path"]: n["sha256"] for n in row["notices"]})
+            if identity(previous) != identity(item):
+                raise ValueError("Conflicting original archive or license notice for " + item["name"])
+        packages[item["name"]] = item
+    return [packages[k] for k in sorted(packages)]
+
+
+def workspace_inputs(workspace, packages, sqlite_flags):
+    config = tomllib.loads((workspace / ".cargo/config.toml").read_text(encoding="utf-8"))
+    for key, value in (("LIBSQLITE3_FLAGS", sqlite_flags), ("LIBSQLITE3_SYS_USE_PKG_CONFIG", "0")):
+        if config["env"].get(key) != {"value": value, "force": True}:
+            raise ValueError("Unexpected SQLite configuration for " + key)
+    sources = {"crates-io": {"replace-with": "reviewed-workspace"},
+               "reviewed-workspace": {"directory": DIRECTORY.as_posix()}}
+    if config.get("source") != sources or config.get("registries") != {"ifw-reviewed": {"index": "https://github.com/rust-lang/crates.io-index"}}:
+        raise ValueError("Missing mandatory reviewed Cargo directory source")
     locked = {(p["source"], p["name"], p["version"], p["checksum"])
-              for p in tomllib.loads(lock.read_text(encoding="utf-8"))["package"] if "source" in p}
-    if locked != {(CRATES_IO, p["name"], p["version"], p["archive_sha256"]) for p in expected}:
-        raise ValueError("Product Cargo.lock differs from the reviewed storage and JSON archives")
-    config = tomllib.loads((workspace / ".cargo/config.toml").read_text(encoding="utf-8"))["env"]
-    for key, value in (("LIBSQLITE3_FLAGS", review["sqlite"]["flags"]), ("LIBSQLITE3_SYS_USE_PKG_CONFIG", "0")):
-        if config.get(key) != {"value": value, "force": True}:
-            raise ValueError(f"Workspace config differs from the reviewed SQLite input for {key}")
+              for p in tomllib.loads((workspace / "Cargo.lock").read_text(encoding="utf-8"))["package"] if "source" in p}
+    if locked != {(CRATES_IO, p["name"], p["version"], p["archive_sha256"]) for p in packages}:
+        raise ValueError("Workspace lock differs from the original reviewed archives")
+
+
+def read_vendor(root, packages):
+    manifest_path = root / "source-manifest.json"
+    if sha256(manifest_path) != MANIFEST_SHA256:
+        raise ValueError("Unexpected product source manifest")
+    manifest = json.loads(manifest_path.read_bytes())
+    vendor = root / "vendor"
+    if {p.name for p in vendor.iterdir()} != {v["name"] for v in manifest["packages"]}:
+        raise ValueError("Unexpected package in the filtered workspace source")
+    reviews = {p["name"] + "-" + p["version"]: p for p in packages}
+    if set(reviews) != {p["name"] for p in manifest["packages"]}:
+        raise ValueError("The reviewed archive set changed")
+    for row in manifest["packages"]:
+        pin = reviews[row["name"]]
+        if (row["original_archive_sha256"] != pin["archive_sha256"]
+                or any(row["files"].get(item["path"]) != item["sha256"]
+                       for item in [*pin["notices"], *pin.get("native_sources", [])])
+                or ("source_filter" in pin and row["changes"] != pin["source_filter"])):
+            raise ValueError("The original native sources, filter or notices changed for " + row["name"])
+        folder = vendor / row["name"]
+        expected = row["files"]
+        files = list(folder.rglob("*"))
+        if folder.is_symlink() or any(p.is_symlink() for p in files):
+            raise ValueError("A checked source was replaced by a link in " + row["name"])
+        observed = {p.relative_to(folder).as_posix(): sha256(p) for p in files if p.is_file()}
+        checksum = ".cargo-checksum.json"
+        checksum_hash = observed.pop(checksum, None)
+        expected_checksum = {"files": expected, "package": row["original_archive_sha256"]}
+        if not checksum_hash or observed != expected or json.loads((folder / checksum).read_bytes()) != expected_checksum:
+            raise ValueError("Changed filtered product files in " + row["name"])
+    return manifest
+
+
+def materialize(workspace, packages, env, archive_home, fetch):
+    root = (workspace / DIRECTORY).resolve().parent
+    if not root.exists():
+        sys.path.insert(0, str(YAML.parent))
+        import prepare as yaml_sources
+        if fetch:
+            # Fetch original archives only. These standalone manifests do not run build scripts.
+            acquisition = dict(env, CARGO_HOME=str(archive_home))
+            for manifest in (STORAGE.parent / "Cargo.toml", YAML.parent / "Cargo.toml"):
+                subprocess.run(["cargo", "fetch", "--locked", "--manifest-path", str(manifest)],
+                               cwd=manifest.parent, env=acquisition, check=True)
+        root.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="preparing-", dir=root.parent) as tmp:
+            staged = Path(tmp) / "checked"
+            manifest = yaml_sources.prepare(archive_home, staged / "vendor", {"packages": packages})
+            yaml_sources.write_json(staged / "source-manifest.json", manifest)
+            if sha256(staged / "source-manifest.json") != MANIFEST_SHA256:
+                raise ValueError("Original crate files did not reproduce the qualified product directory source")
+            try:
+                staged.rename(root)
+            except OSError:
+                if not root.exists():
+                    raise
+    return read_vendor(root, packages)
+
+
+def union_graph(storage, yaml, target):
+    features = defaultdict(set)
+    for p in storage["target_graphs"][target] + yaml["target_graphs"][target]:
+        features[p["name"], p["version"]].update(p["features"])
+    return [{"name": n, "version": v, "features": sorted(f)} for (n, v), f in sorted(features.items())]
+
+
+def verify(workspace, target, env, fetch, archive_home=None):
+    from storage.evidence import target_graph
+    storage, yaml = (json.loads(p.read_bytes()) for p in (STORAGE, YAML))
+    packages = union_packages(storage, yaml)
+    if workspace != ROOT / "rust":
+        # Compare the actual compiler input bytes even when another workspace has the same path declarations.
+        def compiler_hashes(folder):
+            return {p.relative_to(folder).as_posix(): sha256(p)
+                    for p in [folder / "Cargo.toml", *(folder / "src").rglob("*.rs")]}
+
+        if compiler_hashes(workspace.parent / "tools/rust-qa/yaml") != compiler_hashes(YAML.parent):
+            raise ValueError("The staged first-party YAML compiler inputs differ from the reviewed originals")
+        for path in yaml_inputs():
+            if path.is_relative_to(ROOT / "rust"):
+                if sha256(workspace / path.relative_to(ROOT / "rust")) != sha256(path):
+                    raise ValueError("Staged YAML profile data or provenance differs: " + path.name)
+    workspace_inputs(workspace, packages, storage["sqlite"]["flags"])
+    manifest = materialize(workspace, packages, env, archive_home or Path(env["CARGO_HOME"]), fetch)
+    vendor = (workspace / DIRECTORY).resolve()
 
     def cargo(*args):
         return subprocess.check_output(["cargo", *args], cwd=workspace, env=env, encoding="utf-8")
 
-    # Unfiltered metadata includes archives for inactive conditional dependencies.
-    all_packages = json.loads(cargo("metadata", "--locked" if fetch else "--frozen", "--format-version", "1"))
+    all_packages = json.loads(cargo("metadata", "--frozen", "--format-version", "1"))["packages"]
+    canonical = [p for p in all_packages if p["name"] == "ifw-yaml-assessment"]
+    if len(canonical) != 1 or Path(canonical[0]["manifest_path"]).resolve() != workspace.parent / "tools/rust-qa/yaml/Cargo.toml":
+        raise ValueError("Cargo did not select the canonical first-party YAML library")
+    directories = set()
+    for p in all_packages:
+        if p["source"]:
+            folder = Path(p["manifest_path"]).resolve().parent
+            if folder.parent != vendor or folder.name != p["name"] + "-" + p["version"]:
+                raise ValueError("Cargo selected unreviewed workspace source for " + p["name"])
+            directories.add(folder.name)
+    if directories != {p["name"] for p in manifest["packages"]}:
+        raise ValueError("Cargo did not resolve all original reviewed package identities")
+    expected = union_graph(storage, yaml, target)
     metadata = json.loads(cargo("metadata", "--frozen", "--format-version", "1", "--filter-platform", target))
-    expected_graph = [p for p in review["target_graphs"][target] if p["name"] in PRODUCT_PACKAGES]
-    if target_graph(metadata) != expected_graph:
-        raise ValueError("Product package features differ from the reviewed target metadata")
-
-    # Cargo metadata includes serde_core/result from an inactive serde dependency.
-    # The original native assessment's normal/build tree and compiler enable only std.
-    normal_build = [dict(p, features=["std"]) if p["name"] == "serde_core" else p for p in expected_graph]
+    if target_graph(metadata) != expected:
+        raise ValueError("Product target metadata differs from the union of the reviewed graphs")
+    # The normal/build union is measured independently from metadata. It includes serde derive;
+    # serde_core/result is inactive in the SQLite-only tree but active with the YAML consumer.
     tree = cargo("tree", "--frozen", "--workspace", "--target", target, "--edges", "normal,build",
                  "--prefix", "none", "--no-dedupe", "--format", "{p}|{f}")
-    registry_ids = {f"{p['name']} v{p['version']}" for p in expected}
-    actual_rows = {line for line in tree.splitlines() if line.partition("|")[0] in registry_ids}
-    expected_rows = {f"{p['name']} v{p['version']}|{','.join(p['features'])}" for p in normal_build}
-    if actual_rows != expected_rows:
-        raise ValueError("Product normal/build features differ from the reviewed native graph")
-    with tempfile.TemporaryDirectory() as scratch:
-        counts = verify_sources(all_packages, {"packages": expected}, Path(env["CARGO_HOME"]), Path(scratch))
-    return {"target": target, "lockSha256": sha256(lock), "reviewSha256": sha256(REVIEW),
-            "graph": expected_graph, "normalBuildGraph": normal_build, "verifiedSourceFiles": counts,
-            "originalNotices": sum(len(p["notices"]) for p in expected)}
+    external = {f"{p['name']} v{p['version']}" for p in packages}
+    rows = [(package.removesuffix(" (proc-macro)"), features)
+            for package, _, features in (line.partition("|") for line in tree.splitlines())]
+    actual = {f"{package}|{features}" for package, features in rows if package in external}
+    wanted = {f"{p['name']} v{p['version']}|{','.join(p['features'])}" for p in expected}
+    if actual != wanted:
+        raise ValueError(f"Normal/build features differ for {target}: extra={actual-wanted}, missing={wanted-actual}")
+    return {"target": target, "lockSha256": sha256(workspace / "Cargo.lock"), "reviewSha256": sha256(STORAGE),
+            "yamlInputs": yaml_hashes(), "yamlReviewSha256": sha256(YAML), "filteredSourceManifestSha256": MANIFEST_SHA256,
+            "graph": expected, "normalBuildGraph": expected, "originalNotices": sum(len(p["notices"]) for p in packages),
+            "verifiedSourceFiles": {p["name"]: len(p["files"]) for p in manifest["packages"]}}
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("target", choices=sorted(json.loads(REVIEW.read_bytes())["target_graphs"]))
+    parser.add_argument("target", choices=sorted(json.loads(STORAGE.read_bytes())["target_graphs"]))
     parser.add_argument("--workspace", type=Path, default=ROOT / "rust")
-    parser.add_argument("--fetch", action="store_true", help="Allow Cargo to fetch missing pinned inputs")
+    parser.add_argument("--archive-home", type=Path, help="Cargo cache containing the original reviewed .crate files")
+    parser.add_argument("--fetch", action="store_true", help="Fetch missing originals for the private source preparation")
     args = parser.parse_args()
     env = os.environ.copy()
     env.setdefault("CARGO_HOME", str(ROOT / "artifacts/rust/cargo-home"))
     env["CARGO_HOME"] = str(Path(env["CARGO_HOME"]).resolve())
-    print(json.dumps(verify(args.workspace.resolve(), args.target, env, args.fetch), indent=2))
+    print(json.dumps(verify(args.workspace.resolve(), args.target, env, args.fetch,
+                            args.archive_home.resolve() if args.archive_home else None), indent=2))

@@ -84,3 +84,8 @@ rust/audit/gui-text-inputs.json text eol=lf
 rust/audit/notices/SPIRV-Headers whitespace=-blank-at-eof
 rust/audit/notices/weston-1.5.0-COPYING whitespace=-blank-at-eol
 rust/assets/fonts/* -text
+
+# Preserve the three generated Unicode text tables and their original notice.
+rust/crates/ifw-persistence/src/config_yaml/profiles/* -text
+rust/audit/yaml-text-profiles.json text eol=lf
+tools/rust-qa/legacy-invariant/managed-invariant-10.0.12.tsv text eol=lf

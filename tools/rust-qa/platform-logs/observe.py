@@ -185,8 +185,8 @@ def main():
     try:
         subprocess.run([sys.executable, ROOT / "tools/rust-qa/check-toolchain.py", args.target],
                        check=True, env=env, cwd=ROOT, timeout=15)
-        subprocess.run(["cargo", "build", "--frozen", "--release", "--manifest-path", "rust/Cargo.toml",
-                        "-p", "desktop-platform-log", "--example", "native_record"], cwd=ROOT, env=env, check=True,
+        subprocess.run(["cargo", "build", "--frozen", "--release",
+                        "-p", "desktop-platform-log", "--example", "native_record"], cwd=ROOT / "rust", env=env, check=True,
                        timeout=120)
         binary = target_dir / "release/examples" / ("native_record.exe" if os.name == "nt" else "native_record")
         report["binarySha256"] = digest(binary)

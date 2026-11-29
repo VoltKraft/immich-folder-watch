@@ -86,6 +86,10 @@ def gui_test_sources():
 def build_harnesses(output, suite, command, env=None, *, graph=None, directory=None, executable=None, project=ROOT, renderer=None):
     output.mkdir(parents=True, exist_ok=False)
     originals = gui_test_sources() if suite == "gui" else None
+    if suite == "workspace":
+        with (output / "workspace-sources.json").open("xb") as source_receipt:
+            subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/workspace_sources.py", TARGET, "--fetch"],
+                           env=env, check=True, stdout=source_receipt)
     compiler = output / "compiler.jsonl"
     with compiler.open("xb") as log:
         subprocess.run([*command, "--no-run", "--message-format=json-render-diagnostics"],
@@ -102,6 +106,11 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
                "suite": suite, "lockSha256": digest(LOCKS[suite]), "compilerSha256": digest(compiler),
                "binaries": binaries}
     if suite == "workspace":
+        from workspace_sources import yaml_hashes
+        sources = output / "workspace-sources.json"
+        if json.loads(sources.read_bytes())["yamlInputs"] != yaml_hashes():
+            raise ValueError("The YAML reader sources changed during compilation")
+        receipt["workspaceSourcesSha256"] = digest(sources)
         reader_stream = output / "snapshot-compiler.jsonl"
         with reader_stream.open("xb") as log:
             subprocess.run(["cargo", "build", "--frozen", "--release", "-p", "ifw-persistence",
@@ -139,8 +148,6 @@ def build(output):
     subprocess.run([sys.executable, ROOT / "tools/rust-qa/check-toolchain.py", TARGET], check=True)
     env = os.environ.copy()
     env.setdefault("CARGO_HOME", str(ROOT / "artifacts/rust/cargo-home"))
-    subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/workspace_sources.py", TARGET, "--fetch"],
-                   env=env, check=True)
     build_harnesses(output, "workspace", ["cargo", "test", "--workspace", "--all-targets", "--frozen"], env)
 
 
@@ -159,7 +166,14 @@ def run(archive, expected, output, suite="workspace"):
         rows = harnesses(stream)
         extra = []
         if suite == "workspace":
-            extra.extend(["snapshot-compiler.jsonl", "snapshot_rows.exe"])
+            from workspace_sources import MANIFEST_SHA256, yaml_hashes
+            source_receipt = kit.read("workspace-sources.json")
+            review = json.loads(source_receipt)
+            if (hashlib.sha256(source_receipt).hexdigest() != manifest["workspaceSourcesSha256"]
+                    or review["lockSha256"] != digest(LOCKS[suite]) or review["target"] != TARGET
+                    or review["filteredSourceManifestSha256"] != MANIFEST_SHA256 or review["yamlInputs"] != yaml_hashes()):
+                raise ValueError("The compiler source receipt differs from this guest checkout")
+            extra.extend(["workspace-sources.json", "snapshot-compiler.jsonl", "snapshot_rows.exe"])
             reader_stream = kit.read("snapshot-compiler.jsonl")
             reader = root / "snapshot_rows.exe"
             with kit.open(reader.name) as src, reader.open("xb") as dst:

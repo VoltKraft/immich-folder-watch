@@ -1,11 +1,11 @@
 # RW-02 YAML compatibility feasibility
 
-The maintained development-only
-[`tools/rust-qa/yaml`](../../tools/rust-qa/yaml) workspace performs real Rust YAML
-parsing/writing and real C# configuration readback. It is separate from both the
-application workspace and the storage assessment. No shipping dependency,
-configuration profile, migration routine or publication was changed. The C#
-component is an oracle, not a required Rust runtime.
+The [YAML assessment](../../tools/rust-qa/yaml) compares Rust parsing and
+writing with the shipping C# configuration loader and writer. The RW-03
+persistence crate now imports the same Rust library for typed configuration
+reading. Its [three embedded text profiles](../../tools/rust-qa/yaml/text-profiles/README.md)
+reproduce the qualified shipping globalization settings. C# runs during
+qualification.
 
 ## Repeated properties in the shipping configuration
 

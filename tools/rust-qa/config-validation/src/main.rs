@@ -8,30 +8,19 @@ use ifw_yaml_assessment::{
     codec, encoding,
     model::{Config, TextRules},
 };
-use serde_json::{Value, json};
+use serde_json::json;
 use std::{env, error::Error, fs::File, io, path::Path};
 
-fn messages(config: &Config) -> Result<Vec<String>, Box<dyn Error>> {
-    // These sections expose their wire fields through Serialize in the assessed model.
-    // Only synthetic profiles are used by this independent reader comparison.
-    let watch = serde_json::to_value(&config.watch)?;
-    let retry = serde_json::to_value(&config.retry)?;
-    let integer = |section: &Value, key: &str| -> Result<i32, &'static str> {
-        section
-            .get(key)
-            .and_then(Value::as_i64)
-            .and_then(|n| i32::try_from(n).ok())
-            .ok_or("missing typed scheduling field")
-    };
-    Ok(config_validation::validate_watch_and_retry(
-        integer(&watch, "batchIntervalSeconds")?,
-        integer(&watch, "maxBatchSize")?,
-        integer(&watch, "fileReadyTimeoutSeconds")?,
-        integer(&retry, "maxAttempts")?,
-        integer(&retry, "baseDelayMilliseconds")?,
+fn messages(config: &Config) -> Vec<String> {
+    config_validation::validate_watch_and_retry(
+        config.watch.batch_interval_seconds,
+        config.watch.max_batch_size,
+        config.watch.file_ready_timeout_seconds,
+        config.retry.max_attempts,
+        config.retry.base_delay_milliseconds,
     )
     .map(|error| error.to_string())
-    .collect())
+    .collect()
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -50,7 +39,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         Ok(raw) => {
             let editing = raw.normalize(&rules);
             let runtime = editing.runtime(&env::current_dir()?)?;
-            json!({"parsed":true, "messages":messages(&runtime)?})
+            json!({"parsed":true, "messages":messages(&runtime)})
         }
         Err(_) => json!({"parsed":false}),
     };

@@ -10,6 +10,14 @@ qualification and RW-03 has started on storage.
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The ordinary Rust persistence crate now reads legacy YAML and exposes its
+original encoding and digest. The Fedora x64 product API matched 39 signed
+reference reads using three explicit text profiles. The shared parser also
+matched all 4,146 indentation cases on the signed reference in each of two
+globalization modes. Runtime validation of paths, server settings and logging,
+product saving and source profile selection remain open.
+[Configuration and recovery evidence](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
+
 The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader
 matched every field in four C# fixtures and six backups taken after the signed

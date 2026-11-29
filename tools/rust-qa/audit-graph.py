@@ -105,8 +105,7 @@ def repository_members():
     workspace = REPOSITORY / "rust"
     source = json.loads(subprocess.check_output([
         "cargo", "metadata", "--frozen", "--no-deps", "--format-version", "1",
-        "--manifest-path", str(workspace / "Cargo.toml"),
-    ]))
+    ], cwd=workspace))
     return {
         Path(p["manifest_path"]).resolve(): (p["name"], p["version"]) for p in source["packages"]
         if p["id"] in source["workspace_members"] and p["source"] is None

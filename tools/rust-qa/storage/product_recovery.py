@@ -21,9 +21,9 @@ def marked(path):
     return path
 
 
-def command(arguments, env, destination, expected=0):
+def command(arguments, env, destination, expected=0, input_bytes=None):
     with destination.open("xb") as out, destination.with_suffix(".log").open("xb") as err:
-        done = subprocess.run(arguments, env=env, cwd=ROOT, stdout=out, stderr=err, timeout=120)
+        done = subprocess.run(arguments, env=env, cwd=ROOT, input=input_bytes, stdout=out, stderr=err, timeout=120)
     if done.returncode != expected:
         raise RuntimeError(f"{destination.name} exited {done.returncode}; expected {expected}")
     return json.loads(destination.read_bytes())
@@ -54,18 +54,27 @@ def inspect_generation(area, seq, external_id, writer, env, receipt, expected_st
     return generation
 
 
-def config_verdict(area, csharp, env, identity, name, category):
+def config_verdict(area, writer, csharp, env, identity, name, category):
+    raw = (area / "profile/config.yaml").read_bytes()
     report = command([*csharp, "--check-migration-config", area, "profile/config.yaml"], env, area / (name + ".json"))
     if (any(report[k] != v for k, v in identity.items()) or report["category"] != category or
-            report["valid"] is not (category == "valid") or report["sha256"] != sha256(area / "profile/config.yaml")):
+            report["valid"] is not (category == "valid") or report["sha256"] != hashlib.sha256(raw).hexdigest()):
         raise ValueError("The shipping configuration verdict differs from the expected bytes, runtime or category")
+    native = command([writer, "--check-scheduling"], env, area / f"native-{name}.json", input_bytes=raw)
+    expected = {"parsed": False} if category == "parse" else {
+        "parsed": True, "sha256": list(bytes.fromhex(report["sha256"])),
+        "codePage": 1200 if raw.startswith(b"\xff\xfe") else 65001, "hadDecodingErrors": False,
+        "schedulingErrors": ["retry.maxAttempts must be greater than zero."] if category == "validation" else [],
+    }
+    if native != expected:
+        raise ValueError("The native configuration reader disagrees with the original bytes or shipping scheduling verdict")
     return report
 
 
-def check_approval(area, seq, yaml, encoding, signature, args, csharp, env, identity):
+def check_approval(area, seq, yaml, encoding, signature, writer, args, csharp, env, identity):
     config = area / "profile/config.yaml"
     original = config.read_bytes()
-    approved = config_verdict(area, csharp, env, identity, f"approved-{seq}", "valid")
+    approved = config_verdict(area, writer, csharp, env, identity, f"approved-{seq}", "valid")
     if seq == 1:
         alternate = yaml.replace("# Genération 1", "# Genération 9")
     else:
@@ -78,7 +87,7 @@ def check_approval(area, seq, yaml, encoding, signature, args, csharp, env, iden
     pending = config.with_suffix(".pending")
     shutil.copyfile(stage, pending)
     pending.replace(config)
-    config_verdict(area, csharp, env, identity, f"alternate-{seq}", "valid")
+    config_verdict(area, writer, csharp, env, identity, f"alternate-{seq}", "valid")
     db_before = {p.name: sha256(p) for p in config.parent.glob("sync-state.db*")}
     backups = area / "backups"
     prior = {p.name: tree(p) for p in backups.iterdir()}
@@ -96,13 +105,13 @@ def check_approval(area, seq, yaml, encoding, signature, args, csharp, env, iden
     return approved["sha256"]
 
 
-def invalid_configs(area, fixtures, csharp, env, identity):
+def invalid_configs(area, fixtures, writer, csharp, env, identity):
     original = (fixtures / "config/legacy.input.yaml").read_text(encoding="utf-8")
     config = area / "profile/config.yaml"
     for category, value in (("validation", "0"), ("parse", "not-an-integer")):
         config.write_text(original + f"\nretry:\n  maxAttempts: {value}\n", encoding="utf-8")
         shutil.copyfile(config, area / f"invalid-{category}.original")
-        config_verdict(area, csharp, env, identity, "invalid-" + category, category)
+        config_verdict(area, writer, csharp, env, identity, "invalid-" + category, category)
 
 
 def publish(area, seq, mode, external_id, writer, env, fixtures, csharp, identity):
@@ -139,7 +148,7 @@ def publish(area, seq, mode, external_id, writer, env, fixtures, csharp, identit
             for suffix in ("", "-wal"):
                 shutil.copyfile(str(source) + suffix, area / f"before-{seq}.raw{suffix}")
         args = [writer, "--profile-set", area, journal, str(seq), external_id]
-        approved = check_approval(area, seq, yaml, encoding, signature, args, csharp, env, identity)
+        approved = check_approval(area, seq, yaml, encoding, signature, writer, args, csharp, env, identity)
         receipt = command([*args, approved], env, area / f"init-{seq}.json")
     shutil.copyfile(standalone(source), area / f"after-{seq}.db")
     return inspect_generation(area, seq, external_id, writer, env, receipt, expected_state, raw), language, size, journal
@@ -227,7 +236,7 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
             source.executescript((fixtures / f"sqlite/{mode}.sql").read_text(encoding="utf-8"))
             source.executescript("DROP TABLE sync_account_status; PRAGMA user_version=0; "
                                  "UPDATE sync_entries SET rowid=-17 WHERE relative_path='download.bin';")
-        invalid_configs(area, fixtures, csharp, env, identity)
+        invalid_configs(area, fixtures, writer, csharp, env, identity)
         generations = {}
         for seq in (1, 2):
             generation, language, size, journal = publish(area, seq, mode, external_id, writer, env, fixtures, csharp, identity)
@@ -244,10 +253,12 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
         for seq, record in generations.items():
             if tree(area / "backups" / f"ifw-backup-{int(seq):016x}") != record["files"]:
                 raise ValueError("An original generation changed during restart or refusal")
+        native_names = ("invalid-parse", "invalid-validation", "approved-1", "alternate-1", "approved-2", "alternate-2")
         report[mode] = {"profileId": external_id, "generations": generations, "refusals": failures,
+                        "nativeConfig": {name: sha256(area / f"native-{name}.json") for name in native_names},
                         "invalidConfigs": {k: sha256(area / f"invalid-{k}.json") for k in ("parse", "validation")}}
     result = {**identity, "writer": sha256(writer), "profiles": report}
     write_json(output / "result.json", result)
     return {"writer": result["writer"], "assembly": identity["assembly"], "core": identity["core"],
-            "generations": 4, "refusals": 14, "staleApprovals": 4, "invalidConfigs": 4,
+            "generations": 4, "refusals": 14, "staleApprovals": 4, "invalidConfigs": 4, "nativeConfigReads": 12,
             "receipt": sha256(output / "result.json")}

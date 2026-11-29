@@ -35,3 +35,10 @@ See [build/provenance details](docs/reduced-avalonia.md) and the
 Tmds.DBus.Protocol 0.94.1 is MIT-licensed. Its upstream source is commit
 `b4a7fed0b878f74cb54f7cca84d2889af4e596ba`; the complete upstream COPYING text is
 retained by Flatpak packaging. These updates do not change the Windows WPF host.
+
+## Rust legacy YAML text profiles
+
+The qualified text profiles derive from the Unicode Character Database 15.1.0,
+16.0.0 and 17.0.0, © 1991–2026 Unicode, Inc., under the Unicode License v3.
+Include the complete original notice with distributions containing these data.
+[Unicode License v3](rust/crates/ifw-persistence/src/config_yaml/profiles/Unicode-LICENSE.txt).

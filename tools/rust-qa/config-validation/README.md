@@ -12,4 +12,4 @@ python3 tools/rust-qa/config-validation/check.py \
   --output artifacts/rust/config-validation/linux-x64
 ```
 
-The check verifies the archive digest and native feature graph before compiling in a temporary, empty Cargo home. Its binary uses the existing YAML model's Serde representation to read the numeric fields. The product validator accepts those five integers directly and has no YAML or Serde dependency.
+The check verifies the archive digest and native feature graph before compiling in a temporary, empty Cargo home. Its binary reads the five integers directly from the normalized YAML model and passes them to the same validator used by the product configuration view.

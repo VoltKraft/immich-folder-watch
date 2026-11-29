@@ -170,6 +170,9 @@ def main() -> int:
     product_clock = args.product_clock or args.compile_for_local_vm
     build_product = any((product_albums, product_repairs, product_backup, worker_handoff, product_initialization, product_clock))
     if build_product or args.repair_codec:
+        sys.path.insert(0, str(HERE.parent))
+        from workspace_sources import yaml_inputs
+        extra_inputs.extend(yaml_inputs())
         workspace = ROOT / "rust"
         crate = workspace / "crates/ifw-persistence"
         extra_inputs.extend([workspace / ".cargo/config.toml", workspace / "Cargo.lock",
@@ -323,7 +326,8 @@ def main() -> int:
         assembly = work / "dotnet/bin/StorageReadback/release/StorageReadback.dll"
         result["csharpAssemblySha256"] = sha256(assembly)
         if build_product or args.repair_codec:
-            command("product-sources", [sys.executable, "-B", str(HERE.parent / "workspace_sources.py"), args.target])
+            command("product-sources", [sys.executable, "-B", str(HERE.parent / "workspace_sources.py"), args.target,
+                                        *([] if args.offline else ["--fetch"])])
         if args.repair_codec:
             command("repair-scalar-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
                                             "-p", "ifw-legacy", "--bin", "legacy-probe"], cwd=workspace)

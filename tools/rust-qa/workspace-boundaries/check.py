@@ -165,7 +165,7 @@ def inspect(workspace, target, cargo, env):
     for name, root in sorted(roots.items()):
         profiles[name], problems = profile(workspace, name, root, packages, children)
         violations.extend(problems)
-    manifests = [Path(packages[key]["manifest_path"]) for key in members.values()]
+    manifests = [Path(p["manifest_path"]) for p in packages.values() if p["source"] is None]
     return profiles, sorted(set(violations)), manifests
 
 

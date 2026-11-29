@@ -179,6 +179,9 @@ to reconcile project decisions, defaults, and recorded state.
   pass the digest of the independently validated YAML bytes to the initializer.
   Verify a subsequent save is refused before SQLite or backup reservation, then reopen the restored profile with both shipping readers.
   Compare [watch and retry settings](tools/rust-qa/config-validation/README.md) after typed YAML loading when changing their validation.
+  Build the [product YAML reader](rust/crates/ifw-persistence/src/config_yaml.rs)
+  with the reviewed Cargo directory source and its original notices.
+  Exercise the read-only result of a lossy decode before permitting edits.
   Check [account transfer history](tools/rust-qa/storage/README.md#recording-successful-transfers) with
   both native stores writing the same profile and with simultaneous completions.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the

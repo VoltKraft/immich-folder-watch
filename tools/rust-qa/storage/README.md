@@ -88,6 +88,13 @@ its sidecars and all prior backups across that refusal. Two additional
 inputs per profile exercise a nonpositive retry count and a nonnumeric one.
 Their failed verdicts stay in the test output.
 
+The same native Rust executable also reads these twelve configuration inputs
+through the product YAML decoder. For each readable document the observer
+checks the original byte digest, BOM-derived encoding and ordered scheduling
+errors. The nonnumeric retry count must fail typed decoding. The test
+explicitly selects the Unicode 15.1 profile for these casing-independent
+values. The full shipping validator still supplies the approval digest.
+
 The Rust initializer seals the exact configuration bytes and the standalone
 SQLite snapshot. The product verifier reopens the generation with its expected
 profile identity and sequence. The Rust restore operation writes both files

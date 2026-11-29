@@ -66,27 +66,77 @@ pub fn compatible_input<'a>(
     input: &'a str,
     options: &serde_saphyr::Options,
 ) -> Result<Cow<'a, str>, Failure> {
-    let Some(lines) = Lines::for_input(input) else {
+    let lines = Lines::for_input(input);
+    if lines.is_none() && !(input.contains(['"', '[', '{']) && input.contains(['\r', '\n'])) {
         return Ok(Cow::Borrowed(input));
-    };
-    let syntax = lines.syntax.as_str();
+    }
+    let syntax = lines.as_ref().map_or(input, |lines| lines.syntax.as_str());
     // Check nesting, node, alias and replay limits before inspecting individual token spans.
-    serde_saphyr::from_str_with_options::<serde::de::IgnoredAny>(syntax, options.clone())
-        .map_err(classify)?;
+    if lines.is_some() {
+        serde_saphyr::from_str_with_options::<serde::de::IgnoredAny>(syntax, options.clone())
+            .map_err(classify)?;
+    }
     // The admitted original is bounded at the codec entry. A generated YAML escape can
     // take up to six bytes per input byte, independently of the decoded scalar budget.
     let limit = 6 * input.len() + 2;
     let mut output = String::new();
     let mut copied = 0;
     let mut previous = 0;
-    let mut controls = lines.block_controls.as_slice();
+    let mut controls = lines
+        .as_ref()
+        .map_or(&[][..], |lines| lines.block_controls.as_slice());
+    let mut block_indents = Vec::new();
+    let mut flow_depth = 0usize;
     for token in Scanner::with_options(StrInput::new(syntax), parser_options(options)) {
         let (span, kind) = token.map_err(|_| Failure::InvalidYaml)?.into_parts();
         let start = span.start.byte_offset().ok_or(Failure::InvalidYaml)?;
         let end = span.end.byte_offset().ok_or(Failure::InvalidYaml)?;
         let lower = previous.min(start);
         previous = previous.max(end);
-        let TokenType::Scalar(style, decoded) = kind else {
+        let (style, decoded) = match kind {
+            TokenType::BlockMappingStart | TokenType::BlockSequenceStart => {
+                block_indents.push(span.start.col());
+                continue;
+            }
+            TokenType::BlockEnd => {
+                block_indents.pop();
+                continue;
+            }
+            TokenType::FlowMappingStart | TokenType::FlowSequenceStart => {
+                flow_depth += 1;
+                continue;
+            }
+            TokenType::FlowMappingEnd | TokenType::FlowSequenceEnd => {
+                flow_depth = flow_depth.saturating_sub(1);
+                continue;
+            }
+            TokenType::Scalar(style, decoded) => (style, decoded),
+            _ => continue,
+        };
+        if let Some(&indent) = block_indents.last() {
+            let raw = if let Some(lines) = &lines {
+                &input[lines.original(start)..lines.original(end)]
+            } else {
+                &input[start..end]
+            };
+            match style {
+                ScalarStyle::DoubleQuoted => check_quoted_indent(raw, indent)?,
+                ScalarStyle::Plain if flow_depth > 0 => {
+                    // YamlDotNet checks each plain content character, including the first on
+                    // a new key or value. Flow punctuation and quoted tokens have their own rules.
+                    if span.start.col() <= indent
+                        || raw.split(BREAKS).skip(1).any(|line| {
+                            let content = line.trim_start_matches([' ', '\t']);
+                            !content.is_empty() && line.len() - content.len() <= indent
+                        })
+                    {
+                        return Err(Failure::InvalidYaml);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some(lines) = lines.as_ref() else {
             continue;
         };
         let is_block = matches!(style, ScalarStyle::Literal | ScalarStyle::Folded);
@@ -167,13 +217,34 @@ pub fn compatible_input<'a>(
         return Err(Failure::InvalidYaml);
     }
     if copied == 0 {
-        return Ok(Cow::Owned(lines.syntax));
+        return Ok(lines.map_or(Cow::Borrowed(input), |lines| Cow::Owned(lines.syntax)));
     }
     if syntax.len() - copied > limit.saturating_sub(output.len()) {
         return Err(Failure::InputBytes);
     }
     output.push_str(&syntax[copied..]);
     Ok(Cow::Owned(output))
+}
+
+// YamlDotNet requires each nonblank continuation of a double-quoted scalar to
+// start beyond its enclosing block. Flow collections do not establish a new
+// block indent. A tab advances the scanner cursor by one character.
+fn check_quoted_indent(mut raw: &str, block_indent: usize) -> Result<(), Failure> {
+    while let Some(offset) = raw.find(BREAKS) {
+        let (line, rest) = raw.split_at(offset);
+        raw = skip_break(rest, rest.chars().next().expect("matched physical break"));
+        let content = raw.trim_start_matches([' ', '\t']);
+        let column = raw.len() - content.len();
+        if column <= block_indent && !content.starts_with(BREAKS) {
+            // A closing quote directly after an escaped break ends the scalar
+            // before the shipping scanner checks the next line's indentation.
+            if raw == "\"" && line.bytes().rev().take_while(|&b| b == b'\\').count() % 2 == 1 {
+                break;
+            }
+            return Err(Failure::InvalidYaml);
+        }
+    }
+    Ok(())
 }
 
 fn header_offset(syntax: &str, lo: usize, start: usize, indicator: char) -> Result<usize, Failure> {
@@ -332,4 +403,88 @@ fn append_flow_space<'a>(
         }
     }
     body
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::codec::{MAX_TEXT_BYTES, options, parse};
+
+    fn accepts(input: &str) -> bool {
+        parse(input, options(), MAX_TEXT_BYTES).is_ok()
+    }
+
+    #[test]
+    fn only_double_quotes_require_continuation_beyond_the_enclosing_block() {
+        for br in ["\n", "\r\n", "\r", "\u{85}", "\u{2028}", "\u{2029}"] {
+            let context = "watch:\n  sources:\n    - path: Photos\n      excludeFileNames: [";
+            for (quote, columns, accepted) in [('"', 6, false), ('"', 7, true), ('\'', 0, true)] {
+                let spaces = " ".repeat(columns);
+                assert_eq!(
+                    accepts(&format!("{context}{quote}One{br}{spaces}Two{quote}]")),
+                    accepted
+                );
+            }
+            assert!(accepts(&format!(
+                "{{logging: {{logDirectory: \"One{br}Two\"}}}}"
+            )));
+            assert!(!accepts(&format!(
+                "logging: {{logDirectory: \"One{br}Two\"}}"
+            )));
+        }
+    }
+
+    #[test]
+    fn block_tokens_define_the_indent_through_nested_flows_and_dedents() {
+        assert!(!accepts("unknown:\n  - {a: [\"One\n  Two\"]}"));
+        assert!(accepts("unknown:\n  - {a: [\"One\n   Two\"]}"));
+        assert!(accepts(
+            "unknown:\n  - {a: 1}\nlogging: {logDirectory: \"One\n Two\"}"
+        ));
+        assert!(accepts("unknown: |\n  \"One\n  Two\"\n# \"literal comment"));
+    }
+
+    #[test]
+    fn tabs_blank_lines_and_escaped_breaks_follow_the_shipping_quote_scanner() {
+        let start = "logging:\n  logDirectory: \"One";
+        for (tail, accepted) in [
+            ("\n\n  Two\"", false),
+            ("\n\n \t Two\"", true),
+            ("\n\"", false),
+            ("\\\n\"", true),
+            ("\\\n \"", false),
+            ("\\\\\n\"", false),
+            ("\\\r\u{85}\"", false),
+            ("\\\n   Two\"", true),
+        ] {
+            assert_eq!(accepts(&format!("{start}{tail}")), accepted);
+        }
+    }
+}
+
+#[cfg(test)]
+mod flow_indent_tests {
+    use crate::codec::{MAX_TEXT_BYTES, options, parse};
+
+    #[test]
+    fn flow_plain_keys_values_and_continuations_start_beyond_the_block() {
+        let accepts = |s: &str| parse(s, options(), MAX_TEXT_BYTES).is_ok();
+        for br in ["\n", "\r\n", "\r", "\u{85}", "\u{2028}", "\u{2029}"] {
+            for (prefix, suffix) in [
+                ("logging: {level: info,", "logDirectory: existing}"),
+                ("logging: {logDirectory:", "existing}"),
+                ("logging: {logDirectory: first", "second}"),
+                ("unknown: [entry,", "second]"),
+            ] {
+                assert!(!accepts(&format!("{prefix}{br}{suffix}")));
+                assert!(accepts(&format!("{prefix}{br} {suffix}")));
+            }
+            assert!(accepts(&format!(
+                "{{logging: {{logDirectory:{br}existing}}}}"
+            )));
+            assert!(accepts(&format!(
+                "logging: {{level: info,{br}\"logDirectory\":{br}'ok'{br}}}"
+            )));
+            assert!(accepts(&format!("unknown: [one{br}, two{br}]")));
+        }
+    }
 }

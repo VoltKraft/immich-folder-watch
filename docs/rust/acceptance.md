@@ -403,6 +403,32 @@ parsing. The remaining 36 reached the numeric checks. The comparison in
 `a7ffd6be0f12eb5490332cc994832d1d0c5e9800833f65fd90c1676c610f435a`.
 Source directory admission, server settings and logging have separate rules.
 
+The production workspace now reads the captured configuration through
+`ifw_persistence::config_yaml`. It exposes the normalized sections, original
+byte digest, file encoding and decoding-error flag. A document with encoding
+replacements can be inspected. The API requires a lossless decode before
+granting an editable value. For an independently identified source installation,
+callers can select one of three embedded Unicode profiles. The native Fedora
+x64 release library matched 39 shipping reads (13 inputs under all three
+profiles) for normalization of extensions, names and related fields.
+The offline inputs and original notice are documented in the
+[profile guide](../../tools/rust-qa/yaml/text-profiles/README.md).
+The comparison in
+`artifacts/rust/yaml-assessment/runtime-text-34bd4ad/product-adapter/receipts/result.json`
+has SHA-256 `6827885e78560cc414a55e8ae23032a78bb9862235afffbe6e2d06c6ef91d886`.
+
+The shared parser now checks indentation on physical continuations of
+double-quoted scalars and on plain scalar content in flow collections. On
+Fedora x64 the signed 3.0.4 reader and Rust agreed on all 4,146 generated
+inputs in both default ICU and managed invariant modes. In each mode 3,221
+inputs produced the expected values and 925 failed parsing. The signed reader
+also consumed the existing Rust output in 268 editing and runtime checks.
+The comparison in
+`artifacts/rust/yaml-assessment/physical-break-indent-34bd4ad/verified.json`
+has SHA-256 `e19f7929f692297c3e67cc5a44fb350a9735d5a4888c623e897b37d0f188f773`.
+Selecting the appropriate rules for an unknown installation, full runtime
+validation and writing edited product configuration remain open.
+
 At `58de610` the native workspace passed 118 tests on each Ubuntu target
 and 110 on each Windows target. Each host checked four original approvals
 and four same-length replacements. Database, WAL, SHM and prior backup

@@ -1,9 +1,10 @@
 # Native YAML compatibility assessment
 
-This standalone development workspace exercises actual serde-saphyr parsing and
-writing against the shipping C# configuration loader/writer. It is not an
-application dependency, profile editor or migration utility. Only synthetic
-reviewed fixtures and new artifact directories are used.
+The Rust candidate imports this workspace's library for typed configuration
+reading. The standalone assessment compares its parser and writer with the
+shipping C# loader and writer using synthetic fixtures and fresh artifact
+directories. The product API and its three qualified Unicode profiles are
+described in the [text profile guide](text-profiles/README.md).
 
 With Python 3.11+, the pinned native Rust compiler and .NET SDK available:
 

@@ -10,6 +10,7 @@ import subprocess
 import sys
 
 from legacy.oracle_runtime import RUNTIME_VERSION
+from workspace_sources import yaml_hashes
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,6 +51,7 @@ def main():
         "target": args.target,
         "operatingSystem": platform.platform(),
         "lockSha256": hashlib.sha256((WORKSPACE / "Cargo.lock").read_bytes()).hexdigest(),
+        "yamlInputs": yaml_hashes(),
         "steps": {},
     }
     oracle_dll = cargo_target / "scalar-oracle/LegacyScalarOracle.dll"
@@ -110,6 +112,10 @@ def main():
             except subprocess.TimeoutExpired:
                 status = 124
                 stream.write(b"Timed out after 900 seconds.\n")
+        if name == "release-probes" and result["yamlInputs"] != yaml_hashes():
+            with log.open("ab") as stream:
+                stream.write(b"The YAML reader inputs changed during the native builds.\n")
+            status = 1
         result["steps"][name] = {"exitCode": status, "log": log.name}
         if name == "tests" and os.name == "nt":
             lines = log.read_text(encoding="utf-8", errors="replace").splitlines()

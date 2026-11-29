@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Back up the original configuration and SQLite state together before a Rust schema change. Restore a verified pair into a fresh private directory, preserving the configuration encoding and rejecting mixed or incomplete backups.
 - Require the digest of the configuration checked by the caller before initializing a Rust storage profile. A changed YAML file leaves the SQLite database and backup sequence available for a retry.
 - Validate the five watch and retry scheduling integers in Rust and report every nonpositive field in the same order as .NET 3.0.4.
+- Read the original shipping YAML bytes through the Rust persistence library. It preserves the source digest and encoding and protects files with decoding errors from edits.
 - Initialize missing tables in known legacy SQLite profiles under one write transaction. Rust saves the original database first and backfills each account's sync history only when its history table was absent.
 - Capture how the signed Linux worker handles an equal-size file edit between starts, including its upload retry, unchanged control file and persisted sync history.
 - Use the Windows contrast palette for text, selections and buttons in the Rust feasibility window, including changes while the window is hidden.

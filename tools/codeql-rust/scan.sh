@@ -30,10 +30,10 @@ cli="$work/codeql/codeql"
 "$cli" version --format=json > "$out/codeql-version.json"
 rustc -vV > "$out/analysis-rustc.txt"
 grep -Fx 'commit-hash: b940084d7eb6a299eb4bfeb8e34901bc051e7ac4' "$out/analysis-rustc.txt"
-git archive --format=tar "$revision:rust" | tar -x -C "$work/source"
-
+python3 -B "$root/tools/rust-qa/workspace_sources.py" "$target" --fetch > "$out/workspace-sources.json"
+git archive --format=tar "$revision" rust tools/rust-qa/yaml/{Cargo.toml,Cargo.lock,src} | tar -x -C "$work/source"
+python3 -B "$root/tools/codeql-rust/stage.py" "$work/source"
 cd "$work/source"
-python3 -B "$root/tools/rust-qa/workspace_sources.py" "$target" --workspace "$work/source" --fetch > "$out/workspace-sources.json"
 export CARGO_NET_OFFLINE=true
 "$cli" database create "$work/db" --language=rust --build-mode=none --source-root="$work/source" \
     --extractor-option="cargo_target=$target" --threads=2 --common-caches="$work/cache" 2>&1 | tee "$out/extraction.log"

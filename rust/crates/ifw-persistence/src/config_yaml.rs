@@ -1,0 +1,214 @@
+//! Decode captured shipping configuration bytes using the caller's qualified legacy text rules.
+use crate::config_validation::{NonPositiveSetting, validate_watch_and_retry};
+use sha2::{Digest, Sha256};
+use yaml_codec::model::{Config, Immich, Localization, Logging, Retry, Watch};
+use yaml_codec::{codec, encoding};
+
+mod profiles;
+pub use profiles::{LegacyTextProfile, decode_with_profile};
+
+pub use yaml_codec::codec::{Failure, MAX_FILE_BYTES};
+pub use yaml_codec::encoding::Encoding;
+pub use yaml_codec::model::{Casing, TextRules};
+
+/// Settings for inspection, including documents which contained decoding errors.
+pub struct DecodedConfig {
+    settings: Config,
+    original_sha256: [u8; 32],
+    encoding: Encoding,
+    had_decoding_errors: bool,
+}
+
+/// Borrow the original normalized sections without exposing the assessment editor.
+#[derive(Clone, Copy)]
+pub struct ConfigView<'a> {
+    pub immich: &'a Immich,
+    pub watch: &'a Watch,
+    pub retry: &'a Retry,
+    pub logging: &'a Logging,
+    pub localization: &'a Localization,
+}
+
+impl ConfigView<'_> {
+    /// Return the scheduling fields rejected by the shipping runtime validator.
+    pub fn scheduling_errors(&self) -> impl Iterator<Item = NonPositiveSetting> {
+        validate_watch_and_retry(
+            self.watch.batch_interval_seconds,
+            self.watch.max_batch_size,
+            self.watch.file_ready_timeout_seconds,
+            self.retry.max_attempts,
+            self.retry.base_delay_milliseconds,
+        )
+    }
+}
+
+/// Settings whose original bytes decoded without replacements.
+pub struct EditableConfig(DecodedConfig);
+
+/// The original byte sequence contained an encoding error and must be preserved.
+#[derive(Debug, PartialEq, Eq)]
+pub struct LossyDecoding;
+
+impl std::fmt::Display for LossyDecoding {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("cannot edit a configuration containing decoding errors")
+    }
+}
+
+impl std::error::Error for LossyDecoding {}
+
+impl DecodedConfig {
+    /// Inspect the five configuration sections.
+    ///
+    /// ```compile_fail
+    /// use ifw_persistence::config_yaml::DecodedConfig;
+    /// fn change_demo_source(document: &DecodedConfig) {
+    ///     document.settings().clone().mutate();
+    /// }
+    /// ```
+    pub fn settings(&self) -> ConfigView<'_> {
+        ConfigView {
+            immich: &self.settings.immich,
+            watch: &self.settings.watch,
+            retry: &self.settings.retry,
+            logging: &self.settings.logging,
+            localization: &self.settings.localization,
+        }
+    }
+
+    /// SHA-256 of the complete original file, including its byte-order mark.
+    pub fn original_sha256(&self) -> [u8; 32] {
+        self.original_sha256
+    }
+
+    pub fn encoding(&self) -> Encoding {
+        self.encoding
+    }
+
+    pub fn had_decoding_errors(&self) -> bool {
+        self.had_decoding_errors
+    }
+
+    pub fn into_editable(self) -> Result<EditableConfig, LossyDecoding> {
+        if self.had_decoding_errors {
+            return Err(LossyDecoding);
+        }
+        Ok(EditableConfig(self))
+    }
+}
+
+impl EditableConfig {
+    pub fn document(&self) -> &DecodedConfig {
+        &self.0
+    }
+
+    /// Update the editing value. Runtime validation checks its permitted range when applying settings.
+    pub fn set_retry_max_attempts(&mut self, attempts: i32) {
+        self.0.settings.retry.max_attempts = attempts;
+    }
+}
+
+/// Apply shipping decoding, typed assignment order and editing normalization to these bytes.
+/// Runtime configuration validation and filesystem admission are separate operations.
+pub fn decode(bytes: &[u8], rules: &TextRules) -> Result<DecodedConfig, Failure> {
+    if bytes.len() > codec::MAX_FILE_BYTES {
+        return Err(Failure::InputBytes);
+    }
+    let decoded = encoding::read(bytes, codec::MAX_FILE_BYTES, codec::MAX_TEXT_BYTES)?;
+    let settings = codec::parse(&decoded.text, codec::options(), codec::MAX_TEXT_BYTES)?;
+    Ok(DecodedConfig {
+        settings: settings.normalize(rules),
+        original_sha256: Sha256::digest(bytes).into(),
+        encoding: decoded.encoding,
+        had_decoding_errors: decoded.had_errors,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // These numeric/encoding cases do not use a locale-sensitive mapping.
+    fn rules() -> TextRules {
+        let casing = serde_json::from_value(serde_json::json!({
+            "scalars": 1_112_064, "contextBatches": 272, "lower": [], "ordinal": [], "whitespace": []
+        })).unwrap();
+        TextRules::from_reference(casing).unwrap()
+    }
+
+    #[test]
+    fn validates_typed_scheduling_fields_and_legacy_defaults() {
+        let rules = rules();
+        let explicit = decode(
+            b"watch: {batchIntervalSeconds: 0, fileReadyTimeoutSeconds: -1}\nretry: {baseDelayMilliseconds: 0}",
+            &rules,
+        )
+        .unwrap();
+        assert!(explicit.settings().scheduling_errors().eq([
+            NonPositiveSetting::BatchIntervalSeconds,
+            NonPositiveSetting::FileReadyTimeoutSeconds,
+            NonPositiveSetting::BaseDelayMilliseconds,
+        ]));
+        assert_eq!(
+            decode(b"{}", &rules)
+                .unwrap()
+                .settings()
+                .scheduling_errors()
+                .count(),
+            0
+        );
+    }
+
+    #[test]
+    fn identifies_exact_utf16_bytes_through_a_valid_edit() {
+        let rules = rules();
+        let yaml = "# sample\r\nretry: {maxAttempts: 7}\r\n";
+        let mut bytes = vec![0xff, 0xfe];
+        bytes.extend(yaml.encode_utf16().flat_map(u16::to_le_bytes));
+        let doc = decode(&bytes, &rules).unwrap();
+        assert!(matches!(doc.encoding(), Encoding::Utf16Le));
+        assert!(!doc.had_decoding_errors());
+        assert_eq!(doc.settings().retry.max_attempts, 7);
+        assert_ne!(
+            doc.original_sha256(),
+            decode(yaml.as_bytes(), &rules).unwrap().original_sha256()
+        );
+        let mut editable = doc.into_editable().unwrap();
+        editable.set_retry_max_attempts(8);
+        assert_eq!(editable.document().settings().retry.max_attempts, 8);
+        assert_eq!(
+            editable.document().original_sha256(),
+            <[u8; 32]>::from(Sha256::digest(&bytes))
+        );
+    }
+
+    #[test]
+    fn encoding_replacement_allows_inspection_and_refuses_editing() {
+        let rules = rules();
+        let doc = decode(b"# \xff\nretry: {maxAttempts: 7}\n", &rules).unwrap();
+        assert_eq!(doc.settings().retry.max_attempts, 7);
+        assert!(doc.had_decoding_errors());
+        assert!(matches!(doc.into_editable(), Err(LossyDecoding)));
+        let literal = decode("# �\nretry: {maxAttempts: 7}".as_bytes(), &rules).unwrap();
+        assert!(literal.into_editable().is_ok());
+    }
+
+    #[test]
+    fn rejects_invalid_earlier_typed_occurrences_and_a_non_mapping_document() {
+        let rules = rules();
+        assert!(decode(b"retry: {maxAttempts: broken, maxAttempts: 1}", &rules).is_err());
+        assert_eq!(
+            decode(b"retry: {maxAttempts: 0, maxAttempts: 1}", &rules)
+                .unwrap()
+                .settings()
+                .retry
+                .max_attempts,
+            1
+        );
+        assert!(decode(b"null", &rules).is_err());
+        assert!(matches!(
+            decode(&vec![b' '; codec::MAX_FILE_BYTES + 1], &rules),
+            Err(Failure::InputBytes)
+        ));
+    }
+}
