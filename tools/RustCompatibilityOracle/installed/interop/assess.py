@@ -34,11 +34,13 @@ EXPECTED_WORKER = '1df5522e13556332eb87523337eb4178f28765e4caa67d5945c3a4b38d94f
 FEDORA_45_WORKER = '942448297284a54eb6d4c97288a8689ef63c342c14595582f513ffaff6623034'
 PROFILE_LOCK_SOURCES = 'd4dec0c8afdd71fb1b49723ec9817b5a27ad036354e86d61971f0c6b00ce7430'
 SETTINGS_RESERVATION_SOURCES = '68e3b01ce234b236b09804d11f4d086b73dc1112734fd7ba65995a8ff617134c'
+SETTINGS_STAGE_SOURCES = '9847d1700635a9327f8cac833cddc48010ac9847794dadb2cbdc6fc72ba599ca'
 FEDORA_45_WORKERS = {
     '272b655cf3040790c2e89456de23ced39598004ff6a0bcfa05bd6a8ebfeda422': FEDORA_45_WORKER,
     '0f76098b7aca7ba46cd27679ab6ddb39ce5659a9014d176ae1174913bf13935d': FEDORA_45_WORKER,
     PROFILE_LOCK_SOURCES: 'f921134ed1650ade654d8021a457426dc4033875799237a58dbd367e5e358f0d',
     SETTINGS_RESERVATION_SOURCES: '8d53d4f8cf36604db8440856d9b43bf4c71af3767cdbd7db8b769ee75dbc89f4',
+    SETTINGS_STAGE_SOURCES: 'b8c0b377b1892342cec60ff0fefe962e4f23c6354c7cec50ba19f1f5a875c811',
 }
 HOSTED_WORKERS = {
     'x86_64': 'b6dca5baf73e334819c5aa7984b163b5ced423f0be8f43927e3622982caf0650',
@@ -52,6 +54,7 @@ SETTINGS_RESERVATION_HOSTED_WORKERS = {
     'x86_64': '2387fb68896541b77837ac039403da46080460028d1cfce731615493cf3866d8',
     'aarch64': 'cc957b05a5de2b1b35ed2caa152d96f3cb604556ed56e968f2addcc7e6909c8a',
 }
+SETTINGS_STAGE_HOSTED_WORKERS = {}
 WORKER_CONFIG = '/qa/worker-profile/config'
 WORKER_LAUNCH = '#!/bin/sh\nset -eu\nexport XDG_CONFIG_HOME=' + WORKER_CONFIG + '\nexec /app/bin/ifw-performance-worker\n'
 QUALIFIED_SOURCES = {
@@ -122,10 +125,13 @@ def worker_digest(manifest, arch, hosted):
     """Select a measured native executable for the Git-archived worker profile."""
     source = hashlib.sha256(manifest).hexdigest()
     if hosted:
-        if source == SETTINGS_RESERVATION_SOURCES:
-            require(arch in SETTINGS_RESERVATION_HOSTED_WORKERS, 'The matching native Ubuntu worker must be measured first')
-            return SETTINGS_RESERVATION_HOSTED_WORKERS[arch]
-        return (PROFILE_LOCK_HOSTED_WORKERS if source == PROFILE_LOCK_SOURCES else HOSTED_WORKERS)[arch]
+        workers = {
+            PROFILE_LOCK_SOURCES: PROFILE_LOCK_HOSTED_WORKERS,
+            SETTINGS_RESERVATION_SOURCES: SETTINGS_RESERVATION_HOSTED_WORKERS,
+            SETTINGS_STAGE_SOURCES: SETTINGS_STAGE_HOSTED_WORKERS,
+        }.get(source, HOSTED_WORKERS)
+        require(arch in workers, 'The matching native Ubuntu worker must be measured first')
+        return workers[arch]
     if source in FEDORA_45_WORKERS:
         release = platform.freedesktop_os_release()
         require((platform.system(), arch, release.get('ID'), release.get('VERSION_ID')) == ('Linux', 'x86_64', 'fedora', '45'),

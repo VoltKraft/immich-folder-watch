@@ -298,6 +298,14 @@ class IdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
                 worker_digest(manifest, 'riscv64', True)
 
+    def test_stage_sources_require_a_worker_from_the_requested_host(self):
+        manifest = b'private settings stage worker sources'
+        with patch('assess.SETTINGS_STAGE_SOURCES', hashlib.sha256(manifest).hexdigest()), \
+                patch('assess.SETTINGS_STAGE_HOSTED_WORKERS', {'aarch64': 'measured ARM64 worker'}):
+            self.assertEqual(worker_digest(manifest, 'aarch64', True), 'measured ARM64 worker')
+            with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
+                worker_digest(manifest, 'x86_64', True)
+
     def test_installed_worker_must_match_the_gui_binary_and_reviewed_sources(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

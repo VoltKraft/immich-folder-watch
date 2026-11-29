@@ -90,6 +90,15 @@ Both Windows project inventories changed only the three reviewed
 the original Git file digests from `a0b06d0` reproduced both previous
 inventory digests. The other six selection members on each target matched.
 
+For the private settings hard-link reader at `f6d3f0d`, two Fedora x64
+resolutions using independent offline registry directories produced receipt
+SHA-256 `7dccb54376fc1e40c11504bd2f1ad9e950a82b4d3407ca3a847b1e766ac3ec1c`.
+All 20 recorded files matched between runs. Compared with `36c3a0a`, only
+the Linux and two Windows project source inventories changed. Each contains
+the new Git hashes of `safe-fs/src/lib.rs`, `linux.rs` and `windows.rs`.
+Both Windows source archives, their original notices and all four target
+graphs and locks matched the previous selection.
+
 ## Native Windows ARM64 editor and combined storage trial
 
 The ARM64 selection from the same original Fedora receipt has 251 normal/build package

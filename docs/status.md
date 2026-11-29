@@ -16,6 +16,13 @@ opening either name for data. Fedora passed the 21 filesystem tests,
 including wrong identity, a third link and a byte-identical replacement.
 [Filesystem acquisition](rust/rw02-filesystem.md#acquisition-and-lifetime).
 
+The filesystem change at `f6d3f0d` reproduced the ordinary editor's full
+dependency selection twice offline. Both Windows inventories changed only
+the three filesystem source hashes. The Fedora inventory worker matched
+all 14 of its reviewed inputs. The private settings stage is part of the
+application at `b9ee0e4`.
+[Windows source receipt](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+
 At `767eb8e` Fedora passed 266 workspace tests and all 18 validation steps.
 Ubuntu x64 and ARM64 each passed 266 workspace tests and exercised the
 ordinary editor on X11 and Wayland. The local Windows Server 2025 x64
