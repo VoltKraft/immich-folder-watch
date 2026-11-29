@@ -251,11 +251,9 @@ impl RecoveryDestination {
     pub(super) fn capture(
         &self,
         worker: &mut StorageShutdown,
-        profile: &ConfigDirectory,
         config: &mut AdmittedConfig,
         sequence: u64,
     ) -> Result<VerifiedGeneration, CheckpointError> {
-        require_current_settings_profile(profile).map_err(CheckpointError::Profile)?;
         self.check_directory().map_err(CheckpointError::Recovery)?;
         single_link(&config.file).map_err(CheckpointError::Recovery)?;
         check_bytes(&mut config.file, &config.original).map_err(CheckpointError::Recovery)?;

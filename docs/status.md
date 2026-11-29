@@ -16,6 +16,10 @@ more stopped after the first status callback created the reservation. The
 system-call traces recorded no database or backup access and no worker
 thread creation in all eight refusals. After the fixture owner moved the
 reservation aside, all four normal starts and C# snapshot readbacks passed.
+At `94515f9` Fedora passed 266 workspace tests and all 18 native validation
+steps. The leased initializer now transfers the lock to the storage object
+until its SQLite connection closes. A Fedora regression contested the lock
+after initialization, while the worker ran and after it drained.
 [Admission, evidence and remaining recovery work](rust/acceptance.md#reserved-settings-entry-in-the-active-profile).
 
 On Fedora a checked edit now takes its backup from the same drained storage

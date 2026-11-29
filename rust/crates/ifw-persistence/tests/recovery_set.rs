@@ -282,6 +282,7 @@ fn leased_startup_refuses_identical_bytes_from_a_different_file() {
     assert_eq!(error.outcome, SourceOutcome::Unchanged);
     assert!(error.backup_path.is_none());
     assert!(!selected.generation(23).exists());
+    let lease = PrivateProfileWriter::acquire(&selected.profile()).unwrap();
     let (original, _) = ActiveConfigFile::open(lease.directory(), text).unwrap();
     let (_receipt, storage) = lease
         .initialize_storage(
@@ -292,8 +293,20 @@ fn leased_startup_refuses_identical_bytes_from_a_different_file() {
             ID,
         )
         .unwrap();
-    let drained = storage.start().unwrap().quiesce().unwrap();
+    let assert_locked = || {
+        assert!(matches!(
+            PrivateProfileWriter::acquire(&selected.profile()),
+            Err(ConfigFileError::Io(ErrorKind::WouldBlock))
+        ))
+    };
+    assert_locked();
+    let running = storage.start().unwrap();
+    assert_locked();
+    let drained = running.quiesce().unwrap();
+    assert_locked();
     assert!(drained.matches_editor(&original));
+    drop(drained);
+    drop(PrivateProfileWriter::acquire(&selected.profile()).unwrap());
 }
 
 #[test]

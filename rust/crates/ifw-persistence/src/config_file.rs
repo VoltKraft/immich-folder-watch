@@ -78,7 +78,6 @@ pub fn require_settings_transaction_absent(profile: &Directory) -> Result<(), Co
 }
 
 /// A selected profile directory and the absolute spelling used for relative settings.
-#[derive(Clone)]
 pub struct ConfigDirectory {
     directory: Directory,
     logical_path: PathBuf,
@@ -133,7 +132,7 @@ impl PrivateProfileWriter {
         self.profile.directory()
     }
 
-    pub fn profile(&self) -> &ConfigDirectory {
+    pub(crate) fn profile(&self) -> &ConfigDirectory {
         &self.profile
     }
 

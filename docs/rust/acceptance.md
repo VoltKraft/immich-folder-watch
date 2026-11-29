@@ -1461,10 +1461,13 @@ it and after the first status callback before opening SQLite. Direct database
 and paired-profile initialization and post-drain backups also check the
 profile. Application startup passes the writer's original directory to
 initialization and compares the YAML file used for the recovery set with
-the held file from which it derived the sync account. A marker present before
-the backup prevents reservation of its sequence. The host still has to
-exclude legacy writers throughout. The
-separate replacement experiment below used its own private ledger.
+the held file from which it derived the sync account. The initialized
+connection takes ownership of the writer lock and carries it through the
+running worker and its drained state. The Fedora regression observed lock
+contention in all three states. A second writer acquired the lock after the
+drained connection closed. A marker present before the backup prevents
+reservation of its sequence. The host still has to exclude legacy writers
+throughout. The separate replacement experiment below used its own private ledger.
 [Storage fixture](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
 
 On Fedora x64 the rollback-journal and WAL profiles each ran two starts.
@@ -1476,6 +1479,10 @@ the fixture marker aside allowed the same sequence on all four starts. The
 shipping store reopened all four post-activity snapshots. The traced results
 are in `artifacts/rust/rw03-reservation-native/trace-receipt.json`
 (SHA-256 `280ddcbb64bb2daa84946994ee711d63f1a5f8a304413f4c74a30b5b081972cb`).
+The application at `94515f9` passed all 266 Fedora workspace tests and all
+18 native validation steps. Its four original C# readbacks are recorded in
+`artifacts/rust/rw03-startup-oracle-local/reserved-settings-94515f9/product-startup/result.json`
+(SHA-256 `4a21d09bd5bf9dc23cb93b1de5f3f30918260eb9a4fb7a172f44b8aaa8e582b6`).
 
 #### Linux configuration replacement after process termination
 

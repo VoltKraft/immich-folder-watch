@@ -101,7 +101,6 @@ fn receive<T>(submitted: Result<Receipt<T>, SubmitError>) -> Result<T, WorkerSta
 /// drain. Drop order matters: even implicit shutdown joins the thread first.
 pub struct StorageSession {
     worker: ProfileStorage<StorageWorker>,
-    writer_lease: PrivateProfileWriter,
     account_scope: String,
     text_profile: LegacyTextProfile,
     initialization: Initialization,
@@ -113,7 +112,6 @@ pub struct StorageSession {
 /// profile writer lease is released, including when the caller drops this value.
 pub struct QuiescedStorage {
     worker: ProfileStorage<StorageShutdown>,
-    writer_lease: PrivateProfileWriter,
 }
 
 impl QuiescedStorage {
@@ -126,28 +124,13 @@ impl QuiescedStorage {
         directory: &ConfigDirectory,
         config: &ActiveConfigFile,
     ) -> Result<(), ConfigFileError> {
-        self.writer_lease.check_current()?;
-        if !directory
-            .directory()
-            .same_directory(self.writer_lease.directory())?
-            || !self.worker.matches_editor(config)
-        {
-            return Err(ConfigFileError::DifferentProfile);
-        }
-        Ok(())
+        self.worker.check_editor(directory, config)
     }
 
     /// Back up the committed database and original YAML under the worker's
     /// existing ownership. Callers can inspect failed writes before proceeding.
     pub fn backup(&mut self, sequence: u64) -> Result<VerifiedGeneration, CheckpointError> {
-        self.writer_lease
-            .check_current()
-            .map_err(CheckpointError::Profile)?;
-        let result = self.worker.backup(sequence)?;
-        self.writer_lease
-            .check_current()
-            .map_err(CheckpointError::Profile)?;
-        Ok(result)
+        self.worker.backup(sequence)
     }
 }
 
@@ -211,7 +194,6 @@ impl StorageSession {
         match startup() {
             Ok((worker, albums, expired_tombstones)) => Ok(Self {
                 worker,
-                writer_lease: lease,
                 account_scope: account,
                 text_profile: profile.text_profile,
                 initialization,
@@ -270,7 +252,7 @@ impl StorageSession {
         MappingSource::new(
             &self.account_scope,
             source,
-            self.writer_lease.profile().logical_path(),
+            self.worker.profile_path(),
             self.text_profile,
         )
     }
@@ -279,7 +261,6 @@ impl StorageSession {
     pub fn quiesce(self) -> Result<QuiescedStorage, ShutdownError> {
         Ok(QuiescedStorage {
             worker: self.worker.quiesce()?,
-            writer_lease: self.writer_lease,
         })
     }
 

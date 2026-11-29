@@ -55,13 +55,39 @@ impl InitializedWriter {
 /// The initialized connection, the exact YAML used to seal its migration and
 /// the original recovery destination travel together through start and drain.
 pub struct ProfileStorage<T> {
+    // Drop the connection or join the worker before releasing the writer lock.
     storage: T,
-    profile: ConfigDirectory,
+    profile: ProfileOwnership,
     recovery: RecoveryDestination,
     config: AdmittedConfig,
 }
 
+enum ProfileOwnership {
+    External(ConfigDirectory),
+    Leased(PrivateProfileWriter),
+}
+
+impl ProfileOwnership {
+    fn selection(&self) -> &ConfigDirectory {
+        match self {
+            Self::External(profile) => profile,
+            Self::Leased(writer) => writer.profile(),
+        }
+    }
+
+    fn check_current(&self) -> Result<(), ConfigFileError> {
+        match self {
+            Self::External(profile) => recovery::require_current_settings_profile(profile),
+            Self::Leased(writer) => writer.check_current(),
+        }
+    }
+}
+
 impl<T> ProfileStorage<T> {
+    pub fn profile_path(&self) -> &Path {
+        self.profile.selection().logical_path()
+    }
+
     fn transition<U, E>(
         self,
         operation: impl FnOnce(T) -> Result<U, E>,
@@ -103,11 +129,38 @@ impl ProfileStorage<StorageShutdown> {
         self.config.matches_editor(editor)
     }
 
+    /// Verify that this drained worker still owns the profile displayed by the editor.
+    pub fn check_editor(
+        &self,
+        directory: &ConfigDirectory,
+        editor: &ActiveConfigFile,
+    ) -> Result<(), ConfigFileError> {
+        self.profile.check_current()?;
+        if !self
+            .profile
+            .selection()
+            .directory()
+            .same_directory(directory.directory())?
+            || !self.matches_editor(editor)
+        {
+            return Err(ConfigFileError::DifferentProfile);
+        }
+        Ok(())
+    }
+
     /// Save to a new sequence under the original private root. The profile
     /// owner continues excluding other writers until this value is dropped.
     pub fn backup(&mut self, sequence: u64) -> Result<VerifiedGeneration, CheckpointError> {
-        self.recovery
-            .capture(&mut self.storage, &self.profile, &mut self.config, sequence)
+        self.profile
+            .check_current()
+            .map_err(CheckpointError::Profile)?;
+        let generation = self
+            .recovery
+            .capture(&mut self.storage, &mut self.config, sequence)?;
+        self.profile
+            .check_current()
+            .map_err(CheckpointError::Profile)?;
+        Ok(generation)
     }
 }
 
@@ -449,7 +502,7 @@ pub fn initialize_profile_session(
     let profile = recovery::profile_directory(profile_dir)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
     initialize_selected_profile(
-        profile,
+        ProfileOwnership::External(profile),
         journal,
         private_backup_root,
         sequence,
@@ -461,9 +514,9 @@ pub fn initialize_profile_session(
 impl PrivateProfileWriter {
     /// Start on the exact directory protected by this lease. Bind the YAML
     /// selected for recovery to the held file used to derive the worker account.
-    /// The caller keeps this lease until the resulting connection has closed.
+    /// The returned storage owns the lease through worker shutdown and backup.
     pub fn initialize_storage(
-        &self,
+        self,
         original: &ActiveConfigFile,
         journal: SourceJournal,
         private_backup_root: &Path,
@@ -473,7 +526,7 @@ impl PrivateProfileWriter {
         self.check_current()
             .map_err(|error| before(InitializationFailure::Profile(error)))?;
         initialize_selected_profile(
-            self.profile().clone(),
+            ProfileOwnership::Leased(self),
             journal,
             private_backup_root,
             sequence,
@@ -489,13 +542,14 @@ enum ConfigApproval<'a> {
 }
 
 fn initialize_selected_profile(
-    profile: ConfigDirectory,
+    ownership: ProfileOwnership,
     journal: SourceJournal,
     private_backup_root: &Path,
     sequence: u64,
     profile_id: [u8; 32],
     approval: ConfigApproval<'_>,
 ) -> Result<(Initialization, ProfileStorage<InitializedWriter>), InitializationError> {
+    let profile = ownership.selection();
     require_settings_transaction_absent(profile.directory())
         .map_err(|error| before(InitializationFailure::Profile(error)))?;
     let recovery = RecoveryDestination::open(private_backup_root, profile_id)
@@ -514,7 +568,7 @@ fn initialize_selected_profile(
         )));
     }
     let (receipt, writer) = initialize(
-        &profile,
+        profile,
         &profile.logical_path().join("sync-state.db"),
         journal,
         private_backup_root,
@@ -535,7 +589,7 @@ fn initialize_selected_profile(
         receipt,
         ProfileStorage {
             storage: writer,
-            profile,
+            profile: ownership,
             recovery,
             config,
         },
