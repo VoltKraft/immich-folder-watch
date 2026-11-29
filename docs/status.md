@@ -42,6 +42,15 @@ The Windows scan also emitted an error from the type-inference consistency
 query at `6c2c0bb` and `018151c`. Both Windows jobs consequently failed.
 All 110 files were extracted. The diagnostic is separate from the two
 Linux security findings. [Scan at 018151c](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294409581).
+On `091de62` the same CodeQL relation returned zero ill-formed type
+references in the Windows configuration. It had identified two uses of
+`Self` in the earlier Linux-only implementation. All 260 Fedora tests
+and all 18 validation steps passed. The released Linux coordinator and
+Rust also passed both launch orders again.
+The full Windows CodeQL job then passed. Both configurations completed
+40 queries on 110 tracked files with zero diagnostic errors. Linux
+reported exactly the two open Digest findings, which keep acceptance blocked.
+[CodeQL at 091de62](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46296864339).
 The local Windows x64 VM at the same revision completed both fifteen-request TLS
 trials. A 403 on asset deletion allowed the upload-only edit to proceed. The
 untrusted peer received zero HTTP requests, and the guest removed its temporary CA.

@@ -1129,6 +1129,19 @@ database identified two `Self` references in the Linux-only
 The implementation now names the receiver type explicitly in both places.
 [Original scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294409581).
 
+On `091de62` the same query returned zero such references. Both local
+Windows-configuration databases contained the exact 110 tracked source
+files at their respective revisions. Only the Linux launch-path file
+differed. The verified query readback in
+`artifacts/rust/rw03-codeql-type-018151c/verified.json` has SHA-256
+`4ca9eb366f64eb4a13846a1114d371704ed730f561f6b85186193811a891a2de`.
+Both hosted configurations then completed all 40 queries with zero
+diagnostic errors. The Windows job passed with zero security findings.
+Linux still reported exactly the two Digest protocol hashes. The
+two-target SARIF readback has SHA-256
+`d702562919155178f06d51aa33d9a6b45a205819c29149dcb8780ce09bfbaf8a`.
+[Full scan of the corrected source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46296864339).
+
 #### Editing connection settings before Apply
 
 The product editing model accepts new URL and API key text from the editor.
@@ -1664,6 +1677,14 @@ workspace tests on each architecture and Windows ARM64 passed 241. The
 independent readback of the six hosted archives has SHA-256
 `125c64f5ba03f0f7aeb92b3e6e6cc8096be3f5d8c77d004fca67508e083c83f3`.
 [Native workspace and storage results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403523).
+
+The local x64 Windows guest also passed all 239 ordinary workspace tests
+and four separate TLS tests at `018151c`. A progress observer lost a
+temporary directory during the first run. A repeat with the same compiler
+inputs recorded all test results, workspace exit 0, test CA removal and
+guest shutdown. The original repeat archive has SHA-256
+`40ec83c896c9a940bc8d2a058320de1985a3193a7772a75ba7f5b0a35ff4fc6b`.
+[x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403564).
 
 At `9ae7773` both Ubuntu architectures and Windows ARM64 each completed
 four starts with the drained worker. The C# store reopened all four
