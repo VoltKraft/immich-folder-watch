@@ -10,6 +10,11 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+At `fc86f79` the Windows combined builds detected two changed Rust source
+hashes in the checked-in compiler inventories. Two independent offline
+resolutions reproduced the complete updated selection. Both Windows
+indexes now name that selection. [Native compiler inputs](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+
 The native Fedora comparison applied the Linux edit and restarted the worker
 under the same lock with SQLite DELETE and WAL. Fresh Rust and shipping C#
 readers opened the active YAML. Both startup generations matched the four

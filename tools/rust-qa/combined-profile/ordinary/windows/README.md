@@ -106,6 +106,15 @@ Compared with `f6d3f0d`, the Linux and two Windows project inventories
 changed the four Git source hashes for `safe-fs/src/{lib,linux,staging,windows}.rs`.
 The other 17 selection files matched, including all four target graphs.
 
+At `fc86f79` the Windows compilers rejected the previous project-source
+inventory. Two Fedora resolutions rebuilt all four target selections from
+separate offline registry directories. Both complete receipts have SHA-256
+`e59cdba031e4f1e10f6ba53667a88b05a6d16d3b5098cb155fb45504431c9cb8`.
+Only the three project inventories changed. Each contains the new Git
+digests for `safe-fs/src/lib.rs` and `safe-fs/src/linux.rs`. The other
+17 files, including all four target graphs and both Windows renderer
+source archives, matched the preceding selection byte for byte.
+
 ## Native Windows ARM64 editor and combined storage trial
 
 The ARM64 selection from the same original Fedora receipt has 251 normal/build package
