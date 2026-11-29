@@ -1618,6 +1618,23 @@ stored order in each SQLite encoding. The Rust reader refused the marked
 relative journal when the original working directory was withheld.
 [Native fixture](../../tools/rust-qa/storage/product_journal_reads.py).
 
+The clean `c1f6afb` Fedora build passed all 230 workspace tests and 18
+native checks. Its offline storage archive included 307 source files and
+1,873 verified evidence files. The two executables each checked 432 mapping
+queries and 108 journal queries. The same build also passed four application
+starts, 29 direct repair transactions and 16 deletion generations.
+The independent readback in
+`artifacts/rust/rw03-source-read-replay/c1f6afb-local-storage.json`
+has SHA-256 `ad6e2f78e987e14be541810fd616c9f8bfe7c2598c74881e62665b06e3b1020a`.
+Two more trials paused the worker at the first repair's local-time conversion.
+A WAL writer changed the second record and added a third during the read.
+The first receipt returned the two original records and the next returned
+the three committed records. With a rollback journal the writer received
+SQLITE_BUSY and rolled back. Both receipts then returned the original two.
+The observer and per-record results in
+`artifacts/rust/rw03-repair-list-replay/concurrent/native-01/result.json`
+have SHA-256 `b45eefe702882f15a7b39df428119ab407ef37b93938f167a2c552cdaab0fc86`.
+
 ### RW-03 removing one file mapping
 
 The shipping worker calls `DeleteAsync` during a rename or after successful

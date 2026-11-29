@@ -17,6 +17,15 @@ persistence tests passed. The signed 3.0.4 comparison agreed on 108 queries,
 a source name that newer and older Unicode tables interpret differently.
 [Pending repair reads](rust/acceptance.md#rw-03-reading-pending-timestamp-repairs).
 
+At `c1f6afb` all 230 Fedora workspace tests and 18 native validation steps
+passed. A clean offline build matched 540 queries per language, including
+108 journal queries in nine profiles. A separate WAL trial read the same
+snapshot across a concurrent change and observed the new repairs on the
+next call. The rollback-journal control refused the concurrent commit.
+CodeQL ran all 40 queries over 100 sources in each configuration. Windows
+reported zero alerts and Linux reported the two existing Digest alerts.
+[CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46280326975).
+
 At `d87e879` the clean Fedora build passed all 224 workspace tests and the
 native storage fixture verified 16 closed deletion generations with .NET.
 CodeQL analyzed 98 files with 40 queries per configuration. Windows reported
@@ -37,6 +46,12 @@ and 435 on Windows per implementation. The local x64 guest also passed both
 TLS comparisons, 435 mapping queries and four application starts. The
 local receipt `artifacts/rust/rw03-mapping-reads-delete-e1416ec/verified.json`
 has SHA-256 `c077475b900d041eaa457cffe1cd4ee95ec6d38a30da1bf79c7551ce3e5fafa6`.
+
+At `d87e879` all four native storage runs passed. Each reopened all 16
+deletion generations in the shipping store. Each language checked 429 file
+and source queries on each Ubuntu architecture and 435 on each Windows
+architecture. The Windows x64 storage suite ran on the local 3072 MiB VM.
+[Hosted native results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46278800715).
 
 At `95e6c19` the Rust storage worker reads a complete watch source and looks up single
 files. Its Fedora x64 results match all 294 signed .NET 3.0.4 queries across
