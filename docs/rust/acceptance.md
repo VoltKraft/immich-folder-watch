@@ -477,6 +477,16 @@ The two original index comparisons are recorded in
 `artifacts/rust/rw03-ordinary-84d31f7/selection-verified.json`
 (`8d40da3c0d96ae344713ea0c49ee2974592296702f8d41a4698bb6505ab0f035`).
 
+The local Windows x64 guest ran both executables from the
+[same-revision compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46230889689).
+The combined executable reopened its SQLite value and retried all five
+upload bodies from the held files. The ordinary editor and its wgpu control
+showed 209 and 177 changed pixels respectively. All 156 observed GDI mesh
+transfers completed. Both windows and workers exited, the original desktop
+was restored and the isolated 3 GiB guest shut down. The independent replay
+at `artifacts/rust/local-windows-server-2025-x64/20261129/ordinary-dual-84d31f7/verified.json`
+has SHA-256 `e215bee246252388342bb36aa74401876e2f32ab8d529a4f7637d18bd583b3ae`.
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)

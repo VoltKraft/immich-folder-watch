@@ -93,6 +93,10 @@ shipping reads and fourteen refusal cases. The local memory limit was 3 GiB.
 The application still needs to establish exclusive ownership across old and
 new writers and validate the same configuration bytes it backs up.
 [Paired recovery protocol](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
+At `84d31f7` the ordinary ARM64 editor reopened the same HWND, and the
+local x64 guest ran the ordinary editor and its wgpu control. Both Windows
+architectures passed the combined storage trial and five upload-body retries
+with the updated filesystem sources. The 3 GiB guest shut down after testing.
 
 Windows ARM64 desktop observations remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
