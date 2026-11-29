@@ -273,6 +273,10 @@ workspace version `0.0.0`. Product release numbering remains in
 upstream distribution hashes in `rust/toolchain-inputs.json`. Keep `rust/Cargo.lock`
 under version control. The workspace includes the RW-03 product storage adapter
 alongside the native foundation crates.
+Its repair writer accepts an admitted SQLite connection, a native base directory
+and the original profile's casing information. The cross-language test records the
+rows that Rust and the shipping store read from each other's databases.
+[Timestamp repair transactions](../tools/rust-qa/storage/README.md#product-timestamp-repair-transactions).
 
 From the repository root on Linux x64, install the pinned distribution into
 the ignored build directory and run the same probes as the native workflow:
@@ -849,7 +853,8 @@ and commits use `chore(deps)`.
 
 The rewrite configuration adds the same weekly schedule for Cargo in
 `/rust`, targeting `rewrite/rust` for version updates. The product persistence
-crate uses the pinned rusqlite graph and bundled SQLite amalgamation. Source-frozen
+crate uses pinned rusqlite, bundled SQLite and the serde_core/serde_json repair
+decoder. Source-frozen
 development oracles under `tools/rust-qa` have their own reviewed input
 pins. For each product dependency update, check the exact sources,
 licenses, features, native inputs and offline lockfile before merging.

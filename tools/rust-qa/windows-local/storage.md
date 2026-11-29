@@ -2,7 +2,7 @@
 
 The [storage compiler](../../../.github/workflows/rust-windows-x64-storage-build.yaml)
 exports the SQLite assessment, the product release examples `album_operations.exe`
-and `snapshot_rows.exe`, and the .NET 10 C# readback assembly with its
+and `snapshot_rows.exe`, the repair writer `repair_operations.exe`, and the .NET 10 C# readback assembly with its
 runtime dependencies. The [guest adapter](storage.py) uses the original
 ZIP from Actions and the Windows legacy corpus from the exact compiler
 revision. It checks the file and source hashes, target graph, fixture
@@ -31,6 +31,12 @@ in both path case modes. Compare the archived executable hashes with
 The original Rust database, C# working copy, returned backup and Rust
 row stream for each mode are under `product-albums/`.
 [Product album operations](../storage/README.md#product-album-operations).
+
+The same compiler archive supplies the repair writer for both path case modes.
+The guest keeps the transaction inputs, ten detached databases and the shipping
+store's observations under `product-repairs/`. Match the writer hash to
+`productRepairs.writerSha256` in `guest.json`.
+[Repair transaction readback](../storage/README.md#product-timestamp-repair-transactions).
 
 On Server 2025 x64 build 26100, the local guest ran compiler revision
 `d13da92d47483ecc168a35b19ddd5297acd888eb`. The native C# store passed

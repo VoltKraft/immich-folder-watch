@@ -24,14 +24,18 @@ album exchange in both path modes. Linux x64 and ARM64 each passed 55 Rust
 tests, and Windows x64 and ARM64 each passed 49. The local 3072 MiB Windows
 x64 guest shut down after both original compiler archives passed. On Fedora the
 product reader also matched twelve worker databases across the before, pending
-and completed stages of a repair. The next product operation is the typed
-timestamp-repair transaction with conflict detection and atomic completion.
+and completed stages of a repair.
 At `9186965` the Rust scalar matched all 17 UTC cases and five New York
 cases with a supplied local offset on Fedora x64 and Ubuntu x64/ARM64.
 Both native Linux architectures passed 58 workspace tests. Windows ARM64
 and the local Windows x64 VM each passed 52, including the three new scalar
-cases. The complete repair object and the atomic write are next.
-[Timestamp observations and pending transaction work](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·
+cases. The product writer now saves and completes typed repair intents.
+On Fedora x64 the shipping C# and Rust stores agreed on all 29 operations
+in the two path case modes. The independent readback checked all four
+tables in ten closed databases. Native CI and the local Windows x64 guest
+are the next checks for this revision.
+[Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·
+[Timestamp observations](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·
 [Four-table readback and album writes](rust/acceptance.md#rw-03-album-ownership-and-repair-records).
 [Storage result](rust/acceptance.md#rw-03-transfer-history-reader) ·
 [Deferred Windows ARM64 observations](rust/acceptance.md#deferred-windows-arm64-tests).

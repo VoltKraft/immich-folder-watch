@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on all four native targets. Repair journal transactions, WAL backup/recovery, writer exclusion, independent safe-fs review and adversarial native tests remain open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. Product WAL backup/recovery, writer exclusion, independent safe-fs review and adversarial native tests remain open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -221,6 +221,46 @@ cases. The guest also read the four C# corpora and eight historical layouts.
 It shut down and released the 3072 MiB slot. The local receipt has SHA-256
 `2493cdd1cfb7ba40da56f4a5c24f4ce48d7f146763343f479676dffa31a0d8dc`.
 [Verified original compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46212451810/artifacts/15290437245).
+
+### RW-03 timestamp repair transactions
+
+The product persistence crate compares all eleven fields of the original
+mapping before completing an update. An immediate SQLite transaction covers
+the mapping update and the pending journal removal. A retry of a matching
+save retains the original journal bytes and rowid. Clearing a matching intent
+without an update preserves the current mapping. Resolving the stored keys can
+require scanning an account's mappings and journals when a profile may contain
+more than one historical case table. An unexplained identity prevents a write.
+[Product writer](../../rust/crates/ifw-persistence/src/repair_store.rs).
+
+On Fedora x64 the Rust writer and shipping .NET store agreed on 15 operations
+in the sensitive profile and 14 in the insensitive profile. Seven rejections
+in each mode preserved the rows. A separate SQLite reader verified both
+intermediate journals, the final mappings, timestamps, rowids and the other
+account across ten closed databases. The initial debug-run receipt under
+`artifacts/rust/rw03-repair-transactions/rust-native-01/result.json` has SHA-256
+`bdd2b18a24e3545ced7a05f23df7382b0d0932309006ce6e7a6634bbcaf512ea`.
+[Native exchange](../../tools/rust-qa/storage/README.md#product-timestamp-repair-transactions).
+
+With a second SQLite reader holding a rollback-journal database open, the
+product writer executed its mapping update and journal delete. COMMIT returned
+BUSY. Both connections observed the original rows in all four tables, including
+mapping rowid -17 and journal rowid 27. After the reader released its lock the
+retry succeeded, and repeating completion made no further changes.
+In WAL/FULL mode a concurrent reader observed the old snapshot and later both
+committed changes. Four unsafe journal/synchronization configurations refused
+both operations before either table changed.
+[Native rollback test](../../rust/crates/ifw-persistence/tests/repair_store.rs).
+
+The frozen product graph contains 22 registry archives. The source audit
+checked 1,586 files and 43 original notices, including archives inactive on
+the selected targets. Ordinary builds select 16 external libraries or build
+dependencies. The repair decoder uses serde_core and serde_json without
+derive macros. The Windows path model still needs original-host resolution
+for 8.3 short-name aliases, and offset-free dates require a qualified time
+zone resolver. Filesystem timestamp changes, worker recovery after interruption
+and profile admission have separate product checks.
+[Locked inputs](../../rust/Cargo.lock) · [Source and feature checks](../../tools/rust-qa/workspace_sources.py).
 
 ## Overall acceptance
 

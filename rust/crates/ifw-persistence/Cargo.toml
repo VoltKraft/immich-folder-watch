@@ -9,6 +9,8 @@ publish.workspace = true
 [dependencies]
 ifw-legacy = { path = "../ifw-legacy" }
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "backup"] }
+serde_core = { version = "=1.0.229", default-features = false }
+serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
 
 [lints]
 workspace = true

@@ -14,6 +14,11 @@ internal static class Program
 {
     private static async Task Main(string[] args)
     {
+        if (args is ["--product-repairs", var repairWriter, var repairOutput])
+        {
+            await ProductRepairTransactions.RunAsync(repairWriter, repairOutput);
+            return;
+        }
         if (args is ["--product-repair-codec", var privateDirectory])
         {
             await ProductRepairCodec.RunAsync(privateDirectory);

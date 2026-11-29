@@ -68,6 +68,34 @@ pub(super) fn check_timestamp_repairs(database: &Connection) -> Result<bool, Sna
     check_table(database, "sync_timestamp_repairs", REPAIR)
 }
 
+pub(super) fn has_repair_constraints(db: &Connection) -> rusqlite::Result<bool> {
+    for table in ["sync_entries", "sync_timestamp_repairs"] {
+        let valid: bool = db.query_one(
+            "WITH keys AS (
+                 SELECT i.origin, i.partial, group_concat(x.name, ',' ORDER BY x.seqno) AS cols,
+                        min(x.coll='BINARY' AND x.desc=0 AND x.cid>=0) AS binary_columns
+                 FROM pragma_index_list(?1,'main') AS i
+                 JOIN pragma_index_xinfo(i.name,'main') AS x ON x.key
+                 WHERE i.[unique] GROUP BY i.name
+             )
+             SELECT count(*)=1 AND count(*) FILTER (WHERE origin='pk' AND NOT partial
+                        AND binary_columns AND cols='account_scope,source_key,relative_path_key')=1
+               AND NOT EXISTS (SELECT 1 FROM main.sqlite_schema WHERE type='trigger' AND tbl_name=?1 COLLATE NOCASE)
+               AND NOT EXISTS (SELECT 1 FROM temp.sqlite_schema WHERE type='trigger' AND tbl_name=?1 COLLATE NOCASE)
+               AND NOT EXISTS (SELECT 1 FROM pragma_table_list AS t
+                               JOIN pragma_foreign_key_list(t.name,'main') AS f
+                               WHERE t.schema='main' AND t.type='table'
+                                 AND (f.[table]=?1 COLLATE NOCASE OR t.name=?1 COLLATE NOCASE))
+             FROM keys",
+            [table], |r| r.get(0),
+        )?;
+        if !valid {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 fn check_table(
     database: &Connection,
     name: &str,

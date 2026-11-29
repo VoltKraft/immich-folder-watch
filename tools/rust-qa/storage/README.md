@@ -293,3 +293,34 @@ artifact. On Windows x64, run the storage compiler archive in the local
 guest with its private .NET 10.0.12 runtime.
 [Native workflow](../../../.github/workflows/rust-feasibility.yaml) ·
 [Windows x64 guest command](../windows-local/storage.md).
+
+### Product timestamp repair transactions
+
+From the repository root with the pinned toolchains on `PATH`, run
+
+```sh
+python3 -B tools/rust-qa/storage/run.py "$NATIVE_TARGET" --product-repairs \
+  --output "artifacts/rust/storage-native/repairs-$NATIVE_TARGET"
+```
+
+The C# driver creates private copies of the shipping v1 corpus in both case modes.
+It calls the product Rust writer to save, retry and complete intents, and performs
+the same operations with the shipping store on a second copy. Its control cases cover
+a different fingerprint, changed or missing mappings, an update for another file,
+and clearing an intent without updating the mapping. The independent readback checks
+the four tables, rowids, journal contents and unchanged rows belonging to another
+account. The ten closed databases, original inputs and action results are under
+`product-repairs/`. The QA runner verifies the pinned Unicode table before using
+it for case-insensitive keys.
+
+The product writer requires a connection to an initialized, admitted profile.
+On disk it checks for WAL or a disk-backed rollback journal and requires
+SQLite synchronous mode FULL or EXTRA before modifying the journal.
+Within the requested account it compares stored keys to the original display paths.
+It refuses ambiguous identities and retains the existing physical keys when updating
+a mapping. Offset-free journal dates require the caller's original-zone resolver.
+The comparison uses explicit UTC dates from the shipping store. The native Rust
+tests hold a second reader open through both writes to force a busy commit,
+check the original rowids and values, then release the reader and retry.
+The [Windows x64 guest](../windows-local/storage.md)
+uses the same exchange with the original compiler archive.

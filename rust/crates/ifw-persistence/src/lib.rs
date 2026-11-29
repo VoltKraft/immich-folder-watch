@@ -1,9 +1,13 @@
-//! Read the persisted rows of a detached shipping v1 SQLite snapshot.
+//! Read detached shipping v1 SQLite snapshots and persist changes on admitted writers.
 //! Stored path identities are data. They grant no filesystem access.
 #![forbid(unsafe_code)]
 
 mod album_and_repair;
 pub mod album_store;
+mod repair_identity;
+pub mod repair_json;
+pub mod repair_model;
+pub mod repair_store;
 mod schema;
 
 pub use album_and_repair::{AlbumAndRepairTables, OwnedAlbum, TimestampRepair};

@@ -1,4 +1,4 @@
-"""Verify the product workspace's locked SQLite sources before compiling any build scripts."""
+"""Verify the product workspace's locked storage and JSON inputs before running build scripts."""
 
 import argparse
 import json
@@ -15,38 +15,52 @@ QA = Path(__file__).resolve().parent
 ROOT = QA.parents[1]
 REVIEW = QA / "storage/inputs.json"
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
-# The bundled rusqlite closure of the reviewed storage assessment.
-SQLITE_PACKAGES = {
+# Locked product subset of the reviewed storage assessment, including inactive dependencies.
+PRODUCT_PACKAGES = {
     "bitflags", "cc", "fallible-iterator", "fallible-streaming-iterator", "find-msvc-tools",
-    "libsqlite3-sys", "pkg-config", "rusqlite", "shlex", "smallvec", "vcpkg",
+    "itoa", "libsqlite3-sys", "memchr", "pkg-config", "proc-macro2", "quote", "rusqlite",
+    "serde", "serde_core", "serde_derive", "serde_json", "shlex", "smallvec", "syn",
+    "unicode-ident", "vcpkg", "zmij",
 }
 
 
 def verify(workspace, target, env, fetch):
     review = json.loads(REVIEW.read_bytes())
-    expected = [p for p in review["packages"] if p["name"] in SQLITE_PACKAGES]
+    expected = [p for p in review["packages"] if p["name"] in PRODUCT_PACKAGES]
     lock = workspace / "Cargo.lock"
     locked = {(p["source"], p["name"], p["version"], p["checksum"])
               for p in tomllib.loads(lock.read_text(encoding="utf-8"))["package"] if "source" in p}
     if locked != {(CRATES_IO, p["name"], p["version"], p["archive_sha256"]) for p in expected}:
-        raise ValueError("Product Cargo.lock differs from the reviewed SQLite archives")
+        raise ValueError("Product Cargo.lock differs from the reviewed storage and JSON archives")
     config = tomllib.loads((workspace / ".cargo/config.toml").read_text(encoding="utf-8"))["env"]
     for key, value in (("LIBSQLITE3_FLAGS", review["sqlite"]["flags"]), ("LIBSQLITE3_SYS_USE_PKG_CONFIG", "0")):
         if config.get(key) != {"value": value, "force": True}:
             raise ValueError(f"Workspace config differs from the reviewed SQLite input for {key}")
 
-    command = ["cargo", "metadata", "--locked", "--format-version", "1", "--filter-platform", target]
-    if not fetch:
-        command.append("--offline")
-    metadata = json.loads(subprocess.check_output(command, cwd=workspace, env=env))
-    expected_graph = [p for p in review["target_graphs"][target] if p["name"] in SQLITE_PACKAGES]
+    def cargo(*args):
+        return subprocess.check_output(["cargo", *args], cwd=workspace, env=env, encoding="utf-8")
+
+    # Unfiltered metadata includes archives for inactive conditional dependencies.
+    all_packages = json.loads(cargo("metadata", "--locked" if fetch else "--frozen", "--format-version", "1"))
+    metadata = json.loads(cargo("metadata", "--frozen", "--format-version", "1", "--filter-platform", target))
+    expected_graph = [p for p in review["target_graphs"][target] if p["name"] in PRODUCT_PACKAGES]
     if target_graph(metadata) != expected_graph:
-        raise ValueError("Product SQLite features differ from the reviewed target graph")
-    # Reuse the full archive, unpacked file, original notice and native source checks.
+        raise ValueError("Product package features differ from the reviewed target metadata")
+
+    # Cargo metadata includes serde_core/result from an inactive serde dependency.
+    # The original native assessment's normal/build tree and compiler enable only std.
+    normal_build = [dict(p, features=["std"]) if p["name"] == "serde_core" else p for p in expected_graph]
+    tree = cargo("tree", "--frozen", "--workspace", "--target", target, "--edges", "normal,build",
+                 "--prefix", "none", "--no-dedupe", "--format", "{p}|{f}")
+    registry_ids = {f"{p['name']} v{p['version']}" for p in expected}
+    actual_rows = {line for line in tree.splitlines() if line.partition("|")[0] in registry_ids}
+    expected_rows = {f"{p['name']} v{p['version']}|{','.join(p['features'])}" for p in normal_build}
+    if actual_rows != expected_rows:
+        raise ValueError("Product normal/build features differ from the reviewed native graph")
     with tempfile.TemporaryDirectory() as scratch:
-        counts = verify_sources(metadata, {"packages": expected}, Path(env["CARGO_HOME"]), Path(scratch))
+        counts = verify_sources(all_packages, {"packages": expected}, Path(env["CARGO_HOME"]), Path(scratch))
     return {"target": target, "lockSha256": sha256(lock), "reviewSha256": sha256(REVIEW),
-            "graph": expected_graph, "verifiedSourceFiles": counts,
+            "graph": expected_graph, "normalBuildGraph": normal_build, "verifiedSourceFiles": counts,
             "originalNotices": sum(len(p["notices"]) for p in expected)}
 
 

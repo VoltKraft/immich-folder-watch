@@ -207,6 +207,9 @@ to reconcile project decisions, defaults, and recorded state.
   [album ownership operations](docs/rust/acceptance.md#rw-03-album-ownership-and-repair-records).
   Compare timestamp and duplicate-field handling against the [shipping repair
   journal reader](tools/rust-qa/storage/repair-codec/README.md) when changing its Rust codec.
+  Exercise [repair saves and completion](tools/rust-qa/storage/README.md#product-timestamp-repair-transactions)
+  against the shipping store in both path case modes. Verify the mapping and
+  pending journal after a failed SQLite commit.
   Follow the [native test commands](docs/development.md#rust-feasibility-workspace)
   and retain source-bound observations for each target in the acceptance record.
   Preserve the [source-reviewed GUI notices and font pins](docs/rust/rw02-gui-dependencies.md)

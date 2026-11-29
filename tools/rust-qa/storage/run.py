@@ -21,6 +21,7 @@ import uuid
 
 from evidence import external_lock, sha256, target_graph, verify_fixture, verify_sources, write_json
 from product_albums import observation as album_observation
+from product_repairs import observation as repair_observation
 
 
 HERE = Path(__file__).resolve().parent
@@ -115,6 +116,8 @@ def main() -> int:
                         help="Inspect synthetic C# identities and check concordant inserts through the native rollback writer")
     parser.add_argument("--product-albums", action="store_true",
                         help="Compare native product album operations with the shipping store in both case modes")
+    parser.add_argument("--product-repairs", action="store_true",
+                        help="Exchange pending repairs and compare transaction outcomes with the shipping store")
     parser.add_argument("--repair-codec", action="store_true",
                         help="Read synthetic repair journals with the Linux shipping store and compare Rust timestamp scalars")
     parser.add_argument("--worker-activity", action="store_true",
@@ -149,14 +152,17 @@ def main() -> int:
                           "casing_profiles.py", "licenses/Unicode-LICENSE.txt")]
     extra_inputs = list(casing_inputs)
     product_albums = args.product_albums or args.compile_for_local_vm
-    if product_albums or args.repair_codec:
+    product_repairs = args.product_repairs or args.compile_for_local_vm
+    if product_albums or product_repairs or args.repair_codec:
         workspace = ROOT / "rust"
         crate = workspace / "crates/ifw-persistence"
         extra_inputs.extend([workspace / ".cargo/config.toml", workspace / "Cargo.lock",
                              HERE.parent / "workspace_sources.py", *workspace.glob("crates/*/Cargo.toml"),
-                             *crate.rglob("*.rs"), *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.sql")])
-    if args.repair_codec:
-        extra_inputs.append(HERE.parent / "legacy/casing/unicode-15.1.0.tsv")
+                             *crate.rglob("*.rs"), *(crate / "tests").glob("*.tsv"),
+                             *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.sql")])
+    if args.repair_codec or product_repairs:
+        extra_inputs.extend([HERE.parent / "legacy/casing/unicode-15.1.0.tsv",
+                             HERE.parent / "legacy/licenses/Unicode-LICENSE.txt"])
     activity_project = ROOT / "src/ImmichFolderWatch.Tests.Core/ImmichFolderWatch.Tests.Core.csproj"
     if args.worker_activity:
         extra_inputs.extend([activity_project, ROOT / "tools/RustCompatibilityOracle/verify_activity.py",
@@ -294,7 +300,7 @@ def main() -> int:
         command("csharp-build", [dotnet, "build", *dotnet_common, "--no-restore", "--configuration", "Release"])
         assembly = work / "dotnet/bin/StorageReadback/release/StorageReadback.dll"
         result["csharpAssemblySha256"] = sha256(assembly)
-        if product_albums or args.repair_codec:
+        if product_albums or product_repairs or args.repair_codec:
             command("product-sources", [sys.executable, "-B", str(HERE.parent / "workspace_sources.py"), args.target])
         if args.repair_codec:
             command("repair-scalar-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
@@ -307,19 +313,29 @@ def main() -> int:
                                                "--reference", str(reference / "result.json"),
                                                "--probe", str(executable.parent / "legacy-probe"),
                                                "--output", str(reference / "rust-times.json")])
-        if product_albums:
+        if product_albums or product_repairs:
+            examples = []
+            if product_albums:
+                examples += ["album_operations", "snapshot_rows"]
+            if product_repairs:
+                examples.append("repair_operations")
             command("product-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
-                                      "-p", "ifw-persistence", "--example", "album_operations",
-                                      "--example", "snapshot_rows", "--message-format=json-render-diagnostics"],
+                                      "-p", "ifw-persistence", *[arg for name in examples for arg in ("--example", name)],
+                                      "--message-format=json-render-diagnostics"],
                     cwd=workspace, verbose=False)
-            writer = executable.parent / "examples" / ("album_operations" + executable.suffix)
-            reader = writer.with_name("snapshot_rows" + executable.suffix)
-            if not args.compile_for_local_vm:
-                destination = output / "product-albums"
-                command("product-albums", [dotnet, str(assembly), "--product-albums",
-                                           str(writer), str(reader), str(destination)])
-                result["productAlbums"] = album_observation(destination, writer, reader, native_os,
-                                                           env["IFW_ORACLE_EXPECT_ARCH"])
+            binaries = {name: executable.parent / "examples" / (name + executable.suffix) for name in examples}
+        if product_albums and not args.compile_for_local_vm:
+            writer, reader = binaries["album_operations"], binaries["snapshot_rows"]
+            destination = output / "product-albums"
+            command("product-albums", [dotnet, str(assembly), "--product-albums",
+                                       str(writer), str(reader), str(destination)])
+            result["productAlbums"] = album_observation(destination, writer, reader, native_os,
+                                                       env["IFW_ORACLE_EXPECT_ARCH"])
+        if product_repairs and not args.compile_for_local_vm:
+            destination = output / "product-repairs"
+            writer = binaries["repair_operations"]
+            command("product-repairs", [dotnet, str(assembly), "--product-repairs", str(writer), str(destination)])
+            result["productRepairs"] = repair_observation(destination, writer, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
         if args.compile_for_local_vm:
             confirm_sources(fixtures, extra_inputs, archived)
             if result["modifiedSources"] or os.environ["GITHUB_SHA"] != result["source"]:
@@ -327,7 +343,7 @@ def main() -> int:
             kit = output / "guest"
             kit.mkdir()
             shutil.copy2(executable, kit / executable.name)
-            for example in (writer, reader):
+            for example in binaries.values():
                 shutil.copy2(example, kit / example.name)
             shutil.copytree(assembly.parent, kit / "dotnet")
             compiler = kit / "compiler"

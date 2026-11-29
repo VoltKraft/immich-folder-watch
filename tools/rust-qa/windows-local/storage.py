@@ -19,12 +19,14 @@ sys.path.insert(0, str(QA / 'storage'))
 sys.path.insert(0, str(QA))
 from evidence import relative_member, sha256, verify_fixture, write_json
 from product_albums import observation as album_observation
+from product_repairs import observation as repair_observation
 from realtime.guest import verify_host, verify_sources
 
 TARGET = 'x86_64-pc-windows-msvc'
 EXE = 'ifw-sqlite-assessment.exe'
 WRITER = 'album_operations.exe'
 READER = 'snapshot_rows.exe'
+REPAIRS = 'repair_operations.exe'
 DLL = 'dotnet/StorageReadback.dll'
 DOTNET = '21a46f1e5235cf4e844b9de5429f0e198b9c97a41f0503a66442f1d639ca3ee6'
 
@@ -42,13 +44,13 @@ def unpack(archive, expected, revision, fixtures, scratch):
                     or index['fixtureManifestSha256'] != sha256(fixtures / 'manifest.json')
                     or index['lockSha256'] != sha256(QA / 'storage/Cargo.lock')
                     or sorted(names) != sorted([*files, 'storage-build.json'])
-                    or not {WRITER, READER} <= files.keys()
+                    or not {WRITER, READER, REPAIRS} <= files.keys()
                     or files[EXE] != index['rustExecutableSha256'] or files[DLL] != index['csharpAssemblySha256']):
                 raise ValueError('Native compiler or test corpus identity differs')
             for name, checksum in files.items():
                 path = scratch / relative_member(name)
                 if (path == scratch or not path.resolve().is_relative_to(scratch)
-                        or name not in {EXE, WRITER, READER} and not name.startswith(('compiler/', 'dotnet/'))):
+                        or name not in {EXE, WRITER, READER, REPAIRS} and not name.startswith(('compiler/', 'dotnet/'))):
                     raise ValueError('Unexpected native compiler output')
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with kit.open(name) as src, path.open('xb') as dest:
@@ -103,7 +105,7 @@ def run(archive, expected, output, dotnet):
         area = Path(tmp)
         build, inputs = unpack(archive, expected, revision, fixtures, area)
         machine = runpy.run_path(str(QA / 'windows-performance/build.py'))['pe_machine']
-        if any(machine(path) != 0x8664 for path in (area / EXE, area / WRITER, area / READER, dotnet)):
+        if any(machine(path) != 0x8664 for path in (area / EXE, area / WRITER, area / READER, area / REPAIRS, dotnet)):
             raise ValueError('The native programs require AMD64 PE images')
         env = {k: v for k, v in os.environ.items() if k.upper() in
                {'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PROCESSOR_ARCHITECTURE'}}
@@ -112,15 +114,17 @@ def run(archive, expected, output, dotnet):
                    DOTNET_CLI_HOME=tmp, DOTNET_CLI_TELEMETRY_OPTOUT='1', IFW_ORACLE_EXPECT_ARCH='x64')
         destination = output / 'product-albums'
         for label, command in [('rust', [area / EXE, fixtures, databases]), ('csharp', [dotnet, area / DLL, databases]),
-                               ('product-albums', [dotnet, area / DLL, '--product-albums', area / WRITER, area / READER, destination])]:
+                               ('product-albums', [dotnet, area / DLL, '--product-albums', area / WRITER, area / READER, destination]),
+                               ('product-repairs', [dotnet, area / DLL, '--product-repairs', area / REPAIRS, output / 'product-repairs'])]:
             with (output / (label + '.log')).open('xb') as log:
                 subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=120, check=True)
         albums = album_observation(destination, area / WRITER, area / READER, 'windows', 'x64')
+        repairs = repair_observation(output / 'product-repairs', area / REPAIRS, 'windows', 'x64')
     rust, csharp = native_results(databases, inputs)
     verify_fixture(fixtures, 'windows')
     write_json(output / 'guest.json', {'revision': revision, 'compilerRun': build['compilerRun'], 'target': TARGET,
                'archiveSha256': expected, 'dotnetSha256': DOTNET, 'host': platform.node(), 'os': platform.platform(),
-               'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'files': {p.relative_to(output).as_posix(): sha256(p)
+               'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'productRepairs': repairs, 'files': {p.relative_to(output).as_posix(): sha256(p)
                                                         for p in sorted(output.rglob('*')) if p.is_file()}})
 
 
