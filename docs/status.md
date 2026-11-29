@@ -10,6 +10,21 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The corrected source at `cc3e8a1` passed the four native worker
+continuation comparisons. Each target ran four cases and checked the C#
+state of all four SQLite tables with their row IDs. The local Windows x64
+guest additionally reopened the four generation 301/302 snapshots directly
+in the shipping C# reader. The Ubuntu workspaces passed 279 regular tests
+each, Windows ARM64 passed 258, and the local Windows x64 workspace passed
+256 plus four TLS cases. The 3 GiB guest shut down and released its slot.
+Both CodeQL analyses completed 40 queries on 113 sources. The two Linux
+Digest findings remain open for acceptance. Windows reported zero findings.
+The installed writer handover and live settings publication remain open,
+along with the two deferred Windows ARM64 desktop tests.
+[Continuation](rust/acceptance.md#continuing-the-original-storage-session-after-discard) ·
+[Proxy decision](rust/acceptance.md#linux-digest-proxy-findings) ·
+[Hosted native run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46312201591).
+
 At `e35fa3c` Fedora passed all 18 native checks and 279 regular tests.
 Both Ubuntu architectures passed the same regular test count and all four
 worker continuations with the C# storage control. The Windows ARM64

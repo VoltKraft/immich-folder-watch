@@ -1088,6 +1088,14 @@ counts on the original connections. The two reports under
 and `digest-https-767eb8e.json` (SHA-256 `e564e10c9b08f8f607d745065fc9406e2d37479dabc58b5b16c3f06fbe5fc338`).
 [Proxy comparison](rw02-linux-basic-proxy.md).
 
+At `cc3e8a1` both analyses again completed all 40 queries on the 113
+tracked Rust sources with zero analysis errors. Linux reported only the two
+open Digest findings, and Windows reported zero. The original SARIF archive
+digests are `00bb21818665d61ebb1f8928ee307614642c8a8c5ec7a8149b1d2db2c2b02f38`
+for Linux and `51a10247e3102455ddbf5c3028d5b4e42e9ac66ad5c6263bd40a1ddbf3a53d2b`
+for Windows. The finding rule and acceptance gate retain their original configuration.
+[CodeQL for the tested continuation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46312208052).
+
 At `68c1cfc` CodeQL completed all 40 queries on 113 tracked sources in
 each configuration with zero analysis errors. The two Linux findings are
 `rust/weak-sensitive-data-hashing` at lines 28 and 29 of `digest_proxy.rs`.
@@ -1780,6 +1788,36 @@ checked the connection and lease drop order in both normal return and
 unwinding.
 [Worker lifecycle](../../rust/crates/ifw-persistence/src/worker.rs) ·
 [Callback shutdown cases](../../rust/crates/ifw-persistence/tests/recovery_set/settings_discard.rs).
+
+At `e35fa3c` the storage comparison passed on all four targets. In the
+local Windows x64 guest the shipping reader additionally opened independent
+copies of each generation 301 and 302 from each journal mode. The active
+album, synchronization clock, four tables and row IDs agreed with the
+original snapshot. The source bound to the native executable transfers the
+original SQLite connection to the replacement queue. The Windows ARM64
+workspace initially refused a lexical album source derived from its
+temporary directory. At `cc3e8a1` the test uses an ordinary native source
+label and the corrected Windows ARM64 workspace passed 258 regular tests.
+Both Ubuntu workspaces and Fedora passed 279 each. The original four-target
+comparison, including the initial workspace failure, is
+`artifacts/rust/rw03-contained-resume-hosted-e35fa3c/four-targets.json`
+(SHA-256 `2edb979866ecacdf0354864ea04822605ca2fb0d686e85fa762486c631b91bcf`).
+[Original native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46311114821) ·
+[Corrected native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46312201591).
+
+The corrected release-mode native comparison at `cc3e8a1` passed all four
+continuations on each target. In the local Windows x64 guest, four additional
+invocations of the shipping C# reader opened copies of precisely the
+generation 301/302 snapshots. Their tables and row IDs matched. The same
+guest passed the original stage and discard cases. Its complete storage
+receipt is `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-continued-cc3e8a1-storage/verified.json`
+(SHA-256 `3db1fa03e491204a4fa581e815a5411864d1c8b37768ca8f80931042509e3b17`).
+The separate Windows x64 workspace passed 256 regular tests and four TLS
+cases, including the corrected album case and both callback regressions.
+Both guests shut down and released the single 3 GiB slot.
+The aggregate receipt for all four native targets is
+`artifacts/rust/rw03-contained-resume-hosted-cc3e8a1/four-targets.json`
+(SHA-256 `3f4fd1f4b5e8703976d072212f23d854eb72455319b962a2131ee6eee1af8501`).
 
 #### Linux configuration replacement after process termination
 
