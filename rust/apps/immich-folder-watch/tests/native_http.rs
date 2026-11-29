@@ -157,6 +157,43 @@ async fn two_checked_drafts_and_a_local_refusal() {
 }
 
 #[tokio::test(flavor = "current_thread")]
+#[ignore = "requires the private TLS permission peer and an editable synthetic profile"]
+async fn edited_draft_checks_all_permissions_with_the_original_key() {
+    use ifw_immich::access::CheckState;
+    use immich_folder_watch::check_apply_access_http;
+
+    let root = private_root();
+    let port: u16 = std::env::var("IFW_APPLY_PORTS").unwrap().parse().unwrap();
+    let (mut session, draft) = load(&root, "second", port, "synthetic-second");
+    session
+        .set_immich_connection("https://unused.invalid/api", "synthetic-next")
+        .unwrap();
+    let checked = check_apply_access_http(&draft, Path::is_dir, "3.0.4")
+        .await
+        .unwrap();
+    assert!(std::ptr::eq(checked.draft(), &draft));
+    let report = checked.result();
+    assert_eq!(report.url.state, CheckState::Passed);
+    assert_eq!(report.api_key.state, CheckState::Passed);
+    assert_eq!(report.permissions_summary.state, CheckState::Failed);
+    assert_eq!(report.permission_results.len(), 10);
+    for row in &report.permission_results {
+        assert!(row.blocks_config_verification);
+        let expected = if row.permission_name == "asset.delete" {
+            CheckState::Failed
+        } else {
+            CheckState::Passed
+        };
+        assert_eq!(row.outcome.state, expected, "{}", row.permission_name);
+    }
+    assert_eq!(
+        report.blocking_errors().collect::<Vec<_>>(),
+        ["Asset Delete: Trash assets is not permitted for this API key."]
+    );
+    session.recheck_original().unwrap();
+}
+
+#[tokio::test(flavor = "current_thread")]
 #[ignore = "requires a private TLS peer with an untrusted issuer"]
 async fn ordinary_apply_rejects_an_untrusted_tls_peer() {
     let root = private_root();

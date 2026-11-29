@@ -8,6 +8,14 @@ starts on its own snapshot before the session receives another URL and key.
 Inspect the peer requests and the original YAML. The test checks the held
 file again after the asynchronous result arrives.
 
+During the same private CA trial, a fourth profile exercises
+`check_apply_access_http` on an edited snapshot. Its TLS peer checks all
+ten permissions, including the four possible routes for adding an asset to
+an album. The peer checks the synthetic key, exact JSON and empty multipart
+bytes. It refuses asset deletion with HTTP 403. The application must return
+that single blocking error with the original snapshot. The request sequence
+and file digest are in `permissions/peer.json` and `result.json`.
+
 With the [native toolchain and reviewed workspace sources](../../../../docs/development.md#rust-feasibility-workspace) prepared, run these commands from the repository root on the native target. Use fresh output directories.
 
 ```sh

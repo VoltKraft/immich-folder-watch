@@ -1103,6 +1103,13 @@ At `2923ac6` both configurations extracted all 88 tracked Rust files and
 ran all 40 queries. Windows reported zero findings. Linux reported the
 same two protocol hashes at lines 28 and 29. [Original scans](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261503003).
 
+At `0c8a6b9` both scans checked 104 tracked Rust files, ran 40 queries and
+reported zero extraction errors. Linux again reported the MD5 and SHA-256
+branches at lines 28 and 29. Windows reported zero findings. The verified
+SARIF summary in `artifacts/rust/rw03-platform-http-hosted/0c8a6b9/verified-codeql.json`
+has SHA-256 `72c33f1a4957189c6e411c069b03f2a450f80a63cb12751abe85b04217a7bab5`.
+[CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286224064).
+
 #### Editing connection settings before Apply
 
 The product editing model accepts new URL and API key text from the editor.
@@ -1255,6 +1262,58 @@ body, then compares its observable request sequence, result and redirect
 outcome. Two independent Fedora runs passed this comparison across all 17
 scenarios using eight distinct boundaries for eight empty uploads.
 
+At `0c8a6b9` Ubuntu x64, Ubuntu ARM64 and Windows ARM64 each observed the
+same 17 access scenarios and 32 requests. Four POSTs per host used four
+distinct UUID-v4 multipart boundaries. The resulting normalized access
+report on each host has SHA-256
+`4c397fc92d9bd4ccf1e0cf4675f3de65a1b81e651348e538827a29fd32af5ea3`.
+Each Ubuntu host also passed 76 Realtime scenarios. Windows ARM64 passed
+53. All three original archives matched the Actions digests and their 86
+input file hashes matched the source revision.
+[Native transport results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286218236).
+
+The local Windows Server 2025 x64 guest passed all 17 access scenarios and
+observed four distinct empty multipart POSTs at the original API base. It
+also passed 230 workspace tests, both application TLS trials, 53 Realtime
+scenarios and 16 Windows system-proxy cases. The guest restored its proxy
+settings, removed the public test CA and shut down. The report at
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-upload-probe-0c8a6b9/verified.json`
+has SHA-256 `6c46357e0617d6aad63df8ebe6e76c4929da319bda66092fda722b8a6ca87f65`.
+
+#### Individual Immich permissions
+
+The signed .NET 3.0.4 checker
+ran 744 request sequences against an in-memory HTTP handler. Across the four
+combinations of album and sync requirements it produced 7,440 permission
+rows from 9,108 requests. Those requests included 180 retries on alternate
+album routes. The overall permission result was Passed in 345 cases, Warning
+in 161 and Failed in 238. The receipt at
+`artifacts/rust/rw03-permission-requests/signed-01/verified.json` has
+SHA-256 `92472f4cd09356e0c515d6b30a2ab25fc44c2075363a974bc5540d19c6cc6448`.
+
+The normal Rust application now checks all ten permissions after accepting
+the key. On Fedora the domain checker matched the original methods, paths,
+fixed JSON, permission rows, summaries and 238 blocking errors in all 744
+cases. An independent HTTP peer also verified 564 requests in 44 of those
+cases, including 44 distinct empty multipart uploads. The replay in
+`artifacts/rust/rw03-permission-requests/product-01/replay.json` has SHA-256
+`02a036bd7f5c326dfd005ed17f3e116aaa4ff6a0d8b49efc70389a57a24ef58e`.
+
+The application returns the report together with the immutable configuration
+it verified. The native TLS test changed the editor again before checking
+that snapshot. Its peer received fifteen requests with the original key,
+including the four album routes. The report identified asset deletion as
+the one blocking permission. The original YAML retained its digest.
+The result in `artifacts/rust/rw03-permission-requests/tls-01/result.json`
+has SHA-256 `32c16e3042ed2d550c8fe396862d4d0695862eedd9e86150ad4083e0906e545d`.
+[Repeat the application TLS test](../../tools/rust-qa/config-validation/apply-connection/README.md).
+
+On Fedora, two independent synthetic proxies challenged the complete
+sequence with Digest `auth-int`. Both the MD5 and the SHA-256 proxy verified
+all fifteen authenticated retries, including the five request methods and
+original body bytes. Neither trial contacted the direct origin.
+The report in `artifacts/rust/rw03-permissions-implementation/proxy-replay.json`
+has SHA-256 `f32442c029f0f8bbc90c487de1800cdd6173ec5c69069fcfffc5c81eb46474dc`.
 
 The signed desktop view model also supplied the indicator state for 708
 completed permission reports. In 91 cases the checker passed the required
@@ -1641,8 +1700,27 @@ confirmed that the supplied `ſ:moved` can produce the stored key `S:MOVED`.
 The worker validates the supplied name before applying the casing table.
 Its native Windows test also checks that a caller cannot supply a literal
 drive-relative name. Fedora passed 165 persistence tests and Clippy on
-the application and persistence crates. The reviewed build still requires
-native Windows runtime results for this change.
+the application and persistence crates.
+
+At `6bbfe33` the local Windows Server 2025 x64 VM passed 229 workspace
+tests and both application TLS trials. In both DELETE and WAL modes,
+the second backup retained `S:MOVED` under its original row ID 2.
+After restart the binding was revoked and the other account kept row ID 1.
+The signed store agreed on both profiles. Four tests also passed with an
+actual NTFS short temporary path, including both corrected journal cases.
+The verified guest readback in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-owned-albums-6bbfe33/verified.json`
+has SHA-256 `6490b319aef48ad732d071cd0ac3478a60ae542485cef4ca443a3f11292a5adb`.
+
+At `0c8a6b9` Ubuntu x64, Ubuntu ARM64 and Windows ARM64 repeated the
+DELETE and WAL comparisons. The second backup kept row ID 2 for the moved
+album on every host. Its physical name was `ſ:moved` on Ubuntu and
+`S:MOVED` on Windows. After restart all three hosts revoked the selected
+account's binding and preserved the other owner's row. The six original
+compiler and worker archives are bound in
+`artifacts/rust/rw03-source-reads-hosted/0c8a6b992382/verified.json`
+(SHA-256 `ad389efe0771d22f58573b0814e30999e0c26c244b53b5a8e5400c936eef06eb`).
+[Three native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286218260).
 
 The worker limits identity fields to 128 KiB per supported encoding.
 If an oversized index entry belongs to another account, a session whose

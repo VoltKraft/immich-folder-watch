@@ -73,6 +73,8 @@ impl<'a> AccessHttp<'a> {
             .map_err(|_| Error::Origin)?
             .pop_if_empty()
             .extend(route.relative_path().split('/'));
+        let method = Method::from_bytes(route.method().as_bytes()).map_err(|_| Error::Protocol)?;
+        let request = self.transport.request(method, url)?;
         let request = if route == AccessRequest::EmptyAssetUpload {
             // Match the empty MultipartFormDataContent used to validate the key.
             // Only the delimiters are sent. A proxy-auth retry replays this same body.
@@ -92,15 +94,18 @@ impl<'a> AccessHttp<'a> {
                 &hex[16..20],
                 &hex[20..]
             );
-            self.transport
-                .request(Method::POST, url)?
+            request
                 .header(
                     header::CONTENT_TYPE,
                     format!("multipart/form-data; boundary=\"{boundary}\""),
                 )
                 .body(format!("--{boundary}\r\n\r\n--{boundary}--\r\n"))
+        } else if let Some(json) = route.json_body() {
+            request
+                .header(header::CONTENT_TYPE, "application/json; charset=utf-8")
+                .body(json)
         } else {
-            self.transport.request(Method::GET, url)?
+            request
         };
         let body_budget = Duration::from_secs(300);
         let request = request

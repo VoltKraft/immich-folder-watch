@@ -1,6 +1,6 @@
 //! Reachability and API-key checks for a single configuration.
 
-use super::{CheckOutcome, CheckState};
+use super::{AccessCheckResult, CheckOutcome, CheckState, PermissionRequirements};
 use std::{fmt, future::Future};
 
 /// The caller's normalized server, key and explicit HTTP policy for this check.
@@ -33,26 +33,7 @@ impl<'a> AccessTarget<'a> {
     }
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum AccessRequest {
-    ServerPing,
-    ServerInfoPing,
-    ServerInfo,
-    Albums,
-    EmptyAssetUpload,
-}
-
-impl AccessRequest {
-    pub fn relative_path(self) -> &'static str {
-        match self {
-            Self::ServerPing => "server/ping",
-            Self::ServerInfoPing => "server-info/ping",
-            Self::ServerInfo => "server-info",
-            Self::Albums => "albums",
-            Self::EmptyAssetUpload => "assets",
-        }
-    }
-}
+pub use super::request::AccessRequest;
 
 /// The transport decodes at most the first 64 KiB of the response using the
 /// declared charset, defaulting to UTF-8. It releases the response after reading.
@@ -69,8 +50,8 @@ pub enum AccessFailure {
 }
 
 /// Issues the fixed probes beneath the supplied API base with the supplied key.
-/// `EmptyAssetUpload` is a POST with an empty multipart form. All other probes
-/// are GETs. The adapter refuses redirects, enforces explicit plaintext opt-in,
+/// The request fixes the method, relative path and payload. The adapter
+/// refuses redirects, enforces explicit plaintext opt-in,
 /// bounds response reads and timeouts, and distinguishes caller cancellation.
 pub trait AccessTransport {
     fn send(
@@ -123,9 +104,23 @@ impl<'a> ConnectionCheck<'a> {
     pub fn next(&self) -> ConnectionStep {
         self.next
     }
+
+    /// Form the terminal report on a URL or key failure for the checked configuration.
+    pub fn failure_result(
+        &self,
+        requirements: PermissionRequirements,
+    ) -> Option<AccessCheckResult> {
+        match self.next {
+            ConnectionStep::UrlFailed => Some(requirements.url_failure(&self.url.message)),
+            ConnectionStep::KeyRejected => {
+                Some(requirements.api_key_failure(&self.url.message, &self.api_key.message))
+            }
+            ConnectionStep::PermissionChecksRequired => None,
+        }
+    }
 }
 
-fn outcome(state: CheckState, message: impl Into<String>) -> CheckOutcome {
+pub(super) fn outcome(state: CheckState, message: impl Into<String>) -> CheckOutcome {
     CheckOutcome {
         state,
         message: message.into(),
@@ -146,7 +141,7 @@ fn url_failed(target: AccessTarget<'_>, message: String) -> ConnectionCheck<'_> 
 
 /// Keep the shipping 256 UTF-16 code-unit prefix. If the cut divides a pair,
 /// use U+FFFD for the unpaired surrogate in the UTF-8 diagnostic.
-fn body_message(value: &str) -> String {
+pub(super) fn body_message(value: &str) -> String {
     let value = value.trim_start_matches('\u{feff}');
     if value.trim().is_empty() {
         return "No response body was returned.".to_owned();
@@ -167,7 +162,7 @@ fn body_message(value: &str) -> String {
     prefix
 }
 
-fn display_detail<'a>(detail: &'a str, target: AccessTarget<'_>) -> &'a str {
+pub(super) fn display_detail<'a>(detail: &'a str, target: AccessTarget<'_>) -> &'a str {
     let key = target.expose_api_key();
     if !key.is_empty() && detail.contains(key) {
         "Diagnostic text containing the API key was withheld."

@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import ssl
 import subprocess
 import sys
@@ -55,6 +56,67 @@ class Observer(BaseHTTPRequestHandler):
         self.end_headers()
 
     do_GET = do_POST = do_DELETE = do_PATCH = do_PUT = do_HEAD = handle_request
+
+
+class PermissionObserver(BaseHTTPRequestHandler):
+    """Check the ordinary application against the signed client's request shapes."""
+
+    protocol_version = "HTTP/1.1"
+    ids = b'{"ids":["not-a-valid-id"]}'
+    album_ids = b'{"albumId":"not-a-valid-id","ids":["not-a-valid-id"]}'
+    plan = (
+        ("GET", "server/ping", None, 200),
+        ("GET", "albums", None, 200),
+        ("POST", "assets", "multipart", 400),
+        ("GET", "albums", None, 200),
+        ("POST", "albums", b"{}", 400),
+        ("PUT", "albums/not-a-valid-id/assets", ids, 404),
+        ("POST", "albums/not-a-valid-id/assets", ids, 405),
+        ("PUT", "albums/assets", album_ids, 404),
+        ("POST", "albums/assets", album_ids, 400),
+        ("GET", "assets/not-a-valid-id/original", None, 200),
+        ("POST", "search/metadata", b'{"isNotInAlbum":true,"size":1}', 200),
+        ("DELETE", "assets", b'{"ids":["not-a-valid-id"],"force":false}', 403),
+        ("DELETE", "albums/not-a-valid-id/assets", ids, 200),
+        ("DELETE", "albums/not-a-valid-id", None, 200),
+        ("PATCH", "albums/not-a-valid-id", b'{"albumName":"probe"}', 200),
+    )
+
+    def log_message(self, *_):
+        pass
+
+    def handle_request(self):
+        origin = self.server
+        index = len(origin.observed)
+        length = self.headers.get("Content-Length", "0")
+        if index >= len(self.plan) or not length.isdecimal() or int(length) > 256:
+            origin.errors.append("Unexpected permission request or oversized body")
+            self.send_error(400)
+            return
+        method, route, expected, status = self.plan[index]
+        body = self.rfile.read(int(length))
+        types = self.headers.get_all("Content-Type", [])
+        if expected == "multipart":
+            pattern = r'multipart/form-data; boundary="([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})"'
+            marker = re.fullmatch(pattern, types[0]) if len(types) == 1 else None
+            body_ok = marker is not None and body == f"--{marker[1]}\r\n\r\n--{marker[1]}--\r\n".encode()
+        else:
+            body_ok = types == ([] if expected is None else ["application/json; charset=utf-8"]) and body == (expected or b"")
+        matched = (self.command == method and self.path == "/second/api/" + route and body_ok
+                   and "Transfer-Encoding" not in self.headers and "Authorization" not in self.headers
+                   and self.headers.get_all("x-api-key") == ["synthetic-second"]
+                   and self.headers.get_all("User-Agent") == ["immich-folder-watch-gui/3.0.4"]
+                   and self.headers.get("Host") == f"127.0.0.1:{origin.server_port}")
+        origin.observed.append({"method": self.command, "path": self.path, "contentType": types,
+                                "bodySha256": hashlib.sha256(body).hexdigest(), "bytes": len(body),
+                                "tls": self.connection.version(), "matched": matched, "status": status})
+        if not matched:
+            origin.errors.append("Invalid permission request at " + route)
+        self.send_response(status if matched else 400)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    do_GET = do_POST = do_DELETE = do_PATCH = do_PUT = handle_request
 
 
 def profile(folder, name, port):
@@ -252,6 +314,20 @@ def trusted_trial(binary, out, temp, ca_der, disposable_windows_user):
                         or row["hasAuthorization"] or row["requestBytes"] != "0" or row["tls"] not in ("TLSv1.2", "TLSv1.3")
                         or row["userAgent"] != "immich-folder-watch-gui/3.0.4"):
                     raise ValueError("Unexpected observed HTTP request for " + name)
+        # Exercise the whole edited draft during the same temporary CA installation.
+        folder = out / "permissions"
+        folder.mkdir(mode=0o700)
+        (folder / "qa.marker").write_bytes((out / "qa.marker").read_bytes())
+        context = server_context(temp / "peer-3.crt", temp / "peer.key")
+        with peer("permissions", tls=context, handler=PermissionObserver) as listener:
+            listener.observed, listener.errors = [], []
+            config = profile(folder, "second", listener.server_port)
+            test_name = "edited_draft_checks_all_permissions_with_the_original_key"
+            complete = run_test(binary, folder, test_name, [str(listener.server_port)], trust_env)
+            (folder / "peer.json").write_text(json.dumps(listener.observed, indent=2) + "\n")
+            if (not complete or listener.errors or len(listener.observed) != len(PermissionObserver.plan)
+                    or not listener.tls_client_hello.is_set() or digest(folder / "second/config.yaml") != config):
+                raise ValueError("The complete permission check failed; see permissions/peer.json and process.log")
     return test, trust, checks
 
 
@@ -282,6 +358,9 @@ def trial(build, binary, expected, destination, disposable_windows_user, system_
               "observer": digest(Path(__file__)), "loopbackFixture": digest(QA / "realtime/verify.py"),
               "files": {n: r["configSha256"] for n, r in checks.items()}, "test": test,
               "requests": {n: len(r["requests"]) for n, r in checks.items()}}
+    if not system_untrusted:
+        folder = out / "permissions"
+        report["permissionCheck"] = {name: digest(folder / name) for name in ("peer.json", "process.log", "second/config.yaml")}
     (out / "result.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
     print(json.dumps(report, sort_keys=True))
 

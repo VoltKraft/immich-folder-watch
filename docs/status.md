@@ -15,12 +15,27 @@ shipping client's empty multipart request. All 72 key decisions matched
 the signed .NET release. On Fedora the native HTTP and TLS peers verified
 17 scenarios including the key, request body, route and redirect behavior.
 Both MD5 and SHA-256 Digest proxy trials verified the entire empty upload
-again after a 407 challenge. On `6bbfe33` CodeQL checked 104 Rust sources
-with 40 queries per configuration. Windows found zero alerts and Linux
-found the two open HTTP Digest alerts.
-[CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46285376536).
-Individual permission checks and live configuration replacement remain open.
-[Key fallback](rust/acceptance.md#shipping-api-key-fallback).
+again after a 407 challenge. At `0c8a6b9` all 244 Fedora workspace tests
+and 18 validation steps passed. Ubuntu x64, Ubuntu ARM64 and Windows ARM64
+each verified the same 17 access scenarios, 32 requests and four empty uploads.
+[Native transport results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286218236).
+CodeQL checked 104 Rust sources with 40 queries per configuration. Windows
+reported zero alerts. The two Linux HTTP Digest findings remain open and
+block candidate acceptance.
+[CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286224064).
+On the same revision the local Windows x64 VM passed all 17 access scenarios,
+230 workspace tests, two TLS trials and 16 system-proxy cases. The Ubuntu
+workspaces passed 244 tests each, and Windows ARM64 passed 231.
+[Native workspace results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286218260).
+
+The Rust application now checks the ten individual permissions for the
+edited draft. On Fedora all 744 cases, 7,440 permission rows and 238 blocking
+messages matched signed .NET 3.0.4. A loopback HTTP peer verified 564 requests,
+and a private TLS peer exercised all four album routes and a refused delete.
+The MD5 and SHA-256 proxies each verified all fifteen authenticated retries.
+The application retains the exact draft with its report. Replacing the live
+configuration after a successful check remains open.
+[Individual permission checks](rust/acceptance.md#individual-immich-permissions).
 
 At `6bbfe33` the Fedora workspace passed 243 tests and all 18 validation
 steps. On Windows ARM64 the two corrected journal fixture cases passed
@@ -31,7 +46,9 @@ The Rust storage worker now manages album bindings for the configured
 account. On Fedora all 222 database generations matched the signed .NET
 release. Four application starts verified the moved binding, its backup
 and its revocation after restart. All 165 Fedora persistence tests
-passed, including 51 storage-worker tests.
+passed, including 51 storage-worker tests. The local Windows Server 2025 x64
+guest at `6bbfe33` passed 229 workspace tests and both TLS trials. Rust and
+the signed store agreed on the moved album in both DELETE and WAL profiles.
 [Ownership and interoperability](rust/acceptance.md#rw-03-album-ownership-on-the-active-storage-worker).
 
 At `280c62d` Fedora passed 238 workspace tests and all 18 validation

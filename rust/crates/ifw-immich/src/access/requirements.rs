@@ -3,8 +3,8 @@ use super::{AccessCheckResult, CheckOutcome, CheckState, PermissionCheckResult};
 /// Permissions needed by the normalized watch sources for one access check.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct PermissionRequirements {
-    album: bool,
-    sync: bool,
+    pub(super) album: bool,
+    pub(super) sync: bool,
 }
 
 impl PermissionRequirements {
@@ -16,26 +16,10 @@ impl PermissionRequirements {
 
     /// Builds the ten permission rows in the order shown by the shipping checker.
     pub fn unchecked_permissions(self, reason: &str) -> Vec<PermissionCheckResult> {
-        [
-            ("asset.upload", "Asset Upload", true),
-            ("album.read", "Album Read", self.album),
-            ("album.create", "Album Create", self.album),
-            ("albumAsset.create", "Add Asset To Album", self.album),
-            ("asset.download", "Asset Download", self.sync),
-            ("asset.read", "Asset Read", self.sync),
-            ("asset.delete", "Asset Delete", self.sync),
-            ("albumAsset.delete", "Remove Asset From Album", self.sync),
-            ("album.delete", "Album Delete", self.sync),
-            ("album.update", "Album Update", self.sync),
-        ]
-        .into_iter()
-        .map(|(name, label, required)| PermissionCheckResult {
-            permission_name: name.into(),
-            display_name: label.into(),
-            outcome: outcome(CheckState::NotChecked, reason),
-            blocks_config_verification: required,
-        })
-        .collect()
+        super::permissions::PERMISSIONS
+            .iter()
+            .map(|p| p.row(self, outcome(CheckState::NotChecked, reason)))
+            .collect()
     }
 
     /// Builds a result for rejected local inputs. When both diagnostics are

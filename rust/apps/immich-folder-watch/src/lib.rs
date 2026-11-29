@@ -6,9 +6,7 @@ pub mod storage_session;
 
 use ifw_immich::access::{
     AccessCheckResult, PermissionRequirements,
-    connection::{
-        AccessTarget, AccessTransport, Cancelled, ConnectionCheck, ConnectionStep, check_connection,
-    },
+    connection::{AccessTarget, AccessTransport, Cancelled, ConnectionCheck, check_connection},
 };
 use ifw_persistence::config_yaml::{LocalConfigError, RuntimeConfig, UnresolvedServerUri};
 use std::path::Path;
@@ -45,17 +43,7 @@ impl<'a> DraftConnection<'a> {
 
     /// A terminal failure can be shown immediately. An accepted key still needs permission checks.
     pub fn failure_result(&self) -> Option<AccessCheckResult> {
-        match self.connection.next() {
-            ConnectionStep::UrlFailed => Some(
-                self.requirements
-                    .url_failure(&self.connection.url().message),
-            ),
-            ConnectionStep::KeyRejected => Some(self.requirements.api_key_failure(
-                &self.connection.url().message,
-                &self.connection.api_key().message,
-            )),
-            ConnectionStep::PermissionChecksRequired => None,
-        }
+        self.connection.failure_result(self.requirements)
     }
 }
 
@@ -122,4 +110,55 @@ async fn check_validated_connection<'a>(
         requirements,
         connection,
     })
+}
+
+/// A complete access report and the immutable normalized draft that was checked.
+pub struct DraftAccess<'a> {
+    draft: &'a RuntimeConfig,
+    result: AccessCheckResult,
+}
+
+impl<'a> DraftAccess<'a> {
+    pub fn draft(&self) -> &'a RuntimeConfig {
+        self.draft
+    }
+
+    pub fn result(&self) -> &AccessCheckResult {
+        &self.result
+    }
+}
+
+/// Verify connection, key and all ten access permissions for the current Save and Apply draft.
+pub async fn check_apply_access<'a>(
+    draft: &'a RuntimeConfig,
+    directory_exists: impl FnMut(&Path) -> bool,
+    transport: &mut impl AccessTransport,
+) -> Result<DraftAccess<'a>, ApplyCheckError<'a>> {
+    let (requirements, target) = validate_connection(draft, directory_exists)?;
+    check_validated_access(draft, requirements, target, transport).await
+}
+
+/// Use a single native HTTP adapter with the desktop user's trust and proxy settings
+/// for the complete access check. Local validation precedes transport construction.
+pub async fn check_apply_access_http<'a>(
+    draft: &'a RuntimeConfig,
+    directory_exists: impl FnMut(&Path) -> bool,
+    product_version: &str,
+) -> Result<DraftAccess<'a>, ApplyCheckError<'a>> {
+    let (requirements, target) = validate_connection(draft, directory_exists)?;
+    let mut transport = ifw_http::AccessHttp::for_system(target, product_version)
+        .map_err(ApplyCheckError::TransportSetup)?;
+    check_validated_access(draft, requirements, target, &mut transport).await
+}
+
+async fn check_validated_access<'a>(
+    draft: &'a RuntimeConfig,
+    requirements: PermissionRequirements,
+    target: AccessTarget<'a>,
+    transport: &mut impl AccessTransport,
+) -> Result<DraftAccess<'a>, ApplyCheckError<'a>> {
+    let result = ifw_immich::access::check_access(target, requirements, transport)
+        .await
+        .map_err(ApplyCheckError::Cancelled)?;
+    Ok(DraftAccess { draft, result })
 }

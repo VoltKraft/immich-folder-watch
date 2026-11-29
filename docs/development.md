@@ -284,7 +284,9 @@ build uses the platform TLS verifier. The transport probe enables the optional
 both graphs against the reviewed crates, applies the pinned hyper-util patch
 and retains the original package notices. The native test runs the ordinary
 application call on two synthetic YAML drafts and checks that a third draft
-opens no connection. On unattended Windows the ordinary application must
+opens no connection. A fourth draft exercises the complete permission check.
+The TLS peer observes the four alternative album routes and the application
+returns the refused permission for the same draft. On unattended Windows the ordinary application must
 reject a private chain that chains to an untrusted root. The peer observes
 the certificate alert and checks that no HTTP request reached it. A separate
 transport test uses a fixture CA for successful requests. For the positive

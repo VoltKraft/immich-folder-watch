@@ -1,6 +1,9 @@
 //! Immich access-check results and their user-facing diagnostics.
 
 pub mod connection;
+mod permissions;
+mod request;
+pub use permissions::check_access;
 
 use std::borrow::Cow;
 

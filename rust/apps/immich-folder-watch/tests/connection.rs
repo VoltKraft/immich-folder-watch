@@ -5,7 +5,7 @@ use ifw_immich::access::{
     },
 };
 use ifw_persistence::config_yaml::{LegacyTextProfile, RuntimeConfig, decode_with_profile};
-use immich_folder_watch::{ApplyCheckError, check_apply_connection};
+use immich_folder_watch::{ApplyCheckError, check_apply_access, check_apply_connection};
 use std::{
     collections::VecDeque,
     future::Future,
@@ -252,4 +252,113 @@ fn inconclusive_key_and_caller_cancellation_never_finish_checking_permissions() 
         Err(ApplyCheckError::Cancelled(_))
     ));
     assert_eq!(transport.calls.len(), 4);
+}
+
+#[test]
+fn full_apply_checks_optional_rights_and_tries_only_the_fixed_album_shapes() {
+    use AccessRequest::*;
+    let d = draft(
+        "immich: {serverApiUrl: 'https://example.invalid/api', apiKey: synthetic}\nwatch: {extensions: [jpg], sources: [{path: second}]}",
+    );
+    let checks = [
+        (ServerPing, 200),
+        (Albums, 200),
+        (EmptyAssetUpload, 400),
+        (Albums, 403),
+        (CreateAlbum, 400),
+        (PutAlbumAssets, 404),
+        (PostAlbumAssets, 405),
+        (PutAlbumsAssets, 404),
+        (PostAlbumsAssets, 401),
+        (DownloadInvalidAsset, 404),
+        (SearchAssets, 422),
+        (TrashInvalidAsset, 404),
+        (RemoveAlbumAssets, 404),
+        (DeleteInvalidAlbum, 404),
+        (UpdateInvalidAlbum, 404),
+    ];
+    let mut transport = Transport {
+        replies: checks.iter().map(|(_, status)| Ok(*status)).collect(),
+        ..Default::default()
+    };
+    let checked = ready(check_apply_access(&d, exists, &mut transport)).unwrap();
+    let result = checked.result();
+    assert_eq!(result.permissions_summary.state, CheckState::Passed);
+    assert_eq!(
+        result.permissions_summary.message,
+        "Album-related permissions are optional until a source uses an album name."
+    );
+    assert_eq!(result.blocking_errors().count(), 0);
+    assert_eq!(result.permission_results.len(), 10);
+    assert_eq!(
+        result.permission_results[3].outcome.message,
+        "Immich rejected the API key."
+    );
+    assert_eq!(
+        result.permission_results[9].outcome.state,
+        CheckState::Passed
+    );
+    assert_eq!(transport.calls.len(), checks.len());
+    for (call, (expected, _)) in transport.calls.iter().zip(checks) {
+        assert_eq!(call.0, expected);
+        assert_eq!(call.1, "https://example.invalid/api");
+        assert_eq!(call.2, "synthetic");
+        assert!(!call.3);
+    }
+}
+
+#[test]
+fn full_apply_stops_on_cancellation_at_every_request_including_fallbacks() {
+    let d = draft(
+        "immich: {serverApiUrl: 'https://example.invalid/api', apiKey: synthetic}\nwatch: {extensions: [jpg], sources: [{path: second}]}",
+    );
+    // Include the key fallback and all four add-to-album routes.
+    let statuses = [
+        200, 405, 403, 400, 200, 400, 404, 405, 404, 200, 404, 422, 404, 404, 404, 404,
+    ];
+    for cancelled in 0..statuses.len() {
+        let mut transport = Transport {
+            replies: statuses[..cancelled]
+                .iter()
+                .copied()
+                .map(Ok)
+                .chain([Err(AccessFailure::Cancelled)])
+                .collect(),
+            ..Default::default()
+        };
+        assert!(matches!(
+            ready(check_apply_access(&d, exists, &mut transport)),
+            Err(ApplyCheckError::Cancelled(_))
+        ));
+        assert_eq!(transport.calls.len(), cancelled + 1);
+        assert!(transport.replies.is_empty());
+    }
+}
+
+#[test]
+fn completed_reports_remain_bound_to_the_immutable_drafts_that_sent_the_requests() {
+    let earlier = draft(
+        "immich: {serverApiUrl: 'https://example.invalid/api', apiKey: first-key}\nwatch: {extensions: [jpg], sources: [{path: second}]}",
+    );
+    let edited = draft(
+        "immich: {serverApiUrl: 'https://other.invalid/api', apiKey: next-key}\nwatch: {extensions: [jpg], sources: [{path: second, albumName: named}]}",
+    );
+    let mut transport = Transport {
+        replies: [Ok(200), Ok(401)].into(),
+        ..Default::default()
+    };
+    let rejected = ready(check_apply_access(&earlier, exists, &mut transport)).unwrap();
+    transport.replies = std::iter::repeat_with(|| Ok(200)).take(12).collect();
+    let allowed = ready(check_apply_access(&edited, exists, &mut transport)).unwrap();
+    assert!(std::ptr::eq(rejected.draft(), &earlier));
+    assert!(std::ptr::eq(allowed.draft(), &edited));
+    assert_eq!(rejected.result().api_key.state, CheckState::Failed);
+    assert_eq!(
+        allowed.result().permissions_summary.state,
+        CheckState::Passed
+    );
+    assert!(!rejected.result().permission_results[1].blocks_config_verification);
+    assert!(allowed.result().permission_results[1].blocks_config_verification);
+    assert!(transport.calls[..2].iter().all(|req| req.2 == "first-key"));
+    assert!(transport.calls[2..].iter().all(|req| req.2 == "next-key"));
 }
