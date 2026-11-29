@@ -54,11 +54,24 @@ optional tables. All four native platforms passed the 64 corpus configurations
 and the refusal and WAL tests. Windows passed 82 workspace tests per target
 and Linux passed 89. The local Windows guest shut down after its run with
 3072 MiB. On Fedora the C# store also initialized and reopened all 64 backup
-copies with the expected account history. The new Rust initializer now holds its write reservation across backup,
-creation of missing tables and the one-time history backfill. See the
-[initialization evidence](rust/acceptance.md#rw-03-initialization-of-existing-databases)
-for native comparisons and the conditions needed to use it on a live profile. Windows ARM64 desktop observations
-remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
+copies with the expected account history.
+
+The Rust initializer now holds one writer reservation across backup, creation
+of missing tables and the one-time account history backfill. At `025a367`
+the Fedora workspace passed 95 tests. After terminating the initializer during
+30 pending schema writes, the shipping store reopened all 30 recovered profile
+copies and the two complete v1 controls. The original interrupted journals
+remained available for inspection.
+At `a93ba03` all four native targets passed the Rust/C# comparison for
+32 profiles in both generations and four worker restarts each. Windows
+x64 and ARM64 each passed 88 workspace tests, and Ubuntu x64 and ARM64
+each passed 95. The local Windows x64 VM shut down and released its 3 GiB
+slot. The next storage work covers recording actual transfer completions
+and binding recovery to the configuration, backup generation and exclusive
+writer for a live profile.
+[Initialization and recovery evidence](rust/acceptance.md#rw-03-initialization-of-existing-databases).
+
+Windows ARM64 desktop observations remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·
 [Timestamp observations](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·

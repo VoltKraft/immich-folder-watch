@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [pre-initialization backup](#rw-03-backup-before-initializing-an-older-profile) preserves known legacy layouts. Application-level recovery, writer exclusion, independent safe-fs review and adversarial native tests remain open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. Application-level recovery, writer exclusion, independent safe-fs review and adversarial native tests remain open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -339,9 +339,9 @@ commit blocked by a reader rolled back the full original state. The original
 backups remained available. The receipt in
 `artifacts/rust/rw03-pre-migration-pilot/writer-reservation-9390302/verified.json`
 has SHA-256 `1c1c6e962ee9eec80205375d9f1352dd5d5d85c666a7915fab64292b595847d1`.
-The Rust initializer still needs to own the writer reservation, validate
-the authorized database identity and keep it stable through commit. Platform
-ownership and legacy worker handover have independent gates.
+The product initializer below now holds this reservation through commit.
+Platform ownership, stable database identity and legacy worker handover
+have independent gates.
 
 ### RW-03 initialization of existing databases
 
@@ -368,6 +368,99 @@ review verified every original and both generations against the shipping store.
 The Fedora receipt under `artifacts/rust/rw03-initialization-local/differential-02/result.json`
 has SHA-256 `251f20dcd9e1cb645882f834737852a2ec5e8d98342b8039db479f76ed25effd`.
 The same directory retains the Rust executable and both C# assemblies.
+
+At `025a367` the Fedora workspace passed 95 tests. An additional process
+interruption trial held a reader until the Rust initializer had published
+its backup and created a rollback journal for the pending write. The trial
+terminated the Rust process in all 30 layouts that required a write. The two
+complete v1 inputs served as controls. After termination, a second Rust start
+reported the unfinalized journal and left the original database and journal
+bytes intact. In each case a fresh profile restored from the published backup
+initialized successfully. The shipping C# store reopened those profiles and
+the controls and matched all 32 independently initialized references across
+the four tables, including row IDs. The Fedora receipt under
+`artifacts/rust/rw03-initialization-interruption/025a367-02/result.json`
+has SHA-256 `b401b14d727a848d352847f1e64116cdb3e9c22e3da50129a67b7a125c0e2ec3`.
+This trial exercised process termination before commit in rollback-journal mode.
+
+A second Fedora trial at `a93ba03` interrupted a larger backfill after
+SQLite had written pages to the main database. The file grew from 37,445,632
+to 37,502,976 bytes, and the 5,632-byte journal retained its recovery header.
+The initializer refused the interrupted pair without changing either file.
+Starting a new profile from the published backup preserved all 80,004 mappings
+and produced the same 80,002 account records as shipping C#. On a separate
+copy, SQLite replayed the journal and recovered the exact original v0 file
+hash. On another copy the shipping C# store recovered the pair and reached
+the same v1 state as Rust. Both receipts and the original files are under
+`artifacts/rust/rw03-initialization-interruption/`. The
+`spill-a93ba03-01/result.json` digest is
+`95bdaa24aa12427643174eee7e029ce3c02cd3dc8cc8b3220540692983a1e591`.
+The `legacy-recovery-a93ba03-01/result.json` digest is
+`1434a82d77f84f9c3ee2b2aea8579861a1656a520d6a4109f28f90be30aedbad`.
+Independent inspection verified the journal checksum and reconstructed the
+original v0 hash from the saved first page and original 9,142-page length.
+Live recovery still needs a durable record tying the profile, configuration
+and backup to the interrupted migration under exclusive writer ownership.
+Restoring an older generation after transfer activity also requires
+reconciliation before deletion resumes. [Cutover protocol](../rust-rewrite-plan.md#cutover-protocol).
+
+Six Fedora backup attempts ran the initializer with per-process file size
+limits of 0, 4,096 and 8,192 bytes. Each reported a backup failure and
+rolled back, leaving the original file hash and directory contents intact.
+Without the limit each retry successfully reused the same backup sequence.
+The `file-limit-a93ba03/result.json` digest under the same directory is
+`dfc7f9389b4af43b33b53e47aef481cde26021198c913fbddad7f7e085edfd00`.
+
+At `025a367` the three hosted runners selected .NET 10.0.15 by default.
+They each completed the first set of shipping reads before the reference
+identity check stopped the run. The local x64 VM used its pinned 10.0.12
+runtime and completed both generations and all four worker restarts.
+Its independent result under
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-atomic-initialization/verified.json`
+has SHA-256 `0d38553c577da48f74f3f5aa5cb791b892151f5eb15dc61be04b815873689639`.
+At `423e80d` the observer began requesting runtime 10.0.12 explicitly.
+Both Ubuntu architectures and Windows ARM64 then completed all 192 backup
+generations, 384 C# readbacks and twelve worker restarts across the three
+hosts. Independent replay read 864 original database files.
+[Original hosted comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46223311397) ·
+[Pinned runtime comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46223689157) ·
+[Local x64 storage inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46223311350/artifacts/15294139627).
+
+At `a93ba03` the initializer passes only a fixed table definition to SQLite
+and backfills history immediately after creating its table. Independent review
+traced the previous CodeQL alert to a tuple containing a presence flag and
+static SQL. Both new configurations checked all 46 source hashes, with 44
+active Rust sources on Linux and 45 on Windows. Each executed 40 queries
+and reported zero findings. [Rust CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224126406).
+
+The local Windows Server 2025 x64 guest ran all 88 workspace tests from
+the `a93ba03` compiler archive. Rust and the pinned C# reference agreed on
+all 32 native profiles and 64 generations. All four worker restarts passed.
+The guest ran with 3,072 MiB and shut down after collection. The verified
+result under `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-atomic-initialization-a93ba03/verified.json`
+has SHA-256 `07332470ce2112d1e4cd3c72eb19418d3e358dfbb34bf04c22831479dce903d1`.
+[Windows x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224121142/artifacts/15295750073) ·
+[Windows x64 storage archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224121125/artifacts/15295257481).
+
+On the same revision, Ubuntu x64 and ARM64 each passed 95 workspace tests,
+and Windows ARM64 passed 88. Each hosted target passed all six initializer
+tests, both starts for 32 native profiles and the four worker restarts.
+Independent replay checked the original compiler outputs, all 192 backup
+generations and 384 C# readbacks across those three targets.
+The result under `artifacts/rust/rw03-initialization-hosted/a93ba03/verified.json`
+has SHA-256 `72ee0a90c34da34cfb336f8b293e29aa4b507d87d1eabece7e331d0a85dff1fa`.
+[All hosted jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224121137) ·
+[Regular PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46224126308).
+
+For the next RW-03 transfer-history write, seven existing C# store tests
+passed at `a93ba03`. The shipping worker records successful uploads and
+downloads explicitly. Metadata reconciliation and tombstone expiry preserve
+that history. A separately inserted timestamp with a nonzero UTC offset
+moved the recorded instant backwards when shipping SQL compared it lexically
+with a canonical UTC string. The Fedora reference receipt at
+`artifacts/rust/rw03-account-clock-a93ba03/verified.json` has SHA-256
+`7d91877410561cb979217efcdef7cc39809952234e219a77943e346936787146`.
+[Shipping store tests](../../src/ImmichFolderWatch.Tests.Core/Services/SqliteSyncStateStoreTests.cs).
 
 ### RW-03 product WAL backup
 
