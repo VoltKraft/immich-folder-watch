@@ -366,6 +366,28 @@ The first command runs the combined executable against a temporary profile and t
 
 The second command uses the dual-build editor for the CPU painter and the tray archive for its wgpu control and common inventory worker. It checks real filename edits on both private desktops, WARP/GDI transfers on the ordinary editor, worker shutdown and restoration of the console. Keep the complete output with both original archives. Add `--replay` to the second command to read the captured images and logs again from the same observer checkout. [Editor and pixel checks](cpu-painter.md)
 
+### Editor, uploads and Explorer menu at 3c89efc
+
+The standard user on the offline 3072 MiB Server 2025 x64 guest ran the
+editor, storage and transport checks from the original x64 compiler outputs
+at `3c89efc3fc5d4d84b5fe41b3e761b88472ef6b07`. SQLite and the WebSocket
+ping passed. After the original path was replaced, all five upload retries
+read from offset zero on the held file. The ordinary CPU editor and the
+wgpu control each changed 177 pixels in the filename field. The CPU editor
+performed 139 full GDI transfers and zero partial transfers. Both private
+desktops returned to Default.
+[Dual build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319793080/artifacts/15334071532) ·
+[Tray build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319793166/artifacts/15333454692).
+
+On the same guest Explorer delivered Open, Restart and Quit. Restart
+stopped worker 5856 and started worker 4088. Quit stopped that worker.
+All three observers exited successfully. The 49-member original guest ZIP
+has SHA-256 `c32ead21e2fc310a60e034af06fdc3b12677d98b7c578c792b240780e500f5cf`.
+The host replay in `artifacts/rust/local-windows-server-2025-x64/20261129/ordinary-dual-3c89efc/verified.json`
+has SHA-256 `4368d6fad39d2a97ea0513a0b4c6d3c3395ea6fb994ec3b4b55b3fec164c7866`.
+After shutdown the host verified slot release, overlay removal and
+preservation of the base disk metadata.
+
 ### Ordinary dual build on Server 2025 at ecd4ed4
 
 The standard user ran both commands in console session 1 on the offline 3072 MiB guest at `ecd4ed442b4f558a834e9f450b74a0289c463339`. The guest verified the original compiler ZIPs against their Actions digests. A separate host replay reproduced the dual build's 255 packages and 287 Cargo units, both PE identities and their imports. The combined executable's SHA-256 was `3b873c9d102e62a0bea2f3890eddb440a841b35534bf130473e9b3919a1c9cad`. The ordinary editor's SHA-256 was `3a6322c6c1055ccce70a85298139cf326d8d3503e33d50ef56ed16c93fc6b2e8`. [Dual compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46184824224/artifacts/15279014541) · [Tray compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46184824182/artifacts/15279274391)

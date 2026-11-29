@@ -36,7 +36,12 @@ hashes in the checked-in compiler inventories. Two independent offline
 resolutions reproduced the complete updated selection. At `3c89efc` both
 Windows compilers accepted it. The ARM64 editor retained its original
 window through hide and show. The other native executable passed SQLite,
-WebSocket and five held-file upload cases.
+WebSocket and five held-file upload cases. The local Server 2025 x64 guest
+also passed those cases. Both x64 renderers showed the filename edits.
+Explorer's Open, Restart and Quit commands reopened the editor, replaced
+its worker, then stopped the replacement. The 3072 MiB VM shut down and
+released its slot.
+[Local Windows x64 evidence](../tools/rust-qa/windows-local/README.md#editor-uploads-and-explorer-menu-at-3c89efc) ·
 [Native compiler inputs](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index) ·
 [Original Windows ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319793108/artifacts/15334245526).
 

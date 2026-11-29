@@ -1958,6 +1958,13 @@ have SHA-256 `8e65fc602e6ba3629b4b537df5f726b228e3c08514b6add8e24f9d9ca4611b72`
 and `62f8953e2d5bb9348c701a327c68fa1bab63e2c486ab08258535a15a4956d3c0`.
 [Local x64 storage observer](../../tools/rust-qa/windows-local/storage.md).
 
+At `3c89efc` the local Windows Server 2025 x64 guest also verified the
+combined SQLite and WebSocket executable, all five held-file upload retries,
+and filename edits in both the ordinary CPU editor and its wgpu control.
+The native Explorer menu reopened the editor, replaced its inventory worker
+on Restart and stopped the replacement on Quit.
+[Original x64 guest and compiler receipts](../../tools/rust-qa/windows-local/README.md#editor-uploads-and-explorer-menu-at-3c89efc).
+
 On Fedora 45 x64 the signed 3.0.4 Flatpak and the Rust editor used two
 private branches of the same application ID. The tray restarted inventory
 worker 12 as worker 63. Both workers scanned the synthetic files and exited
