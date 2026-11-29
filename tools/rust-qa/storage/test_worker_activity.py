@@ -120,7 +120,8 @@ class ProductHandoffTests(unittest.TestCase):
 
         def producer(args, **kwargs):
             name = args[2]
-            self.assertEqual(args, [self.probe, exchange, name, request[name + "Sha256"], self.product])
+            self.assertEqual(args, [self.probe, exchange, name, request[name + "Sha256"],
+                                    self.product.resolve(strict=True)])
             if name == "before":
                 stale = {"format": case.stem + "-backup-stale-v1", "token": request["token"],
                          "sourceSha256": request["beforeSha256"]}
@@ -140,7 +141,9 @@ class ProductHandoffTests(unittest.TestCase):
             return subprocess.CompletedProcess(args, 0)
 
         with patch("worker_activity.subprocess.run", side_effect=producer):
-            run_backup(self.probe, directory, {}, kind=kind, product_executable=self.product)
+            # Windows may expose the same temporary directory under an 8.3 alias.
+            run_backup(self.probe, directory, {}, kind=kind,
+                       product_executable=directory / ".." / self.product.name)
         return directory, rust, request
 
     def test_original_product_survives_archive_extraction_for_each_scenario(self):
