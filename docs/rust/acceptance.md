@@ -202,6 +202,26 @@ typed journal comparison and the atomic mapping update remain open.
 [Rust scalar](../../rust/crates/ifw-legacy/src/timestamp/repair.rs) ·
 [C# comparison](../../tools/rust-qa/storage/repair-codec/compare_times.py).
 
+At `9186965` native Ubuntu x64 and ARM64 each passed 58 workspace tests
+and reproduced the 113 UTC and five New York shipping reads and all 22
+Rust scalar comparisons. The Windows ARM64 workspace passed all 52 tests.
+Fedora x64 passed 58 workspace tests and all 19 steps of the combined
+album and repair-codec assessment. The two original Ubuntu ZIPs matched
+their Actions digests. Each contained 191 of the 192 original source files.
+The archived manifest and the tested Git revision agree on the missing
+`rust/.cargo/config.toml` (SHA-256
+`b09b43ad0d110cfb35d1029a42a55574b7cce4cacf0c7be9fa80623b8e2ea832`).
+The worker artifact upload now includes the hidden configuration.
+[Ubuntu x64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46212451757/artifacts/15290885071) ·
+[Ubuntu ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46212451757/artifacts/15290790724).
+
+The local Windows Server 2025 x64 guest ran the 14 original harnesses at
+`9186965`. All 52 tests passed, including the three new repair timestamp
+cases. The guest also read the four C# corpora and eight historical layouts.
+It shut down and released the 3072 MiB slot. The local receipt has SHA-256
+`2493cdd1cfb7ba40da56f4a5c24f4ce48d7f146763343f479676dffa31a0d8dc`.
+[Verified original compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46212451810/artifacts/15290437245).
+
 ## Overall acceptance
 
 The ordinary Linux x64 editor and the storage and transport assessment

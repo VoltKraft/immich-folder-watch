@@ -26,9 +26,11 @@ x64 guest shut down after both original compiler archives passed. On Fedora the
 product reader also matched twelve worker databases across the before, pending
 and completed stages of a repair. The next product operation is the typed
 timestamp-repair transaction with conflict detection and atomic completion.
-A fresh C# comparison now covers duplicate and missing JSON fields and the
-shipping reader's timestamp formats. The Rust scalar passed all 17 UTC cases
-and five New York cases with a supplied local offset.
+At `9186965` the Rust scalar matched all 17 UTC cases and five New York
+cases with a supplied local offset on Fedora x64 and Ubuntu x64/ARM64.
+Both native Linux architectures passed 58 workspace tests. Windows ARM64
+and the local Windows x64 VM each passed 52, including the three new scalar
+cases. The complete repair object and the atomic write are next.
 [Timestamp observations and pending transaction work](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·
 [Four-table readback and album writes](rust/acceptance.md#rw-03-album-ownership-and-repair-records).
 [Storage result](rust/acceptance.md#rw-03-transfer-history-reader) ·

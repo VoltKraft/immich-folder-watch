@@ -179,5 +179,7 @@ jobs:
         with:
           name: rust-worker-backup-${{ matrix.target }}-${{ github.sha }}
           path: artifacts/rust/worker-backup-native/${{ matrix.target }}/
+          # The verified source manifest includes rust/.cargo/config.toml.
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 14
