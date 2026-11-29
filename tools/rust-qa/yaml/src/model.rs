@@ -6,6 +6,7 @@ use std::fmt;
 use std::path::Path;
 #[cfg(not(windows))]
 use std::path::{Component, PathBuf};
+use std::sync::Arc;
 
 // The shipping typed reader assigns each occurrence as it reads it. An earlier
 // malformed value still fails even when a later property would replace it.
@@ -382,11 +383,26 @@ pub struct Source {
     pub path: String,
     album_name: String,
     include_subdirectories: bool,
-    extensions: Vec<String>,
+    #[serde(
+        serialize_with = "<[String]>::serialize",
+        deserialize_with = "read_extensions"
+    )]
+    extensions: Arc<[String]>,
     exclude_directories: Vec<String>,
     exclude_file_names: Vec<String>,
     sync_mode: String,
     delete_after_upload: bool,
+}
+
+fn read_extensions<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Arc<[String]>, D::Error> {
+    Vec::<String>::deserialize(input).map(Arc::from)
+}
+
+impl Source {
+    /// Normalized extensions, including inherited watch defaults.
+    pub fn extensions(&self) -> &[String] {
+        &self.extensions
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -522,7 +538,7 @@ impl RawConfig {
         let retry = self.retry.unwrap_or_default();
         let logging = self.logging.unwrap_or_default();
         let localization = self.localization.unwrap_or_default();
-        let legacy = rules.list(watch.extensions, true);
+        let legacy: Arc<[String]> = rules.list(watch.extensions, true).into();
         let sources = watch
             .sources
             .unwrap_or_default()
@@ -537,7 +553,7 @@ impl RawConfig {
                     extensions: if extensions.is_empty() {
                         legacy.clone()
                     } else {
-                        extensions
+                        extensions.into()
                     },
                     exclude_directories: rules.list(source.exclude_directories, false),
                     exclude_file_names: rules.list(source.exclude_file_names, false),
@@ -607,7 +623,7 @@ impl Config {
             path: "Neu/../Fotos 日本語".to_owned(),
             album_name: "Rust – Grüße 日本語 😀: # null".to_owned(),
             include_subdirectories: true,
-            extensions: vec![".heic".to_owned()],
+            extensions: Arc::from([".heic".to_owned()]),
             exclude_directories: Vec::new(),
             exclude_file_names: Vec::new(),
             sync_mode: "sync".to_owned(),

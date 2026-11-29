@@ -167,6 +167,18 @@ def verify_file_inputs(reference: Path, rust_output: Path, exported: dict, rust:
             raise ValueError("The shipping loader selected an unexpected anchor definition")
     if inputs["format-mark-in-key"]["editable"]["retry"]["maxAttempts"] != 7:
         raise ValueError("A key prefixed with U+FEFF replaced the ordinary key")
+    for name in ("indent-double-short", "indent-close-short", "indent-flow-key-short",
+                 "indent-flow-value-short", "indent-flow-continuation-short"):
+        if inputs[name]["accepted"]:
+            raise ValueError(f"The shipping reader accepted under-indented content in {name}")
+    if (inputs["indent-double-valid"]["editable"]["watch"]["sources"][0]["excludeFileNames"] != ["One Two"]
+            or inputs["indent-double-ls"]["editable"]["watch"]["sources"][0]["albumName"] != "One\u2028Two"
+            or inputs["indent-single-ps"]["editable"]["watch"]["sources"][0]["albumName"] != "One\u2029Two"):
+        raise ValueError("The shipping reader changed a physically continued quoted scalar")
+    for name, value in (("indent-escaped-close", "One"), ("indent-flow-plain-valid", "One Two"),
+                        ("indent-flow-quoted-tokens", "ok"), ("indent-flow-root", "root")):
+        if inputs[name]["editable"]["logging"]["logDirectory"] != value:
+            raise ValueError(f"The shipping reader changed the flow or quote control in {name}")
     for stem, separator in (("line", "\u2028"), ("paragraph", "\u2029")):
         name = f"saved-{stem}-separator"
         case = inputs[name]

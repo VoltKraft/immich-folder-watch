@@ -137,6 +137,19 @@ mod tests {
     }
 
     #[test]
+    fn sources_share_inherited_extensions_and_keep_their_overrides() {
+        let yaml = b"watch:\n  extensions: [jpg, png]\n  sources:\n    - path: a\n    - {path: b, extensions: []}\n    - {path: c, extensions: [tif]}";
+        let doc = decode_with_profile(yaml, LegacyTextProfile::IcuUnicode15_1).unwrap();
+        let sources = &doc.settings().watch.sources;
+        assert_eq!(sources[0].extensions(), &[".jpg", ".png"]);
+        assert!(std::ptr::eq(
+            sources[0].extensions(),
+            sources[1].extensions()
+        ));
+        assert_eq!(sources[2].extensions(), &[".tif"]);
+    }
+
+    #[test]
     fn validates_typed_scheduling_fields_and_legacy_defaults() {
         let rules = rules();
         let explicit = decode(

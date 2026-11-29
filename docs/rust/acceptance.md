@@ -429,6 +429,17 @@ has SHA-256 `e19f7929f692297c3e67cc5a44fb350a9735d5a4888c623e897b37d0f188f773`.
 Selecting the appropriate rules for an unknown installation, full runtime
 validation and writing edited product configuration remain open.
 
+Twelve of the indentation cases now run in the standard native exchange.
+Five must fail typed loading and seven check the resulting text. On Fedora
+x64 the larger corpus preserved all 122 originals, passed 522 Rust comparisons
+including 366 byte checks, and passed 296 signed C# readbacks. Ten documents
+with decoding errors remained read-only. An independent review found that
+sources inheriting global extensions each copied every default string. The
+reader now shares one immutable list and keeps source-specific overrides
+separate. The same signed exchange passed with the revised model.
+`artifacts/rust/yaml-assessment/shared-extensions-a957181/verified.json`
+has SHA-256 `ab6978d58d44d98af8cdac6276fac4423d58e06b76c7f5c8cc188c6e95199719`.
+
 At `58de610` the native workspace passed 118 tests on each Ubuntu target
 and 110 on each Windows target. Each host checked four original approvals
 and four same-length replacements. Database, WAL, SHM and prior backup

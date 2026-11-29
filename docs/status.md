@@ -18,6 +18,14 @@ globalization modes. Runtime validation of paths, server settings and logging,
 product saving and source profile selection remain open.
 [Configuration and recovery evidence](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
 
+At `a957181` the native Fedora workspace passed 125 tests and all 16 validation
+steps. The recovery executable and the shipping reader agreed on twelve original
+YAML files and the four restored profiles. A later .NET test-project restore
+exited before starting the worker comparison. Its isolated single-process
+retry restored the project successfully. The subsequent YAML change shares
+inherited extension lists across sources and the signed 122-input corpus
+passed on Fedora x64.
+
 The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader
 matched every field in four C# fixtures and six backups taken after the signed

@@ -134,12 +134,16 @@ changes only the map supplied to Rust and proves that the resulting disagreement
 is detected; a duplicate map entry must be rejected. Python does not implement a
 replacement runtime codec or echo Rust output into expected results.
 
-From the repository root, using the exact SDK/compiler pins:
+Use the pinned SDK and compiler and prepare the
+[reviewed workspace sources](../development.md#rust-feasibility-workspace).
+From the repository root run the following commands.
 
 ```text
 dotnet run --project tools/rust-qa/legacy/LegacyScalarOracle.csproj -- export artifacts/rust/legacy-scalar/native
-cargo test --manifest-path rust/Cargo.toml -p ifw-legacy --locked
-cargo build --manifest-path rust/Cargo.toml -p ifw-legacy --bin legacy-probe --locked
+cd rust
+cargo test -p ifw-legacy --frozen
+cargo build -p ifw-legacy --bin legacy-probe --frozen
+cd ..
 python3 tools/rust-qa/legacy/verify.py --probe rust/target/debug/legacy-probe --scalar-reference artifacts/rust/legacy-scalar/native --output artifacts/rust/legacy-scalar/result.json
 ```
 

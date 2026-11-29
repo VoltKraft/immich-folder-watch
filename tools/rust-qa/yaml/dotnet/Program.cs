@@ -141,6 +141,18 @@ internal static class Program
             ["separator-controls"] = "watch:\n  sources:\n  - path: Pictures\n    albumName: \"A\\x7fB\\x86C\u2028      Nord\"\n",
             ["separator-new-key"] = "watch:\n  sources:\n  - path: Pictures\n    albumName: Foto\u2028    extra: one\n",
             ["separator-underindent"] = "watch:\n  sources:\n  - path: Pictures\n    albumName: >-\n      Foto\u2028    Nord\n",
+            ["indent-double-short"] = "watch:\n  sources:\n    - path: Photos\n      excludeFileNames: [\"One\u0085      Two\"]\n",
+            ["indent-double-valid"] = "watch:\n  sources:\n    - path: Photos\n      excludeFileNames: [\"One\u0085       Two\"]\n",
+            ["indent-double-ls"] = "watch:\n  sources:\n    - albumName: \"One\u2028       Two\"\n",
+            ["indent-single-ps"] = "watch:\n  sources:\n    - albumName: 'One\u2029Two'\n",
+            ["indent-escaped-close"] = "logging:\n  logDirectory: \"One\\\r\n\"\n",
+            ["indent-close-short"] = "logging:\n  logDirectory: \"One\r\n\"\n",
+            ["indent-flow-key-short"] = "logging: {logDirectory: ok,\nlevel: Information}\n",
+            ["indent-flow-value-short"] = "logging: {logDirectory:\nlogs}\n",
+            ["indent-flow-continuation-short"] = "logging: {logDirectory: One\rTwo}\n",
+            ["indent-flow-plain-valid"] = "logging: {logDirectory: One\r\n Two,\n level: Information\n}\n",
+            ["indent-flow-quoted-tokens"] = "logging: {level: Information,\n'logDirectory':\n\"ok\"\n}\n",
+            ["indent-flow-root"] = "{logging: {logDirectory:\nroot}}\n",
         };
         foreach (var entry in additional) cases.Add(entry.Key, Encoding.UTF8.GetBytes(entry.Value));
         var encodingSamples = YamlFileEncodings.Samples().Concat(SavedFolderLists()).Concat(SavedUnicodeProfiles())
