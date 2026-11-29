@@ -24,6 +24,11 @@ internal static class Program
             await ProductClock.RunAsync(clockRoot, clockPhase);
             return;
         }
+        if (args is ["--check-migration-config", var configRoot, var configName])
+        {
+            ProductRecovery.CheckMigrationConfig(configRoot, configName);
+            return;
+        }
         if (args is ["--read-recovery-profile", var recoveryRoot, var recoveryMode])
         {
             await ProductRecovery.ReadAsync(recoveryRoot, recoveryMode);

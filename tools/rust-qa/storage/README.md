@@ -77,6 +77,17 @@ contains a BOM, comments and an unknown setting. The second save changes the
 encoding to UTF-16LE. In two of the four generations the newest committed
 mapping exists only in the WAL when Rust takes the snapshot.
 
+The test calls the shipping configuration loader, runtime normalizer and
+validator on the original synthetic bytes. It passes the SHA-256 from a
+successful verdict to `initialize_profile`. Before each successful start it
+also tries the same approval after a same-length save. One save changes a
+comment and another changes the selected language. The shipping validator
+accepts both versions. Rust must refuse the stale approval before opening
+SQLite or reserving a backup. The observer compares hashes of the database,
+its sidecars and all prior backups across that refusal. Two additional
+inputs per profile exercise a nonpositive retry count and a nonnumeric one.
+Their failed verdicts stay in the test output.
+
 The Rust initializer seals the exact configuration bytes and the standalone
 SQLite snapshot. The product verifier reopens the generation with its expected
 profile identity and sequence. The Rust restore operation writes both files

@@ -34,6 +34,7 @@ pub enum RecoveryError {
     IncompleteSet,
     InvalidManifest,
     WrongGeneration,
+    ConfigApprovalMismatch,
     ContentMismatch,
     InvalidSnapshot,
     PublicationUncertain,
@@ -50,6 +51,7 @@ impl fmt::Display for RecoveryError {
             Self::IncompleteSet => "recovery generation contains missing or unexpected members",
             Self::InvalidManifest => "invalid recovery manifest",
             Self::WrongGeneration => "recovery profile or sequence differs from the expected value",
+            Self::ConfigApprovalMismatch => "configuration bytes differ from the caller's approval",
             Self::ContentMismatch => "recovery file contents or layout differ",
             Self::InvalidSnapshot => {
                 "recovery database failed standalone layout or integrity checks"
@@ -189,7 +191,10 @@ pub(super) struct AdmittedConfig {
     original: RecoveryFile,
 }
 
-pub(super) fn admit_config(path: &Path) -> Result<AdmittedConfig, RecoveryError> {
+pub(super) fn admit_config(
+    path: &Path,
+    expected_config_sha256: [u8; 32],
+) -> Result<AdmittedConfig, RecoveryError> {
     let path = directory_path(path)?;
     let directory = Directory::open_root(&path)?;
     // On Linux the adapter rejects hard links before opening a data descriptor.
@@ -198,6 +203,9 @@ pub(super) fn admit_config(path: &Path) -> Result<AdmittedConfig, RecoveryError>
         .open_single_link_file(OsStr::new(CONFIG))
         .map_err(|_| RecoveryError::InvalidFile)?;
     let original = transfer(&mut file, io::sink())?;
+    if original.sha256 != expected_config_sha256 {
+        return Err(RecoveryError::ConfigApprovalMismatch);
+    }
     Ok(AdmittedConfig { file, original })
 }
 

@@ -54,13 +54,65 @@ def inspect_generation(area, seq, external_id, writer, env, receipt, expected_st
     return generation
 
 
-def publish(area, seq, mode, external_id, writer, env, fixtures):
+def config_verdict(area, csharp, env, identity, name, category):
+    report = command([*csharp, "--check-migration-config", area, "profile/config.yaml"], env, area / (name + ".json"))
+    if (any(report[k] != v for k, v in identity.items()) or report["category"] != category or
+            report["valid"] is not (category == "valid") or report["sha256"] != sha256(area / "profile/config.yaml")):
+        raise ValueError("The shipping configuration verdict differs from the expected bytes, runtime or category")
+    return report
+
+
+def check_approval(area, seq, yaml, encoding, signature, args, csharp, env, identity):
+    config = area / "profile/config.yaml"
+    original = config.read_bytes()
+    approved = config_verdict(area, csharp, env, identity, f"approved-{seq}", "valid")
+    if seq == 1:
+        alternate = yaml.replace("# Genération 1", "# Genération 9")
+    else:
+        alternate = yaml.replace('language: " EN "', 'language: " DE "')
+    replacement = signature + alternate.encode(encoding)
+    if len(replacement) != len(original) or replacement == original:
+        raise ValueError("Expected a different configuration of the same byte length")
+    stage = area / f"alternate-{seq}.original"
+    stage.write_bytes(replacement)
+    pending = config.with_suffix(".pending")
+    shutil.copyfile(stage, pending)
+    pending.replace(config)
+    config_verdict(area, csharp, env, identity, f"alternate-{seq}", "valid")
+    db_before = {p.name: sha256(p) for p in config.parent.glob("sync-state.db*")}
+    backups = area / "backups"
+    prior = {p.name: tree(p) for p in backups.iterdir()}
+    result = command([*args, approved["sha256"]], env, area / f"stale-{seq}.json", expected=3)
+    db_after = {p.name: sha256(p) for p in config.parent.glob("sync-state.db*")}
+    after = {p.name: tree(p) for p in backups.iterdir()}
+    if (result != {"refused": "configApprovalMismatch", "sourceUnchanged": True, "backupPublished": False} or
+            db_after != db_before or config.read_bytes() != replacement or after != prior):
+        raise ValueError("A stale approval changed its source or reserved a recovery generation")
+    write_json(area / f"stale-source-{seq}.json", {
+        "databaseBefore": db_before, "databaseAfter": db_after, "backupsBefore": prior, "backupsAfter": after,
+    })
+    pending.write_bytes(original)
+    pending.replace(config)
+    return approved["sha256"]
+
+
+def invalid_configs(area, fixtures, csharp, env, identity):
+    original = (fixtures / "config/legacy.input.yaml").read_text(encoding="utf-8")
+    config = area / "profile/config.yaml"
+    for category, value in (("validation", "0"), ("parse", "not-an-integer")):
+        config.write_text(original + f"\nretry:\n  maxAttempts: {value}\n", encoding="utf-8")
+        shutil.copyfile(config, area / f"invalid-{category}.original")
+        config_verdict(area, csharp, env, identity, "invalid-" + category, category)
+
+
+def publish(area, seq, mode, external_id, writer, env, fixtures, csharp, identity):
     profile = area / "profile"
     source = profile / "sync-state.db"
     language = "DE" if seq == 1 else "EN"
     yaml = (fixtures / "config/legacy.input.yaml").read_text(encoding="utf-8").replace('" DE "', f'" {language} "')
     yaml += f"# Genération {seq}\r\nfutureSettings: [ 001, null ]\r\n"
-    raw = b"\xef\xbb\xbf" + yaml.encode() if seq == 1 else b"\xff\xfe" + yaml.encode("utf-16-le")
+    signature, encoding = (b"\xef\xbb\xbf", "utf-8") if seq == 1 else (b"\xff\xfe", "utf-16-le")
+    raw = signature + yaml.encode(encoding)
     (profile / "config.yaml").write_bytes(raw)
     (area / f"config-{seq}.original").write_bytes(raw)
     before = area / f"before-{seq}.db"
@@ -86,7 +138,9 @@ def publish(area, seq, mode, external_id, writer, env, fixtures):
                 raise ValueError("The committed mapping was not isolated in the WAL")
             for suffix in ("", "-wal"):
                 shutil.copyfile(str(source) + suffix, area / f"before-{seq}.raw{suffix}")
-        receipt = command([writer, "--profile-set", area, journal, str(seq), external_id], env, area / f"init-{seq}.json")
+        args = [writer, "--profile-set", area, journal, str(seq), external_id]
+        approved = check_approval(area, seq, yaml, encoding, signature, args, csharp, env, identity)
+        receipt = command([*args, approved], env, area / f"init-{seq}.json")
     shutil.copyfile(standalone(source), area / f"after-{seq}.db")
     return inspect_generation(area, seq, external_id, writer, env, receipt, expected_state, raw), language, size, journal
 
@@ -99,7 +153,7 @@ def restore_and_read(area, generation, seq, mode, writer, external_id, csharp, e
         raise ValueError("Rust did not restore both original files")
     shutil.copytree(restored, area / f"restored-original-{seq}")
     (restored / "qa.marker").write_bytes(MARKER)
-    result = command([*csharp, restored, mode], env, restored / "shipping.json")
+    result = command([*csharp, "--read-recovery-profile", restored, mode], env, restored / "shipping.json")
     if (any(result[k] != v for k, v in expected.items()) or result["language"] != language or
             result["sources"] != 2 or result["entries"] != 3 or result["bytes"] != size or
             result["history"] != "2041-01-01T00:00:00.0000001+00:00" or
@@ -149,7 +203,7 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
         raise ValueError("Expected a private recovery trial below repository artifacts/rust")
     output.mkdir(mode=0o700)
     fixtures = ROOT / "rust/tests/fixtures/legacy" / os_name
-    csharp = [dotnet, "exec", "--fx-version", RUNTIME_VERSION, "--roll-forward", "Disable", assembly, "--read-recovery-profile"]
+    csharp = [dotnet, "exec", "--fx-version", RUNTIME_VERSION, "--roll-forward", "Disable", assembly]
     programs = output / "programs"
     programs.mkdir(mode=0o700)
     core = assembly.with_name("ImmichFolderWatch.Core.dll")
@@ -165,26 +219,35 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
         area = marked(output / mode)
         profile = area / "profile"
         profile.mkdir(mode=0o700)
+        for name in ("Média", "second"):
+            (profile / name).mkdir(mode=0o700)
         (area / "backups").mkdir(mode=0o700)
         (area / "restored").mkdir(mode=0o700)
         with closing(sqlite3.connect(profile / "sync-state.db")) as source:
             source.executescript((fixtures / f"sqlite/{mode}.sql").read_text(encoding="utf-8"))
             source.executescript("DROP TABLE sync_account_status; PRAGMA user_version=0; "
                                  "UPDATE sync_entries SET rowid=-17 WHERE relative_path='download.bin';")
+        invalid_configs(area, fixtures, csharp, env, identity)
         generations = {}
         for seq in (1, 2):
-            generation, language, size, journal = publish(area, seq, mode, external_id, writer, env, fixtures)
+            generation, language, size, journal = publish(area, seq, mode, external_id, writer, env, fixtures, csharp, identity)
             original = tree(generation)
             readback = restore_and_read(area, generation, seq, mode, writer, external_id, csharp, env, identity, language, size)
             generations[str(seq)] = {"files": original, "journal": journal, "shipping": readback,
+                                     "approval": sha256(area / f"approved-{seq}.json"),
+                                     "staleApproval": sha256(area / f"stale-{seq}.json"),
+                                     "alternateApproval": sha256(area / f"alternate-{seq}.json"),
+                                     "staleSource": sha256(area / f"stale-source-{seq}.json"),
                                      "before": sha256(area / f"before-{seq}.db"), "after": sha256(area / f"after-{seq}.db")}
         other_profile = next(value for value in profile_ids.values() if value != external_id)
         failures = refusals(area, writer, env, external_id, other_profile)
         for seq, record in generations.items():
             if tree(area / "backups" / f"ifw-backup-{int(seq):016x}") != record["files"]:
                 raise ValueError("An original generation changed during restart or refusal")
-        report[mode] = {"profileId": external_id, "generations": generations, "refusals": failures}
+        report[mode] = {"profileId": external_id, "generations": generations, "refusals": failures,
+                        "invalidConfigs": {k: sha256(area / f"invalid-{k}.json") for k in ("parse", "validation")}}
     result = {**identity, "writer": sha256(writer), "profiles": report}
     write_json(output / "result.json", result)
     return {"writer": result["writer"], "assembly": identity["assembly"], "core": identity["core"],
-            "generations": 4, "refusals": 14, "receipt": sha256(output / "result.json")}
+            "generations": 4, "refusals": 14, "staleApprovals": 4, "invalidConfigs": 4,
+            "receipt": sha256(output / "result.json")}

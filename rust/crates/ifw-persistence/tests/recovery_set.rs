@@ -92,7 +92,23 @@ impl Profile {
         seq: u64,
         id: [u8; 32],
     ) -> Result<Initialization, InitializationError> {
-        initialize_profile(&self.profile(), journal, &self.backups(), seq, id)
+        self.initialize_for_digest(journal, seq, id, Sha256::digest(CONFIG).into())
+    }
+    fn initialize_for_digest(
+        &self,
+        journal: SourceJournal,
+        seq: u64,
+        id: [u8; 32],
+        expected_config_sha256: [u8; 32],
+    ) -> Result<Initialization, InitializationError> {
+        initialize_profile(
+            &self.profile(),
+            journal,
+            &self.backups(),
+            seq,
+            id,
+            expected_config_sha256,
+        )
     }
 }
 
@@ -246,7 +262,9 @@ fn preserves_original_config_bytes_and_reserved_sqlite_rows_for_v0_and_v1_in_wal
                 );
             }
             let original = State::read(&db);
-            let result = p.initialize(mode, 0x107, ID).unwrap();
+            let result = p
+                .initialize_for_digest(mode, 0x107, ID, Sha256::digest(&config).into())
+                .unwrap();
             assert_eq!(result.previous, original.layout());
             assert_eq!(result.backup_path, p.generation(0x107).join("snapshot.db"));
             check_generation(&p, 0x107, ID, &original, &config);
@@ -335,7 +353,13 @@ fn rejects_plausible_members_of_another_valid_generation_and_checks_external_ide
     .unwrap();
     let next = State::read(&db);
     assert_ne!(original, next);
-    p.initialize(SourceJournal::Rollback, 2, OTHER_ID).unwrap();
+    p.initialize_for_digest(
+        SourceJournal::Rollback,
+        2,
+        OTHER_ID,
+        Sha256::digest(&changed).into(),
+    )
+    .unwrap();
     check_generation(&p, 1, ID, &original, CONFIG);
     check_generation(&p, 2, OTHER_ID, &next, &changed);
     assert_eq!(
@@ -489,6 +513,61 @@ fn rejects_damaged_or_truncated_manifest_config_and_snapshot() {
 }
 
 #[test]
+fn rejects_stale_raw_config_approval_before_backup_and_allows_retry_with_new_approval() {
+    let approved = concat!(
+        "\u{feff}immich:\r\n  serverApiUrl: 'https://immich.example.invalid/api'\r\n",
+        "  apiKey: 'SYNTHETIC-TEST'\r\nwatch:\r\n  sources:\r\n    - path: '.'\r\n",
+        "retry:\r\n  maxAttempts: 3\r\nfutureProperty: one\r\n# note A\r\n"
+    );
+    for (from, to) in [
+        ("maxAttempts: 3", "maxAttempts: 4"),
+        ("futureProperty: one", "futureProperty: two"),
+        ("# note A", "# note B"),
+    ] {
+        let p = Profile::new();
+        Connection::open(p.database())
+            .unwrap()
+            .execute_batch("DROP TABLE sync_account_status; PRAGMA user_version=0")
+            .unwrap();
+        let original = State::standalone(&p.database());
+        let original_bytes = fs::read(p.database()).unwrap();
+        assert_eq!(original.version, 0);
+        assert!(!original.layout().has_account_status);
+
+        fs::write(p.config(), approved).unwrap();
+        let approval = Sha256::digest(approved.as_bytes()).into();
+        let replacement = approved.replace(from, to);
+        assert_ne!(approved, replacement);
+        assert_eq!(approved.len(), replacement.len());
+        fs::write(p.config(), &replacement).unwrap();
+
+        let err = p
+            .initialize_for_digest(SourceJournal::Rollback, 1, ID, approval)
+            .unwrap_err();
+        assert_eq!(
+            err.cause,
+            InitializationFailure::Recovery(RecoveryError::ConfigApprovalMismatch)
+        );
+        assert_eq!(err.outcome, SourceOutcome::Unchanged);
+        assert!(err.backup_path.is_none());
+        assert!(fs::read_dir(p.backups()).unwrap().next().is_none());
+        assert_eq!(fs::read(p.config()).unwrap(), replacement.as_bytes());
+        assert_eq!(fs::read(p.database()).unwrap(), original_bytes);
+        assert_eq!(State::standalone(&p.database()), original);
+
+        let new_approval = Sha256::digest(replacement.as_bytes()).into();
+        let initialized = p
+            .initialize_for_digest(SourceJournal::Rollback, 1, ID, new_approval)
+            .unwrap();
+        assert_eq!(initialized.previous, original.layout());
+        check_generation(&p, 1, ID, &original, replacement.as_bytes());
+        let migrated = State::standalone(&p.database());
+        assert_eq!(migrated.version, 1);
+        assert!(migrated.layout().has_account_status);
+    }
+}
+
+#[test]
 fn source_journal_configuration_and_destination_failures_do_not_advance_the_schema() {
     let p = Profile::new();
     let db = Connection::open(p.database()).unwrap();
@@ -550,10 +629,17 @@ fn busy_commit_preserves_the_complete_original_generation_and_retry_uses_a_fresh
     check_generation(&p, 1, ID, &original, CONFIG);
     assert!(p.initialize(SourceJournal::Rollback, 1, ID).is_err());
     assert_eq!(State::read(&reader), original);
-    fs::write(p.config(), b"after: rollback\n").unwrap();
-    p.initialize(SourceJournal::Rollback, 2, ID).unwrap();
+    let retry_config = b"after: rollback\n";
+    fs::write(p.config(), retry_config).unwrap();
+    p.initialize_for_digest(
+        SourceJournal::Rollback,
+        2,
+        ID,
+        Sha256::digest(retry_config).into(),
+    )
+    .unwrap();
     check_generation(&p, 1, ID, &original, CONFIG);
-    check_generation(&p, 2, ID, &original, b"after: rollback\n");
+    check_generation(&p, 2, ID, &original, retry_config);
     assert_eq!(State::read(&reader).version, 1);
     assert_eq!(State::read(&reader).tables.len(), 4);
 }

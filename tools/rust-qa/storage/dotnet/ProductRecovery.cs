@@ -5,11 +5,89 @@ using ImmichFolderWatch.Core.Configuration;
 using ImmichFolderWatch.Core.Services;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
+using YamlDotNet.Core;
 
 namespace ImmichFolderWatch.StorageAssessment;
 
 internal static class ProductRecovery
 {
+    private static string Hash(string path)
+    {
+        using var file = File.OpenRead(path);
+        return Convert.ToHexStringLower(SHA256.HashData(file));
+    }
+
+    internal static void CheckMigrationConfig(string directory, string name)
+    {
+        var root = CasingCases.ArtifactDirectory(directory);
+        if (name != "profile/config.yaml")
+            throw new ArgumentException("Expected the synthetic profile configuration.");
+        var profile = CasingCases.ArtifactDirectory(Path.Combine(root, "profile"));
+        var marker = Path.Combine(root, "qa.marker");
+        var source = Path.Combine(profile, "config.yaml");
+        foreach (var path in new[] { marker, source })
+        {
+            if ((File.GetAttributes(path) & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
+                throw new IOException("Expected an ordinary synthetic input file.");
+        }
+        if (!File.ReadAllBytes(marker).AsSpan().SequenceEqual("ifw-recovery-profile-v1"u8))
+            throw new InvalidDataException("Expected the synthetic recovery profile.");
+
+        var (os, arch) = CasingCases.NativeTarget();
+        var bytes = File.ReadAllBytes(source);
+        var category = ValidateCapturedConfig(bytes, profile);
+        Console.WriteLine(JsonSerializer.Serialize(new { os, arch, runtime = Environment.Version.ToString(),
+            assembly = Hash(typeof(ProductRecovery).Assembly.Location), core = Hash(typeof(AppConfigLoader).Assembly.Location),
+            sha256 = Convert.ToHexStringLower(SHA256.HashData(bytes)), valid = category == "valid", category }));
+    }
+
+    private static string ValidateCapturedConfig(byte[] bytes, string profile)
+    {
+        // The shipping YAML loader opens by name. Feed it a private snapshot of the
+        // hashed bytes and resolve relative watch paths against the original profile.
+        var scratch = Directory.CreateTempSubdirectory("ifw-migration-config-");
+        var captured = Path.Combine(scratch.FullName, "config.yaml");
+        try
+        {
+            File.WriteAllBytes(captured, bytes);
+            AppConfig editing;
+            try
+            {
+                editing = new AppConfigLoader().LoadForEditing(captured);
+            }
+            catch (Exception ex) when (ex is YamlException or InvalidOperationException or FormatException or OverflowException)
+            {
+                return "parse";
+            }
+
+            AppConfig config;
+            try
+            {
+                config = AppConfigLoader.NormalizeForRuntime(editing, profile);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                return "validation";
+            }
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            foreach (var source in config.Watch.Sources.Where(source => source.Path.Length > 0))
+            {
+                // The shipping validator probes directories. Only synthetic fixture
+                // paths may reach that probe; links or paths outside this profile are setup errors.
+                if (!source.Path.Equals(profile, comparison) &&
+                    !source.Path.StartsWith(profile + Path.DirectorySeparatorChar, comparison))
+                    throw new InvalidDataException("Watch directory outside the synthetic profile.");
+                CasingCases.ArtifactDirectory(source.Path);
+            }
+            return AppConfigValidator.Validate(config).Count == 0 ? "valid" : "validation";
+        }
+        finally
+        {
+            File.Delete(captured);
+            scratch.Delete();
+        }
+    }
+
     // Reopen a disposable copy of the actual Rust generation through both shipping readers.
     internal static async Task ReadAsync(string directory, string mode)
     {
@@ -31,7 +109,6 @@ internal static class ProductRecovery
         var marker = entries.Single(e => e.RelativePath == "download.bin");
         var clock = await store.GetLastSuccessfulSyncAsync(account);
         SqliteConnection.ClearAllPools();
-        static string Hash(string path) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(path)));
         Console.WriteLine(JsonSerializer.Serialize(new { os, arch, runtime = Environment.Version.ToString(),
             assembly = Hash(typeof(ProductRecovery).Assembly.Location), core = Hash(typeof(SqliteSyncStateStore).Assembly.Location),
             language = config.Localization.Language, sources = config.Watch.Sources.Count, entries = entries.Count,

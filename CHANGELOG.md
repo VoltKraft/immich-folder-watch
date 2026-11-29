@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Capture a consistent SQLite v1 backup in Rust while the admitted source continues to receive writes in its WAL.
 - Preserve known v0 and v1 SQLite layouts before initialization. The Rust backup retains the original version, optional tables and row IDs, including committed WAL state.
 - Back up the original configuration and SQLite state together before a Rust schema change. Restore a verified pair into a fresh private directory, preserving the configuration encoding and rejecting mixed or incomplete backups.
+- Require the digest of the configuration checked by the caller before initializing a Rust storage profile. A changed YAML file leaves the SQLite database and backup sequence available for a retry.
 - Initialize missing tables in known legacy SQLite profiles under one write transaction. Rust saves the original database first and backfills each account's sync history only when its history table was absent.
 - Capture how the signed Linux worker handles an equal-size file edit between starts, including its upload retry, unchanged control file and persisted sync history.
 - Use the Windows contrast palette for text, selections and buttons in the Rust feasibility window, including changes while the window is hidden.

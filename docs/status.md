@@ -90,8 +90,12 @@ initializers also preserved the original database and the complete backup.
 Ubuntu x64 and ARM64 each passed 115 workspace tests, Windows ARM64 and the
 local x64 VM each passed 107. All four native targets repeated the four
 shipping reads and fourteen refusal cases. The local memory limit was 3 GiB.
-The application still needs to establish exclusive ownership across old and
-new writers and validate the same configuration bytes it backs up.
+The paired initializer now requires a digest from its caller's prior
+validation. In four Fedora x64 trials a same-length save after approval
+was refused before the first SQLite change or backup reservation. Restoring
+the approved bytes allowed all four generations to complete. The application
+still needs a Rust semantic validator and exclusive ownership across old
+and new writers.
 [Paired recovery protocol](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
 At `84d31f7` the ordinary ARM64 editor reopened the same HWND, and the
 local x64 guest ran the ordinary editor and its wgpu control. Both Windows

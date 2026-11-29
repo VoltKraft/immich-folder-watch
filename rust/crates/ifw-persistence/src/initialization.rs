@@ -286,16 +286,21 @@ pub fn initialize_existing(
 /// an independently established profile identity and a fresh sequence in a private backup
 /// root. The fixed shipping siblings are `config.yaml` and `sync-state.db`. See
 /// [`recovery::verify_generation`] for generation verification and filesystem durability.
+///
+/// Supply the SHA-256 of the exact configuration bytes the caller approved, including
+/// encoding markers and line endings. A mismatch returns before opening SQLite or
+/// reserving the backup generation.
 pub fn initialize_profile(
     profile_dir: &Path,
     journal: SourceJournal,
     private_backup_root: &Path,
     sequence: u64,
     profile_id: [u8; 32],
+    expected_config_sha256: [u8; 32],
 ) -> Result<Initialization, InitializationError> {
     let _backup_root = recovery::private_root(private_backup_root)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
-    let mut config = recovery::admit_config(profile_dir)
+    let mut config = recovery::admit_config(profile_dir, expected_config_sha256)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
     initialize(
         &profile_dir.join("sync-state.db"),

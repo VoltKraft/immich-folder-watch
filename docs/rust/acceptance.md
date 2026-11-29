@@ -379,9 +379,17 @@ across power loss still requires qualification.
 The [native comparison](../../tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together)
 checks the original bytes, legacy state, shipping reads and rejected donors.
 The application still needs to establish a trustworthy profile identity and
-writer ownership across versions, validate the configuration, select a donor
+writer ownership across versions, validate the configuration in Rust, select a donor
 after interruption and reconcile intervening sync activity before permitting
 deletions.
+
+The paired initializer now requires the SHA-256 of the exact configuration
+bytes its caller approved. It checks the held file before opening SQLite
+or reserving a backup sequence. The synthetic native comparison uses the
+shipping loader and validator to supply that digest. It also submits the old
+approval after a valid, same-length edit to a comment or the language. Rust
+checks the same open file again when sealing the generation. Production
+semantic validation and cross-version writer ownership remain open.
 
 At `41f4c91` the native Fedora x64 workspace passed 115 tests. Nine cover
 the paired recovery API. The Linux-only case uses a second SQLite process

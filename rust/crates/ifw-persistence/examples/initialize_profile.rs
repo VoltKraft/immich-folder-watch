@@ -1,7 +1,10 @@
 //! Exercise initialization and verification in a marked, disposable native profile.
 use ifw_persistence::{
-    initialization::{Initialization, SourceJournal, initialize_existing, initialize_profile},
-    recovery::{restore_profile_copy, verify_generation},
+    initialization::{
+        Initialization, InitializationFailure, SourceJournal, SourceOutcome, initialize_existing,
+        initialize_profile,
+    },
+    recovery::{RecoveryError, restore_profile_copy, verify_generation},
 };
 use serde_json::json;
 use std::{
@@ -35,10 +38,10 @@ fn sequence(input: &OsStr) -> Result<u64, Box<dyn Error>> {
     Ok(input.to_str().ok_or("invalid sequence")?.parse()?)
 }
 
-fn profile_id(input: &OsStr) -> Result<[u8; 32], Box<dyn Error>> {
-    let text = input.to_str().ok_or("invalid profile ID")?;
+fn hex32(input: &OsStr) -> Result<[u8; 32], Box<dyn Error>> {
+    let text = input.to_str().ok_or("invalid hexadecimal value")?;
     if text.len() != 64 || !text.bytes().all(|c| c.is_ascii_hexdigit()) {
-        return Err("expected a 32-byte hexadecimal test profile ID".into());
+        return Err("expected a 32-byte hexadecimal value".into());
     }
     let mut value = [0; 32];
     for (i, byte) in value.iter_mut().enumerate() {
@@ -75,23 +78,42 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
             )?;
             report(&root, result)?;
         }
-        [op, dir, mode, seq, id] if op == "--profile-set" => {
+        [op, dir, mode, seq, id, approved] if op == "--profile-set" => {
             let root = marked_root(dir, b"ifw-recovery-profile-v1")?;
-            let result = initialize_profile(
+            match initialize_profile(
                 &root.join("profile"),
                 journal(mode)?,
                 &root.join("backups"),
                 sequence(seq)?,
-                profile_id(id)?,
-            )?;
-            report(&root, result)?;
+                hex32(id)?,
+                hex32(approved)?,
+            ) {
+                Ok(result) => report(&root, result)?,
+                Err(error)
+                    if error.cause
+                        == InitializationFailure::Recovery(
+                            RecoveryError::ConfigApprovalMismatch,
+                        ) =>
+                {
+                    println!(
+                        "{}",
+                        json!({
+                            "refused": "configApprovalMismatch",
+                            "sourceUnchanged": error.outcome == SourceOutcome::Unchanged,
+                            "backupPublished": error.backup_path.is_some(),
+                        })
+                    );
+                    return Ok(ExitCode::from(3));
+                }
+                Err(error) => return Err(error.into()),
+            }
         }
         [op, dir, seq, id] if op == "--restore-set" => {
             let root = marked_root(dir, b"ifw-recovery-profile-v1")?;
             match restore_profile_copy(
                 &root.join("backups"),
                 sequence(seq)?,
-                profile_id(id)?,
+                hex32(id)?,
                 &root.join("restored"),
             ) {
                 Ok(path) => println!(
@@ -106,7 +128,7 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
         }
         [op, dir, seq, id] if op == "--verify-set" => {
             let root = marked_root(dir, b"ifw-recovery-profile-v1")?;
-            match verify_generation(&root.join("backups"), sequence(seq)?, profile_id(id)?) {
+            match verify_generation(&root.join("backups"), sequence(seq)?, hex32(id)?) {
                 Ok(set) => println!(
                     "{}",
                     json!({"sequence": set.sequence, "profileId": set.profile_id,
