@@ -724,6 +724,58 @@ was restored and the isolated 3 GiB guest shut down. The independent replay
 at `artifacts/rust/local-windows-server-2025-x64/20261129/ordinary-dual-84d31f7/verified.json`
 has SHA-256 `e215bee246252388342bb36aa74401876e2f32ab8d529a4f7637d18bd583b3ae`.
 
+### RW-03 local Save and Apply validation
+
+The Rust persistence crate evaluates the normalized server URL and API key
+before watch sources, numeric settings and logging. It returns typed errors
+in the shipping editor's display order. For HTTP the explicit opt-in takes
+precedence over the credentials, query, fragment and path checks. An
+unresolved URI returns an error before the caller probes watch directories.
+The URI reader inspects text locally and produces a settings diagnostic.
+Live server access and exclusive replacement of the active profile remain open.
+[Shipping validator](../../src/ImmichFolderWatch.Core/Configuration/AppConfigValidator.cs) ·
+[Rust validator](../../rust/crates/ifw-persistence/src/config_yaml/local.rs) ·
+[Native fixture](../../tools/rust-qa/storage/README.md).
+
+The original Windows x64 MSI and the signed Linux Flatpak supply the 3.0.4
+reference libraries. On the local Windows x64 guest both libraries agreed on
+all 373 observations from 88 URLs in four modes and 21 API keys. Comparison
+with Linux found one platform-specific spelling. For `/fixture/api` the Linux
+validator reports a disallowed scheme and Windows reports an invalid absolute
+URL. Both reject the setting. The local VM receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-immich-settings-reference/verified.json`
+has SHA-256 `597cc8b671c1c12352c2daf17210b90d88b0ac5259a82a4242f93023893add5a`.
+The Fedora comparison of 21 key and 11 logging settings in
+`artifacts/rust/rw03-local-key-logging-7220ea7/final/verified.json` has SHA-256
+`f61e39dd053bc4f5052237529465d26e21006699983ad7afd794c60010abbdf9`.
+
+The signed Fedora x64 comparison passed all 14 full configurations, including
+one draft with 13 ordered diagnostics. The paired recovery trial retained its
+four generations and all 14 damaged-donor refusals. The signed replay in
+`artifacts/rust/rw03-local-settings-native-5197125/paired-02/signed-verified.json`
+has SHA-256 `ccfae3ded082b1e0e9b859d44f76dca38f71bc6704b2b316209dd002e72bcca2`.
+An additional 396 UTF-8 and percent-encoded path cases used the same original
+validator. Both readers accepted 276, returned the API-path diagnostic for
+108 and the query diagnostic for 12. The receipt in
+`artifacts/rust/rw03-local-settings-native-5197125/iri-01/result.json` has
+SHA-256 `5719e45eac362414399430a5bb43398cfca97d2ed373938854c9e4779d66c3ca`.
+
+At `9141965` the native Fedora x64 workspace passed 151 tests and all 16
+validation steps with clean product sources. The ordinary Rust executable and
+the signed 3.0.4 loader agreed on all 176 normalized URL settings from 88
+spellings with both HTTP policies. A further 138 path comparisons passed on
+the same executable. The full
+[reproduction](../../tools/rust-qa/config-validation/README.md#normalized-server-url-diagnostics-on-linux-x64)
+in `artifacts/rust/rw03-server-uri-comparison/final-01/verified.json` has
+SHA-256 `7fd5a81a64ab0db565fc8cfcddfbb46c1665f7880eb6c32962c1f371681f1a6c`.
+A separate host-name comparison exercised 74,319 Unicode strings. Rust
+returned a matching diagnostic for 73,888 and explicitly deferred 431.
+In 5,033 other host and port spellings Rust returned 2,840 matching verdicts
+and deferred 2,193. The integrated comparison has SHA-256
+`04c7524d5fc5b3def70b2c4133666f6e4756ee0fa6033e9d82c96c05f916d4e8`
+in `artifacts/rust/rw03-server-authority/integrated-result.json`.
+Support for the deferred forms, including extended IPv6 syntax, remains open.
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)

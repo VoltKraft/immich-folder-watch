@@ -10,12 +10,20 @@ qualification and RW-03 has started on storage.
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The Rust runtime now checks normalized server settings, API keys, watch
+sources, scheduling and logging together before Save and Apply. An unresolved
+URI stops this check before directory lookup. Authentication against the
+server and replacing the live profile still require implementation. At
+`9141965` Fedora x64 passed all 151 workspace tests and 16 validation steps.
+The signed 3.0.4 reference agreed on 14 complete configurations and all 176
+URL diagnostics. Extended host spellings still have explicit deferrals.
+[Local configuration validation](rust/acceptance.md#rw-03-local-save-and-apply-validation).
+
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed
 reference reads using three explicit text profiles. The shared parser also
 matched all 4,146 indentation cases on the signed reference in each of two
-globalization modes. Runtime validation of paths, server settings and logging,
-live file replacement and source profile selection remain open.
+globalization modes. Live file replacement and source profile selection remain open.
 [Configuration and recovery evidence](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
 
 At `a957181` the native Fedora workspace passed 125 tests and all 16 validation

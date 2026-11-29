@@ -178,6 +178,8 @@ to reconcile project decisions, defaults, and recorded state.
   For [paired recovery](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
   pass the digest of the independently validated YAML bytes to the initializer.
   Verify a subsequent save is refused before SQLite or backup reservation, then reopen the restored profile with both shipping readers.
+  Compare [local Save and Apply validation](docs/rust/acceptance.md#rw-03-local-save-and-apply-validation)
+  on synthetic profiles against the shipping validator for the same host.
   Compare [watch and retry settings](tools/rust-qa/config-validation/README.md) after typed YAML loading when changing their validation.
   Check watch-source diagnostics on the [native paired recovery profiles](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
   including the order of path and extension errors after normalization.
