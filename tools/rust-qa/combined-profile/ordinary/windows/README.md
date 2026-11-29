@@ -82,6 +82,14 @@ inventories changed the hashes of `safe-fs/src/lib.rs`, `linux.rs` and
 byte-identical. The [inventory worker source list](../../../performance/worker-inputs.json)
 contains the same three hashes.
 
+For the settings reservation at `36c3a0a`, the ordinary resolver ran on
+Fedora x64 with two separately retained registry directories. Both runs
+produced the receipt `5c9a0e03842fa116fa6e0870d07ba15384031dc6e68fe1c217069217bceab977`.
+Both Windows project inventories changed only the three reviewed
+`safe-fs/src/{lib,linux,windows}.rs` hashes. Replacing those hashes with
+the original Git file digests from `a0b06d0` reproduced both previous
+inventory digests. The other six selection members on each target matched.
+
 ## Native Windows ARM64 editor and combined storage trial
 
 The ARM64 selection from the same original Fedora receipt has 251 normal/build package

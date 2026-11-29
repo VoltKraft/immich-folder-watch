@@ -20,6 +20,11 @@ At `94515f9` Fedora passed 266 workspace tests and all 18 native validation
 steps. The leased initializer now transfers the lock to the storage object
 until its SQLite connection closes. A Fedora regression contested the lock
 after initialization, while the worker ran and after it drained.
+At `36c3a0a` the isolated lock-lifetime test and all 18 Fedora checks
+passed. Both native Ubuntu architectures passed 266 workspace tests at
+`94515f9`. The Windows ordinary editor build detected an obsolete source
+inventory. Two offline resolutions reproduced the updated
+[Windows source indexes](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
 [Admission, evidence and remaining recovery work](rust/acceptance.md#reserved-settings-entry-in-the-active-profile).
 
 On Fedora a checked edit now takes its backup from the same drained storage
