@@ -19,10 +19,11 @@ from sources import QA, ROOT, SCOPE, read, sha256, source_config, write
 from units import compiler_units
 
 BINARIES = ("ifw-combined-assessment", "native-gui-assessment")
+COMBINED_LOCK = "tools/rust-qa/combined-profile/Cargo.lock"
 
 
 def archive_project(output, project, source_hashes, lock_sha256):
-    files = {**source_hashes, "tools/rust-qa/combined-profile/Cargo.lock": lock_sha256}
+    files = {**source_hashes, COMBINED_LOCK: lock_sha256}
     sources = {}
     for name, expected in files.items():
         data = (project / name).read_bytes()
@@ -117,13 +118,16 @@ def build(args):
                 raise ValueError("The generated manifest or staged sources differ from the ordinary Linux selection")
             record["projectArchiveSha256"] = archive_project(output, project, source_hashes, profile["lockSha256"])
             prefix = linux_namespace(toolchain, vendor, build_dir, fixture, sqlite["flags"])
-            prefix[-1:] = ["--ro-bind", str(project / "rust/Cargo.toml"), "/project/rust/Cargo.toml",
-                           "--ro-bind", str(project / "rust/crates"), "/project/rust/crates",
-                           "--ro-bind", str(fonts), "/project/rust/assets/fonts",
+            prefix[-1:] = ["--ro-bind", str(project / "rust"), "/project/rust",
                            "--ro-bind", str(gui), "/project/tools/rust-qa/gui",
                            "--ro-bind", str(gui.parent / "yaml"), "/project/tools/rust-qa/yaml",
                            "--ro-bind", str(combined), "/project/tools/rust-qa/combined-profile",
                            "--setenv", "IFW_QA_FONT_DIR", "/project/rust/assets/fonts", "--"]
+            # Check the selection from inside the compiler's actual mount namespace.
+            compiler_files = {**source_hashes, COMBINED_LOCK: profile["lockSha256"]}
+            checksums = "".join(f"{digest}  /project/{name}\n" for name, digest in compiler_files.items())
+            subprocess.run([*prefix, "/usr/bin/sha256sum", "--check", "--strict", "--quiet", "-"],
+                           input=checksums, text=True, check=True)
             cargo = [*prefix, "/toolchain/bin/cargo"]
             options = ["--frozen", "--target", target, *source_config(Path("/vendor"))]
             tree = subprocess.check_output([*cargo, "tree", *options, "--edges", "normal,build", "--prefix", "depth",

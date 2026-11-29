@@ -539,7 +539,10 @@ On native Linux, the following entry point compiles the ordinary editor and
 the storage/transport smoke executable together. Supply the SHA-256 of the
 selection receipt and its reviewed Cargo source directory. The two binaries
 share one frozen resolution. The compiler runs with one build job in a
-private network and mount namespace. The original Cargo messages, binary
+private network and mount namespace. It verifies every selected project
+source and the frozen Cargo.lock by digest inside that namespace before
+running Cargo. The staged Rust tree includes the application's shared Linux
+launch socket. The original Cargo messages, binary
 hashes, native renderer symbols and five held-file upload results identify
 what the run exercised.
 

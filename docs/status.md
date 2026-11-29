@@ -39,6 +39,14 @@ trials. A 403 on asset deletion allowed the upload-only edit to proceed. The
 untrusted peer received zero HTTP requests, and the guest removed its temporary CA.
 [Compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593457).
 
+The combined editor build at `6c2c0bb` stopped before the desktop test on
+both Ubuntu targets. Its archive contained the shared launch socket, but
+the isolated compiler could not see that file. The corrected driver verified
+all 73 selected files and the frozen lockfile inside its mount namespace on
+Fedora. Changing either expected digest for the socket or the lockfile
+caused the check to fail. [Compiler procedure](rust/rw02-combined-profile.md) ·
+[Original Ubuntu jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593460).
+
 At `9ae7773` Fedora passed 254 workspace tests and all 18 validation steps.
 CodeQL ran 40 queries per target and verified all 107 source files in each
 configuration. Windows reported zero findings. The two Linux Digest findings
