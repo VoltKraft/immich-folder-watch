@@ -324,3 +324,25 @@ tests hold a second reader open through both writes to force a busy commit,
 check the original rowids and values, then release the reader and retry.
 The [Windows x64 guest](../windows-local/storage.md)
 uses the same exchange with the original compiler archive.
+
+### Product WAL backups
+
+Run the native storage driver with `--product-backup` and a fresh output below
+`artifacts/rust`. The C# driver creates two private v1 profiles and keeps their
+WAL writers open. Rust pins the first database snapshot before C# completes a
+pending repair, changes an album binding and advances the account clock. Rust
+then makes two backups, one from the pinned view and one from a fresh reader.
+The shipping store opens digest-checked copies of both. A separate process
+copies the source main file and committed WAL while the writer is idle so
+its file closes cannot release the writer's POSIX locks.
+
+The product API opens an admitted live WAL source with its WAL and SHM present.
+A separate entry point handles an owner-confirmed rollback-journal database.
+It writes each generation to a new reservation in a stable, private directory
+on a volume supporting hard links. Existing generations retain their contents.
+On Linux the writer flushes the finished database and the destination directories.
+Windows admission must establish the private ACL and the absence of additional
+hard links to the source and sidecars. Windows directory-entry durability after
+power loss, recovery of interrupted reservations and rollback of an installed
+profile require separate evidence. For a stopped WAL set with missing SHM, use
+the [private-copy recovery procedure](../../../docs/rust/rw02-storage-inputs.md#schema-version-in-a-quiescent-wal).

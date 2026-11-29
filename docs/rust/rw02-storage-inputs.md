@@ -19,6 +19,11 @@ changes require a new review. [Workspace verification](../../tools/rust-qa/works
 
 ## Exact candidates and graph
 
+The RW-03 typed repair writer at `2898ef2` also uses the reviewed serde_core
+and serde_json inputs. For that product graph the archive, file and license
+counts are 22, 1,586 and 43. All four native targets ran the repair exchange.
+[Product graph and native evidence](acceptance.md#rw-03-timestamp-repair-transactions).
+
 The pinned Rust 1.100.0 Cargo resolved the following explicit candidates against
 the real crates.io registry. These are assessment inputs, not a blanket approval
 of optional features, future versions or final application distribution.

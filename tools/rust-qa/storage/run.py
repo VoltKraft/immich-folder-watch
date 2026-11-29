@@ -21,6 +21,7 @@ import uuid
 
 from evidence import external_lock, sha256, target_graph, verify_fixture, verify_sources, write_json
 from product_albums import observation as album_observation
+from product_backup import observation as backup_observation
 from product_repairs import observation as repair_observation
 
 
@@ -118,6 +119,8 @@ def main() -> int:
                         help="Compare native product album operations with the shipping store in both case modes")
     parser.add_argument("--product-repairs", action="store_true",
                         help="Exchange pending repairs and compare transaction outcomes with the shipping store")
+    parser.add_argument("--product-backup", action="store_true",
+                        help="Compare two pinned product snapshots across concurrent shipping WAL commits")
     parser.add_argument("--repair-codec", action="store_true",
                         help="Read synthetic repair journals with the Linux shipping store and compare Rust timestamp scalars")
     parser.add_argument("--worker-activity", action="store_true",
@@ -153,7 +156,9 @@ def main() -> int:
     extra_inputs = list(casing_inputs)
     product_albums = args.product_albums or args.compile_for_local_vm
     product_repairs = args.product_repairs or args.compile_for_local_vm
-    if product_albums or product_repairs or args.repair_codec:
+    product_backup = args.product_backup or args.compile_for_local_vm
+    build_product = product_albums or product_repairs or product_backup
+    if build_product or args.repair_codec:
         workspace = ROOT / "rust"
         crate = workspace / "crates/ifw-persistence"
         extra_inputs.extend([workspace / ".cargo/config.toml", workspace / "Cargo.lock",
@@ -300,7 +305,7 @@ def main() -> int:
         command("csharp-build", [dotnet, "build", *dotnet_common, "--no-restore", "--configuration", "Release"])
         assembly = work / "dotnet/bin/StorageReadback/release/StorageReadback.dll"
         result["csharpAssemblySha256"] = sha256(assembly)
-        if product_albums or product_repairs or args.repair_codec:
+        if build_product or args.repair_codec:
             command("product-sources", [sys.executable, "-B", str(HERE.parent / "workspace_sources.py"), args.target])
         if args.repair_codec:
             command("repair-scalar-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
@@ -313,12 +318,14 @@ def main() -> int:
                                                "--reference", str(reference / "result.json"),
                                                "--probe", str(executable.parent / "legacy-probe"),
                                                "--output", str(reference / "rust-times.json")])
-        if product_albums or product_repairs:
+        if build_product:
             examples = []
             if product_albums:
                 examples += ["album_operations", "snapshot_rows"]
             if product_repairs:
                 examples.append("repair_operations")
+            if product_backup:
+                examples.append("wal_snapshot")
             command("product-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
                                       "-p", "ifw-persistence", *[arg for name in examples for arg in ("--example", name)],
                                       "--message-format=json-render-diagnostics"],
@@ -336,6 +343,13 @@ def main() -> int:
             writer = binaries["repair_operations"]
             command("product-repairs", [dotnet, str(assembly), "--product-repairs", str(writer), str(destination)])
             result["productRepairs"] = repair_observation(destination, writer, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+        if product_backup and not args.compile_for_local_vm:
+            destination = output / "product-backup"
+            writer = binaries["wal_snapshot"]
+            command("product-backup", [dotnet, str(assembly), "--product-backup", str(writer), str(destination)])
+            result["productBackup"] = backup_observation(destination, writer, assembly,
+                                                       assembly.with_name("ImmichFolderWatch.Core.dll"),
+                                                       native_os, env["IFW_ORACLE_EXPECT_ARCH"])
         if args.compile_for_local_vm:
             confirm_sources(fixtures, extra_inputs, archived)
             if result["modifiedSources"] or os.environ["GITHUB_SHA"] != result["source"]:

@@ -252,6 +252,22 @@ committed changes. Four unsafe journal/synchronization configurations refused
 both operations before either table changed.
 [Native rollback test](../../rust/crates/ifw-persistence/tests/repair_store.rs).
 
+At `2898ef2` native Ubuntu x64, Ubuntu ARM64 and Windows ARM64 each passed the
+29 repair operations and the 40 original C# storage assertions. The Linux hosts
+passed 75 Rust workspace tests each and Windows ARM64 passed 70. The local
+Windows Server 2025 x64 VM passed all 70 tests in 18 harnesses, the same 29
+operations and the 40 C# assertions. Its original output was checked again
+after shutdown. The local `verified.json` SHA-256 is
+`bfdaf93abaeb33aa6d82730595ca8bbc735d41360fd4cd9a1294f2afe42eac51`.
+Both CodeQL configurations completed with zero findings. The separate ordinary
+installed-WPF trial on ARM64 could not reach the original client's Quit menu.
+Its private-desktop backup control completed.
+[Hosted native tests](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215084482) ·
+[Windows x64 workspace input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215084479/artifacts/15291497871) ·
+[Windows x64 storage input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215084430/artifacts/15291312954) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215089037) ·
+[Installed-WPF trial](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46215084476).
+
 The frozen product graph contains 22 registry archives. The source audit
 checked 1,586 files and 43 original notices, including archives inactive on
 the selected targets. Ordinary builds select 16 external libraries or build
@@ -261,6 +277,28 @@ for 8.3 short-name aliases, and offset-free dates require a qualified time
 zone resolver. Filesystem timestamp changes, worker recovery after interruption
 and profile admission have separate product checks.
 [Locked inputs](../../rust/Cargo.lock) · [Source and feature checks](../../tools/rust-qa/workspace_sources.py).
+
+### RW-03 product WAL backup
+
+The product backup reader pins a v1 SQLite read transaction before copying
+pages from an admitted source. In the Fedora x64 trial, C# committed an
+account clock and album binding into the WAL, then Rust pinned its snapshot.
+C# subsequently completed a timestamp repair, changed the binding and advanced
+the clock. The first Rust backup reflected the original four tables and the
+second reflected the later commits in both case modes.
+
+The source main file stayed byte-identical while the WAL grew from 20,632 to
+65,952 bytes. The two WAL generations contained five and sixteen complete
+frames. The later WAL started with all five original frames. A separate
+process preserved both pairs. SQLite replay of those pairs matched every row
+and rowid in the Rust backups. The shipping store read private copies of all
+four backups. The initial Fedora receipt under
+`artifacts/rust/rw03-backup-2898ef2/cross-03/result.json` has SHA-256
+`216c8086cf6317917b87e668d43c538bb01adc582397cb16b65dceb3530b29d4`.
+Ten Fedora integration tests also covered native write contention, competing
+reservations, rejected versions in the WAL and failed final integrity checks.
+[Backup source and requirements](../../rust/crates/ifw-persistence/src/backup.rs) ·
+[Native trial](../../tools/rust-qa/storage/README.md#product-wal-backups).
 
 ## Overall acceptance
 

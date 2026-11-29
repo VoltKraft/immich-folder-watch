@@ -347,6 +347,11 @@ On Linux, `--repair-codec` in the native storage assessment also runs the
 shipping journal reader on synthetic databases and compares its timestamp
 results with Rust. [Journal fixture and standalone commands](../tools/rust-qa/storage/repair-codec/README.md).
 
+Use `--product-backup` in the same native storage driver to compare two
+Rust backups across live C# WAL commits. The receipt binds the compiled
+writer, the shipping store and the original WAL files.
+[Native backup procedure and source requirements](../tools/rust-qa/storage/README.md#product-wal-backups).
+
 The [native watch test](rust/rw02-watch-events.md) exercises the retained
 directory handles, bounded change hints and periodic inventory fallback.
 Each native feasibility job uploads the target's result and digest.

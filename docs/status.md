@@ -32,8 +32,16 @@ and the local Windows x64 VM each passed 52, including the three new scalar
 cases. The product writer now saves and completes typed repair intents.
 On Fedora x64 the shipping C# and Rust stores agreed on all 29 operations
 in the two path case modes. The independent readback checked all four
-tables in ten closed databases. Native CI and the local Windows x64 guest
-are the next checks for this revision.
+tables in ten closed databases. At `2898ef2` the same 29 operations passed on
+native Ubuntu x64/ARM64, Windows ARM64 and the local Windows x64 VM. The Linux
+targets passed 75 Rust tests each and the Windows targets passed 70 each.
+The local guest shut down and released its 3072 MiB slot.
+The first product WAL backup comparison on Fedora x64 matched both
+generations across all four tables while the shipping store continued to write.
+The local Windows x64 and three hosted native trials for this new operation
+are the next checks. The Windows combined-profile selections also now include
+the legacy timestamp sources introduced at `9186965`.
+[Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·
 [Timestamp observations](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·
 [Four-table readback and album writes](rust/acceptance.md#rw-03-album-ownership-and-repair-records).

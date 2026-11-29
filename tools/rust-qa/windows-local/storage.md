@@ -38,6 +38,11 @@ store's observations under `product-repairs/`. Match the writer hash to
 `productRepairs.writerSha256` in `guest.json`.
 [Repair transaction readback](../storage/README.md#product-timestamp-repair-transactions).
 
+The guest runs `wal_snapshot.exe` with the original shipping C# assembly on both
+native path case modes. The `product-backup/` directory retains the main file
+and WAL from both generations, the Rust backups and the C# readback receipt.
+[Product WAL backup comparison](../storage/README.md#product-wal-backups).
+
 On Server 2025 x64 build 26100, the local guest ran compiler revision
 `d13da92d47483ecc168a35b19ddd5297acd888eb`. The native C# store passed
 40 assertions using .NET 10.0.12 and SQLite 3.53.4. The WAL cases read

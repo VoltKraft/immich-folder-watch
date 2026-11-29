@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Read album ownership and pending timestamp-repair records from v1 snapshots. Rust can now save, rename, remove and revoke album bindings within a caller-owned transaction using the stored account, source and directory keys.
 - Decode timestamps in shipping repair journals with explicit UTC offsets and preserve local wall times for host-specific conversion.
 - Save and complete pending timestamp repairs in the Rust SQLite adapter. Completion checks the original file mapping and commits its update and the journal removal together.
+- Capture a consistent SQLite v1 backup in Rust while the admitted source continues to receive writes in its WAL.
 - Capture how the signed Linux worker handles an equal-size file edit between starts, including its upload retry, unchanged control file and persisted sync history.
 - Use the Windows contrast palette for text, selections and buttons in the Rust feasibility window, including changes while the window is hidden.
 - Document the proposed full Rust rewrite, GUI/library assessment, compatibility and security gates, staged migration, and reusable desktop architecture standard. No application implementation or runtime behavior changes.

@@ -210,6 +210,9 @@ to reconcile project decisions, defaults, and recorded state.
   Exercise [repair saves and completion](tools/rust-qa/storage/README.md#product-timestamp-repair-transactions)
   against the shipping store in both path case modes. Verify the mapping and
   pending journal after a failed SQLite commit.
+  For [product WAL backups](tools/rust-qa/storage/README.md#product-wal-backups),
+  check the original WAL generations and reopen private copies through the
+  shipping store. Run Windows x64 readback in the local VM.
   Follow the [native test commands](docs/development.md#rust-feasibility-workspace)
   and retain source-bound observations for each target in the acceptance record.
   Preserve the [source-reviewed GUI notices and font pins](docs/rust/rw02-gui-dependencies.md)

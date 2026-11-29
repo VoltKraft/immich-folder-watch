@@ -14,6 +14,16 @@ internal static class Program
 {
     private static async Task Main(string[] args)
     {
+        if (args is ["--capture-product-wal", var root, var phase])
+        {
+            ProductWalBackup.Capture(root, phase);
+            return;
+        }
+        if (args is ["--product-backup", var backupWriter, var backupOutput])
+        {
+            await ProductWalBackup.RunAsync(backupWriter, backupOutput);
+            return;
+        }
         if (args is ["--product-repairs", var repairWriter, var repairOutput])
         {
             await ProductRepairTransactions.RunAsync(repairWriter, repairOutput);
