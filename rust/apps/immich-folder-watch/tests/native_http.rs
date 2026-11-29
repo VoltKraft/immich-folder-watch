@@ -263,6 +263,8 @@ fn session_rejects_rebinding_to_an_identical_replacement() {
     let original = b"logging: {target: journald}\nwatch: {sources: [{path: media}]}\n";
     let fixture = FileFixture::new();
     let profile = fixture.create_profile("profile", original);
+    let media = profile.join("media");
+    fs::create_dir(&media).unwrap();
     let text = LegacyTextProfile::IcuUnicode17_0;
     {
         // Recovery continues to see the stored logging selection on both platforms.
@@ -281,9 +283,10 @@ fn session_rejects_rebinding_to_an_identical_replacement() {
     }
     let mut session = SettingsSession::open(select_profile(&profile), text).unwrap();
     let snapshot = session.runtime_settings().unwrap();
+    // TEMP on Windows may name the same directory through an 8.3 alias.
     assert_eq!(
-        Path::new(&snapshot.settings().watch.sources[0].path),
-        profile.join("media")
+        fs::canonicalize(&snapshot.settings().watch.sources[0].path).unwrap(),
+        fs::canonicalize(media).unwrap()
     );
     assert_eq!(
         snapshot.settings().logging.target(),

@@ -1168,6 +1168,27 @@ The Windows log and both Ubuntu readbacks are recorded under
 (SHA-256 `c1d30ef08d95274fdd1b1be884bc0349f799cc7793325799afbd4651067fab77`).
 [First three native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46263062412).
 
+At `e08a20b` Fedora and both Ubuntu architectures passed 195 workspace
+tests each. The local Windows x64 VM passed 181 tests across 32 executables
+and the two separate application TLS trials. After another edit the pending
+check used the preceding snapshot, and a later check of the original
+file succeeded. Windows rejected the untrusted issuer on all three
+attempts. The temporary trusted issuer was absent before and after its
+trial. The guest shut down and released its 3072 MiB. The local readback
+under `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-editor-session-e08a20b/verified.json`
+has SHA-256 `ed0017d77db599d8779cd6ae73c15a78f323fe211024d680c48a6710da064f3a`.
+[Original x64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46263747591/artifacts/15311476864).
+
+Windows ARM64 passed Clippy and the lossy-input session test on that
+revision. The file-replacement test stopped when the expanded watch path
+used `runneradmin` and the fixture's temporary path used its 8.3 alias.
+It had compared the two spellings before reaching the replacement check.
+The fixture now creates the watched directory and resolves both paths
+through that existing directory. The original archive and failure are
+in `artifacts/rust/rw03-settings-session-hosted/e08a20b/partial.json`
+(SHA-256 `734d453f32c936ae59d51ecae2c97471894fefa9671055e52dcf9b760404950b`).
+[Native ARM64 result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46263747680/artifacts/15310764359).
+
 #### Shipping API key fallback
 
 An in-process HTTP handler exercised the public access checker from the signed

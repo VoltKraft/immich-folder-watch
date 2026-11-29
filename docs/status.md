@@ -116,6 +116,10 @@ At `d5c51be` Fedora and both Ubuntu architectures passed 195 tests. The
 Windows ARM64 test build stopped at an unused mutable binding in the
 fixture's directory setup. The corrected fixture preserves the private
 Unix directory mode and uses ordinary directory creation on Windows.
+At `e08a20b` Windows ARM64 passed Clippy and the lossy-input case.
+A later assertion compared a short temporary path with its expanded
+spelling. The fixture now checks both against the actual directory.
+Windows x64 passed 181 workspace tests and both TLS trials on this source.
 [Application settings session](rust/acceptance.md#holding-the-profile-through-an-application-check).
 
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
