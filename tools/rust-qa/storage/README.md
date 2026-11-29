@@ -184,6 +184,21 @@ original account state and album token. Check that the old handle remains
 closed and that the original startup clock ran once. The C# control and
 the SQLite comparison read back the post-activity data for both journals.
 
+On Linux, each journal also gets a separate marked profile for publication.
+The harness runs `storage_startup --publish-and-restart AREA JOURNAL 2 PROFILE_ID ORIGINAL_SHA256 ACCOUNT`.
+Generation 402 seals the original YAML and database. The restarted worker
+seals generation 502 with the published YAML and restores the edited account's
+distinct clock. A second process attempts to take the writer during the first
+restart callback. The old queue and its album token are checked after restart.
+
+The fresh Rust editor uses `--reopen-published AREA PUBLISHED_SHA256`. The C#
+oracle runs `--read-config-paths AREA/profile` on the active file and
+`--read-recovery-profile AREA/shipping-rollback sensitive` on the sealed pair's
+copy. In `product-startup/result.json`, each journal's `publication` records
+the old and active file IDs and digests, both recovery generations, the restart
+callbacks and the three reader receipts. The comparison includes the schema
+and every physical row ID and value in all four SQLite tables.
+
 Each native run exercises a rollback journal and a live WAL with committed
 data absent from the main database. A separate copy follows the shipping
 worker's startup sequence through the C# store. The observer compares

@@ -10,6 +10,14 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The native Fedora comparison applied the Linux edit and restarted the worker
+under the same lock with SQLite DELETE and WAL. Fresh Rust and shipping C#
+readers opened the active YAML. Both startup generations matched the four
+tables and row IDs in an independent SQLite control. Ten killed release
+processes and four refused recovery flushes exercised both sides of the
+exchange. Independent source review of `342d3ff` found no blocking defect
+in this private Linux operation. [Results and raw receipts](rust/acceptance.md#applying-checked-settings-on-a-private-linux-profile).
+
 RW-03 now applies a checked configuration on an exclusively controlled
 private Linux profile. It exchanges the two original file identities, keeps
 the rollback generation and can finish an interrupted exchange or withdraw

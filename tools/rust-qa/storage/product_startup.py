@@ -289,6 +289,98 @@ def check_settings_discard(app, area, phase, external_id, env, *, continued=Fals
             "inventories": sha256(inventory)}
 
 
+def check_linux_publication(parent, journal, source_snapshot, raw, account, app, verifier, csharp, identity, env):
+    # Give this exchange its own mutable profile. The preceding stages, discards
+    # and continued sessions retain their original config and sealed generations.
+    area = marked(parent / "publication")
+    profile = marked(area / "profile")
+    backups = area / "backups"
+    backups.mkdir(mode=0o700)
+    for name in ("Média", "second"):
+        (profile / name).mkdir(mode=0o700)
+    config = profile / "config.yaml"
+    config.write_bytes(raw)
+    source = profile / "sync-state.db"
+    shutil.copyfile(standalone(source_snapshot), source)
+    profile_id = hashlib.sha256(f"synthetic-publication/{journal}".encode()).hexdigest()
+    seq = 402
+    size = 742
+    edited_account = hashlib.sha256(b"https://edited.example.invalid/api\nsynthetic-edited-key").hexdigest()
+    baseline = area / "checkpoint-control.db"
+    with config.open("rb") as original, closing(sqlite3.connect(source)) as keeper:
+        original_id = stage_file_id(config)
+        if keeper.execute(f"PRAGMA journal_mode={journal}").fetchone() != (journal,):
+            raise ValueError("Unexpected journal for the publication trial")
+        if journal == "wal":
+            keeper.execute("PRAGMA wal_autocheckpoint=0")
+            keeper.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        main_digest = sha256(source)
+        keeper.execute("INSERT INTO sync_account_status(account_scope,last_successful_sync_utc) VALUES (?,?)",
+                       (edited_account, "2029-01-02T03:04:06.0000000+00:00"))
+        set_size(keeper, size)
+        if journal == "wal" and (sha256(source) != main_digest or Path(str(source) + "-wal").stat().st_size <= 32):
+            raise ValueError("The publication control did not place its committed row in the WAL")
+        with closing(sqlite3.connect(baseline)) as target:
+            keeper.backup(target)
+        approved = hashlib.sha256(raw).hexdigest()
+        applied = command([app, "--publish-and-restart", area, journal, "2", profile_id, approved, account],
+                          env, area / "applied.json")
+        retained = profile / f"ifw-applied-{seq:016x}" / "exchange.yaml"
+        if (not os.path.samestat(os.fstat(original.fileno()), retained.stat()) or original.read() != raw
+                or retained.read_bytes() != raw or original_id == stage_file_id(config)
+                or config.stat().st_nlink != 1 or retained.stat().st_nlink != 1):
+            raise ValueError("Publication lost the original held file or did not exchange the active entry")
+    checked = (area / "checked.yaml").read_bytes()
+    published = sha256(config)
+    before = area / "before-publication"
+    snapshot = backups / f"ifw-backup-{seq:016x}" / "snapshot.db"
+    if (config.read_bytes() != checked or checked == raw or applied["sequence"] != seq
+            or bytes(applied["original"]).hex() != approved or bytes(applied["published"]).hex() != published
+            or bytes(applied["snapshot"]).hex() != sha256(snapshot)
+            or (profile / "settings-transactions").exists() or (profile / f"ifw-preparing-{seq:016x}").exists()):
+        raise ValueError("Published YAML, approved bytes and completed receipt do not agree")
+    state_before = state(baseline)
+    version, _, tables = state_before
+    receipt = {"backup": snapshot.relative_to(area), "version": version, "accounts": True, "albums": True, "repairs": True}
+    generation = inspect_generation(area, seq, profile_id, verifier, env, receipt, state_before, raw)
+    if tree(before) != tree(generation) or state(source) != state_before:
+        raise ValueError("Publication changed the sealed rollback files or the live SQL state")
+    restart = json.loads((area / "restart.json").read_bytes())
+    restarted_seq = seq + 100
+    restart_snapshot = f"backups/ifw-backup-{restarted_seq:016x}/snapshot.db"
+    if restart != {"sequence": restarted_seq, "history": [None, COMPLETED_TICKS + 1], "clockCalls": 1,
+                   "competingWriterBusy": True, "oldQueueClosed": True, "oldAlbumRefused": True}:
+        raise ValueError("The new worker did not restore the new account under the original writer lease")
+    restarted = inspect_generation(area, restarted_seq, profile_id, verifier, env,
+                                   {**receipt, "backup": restart_snapshot}, state_before, checked)
+
+    reopened = command([app, "--reopen-published", area, published], env, area / "rust-editor.json")
+    if reopened != {"sha256": published, "account": edited_account}:
+        raise ValueError("The fresh Rust editor did not load the published account")
+    control = marked(area / "expected-editor")
+    (control / "config.yaml").write_bytes(checked)
+    expected = command([*csharp, "--read-config-paths", control], env, area / "shipping-expected.json")
+    observed = command([*csharp, "--read-config-paths", profile], env, area / "shipping-active.json")
+    if (observed != expected or any(observed[k] != v for k, v in identity.items())
+            or observed["sha256"] != published or observed["editingModel"] != observed["normalizedModel"]):
+        raise ValueError("The shipping editor or runtime loader read a different published configuration")
+    rollback = marked(area / "shipping-rollback")
+    shutil.copyfile(snapshot, rollback / "sync-state.db")
+    shutil.copyfile(generation / "config.yaml", rollback / "config.yaml")
+    shipping = command([*csharp, "--read-recovery-profile", rollback, "sensitive"], env, area / "shipping-rollback.json")
+    if (any(shipping[k] != v for k, v in identity.items()) or shipping["bytes"] != size or shipping["history"] != COMPLETED
+            or shipping["language"] != "DE" or shipping["sources"] != 2 or shipping["entries"] != 2
+            or state(rollback / "sync-state.db") != state_before
+            or tree(before) != tree(generation) or sha256(config) != published or sha256(retained) != approved):
+        raise ValueError("The shipping readers or rollback records differ from the pre-publication state")
+    return {"sequence": seq, "profileId": profile_id, "oldFileId": original_id, "activeFileId": stage_file_id(config),
+            "oldSha256": approved, "publishedSha256": published, "generation": tree(generation),
+            "rows": {name: len(rows) for name, rows in tables.items()},
+            "restart": restart, "startupGeneration": tree(restarted),
+            "rustEditor": sha256(area / "rust-editor.json"), "shippingActive": sha256(area / "shipping-active.json"),
+            "shippingRollback": sha256(area / "shipping-rollback.json")}
+
+
 def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
     output = output.resolve()
     if not output.is_relative_to((ROOT / "artifacts/rust").resolve()):
@@ -425,6 +517,9 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
         cases[journal] = {"profileId": external_id, "configSha256": approved["sha256"],
                           "generations": generations, "reservationChecks": reservation_checks, "settingsStages": stages,
                           "settingsDiscards": discards, "continuedAfterDiscard": continuations}
+        if os_name == "linux":
+            cases[journal]["publication"] = check_linux_publication(
+                area, journal, post / "snapshot.db", raw, account, app, verifier, csharp, identity, env)
     if any(sha256(file) != programs[file.name] for file in (app, verifier, assembly, core)):
         raise ValueError("A native program changed during the startup exchange")
     report = {**identity, "programs": programs, "cases": cases}

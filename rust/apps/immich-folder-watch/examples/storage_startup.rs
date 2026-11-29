@@ -259,8 +259,168 @@ fn live_files(directory: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
     Ok(result.stdout)
 }
 
+#[cfg(target_os = "linux")]
+fn publish_settings(
+    area: &Path,
+    startup: StartupProfile<'_>,
+    cutoff: UtcTicks,
+    restart_args: Option<&[String]>,
+) -> Result<(), Box<dyn Error>> {
+    let profile = startup.directory;
+    let sequence = startup.sequence + 400;
+    let generation_path = startup
+        .backup_root
+        .join(format!("ifw-backup-{sequence:016x}"));
+    let mut editor = open_editor(profile)?;
+    let original_account = editor.document().sync_account_scope()?;
+    let session = StorageSession::start(startup, |_| {}, || cutoff)?;
+    let old_handle = session.handle();
+    let old_album = session.albums().clone();
+    let mut drained = session.quiesce()?;
+    let (checked, expected) = prepare_editor(&mut editor)?;
+    let backed = checked.back_up(&mut drained, sequence)?;
+    let approved = backed.proposed_sha256();
+    let original = backed.generation().config.sha256;
+    let snapshot = backed.generation().snapshot.sha256;
+    if original != expected.original_sha256() || approved != expected.proposed_sha256() {
+        return Err("the publication was prepared from different settings".into());
+    }
+    fs::write(area.join("checked.yaml"), expected.yaml())?;
+    let before = area.join("before-publication");
+    fs::create_dir(&before)?;
+    for member in ["snapshot.db", "config.yaml", "recovery.manifest"] {
+        fs::copy(generation_path.join(member), before.join(member))?;
+    }
+    let applied = backed.publish()?;
+    if applied.config.sha256 != approved
+        || applied.config.bytes != expected.yaml().len() as u64
+        || applied.generation.sequence != sequence
+        || applied.generation.config.sha256 != original
+        || applied.generation.snapshot.sha256 != snapshot
+        || !matches!(
+            editor.recheck_original(),
+            Err(ConfigFileError::EntryChanged)
+        )
+    {
+        return Err("the confirmed publication does not belong to this edit and checkpoint".into());
+    }
+    if let Some(args) = restart_args {
+        let restored = 639_976_142_460_000_000;
+        let fresh_sequence = sequence + 100;
+        let mut history = Vec::new();
+        let mut contender_busy = false;
+        let mut clock_calls = 0;
+        let restarted = drained.restart_after_publication(
+            &applied,
+            fresh_sequence,
+            |value| {
+                if history.is_empty() {
+                    contender_busy = std::env::current_exe()
+                        .and_then(|exe| Command::new(exe).arg("--contend").args(args).output())
+                        .is_ok_and(|result| {
+                            result.status.success() && result.stdout.trim_ascii() == b"writer-busy"
+                        });
+                }
+                history.push(value.map(|clock| clock.ticks()));
+            },
+            || {
+                clock_calls += 1;
+                cutoff
+            },
+        )?;
+        let new_handle = restarted.handle();
+        let source = restarted.mapping_source(" media/../Média ")?;
+        if history != [None, Some(restored)]
+            || clock_calls != 1
+            || !contender_busy
+            || !matches!(
+                old_handle.try_get_last_successful_sync(original_account),
+                Err(SubmitError::Stopped)
+            )
+            || !matches!(
+                new_handle
+                    .try_get_owned_album(&old_album, source.clone(), "trip".into())?
+                    .wait(),
+                Err(ReceiptError::History(HistoryError::AlbumSession))
+            )
+            || new_handle
+                .try_get_owned_album(restarted.albums(), source, "trip".into())?
+                .wait()?
+                .is_some()
+            || restarted.initialization().backup_path
+                != area.join(format!(
+                    "backups/ifw-backup-{fresh_sequence:016x}/snapshot.db"
+                ))
+            || restarted.shutdown()? != 0
+        {
+            return Err(
+                "the restarted worker lost its lease or restored an unexpected session".into(),
+            );
+        }
+        fs::write(
+            area.join("restart.json"),
+            format!(
+                "{{\"sequence\":{fresh_sequence},\"history\":[null,{restored}],\"clockCalls\":{clock_calls},\"competingWriterBusy\":{contender_busy},\"oldQueueClosed\":true,\"oldAlbumRefused\":true}}"
+            ),
+        )?;
+    }
+    print_publication(&applied);
+    Ok(())
+}
+
+#[cfg(target_os = "linux")]
+fn print_publication(applied: &ifw_persistence::recovery::AppliedSettings) {
+    println!(
+        "{{\"sequence\":{},\"original\":{:?},\"published\":{:?},\"snapshot\":{:?}}}",
+        applied.generation.sequence,
+        applied.generation.config.sha256,
+        applied.config.sha256,
+        applied.generation.snapshot.sha256
+    );
+}
+
+#[cfg(target_os = "linux")]
+fn reopen_published(directory: &str, approved: &str) -> Result<(), Box<dyn Error>> {
+    let mut editor = open_editor(&marked_area(directory)?.join("profile"))?;
+    let settings = editor.runtime_settings()?;
+    let connection = settings.settings().immich;
+    if editor.document().original_sha256() != digest(approved)?
+        || connection.server_api_url() != "https://edited.example.invalid/api"
+        || connection.expose_api_key() != "synthetic-edited-key"
+    {
+        return Err("reopened editor read different settings".into());
+    }
+    editor.recheck_original()?;
+    println!(
+        "{{\"sha256\":\"{approved}\",\"account\":\"{}\"}}",
+        editor.document().sync_account_scope()?
+    );
+    Ok(())
+}
+
 fn main() -> Result<(), Box<dyn Error>> {
     let supplied: Vec<_> = std::env::args().skip(1).collect();
+    #[cfg(target_os = "linux")]
+    if let [mode, directory, sequence, id, approved] = supplied.as_slice()
+        && mode == "--resume-publish"
+    {
+        let area = marked_area(directory)?;
+        let result = ifw_persistence::recovery::resume_settings_publication(
+            &area.join("profile"),
+            &area.join("backups"),
+            sequence.parse()?,
+            digest(id)?,
+            digest(approved)?,
+        )?;
+        print_publication(&result);
+        return Ok(());
+    }
+    #[cfg(target_os = "linux")]
+    if let [mode, directory, approved] = supplied.as_slice()
+        && mode == "--reopen-published"
+    {
+        return reopen_published(directory, approved);
+    }
     if let [mode, directory] = supplied.as_slice()
         && mode == "--stage-live-files"
     {
@@ -281,7 +441,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             if matches!(
                 flag.as_str(),
                 "--contend" | "--reserved-start" | "--reserve-at-clear"
-            ) =>
+            ) || (cfg!(target_os = "linux")
+                && matches!(
+                    flag.as_str(),
+                    "--publish-settings" | "--publish-and-restart"
+                )) =>
         {
             (Some(flag.as_str()), rest)
         }
@@ -323,6 +487,15 @@ fn main() -> Result<(), Box<dyn Error>> {
             startup_profile(sequence),
             cutoff,
             mode == Some("--reserve-at-clear"),
+        );
+    }
+    #[cfg(target_os = "linux")]
+    if matches!(mode, Some("--publish-settings" | "--publish-and-restart")) {
+        return publish_settings(
+            area,
+            startup_profile(sequence),
+            cutoff,
+            (mode == Some("--publish-and-restart")).then_some(args),
         );
     }
     if mode == Some("--contend") {

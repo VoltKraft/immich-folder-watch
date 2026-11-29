@@ -1868,6 +1868,37 @@ during the old connection's closure, the new connection's startup and expiry.
 The old queue stayed closed and the new worker refused the old album token.
 [Application restart tests](../../rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs).
 
+On Fedora x64 the native release example applied the checked edit and restarted
+the worker with each SQLite journal mode. The original reader still saw the
+original inode. A fresh Rust editor and the shipping C# reader opened the
+published configuration. Generations 402 and 502 contained the original and
+new YAML respectively. Each standalone SQLite image matched the independent
+control for the schema and every row ID in the four state tables. In both
+cases the old queue and its album token were refused after restart. The
+original run is `artifacts/rust/rw03-startup-oracle-local/private-publication-restart-01/product-startup/result.json`
+(SHA-256 `e9a1d190c05c54c2b4208dde25c60adc7a1e26df4a556b7e5517d9128e85cc98`).
+[Native exchange](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+On Btrfs an external observer killed that release executable ten times across
+the reservation, exchange and final archive renames in DELETE and WAL modes.
+Four additional fresh recovery processes received a kernel flush error before
+the exchange and preserved the active YAML and backups. Subsequent recovery
+reopened the correct result. The workspace and the fault trial used the same
+release ELF (SHA-256 `cb876228bcd89a20c01f419856408315a8da920c0793a5de1b8d9b96320f7ea3`).
+The original observations are in
+`artifacts/rust/rw03-linux-publication-faults/final01/result.json`
+(SHA-256 `172b9b018d5224c14c2d2e0cbfd6cec1e9e5a4a252d091e60fabc0fc64a69c3a`).
+The shipping reader opened the active YAML and separate copies of all twelve
+backup controls, preserving their physical row IDs. The detached C# readback
+`final01/shipping-after/verified.json` has SHA-256
+`2e7723f1a3e3b2735d8b4a2065deafe50f264f7e9c133e686b35089fd12a0ba2`.
+[Native process and flush faults](../../tools/rust-qa/storage/publication-faults/README.md).
+
+Independent review of the product at `342d3ff` covered the private
+namespace, pending and archived acknowledgements, both sides of the
+exchange, and writer lifetime across the new SQLite connection. The review
+found no blocking defect within that scope.
+
 Installed-profile admission, durable recovery after power loss and general
 Windows publication remain open. The separate [NTFS comparison](rw02-cross-session.md#retaining-the-original-reader-across-an-ntfs-settings-replacement)
 identifies the tested sharing and replacement flags on the local x64 VM.
