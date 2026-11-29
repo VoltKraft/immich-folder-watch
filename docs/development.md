@@ -317,7 +317,7 @@ must stay independent of Immich, and presentation dependencies belong in
 the presentation layer. [Dependency direction](rust-desktop-standard.md#rds-01-dependency-direction)
 · [Cargo graph check](../tools/rust-qa/workspace-boundaries/check.py).
 
-The `ifw-persistence` library reads persisted transfer history from a
+The `ifw-persistence` library reads persisted synchronization state from a
 standalone SQLite v1 backup in a caller-controlled directory. Supply a
 detached backup made after Quit or by a consistent backup operation.
 From the repository root, use the same compiler and Cargo home as above.
@@ -331,6 +331,12 @@ python3 -B tools/rust-qa/storage/product_snapshot.py --reader rust/target/debug/
 
 The comparison uses synthetic Windows and Linux databases from the C# oracle.
 It also accepts the sealed before/after databases from the signed worker.
+The default example prints transfer history. Pass `--all-tables` before the
+database path to include signed rowids, stored album keys and the original
+repair JSON. The optional-table API reports which tables existed in the
+snapshot. The album writer operates on an initialized database in an existing
+transaction using the original stored keys.
+[Album ownership and compatibility](rust/acceptance.md#rw-03-album-ownership-and-repair-records) ·
 [Replay on signed backups](../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
 
 The [native watch test](rust/rw02-watch-events.md) exercises the retained

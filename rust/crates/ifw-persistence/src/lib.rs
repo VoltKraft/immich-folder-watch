@@ -1,8 +1,12 @@
-//! Read the stored transfer history of a detached shipping v1 SQLite snapshot.
+//! Read the persisted rows of a detached shipping v1 SQLite snapshot.
 //! Stored path identities are data. They grant no filesystem access.
 #![forbid(unsafe_code)]
 
+mod album_and_repair;
+pub mod album_store;
 mod schema;
+
+pub use album_and_repair::{AlbumAndRepairTables, OwnedAlbum, TimestampRepair};
 
 use ifw_legacy::{EntryStatus, TransferDirection, timestamp::UtcTicks};
 use rusqlite::{Connection, OpenFlags, Row};
@@ -59,7 +63,7 @@ impl fmt::Display for SnapshotError {
             Self::UnsupportedVersion(version) => {
                 write!(f, "unsupported SQLite schema version {version}")
             }
-            Self::UnsupportedSchema => f.write_str("unsupported transfer history table layout"),
+            Self::UnsupportedSchema => f.write_str("unsupported v1 table layout"),
             Self::Database => f.write_str("could not read the SQLite snapshot"),
             Self::InvalidValue(column) => write!(f, "invalid stored value in {column}"),
         }

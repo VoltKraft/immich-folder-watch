@@ -202,7 +202,9 @@ to reconcile project decisions, defaults, and recorded state.
   checks semantic coverage of the workspace under the Linux and Windows
   configurations on the rewrite draft PR.
   Run the [product persistence comparison](tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader)
-  against the signed worker backups when changing the v1 transfer history reader.
+  against the signed worker backups when changing the v1 reader. Check both the
+  shipping store's readback and the Rust reader's returned rows when changing
+  [album ownership operations](docs/rust/acceptance.md#rw-03-album-ownership-and-repair-records).
   Follow the [native test commands](docs/development.md#rust-feasibility-workspace)
   and retain source-bound observations for each target in the acceptance record.
   Preserve the [source-reviewed GUI notices and font pins](docs/rust/rw02-gui-dependencies.md)

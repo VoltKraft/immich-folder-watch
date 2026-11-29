@@ -160,7 +160,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Restore native Rust backups after download, upload, deletion and interrupted repair
+      - name: Compare product album writes and restore native backups after worker activity
         id: activity
         if: ${{ !cancelled() && steps.pinned.outcome == 'success' && steps.oracle.outcome == 'success' }}
         shell: bash
@@ -168,7 +168,7 @@ jobs:
           NUGET_PACKAGES: ${{ github.workspace }}/artifacts/rust/assessment-nuget
         run: |
           export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
-          python3 -B tools/rust-qa/storage/run.py "$NATIVE_TARGET" --worker-activity \
+          python3 -B tools/rust-qa/storage/run.py "$NATIVE_TARGET" --worker-activity --product-albums \
             --output "artifacts/rust/worker-backup-native/$NATIVE_TARGET"
 
       - name: Retain the worker, Rust backup and original recovery evidence

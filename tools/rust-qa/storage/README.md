@@ -254,12 +254,42 @@ python3 -B tools/rust-qa/storage/product_snapshot.py --reader "$reader" \
 ```
 
 Without a `--signed-run`, the driver still checks both C# path modes on both
-platforms using the checked-in SQL and JSON corpus. It compares every
-`sync_entries` and `sync_account_status` field, including signed rowids and
-seven-digit UTC timestamps. A derived case changes the persisted keys and a
-rowid and removes the optional clock table. Two refusal cases check schema
-version 99 in a standalone file and in committed WAL frames over a v1 main
-file. The original and restarted databases from each supplied signed run
-retain their physical rowids. SQLite and the Rust reader only open private
-copies. The receipt records the machine that executed Rust independently
-of the platform that produced each set of C# rows.
+platforms using the checked-in SQL and JSON corpus. The default executable
+invocation reads `sync_entries` and `sync_account_status`. The
+`--all-tables <path>` invocation also reads `owned_albums` and
+`sync_timestamp_repairs`. The comparison checks every field, signed rowid
+and original repair string. The C# exports contain populated repair journals
+and album bindings. All six signed-worker restart backups have empty journal
+and ownership tables.
+
+The driver exercises the eight combinations of optional v1 tables, retained
+keys, differing JSON formatting and unsupported layouts. It checks refusals
+for version 99 in a standalone file and in committed WAL frames over a v1 main
+file. SQLite and the Rust reader only open private copies. The receipt records
+the machine that executed Rust and the databases used in each comparison.
+
+### Product album operations
+
+From the repository root, use the pinned native Rust compiler and .NET
+10.0.401 SDK on `PATH`. The following command builds the product release
+examples and the shipping-format C# readback on the current host.
+
+```sh
+python3 -B tools/rust-qa/storage/run.py "$NATIVE_TARGET" --product-albums \
+  --output "artifacts/rust/storage-native/albums-$NATIVE_TARGET"
+```
+
+Choose a fresh output directory. The driver verifies the locked workspace
+sources before compiling the release examples. The Rust writer changes
+album bindings in a synthetic v1 database for each path case mode.
+The shipping store reads those changes, writes its own changes on a copy
+and returns a detached backup. The product reader checks all four tables.
+`product-albums/result.json` identifies both executables and the original
+and returned databases. The two returned TSV files record the Rust readback.
+
+The native Linux x64/ARM64 and Windows ARM64 jobs run this check alongside
+the worker backup trials. The output is in the same `rust-worker-backup`
+artifact. On Windows x64, run the storage compiler archive in the local
+guest with its private .NET 10.0.12 runtime.
+[Native workflow](../../../.github/workflows/rust-feasibility.yaml) ·
+[Windows x64 guest command](../windows-local/storage.md).

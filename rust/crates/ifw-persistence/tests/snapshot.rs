@@ -124,6 +124,143 @@ fn distinguishes_absent_account_table_from_empty_without_backfill() {
 }
 
 #[test]
+fn preserves_album_identity_and_raw_repair_text_in_signed_rowid_order() {
+    let fixture = Fixture::new();
+    let album_id = " Album-ß\0X ";
+    let repair_json = "{\n \"\u{03c3}\": \"\\u00e9\", \"n\": 1.00 }\n";
+    {
+        let db = Connection::open(fixture.path()).unwrap();
+        db.execute(
+            "UPDATE owned_albums SET rowid = -11, account_scope = 'Acct', source_key = 'Raw Root',
+                        directory_key = 'Ordİnal', album_id = ?1 WHERE rowid = 2",
+            [album_id],
+        )
+        .unwrap();
+        db.execute(
+            "INSERT INTO sync_timestamp_repairs
+                        (_rowid_, account_scope, source_key, relative_path_key, repair_json)
+                    VALUES (-50, 'Acct', 'raw:Key', 'Rel\\Name', ?1)",
+            [repair_json],
+        )
+        .unwrap();
+    }
+    let before = fs::read(fixture.path()).unwrap();
+    let snapshot = fixture.open().unwrap();
+    let tables = snapshot.album_and_repair_tables().unwrap();
+    let mut albums = Vec::new();
+    tables
+        .visit_owned_albums(|row| {
+            if row.rowid == -11 {
+                assert_eq!(row.account_scope, "Acct");
+                assert_eq!(row.source_key, "Raw Root");
+                assert_eq!(row.directory_key, "Ordİnal");
+                assert_eq!(row.album_id, album_id);
+            }
+            albums.push(row.rowid);
+            Ok::<_, SnapshotError>(())
+        })
+        .unwrap();
+    assert_eq!(albums, [-11, 1]);
+    let mut repairs = Vec::new();
+    tables
+        .visit_timestamp_repairs(|row| {
+            if row.rowid == -50 {
+                assert_eq!(row.account_scope, "Acct");
+                assert_eq!(row.source_key, "raw:Key");
+                assert_eq!(row.relative_path_key, "Rel\\Name");
+                assert_eq!(row.repair_json, repair_json);
+            }
+            repairs.push(row.rowid);
+            Ok::<_, SnapshotError>(())
+        })
+        .unwrap();
+    assert_eq!(repairs, [-50, 1]);
+    drop(snapshot);
+    assert_eq!(before, fs::read(fixture.path()).unwrap());
+}
+
+#[test]
+fn historical_album_and_repair_tables_can_be_independently_absent_or_empty() {
+    for has_albums in [false, true] {
+        for has_repairs in [false, true] {
+            let fixture = Fixture::new();
+            fixture.sql(if has_albums {
+                "DELETE FROM owned_albums"
+            } else {
+                "DROP TABLE owned_albums"
+            });
+            fixture.sql(if has_repairs {
+                "DELETE FROM sync_timestamp_repairs"
+            } else {
+                "DROP TABLE sync_timestamp_repairs"
+            });
+            let before = fs::read(fixture.path()).unwrap();
+            let snapshot = fixture.open().unwrap();
+            let tables = snapshot.album_and_repair_tables().unwrap();
+            assert_eq!(tables.has_owned_albums_table(), has_albums);
+            assert_eq!(tables.has_timestamp_repairs_table(), has_repairs);
+            tables
+                .visit_owned_albums::<SnapshotError>(|_| panic!("unexpected album"))
+                .unwrap();
+            tables
+                .visit_timestamp_repairs::<SnapshotError>(|_| panic!("unexpected repair"))
+                .unwrap();
+            drop(snapshot);
+            assert_eq!(before, fs::read(fixture.path()).unwrap());
+        }
+    }
+}
+
+#[test]
+fn malformed_additional_layouts_refuse_the_full_reader_but_leave_history_readable() {
+    for change in [
+        "ALTER TABLE owned_albums RENAME COLUMN directory_key TO directory;",
+        "DROP TABLE sync_timestamp_repairs; CREATE VIEW sync_timestamp_repairs AS SELECT 1;",
+    ] {
+        let fixture = Fixture::new();
+        fixture.sql(change);
+        let snapshot = fixture.open().unwrap();
+        let mut count = 0;
+        snapshot
+            .visit_entries(|_| {
+                count += 1;
+                Ok::<_, SnapshotError>(())
+            })
+            .unwrap();
+        assert_eq!(count, 4);
+        assert_eq!(
+            snapshot.album_and_repair_tables().err(),
+            Some(SnapshotError::UnsupportedSchema)
+        );
+    }
+}
+
+#[test]
+fn opaque_repair_text_is_retained_and_nontext_refused() {
+    let fixture = Fixture::new();
+    fixture.sql("UPDATE sync_timestamp_repairs SET repair_json = 'unknown persisted format';");
+    {
+        let snapshot = fixture.open().unwrap();
+        let tables = snapshot.album_and_repair_tables().unwrap();
+        let mut raw = Vec::new();
+        tables
+            .visit_timestamp_repairs(|row| {
+                raw.push(row.repair_json);
+                Ok::<_, SnapshotError>(())
+            })
+            .unwrap();
+        assert_eq!(raw, ["unknown persisted format"]);
+    }
+    fixture.sql("UPDATE sync_timestamp_repairs SET repair_json = x'ff';");
+    let snapshot = fixture.open().unwrap();
+    let tables = snapshot.album_and_repair_tables().unwrap();
+    assert_eq!(
+        tables.visit_timestamp_repairs::<SnapshotError>(|_| panic!("unexpected decoded repair")),
+        Err(SnapshotError::Database)
+    );
+}
+
+#[test]
 fn refuses_unsupported_versions_and_substituted_table_layouts() {
     let fixture = Fixture::new();
     fixture.sql("PRAGMA user_version = 99;");

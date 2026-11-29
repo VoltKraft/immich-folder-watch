@@ -1,7 +1,8 @@
 # Native storage readback in the Windows x64 guest
 
 The [storage compiler](../../../.github/workflows/rust-windows-x64-storage-build.yaml)
-exports the SQLite assessment, the .NET 10 C# readback assembly and its
+exports the SQLite assessment, the product release examples `album_operations.exe`
+and `snapshot_rows.exe`, and the .NET 10 C# readback assembly with its
 runtime dependencies. The [guest adapter](storage.py) uses the original
 ZIP from Actions and the Windows legacy corpus from the exact compiler
 revision. It checks the file and source hashes, target graph, fixture
@@ -23,6 +24,13 @@ the existing C# store to read both Rust outputs and their backups. It
 retains the programs' independent logs, their JSON output, the physical
 databases and the SHA-256 of every output. The [storage assessment](../../../docs/rust/rw02-storage-inputs.md)
 describes the quiescent WAL and finalized rollback-journal cases.
+
+The same guest run checks product album writes against the shipping store
+in both path case modes. Compare the archived executable hashes with
+`writerSha256` and `readerSha256` in `guest.json` under `productAlbums`.
+The original Rust database, C# working copy, returned backup and Rust
+row stream for each mode are under `product-albums/`.
+[Product album operations](../storage/README.md#product-album-operations).
 
 On Server 2025 x64 build 26100, the local guest ran compiler revision
 `d13da92d47483ecc168a35b19ddd5297acd888eb`. The native C# store passed

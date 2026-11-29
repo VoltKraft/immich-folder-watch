@@ -19,8 +19,12 @@ VM passed the same 13 comparisons and all 40 native workspace tests. The
 checked-in corpus and refusal cases also passed on native Windows ARM64
 and Ubuntu x64/ARM64. The installed WPF backup trial passed on the private
 ARM64 desktop. Its ordinary desktop had another window covering the client.
-Next, extend product persistence
-to the remaining v1 tables for owned albums and pending timestamp repairs.
+On November 29 the product reader gained full coverage of the owned-album
+and pending-repair tables. On Fedora x64, the shipping C# store read the
+Rust writer's album bindings in both path modes. Rust then read the updated
+bindings from the C# backup. The next product operation is the timestamp-repair
+transaction, including conflict detection, journal retention and atomic completion.
+[Four-table readback and album writes](rust/acceptance.md#rw-03-album-ownership-and-repair-records).
 [Storage result](rust/acceptance.md#rw-03-transfer-history-reader) ·
 [Deferred Windows ARM64 observations](rust/acceptance.md#deferred-windows-arm64-tests).
 

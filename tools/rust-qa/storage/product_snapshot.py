@@ -19,7 +19,8 @@ from evidence import sha256, verify_fixture, write_json
 
 
 CORPUS = Path(__file__).resolve().parents[3] / "rust/tests/fixtures/legacy"
-TABLES = {"sync_entries": "entry", "sync_account_status": "account"}
+HISTORY = {"sync_entries": "entry", "sync_account_status": "account"}
+TABLES = {**HISTORY, "owned_albums": "album", "sync_timestamp_repairs": "repair"}
 # Sealed evidence manifests from the signed 3.0.4 equal-size restart trials.
 SIGNED_RUNS = {
     "31ee3b4030b9f7bbe1212b3201b7232163b770afac911b535669e862d8d37e88": "fedora-x64",
@@ -58,9 +59,10 @@ def members(path):
     return {p.name: sha256(p) for p in path.parent.glob(path.name + "*")}
 
 
-def run_reader(reader, path, *, refusal=None):
+def run_reader(reader, path, *, full=False, refusal=None):
     before = members(path)
-    scan = subprocess.run([reader, path], capture_output=True, timeout=30, check=False)
+    args = [reader, "--all-tables", path] if full else [reader, path]
+    scan = subprocess.run(args, capture_output=True, timeout=30, check=False)
     require(before == members(path), f"Snapshot or sidecars changed in {path.name}")
     if refusal is not None:
         require(scan.returncode == 1 and not scan.stdout and scan.stderr.rstrip() == refusal,
@@ -70,13 +72,24 @@ def run_reader(reader, path, *, refusal=None):
     return scan.stdout
 
 
-def compare(reader, path, rows):
-    lines = ["\t".join([TABLES[table], *map(field, row.values())]) + "\n"
-             for table, values in rows.items() for row in values]
+def compare_tables(reader, path, rows, *, full):
+    tables = TABLES if full else HISTORY
+    lines = ["\t".join([tag, *map(field, row.values())]) + "\n"
+             for table, tag in tables.items() for row in rows.get(table, [])]
     expected = "".join(lines).encode("ascii")
-    require(run_reader(reader, path) == expected, f"Typed row mismatch in {path.name}")
-    return {"databaseSha256": sha256(path), "rowStreamSha256": hashlib.sha256(expected).hexdigest(),
-            "rows": {table: len(values) for table, values in rows.items()}}
+    require(run_reader(reader, path, full=full) == expected, f"Typed row mismatch in {path.name} (full={full})")
+    return {"rowStreamSha256": hashlib.sha256(expected).hexdigest(),
+            "rows": {table: len(rows[table]) for table in tables if table in rows}}
+
+
+def compare(reader, path, rows):
+    history = compare_tables(reader, path, rows, full=False)
+    complete = compare_tables(reader, path, rows, full=True)
+    complete["repairPayloads"] = [
+        {"rowid": row["rowid"], "sha256": hashlib.sha256(row["repair_json"].encode("utf-8")).hexdigest()}
+        for row in rows.get("sync_timestamp_repairs", [])
+    ]
+    return {"databaseSha256": sha256(path), **history, "allTables": complete}
 
 
 def corpus_cases(reader, scratch):
@@ -91,10 +104,11 @@ def corpus_cases(reader, scratch):
                 db.executescript((root / "sqlite" / (mode + ".sql")).read_text(encoding="utf-8"))
             rows = read_reference(path)
             fixture = json.loads((root / "sqlite" / (mode + ".expected.json")).read_bytes())
+            require({t["Name"] for t in fixture["Snapshot"]["Tables"]} == set(rows) == set(TABLES),
+                    f"Expected all four shipping tables in {name}")
             for table in fixture["Snapshot"]["Tables"]:
-                if table["Name"] in TABLES:
-                    actual = [tuple(row[c] for c in table["Columns"]) for row in rows[table["Name"]]]
-                    require(Counter(actual) == Counter(map(tuple, table["Rows"])), f"Changed C# export in {name}")
+                actual = [tuple(row[c] for c in table["Columns"]) for row in rows[table["Name"]]]
+                require(Counter(actual) == Counter(map(tuple, table["Rows"])), f"Changed C# export in {name}")
             results[name] = compare(reader, path, rows)
     return results
 
@@ -131,6 +145,34 @@ def signed_cases(reader, scratch, source):
     return name, {"manifestSha256": digest, "reportSha256": checksums["result.json"], "phases": results}
 
 
+def optional_table_cases(reader, scratch, corpus):
+    old_layouts = {}
+    cases = json.loads((CORPUS / "linux/sqlite/sensitive.legacy-schema-cases.json").read_bytes())
+    for case in cases:
+        if case["UserVersion"] != 1:
+            continue
+        removed = case["RemovedTables"]
+        require(set(removed) <= set(TABLES) - {"sync_entries"}, "Unexpected optional table in the C# fixture")
+        layout = scratch / (case["Name"] + ".db")
+        shutil.copyfile(corpus, layout)
+        with closing(sqlite3.connect(layout)) as db:
+            for table in removed:
+                db.execute(f"DROP TABLE {table}")
+        old_layouts[case["Name"]] = compare(reader, layout, read_reference(layout))
+    require(len(old_layouts) == 8, "Expected all eight historical v1 layouts")
+
+    malformed = {}
+    for table, column in (("owned_albums", "directory_key"), ("sync_timestamp_repairs", "repair_json")):
+        path = scratch / ("invalid-" + table + ".db")
+        shutil.copyfile(corpus, path)
+        with closing(sqlite3.connect(path)) as db:
+            db.execute(f"ALTER TABLE {table} RENAME COLUMN {column} TO unexpected")
+        history = compare_tables(reader, path, read_reference(path), full=False)
+        run_reader(reader, path, full=True, refusal=b"unsupported v1 table layout")
+        malformed[table] = {"history": history, "unchangedFiles": members(path)}
+    return old_layouts, malformed
+
+
 def additional_cases(reader, scratch):
     corpus = scratch / "linux-sensitive.db"
     legacy = scratch / "historical.db"
@@ -140,12 +182,26 @@ def additional_cases(reader, scratch):
             UPDATE sync_entries SET rowid=-71, source_key='historical/source',
                                     relative_path_key='historical/relative' WHERE rowid=1;""")
     historical = compare(reader, legacy, read_reference(legacy))
+    old_layouts, malformed = optional_table_cases(reader, scratch, corpus)
+
+    auxiliary = scratch / "auxiliary.db"
+    shutil.copyfile(corpus, auxiliary)
+    with closing(sqlite3.connect(auxiliary)) as db:
+        db.execute("UPDATE owned_albums SET rowid=-rowid, source_key='Stored Source', directory_key='Album/' || rowid")
+        (payload,), = db.execute("SELECT repair_json FROM sync_timestamp_repairs")
+        # Preserve semantic JSON while changing literal layout, escaping and key order.
+        reformatted = "\n" + json.dumps(json.loads(payload), indent=1, sort_keys=True, ensure_ascii=False) + "\r\n"
+        db.execute("""UPDATE sync_timestamp_repairs SET rowid=-71, source_key='Stored Source',
+                      relative_path_key='Straße/σς', repair_json=?""", (reformatted,))
+        db.commit()
+    auxiliary_rows = compare(reader, auxiliary, read_reference(auxiliary))
 
     future = scratch / "future.db"
     shutil.copyfile(corpus, future)
     with closing(sqlite3.connect(future)) as db:
         db.execute("PRAGMA user_version=99")
-    run_reader(reader, future, refusal=b"unsupported SQLite schema version 99")
+    for full in (False, True):
+        run_reader(reader, future, full=full, refusal=b"unsupported SQLite schema version 99")
 
     # Freeze complete committed WAL bytes from an idle synthetic writer. Close it before the trial.
     writer = scratch / "writer.db"
@@ -159,8 +215,11 @@ def additional_cases(reader, scratch):
         shutil.copyfile(writer, frozen)
         shutil.copyfile(str(writer) + "-wal", str(frozen) + "-wal")
     require(int.from_bytes(frozen.read_bytes()[60:64], "big") == 1, "Main header must still report version 1")
-    run_reader(reader, frozen, refusal=b"expected a standalone rollback-format snapshot")
+    for full in (False, True):
+        run_reader(reader, frozen, full=full, refusal=b"expected a standalone rollback-format snapshot")
     return {"historicalStoredKeysAndMissingAccountTable": historical,
+            "historicalV1Layouts": old_layouts, "malformedOptionalTables": malformed,
+            "storedAlbumKeysAndLiteralRepairJson": auxiliary_rows,
             "refusedWithoutChanges": {"unsupportedVersion": members(future), "committedWalOnlyVersion": members(frozen)}}
 
 
@@ -180,8 +239,9 @@ def main():
         require(len(signed) == len(args.signed_run), "Duplicate signed-worker evidence directory")
     write_json(args.output, {"host": [platform.system(), platform.machine()], "readerSha256": sha256(reader),
                              "corpus": corpus, "additionalCases": adverse, "signedWorkerRuns": signed})
-    print(f"Verified {len(corpus)} C# corpus snapshots, {len(signed) * 2} signed-worker snapshots "
-          "and three additional cases.")
+    print(f"Verified both snapshot views on {len(corpus)} C# corpus snapshots, "
+          f"{len(signed) * 2} signed-worker snapshots, eight historical v1 layouts, "
+          "two stored-key cases, two malformed optional tables and two file refusals.")
 
 
 if __name__ == "__main__":

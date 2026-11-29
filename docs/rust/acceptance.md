@@ -103,8 +103,8 @@ from four C# corpus cases and six original post-Quit backups from the signed
 3.0.4 Flatpak on Fedora x64 and Ubuntu x64/ARM64. A historical v1 variant
 retained its stored keys and negative rowid. The reader refused a future
 schema and a main file whose WAL held the version change. All inputs and
-sidecars remained byte-identical. Product writes, album ownership, timestamp
-repairs and consistent live backup remain open. [Reproduction and fixture provenance](../../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
+sidecars remained byte-identical. These first comparisons covered transfer
+history. [Reproduction and fixture provenance](../../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
 
 The Fedora release executable had SHA-256
 `b7e5db91808dc3dbbb3d88fd0b08aefc63b6bb759445105edc754965d8d68166`.
@@ -129,6 +129,31 @@ used the sealed after-Quit databases on Fedora x64 and Windows x64.
 [Three native results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193732929) ·
 [Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193737969) ·
 [PR checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193738061).
+
+### RW-03 album ownership and repair records
+
+The full snapshot reader streams all four v1 tables. It preserves each
+ownership tuple, signed rowid and original repair JSON, including the casing
+of opaque IDs and the original string escapes. The three optional tables are
+detected individually. All eight v1 combinations from the C# corpus were
+read on Fedora x64. There were eight ownership rows and four populated
+repair records across the four reference databases. All six signed-worker
+restart backups also matched, with empty ownership and repair tables.
+[Four-table reader and fixture comparison](../../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
+
+The product album adapter borrows the initialized writer's SQLite transaction.
+It stores the supplied account and original source and directory keys.
+Insertions preserve existing bindings, renames and removals match the exact
+album ID, and revocation spans an account's sources. On Fedora x64 the shipping
+C# store opened the Rust-written databases in both path modes and found the
+moved and new bindings. It performed a wrong-ID removal, revoked the primary
+account and added a binding for the control account. Rust read back the two
+control-account bindings from the returned backup. Transfer mappings, clocks
+and repair rows matched the original row streams. Deployment still needs the
+profile writer admission protocol. Typed repair decoding, compare-and-swap
+completion and crash recovery remain separate acceptance cases.
+[Transaction operations](../../rust/crates/ifw-persistence/src/album_store.rs) ·
+[Shipping readback](../../tools/rust-qa/storage/dotnet/ProductAlbumReadback.cs).
 
 ## Overall acceptance
 

@@ -14,6 +14,11 @@ internal static class Program
 {
     private static async Task Main(string[] args)
     {
+        if (args is ["--product-albums", var writer, var reader, var outputDirectory])
+        {
+            await ProductAlbumReadback.RunAsync(writer, reader, outputDirectory);
+            return;
+        }
         if (args is ["--casing-fixtures", var destination])
         {
             await CasingCases.WriteAsync(destination);

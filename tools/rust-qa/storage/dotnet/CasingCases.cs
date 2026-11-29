@@ -54,7 +54,7 @@ internal static partial class CasingCases
         });
     }
 
-    private static (string Os, string Arch) NativeTarget()
+    internal static (string Os, string Arch) NativeTarget()
     {
         var arch = RuntimeInformation.ProcessArchitecture.ToString().ToLowerInvariant();
         var os = OperatingSystem.IsWindows() ? "windows" : OperatingSystem.IsLinux() ? "linux" : "unsupported";
@@ -81,7 +81,7 @@ internal static partial class CasingCases
         return output;
     }
 
-    private static async Task WithFreshDirectoryAsync(string destination, Func<string, Task> write)
+    internal static async Task WithFreshDirectoryAsync(string destination, Func<string, Task> write)
     {
         var output = ArtifactDirectory(destination);
         if (Path.Exists(output))

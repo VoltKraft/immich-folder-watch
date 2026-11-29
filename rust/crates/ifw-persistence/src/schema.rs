@@ -22,6 +22,18 @@ const ACCOUNT: &[Column] = &[
     ("account_scope", "TEXT", true, 1),
     ("last_successful_sync_utc", "TEXT", true, 0),
 ];
+const ALBUM: &[Column] = &[
+    ("account_scope", "TEXT", true, 1),
+    ("source_key", "TEXT", true, 2),
+    ("directory_key", "TEXT", true, 3),
+    ("album_id", "TEXT", true, 0),
+];
+const REPAIR: &[Column] = &[
+    ("account_scope", "TEXT", true, 1),
+    ("source_key", "TEXT", true, 2),
+    ("relative_path_key", "TEXT", true, 3),
+    ("repair_json", "TEXT", true, 0),
+];
 
 // Pinned by the native storage review in tools/rust-qa/storage/inputs.json.
 const SQLITE_SOURCE_ID: &str =
@@ -46,6 +58,14 @@ pub(super) fn check_history_tables(database: &Connection) -> Result<bool, Snapsh
         return Err(SnapshotError::UnsupportedSchema);
     }
     check_table(database, "sync_account_status", ACCOUNT)
+}
+
+pub(super) fn check_owned_albums(database: &Connection) -> Result<bool, SnapshotError> {
+    check_table(database, "owned_albums", ALBUM)
+}
+
+pub(super) fn check_timestamp_repairs(database: &Connection) -> Result<bool, SnapshotError> {
+    check_table(database, "sync_timestamp_repairs", REPAIR)
 }
 
 fn check_table(

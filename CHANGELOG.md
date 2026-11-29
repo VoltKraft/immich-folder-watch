@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Read transfer mappings, tombstones and account sync times from detached .NET 3.0.4 SQLite snapshots in the Rust persistence adapter.
+- Read album ownership and pending timestamp-repair records from v1 snapshots. Rust can now save, rename, remove and revoke album bindings within a caller-owned transaction using the stored account, source and directory keys.
 - Capture how the signed Linux worker handles an equal-size file edit between starts, including its upload retry, unchanged control file and persisted sync history.
 - Use the Windows contrast palette for text, selections and buttons in the Rust feasibility window, including changes while the window is hidden.
 - Document the proposed full Rust rewrite, GUI/library assessment, compatibility and security gates, staged migration, and reusable desktop architecture standard. No application implementation or runtime behavior changes.

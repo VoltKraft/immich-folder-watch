@@ -20,6 +20,7 @@ import traceback
 import uuid
 
 from evidence import external_lock, sha256, target_graph, verify_fixture, verify_sources, write_json
+from product_albums import observation as album_observation
 
 
 HERE = Path(__file__).resolve().parent
@@ -112,6 +113,8 @@ def main() -> int:
                         help="Archive the Windows x64 SQLite assessment and C# reader for local execution")
     parser.add_argument("--stored-keys", action="store_true",
                         help="Inspect synthetic C# identities and check concordant inserts through the native rollback writer")
+    parser.add_argument("--product-albums", action="store_true",
+                        help="Compare native product album operations with the shipping store in both case modes")
     parser.add_argument("--worker-activity", action="store_true",
                         help="Return native Rust backups to the shipping worker after a synthetic download, upload, deletion and interrupted timestamp repair")
     parser.add_argument("--installed-upload-backup", action="store_true",
@@ -141,6 +144,13 @@ def main() -> int:
                          ("casing/unicode-15.1.0.tsv", "casing/unicode-17.0.0.tsv",
                           "casing_profiles.py", "licenses/Unicode-LICENSE.txt")]
     extra_inputs = list(casing_inputs)
+    product_albums = args.product_albums or args.compile_for_local_vm
+    if product_albums:
+        workspace = ROOT / "rust"
+        crate = workspace / "crates/ifw-persistence"
+        extra_inputs.extend([workspace / ".cargo/config.toml", workspace / "Cargo.lock",
+                             HERE.parent / "workspace_sources.py", *workspace.glob("crates/*/Cargo.toml"),
+                             *crate.rglob("*.rs"), *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.sql")])
     activity_project = ROOT / "src/ImmichFolderWatch.Tests.Core/ImmichFolderWatch.Tests.Core.csproj"
     if args.worker_activity:
         extra_inputs.extend([activity_project, ROOT / "tools/RustCompatibilityOracle/verify_activity.py",
@@ -185,12 +195,12 @@ def main() -> int:
     }
     write_json(output / "result.json", result)
 
-    def command(name: str, arguments: list[str], *, verbose: bool = True) -> bytes:
+    def command(name: str, arguments: list[str], *, verbose: bool = True, cwd: Path = ROOT) -> bytes:
         log = output / f"{name}.log"
         print(f"Storage assessment: {name}", flush=True)
         with log.open("wb") as stream:
             try:
-                code = subprocess.run(arguments, cwd=ROOT, env=env, stdout=stream,
+                code = subprocess.run(arguments, cwd=cwd, env=env, stdout=stream,
                                       stderr=subprocess.STDOUT, timeout=1200).returncode
             except subprocess.TimeoutExpired:
                 code = 124
@@ -278,6 +288,20 @@ def main() -> int:
         command("csharp-build", [dotnet, "build", *dotnet_common, "--no-restore", "--configuration", "Release"])
         assembly = work / "dotnet/bin/StorageReadback/release/StorageReadback.dll"
         result["csharpAssemblySha256"] = sha256(assembly)
+        if product_albums:
+            command("product-sources", [sys.executable, "-B", str(HERE.parent / "workspace_sources.py"), args.target])
+            command("product-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
+                                      "-p", "ifw-persistence", "--example", "album_operations",
+                                      "--example", "snapshot_rows", "--message-format=json-render-diagnostics"],
+                    cwd=workspace, verbose=False)
+            writer = executable.parent / "examples" / ("album_operations" + executable.suffix)
+            reader = writer.with_name("snapshot_rows" + executable.suffix)
+            if not args.compile_for_local_vm:
+                destination = output / "product-albums"
+                command("product-albums", [dotnet, str(assembly), "--product-albums",
+                                           str(writer), str(reader), str(destination)])
+                result["productAlbums"] = album_observation(destination, writer, reader, native_os,
+                                                           env["IFW_ORACLE_EXPECT_ARCH"])
         if args.compile_for_local_vm:
             confirm_sources(fixtures, extra_inputs, archived)
             if result["modifiedSources"] or os.environ["GITHUB_SHA"] != result["source"]:
@@ -285,10 +309,13 @@ def main() -> int:
             kit = output / "guest"
             kit.mkdir()
             shutil.copy2(executable, kit / executable.name)
+            for example in (writer, reader):
+                shutil.copy2(example, kit / example.name)
             shutil.copytree(assembly.parent, kit / "dotnet")
             compiler = kit / "compiler"
             compiler.mkdir()
-            for name in ("first-party-source-hashes.json", "native-graph.json", "native-compiler.log", "build.log", "csharp-build.log"):
+            for name in ("first-party-source-hashes.json", "native-graph.json", "native-compiler.log", "build.log",
+                         "csharp-build.log", "product-sources.log", "product-build.log"):
                 shutil.copy2(output / name, compiler / name)
             shutil.copytree(output / "native-build-logs", compiler / "native-build-logs")
             write_json(kit / "storage-build.json", {
