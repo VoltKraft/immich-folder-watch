@@ -239,8 +239,9 @@ def check_settings_stage(app, area, phase, external_id, post, env, csharp, ident
             "observations": result, "shipping": sha256(shipping / "read.json")}
 
 
-def check_settings_discard(app, area, phase, external_id, env):
-    sequence = phase + 200
+def check_settings_discard(app, area, phase, external_id, env, *, continued=False):
+    sequence = phase + (300 if continued else 200)
+    label = "continued-discard" if continued else "discard"
     backups = area / "backups"
     stage = backups / f"ifw-settings-{sequence:016x}"
     recovered = backups / f"ifw-backup-{sequence:016x}"
@@ -257,12 +258,12 @@ def check_settings_discard(app, area, phase, external_id, env):
     observations = []
     def observe(operation, expected):
         index = len(observations) + 1
-        receipt = area / f"discard-{phase}-{index}.json"
+        receipt = area / f"{label}-{phase}-{index}.json"
         if command([app, operation, area, str(sequence), external_id], env, receipt) != {
                 "state": expected, "sequence": sequence, "bytes": len(checked)}:
             raise ValueError("The restarted editor observed an unexpected discard state")
         observations.append(sha256(receipt))
-    if phase == 2:
+    if phase == 2 and not continued:
         observe("--resume-discard", "prepared")
         if witness.read_bytes() != checked or not witness.samefile(stage / "proposed.yaml"):
             raise ValueError("A restart consumed an unconfirmed settings discard")
@@ -279,7 +280,7 @@ def check_settings_discard(app, area, phase, external_id, env):
     if ({k: v for k, v in before.items() if k != stage_name and not k.startswith(prefix)}
             != {k: v for k, v in after.items() if k != stage_name and not k.startswith(prefix)}):
         raise ValueError("Discard affected the live profile or a separate recovery generation")
-    inventory = area / f"discard-inputs-{phase}.json"
+    inventory = area / f"{label}-inputs-{phase}.json"
     write_json(inventory, {"beforeRestart": before, "afterRestart": after,
                            "terminal": {p.name: {"id": list(stage_file_id(p)), "links": p.stat().st_nlink,
                                                   "bytes": p.stat().st_size} for p in (erased, witness)}})
@@ -330,7 +331,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
         approved = command([*csharp, "--check-migration-config", area, "profile/config.yaml"], env, area / "approval.json")
         if approved != {**identity, "sha256": sha256(config), "valid": True, "category": "valid"}:
             raise ValueError("The shipping validator did not approve the exact source YAML")
-        generations, reservation_checks, stages, discards = {}, {}, {}, {}
+        generations, reservation_checks, stages, discards, continuations = {}, {}, {}, {}, {}
         for phase, cutoff in ((1, EXPIRY), (2, NEXT)):
             before = area / f"before-{phase}.db"
             size = 500 + phase
@@ -364,6 +365,13 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             after_seq = phase + 100
             post = inspect_generation(area, after_seq, external_id, verifier, env,
                                       {**started, "backup": started["postBackup"], "version": 1}, expected, raw)
+            continued_seq = phase + 300
+            if started["continuedAfterDiscard"] != continued_seq:
+                raise ValueError("The storage session did not continue after its own discard")
+            continued_snapshot = f"backups/ifw-backup-{continued_seq:016x}/snapshot.db"
+            inspect_generation(area, continued_seq, external_id, verifier, env,
+                               {**started, "backup": continued_snapshot, "version": 1}, expected, raw)
+            continuations[str(phase)] = check_settings_discard(app, area, phase, external_id, env, continued=True)
             stages[str(phase)] = check_settings_stage(app, area, phase, external_id, post, env, csharp, identity)
             discards[str(phase)] = check_settings_discard(app, area, phase, external_id, env)
             copy = area / f"readback-{phase}.db"
@@ -399,9 +407,9 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             if any(comparable(state(file)) != comparable(expected) for file in (source, copy, reference)):
                 raise ValueError("A reopened mapping, journal, account history or album differs from shipping")
             names = {p.name for p in (area / "backups").iterdir()}
-            expected_names = {f"ifw-backup-{s:016x}" for p in range(1, phase + 1) for s in (p, p + 100, p + 200)}
-            expected_names.update(f"ifw-settings-{p + 100:016x}" for p in range(1, phase + 1))
-            expected_names.update(f"ifw-settings-{p + 200:016x}" for p in range(1, phase + 1))
+            expected_names = {f"ifw-backup-{s:016x}" for p in range(1, phase + 1) for s in (p, p + 100, p + 200, p + 300)}
+            expected_names.update(f"ifw-settings-{p + offset:016x}" for p in range(1, phase + 1)
+                                  for offset in (100, 200, 300))
             if names != expected_names:
                 raise ValueError("Unexpected backup generation after a competing application start")
             if (profile / "writer.lock").read_bytes() != b"" or config.read_bytes() != raw:
@@ -416,7 +424,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
                 raise ValueError("Restart changed an original post-activity generation")
         cases[journal] = {"profileId": external_id, "configSha256": approved["sha256"],
                           "generations": generations, "reservationChecks": reservation_checks, "settingsStages": stages,
-                          "settingsDiscards": discards}
+                          "settingsDiscards": discards, "continuedAfterDiscard": continuations}
     if any(sha256(file) != programs[file.name] for file in (app, verifier, assembly, core)):
         raise ValueError("A native program changed during the startup exchange")
     report = {**identity, "programs": programs, "cases": cases}

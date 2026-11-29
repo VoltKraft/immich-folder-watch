@@ -10,9 +10,26 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+RW-03 can now continue the original worker after the owner explicitly
+discards every checked settings proposal from its drained session. The new
+queue keeps the same SQLite connection, writer lock and album ownership.
+Four Fedora runs compared the continued store with C#. A genuine thread
+start refusal returned the still-locked connection for retry, and an
+incomplete stage prevented continuation even after a later successful discard.
+[Continuation results](rust/acceptance.md#continuing-the-original-storage-session-after-discard).
+
+A callback that owns and closes its storage session now releases the
+SQLite connection before the writer lock, including after a panic. A
+callback rejected by a full queue drops outside the queue mutex. The
+Fedora recovery and worker suites covered these cases, and independent
+review confirmed the drop order.
+[Worker continuation and callback tests](rust/acceptance.md#continuing-the-original-storage-session-after-discard).
+
 At `68c1cfc` the clean Fedora workspace passed all 18 checks and 275
 regular tests. Both Ubuntu targets also passed 275 regular tests and Windows
-ARM64 passed 254. On Fedora the ordinary editor itself recovered after six
+ARM64 passed 254. The local Windows x64 VM passed 252 regular and four TLS
+tests. Each native target also verified four explicit discards and eight
+additional editor calls. On Fedora the ordinary editor itself recovered after six
 process kills. All seven open readers, including the uninterrupted control,
 observed EOF on their original handles. Fifteen C# tests also verified the
 shipping Apply service's successful save and its error and cancellation paths.

@@ -112,6 +112,13 @@ impl RecoveryDestination {
         self.require_separate_backup(owner.directory())
             .map_err(Recovery)?;
         let (mut stage, candidate) = OpenStage::open(self, sequence, true).map_err(Recovery)?;
+        let recorded = self.stages.get(&sequence);
+        if let Some(original) = recorded {
+            use sha2::{Digest, Sha256};
+            if <[u8; 32]>::from(Sha256::digest(stage.bytes)) != original.record {
+                return Err(Recovery(RecoveryError::WrongGeneration));
+            }
+        }
         let mut live = owner
             .directory()
             .open_single_link_file(OsStr::new(CONFIG))
@@ -182,6 +189,9 @@ impl RecoveryDestination {
             return Err(Recovery(RecoveryError::DiscardUncertain));
         }
         check_live(owner, &mut live, &stage.evidence.generation.config)?;
+        if let Some(original) = recorded {
+            original.discard_confirmed.set(true);
+        }
         Ok(SettingsDiscard::Discarded(stage.evidence))
     }
 }

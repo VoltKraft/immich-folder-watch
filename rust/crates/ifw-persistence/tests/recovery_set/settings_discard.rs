@@ -191,3 +191,359 @@ fn discard_refuses_unrecognized_content_inventory_and_foreign_files_even_with_eq
         Err(CheckpointError::WriterLeaseRequired)
     );
 }
+
+#[test]
+fn continuation_checks_all_stages_and_retains_its_owner_after_refusal() {
+    use ifw_persistence::initialization::ContinueError;
+    let (p, mut worker, first, _) = staged();
+    let directory = super::ConfigDirectory::open(&p.profile()).unwrap();
+    let (_, decoded) = super::ActiveConfigFile::open(
+        directory.directory(),
+        super::LegacyTextProfile::IcuUnicode15_1,
+    )
+    .unwrap();
+    let mut draft = decoded.into_editable().unwrap();
+    draft.set_retry_max_attempts(17);
+    let save = draft.prepare_save().unwrap();
+    let generation = worker.backup(3).unwrap();
+    worker.stage_settings(&generation, &save).unwrap();
+    worker.begin_discard(3).unwrap();
+    let held = match worker.continue_after_discard(3) {
+        Err(f) => f,
+        _ => panic!("another proposal is still prepared"),
+    };
+    assert_eq!(
+        held.cause,
+        ContinueError::Verify(CheckpointError::Recovery(RecoveryError::IncompleteSet))
+    );
+    assert!(PrivateProfileWriter::acquire(&p.profile()).is_err());
+    let worker = held.drained;
+    std::fs::rename(first.join("proposed.yaml"), first.join("discarding.yaml")).unwrap();
+    let worker = worker.continue_after_discard(2).err().unwrap().drained;
+    assert!(
+        std::fs::metadata(first.join("discarding.yaml"))
+            .unwrap()
+            .len()
+            > 0
+    );
+    worker.resume_discard(2).unwrap();
+    let worker = worker.continue_after_discard(4).err().unwrap().drained;
+    let active = first.join("discarding.yaml");
+    let held = first.with_extension("original");
+    std::fs::rename(&active, &held).unwrap();
+    std::fs::write(&active, []).unwrap();
+    let worker = worker.continue_after_discard(3).err().unwrap().drained;
+    assert_eq!(std::fs::metadata(&active).unwrap().len(), 0);
+    std::fs::remove_file(&active).unwrap();
+    std::fs::rename(held, active).unwrap();
+    std::fs::write(p.config(), b"another config").unwrap();
+    let worker = worker.continue_after_discard(3).err().unwrap().drained;
+    std::fs::write(p.config(), CONFIG).unwrap();
+    // A replacement with the original content must also refuse admission.
+    let held = p.0.join("original-config");
+    std::fs::rename(p.config(), &held).unwrap();
+    std::fs::write(p.config(), CONFIG).unwrap();
+    let worker = worker.continue_after_discard(3).err().unwrap().drained;
+    std::fs::remove_file(p.config()).unwrap();
+    std::fs::rename(held, p.config()).unwrap();
+    let resumed = worker.continue_after_discard(3).unwrap();
+    assert!(PrivateProfileWriter::acquire(&p.profile()).is_err());
+    let next = resumed.quiesce().unwrap();
+    let refused = next.continue_after_discard(3).err().unwrap();
+    assert_eq!(
+        refused.cause,
+        ContinueError::Verify(CheckpointError::Recovery(RecoveryError::WrongGeneration))
+    );
+    drop(refused);
+    PrivateProfileWriter::acquire(&p.profile()).unwrap();
+}
+
+#[test]
+fn continued_queue_keeps_album_authority_clock_and_failed_write_count() {
+    use ifw_persistence::worker::{MappingSource, SubmitError, UtcTicks};
+    let p = Profile::new();
+    let profile = super::LegacyTextProfile::IcuUnicode15_1;
+    let lease = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+    let (original, decoded) = super::ActiveConfigFile::open(lease.directory(), profile).unwrap();
+    let (_, owner) = lease
+        .initialize_storage(&original, SourceJournal::Rollback, &p.backups(), 1, ID)
+        .unwrap();
+    let worker = owner.start().unwrap();
+    let old = worker.handle();
+    let account = "fixture-account";
+    let source = MappingSource::new(account, "media", &p.profile(), profile).unwrap();
+    let album = old
+        .try_begin_album_session(account.into(), profile)
+        .unwrap()
+        .wait()
+        .unwrap();
+    old.try_save_owned_album(&album, source.clone(), "one".into(), "id-one".into())
+        .unwrap()
+        .wait()
+        .unwrap();
+    let clock = UtcTicks::from_ticks(639_976_142_459_999_999).unwrap();
+    let accepted = old
+        .try_record_successful_sync(account.into(), clock)
+        .unwrap();
+    let failed = old
+        .try_record_successful_sync(String::new(), clock)
+        .unwrap();
+    let mut worker = worker.quiesce().unwrap();
+    accepted.wait().unwrap();
+    assert!(failed.wait().is_err());
+    let mut edit = decoded.into_editable().unwrap();
+    edit.set_retry_max_attempts(12);
+    let generation = worker.backup(2).unwrap();
+    worker
+        .stage_settings(&generation, &edit.prepare_save().unwrap())
+        .unwrap();
+    worker.begin_discard(2).unwrap();
+    let live = worker.continue_after_discard(2).unwrap();
+    assert!(matches!(
+        old.try_get_last_successful_sync(account.into()),
+        Err(SubmitError::Stopped)
+    ));
+    let fresh = live.handle();
+    assert_eq!(
+        fresh
+            .try_get_last_successful_sync(account.into())
+            .unwrap()
+            .wait()
+            .unwrap(),
+        Some(clock)
+    );
+    assert_eq!(
+        fresh
+            .try_get_owned_album(&album, source.clone(), "one".into())
+            .unwrap()
+            .wait()
+            .unwrap()
+            .as_deref(),
+        Some("id-one")
+    );
+    fresh
+        .try_move_owned_album(
+            &album,
+            source.clone(),
+            "one".into(),
+            "two".into(),
+            "id-one".into(),
+        )
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert_eq!(
+        fresh
+            .try_get_owned_album(&album, source, "two".into())
+            .unwrap()
+            .wait()
+            .unwrap()
+            .as_deref(),
+        Some("id-one")
+    );
+    assert_eq!(live.quiesce().unwrap().failed_writes(), 1);
+}
+
+fn storage_with_local_repair(
+    p: &Profile,
+    continued: bool,
+) -> (
+    ProfileStorage<ifw_persistence::worker::StorageWorker>,
+    ifw_persistence::worker::MappingSource,
+) {
+    use ifw_persistence::worker::MappingSource;
+    let profile = super::LegacyTextProfile::IcuUnicode15_1;
+    let path = if cfg!(windows) {
+        r"C:\IFW-SYNTHETIC"
+    } else {
+        "/IFW-SYNTHETIC"
+    };
+    let json = serde_json::json!({
+        "OriginalEntry": {"AccountScope":"callback", "SourcePath":path, "RelativePath":"A.JPG",
+            "AlbumName":"", "FileSize":1, "LastWriteTimeUtc":"2024-02-29T00:00:00Z",
+            "LastSynchronizedAtUtc":"2024-02-29T00:00:00Z"},
+        "CreationTimeUtc":"2024-02-29T00:00:00", "LastWriteTimeUtc":"2024-02-29T00:00:00Z",
+        "ContentSha256":"ab".repeat(32),
+    });
+    super::Connection::open(p.database())
+        .unwrap()
+        .execute(
+            "INSERT INTO sync_timestamp_repairs VALUES ('callback',?1,'A.JPG',?2)",
+            rusqlite::params![path, json.to_string()],
+        )
+        .unwrap();
+    let lease = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+    let (original, decoded) = super::ActiveConfigFile::open(lease.directory(), profile).unwrap();
+    let (_, writer) = lease
+        .initialize_storage(&original, SourceJournal::Rollback, &p.backups(), 1, ID)
+        .unwrap();
+    let mut worker = writer.start().unwrap();
+    if continued {
+        let mut drained = worker.quiesce().unwrap();
+        let mut edit = decoded.into_editable().unwrap();
+        edit.set_retry_max_attempts(12);
+        let generation = drained.backup(2).unwrap();
+        drained
+            .stage_settings(&generation, &edit.prepare_save().unwrap())
+            .unwrap();
+        drained.begin_discard(2).unwrap();
+        worker = drained.continue_after_discard(2).unwrap();
+    }
+    (
+        worker,
+        MappingSource::new("callback", path, &p.profile(), profile).unwrap(),
+    )
+}
+
+const REPAIR_BUDGET: ifw_persistence::worker::MappingReadBudget =
+    ifw_persistence::worker::MappingReadBudget {
+        max_rows: 1,
+        max_bytes: 32 * 1024,
+    };
+const CALLBACK_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10);
+
+#[test]
+fn a_repair_callback_can_close_its_own_session_and_the_connection_keeps_the_lease() {
+    use ifw_persistence::worker::{ReceiptError, ShutdownError, SubmitError, UtcTicks};
+    use std::sync::{Mutex, mpsc};
+    #[derive(Clone, Copy)]
+    enum Close {
+        Drop,
+        Quiesce,
+        DropThenPanic,
+    }
+    for (continued, close) in [
+        (false, Close::Drop),
+        (true, Close::Quiesce),
+        (true, Close::DropThenPanic),
+    ] {
+        let p = Profile::new();
+        let (worker, source) = storage_with_local_repair(&p, continued);
+        let handle = worker.handle();
+        let owner = Mutex::new(Some(worker));
+        let (advance, step) = mpsc::channel();
+        let (reached, confirm) = mpsc::channel();
+        let read = handle
+            .try_get_timestamp_repairs(source, REPAIR_BUDGET, None, move |_| {
+                if let Some(worker) = owner.lock().unwrap().take() {
+                    reached.send(()).unwrap();
+                    step.recv_timeout(CALLBACK_TIMEOUT).unwrap();
+                    match close {
+                        Close::Quiesce => assert!(matches!(
+                            worker.quiesce(),
+                            Err(ShutdownError::CalledFromWorker)
+                        )),
+                        Close::Drop | Close::DropThenPanic => drop(worker),
+                    }
+                    reached.send(()).unwrap();
+                    step.recv_timeout(CALLBACK_TIMEOUT).unwrap();
+                    if matches!(close, Close::DropThenPanic) {
+                        panic!("synthetic offset callback failure");
+                    }
+                }
+                Some(0)
+            })
+            .unwrap();
+        confirm.recv_timeout(CALLBACK_TIMEOUT).unwrap();
+        let clock = UtcTicks::from_ticks(639_976_142_459_999_999).unwrap();
+        let write = handle
+            .try_record_successful_sync("last-accepted".into(), clock)
+            .unwrap();
+        advance.send(()).unwrap();
+        confirm.recv_timeout(CALLBACK_TIMEOUT).unwrap();
+        assert!(matches!(
+            PrivateProfileWriter::acquire(&p.profile()),
+            Err(ConfigFileError::Io(std::io::ErrorKind::WouldBlock))
+        ));
+        assert!(matches!(
+            handle.try_get_last_successful_sync("closed".into()),
+            Err(SubmitError::Stopped)
+        ));
+        advance.send(()).unwrap();
+        let panicked = matches!(close, Close::DropThenPanic);
+        if panicked {
+            assert!(matches!(read.wait(), Err(ReceiptError::WorkerStopped)));
+            assert_eq!(write.wait(), Err(ReceiptError::WorkerStopped));
+        } else {
+            assert_eq!(read.wait().unwrap().len(), 1);
+            write.wait().unwrap();
+        }
+        let deadline = std::time::Instant::now() + CALLBACK_TIMEOUT;
+        let _next_owner = loop {
+            match PrivateProfileWriter::acquire(&p.profile()) {
+                Ok(lease) => break lease,
+                Err(ConfigFileError::Io(std::io::ErrorKind::WouldBlock))
+                    if std::time::Instant::now() < deadline =>
+                {
+                    std::thread::sleep(std::time::Duration::from_millis(1));
+                }
+                _ => panic!("the detached worker did not release its lease"),
+            }
+        };
+        let db = super::Connection::open(p.database()).unwrap();
+        assert_eq!(
+            db.query_one(
+                "SELECT count(*) FROM sync_account_status WHERE account_scope='last-accepted'",
+                [],
+                |row| row.get::<_, i64>(0)
+            )
+            .unwrap(),
+            i64::from(!panicked)
+        );
+    }
+}
+
+#[test]
+fn rejecting_a_callback_that_owns_the_worker_releases_admission_before_its_drop() {
+    use ifw_persistence::worker::{QUEUE_CAPACITY, SubmitError};
+    use std::sync::mpsc;
+    struct Dropping(mpsc::Sender<()>);
+    impl Drop for Dropping {
+        fn drop(&mut self) {
+            self.0.send(()).unwrap();
+        }
+    }
+    let p = Profile::new();
+    let (worker, source) = storage_with_local_repair(&p, false);
+    let handle = worker.handle();
+    let (entered, started) = mpsc::channel();
+    let (release, proceed) = mpsc::channel();
+    let running = handle
+        .try_get_timestamp_repairs(source.clone(), REPAIR_BUDGET, None, move |_| {
+            entered.send(()).unwrap();
+            proceed.recv_timeout(CALLBACK_TIMEOUT).unwrap();
+            Some(0)
+        })
+        .unwrap();
+    started.recv_timeout(CALLBACK_TIMEOUT).unwrap();
+    let queued: Vec<_> = (0..QUEUE_CAPACITY)
+        .map(|_| {
+            handle
+                .try_get_last_successful_sync("queued".into())
+                .unwrap()
+        })
+        .collect();
+    let (dropping, wait_drop) = mpsc::channel();
+    let (finished, done) = mpsc::channel();
+    let submitter = std::thread::spawn(move || {
+        // The sentinel is destroyed immediately before the last owner. On a full
+        // queue, both are dropped by the submitting thread before it can return.
+        let owned = (Dropping(dropping), worker);
+        let result = handle.try_get_timestamp_repairs(source, REPAIR_BUDGET, None, move |_| {
+            let _held = &owned;
+            unreachable!("a full queue cannot accept this callback")
+        });
+        finished
+            .send(matches!(result, Err(SubmitError::Busy)))
+            .unwrap();
+    });
+    wait_drop.recv_timeout(CALLBACK_TIMEOUT).unwrap();
+    release.send(()).unwrap();
+    assert!(done.recv_timeout(CALLBACK_TIMEOUT).unwrap());
+    submitter.join().unwrap();
+    running.wait().unwrap();
+    for read in queued {
+        assert_eq!(read.wait().unwrap(), None);
+    }
+    PrivateProfileWriter::acquire(&p.profile()).unwrap();
+}

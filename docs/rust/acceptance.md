@@ -1088,6 +1088,15 @@ counts on the original connections. The two reports under
 and `digest-https-767eb8e.json` (SHA-256 `e564e10c9b08f8f607d745065fc9406e2d37479dabc58b5b16c3f06fbe5fc338`).
 [Proxy comparison](rw02-linux-basic-proxy.md).
 
+At `68c1cfc` CodeQL completed all 40 queries on 113 tracked sources in
+each configuration with zero analysis errors. The two Linux findings are
+`rust/weak-sensitive-data-hashing` at lines 28 and 29 of `digest_proxy.rs`.
+The Windows scan reported zero findings. The Windows-only junction assertion
+is now fully scoped to Windows, restoring the Linux extraction diagnostic
+that was missing at `2fa06ef`. Each original SARIF archive was checked against
+its Actions SHA-256 and every reported source against the Git object.
+[Original Linux and Windows CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46308770793).
+
 CodeQL completed all 40 queries on 110 tracked Rust sources on each target
 at `767eb8e`. Neither target reported analysis errors. Windows reported
 zero findings. Linux reported the two open `rust/weak-sensitive-data-hashing`
@@ -1700,6 +1709,77 @@ existing C# service tests passed in a fresh build. The internal Rust discard
 trial therefore compares the original configuration and store independently
 of a successful Apply or a restart in the shipping application.
 [Shipping service tests](../../src/ImmichFolderWatch.Tests.Core/Services/ConfigApplyServiceTests.cs).
+
+In the local Windows x64 guest at `68c1cfc`, the NTFS directory notification
+reported removal of the original name and addition of `discarding.yaml`.
+The observer terminated the still-running editor at that point. A read
+handle that permitted rename and denied writing kept the file at its
+original 1,125 bytes. Both names identified NTFS file ID 562949953620892
+after process exit. Once the reader released its handle, the freshly opened
+editor finished the discard. Both names then identified the same empty
+file, and the recovery manifest remained intact. The normal guest exchange
+had also passed four discard stages and eight fresh editor calls.
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-discard-storage/process-termination.json`
+has SHA-256 `454ab2fa78b33af6f0426476d1ba6e39c07786d37c1dd04e2918f9957ec4d4dd`.
+[Local Windows storage procedure](../../tools/rust-qa/windows-local/storage.md).
+
+At `68c1cfc` both Ubuntu targets and Windows ARM64 completed the same
+four discard trials, 28 original stage verifier calls and eight additional
+editor calls as the local Windows x64 guest. On each target the shipping
+reader reopened four original proposals and four corresponding snapshots.
+The archived terminal inventories identify two empty links to the original
+file in each case. All six hosted workspace and storage archives are bound
+by `artifacts/rust/rw03-settings-discard-hosted-68c1cfc/native-summary.json`
+(SHA-256 `8a5df5caca149244f41c598c0c7e17df7abd7a29cbf5bc79bb0c3dc5b5594cd0`).
+[Native workspace and storage run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46308764902).
+
+The local Windows x64 workspace also passed 252 regular tests in 36
+executables and the four separately run TLS cases. Both 3 GiB guest runs
+shut down and released their overlays. The cross-target receipt
+`artifacts/rust/rw03-settings-discard-hosted-68c1cfc/four-targets.json`
+has SHA-256 `d6fe5ca0e0fc99b0926b071e7077451d8e7c5e20f215401f6f4770a4ad280e96`.
+
+#### Continuing the original storage session after discard
+
+A storage owner that has drained its queue can explicitly call
+`QuiescedStorage::continue_after_discard` while the host still owns the
+original logical session. The method checks the active YAML, lock, independent
+backup generations and the completed discard of every proposal created by
+that drain. A partially created stage requires inspection. When those checks
+pass, the new queue takes the original SQLite connection, path comparison
+mode, account context, album ownership generation and cumulative write
+failure count. The original queue stays closed. An actual host restart performs the normal
+last-sync callbacks, tombstone expiry and revocation of owned albums.
+[Application entry point](../../rust/apps/immich-folder-watch/src/storage_session.rs) ·
+[Ownership and failure tests](../../rust/crates/ifw-persistence/tests/recovery_set/settings_discard.rs).
+
+Four release-mode Fedora trials continued storage on SQLite DELETE and WAL.
+The C# reference reopened each corresponding post-activity snapshot. The
+comparison retained the schema, all four tables and physical row IDs. It
+also checked the original album token and the single startup clock call.
+An independent Fedora fault trial exhausted the thread limit before the
+new queue could start. The caller recovered its drained owner, retained its
+lock and retried using the same database connection. A file-size limit
+interrupted a proposal after its directory was reserved. Discarding a newer
+complete proposal left the earlier incomplete operation pending. The
+release-mode exchange after the callback fix is
+`artifacts/rust/rw03-startup-oracle-local/continued-worker-lease-01/product-startup/result.json`
+(SHA-256 `aad9d7155bbed0a463081167e3c91a056ca990f5a885d249256bb8447157c2b0`).
+The two fault cases are in `artifacts/rust/rw03-resume-drained/native-observed-01/native.json`
+(SHA-256 `c5e0a11ec9ac36a234b7034d24a8062d5457c23232a3f911b89982a22dc75315`).
+
+A repair callback can own the last reference to its storage session. If it
+closes that session on the database thread, the worker closes admission and
+allows accepted work to drain after the callback returns. An explicit request
+to wait for that same thread returns `ShutdownError::CalledFromWorker`.
+The thread keeps the writer lock with the SQLite connection, including when
+a callback panics or the detached thread's return value is dropped. A job
+rejected by a full queue drops its callback after releasing the queue mutex.
+The Fedora suite exercised all three paths. An independent source review
+checked the connection and lease drop order in both normal return and
+unwinding.
+[Worker lifecycle](../../rust/crates/ifw-persistence/src/worker.rs) ·
+[Callback shutdown cases](../../rust/crates/ifw-persistence/tests/recovery_set/settings_discard.rs).
 
 #### Linux configuration replacement after process termination
 

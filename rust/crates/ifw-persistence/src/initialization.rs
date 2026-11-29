@@ -12,7 +12,7 @@ use crate::{
         self, AdmittedConfig, CheckpointError, DiscardRequest, RecoveryDestination, RecoveryError,
         SettingsDiscard, VerifiedGeneration, VerifiedSettingsStage,
     },
-    worker::{ShutdownError, StorageHandle, StorageShutdown, StorageWorker},
+    worker::{ShutdownError, StorageHandle, StorageShutdown, StorageWorker, WorkerSession},
 };
 use rusqlite::{
     Connection, ErrorCode, OpenFlags, Transaction, TransactionBehavior, config::DbConfig,
@@ -61,11 +61,12 @@ pub struct ProfileStorage<T> {
     profile: ProfileOwnership,
     recovery: RecoveryDestination,
     config: AdmittedConfig,
+    paused: Option<WorkerSession>,
 }
 
 enum ProfileOwnership {
     External(ConfigDirectory),
-    Leased(PrivateProfileWriter),
+    Leased(std::sync::Arc<PrivateProfileWriter>),
 }
 
 impl ProfileOwnership {
@@ -98,13 +99,18 @@ impl<T> ProfileStorage<T> {
             profile: self.profile,
             recovery: self.recovery,
             config: self.config,
+            paused: self.paused,
         })
     }
 }
 
 impl ProfileStorage<InitializedWriter> {
     pub fn start(self) -> io::Result<ProfileStorage<StorageWorker>> {
-        self.transition(InitializedWriter::start)
+        let lease = match &self.profile {
+            ProfileOwnership::Leased(owner) => Some(owner.clone()),
+            ProfileOwnership::External(_) => None,
+        };
+        self.transition(|writer| StorageWorker::start_for_profile(writer.0, lease))
     }
 }
 
@@ -115,11 +121,96 @@ impl ProfileStorage<StorageWorker> {
 
     /// Join the worker and retain the committed connection for recovery.
     pub fn quiesce(self) -> Result<ProfileStorage<StorageShutdown>, ShutdownError> {
-        self.transition(StorageWorker::shutdown)
+        let (storage, paused) = self.storage.stop_session()?;
+        Ok(ProfileStorage {
+            storage,
+            paused: Some(paused),
+            profile: self.profile,
+            config: self.config,
+            recovery: self.recovery,
+        })
+    }
+}
+
+/// Verification or native worker-thread admission failed. The caller retains its
+/// drained connection, original writer lease and sealed stages for inspection or retry.
+pub struct ContinueFailure<T> {
+    pub drained: T,
+    pub cause: ContinueError,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ContinueError {
+    Verify(CheckpointError),
+    Thread(io::ErrorKind),
+}
+
+impl fmt::Display for ContinueError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Verify(error) => error.fmt(f),
+            Self::Thread(kind) => write!(f, "could not continue the SQLite worker ({kind})"),
+        }
+    }
+}
+impl std::error::Error for ContinueError {}
+
+impl<T> fmt::Display for ContinueFailure<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.cause.fmt(f)
+    }
+}
+impl<T> std::error::Error for ContinueFailure<T> {}
+
+impl<T> fmt::Debug for ContinueFailure<T> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.cause.fmt(f)
     }
 }
 
 impl ProfileStorage<StorageShutdown> {
+    /// Continue this logical session after all its own settings stages have been
+    /// explicitly discarded. A fresh queue takes the same connection and album
+    /// authority. Old handles remain closed. The host maintains legacy exclusion.
+    pub fn continue_after_discard(
+        mut self,
+        sequence: u64,
+    ) -> Result<ProfileStorage<StorageWorker>, Box<ContinueFailure<Self>>> {
+        let mut prepare = || {
+            let ProfileOwnership::Leased(owner) = &self.profile else {
+                return Err(ContinueError::Verify(CheckpointError::WriterLeaseRequired));
+            };
+            let check = |error| ContinueError::Verify(CheckpointError::Profile(error));
+            owner.check_current().map_err(check)?;
+            self.recovery
+                .require_discarded(owner, &mut self.config, sequence)
+                .map_err(|error| ContinueError::Verify(CheckpointError::Recovery(error)))?;
+            owner.check_current().map_err(check)?;
+            StorageWorker::reserve_thread().map_err(|error| ContinueError::Thread(error.kind()))
+        };
+        let waiting = match prepare() {
+            Ok(value) => value,
+            Err(cause) => {
+                return Err(Box::new(ContinueFailure {
+                    drained: self,
+                    cause,
+                }));
+            }
+        };
+        let session = self
+            .paused
+            .take()
+            .expect("a drained profile retains its worker session");
+        self.recovery.finish_drain();
+        Ok(ProfileStorage {
+            storage: waiting.attach((self.storage, session)),
+            paused: None,
+            profile: self.profile,
+            config: self.config,
+            recovery: self.recovery,
+        })
+    }
+
     pub fn failed_writes(&self) -> u64 {
         self.storage.failed_writes
     }
@@ -573,7 +664,7 @@ impl PrivateProfileWriter {
         self.check_current()
             .map_err(|error| before(InitializationFailure::Profile(error)))?;
         initialize_selected_profile(
-            ProfileOwnership::Leased(self),
+            ProfileOwnership::Leased(std::sync::Arc::new(self)),
             journal,
             private_backup_root,
             sequence,
@@ -639,6 +730,7 @@ fn initialize_selected_profile(
             profile: ownership,
             recovery,
             config,
+            paused: None,
         },
     ))
 }

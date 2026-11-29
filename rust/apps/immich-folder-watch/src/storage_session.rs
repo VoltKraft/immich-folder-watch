@@ -4,7 +4,9 @@ use ifw_persistence::{
     account_history::HistoryError,
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::{AccountScopeError, LegacyTextProfile, PreparedConfigSave},
-    initialization::{Initialization, InitializationError, ProfileStorage, SourceJournal},
+    initialization::{
+        ContinueFailure, Initialization, InitializationError, ProfileStorage, SourceJournal,
+    },
     recovery::{CheckpointError, SettingsDiscard, VerifiedGeneration, VerifiedSettingsStage},
     worker::{
         AlbumSession, MappingSource, Receipt, ReceiptError, ShutdownError, StorageHandle,
@@ -98,9 +100,14 @@ fn receive<T>(submitted: Result<Receipt<T>, SubmitError>) -> Result<T, WorkerSta
 }
 
 /// Own the initialized connection and the writer lock until all accepted jobs
-/// drain. Drop order matters: even implicit shutdown joins the thread first.
+/// drain. A repair callback can release its own session. The worker then closes
+/// the connection and releases the lease after the remaining accepted work.
 pub struct StorageSession {
     worker: ProfileStorage<StorageWorker>,
+    session: ActiveSession,
+}
+
+struct ActiveSession {
     account_scope: String,
     text_profile: LegacyTextProfile,
     initialization: Initialization,
@@ -112,9 +119,36 @@ pub struct StorageSession {
 /// profile writer lease is released, including when the caller drops this value.
 pub struct QuiescedStorage {
     worker: ProfileStorage<StorageShutdown>,
+    session: ActiveSession,
 }
 
 impl QuiescedStorage {
+    /// Continue the existing storage session after this drain's private proposals
+    /// have been discarded. Keeps the same approved account, initialized connection
+    /// and writer lease. No startup side effects or status callbacks are repeated.
+    /// The host maintains legacy exclusion and the original source-directory
+    /// identities throughout the pause. After a host stop or lost source
+    /// continuity, use normal startup to revoke stale album ownership instead.
+    /// A failure returns the still-drained owner for explicit inspection or retry.
+    pub fn continue_after_discard(
+        self,
+        sequence: u64,
+    ) -> Result<StorageSession, Box<ContinueFailure<Self>>> {
+        match self.worker.continue_after_discard(sequence) {
+            Ok(worker) => Ok(StorageSession {
+                worker,
+                session: self.session,
+            }),
+            Err(failure) => Err(Box::new(ContinueFailure {
+                drained: Self {
+                    worker: failure.drained,
+                    session: self.session,
+                },
+                cause: failure.cause,
+            })),
+        }
+    }
+
     pub fn failed_writes(&self) -> u64 {
         self.worker.failed_writes()
     }
@@ -213,11 +247,13 @@ impl StorageSession {
         match startup() {
             Ok((worker, albums, expired_tombstones)) => Ok(Self {
                 worker,
-                account_scope: account,
-                text_profile: profile.text_profile,
-                initialization,
-                albums,
-                expired_tombstones,
+                session: ActiveSession {
+                    account_scope: account,
+                    text_profile: profile.text_profile,
+                    initialization,
+                    albums,
+                    expired_tombstones,
+                },
             }),
             Err((stage, cause)) => Err(StorageStartError::AfterCommit {
                 initialization,
@@ -228,20 +264,20 @@ impl StorageSession {
     }
 
     pub fn initialization(&self) -> &Initialization {
-        &self.initialization
+        &self.session.initialization
     }
 
     pub fn revoked_albums(&self) -> usize {
-        self.albums.revoked()
+        self.session.albums.revoked()
     }
 
     /// The ownership session created by the committed startup revocation.
     pub fn albums(&self) -> &AlbumSession {
-        &self.albums
+        &self.session.albums
     }
 
     pub fn expired_tombstones(&self) -> usize {
-        self.expired_tombstones
+        self.session.expired_tombstones
     }
 
     pub fn handle(&self) -> StorageHandle {
@@ -269,10 +305,10 @@ impl StorageSession {
             }
         }
         MappingSource::new(
-            &self.account_scope,
+            &self.session.account_scope,
             source,
             self.worker.profile_path(),
-            self.text_profile,
+            self.session.text_profile,
         )
     }
 
@@ -280,11 +316,14 @@ impl StorageSession {
     pub fn quiesce(self) -> Result<QuiescedStorage, ShutdownError> {
         Ok(QuiescedStorage {
             worker: self.worker.quiesce()?,
+            session: self.session,
         })
     }
 
     /// Stop admission and drain the worker. Close its connection before releasing
     /// the private writer lock. Return its count of failed write operations.
+    /// A call from inside the worker's own repair callback closes admission and
+    /// returns [`ShutdownError::CalledFromWorker`] while the thread finishes draining.
     pub fn shutdown(self) -> Result<u64, ShutdownError> {
         Ok(self.quiesce()?.failed_writes())
     }

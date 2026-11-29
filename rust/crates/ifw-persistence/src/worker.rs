@@ -5,6 +5,7 @@ pub use albums::AlbumSession;
 
 use crate::SyncEntry;
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
+use crate::config_file::PrivateProfileWriter;
 pub use crate::mapping::MappingPathMode;
 pub use crate::mapping_read::{MappingFile, MappingReadBudget, MappingSource};
 use crate::repair_model::{ValidatedEntry, ValidatedRepair};
@@ -69,11 +70,16 @@ impl Error for ReceiptError {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShutdownError {
     ThreadPanicked,
+    /// Admission is closed. This callback's own thread will drain after it returns.
+    CalledFromWorker,
 }
 
 impl fmt::Display for ShutdownError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("SQLite worker panicked before returning its connection")
+        f.write_str(match self {
+            Self::ThreadPanicked => "SQLite worker panicked before returning its connection",
+            Self::CalledFromWorker => "the SQLite worker cannot join its own callback",
+        })
     }
 }
 impl Error for ShutdownError {}
@@ -279,7 +285,11 @@ impl StorageHandle {
         // Each accepted job sends exactly once. Sending its result can never
         // wait for the caller to consume or free a receipt.
         let (reply, receiver) = mpsc::sync_channel(1);
-        sender.try_send(job(reply)).map_err(|error| match error {
+        let sent = sender.try_send(job(reply));
+        // A rejected callback may own this worker. Release admission before
+        // dropping the payload so its destructor can close the same queue.
+        drop(slot);
+        sent.map_err(|error| match error {
             TrySendError::Full(_) => SubmitError::Busy,
             TrySendError::Disconnected(_) => SubmitError::Stopped,
         })?;
@@ -303,11 +313,37 @@ impl fmt::Debug for StorageShutdown {
     }
 }
 
+pub(crate) struct WorkerSession {
+    mode: MappingPathMode,
+    albums: albums::State,
+    // Kept with the connection during running, unwinding and thread-result delivery.
+    _lease: Option<Arc<PrivateProfileWriter>>,
+}
+
+type Stopped = (StorageShutdown, WorkerSession);
+
+/// Reserve the replacement thread before moving the admitted connection out of its owner.
+pub(crate) struct WaitingWorker {
+    input: SyncSender<Stopped>,
+    worker: StorageWorker,
+}
+
+impl WaitingWorker {
+    pub(crate) fn attach(self, state: Stopped) -> StorageWorker {
+        // The new thread waits for this single handoff before it can process jobs or exit.
+        self.input
+            .send(state)
+            .unwrap_or_else(|_| unreachable!("worker awaits its connection"));
+        self.worker
+    }
+}
+
 /// Owns the worker and its original connection until shutdown. The owner should
-/// shut down off the UI thread. Drop also closes admission, drains and joins.
+/// shut down off the UI thread. Dropping the owner from within a repair callback
+/// closes admission and lets that same thread drain and release its connection.
 pub struct StorageWorker {
     handle: StorageHandle,
-    thread: Option<JoinHandle<StorageShutdown>>,
+    thread: Option<JoinHandle<Option<Stopped>>>,
 }
 
 impl StorageWorker {
@@ -315,24 +351,65 @@ impl StorageWorker {
     /// SQLite's configured lock waits still apply to accepted jobs and drain.
     /// Failure to start the thread closes the supplied connection.
     pub fn start(db: Connection) -> io::Result<Self> {
+        Self::start_for_profile(db, None)
+    }
+
+    pub(crate) fn start_for_profile(
+        db: Connection,
+        lease: Option<Arc<PrivateProfileWriter>>,
+    ) -> io::Result<Self> {
         let mode = if cfg!(windows) {
             MappingPathMode::Insensitive
         } else {
             MappingPathMode::Sensitive
         };
-        Self::start_with_path_mode(db, mode)
+        Self::start_owned(db, mode, lease)
     }
 
     /// Use the path comparison selected for this profile for every mapping write.
-    pub fn start_with_path_mode(mut db: Connection, mode: MappingPathMode) -> io::Result<Self> {
+    pub fn start_with_path_mode(db: Connection, mode: MappingPathMode) -> io::Result<Self> {
+        Self::start_owned(db, mode, None)
+    }
+
+    fn start_owned(
+        db: Connection,
+        mode: MappingPathMode,
+        lease: Option<Arc<PrivateProfileWriter>>,
+    ) -> io::Result<Self> {
+        Ok(Self::reserve_thread()?.attach((
+            StorageShutdown {
+                connection: db,
+                failed_writes: 0,
+            },
+            WorkerSession {
+                mode,
+                albums: albums::State::default(),
+                _lease: lease,
+            },
+        )))
+    }
+
+    pub(crate) fn reserve_thread() -> io::Result<WaitingWorker> {
         let (sender, jobs) = mpsc::sync_channel(QUEUE_CAPACITY);
+        let (input, initial) = mpsc::sync_channel::<Stopped>(1);
         let thread = thread::Builder::new()
             .name("ifw-sqlite".into())
             .spawn(move || {
-                let mut failed_writes = 0_u64;
+                // Keep the returned pair intact. Even during panic or self-drop
+                // its connection (first field) closes before the lease (second).
+                let mut stopped = initial.recv().ok()?;
+                let (
+                    StorageShutdown {
+                        connection: db,
+                        failed_writes,
+                    },
+                    session,
+                ) = &mut stopped;
+                let mode = session.mode;
+                let albums = &mut session.albums;
+                // Rebuild derived proofs on the first job after a drain.
                 let mut proof = None;
                 let mut read_proof = None;
-                let mut albums = albums::State::default();
                 for job in jobs {
                     // A connection does not increment its own SQLite data_version.
                     if matches!(
@@ -343,12 +420,12 @@ impl StorageWorker {
                     }
                     let failed_write = match job {
                         Job::Get(scope, reply) => {
-                            let _ = reply.try_send(get_last_successful_sync(&mut db, &scope));
+                            let _ = reply.try_send(get_last_successful_sync(db, &scope));
                             false
                         }
                         Job::GetSource(source, budget, reply) => {
                             let _ = reply.try_send(crate::mapping_read::source(
-                                &mut db,
+                                db,
                                 &source,
                                 mode,
                                 budget,
@@ -358,7 +435,7 @@ impl StorageWorker {
                         }
                         Job::GetRepairs(source, budget, cwd, local_offset, reply) => {
                             let result = crate::mapping_read::repairs::read(
-                                &mut db,
+                                db,
                                 &source,
                                 mode,
                                 budget,
@@ -370,7 +447,7 @@ impl StorageWorker {
                         }
                         Job::GetMapping(file, budget, reply) => {
                             let _ = reply.try_send(crate::mapping_read::file(
-                                &mut db,
+                                db,
                                 &file,
                                 mode,
                                 budget,
@@ -380,7 +457,7 @@ impl StorageWorker {
                         }
                         Job::Record(scope, completed, reply) => {
                             // The shipping account clock has no triggers or foreign keys.
-                            let result = record_successful_sync(&mut db, &scope, completed);
+                            let result = record_successful_sync(db, &scope, completed);
                             if result.is_err() {
                                 proof = None;
                             }
@@ -388,23 +465,22 @@ impl StorageWorker {
                         }
                         Job::RevokeAlbums(scope, reply) => {
                             proof = None;
-                            albums = albums::State::default();
+                            *albums = albums::State::default();
                             write_result(
                                 reply,
-                                albums::revoke(&mut db, &scope).map(|result| result.removed),
+                                albums::revoke(db, &scope).map(|result| result.removed),
                             )
                         }
-                        Job::Albums(request) => albums.run(*request, &mut db, mode),
+                        Job::Albums(request) => albums.run(*request, db, mode),
                         Job::ExpireTombstones(now, reply) => {
                             proof = None;
                             write_result(
                                 reply,
-                                crate::tombstones::delete_expired_tombstones(&mut db, now),
+                                crate::tombstones::delete_expired_tombstones(db, now),
                             )
                         }
                         Job::DeleteMapping(file, reply) => {
-                            let result =
-                                crate::mapping::delete(&mut db, &file, mode, &mut read_proof);
+                            let result = crate::mapping::delete(db, &file, mode, &mut read_proof);
                             // Removing a mapping leaves all surviving account and repair
                             // identities concordant. External commits change data_version.
                             if result.is_err() {
@@ -417,34 +493,28 @@ impl StorageWorker {
                             // without changing any mapping. data_version excludes our writes.
                             proof = None;
                             read_proof = None;
-                            write_result(reply, request.run(&mut db, mode))
+                            write_result(reply, request.run(db, mode))
                         }
                         Job::UpsertMapping(entry, reply) => write_result(
                             reply,
-                            crate::mapping::upsert(
-                                &mut db,
-                                &entry,
-                                mode,
-                                &mut proof,
-                                &mut read_proof,
-                            ),
+                            crate::mapping::upsert(db, &entry, mode, &mut proof, &mut read_proof),
                         ),
                     };
                     if failed_write {
-                        failed_writes = failed_writes.saturating_add(1);
+                        *failed_writes = failed_writes.saturating_add(1);
                     }
                 }
-                StorageShutdown {
-                    connection: db,
-                    failed_writes,
-                }
+                Some(stopped)
             })?;
         let handle = StorageHandle {
             queue: Arc::new(Mutex::new(Some(sender))),
         };
-        Ok(Self {
-            handle,
-            thread: Some(thread),
+        Ok(WaitingWorker {
+            worker: Self {
+                handle,
+                thread: Some(thread),
+            },
+            input,
         })
     }
 
@@ -454,17 +524,28 @@ impl StorageWorker {
 
     /// Close admission for every handle, finish accepted jobs in queue order,
     /// join the thread and return its connection and count of failed writes.
-    pub fn shutdown(mut self) -> Result<StorageShutdown, ShutdownError> {
-        self.drain().expect("the owning worker has its thread")
+    /// Within the worker's own callback, closes admission and returns
+    /// [`ShutdownError::CalledFromWorker`]. Already accepted work stays queued.
+    pub fn shutdown(self) -> Result<StorageShutdown, ShutdownError> {
+        self.stop_session().map(|(shutdown, _)| shutdown)
     }
 
-    fn drain(&mut self) -> Option<Result<StorageShutdown, ShutdownError>> {
+    pub(crate) fn stop_session(mut self) -> Result<Stopped, ShutdownError> {
+        self.drain()
+            .expect("the owning worker has its thread")?
+            .ok_or(ShutdownError::ThreadPanicked)
+    }
+
+    fn drain(&mut self) -> Option<Result<Option<Stopped>, ShutdownError>> {
         let thread = self.thread.take()?;
         self.handle
             .queue
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .take();
+        if thread.thread().id() == thread::current().id() {
+            return Some(Err(ShutdownError::CalledFromWorker));
+        }
         Some(thread.join().map_err(|_| ShutdownError::ThreadPanicked))
     }
 }

@@ -216,6 +216,9 @@ pub(super) struct RecoveryDestination {
     directory: Directory,
     profile_id: [u8; 32],
     last_drained_checkpoint: Option<[u8; 32]>,
+    // Only stages reserved during the current drain can authorize its continuation.
+    stages: std::collections::BTreeMap<u64, settings_stage::DrainStage>,
+    incomplete_stage: bool,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -248,6 +251,8 @@ impl RecoveryDestination {
             path: path.to_owned(),
             profile_id,
             last_drained_checkpoint: None,
+            stages: Default::default(),
+            incomplete_stage: false,
         })
     }
 

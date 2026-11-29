@@ -332,6 +332,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         println!("writer-busy");
         return Ok(());
     }
+    let clock_calls = Cell::new(0);
     let clock_called_after_restore = Cell::new(false);
     let busy_at_clock = Cell::new(false);
     let status_calls = Cell::new(0);
@@ -343,6 +344,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             status_calls.set(history.len());
         },
         || {
+            clock_calls.set(clock_calls.get() + 1);
             clock_called_after_restore.set(status_calls.get() == 2);
             busy_at_clock.set(writer_busy(startup_profile(sequence + 100), cutoff));
             cutoff
@@ -455,6 +457,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let configured_album_present = configured_album.is_some();
     let revoked = session.revoked_albums();
     let expired = session.expired_tombstones();
+    let original_album_session = album_session.clone();
+    let original_layout = *layout;
     let write_account = if sequence == 1 {
         account.clone()
     } else {
@@ -477,6 +481,52 @@ fn main() -> Result<(), Box<dyn Error>> {
         )
     {
         return Err("storage worker shutdown did not finish cleanly".into());
+    }
+    // This separate proposal is explicitly discarded while the original album
+    // authority, checked account and writer lease still belong to this session.
+    let continue_seq = sequence + 300;
+    let mut continuation_editor = open_editor(&profile)?;
+    let (checked, _) = prepare_editor(&mut continuation_editor)?;
+    let stage = checked.back_up(&mut drained, continue_seq)?.stage()?;
+    if drained.begin_discard(continue_seq)? != SettingsDiscard::Discarded(stage) {
+        return Err("expected a confirmed discard before continuing the storage session".into());
+    }
+    let continued = drained.continue_after_discard(continue_seq)?;
+    let current = continued.handle();
+    let current_source = continued.mapping_source(" media/../Média ")?;
+    if current_source != source
+        || continued.initialization().previous != original_layout
+        || continued.initialization().backup_path != area.join(&generation)
+        || (continued.revoked_albums(), continued.expired_tombstones()) != (revoked, expired)
+        || (status_calls.get(), clock_calls.get()) != (2, 1)
+        || !matches!(
+            handle.try_get_last_successful_sync(account.clone()),
+            Err(SubmitError::Stopped)
+        )
+        || current
+            .try_get_last_successful_sync(account.clone())?
+            .wait()?
+            != Some(UtcTicks::from_ticks(639_976_142_459_999_999)?)
+    {
+        return Err("the continued queue lost the original storage session".into());
+    }
+    for authority in [&original_album_session, continued.albums()] {
+        if current
+            .try_get_owned_album(authority, current_source.clone(), "ſ:moved".into())?
+            .wait()?
+            != configured_album
+        {
+            return Err("album ownership changed while the worker was drained".into());
+        }
+    }
+    let mut drained = continued.quiesce()?;
+    if drained.failed_writes() != failed
+        || !matches!(
+            current.try_get_last_successful_sync(account.clone()),
+            Err(SubmitError::Stopped)
+        )
+    {
+        return Err("the continued worker did not drain cleanly".into());
     }
     if !matches!(
         drained.backup(sequence),
@@ -617,7 +667,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "{{\"backup\":\"{generation}\",\"version\":{fixture_version},\"accounts\":true,\"albums\":true,\
           \"repairs\":true,\"history\":[null,{restored}],\"clockAfterRestore\":true,\
           \"contendedAtClock\":true,\"competingProcess\":true,\"revoked\":{revoked},\"expired\":{expired},\
-          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true,\"configuredAlbumPresent\":{configured_album_present},\"foreignEditorRefused\":true,\"pendingBackupRefused\":true,\"drainedWriterBusy\":true,\"postBackup\":\"{post_backup}\"}}"
+          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true,\"configuredAlbumPresent\":{configured_album_present},\"foreignEditorRefused\":true,\"pendingBackupRefused\":true,\"drainedWriterBusy\":true,\"continuedAfterDiscard\":{continue_seq},\"postBackup\":\"{post_backup}\"}}"
     );
     Ok(())
 }

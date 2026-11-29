@@ -67,6 +67,11 @@ fn pair(
         .map_err(|_| RecoveryError::InvalidFile)
 }
 
+pub(super) struct DrainStage {
+    record: [u8; 32],
+    discard_confirmed: std::cell::Cell<bool>,
+}
+
 impl RecoveryDestination {
     fn require_separate_backup(&self, live_profile: &Directory) -> Result<(), RecoveryError> {
         // Include the root itself and use directory identities for case aliases.
@@ -83,7 +88,7 @@ impl RecoveryDestination {
     }
 
     pub(crate) fn stage_settings(
-        &self,
+        &mut self,
         live_profile: &Directory,
         config: &mut AdmittedConfig,
         generation: &VerifiedGeneration,
@@ -110,6 +115,8 @@ impl RecoveryDestination {
                 error.into()
             }
         })?;
+        // An ambiguous attempt needs inspection even if a later stage succeeds.
+        let previously_incomplete = std::mem::replace(&mut self.incomplete_stage, true);
         // Once reserved, any partial operation remains in place. No path is
         // opened for overwrite or removed, including on a failed verification.
         sync_directory(&self.path)?;
@@ -128,7 +135,8 @@ impl RecoveryDestination {
             sha256: Sha256::digest(save.yaml()).into(),
         };
         let mut receipt = create_private(&stage.path.join(RECEIPT))?;
-        receipt.write_all(&record(generation, &proposed, id))?;
+        let bytes = record(generation, &proposed, id);
+        receipt.write_all(&bytes)?;
         receipt.sync_all()?;
         stage.sync()?;
         let verified = self.verify_stage(generation.sequence, Some(id))?;
@@ -136,7 +144,52 @@ impl RecoveryDestination {
             return Err(RecoveryError::ContentMismatch);
         }
         check_bytes(&mut config.file, &config.original)?;
+        self.stages.insert(
+            generation.sequence,
+            DrainStage {
+                record: Sha256::digest(bytes).into(),
+                discard_confirmed: std::cell::Cell::new(false),
+            },
+        );
+        self.incomplete_stage = previously_incomplete;
         Ok(verified)
+    }
+
+    /// Recheck every proposal reserved during this drain before restarting its queue.
+    pub(crate) fn require_discarded(
+        &self,
+        owner: &crate::config_file::PrivateProfileWriter,
+        admitted: &mut AdmittedConfig,
+        sequence: u64,
+    ) -> Result<(), RecoveryError> {
+        self.check_directory()?;
+        self.require_separate_backup(owner.directory())?;
+        if self.incomplete_stage {
+            return Err(RecoveryError::IncompleteSet);
+        }
+        if !self.stages.contains_key(&sequence) {
+            return Err(RecoveryError::WrongGeneration);
+        }
+        check_bytes(&mut admitted.file, &admitted.original)?;
+        for (&seq, expected) in &self.stages {
+            if !expected.discard_confirmed.get() {
+                return Err(RecoveryError::IncompleteSet);
+            }
+            let (mut stage, candidate) = OpenStage::open(self, seq, true)?;
+            if candidate != DISCARDING
+                || stage.evidence.generation.config != admitted.original
+                || <[u8; 32]>::from(Sha256::digest(stage.bytes)) != expected.record
+                || stage.check(self, candidate)? != Payload::Empty
+            {
+                return Err(RecoveryError::IncompleteSet);
+            }
+        }
+        check_bytes(&mut admitted.file, &admitted.original)
+    }
+
+    pub(crate) fn finish_drain(&mut self) {
+        self.stages.clear();
+        self.last_drained_checkpoint = None;
     }
 
     fn verify_stage(

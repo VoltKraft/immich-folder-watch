@@ -177,6 +177,13 @@ Another editor verifies each completed discard under the existing profile
 lock. The `settingsDiscards` rows retain the recovery files, proposed
 content hash, file identity, manifest and fresh-process receipts.
 
+The `continuedAfterDiscard` cases use independent generations 301 and 302.
+From the same drained ownership the application rejects continuation while
+the proposal is prepared. After explicit discard a new queue preserves the
+original account state and album token. Check that the old handle remains
+closed and that the original startup clock ran once. The C# control and
+the SQLite comparison read back the post-activity data for both journals.
+
 Each native run exercises a rollback journal and a live WAL with committed
 data absent from the main database. A separate copy follows the shipping
 worker's startup sequence through the C# store. The observer compares
