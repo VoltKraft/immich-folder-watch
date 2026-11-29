@@ -1,4 +1,4 @@
-use super::{Database, state_rows};
+use super::{Database, journal_cwd as cwd, state_rows};
 use ifw_persistence::{
     account_history::HistoryError,
     config_yaml::LegacyTextProfile,
@@ -10,7 +10,6 @@ use rusqlite::{Connection, params};
 use serde_json::json;
 use std::{
     mem::size_of,
-    path::Path,
     sync::{
         Arc,
         atomic::{AtomicUsize, Ordering},
@@ -24,13 +23,6 @@ const BUDGET: MappingReadBudget = MappingReadBudget {
     max_bytes: 1024 * 1024,
 };
 
-fn cwd() -> &'static Path {
-    if cfg!(windows) {
-        Path::new(r"C:\ifw-journal")
-    } else {
-        Path::new("/ifw-journal")
-    }
-}
 fn source(account: &str, name: &str, profile: LegacyTextProfile) -> MappingSource {
     MappingSource::new(account, name, cwd(), profile).unwrap()
 }

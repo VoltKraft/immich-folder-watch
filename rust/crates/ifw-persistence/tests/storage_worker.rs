@@ -9,7 +9,7 @@ use rusqlite::types::Value;
 use std::{
     fs,
     io::ErrorKind,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{
         OnceLock,
         atomic::{AtomicUsize, Ordering},
@@ -35,6 +35,15 @@ macro_rules! native_fixture {
         ));
         DATA
     }};
+}
+
+// Logical media labels may outlive the native test database directory.
+fn journal_cwd() -> &'static Path {
+    if cfg!(windows) {
+        Path::new(r"C:\ifw-journal")
+    } else {
+        Path::new("/ifw-journal")
+    }
 }
 
 struct Database(PathBuf);

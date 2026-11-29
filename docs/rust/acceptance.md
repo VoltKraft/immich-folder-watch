@@ -1623,6 +1623,33 @@ receipts and 87 before, after and shipping-reference databases. The Fedora
 fixture verified 15 successful requests, six journal conflicts, four stale
 mappings and four wrong replacement identities. [Native procedure](../../tools/rust-qa/storage/README.md#product-timestamp-repair-transactions).
 
+The signed 3.0.4 release reopened each of the 114 actual Rust database
+generations and issued both a file lookup and a journal lookup. All 228
+responses matched the signed reference. Every schema, row ID and table
+survived the two reads. The result in
+`artifacts/rust/rw03-repair-mutations-signed/signed-reopen-01/verified.json`
+has SHA-256 `08994cd58b38a92805b379863e2cd5fa74bb65de96e33b4760667a9524043116`.
+
+At `280c62d` the clean Fedora workspace passed 238 tests and 18 checks.
+Its offline storage archive bound 309 compiler sources. Both native
+executables checked 540 requests each, including 108 journal queries.
+The original C# reader checked the 29 queued repair operations alongside
+the direct adapter. All 87 closed database generations matched.
+[Native comparison](../../tools/rust-qa/storage/README.md#product-timestamp-repair-transactions).
+The complete verified receipt in
+`artifacts/rust/rw03-source-read-replay/280c62d-local-storage.json`
+has SHA-256 `e67808bc4ab60e49fd5532d76f6109b2eda881e27c8af00d8f7cd20540199a9c`.
+
+Two Windows ARM64 workspace tests at this revision failed during fixture
+setup. One passed a real temporary directory as a media source and the
+other tried to resolve a historical relative label against that directory.
+Windows reported `UnresolvedMappingKey` and `UnsupportedSourcePath` before
+the intended assertions. The native archive records both errors but does
+not record the spelling of TEMP. Both repair suites now use an explicit
+native logical working directory for synthetic media labels. The SQLite
+files reside in the operating system's temporary directory.
+[Original Windows ARM64 run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46282787977).
+
 ### RW-03 reading pending timestamp repairs
 
 The storage worker lists a source's pending repairs in a single SQLite read
@@ -1681,6 +1708,19 @@ SQLITE_BUSY and rolled back. Both receipts then returned the original two.
 The observer and per-record results in
 `artifacts/rust/rw03-repair-list-replay/concurrent/native-01/result.json`
 have SHA-256 `b45eefe702882f15a7b39df428119ab407ef37b93938f167a2c552cdaab0fc86`.
+
+At `c1f6afb`, the two native Ubuntu workspaces passed 230 tests each and
+Windows ARM64 passed 216. The two Ubuntu storage jobs checked 537 queries
+per language and Windows ARM64 checked 543, including the same 108 journal
+queries per target. The local Windows x64 guest passed 215 workspace
+tests, both TLS trials, 543 queries per language and four application starts.
+The hosted receipt in
+`artifacts/rust/rw03-source-reads-hosted/c1f6afb34811/verified.json`
+has SHA-256 `8f7108cb03250471fc229625623ebc8ee366fb876823de4207be16d118901283`.
+The guest receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-journal-reads-c1f6afb/verified.json`
+has SHA-256 `4bae3d0fdb93fd6a5d726626cf567bbae43d196e146091448cf5cec3e687c821`.
+[Hosted native tests](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46280321344).
 
 ### RW-03 removing one file mapping
 

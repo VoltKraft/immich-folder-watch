@@ -10,6 +10,16 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+At `280c62d` Fedora passed 238 workspace tests and all 18 validation
+steps. Signed .NET 3.0.4 reopened all 114 Rust repair generations and
+returned the expected results for 228 reads. The native Windows ARM64
+workspace found two tests that used the host temporary directory as a
+logical media path. The fixtures now supply an explicit historical working
+directory. CodeQL checked 102 source files and ran 40 queries in each
+configuration. Linux reported both open HTTP Digest findings, Windows zero.
+[Storage comparison and Windows test failures](rust/acceptance.md#rw-03-queued-timestamp-repair-writes) ·
+[CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46282794257).
+
 The Rust worker now queues saves and completions for pending timestamp
 repairs on its initialized SQLite connection. On Fedora all 114 write
 receipts and resulting database generations matched the signed store.
