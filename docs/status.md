@@ -76,18 +76,22 @@ local Windows x64 VM each passed 99. Each target also passed four two-language
 profiles, including two real SQLite lock failures followed by successful
 retries. The 3 GiB local guest shut down. On Fedora the product read the
 original transfer times from nine shipping-worker databases and recovered
-the preceding state after four pre-commit process interruptions. The next
-storage step binds the original configuration to the SQLite backup before
-schema changes. A shipping configuration save replaced the file even while
+the preceding state after four pre-commit process interruptions. In the
+configuration trial a shipping save replaced the file even while
 SQLite held the writer. The sync engine still needs to report its own
 successful transfers to the storage worker.
 [Account transfer history and native checks](rust/acceptance.md#rw-03-recording-successful-transfers).
 
-The paired recovery step now backs up both original files before the first
-schema change and restores them into a fresh private directory. On Fedora
-x64 the shipping readers opened four Rust-restored profiles. All fourteen
-damaged or mismatched donor cases were refused. The application still needs
-to acquire exclusive ownership of the profile across old and new writers.
+At `41f4c91` the initializer seals both original files before the first schema
+change. The Fedora x64 workspace passed 115 tests. Readers from the signed
+3.0.4 Flatpak opened four Rust-restored profiles. Both verification and
+restore refused all 14 damaged or mismatched donor cases. Four interrupted
+initializers also preserved the original database and the complete backup.
+Ubuntu x64 and ARM64 each passed 115 workspace tests, Windows ARM64 and the
+local x64 VM each passed 107. All four native targets repeated the four
+shipping reads and fourteen refusal cases. The local memory limit was 3 GiB.
+The application still needs to establish exclusive ownership across old and
+new writers and validate the same configuration bytes it backs up.
 [Paired recovery protocol](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
 
 Windows ARM64 desktop observations remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
