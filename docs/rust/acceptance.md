@@ -391,6 +391,18 @@ approval after a valid, same-length edit to a comment or the language. Rust
 checks the same open file again when sealing the generation. Production
 semantic validation and cross-version writer ownership remain open.
 
+The Rust persistence crate checks the five numeric settings used for watch
+batches, file readiness and retries. Each value must be positive. Callers
+receive every failing field in the order reported by the shipping validator.
+The [typed YAML comparison](../../tools/rust-qa/config-validation/README.md)
+exercises the values after legacy parsing, defaulting and normalization.
+On Fedora x64 the Rust and signed 3.0.4 readers agreed on all 38 UTF-16LE
+profiles and the order of all 82 messages. Two inputs failed during typed
+parsing. The remaining 36 reached the numeric checks. The comparison in
+`artifacts/rust/rw03-config-validation/verified.json` has SHA-256
+`a7ffd6be0f12eb5490332cc994832d1d0c5e9800833f65fd90c1676c610f435a`.
+Source directory admission, server settings and logging have separate rules.
+
 At `41f4c91` the native Fedora x64 workspace passed 115 tests. Nine cover
 the paired recovery API. The Linux-only case uses a second SQLite process
 to verify that refusing a configuration hard link to an already reserved

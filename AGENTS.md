@@ -178,6 +178,7 @@ to reconcile project decisions, defaults, and recorded state.
   For [paired recovery](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
   pass the digest of the independently validated YAML bytes to the initializer.
   Verify a subsequent save is refused before SQLite or backup reservation, then reopen the restored profile with both shipping readers.
+  Compare [watch and retry settings](tools/rust-qa/config-validation/README.md) after typed YAML loading when changing their validation.
   Check [account transfer history](tools/rust-qa/storage/README.md#recording-successful-transfers) with
   both native stores writing the same profile and with simultaneous completions.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the

@@ -93,9 +93,10 @@ shipping reads and fourteen refusal cases. The local memory limit was 3 GiB.
 The paired initializer now requires a digest from its caller's prior
 validation. In four Fedora x64 trials a same-length save after approval
 was refused before the first SQLite change or backup reservation. Restoring
-the approved bytes allowed all four generations to complete. The application
-still needs a Rust semantic validator and exclusive ownership across old
-and new writers.
+the approved bytes allowed all four generations to complete.
+Rust now validates the five watch and retry integers. The ordinary migration
+caller still needs to apply all configuration rules to the original bytes
+and establish exclusive ownership across old and new writers.
 [Paired recovery protocol](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
 At `84d31f7` the ordinary ARM64 editor reopened the same HWND, and the
 local x64 guest ran the ordinary editor and its wgpu control. Both Windows
