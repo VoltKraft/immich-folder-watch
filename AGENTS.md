@@ -350,6 +350,9 @@ to reconcile project decisions, defaults, and recorded state.
   the same account. Verify the Actions digest before reusing a hosted build.
   Read back the [hosted ARM64 writer events and profile cleanup](tools/rust-qa/instance/cross-session/hosted-arm64/README.md)
   separately for the interactive and batch logon trial.
+  For a private Linux Save and Apply, retain the [original and published YAML
+  identities](docs/rust/acceptance.md#applying-checked-settings-on-a-private-linux-profile)
+  with the sealed SQLite generation. Recover only the independently selected transaction.
   Compare a retained NTFS settings reader with the [extended rename trial](tools/rust-qa/instance/cross-session/retained-rename/README.md)
   on the local x64 VM. For a running Linux deployment, use the [signed apphost
   launch comparison](tools/rust-qa/instance/flatpak-apphost/README.md) on private storage.

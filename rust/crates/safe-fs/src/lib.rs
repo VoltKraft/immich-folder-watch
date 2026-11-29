@@ -413,6 +413,11 @@ pub struct FileLock {
 }
 
 impl FileLock {
+    /// Identity of the still-locked file. A stored identity alone cannot acquire a lock.
+    pub fn identity(&self) -> FileIdentity {
+        self.held.identity()
+    }
+
     /// Check that the original empty file still owns the agreed name.
     pub fn is_current(&self) -> io::Result<bool> {
         Ok(self.held.metadata()?.len() == 0 && self.held.is_current_single_link()?)

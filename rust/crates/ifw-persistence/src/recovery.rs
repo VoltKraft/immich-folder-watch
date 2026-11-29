@@ -18,6 +18,13 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
+#[cfg(target_os = "linux")]
+mod settings_publish;
+#[cfg(target_os = "linux")]
+pub use settings_publish::{
+    AppliedSettings, resume_settings_publication, withdraw_settings_publication,
+};
+
 mod restore;
 pub use restore::restore_profile_copy;
 mod settings_stage;
@@ -216,6 +223,8 @@ pub(super) struct RecoveryDestination {
     directory: Directory,
     profile_id: [u8; 32],
     last_drained_checkpoint: Option<[u8; 32]>,
+    #[cfg(target_os = "linux")]
+    publication_database: Option<safe_fs::FileIdentity>,
     // Only stages reserved during the current drain can authorize its continuation.
     stages: std::collections::BTreeMap<u64, settings_stage::DrainStage>,
     incomplete_stage: bool,
@@ -251,12 +260,24 @@ impl RecoveryDestination {
             path: path.to_owned(),
             profile_id,
             last_drained_checkpoint: None,
+            #[cfg(target_os = "linux")]
+            publication_database: None,
             stages: Default::default(),
             incomplete_stage: false,
         })
     }
 
-    fn check_directory(&self) -> Result<(), RecoveryError> {
+    #[cfg(target_os = "linux")]
+    pub(super) fn path(&self) -> &Path {
+        &self.path
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(super) fn profile_id(&self) -> [u8; 32] {
+        self.profile_id
+    }
+
+    pub(super) fn check_directory(&self) -> Result<(), RecoveryError> {
         if !self.directory.same_directory(&private_root(&self.path)?)? {
             return Err(RecoveryError::InvalidDirectory);
         }

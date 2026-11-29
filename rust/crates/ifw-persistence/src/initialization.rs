@@ -168,7 +168,101 @@ impl<T> fmt::Debug for ContinueFailure<T> {
     }
 }
 
+/// A verified, still-current Linux settings publication and its original writer lock.
+/// The previous SQLite connection has closed. The original private backup root and
+/// the exact published edit remain pinned through creation of the replacement worker.
+#[cfg(target_os = "linux")]
+pub struct PublishedProfileRestart {
+    writer: std::sync::Arc<PrivateProfileWriter>,
+    destination: RecoveryDestination,
+    applied: recovery::AppliedSettings,
+}
+
+#[cfg(target_os = "linux")]
+impl PublishedProfileRestart {
+    pub fn writer(&self) -> &PrivateProfileWriter {
+        &self.writer
+    }
+
+    /// Reopen and verify the saved result under the retained lease, then seal the
+    /// normal fresh startup generation. Refuse a changed profile or recovery root.
+    pub fn initialize(
+        self,
+        original: &ActiveConfigFile,
+        journal: SourceJournal,
+        fresh_sequence: u64,
+    ) -> Result<(Initialization, ProfileStorage<InitializedWriter>), InitializationError> {
+        self.writer
+            .check_current()
+            .map_err(|e| before(InitializationFailure::Profile(e)))?;
+        self.destination
+            .check_directory()
+            .map_err(|e| before(InitializationFailure::Recovery(e)))?;
+        if original.original_sha256() != self.applied.config.sha256 {
+            return Err(before(InitializationFailure::Recovery(
+                RecoveryError::ConfigApprovalMismatch,
+            )));
+        }
+        let checked = self
+            .destination
+            .confirm_published(
+                &self.writer,
+                self.applied.generation.sequence,
+                self.applied.config.sha256,
+            )
+            .map_err(|e| before(InitializationFailure::Recovery(e)))?;
+        if checked != self.applied {
+            return Err(before(InitializationFailure::Recovery(
+                RecoveryError::WrongGeneration,
+            )));
+        }
+        initialize_selected_profile(
+            ProfileOwnership::Leased(self.writer),
+            journal,
+            self.destination.path(),
+            fresh_sequence,
+            self.destination.profile_id(),
+            ConfigApproval::Held(original),
+        )
+    }
+}
+
 impl ProfileStorage<StorageShutdown> {
+    /// Close this drain's SQLite connection after verifying a completed publication.
+    /// The existing lock is moved to the next startup. A pending decision or a
+    /// receipt from another drain cannot initiate or complete a publication here.
+    #[cfg(target_os = "linux")]
+    pub fn close_for_published_restart(
+        self,
+        applied: &recovery::AppliedSettings,
+    ) -> Result<PublishedProfileRestart, CheckpointError> {
+        let ProfileOwnership::Leased(owner) = &self.profile else {
+            return Err(CheckpointError::WriterLeaseRequired);
+        };
+        owner.check_current().map_err(CheckpointError::Profile)?;
+        if !self
+            .recovery
+            .is_last_drained_checkpoint(&applied.generation)
+        {
+            return Err(CheckpointError::Recovery(RecoveryError::WrongGeneration));
+        }
+        let checked = self
+            .recovery
+            .confirm_published(owner, applied.generation.sequence, applied.config.sha256)
+            .map_err(CheckpointError::Recovery)?;
+        if checked != *applied {
+            return Err(CheckpointError::Recovery(RecoveryError::WrongGeneration));
+        }
+        let writer = owner.clone();
+        drop(self.storage);
+        drop(self.paused);
+        Ok(PublishedProfileRestart {
+            writer,
+            destination: self.recovery,
+            applied: checked,
+        })
+    }
+
     /// Continue this logical session after all its own settings stages have been
     /// explicitly discarded. A fresh queue takes the same connection and album
     /// authority. Old handles remain closed. The host maintains legacy exclusion.
@@ -277,6 +371,40 @@ impl ProfileStorage<StorageShutdown> {
         };
         self.recovery
             .discard(writer, Some(&self.config), sequence, request)
+    }
+
+    /// Record explicit approval for a checked Linux edit under the drained writer.
+    /// The ordinary profile stays closed to new workers until completion. The host
+    /// keeps the legacy writer excluded and both private namespaces stable.
+    #[cfg(target_os = "linux")]
+    pub fn reserve_settings_publication(
+        &mut self,
+        generation: &VerifiedGeneration,
+        save: &PreparedConfigSave,
+    ) -> Result<(), CheckpointError> {
+        let ProfileOwnership::Leased(owner) = &self.profile else {
+            return Err(CheckpointError::WriterLeaseRequired);
+        };
+        owner.check_current().map_err(CheckpointError::Profile)?;
+        self.recovery
+            .reserve_publication(owner, &mut self.config, generation, save)
+            .map_err(CheckpointError::Recovery)
+    }
+
+    /// Complete the recorded Linux publication using this writer's original lock.
+    /// The previous logical worker stays drained after replacement. The host must
+    /// reopen the editor and start the new settings before resuming synchronization.
+    #[cfg(target_os = "linux")]
+    pub fn complete_settings_publication(
+        &self,
+        sequence: u64,
+        approved: [u8; 32],
+    ) -> Result<recovery::AppliedSettings, CheckpointError> {
+        let ProfileOwnership::Leased(owner) = &self.profile else {
+            return Err(CheckpointError::WriterLeaseRequired);
+        };
+        self.recovery
+            .complete_publication(owner, sequence, approved)
     }
 
     /// Write a private copy of a prepared edit beside the last confirmed
@@ -705,6 +833,12 @@ fn initialize_selected_profile(
             ConfigFileError::EntryChanged,
         )));
     }
+    #[cfg(target_os = "linux")]
+    let recovery = {
+        let mut bound = recovery;
+        bound.bind_publication_database(profile.directory());
+        bound
+    };
     let (receipt, writer) = initialize(
         profile,
         &profile.logical_path().join("sync-state.db"),

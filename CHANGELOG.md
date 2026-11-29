@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Apply checked settings on an exclusively controlled private Linux profile and recover an interrupted save using its original YAML and SQLite backup.
 - Validate the API key with an empty upload request when the initial album query is inconclusive during Save and Apply.
 - Track folder-to-album ownership on the active Rust storage worker. Its account-scoped session supports exact-ID lookup, creation, removal and rename and expires when another database writer commits.
 - Save and complete timestamp repairs on the active Rust storage worker. A successful completion updates the expected file mapping and clears its repair together. Retrying a completed repair preserves the current state.

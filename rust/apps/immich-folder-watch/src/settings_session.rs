@@ -129,6 +129,28 @@ impl BackedUpSettingsApply<'_, '_> {
         self.prepared.yaml_byte_length()
     }
 
+    /// The exact proposed bytes the host can identify independently during recovery.
+    pub fn proposed_sha256(&self) -> [u8; 32] {
+        self.prepared.save.proposed_sha256()
+    }
+
+    /// Apply the checked YAML to the current private Linux profile. The host has
+    /// drained and excluded all legacy writers. Keep the rollback generation and
+    /// published digest for recovery. After success reopen the editor and restart
+    /// the worker using the new configuration. The old worker stays drained.
+    #[cfg(target_os = "linux")]
+    pub fn publish(self) -> Result<ifw_persistence::recovery::AppliedSettings, CheckpointError> {
+        let prepared = self
+            .prepared
+            .recheck_source()
+            .map_err(CheckpointError::Profile)?;
+        self.storage
+            .check_editor(&prepared.session.profile, &prepared.session.source)
+            .map_err(CheckpointError::Profile)?;
+        self.storage
+            .publish_settings(&self.generation, &prepared.save)
+    }
+
     /// Persist the checked YAML beside its recovery generation under the original
     /// drained writer lease. The live settings and database keep their contents.
     /// If this fails, keep any private stage for inspection before retrying.

@@ -1,3 +1,7 @@
+#[cfg(target_os = "linux")]
+#[path = "recovery_set/settings_publish.rs"]
+mod settings_publish;
+
 #[path = "recovery_set/settings_discard.rs"]
 mod settings_discard;
 

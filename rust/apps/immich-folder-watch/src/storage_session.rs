@@ -5,7 +5,8 @@ use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::{AccountScopeError, LegacyTextProfile, PreparedConfigSave},
     initialization::{
-        ContinueFailure, Initialization, InitializationError, ProfileStorage, SourceJournal,
+        ContinueFailure, Initialization, InitializationError, InitializedWriter, ProfileStorage,
+        SourceJournal,
     },
     recovery::{CheckpointError, SettingsDiscard, VerifiedGeneration, VerifiedSettingsStage},
     worker::{
@@ -108,6 +109,8 @@ pub struct StorageSession {
 }
 
 struct ActiveSession {
+    #[cfg(target_os = "linux")]
+    journal: SourceJournal,
     account_scope: String,
     text_profile: LegacyTextProfile,
     initialization: Initialization,
@@ -122,7 +125,65 @@ pub struct QuiescedStorage {
     session: ActiveSession,
 }
 
+/// A restart refusal leaves the saved settings and its rollback generation in place.
+#[cfg(target_os = "linux")]
+#[derive(Debug)]
+pub enum RestartSettingsError {
+    Publication(CheckpointError),
+    Startup(StorageStartError),
+}
+
+#[cfg(target_os = "linux")]
+impl fmt::Display for RestartSettingsError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Publication(e) => e.fmt(f),
+            Self::Startup(e) => e.fmt(f),
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl std::error::Error for RestartSettingsError {}
+
 impl QuiescedStorage {
+    /// Start a new logical worker from the published YAML while retaining this
+    /// drain's original profile lock. Use a fresh sequence for the normal startup
+    /// backup. Failure closes the drained session and leaves the saved settings
+    /// and their rollback generation available for inspection or a later startup.
+    #[cfg(target_os = "linux")]
+    pub fn restart_after_publication(
+        self,
+        applied: &ifw_persistence::recovery::AppliedSettings,
+        fresh_sequence: u64,
+        mut report_last_sync: impl FnMut(Option<UtcTicks>),
+        now: impl FnOnce() -> UtcTicks,
+    ) -> Result<StorageSession, RestartSettingsError> {
+        let restart = self
+            .worker
+            .close_for_published_restart(applied)
+            .map_err(RestartSettingsError::Publication)?;
+        let (file, account) = StorageSession::read_starting_account(
+            restart.writer(),
+            self.session.text_profile,
+            applied.config.sha256,
+            &mut report_last_sync,
+        )
+        .map_err(RestartSettingsError::Startup)?;
+        let initialized = restart
+            .initialize(&file, self.session.journal, fresh_sequence)
+            .map_err(|e| RestartSettingsError::Startup(StorageStartError::Initialize(e)))?;
+        StorageSession::start_initialized(
+            initialized,
+            account,
+            self.session.text_profile,
+            self.session.journal,
+            report_last_sync,
+            now,
+        )
+        .map_err(RestartSettingsError::Startup)
+    }
+
     /// Continue the existing storage session after this drain's private proposals
     /// have been discarded. Keeps the same approved account, initialized connection
     /// and writer lease. No startup side effects or status callbacks are repeated.
@@ -175,6 +236,17 @@ impl QuiescedStorage {
         self.worker.stage_settings(generation, save)
     }
 
+    #[cfg(target_os = "linux")]
+    pub(super) fn publish_settings(
+        &mut self,
+        generation: &VerifiedGeneration,
+        save: &PreparedConfigSave,
+    ) -> Result<ifw_persistence::recovery::AppliedSettings, CheckpointError> {
+        self.worker.reserve_settings_publication(generation, save)?;
+        self.worker
+            .complete_settings_publication(generation.sequence, save.proposed_sha256())
+    }
+
     /// Apply an explicit discard decision to the private proposal at this
     /// sequence while the original storage connection is drained.
     pub fn begin_discard(&self, sequence: u64) -> Result<SettingsDiscard, CheckpointError> {
@@ -203,9 +275,41 @@ impl StorageSession {
     ) -> Result<Self, StorageStartError> {
         let lease =
             PrivateProfileWriter::acquire(profile.directory).map_err(StorageStartError::Profile)?;
-        let (mut file, config) = ActiveConfigFile::open(lease.directory(), profile.text_profile)
+        let (file, account) = Self::read_starting_account(
+            &lease,
+            profile.text_profile,
+            profile.approved_config_sha256,
+            &mut report_last_sync,
+        )?;
+        let initialized = lease
+            .initialize_storage(
+                &file,
+                profile.journal,
+                profile.backup_root,
+                profile.sequence,
+                profile.profile_id,
+            )
+            .map_err(StorageStartError::Initialize)?;
+
+        Self::start_initialized(
+            initialized,
+            account,
+            profile.text_profile,
+            profile.journal,
+            report_last_sync,
+            now,
+        )
+    }
+
+    fn read_starting_account(
+        lease: &PrivateProfileWriter,
+        text_profile: LegacyTextProfile,
+        approved_config_sha256: [u8; 32],
+        report_last_sync: &mut impl FnMut(Option<UtcTicks>),
+    ) -> Result<(ActiveConfigFile, String), StorageStartError> {
+        let (mut file, config) = ActiveConfigFile::open(lease.directory(), text_profile)
             .map_err(StorageStartError::Profile)?;
-        if config.original_sha256() != profile.approved_config_sha256 {
+        if config.original_sha256() != approved_config_sha256 {
             return Err(StorageStartError::ConfigApprovalMismatch);
         }
         let account = config
@@ -216,16 +320,17 @@ impl StorageSession {
         file.recheck_original()
             .map_err(StorageStartError::Profile)?;
         lease.check_current().map_err(StorageStartError::Profile)?;
-        let (initialization, writer) = lease
-            .initialize_storage(
-                &file,
-                profile.journal,
-                profile.backup_root,
-                profile.sequence,
-                profile.profile_id,
-            )
-            .map_err(StorageStartError::Initialize)?;
+        Ok((file, account))
+    }
 
+    fn start_initialized(
+        (initialization, writer): (Initialization, ProfileStorage<InitializedWriter>),
+        account: String,
+        text_profile: LegacyTextProfile,
+        _journal: SourceJournal,
+        mut report_last_sync: impl FnMut(Option<UtcTicks>),
+        now: impl FnOnce() -> UtcTicks,
+    ) -> Result<Self, StorageStartError> {
         let startup = || {
             let worker = writer.start().map_err(|e| {
                 (
@@ -234,9 +339,8 @@ impl StorageSession {
                 )
             })?;
             let handle = worker.handle();
-            let albums =
-                receive(handle.try_begin_album_session(account.clone(), profile.text_profile))
-                    .map_err(|e| (StartupStage::RevokeAlbums, e))?;
+            let albums = receive(handle.try_begin_album_session(account.clone(), text_profile))
+                .map_err(|e| (StartupStage::RevokeAlbums, e))?;
             let last_sync = receive(handle.try_get_last_successful_sync(account.clone()))
                 .map_err(|e| (StartupStage::ReadAccountHistory, e))?;
             report_last_sync(last_sync);
@@ -249,7 +353,9 @@ impl StorageSession {
                 worker,
                 session: ActiveSession {
                     account_scope: account,
-                    text_profile: profile.text_profile,
+                    text_profile,
+                    #[cfg(target_os = "linux")]
+                    journal: _journal,
                     initialization,
                     albums,
                     expired_tombstones,
@@ -328,3 +434,6 @@ impl StorageSession {
         Ok(self.quiesce()?.failed_writes())
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod published_restart_tests;

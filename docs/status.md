@@ -10,6 +10,16 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+RW-03 now applies a checked configuration on an exclusively controlled
+private Linux profile. It exchanges the two original file identities, keeps
+the rollback generation and can finish an interrupted exchange or withdraw
+a pending approval while the original is still active. The replacement
+worker opens the saved account under the same persistent writer lock.
+On Fedora the recovery suite passed 29 tests and the application library
+passed 15, including the new account, rejected old album token and a failed
+restart after saving. Installed-profile writer exclusion and power-loss
+qualification remain open. [Private publication](rust/acceptance.md#applying-checked-settings-on-a-private-linux-profile).
+
 On the local Windows x64 VM an NTFS handle-based POSIX rename replaced
 the open synthetic configuration in both cases with delete sharing. The
 separate observer confirmed the old reader and new filename identities

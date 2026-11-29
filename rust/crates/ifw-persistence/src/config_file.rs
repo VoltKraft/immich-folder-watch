@@ -137,6 +137,26 @@ impl PrivateProfileWriter {
         Ok(writer)
     }
 
+    #[cfg(target_os = "linux")]
+    pub(crate) fn claim_publication(path: &Path) -> Result<Self, ConfigFileError> {
+        let directory = private_root(path).map_err(ConfigFileError::PrivateProfile)?;
+        let lock = directory.try_lock_existing_file(OsStr::new("writer.lock"))?;
+        let writer = Self {
+            profile: ConfigDirectory {
+                directory,
+                logical_path: path.to_owned(),
+            },
+            lock,
+        };
+        writer.check_directory(path)?;
+        Ok(writer)
+    }
+
+    #[cfg(target_os = "linux")]
+    pub(crate) fn lock_identity(&self) -> [u8; 24] {
+        self.lock.identity().to_bytes()
+    }
+
     fn claim(
         directory: Directory,
         path: &Path,

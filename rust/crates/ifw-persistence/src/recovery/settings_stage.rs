@@ -73,7 +73,10 @@ pub(super) struct DrainStage {
 }
 
 impl RecoveryDestination {
-    fn require_separate_backup(&self, live_profile: &Directory) -> Result<(), RecoveryError> {
+    pub(super) fn require_separate_backup(
+        &self,
+        live_profile: &Directory,
+    ) -> Result<(), RecoveryError> {
         // Include the root itself and use directory identities for case aliases.
         for ancestor in self.path.ancestors() {
             if live_profile.same_directory(&Directory::open_root(ancestor)?)? {

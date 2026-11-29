@@ -128,6 +128,11 @@ impl PreparedConfigSave {
         self.original_sha256
     }
 
+    /// Digest of the exact proposed YAML for host authorization and publication recovery.
+    pub fn proposed_sha256(&self) -> [u8; 32] {
+        Sha256::digest(&self.yaml).into()
+    }
+
     /// Bounded UTF-8 YAML with normalized per-source extensions and the current editing values.
     pub fn yaml(&self) -> &[u8] {
         &self.yaml

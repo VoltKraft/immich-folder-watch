@@ -8,6 +8,156 @@ use std::time::{Duration, SystemTime};
 mod support;
 use support::Synthetic;
 
+#[cfg(target_os = "linux")]
+#[test]
+fn private_child_rename_preserves_occupied_destinations_and_requires_the_original_directory() {
+    use std::os::unix::fs::DirBuilderExt;
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let pending = OsStr::new("pending");
+    let ledger = OsStr::new("ledger");
+    let other = OsStr::new("other");
+    let history = OsStr::new("history");
+    for name in [pending, other] {
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(fixture.0.join(name))
+            .unwrap();
+    }
+    let child = root.open_directory(pending).unwrap();
+    let foreign = root.open_directory(other).unwrap();
+    let refuse = |source, target| {
+        assert!(matches!(
+            root.rename_private_child(source, &child, target),
+            Err(PublishError::BeforeRename(_))
+        ));
+    };
+    refuse(pending, pending);
+    refuse(pending, other);
+    refuse(other, ledger);
+    refuse(pending, OsStr::new("a/b"));
+    assert!(
+        child
+            .same_directory(&root.open_directory(pending).unwrap())
+            .unwrap()
+    );
+    assert!(
+        foreign
+            .same_directory(&root.open_directory(other).unwrap())
+            .unwrap()
+    );
+    assert!(!root.entry_present(ledger).unwrap());
+    fs::write(fixture.0.join(pending).join("receipt"), b"prepared").unwrap();
+
+    root.rename_private_child(pending, &child, ledger).unwrap();
+    assert!(!root.entry_present(pending).unwrap());
+    assert!(
+        child
+            .same_directory(&root.open_directory(ledger).unwrap())
+            .unwrap()
+    );
+    root.rename_private_child(ledger, &child, history).unwrap();
+    assert!(!root.entry_present(ledger).unwrap());
+    assert!(
+        child
+            .same_directory(&root.open_directory(history).unwrap())
+            .unwrap()
+    );
+    assert_eq!(
+        fs::read(fixture.0.join(history).join("receipt")).unwrap(),
+        b"prepared"
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn private_exchange_swaps_single_link_identities_in_the_held_directories() {
+    use std::os::unix::fs::DirBuilderExt;
+    for separate_parent in [false, true] {
+        let fixture = Synthetic::new();
+        let profile = fixture.root();
+        let ledger = fixture.0.join("ledger");
+        fs::DirBuilder::new().mode(0o700).create(&ledger).unwrap();
+        let stage = if separate_parent {
+            profile.open_directory(OsStr::new("ledger")).unwrap()
+        } else {
+            profile.clone()
+        };
+        let source = OsStr::new("config.yaml");
+        let candidate = OsStr::new("candidate.yaml");
+        fs::write(fixture.0.join(source), b"old").unwrap();
+        let path = if separate_parent { &ledger } else { &fixture.0 };
+        fs::write(path.join(candidate), b"new").unwrap();
+        let mut original = profile.open_single_link_file(source).unwrap();
+        let mut replacement = stage.open_single_link_file(candidate).unwrap();
+
+        if separate_parent {
+            fs::rename(&ledger, fixture.0.join("held-ledger")).unwrap();
+            fs::create_dir(&ledger).unwrap();
+            fs::write(ledger.join(candidate), b"unrelated").unwrap();
+        }
+        original.exchange_private_entry(&replacement).unwrap();
+        assert!(!original.is_current_entry().unwrap());
+        assert!(!replacement.is_current_entry().unwrap());
+        let active = profile.open_single_link_file(source).unwrap();
+        let retired = stage.open_single_link_file(candidate).unwrap();
+        assert_eq!(active.identity(), replacement.identity());
+        assert_eq!(retired.identity(), original.identity());
+        assert_eq!(std::io::read_to_string(&mut original).unwrap(), "old");
+        assert_eq!(std::io::read_to_string(&mut replacement).unwrap(), "new");
+        assert!(matches!(
+            original.exchange_private_entry(&replacement),
+            Err(PublishError::BeforeRename(_))
+        ));
+        assert_eq!(fs::read(fixture.0.join(source)).unwrap(), b"new");
+        if separate_parent {
+            assert_eq!(fs::read(ledger.join(candidate)).unwrap(), b"unrelated");
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn private_exchange_refuses_a_shared_parent_alias_or_rebound_name_before_submission() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let active = fixture.0.join("active");
+    let candidate = fixture.0.join("candidate");
+    let alias = fixture.0.join("alias");
+    fs::write(&active, b"original").unwrap();
+    fs::write(&candidate, b"proposed").unwrap();
+    let original = root.open_single_link_file(OsStr::new("active")).unwrap();
+    let proposal = root.open_single_link_file(OsStr::new("candidate")).unwrap();
+    let refuse = |a: &safe_fs::VerifiedFile, b: &safe_fs::VerifiedFile| {
+        assert!(matches!(
+            a.exchange_private_entry(b),
+            Err(PublishError::BeforeRename(_))
+        ));
+        assert_eq!(fs::read(&active).unwrap(), b"original");
+        assert_eq!(fs::read(&candidate).unwrap(), b"proposed");
+    };
+    refuse(&original, &original);
+    fs::set_permissions(&fixture.0, fs::Permissions::from_mode(0o755)).unwrap();
+    refuse(&original, &proposal);
+    fs::set_permissions(&fixture.0, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::hard_link(&candidate, &alias).unwrap();
+    refuse(&original, &proposal);
+    assert_eq!(
+        FileIdentity::from_file(&File::open(&alias).unwrap()).unwrap(),
+        proposal.identity()
+    );
+    fs::remove_file(alias).unwrap();
+    fs::rename(&active, fixture.0.join("moved")).unwrap();
+    fs::write(&active, b"original").unwrap();
+    let foreign = root.open_single_link_file(OsStr::new("active")).unwrap();
+    assert_ne!(foreign.identity(), original.identity());
+    refuse(&original, &proposal);
+    refuse(&proposal, &original);
+    assert!(foreign.is_current_single_link().unwrap());
+    assert!(proposal.is_current_single_link().unwrap());
+}
+
 #[test]
 fn a_private_pair_requires_two_canonical_names_and_exactly_two_links() {
     let fixture = Synthetic::new();

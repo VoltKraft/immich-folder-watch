@@ -1,5 +1,7 @@
 use super::staging::transaction_name;
-use super::{Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, PublishError, denied};
+use super::{
+    Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, PublishError, VerifiedFile, denied,
+};
 use std::collections::VecDeque;
 use std::ffi::{CString, OsStr, OsString, c_char, c_int};
 use std::fs::{File, OpenOptions};
@@ -210,6 +212,127 @@ pub(super) fn rename_link(
     let to =
         CString::new(destination.as_bytes()).map_err(|e| PublishError::BeforeRename(e.into()))?;
     rename_noreplace(parent, &from, parent, &to).map_err(PublishError::RenameOutcomeUnknown)
+}
+
+impl Directory {
+    /// Observe this pinned directory for comparison within a protected namespace.
+    pub fn directory_identity(&self) -> io::Result<FileIdentity> {
+        Ok(info(&self.0.file)?.identity)
+    }
+
+    /// Inspect one ordinary file through an O_PATH descriptor. This does not open
+    /// a separate readable SQLite descriptor or disturb process-associated locks.
+    pub fn single_link_identity(&self, name: &OsStr) -> io::Result<FileIdentity> {
+        super::validate_child(name)?;
+        let object = entry_info(&self.0.file, name)?;
+        object.require(EntryKind::File)?;
+        if object.links != 1 {
+            return Err(denied("expected an ordinary single-link file"));
+        }
+        Ok(object.identity)
+    }
+}
+
+impl VerifiedFile {
+    /// Flush the held original before recording a durable configuration decision.
+    pub fn sync_contents(&self) -> io::Result<()> {
+        self.file.sync_all()
+    }
+
+    /// Exchange two distinct, single-link files using their pinned parents. The caller
+    /// must exclusively control both private directories, names, mounts and file contents
+    /// throughout the call. The kernel exchanges names unconditionally after verification,
+    /// so this operation cannot authorize a replacement in a shared media directory.
+    ///
+    /// The caller flushes the approved file contents before recording its exchange intent.
+    /// Success includes syncing the two parents and checking each file at its new name.
+    /// Both handles still refer to their original objects. After a submitted rename error
+    /// or a failure following the exchange, reconcile the recorded intent before retrying.
+    pub fn exchange_private_entry(&self, other: &VerifiedFile) -> Result<(), PublishError> {
+        use PublishError::{AfterRename, BeforeRename, RenameOutcomeUnknown};
+        if self.identity == other.identity {
+            return Err(BeforeRename(denied("exchange requires two distinct files")));
+        }
+        if self.identity.volume != other.identity.volume {
+            return Err(BeforeRename(io::ErrorKind::CrossesDevices.into()));
+        }
+        let left = &self.parent.0.file;
+        let right = &other.parent.0.file;
+        require_private(left).map_err(BeforeRename)?;
+        require_private(right).map_err(BeforeRename)?;
+        let from = CString::new(self.name.as_bytes()).map_err(|e| BeforeRename(e.into()))?;
+        let to = CString::new(other.name.as_bytes()).map_err(|e| BeforeRename(e.into()))?;
+        self.verify_exchange_entry(self).map_err(BeforeRename)?;
+        other.verify_exchange_entry(other).map_err(BeforeRename)?;
+
+        const RENAME_EXCHANGE: u32 = 2;
+        // SAFETY: both checked directory descriptors and both NUL-terminated names
+        // remain live until the syscall returns.
+        if unsafe {
+            renameat2(
+                left.as_raw_fd(),
+                from.as_ptr(),
+                right.as_raw_fd(),
+                to.as_ptr(),
+                RENAME_EXCHANGE,
+            )
+        } != 0
+        {
+            return Err(RenameOutcomeUnknown(io::Error::last_os_error()));
+        }
+        // Attempt both directory flushes even if the first reports an error.
+        left.sync_all().and(right.sync_all()).map_err(AfterRename)?;
+        self.verify_exchange_entry(other).map_err(AfterRename)?;
+        other.verify_exchange_entry(self).map_err(AfterRename)
+    }
+
+    fn verify_exchange_entry(&self, at: &VerifiedFile) -> io::Result<()> {
+        let held = info(&self.file)?;
+        let named = entry_info(&at.parent.0.file, &at.name)?;
+        if held.links != 1 || named.links != 1 || !held.agrees_with_entry(self.identity, &named) {
+            return Err(denied("exchange requires the selected single-link file"));
+        }
+        Ok(())
+    }
+}
+
+impl Directory {
+    /// Move the selected private child directory to a vacant name under this parent.
+    /// The caller first flushes the child's data and entries and exclusively controls
+    /// the private namespace and its mounts through final verification. The move
+    /// syncs the parent and rechecks both names. After submission, reconcile any
+    /// error before retrying.
+    pub fn rename_private_child(
+        &self,
+        source: &OsStr,
+        child: &Directory,
+        destination: &OsStr,
+    ) -> Result<(), PublishError> {
+        use PublishError::{AfterRename, BeforeRename, RenameOutcomeUnknown};
+        super::validate_child(source).map_err(BeforeRename)?;
+        super::validate_child(destination).map_err(BeforeRename)?;
+        if source == destination {
+            return Err(BeforeRename(denied("private directory names must differ")));
+        }
+        let parent = &self.0.file;
+        require_private(parent).map_err(BeforeRename)?;
+        require_private(&child.0.file).map_err(BeforeRename)?;
+        if self.entry_present(destination).map_err(BeforeRename)? {
+            return Err(BeforeRename(io::ErrorKind::AlreadyExists.into()));
+        }
+        let from = CString::new(source.as_bytes()).map_err(|e| BeforeRename(e.into()))?;
+        let to = CString::new(destination.as_bytes()).map_err(|e| BeforeRename(e.into()))?;
+        check_entry(parent, source, &child.0.file).map_err(BeforeRename)?;
+        rename_noreplace(parent, &from, parent, &to).map_err(RenameOutcomeUnknown)?;
+        parent.sync_all().map_err(AfterRename)?;
+        check_entry(parent, destination, &child.0.file).map_err(AfterRename)?;
+        if self.entry_present(source).map_err(AfterRename)? {
+            return Err(AfterRename(denied(
+                "original directory name remains occupied",
+            )));
+        }
+        Ok(())
+    }
 }
 
 fn rename_noreplace(

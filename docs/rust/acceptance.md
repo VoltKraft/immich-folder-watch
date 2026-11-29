@@ -1819,6 +1819,59 @@ The aggregate receipt for all four native targets is
 `artifacts/rust/rw03-contained-resume-hosted-cc3e8a1/four-targets.json`
 (SHA-256 `3f4fd1f4b5e8703976d072212f23d854eb72455319b962a2131ee6eee1af8501`).
 
+#### Applying checked settings on a private Linux profile
+
+`BackedUpSettingsApply::publish` consumes the checked edit after its original
+worker has drained. The host owns the private profile, separate private rollback
+root and their stable names and excludes legacy writers throughout. A normal
+startup samples the database identity through a metadata-only descriptor.
+The publisher checks that identity again before preparing the replacement.
+The separate rollback generation still contains the original YAML and complete
+SQLite snapshot. [Application entry](../../rust/apps/immich-folder-watch/src/settings_session.rs) ·
+[Publication and recovery](../../rust/crates/ifw-persistence/src/recovery/settings_publish.rs).
+
+The private preparation contains `apply.manifest` and `exchange.yaml`. The
+324-byte big-endian `IFWAPL01` record embeds the sealed recovery manifest,
+the checked YAML length and SHA-256, and the native identities of the profile,
+backup root, live database, writer lock, original YAML and proposed YAML.
+Both files and their directories are flushed. A no-replacement rename publishes
+the complete directory at `settings-transactions`. An interrupted preparation
+stays under its unique `ifw-preparing-<sequence>` name for inspection and
+cannot authorize a save. Ordinary startup refuses a pending transaction.
+
+Under the same lock, the Linux adapter atomically exchanges the two ordinary
+single-link files using their held parent directories. The old reader retains
+the original bytes. The proposed inode becomes `config.yaml`. After comparing
+both files again and flushing both directories, a no-replacement rename retires
+the reservation to `ifw-applied-<sequence>`. Its private `exchange.yaml`
+retains the original inode. The host must protect these history directories
+along with the profile and rollback backups, including previous API keys.
+
+After an interrupted call the host supplies the expected profile ID, sequence
+and approved YAML digest independently. Recovery reacquires the persistent
+writer lock and compares the original rollback generation, file contents and
+both identities. It can complete either side of an interrupted exchange and
+read back an already completed history while its configuration is still active.
+Before the exchange the owner can also withdraw approval explicitly, for
+example if the filesystem refuses the native operation. Its private
+`ifw-withdrawn-<sequence>` retains the proposed bytes for inspection.
+A withdrawn sequence cannot authorize a subsequent exchange.
+[Recovery tests](../../rust/crates/ifw-persistence/tests/recovery_set/settings_publish.rs).
+
+After publication `QuiescedStorage::restart_after_publication` verifies the
+completed history, closes the old connection and carries the original writer
+lock into normal startup. A fresh rollback sequence records the published
+configuration before the new worker revokes old album authority, restores
+the saved account's clock and expires tombstones. A restart failure leaves
+the published YAML in place. The application tests observed lock contention
+during the old connection's closure, the new connection's startup and expiry.
+The old queue stayed closed and the new worker refused the old album token.
+[Application restart tests](../../rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs).
+
+Installed-profile admission, durable recovery after power loss and general
+Windows publication remain open. The separate [NTFS comparison](rw02-cross-session.md#retaining-the-original-reader-across-an-ntfs-settings-replacement)
+identifies the tested sharing and replacement flags on the local x64 VM.
+
 #### Linux configuration replacement after process termination
 
 A separate Fedora x64 experiment applied the proposed replacement to private
