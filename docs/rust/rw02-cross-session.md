@@ -684,3 +684,14 @@ menu. This provides a read-only prerequisite check for a future cutover.
 Preventing re-entry through the installation transaction and integrating
 admission into the product writer remain open.
 [Native results, original MSI and independent replay](../../tools/rust-qa/instance/cross-session/installed-writer.md).
+
+### Retaining the original reader across an NTFS settings replacement
+
+On the local Windows Server 2025 x64 guest, twelve synthetic cases held the
+original configuration and draft during a native rename. With delete sharing,
+the extended API's POSIX replacement let the old reader finish on the original
+file while a new open of `config.yaml` found the checked draft. The ordinary
+replacement and the controls without delete sharing retained both original
+entries in the observed cases. The separate reader checked every returned
+status against actual file IDs, contents and the complete directory.
+[Native comparison and exact inputs](../../tools/rust-qa/instance/cross-session/retained-rename/README.md).

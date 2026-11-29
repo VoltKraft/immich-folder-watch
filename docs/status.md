@@ -10,6 +10,17 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+On the local Windows x64 VM an NTFS handle-based POSIX rename replaced
+the open synthetic configuration in both cases with delete sharing. The
+separate observer confirmed the old reader and new filename identities
+and bytes. All ten refusals preserved both files. On Fedora x64, while a
+non-truncating write handle held the signed 3.0.4 Flatpak apphost on private
+tmpfs, two normal launches using different runtime directories stopped with
+`ETXTBSY`. Both opened the editor after release. Installed-profile cutover
+still requires package replacement and exclusion of every legacy writer.
+[NTFS comparison](../tools/rust-qa/instance/cross-session/retained-rename/README.md) ·
+[Flatpak apphost comparison](../tools/rust-qa/instance/flatpak-apphost/README.md).
+
 The corrected source at `cc3e8a1` passed the four native worker
 continuation comparisons. Each target ran four cases and checked the C#
 state of all four SQLite tables with their row IDs. The local Windows x64

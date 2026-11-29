@@ -1490,3 +1490,17 @@ activation on that desktop.
 [Rust primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46157898792/artifacts/15268164232) ·
 [Private WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46157898792/artifacts/15268084667) ·
 [Default WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46157898792/artifacts/15268717808).
+
+### Ordinary Flatpak starts while the signed apphost is held
+
+The original 3.0.4 apphost in a disposable Fedora x64 installation on tmpfs
+refused a write-only open while the editor was running. After Quit, a
+non-truncating write-only handle on that inode excluded a normal launch from
+each of two runtime directories sharing one config. After release, both
+launches opened their editors. The executable kept the same identity and
+digest. This qualifies an individual installed command on that filesystem.
+Other deployments, managed hosts, package replacement and draining an active
+worker remain separate installed-profile requirements. The native result
+`artifacts/rust/rw03-flatpak-apphost-guard/fedora-04/result.json` has SHA-256
+`34dfa63a5c720cb0daf2e06f985b881a0cbec741a8636dd1038d8b7da2f5b512`.
+[Qualification and reproduction](../../tools/rust-qa/instance/flatpak-apphost/README.md).
