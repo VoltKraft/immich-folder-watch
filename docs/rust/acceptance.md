@@ -1363,6 +1363,22 @@ shipping reference for the pending Rust write and restart operation.
 `artifacts/rust/rw03-checked-apply-sequence/signed-03/verified.json`
 has SHA-256 `79d867da433e33c09d3629fcfafbee08a9b151219e32d2cb0bfb61ac50d33a63`.
 
+To repeat the 17 cases on Linux, provide the native SDK 10.0.401, the
+3.0.4 Flatpak and its public commit signature in the layout used by the
+[signed launch comparison](rw02-instance.md#linux-launch-endpoint-in-the-product).
+The observer compiles against the extracted release assemblies, runs on
+the package's CoreCLR and records the configuration digest at each callback.
+It keeps the original profiles and checks the final file on disk. On
+Fedora the rerun matched the previous 17 results, exceptions and callback
+sequences, including the five cases that wrote the file and reached restart.
+The result has SHA-256 `f343414eccbacae2186479c9da6cd0f0ad62b3357954d6a759774b8809cfc8c8`.
+
+```sh
+python3 -B tools/rust-qa/config-validation/apply-sequence/check.py \
+  --sdk "$NATIVE_DOTNET_SDK" --inputs artifacts/rust \
+  --output "$NEW_EVIDENCE_DIRECTORY"
+```
+
 The signed desktop view model also supplied the indicator state for 708
 completed permission reports. In 91 cases the checker passed the required
 permissions and the view still showed a warning for an optional permission.
@@ -1619,6 +1635,17 @@ shut down and all four base files retained their original hashes. The
 returned archive has SHA-256 `9923b74c68cbe342d26df3bf0fb4880b9bff93df705c32389421bc33f4844cc3`.
 [Workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46291641357) ·
 [Storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46291641386).
+
+At `6c2c0bb` the same native comparison verified all eight generations per
+host on Ubuntu x64, Ubuntu ARM64 and Windows ARM64. Both Ubuntu targets
+passed 259 workspace tests and Windows ARM64 passed 240. On both Ubuntu
+targets and the separate local Windows x64 guest, the TLS peer recorded
+15 requests against each checked draft. The sync report marked the 403 on
+asset deletion as blocking. The upload-only draft prepared after the same 403. The six
+hosted archive readbacks have SHA-256
+`def9ea37e5420b098921bcf999b050ba380174cef0e73d6f51a54e8cdef481e2`.
+[Native run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593672) ·
+[Windows x64 compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593457).
 
 #### Earlier startup observations
 

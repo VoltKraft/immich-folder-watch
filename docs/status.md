@@ -17,6 +17,10 @@ same sequence and the shipping C# store reopened all four resulting snapshots.
 [Profile identity checks](rust/acceptance.md#recovery-after-draining-the-application-worker).
 Cancelling a particular settings check also discards a successful report that
 arrives late. A late cancellation for an older attempt preserves the newer edit.
+At `018151c` Fedora passed 260 workspace tests and all 18 validation steps.
+The [signed apply observer](../tools/rust-qa/config-validation/apply-sequence/check.py)
+reproduced the same 17 .NET outcomes from the released Flatpak with a fresh
+profile per case. Five wrote the checked configuration and reached restart.
 At `7ac0bf0` the Fedora workspace passed 259 tests and all 18 validation
 steps, including both trusted fifteen-request TLS permission trials.
 At `9ae7773` each of the four native targets preserved eight recovery

@@ -180,6 +180,8 @@ to reconcile project decisions, defaults, and recorded state.
   Verify a subsequent save is refused before SQLite or backup reservation, then reopen the restored profile with both shipping readers.
   Compare [local Save and Apply validation](docs/rust/acceptance.md#rw-03-local-save-and-apply-validation)
   on synthetic profiles against the shipping validator for the same host.
+  Use the [signed apply observer](tools/rust-qa/config-validation/apply-sequence/check.py)
+  to check cancellation, the on-disk configuration and callback order through restart.
   For the [API key fallback](docs/rust/acceptance.md#shipping-api-key-fallback),
   verify the empty multipart body and its per-request boundary on the original
   and relinked programs. Compare their requests, outcomes and redirect observations.
