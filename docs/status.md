@@ -19,11 +19,17 @@ VM passed the same 13 comparisons and all 40 native workspace tests. The
 checked-in corpus and refusal cases also passed on native Windows ARM64
 and Ubuntu x64/ARM64. The installed WPF backup trial passed on the private
 ARM64 desktop. Its ordinary desktop had another window covering the client.
-On November 29 the product reader gained full coverage of the owned-album
-and pending-repair tables. On Fedora x64, the shipping C# store read the
-Rust writer's album bindings in both path modes. Rust then read the updated
-bindings from the C# backup. The next product operation is the timestamp-repair
-transaction, including conflict detection, journal retention and atomic completion.
+On November 29 at `0fc0be9`, all four native targets passed the Rust/C#/Rust
+album exchange in both path modes. Linux x64 and ARM64 each passed 55 Rust
+tests, and Windows x64 and ARM64 each passed 49. The local 3072 MiB Windows
+x64 guest shut down after both original compiler archives passed. On Fedora the
+product reader also matched twelve worker databases across the before, pending
+and completed stages of a repair. The next product operation is the typed
+timestamp-repair transaction with conflict detection and atomic completion.
+A fresh C# comparison now covers duplicate and missing JSON fields and the
+shipping reader's timestamp formats. The Rust scalar passed all 17 UTC cases
+and five New York cases with a supplied local offset.
+[Timestamp observations and pending transaction work](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·
 [Four-table readback and album writes](rust/acceptance.md#rw-03-album-ownership-and-repair-records).
 [Storage result](rust/acceptance.md#rw-03-transfer-history-reader) ·
 [Deferred Windows ARM64 observations](rust/acceptance.md#deferred-windows-arm64-tests).

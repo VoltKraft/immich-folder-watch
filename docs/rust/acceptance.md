@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product reader](#rw-03-transfer-history-reader) reads the v1 transfer history. Exit requires two-way codecs, WAL backup/recovery, writer exclusion, independent safe-fs review and adversarial native tests. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on all four native targets. Repair journal transactions, WAL backup/recovery, writer exclusion, independent safe-fs review and adversarial native tests remain open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -154,6 +154,53 @@ profile writer admission protocol. Typed repair decoding, compare-and-swap
 completion and crash recovery remain separate acceptance cases.
 [Transaction operations](../../rust/crates/ifw-persistence/src/album_store.rs) ·
 [Shipping readback](../../tools/rust-qa/storage/dotnet/ProductAlbumReadback.cs).
+
+At `0fc0be9` the native Ubuntu x64 and ARM64 workspaces passed 55 tests each.
+Windows ARM64 passed 49. On each host the Rust/C#/Rust album exchange passed in both
+path modes, the SQLite assessment passed 40 C# assertions, and the C# worker
+restarted after download, upload, deletion and interrupted timestamp repair.
+[Three native jobs and original artifacts](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211270015) ·
+[PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211274497) ·
+[Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211274454).
+
+The local Windows Server 2025 x64 VM passed 49 tests in 14 harnesses from
+the original workspace compiler ZIP. Its release reader matched all four C#
+corpora, eight historical layouts and six signed-worker backups. The separate
+storage compiler ZIP passed the 40 C# assertions and both album exchanges on
+that VM. Each returned database contained four mappings, two account clocks,
+two album bindings and one original repair. The guest used 3072 MiB and shut down.
+The local verification receipt has SHA-256
+`ca0c9bbd204a838e87232749eab27fbf41bfe5daad18520c921cc1337df4d089`.
+[Workspace compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211270032/artifacts/15290012921) ·
+[Storage compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46211270088/artifacts/15289872486).
+
+The Fedora x64 product reader also replayed twelve actual C# worker databases
+from the original four-target interruption trial. Each worker supplied a
+backup before interruption, with the repair pending and after completion.
+Both Rust snapshot views matched the SQLite rows and the repair table held
+zero, one and zero rows in that order on every target. The Fedora readback
+receipt has SHA-256 `58c04f9e42c59b3a388487dcad4937438cf09639609b19b234aa805dc36ee3f7`.
+[Original worker run and database archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45257863767).
+
+### RW-03 timestamp repair decoding
+
+The shipping store read 113 synthetic journal variants on Fedora x64 and
+repeated five in a second time zone. It checked each occurrence of a typed
+JSON member before applying the final value. A wrong type in an earlier
+duplicate caused a read error even when the last value was valid. An earlier
+string with an invalid digest could be replaced by a valid digest before
+model validation. Missing numeric properties and explicit nulls also behaved
+differently. [Development fixture and commands](../../tools/rust-qa/storage/repair-codec/README.md).
+
+The Rust scalar reader matched the C# store on 17 UTC readings and five
+New York readings with the winter offset supplied. It handled explicit offsets,
+day rollover and fractions through 16 digits with 100 ns precision. A separate
+Fedora replay matched 356 UTC observations, including range limits and
+malformed inputs. A value with no zone returns a local wall time for the native
+caller to resolve. Host offset selection at daylight-saving transitions, full
+typed journal comparison and the atomic mapping update remain open.
+[Rust scalar](../../rust/crates/ifw-legacy/src/timestamp/repair.rs) ·
+[C# comparison](../../tools/rust-qa/storage/repair-codec/compare_times.py).
 
 ## Overall acceptance
 

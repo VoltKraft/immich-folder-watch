@@ -1,5 +1,8 @@
 //! Exact .NET UTC ticks and canonical SQL `O` text, without floating-point time.
 
+mod repair;
+pub use repair::{LocalClockTicks, RepairTimestamp};
+
 const TICKS_PER_SECOND: u64 = 10_000_000;
 const TICKS_PER_DAY: u64 = 86400 * TICKS_PER_SECOND;
 const UNIX_EPOCH_TICKS: u64 = 621_355_968_000_000_000;

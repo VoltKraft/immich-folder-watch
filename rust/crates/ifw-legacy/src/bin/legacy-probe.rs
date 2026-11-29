@@ -2,7 +2,7 @@
 
 use ifw_legacy::casing::ReferenceCaseMap;
 use ifw_legacy::paths::{normalize_absolute_source, normalize_relative_text};
-use ifw_legacy::timestamp::UtcTicks;
+use ifw_legacy::timestamp::{RepairTimestamp, UtcTicks};
 use ifw_legacy::{EntryStatus, TransferDirection};
 use std::io::{self, BufRead, Read, Write};
 use std::path::Path;
@@ -61,6 +61,15 @@ fn handle(line: &str, map: &ReferenceCaseMap) -> Result<String, ()> {
         ["sql", value] => time_result(UtcTicks::parse_sql(value).map_err(|_| ())?),
         ["json-time", value] => {
             time_result(UtcTicks::parse_json_utc_scalar(value).map_err(|_| ())?)
+        }
+        ["repair-time", value, local_offset] => {
+            let timestamp = match RepairTimestamp::parse(value).map_err(|_| ())? {
+                RepairTimestamp::Utc(time) => time,
+                RepairTimestamp::Local(clock) => clock
+                    .at_offset(local_offset.parse().map_err(|_| ())?)
+                    .map_err(|_| ())?,
+            };
+            time_result(timestamp)
         }
         ["ticks", value] => {
             time_result(UtcTicks::from_ticks(value.parse().map_err(|_| ())?).map_err(|_| ())?)

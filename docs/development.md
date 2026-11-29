@@ -339,6 +339,10 @@ transaction using the original stored keys.
 [Album ownership and compatibility](rust/acceptance.md#rw-03-album-ownership-and-repair-records) ·
 [Replay on signed backups](../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
 
+On Linux, `--repair-codec` in the native storage assessment also runs the
+shipping journal reader on synthetic databases and compares its timestamp
+results with Rust. [Journal fixture and standalone commands](../tools/rust-qa/storage/repair-codec/README.md).
+
 The [native watch test](rust/rw02-watch-events.md) exercises the retained
 directory handles, bounded change hints and periodic inventory fallback.
 Each native feasibility job uploads the target's result and digest.

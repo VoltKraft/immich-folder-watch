@@ -115,11 +115,15 @@ def main() -> int:
                         help="Inspect synthetic C# identities and check concordant inserts through the native rollback writer")
     parser.add_argument("--product-albums", action="store_true",
                         help="Compare native product album operations with the shipping store in both case modes")
+    parser.add_argument("--repair-codec", action="store_true",
+                        help="Read synthetic repair journals with the Linux shipping store and compare Rust timestamp scalars")
     parser.add_argument("--worker-activity", action="store_true",
                         help="Return native Rust backups to the shipping worker after a synthetic download, upload, deletion and interrupted timestamp repair")
     parser.add_argument("--installed-upload-backup", action="store_true",
                         help="Build and retain the native backup helper for the isolated installed-application upload trial")
     args = parser.parse_args()
+    if args.repair_codec and sys.platform != "linux":
+        parser.error("The repair codec reference uses Linux path and time zone settings")
     if args.compile_for_local_vm and (
             os.name != "nt" or args.target != "x86_64-pc-windows-msvc"
             or os.getenv("GITHUB_REPOSITORY") != "VoltKraft/immich-folder-watch"
@@ -145,12 +149,14 @@ def main() -> int:
                           "casing_profiles.py", "licenses/Unicode-LICENSE.txt")]
     extra_inputs = list(casing_inputs)
     product_albums = args.product_albums or args.compile_for_local_vm
-    if product_albums:
+    if product_albums or args.repair_codec:
         workspace = ROOT / "rust"
         crate = workspace / "crates/ifw-persistence"
         extra_inputs.extend([workspace / ".cargo/config.toml", workspace / "Cargo.lock",
                              HERE.parent / "workspace_sources.py", *workspace.glob("crates/*/Cargo.toml"),
                              *crate.rglob("*.rs"), *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.sql")])
+    if args.repair_codec:
+        extra_inputs.append(HERE.parent / "legacy/casing/unicode-15.1.0.tsv")
     activity_project = ROOT / "src/ImmichFolderWatch.Tests.Core/ImmichFolderWatch.Tests.Core.csproj"
     if args.worker_activity:
         extra_inputs.extend([activity_project, ROOT / "tools/RustCompatibilityOracle/verify_activity.py",
@@ -288,8 +294,20 @@ def main() -> int:
         command("csharp-build", [dotnet, "build", *dotnet_common, "--no-restore", "--configuration", "Release"])
         assembly = work / "dotnet/bin/StorageReadback/release/StorageReadback.dll"
         result["csharpAssemblySha256"] = sha256(assembly)
-        if product_albums:
+        if product_albums or args.repair_codec:
             command("product-sources", [sys.executable, "-B", str(HERE.parent / "workspace_sources.py"), args.target])
+        if args.repair_codec:
+            command("repair-scalar-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
+                                            "-p", "ifw-legacy", "--bin", "legacy-probe"], cwd=workspace)
+            reference = output / "repair-codec"
+            command("repair-codec-reference", [sys.executable, "-B", str(HERE / "repair-codec/run.py"),
+                                               "--dotnet", dotnet, "--readback", str(assembly),
+                                               "--output", str(reference)])
+            command("repair-time-comparison", [sys.executable, "-B", str(HERE / "repair-codec/compare_times.py"),
+                                               "--reference", str(reference / "result.json"),
+                                               "--probe", str(executable.parent / "legacy-probe"),
+                                               "--output", str(reference / "rust-times.json")])
+        if product_albums:
             command("product-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
                                       "-p", "ifw-persistence", "--example", "album_operations",
                                       "--example", "snapshot_rows", "--message-format=json-render-diagnostics"],
