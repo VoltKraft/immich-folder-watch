@@ -1,4 +1,4 @@
-use safe_fs::{Directory, EntryKind, PublishError};
+use safe_fs::{Directory, EntryKind, FileIdentity, PublishError};
 use std::ffi::OsStr;
 use std::fs::{self, File};
 use std::io::{Read, Write};
@@ -7,6 +7,41 @@ use std::time::{Duration, SystemTime};
 
 mod support;
 use support::Synthetic;
+
+#[test]
+fn a_private_pair_requires_two_canonical_names_and_exactly_two_links() {
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let name = OsStr::new("proposed.yaml");
+    let witness = OsStr::new("proposed.witness");
+    let path = fixture.0.join(name);
+    let other = fixture.0.join(witness);
+    fs::write(&path, b"checked").unwrap();
+    let original = File::open(&path).unwrap();
+    fs::hard_link(&path, &other).unwrap();
+    let expected = FileIdentity::from_file(&original).unwrap().to_bytes();
+    assert!(root.open_linked_pair(name, witness, 2, [0; 24]).is_err());
+    let (mut proposal, mut pin) = root.open_linked_pair(name, witness, 2, expected).unwrap();
+    for file in [&mut proposal, &mut pin] {
+        assert_eq!(file.identity().to_bytes(), expected);
+        let mut contents = Vec::new();
+        file.read_to_end(&mut contents).unwrap();
+        assert_eq!(contents, b"checked");
+    }
+    drop((proposal, pin));
+    assert!(root.open_linked_pair(name, name, 2, expected).is_err());
+    assert!(
+        root.open_linked_pair(name, OsStr::new("PROPOSED.YAML"), 2, expected)
+            .is_err()
+    );
+    assert!(root.open_linked_pair(name, witness, 1, expected).is_err());
+    fs::hard_link(&path, fixture.0.join("another")).unwrap();
+    assert!(root.open_linked_pair(name, witness, 3, expected).is_err());
+    fs::remove_file(fixture.0.join("another")).unwrap();
+    fs::remove_file(&other).unwrap();
+    fs::write(&other, b"checked").unwrap();
+    assert!(root.open_linked_pair(name, witness, 2, expected).is_err());
+}
 
 #[cfg(target_os = "linux")]
 #[test]

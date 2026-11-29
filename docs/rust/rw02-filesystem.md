@@ -22,6 +22,16 @@ original attribute only on the held descriptor. The installed Flatpak
 reads its [subfolder display label](rw02-portal-dialog.md#reopening-a-subfolder-of-an-existing-grant)
 through this operation.
 
+For a private settings copy, `Directory::open_linked_pair` requires two
+actual ASCII names observed in a bounded directory scan. Before it reads
+either file, it opens both entries for metadata and compares their file IDs
+and link counts to the original writer's ID and exactly two links. Linux
+then opens the pinned descriptors through procfs. Windows requests a read
+handle to each pinned object with `ReOpenFile`. The host controls the
+directory and its mount topology throughout the operation. A matching ID
+alone gives no authority to remove either entry after restart.
+[Windows handle reopening](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-reopenfile).
+
 | Operation | Linux | Windows |
 | --- | --- | --- |
 | Pin and descend | `O_DIRECTORY\|O_NOFOLLOW`, then `openat` on the parent fd | Drive or UNC root with backup semantics and open-reparse-point flags, then `NtCreateFile` with a retained `RootDirectory`. Directory handles deny delete sharing. |

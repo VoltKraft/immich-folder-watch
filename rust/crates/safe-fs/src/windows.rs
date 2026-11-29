@@ -123,6 +123,7 @@ unsafe extern "system" {
         bytes: u32,
     ) -> i32;
     fn GetFileType(file: RawHandle) -> u32;
+    fn ReOpenFile(original: RawHandle, access: u32, share: u32, flags: u32) -> RawHandle;
     fn GetFinalPathNameByHandleW(file: RawHandle, name: *mut u16, capacity: u32, flags: u32)
     -> u32;
     fn GetVolumeInformationByHandleW(
@@ -308,6 +309,24 @@ pub(super) fn open_file(parent: &File, name: &OsStr, requested: FileAccess) -> i
 
 pub(super) fn open_entry_for_metadata(parent: &File, name: &OsStr) -> io::Result<File> {
     open_relative(parent, name, READ_ATTRIBUTES, SHARE_ALL, FILE_OPEN, 0)
+}
+
+pub(super) fn read_pinned(pin: &File) -> io::Result<File> {
+    // SAFETY: pin owns a live filesystem handle. ReOpenFile grants a new
+    // synchronous read handle to that object, independent of its current name.
+    let handle = unsafe {
+        ReOpenFile(
+            pin.as_raw_handle(),
+            0x80000000,
+            SHARE_ALL,
+            OPEN_REPARSE_POINT,
+        )
+    };
+    if handle as isize == -1 {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: a successful ReOpenFile transfers ownership of the new handle.
+    public_handle(unsafe { File::from_raw_handle(handle) })
 }
 
 pub(super) fn entry_info(parent: &File, name: &OsStr) -> io::Result<ObjectInfo> {

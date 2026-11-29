@@ -85,6 +85,24 @@ pub struct FileIdentity {
     file: u128,
 }
 
+impl FileIdentity {
+    /// Identify a regular file through the caller's already open handle.
+    pub fn from_file(file: &File) -> io::Result<Self> {
+        let selected = native::info(file)?;
+        selected.require(EntryKind::File)?;
+        Ok(selected.identity)
+    }
+
+    /// Big-endian volume and file identifiers for comparison while a hard-link
+    /// witness preserves the object. The bytes alone cannot authorize recovery.
+    pub fn to_bytes(self) -> [u8; 24] {
+        let mut bytes = [0; 24];
+        bytes[..8].copy_from_slice(&self.volume.to_be_bytes());
+        bytes[8..].copy_from_slice(&self.file.to_be_bytes());
+        bytes
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EntryKind {
     Directory,
@@ -250,6 +268,61 @@ impl Directory {
             return Err(denied("expected the current single-link file"));
         }
         Ok(held)
+    }
+
+    /// Open the two canonical ASCII names of a hard-linked private payload.
+    /// The owner keeps the directory, its mounts and entries stable throughout
+    /// inspection. Enumeration rejects alternate spellings and short aliases.
+    /// Both metadata handles must match the independently recorded identity
+    /// before either data handle is opened.
+    pub fn open_linked_pair(
+        &self,
+        first: &OsStr,
+        second: &OsStr,
+        entry_limit: usize,
+        expected_id: [u8; 24],
+    ) -> io::Result<(VerifiedFile, VerifiedFile)> {
+        validate_child(first)?;
+        validate_child(second)?;
+        let a = first.as_encoded_bytes();
+        let b = second.as_encoded_bytes();
+        if !a.is_ascii() || !b.is_ascii() || a.eq_ignore_ascii_case(b) {
+            return Err(denied("expected two distinct canonical ASCII names"));
+        }
+        let entries = self.entries(entry_limit)?;
+        for name in [first, second] {
+            if !entries
+                .iter()
+                .any(|e| e.name == name && e.kind == EntryKind::File)
+            {
+                return Err(denied("missing canonical hard-link name"));
+            }
+        }
+        let first_pin = native::open_entry_for_metadata(&self.0.file, first)?;
+        let second_pin = native::open_entry_for_metadata(&self.0.file, second)?;
+        let first_info = native::info(&first_pin)?;
+        let second_info = native::info(&second_pin)?;
+        let identity = first_info.identity;
+        if identity.to_bytes() != expected_id
+            || !first_info.agrees_with_entry(identity, &second_info)
+            || first_info.links != 2
+            || second_info.links != 2
+        {
+            return Err(denied("expected exactly two links to one regular file"));
+        }
+        let open = |pin: &File, name: &OsStr| -> io::Result<VerifiedFile> {
+            let held = VerifiedFile {
+                file: native::read_pinned(pin)?,
+                parent: self.clone(),
+                name: name.to_owned(),
+                identity,
+            };
+            if !held.current_info()?.is_some_and(|info| info.links == 2) {
+                return Err(denied("hard-link pair changed during inspection"));
+            }
+            Ok(held)
+        };
+        Ok((open(&first_pin, first)?, open(&second_pin, second)?))
     }
 
     /// Claim a persistent empty lock file in a caller-controlled directory.

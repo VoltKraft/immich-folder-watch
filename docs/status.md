@@ -10,6 +10,12 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The new filesystem operation can read a prepared settings file through its
+two hard links. It checks the recorded file ID on metadata handles before
+opening either name for data. Fedora passed the 21 filesystem tests,
+including wrong identity, a third link and a byte-identical replacement.
+[Filesystem acquisition](rust/rw02-filesystem.md#acquisition-and-lifetime).
+
 At `767eb8e` Fedora passed 266 workspace tests and all 18 validation steps.
 Ubuntu x64 and ARM64 each passed 266 workspace tests and exercised the
 ordinary editor on X11 and Wayland. The local Windows Server 2025 x64

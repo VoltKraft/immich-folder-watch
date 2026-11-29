@@ -177,6 +177,15 @@ fn proc_fd(file: &File) -> String {
     format!("/proc/self/fd/{}", file.as_raw_fd())
 }
 
+pub(super) fn read_pinned(pin: &File) -> io::Result<File> {
+    let readable = OpenOptions::new()
+        .read(true)
+        .custom_flags(O_NONBLOCK)
+        .open(proc_fd(pin))?;
+    readable.try_lock_shared()?;
+    Ok(readable)
+}
+
 pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::Result<File> {
     if access == FileAccess::WriterLock {
         const O_RDWR: c_int = 2;
@@ -197,18 +206,19 @@ pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::
     }
     // The procfs magic link names this still-live fd. The original media name
     // can change here without selecting another object.
-    let readable = OpenOptions::new()
-        .read(true)
-        .write(access == FileAccess::WriterLock)
-        .custom_flags(O_NONBLOCK)
-        .open(proc_fd(&pinned))?;
+    let readable = if access == FileAccess::WriterLock {
+        OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(O_NONBLOCK)
+            .open(proc_fd(&pinned))?
+    } else {
+        read_pinned(&pinned)?
+    };
     if info(&readable)?.identity != selected.identity {
         return Err(denied(
             "media identity changed while acquiring a read handle",
         ));
-    }
-    if access != FileAccess::WriterLock {
-        readable.try_lock_shared()?;
     }
     Ok(readable)
 }
