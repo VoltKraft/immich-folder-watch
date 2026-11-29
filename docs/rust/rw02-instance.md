@@ -55,7 +55,14 @@ The four frozen target selections changed only the Linux socket's source
 digest relative to `f8cf167`. The offline selection receipt under
 `artifacts/rust/rw03-linux-legacy-endpoint/nofollow/artifacts/rust/combined-profile/endpoints-a0b06d0/receipt.json`
 has SHA-256 `58086af30b23bb2d92eb11153c892c5be2f7c0847596059bce3fd4a090b6862a`.
-The socket path and symlink tests also run on native Ubuntu ARM64.
+On native Ubuntu ARM64 at `6c2c0bb` both the product and Plasma GUI
+refused the linked or unprotected runtime ancestry and preserved an
+occupied socket name. The product workspace archive has SHA-256
+`21f5afa7420612bb87678cb88f99aa904e631f167597c2c8ccaa765bce4171a5`.
+The Plasma archive has SHA-256
+`5598a0a970ccef24deff72ce79f4ff22fde485f311fb2d73d9d5385852f7f691`.
+[Native product](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593672/job/141441713143) ·
+[Plasma GUI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593488/job/141439342530).
 
 On the corrected sources the Fedora x64 signed-coordinator comparison
 passed again. During a separate same-ID installed trial the signed worker

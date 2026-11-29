@@ -180,6 +180,30 @@ async fn foreign_unchanged_and_superseded_results_cannot_prepare_a_save() {
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn cancel_after_access_refuses_the_finished_report_and_preserves_a_new_attempt() {
+    let profile = Profile::new(ORIGINAL);
+    let mut editor = profile.open();
+    let draft = editor.begin_apply().unwrap();
+    let finished = check(&draft, None).await;
+    assert_eq!(finished.result().blocking_errors().count(), 0);
+    assert!(editor.cancel_apply(&draft));
+    assert!(!editor.cancel_apply(&draft));
+    assert!(matches!(
+        editor.prepare_apply(finished),
+        Err(PrepareApplyError::Superseded)
+    ));
+    let next = editor.begin_apply().unwrap();
+    let foreign = profile.open().begin_apply().unwrap();
+    assert!(!editor.cancel_apply(&draft));
+    assert!(!editor.cancel_apply(&foreign));
+    assert!(editor.prepare_apply(check(&next, None).await).is_ok());
+    assert_eq!(
+        fs::read(profile.path.join("config.yaml")).unwrap(),
+        ORIGINAL
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn preparation_checks_original_bytes_and_identical_replacement_before_handoff() {
     let profile = Profile::new(ORIGINAL);
     let path = profile.path.join("config.yaml");

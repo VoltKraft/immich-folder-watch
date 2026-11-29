@@ -1375,6 +1375,13 @@ permission check for its current draft. The comparison is recorded in
 
 #### Preparing the checked editor draft
 
+The host can cancel a particular pending attempt while keeping the editor
+open. On Fedora, cancellation after a successful complete access report
+made the report unusable. Repeating the cancellation or delivering it
+after a fresh attempt left the new attempt available. The original file
+retained its bytes. A cancellation issued for a different editor with the
+same file also left the pending attempt available.
+
 The [settings session](../../rust/apps/immich-folder-watch/src/settings_session.rs)
 pins the normalized configuration of each apply attempt. Only the complete
 access report for that attempt can prepare the edited YAML. A new attempt,
@@ -1593,6 +1600,25 @@ unoccupied backup sequence. All four shipping post-activity reads and
 eight original generations passed again. The local result at
 `artifacts/rust/rw03-startup-oracle-local/candidate-04-editor/product-startup/result.json`
 has SHA-256 `c79bcf152e227cb12f4305a13a33c14049963faefad426c77c5ca86bb498ab43`.
+
+At `9ae7773` both Ubuntu architectures and Windows ARM64 each completed
+four starts with the drained worker. The C# store reopened all four
+post-activity snapshots on each target. All eight original generations
+retained their YAML bytes, database digests and sequence numbers. The
+independent comparison checked the four tables and every row ID against
+the C# readbacks. Both Ubuntu targets passed 254 workspace tests each and
+Windows ARM64 passed 240. The verified six-archive readback has SHA-256
+`5fd8dbcde973ca85e26e667fbba09257d5622e3be9a8dfe18564ad975f5476fc`.
+[Native workspace and storage run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46291641349).
+
+On the local Windows Server 2025 x64 VM at the same revision the workspace
+passed 238 tests, three separate TLS tests and four repeated short-path
+tests. Both journal families preserved the eight generations and four C#
+post-activity readbacks. The writer remained held after drain. The guest
+shut down and all four base files retained their original hashes. The
+returned archive has SHA-256 `9923b74c68cbe342d26df3bf0fb4880b9bff93df705c32389421bc33f4844cc3`.
+[Workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46291641357) ·
+[Storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46291641386).
 
 #### Earlier startup observations
 

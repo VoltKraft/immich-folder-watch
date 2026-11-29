@@ -15,14 +15,29 @@ worker. Four starts rejected editors holding another profile or a substituted
 file with identical bytes. The original editor subsequently captured the
 same sequence and the shipping C# store reopened all four resulting snapshots.
 [Profile identity checks](rust/acceptance.md#recovery-after-draining-the-application-worker).
-At `6c2c0bb` the Fedora workspace passed 259 tests and all 18 validation
+Cancelling a particular settings check also discards a successful report that
+arrives late. A late cancellation for an older attempt preserves the newer edit.
+At `7ac0bf0` the Fedora workspace passed 259 tests and all 18 validation
 steps, including both trusted fifteen-request TLS permission trials.
+At `9ae7773` each of the four native targets preserved eight recovery
+generations. On each target the shipping store reopened four post-activity
+snapshots. The local Windows x64 VM passed 238 workspace tests and released
+its guest slot. [Native storage results](rust/acceptance.md#recovery-after-draining-the-application-worker).
 
 The Linux application now shares its launch socket implementation with the
 installed Rust GUI. On Fedora the signed 3.0.4 coordinator and the original signed GUI
 each ran in both launch orders with Rust. The same configuration could
 still start a second signed primary using another runtime directory.
 [Linux launch endpoint and signed comparison](rust/rw02-instance.md#linux-launch-endpoint-in-the-product).
+At `6c2c0bb` the product and Plasma GUI on native Ubuntu ARM64 each
+refused the linked runtime path. CodeQL checked 110 tracked Rust files per
+target. Windows reported zero findings. On Linux the two Digest findings
+remain open and block acceptance.
+[Original CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292599050).
+The local Windows x64 VM at the same revision completed both fifteen-request TLS
+trials. A 403 on asset deletion allowed the upload-only edit to proceed. The
+untrusted peer received zero HTTP requests, and the guest removed its temporary CA.
+[Compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593457).
 
 At `9ae7773` Fedora passed 254 workspace tests and all 18 validation steps.
 CodeQL ran 40 queries per target and verified all 107 source files in each

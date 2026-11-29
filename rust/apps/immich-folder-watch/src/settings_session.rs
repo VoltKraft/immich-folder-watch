@@ -216,6 +216,20 @@ impl SettingsSession {
         Ok(snapshot)
     }
 
+    /// Abandon this editor's pending Save and Apply. Even a successful access
+    /// report already in transit can no longer prepare this attempt. A delayed
+    /// cancellation for an older attempt leaves the current attempt available.
+    /// The caller can also drop the HTTP future to stop its pending requests.
+    pub fn cancel_apply(&mut self, attempt: &RuntimeConfig) -> bool {
+        self.take_apply_attempt(attempt)
+    }
+
+    fn take_apply_attempt(&mut self, attempt: &RuntimeConfig) -> bool {
+        self.applying
+            .take_if(|current| ptr::eq(current.as_ref(), attempt))
+            .is_some()
+    }
+
     /// Consume the complete result for the current attempt exactly once. Inspect
     /// its permission rows before this call if the desktop displays diagnostics.
     /// Blocking errors stop before serialization. Successful preparation keeps
@@ -231,14 +245,9 @@ impl SettingsSession {
         &mut self,
         checked: DraftAccess<'_>,
     ) -> Result<PreparedSettingsApply<'_>, PrepareApplyError> {
-        if !self
-            .applying
-            .as_deref()
-            .is_some_and(|current| ptr::eq(current, checked.draft()))
-        {
+        if !self.take_apply_attempt(checked.draft()) {
             return Err(PrepareApplyError::Superseded);
         }
-        self.applying = None;
         let blocking = checked
             .result()
             .blocking_errors()
