@@ -115,6 +115,17 @@ digests for `safe-fs/src/lib.rs` and `safe-fs/src/linux.rs`. The other
 17 files, including all four target graphs and both Windows renderer
 source archives, matched the preceding selection byte for byte.
 
+For Windows private settings proposal creation at `1a9bce5`, two Fedora x64
+runs using separate offline registries reproduced all 20 selection files.
+Both receipts have SHA-256
+`0b99b81352da87ee8a577d2e443363c3b55765fc7fca1802539d6c9cf419afde`.
+Compared with `fc86f79`, the Linux and both Windows project inventories
+each changed the digest of `rust/crates/safe-fs/src/windows.rs`. All four
+dependency graphs, the locks, renderer archives and notices matched the
+previous selection. The Fedora inventory worker's source receipt includes
+the same updated file. Its executable matched the original Fedora worker
+used for the installed Flatpak check at `fc86f79` byte for byte.
+
 ## Native Windows ARM64 editor and combined storage trial
 
 The ARM64 selection from the same original Fedora receipt has 251 normal/build package

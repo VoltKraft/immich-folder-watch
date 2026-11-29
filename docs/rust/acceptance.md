@@ -1656,6 +1656,16 @@ and a source name rebound to a different file containing identical bytes.
 [Windows adapter](../../rust/crates/safe-fs/src/windows.rs) ·
 [Native file tests](../../rust/crates/safe-fs/tests/handles.rs).
 
+A separate API trial on the local Server 2025 x64 VM used the same
+directory access and synchronously reopened the held output for attributes.
+NTFS created the second name and returned Win32 error 183 for an occupied
+name. The host verified both file identities, contents and link counts.
+The original guest ZIP has SHA-256
+`653b6f2065973aed135596f1b1db3e46d5557fb5f98db6112b68f3d44e4f365f`.
+Independent source review of `1a9bce5` found no blocking defect in the
+private stage operation. The installed Windows profile and its recovery
+after power loss still require separate evidence.
+
 On Fedora x64 four stages passed 28 fresh-process checks. C# reopened four
 copies of the proposed YAML and four corresponding database snapshots.
 The original 604-byte YAML and 45,056-byte database compared byte for byte
