@@ -4,20 +4,14 @@ use ifw_persistence::{
     account_history::HistoryError,
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::{AccountScopeError, LegacyTextProfile},
-    initialization::{
-        Initialization, InitializationError, ProfileStorage, SourceJournal,
-        initialize_profile_session,
-    },
+    initialization::{Initialization, InitializationError, ProfileStorage, SourceJournal},
     recovery::{CheckpointError, VerifiedGeneration},
     worker::{
         AlbumSession, MappingSource, Receipt, ReceiptError, ShutdownError, StorageHandle,
         StorageShutdown, StorageWorker, SubmitError,
     },
 };
-use std::{
-    fmt, io,
-    path::{Path, PathBuf},
-};
+use std::{fmt, io, path::Path};
 
 /// Inputs established by the host before opening an existing profile. The SHA-256
 /// covers the approved on-disk YAML bytes, including any encoding marker.
@@ -107,7 +101,7 @@ fn receive<T>(submitted: Result<Receipt<T>, SubmitError>) -> Result<T, WorkerSta
 /// drain. Drop order matters: even implicit shutdown joins the thread first.
 pub struct StorageSession {
     worker: ProfileStorage<StorageWorker>,
-    profile: SessionProfile,
+    writer_lease: PrivateProfileWriter,
     account_scope: String,
     text_profile: LegacyTextProfile,
     initialization: Initialization,
@@ -115,16 +109,11 @@ pub struct StorageSession {
     expired_tombstones: usize,
 }
 
-struct SessionProfile {
-    directory: PathBuf,
-    writer: PrivateProfileWriter,
-}
-
 /// Accepted jobs have finished. The original connection closes before the
 /// profile writer lease is released, including when the caller drops this value.
 pub struct QuiescedStorage {
     worker: ProfileStorage<StorageShutdown>,
-    profile: SessionProfile,
+    writer_lease: PrivateProfileWriter,
 }
 
 impl QuiescedStorage {
@@ -137,12 +126,10 @@ impl QuiescedStorage {
         directory: &ConfigDirectory,
         config: &ActiveConfigFile,
     ) -> Result<(), ConfigFileError> {
-        self.profile
-            .writer
-            .check_directory(&self.profile.directory)?;
+        self.writer_lease.check_current()?;
         if !directory
             .directory()
-            .same_directory(self.profile.writer.directory())?
+            .same_directory(self.writer_lease.directory())?
             || !self.worker.matches_editor(config)
         {
             return Err(ConfigFileError::DifferentProfile);
@@ -153,14 +140,12 @@ impl QuiescedStorage {
     /// Back up the committed database and original YAML under the worker's
     /// existing ownership. Callers can inspect failed writes before proceeding.
     pub fn backup(&mut self, sequence: u64) -> Result<VerifiedGeneration, CheckpointError> {
-        self.profile
-            .writer
-            .check_directory(&self.profile.directory)
+        self.writer_lease
+            .check_current()
             .map_err(CheckpointError::Profile)?;
         let result = self.worker.backup(sequence)?;
-        self.profile
-            .writer
-            .check_directory(&self.profile.directory)
+        self.writer_lease
+            .check_current()
             .map_err(CheckpointError::Profile)?;
         Ok(result)
     }
@@ -194,18 +179,16 @@ impl StorageSession {
         report_last_sync(None);
         file.recheck_original()
             .map_err(StorageStartError::Profile)?;
-        lease
-            .check_directory(profile.directory)
-            .map_err(StorageStartError::Profile)?;
-        let (initialization, writer) = initialize_profile_session(
-            profile.directory,
-            profile.journal,
-            profile.backup_root,
-            profile.sequence,
-            profile.profile_id,
-            profile.approved_config_sha256,
-        )
-        .map_err(StorageStartError::Initialize)?;
+        lease.check_current().map_err(StorageStartError::Profile)?;
+        let (initialization, writer) = lease
+            .initialize_storage(
+                &file,
+                profile.journal,
+                profile.backup_root,
+                profile.sequence,
+                profile.profile_id,
+            )
+            .map_err(StorageStartError::Initialize)?;
 
         let startup = || {
             let worker = writer.start().map_err(|e| {
@@ -228,10 +211,7 @@ impl StorageSession {
         match startup() {
             Ok((worker, albums, expired_tombstones)) => Ok(Self {
                 worker,
-                profile: SessionProfile {
-                    directory: profile.directory.to_owned(),
-                    writer: lease,
-                },
+                writer_lease: lease,
                 account_scope: account,
                 text_profile: profile.text_profile,
                 initialization,
@@ -290,7 +270,7 @@ impl StorageSession {
         MappingSource::new(
             &self.account_scope,
             source,
-            &self.profile.directory,
+            self.writer_lease.profile().logical_path(),
             self.text_profile,
         )
     }
@@ -299,7 +279,7 @@ impl StorageSession {
     pub fn quiesce(self) -> Result<QuiescedStorage, ShutdownError> {
         Ok(QuiescedStorage {
             worker: self.worker.quiesce()?,
-            profile: self.profile,
+            writer_lease: self.writer_lease,
         })
     }
 

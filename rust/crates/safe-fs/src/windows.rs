@@ -306,11 +306,12 @@ pub(super) fn open_file(parent: &File, name: &OsStr, requested: FileAccess) -> i
     .and_then(public_handle)
 }
 
+pub(super) fn open_entry_for_metadata(parent: &File, name: &OsStr) -> io::Result<File> {
+    open_relative(parent, name, READ_ATTRIBUTES, SHARE_ALL, FILE_OPEN, 0)
+}
+
 pub(super) fn entry_info(parent: &File, name: &OsStr) -> io::Result<ObjectInfo> {
-    info(
-        &open_relative(parent, name, READ_ATTRIBUTES, SHARE_ALL, FILE_OPEN, 0)
-            .and_then(public_handle)?,
-    )
+    info(&public_handle(open_entry_for_metadata(parent, name)?)?)
 }
 
 fn public_handle(file: File) -> io::Result<File> {

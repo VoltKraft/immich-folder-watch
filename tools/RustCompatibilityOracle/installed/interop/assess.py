@@ -33,10 +33,12 @@ EXPECTED_PROBE = '941d9567ad6c827e1b3b668aef6933d93133421b1de25c87c73f7fad75cb34
 EXPECTED_WORKER = '1df5522e13556332eb87523337eb4178f28765e4caa67d5945c3a4b38d94f5b0'
 FEDORA_45_WORKER = '942448297284a54eb6d4c97288a8689ef63c342c14595582f513ffaff6623034'
 PROFILE_LOCK_SOURCES = 'd4dec0c8afdd71fb1b49723ec9817b5a27ad036354e86d61971f0c6b00ce7430'
+SETTINGS_RESERVATION_SOURCES = '68e3b01ce234b236b09804d11f4d086b73dc1112734fd7ba65995a8ff617134c'
 FEDORA_45_WORKERS = {
     '272b655cf3040790c2e89456de23ced39598004ff6a0bcfa05bd6a8ebfeda422': FEDORA_45_WORKER,
     '0f76098b7aca7ba46cd27679ab6ddb39ce5659a9014d176ae1174913bf13935d': FEDORA_45_WORKER,
     PROFILE_LOCK_SOURCES: 'f921134ed1650ade654d8021a457426dc4033875799237a58dbd367e5e358f0d',
+    SETTINGS_RESERVATION_SOURCES: '8d53d4f8cf36604db8440856d9b43bf4c71af3767cdbd7db8b769ee75dbc89f4',
 }
 HOSTED_WORKERS = {
     'x86_64': 'b6dca5baf73e334819c5aa7984b163b5ced423f0be8f43927e3622982caf0650',
@@ -46,6 +48,7 @@ PROFILE_LOCK_HOSTED_WORKERS = {
     'x86_64': 'e5172a5747a7e37d87fa7ab35e695b1469a76431016d4dfd6160f3be5907259a',
     'aarch64': '8dadab35ab1e63ddb46a89d04bc20a915b8265b749388eacd7ff7b1734e638c8',
 }
+SETTINGS_RESERVATION_HOSTED_WORKERS = {}
 WORKER_CONFIG = '/qa/worker-profile/config'
 WORKER_LAUNCH = '#!/bin/sh\nset -eu\nexport XDG_CONFIG_HOME=' + WORKER_CONFIG + '\nexec /app/bin/ifw-performance-worker\n'
 QUALIFIED_SOURCES = {
@@ -116,6 +119,9 @@ def worker_digest(manifest, arch, hosted):
     """Select a measured native executable for the Git-archived worker profile."""
     source = hashlib.sha256(manifest).hexdigest()
     if hosted:
+        if source == SETTINGS_RESERVATION_SOURCES:
+            require(arch in SETTINGS_RESERVATION_HOSTED_WORKERS, 'The matching native Ubuntu worker must be measured first')
+            return SETTINGS_RESERVATION_HOSTED_WORKERS[arch]
         return (PROFILE_LOCK_HOSTED_WORKERS if source == PROFILE_LOCK_SOURCES else HOSTED_WORKERS)[arch]
     if source in FEDORA_45_WORKERS:
         release = platform.freedesktop_os_release()

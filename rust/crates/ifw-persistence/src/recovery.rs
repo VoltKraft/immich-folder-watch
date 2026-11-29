@@ -1,7 +1,9 @@
 //! Seal the original shipping config and standalone SQLite backup as one recovery generation.
 use crate::{
     backup::{BackupError, PinnedBackup, generation_name, ordinary_path},
-    config_file::{ActiveConfigFile, ConfigFileError},
+    config_file::{
+        ActiveConfigFile, ConfigDirectory, ConfigFileError, require_settings_transaction_absent,
+    },
     pre_migration::{ExistingLayout, PreMigrationBackup},
     validate_input,
     worker::StorageShutdown,
@@ -180,6 +182,25 @@ pub(super) fn private_root(path: &Path) -> Result<Directory, RecoveryError> {
     Ok(Directory::open_root(&path)?)
 }
 
+pub(super) fn profile_directory(path: &Path) -> Result<ConfigDirectory, RecoveryError> {
+    ConfigDirectory::open(&directory_path(path)?).map_err(|_| RecoveryError::Io)
+}
+
+/// Check the reserved entry through the original directory, then confirm the
+/// pathname still denotes that directory before using SQLite or starting a backup.
+pub(super) fn require_current_settings_profile(
+    profile: &ConfigDirectory,
+) -> Result<(), ConfigFileError> {
+    require_settings_transaction_absent(profile.directory())?;
+    if !profile
+        .directory()
+        .same_directory(&Directory::open_root(profile.logical_path())?)?
+    {
+        return Err(ConfigFileError::DirectoryChanged);
+    }
+    Ok(())
+}
+
 /// Backup location and profile identity selected when the storage worker started.
 pub(super) struct RecoveryDestination {
     path: PathBuf,
@@ -230,9 +251,11 @@ impl RecoveryDestination {
     pub(super) fn capture(
         &self,
         worker: &mut StorageShutdown,
+        profile: &ConfigDirectory,
         config: &mut AdmittedConfig,
         sequence: u64,
     ) -> Result<VerifiedGeneration, CheckpointError> {
+        require_current_settings_profile(profile).map_err(CheckpointError::Profile)?;
         self.check_directory().map_err(CheckpointError::Recovery)?;
         single_link(&config.file).map_err(CheckpointError::Recovery)?;
         check_bytes(&mut config.file, &config.original).map_err(CheckpointError::Recovery)?;
@@ -291,11 +314,9 @@ impl AdmittedConfig {
 }
 
 pub(super) fn admit_config(
-    path: &Path,
+    directory: &Directory,
     expected_config_sha256: [u8; 32],
 ) -> Result<AdmittedConfig, RecoveryError> {
-    let path = directory_path(path)?;
-    let directory = Directory::open_root(&path)?;
     // On Linux the adapter rejects hard links before opening a data descriptor.
     // Closing a separate descriptor on a live SQLite file would release process locks.
     let mut file = directory

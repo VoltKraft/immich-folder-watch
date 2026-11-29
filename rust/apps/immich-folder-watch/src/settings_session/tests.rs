@@ -90,6 +90,49 @@ async fn check(snapshot: &RuntimeConfig, deny: Option<AccessRequest>) -> DraftAc
 }
 
 #[tokio::test(flavor = "current_thread")]
+async fn reservation_blocks_editor_admission_and_consumes_a_checked_preparation() {
+    use ifw_persistence::config_file::SETTINGS_TRANSACTION_RESERVATION;
+
+    let profile = Profile::new(ORIGINAL);
+    let mut editor = profile.open();
+    let snapshot = editor.begin_apply().unwrap();
+    let prepared = editor.prepare_apply(check(&snapshot, None).await).unwrap();
+    let reservation = profile.path.join(SETTINGS_TRANSACTION_RESERVATION);
+    fs::create_dir(&reservation).unwrap();
+
+    assert!(matches!(
+        SettingsSession::open(
+            ConfigDirectory::open(&profile.path).unwrap(),
+            LegacyTextProfile::IcuUnicode15_1,
+        ),
+        Err(SettingsError::Source(
+            ConfigFileError::SettingsTransactionReservationPresent
+        ))
+    ));
+    assert!(matches!(
+        prepared.recheck_source(),
+        Err(ConfigFileError::SettingsTransactionReservationPresent)
+    ));
+    assert!(matches!(
+        editor.begin_apply(),
+        Err(SettingsError::Source(
+            ConfigFileError::SettingsTransactionReservationPresent
+        ))
+    ));
+    fs::remove_dir(reservation).unwrap();
+    assert!(matches!(
+        editor.prepare_apply(check(&snapshot, None).await),
+        Err(PrepareApplyError::Superseded)
+    ));
+    let fresh = editor.begin_apply().unwrap();
+    assert!(editor.prepare_apply(check(&fresh, None).await).is_ok());
+    assert_eq!(
+        fs::read(profile.path.join("config.yaml")).unwrap(),
+        ORIGINAL
+    );
+}
+
+#[tokio::test(flavor = "current_thread")]
 async fn preparation_uses_checked_normalized_bytes_and_only_required_failures_block() {
     let profile = Profile::new(ORIGINAL);
     let mut session = profile.open();

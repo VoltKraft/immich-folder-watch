@@ -2,7 +2,10 @@
 use crate::{
     SnapshotError,
     backup::{self, BackupError, PinnedBackup},
-    config_file::ActiveConfigFile,
+    config_file::{
+        ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter,
+        require_settings_transaction_absent,
+    },
     pre_migration::{ExistingLayout, PreMigrationBackup, inspect_catalog, v1_catalog},
     recovery::{
         self, AdmittedConfig, CheckpointError, RecoveryDestination, RecoveryError,
@@ -53,6 +56,7 @@ impl InitializedWriter {
 /// the original recovery destination travel together through start and drain.
 pub struct ProfileStorage<T> {
     storage: T,
+    profile: ConfigDirectory,
     recovery: RecoveryDestination,
     config: AdmittedConfig,
 }
@@ -64,6 +68,7 @@ impl<T> ProfileStorage<T> {
     ) -> Result<ProfileStorage<U>, E> {
         Ok(ProfileStorage {
             storage: operation(self.storage)?,
+            profile: self.profile,
             recovery: self.recovery,
             config: self.config,
         })
@@ -102,7 +107,7 @@ impl ProfileStorage<StorageShutdown> {
     /// owner continues excluding other writers until this value is dropped.
     pub fn backup(&mut self, sequence: u64) -> Result<VerifiedGeneration, CheckpointError> {
         self.recovery
-            .capture(&mut self.storage, &mut self.config, sequence)
+            .capture(&mut self.storage, &self.profile, &mut self.config, sequence)
     }
 }
 
@@ -120,6 +125,7 @@ pub enum SourceOutcome {
 #[derive(Debug, PartialEq, Eq)]
 pub enum InitializationFailure {
     Backup(BackupError),
+    Profile(ConfigFileError),
     Recovery(RecoveryError),
     Source(SnapshotError),
     Busy,
@@ -132,6 +138,7 @@ impl fmt::Display for InitializationFailure {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Backup(error) => error.fmt(out),
+            Self::Profile(error) => error.fmt(out),
             Self::Recovery(error) => error.fmt(out),
             Self::Source(error) => error.fmt(out),
             Self::Busy => out.write_str("SQLite initialization was busy"),
@@ -335,6 +342,8 @@ fn extend_schema(tx: &Transaction<'_>, layout: ExistingLayout) -> rusqlite::Resu
 /// and sidecars. The backup destination follows [`PinnedBackup::save`].
 /// An application taking over a live profile must separately exclude old workers
 /// and their re-entry. This storage operation holds a SQLite writer reservation.
+/// A settings transaction entry in the database's parent blocks initialization,
+/// including for callers that initialize the database without opening its YAML.
 ///
 /// The writer opens the existing file with a private cache and FULL synchronous
 /// mode. A pending rollback journal requires separate recovery. A fresh reader
@@ -350,8 +359,28 @@ pub fn initialize_existing(
     private_backup_root: &Path,
     sequence: u64,
 ) -> Result<Initialization, InitializationError> {
-    initialize(source, journal, private_backup_root, sequence, |_| Ok(()))
-        .map(|(receipt, _)| receipt)
+    backup::ordinary_path(source)
+        .map_err(source_failure)
+        .map_err(before)?;
+    let parent = source
+        .parent()
+        .ok_or_else(|| before(InitializationFailure::Source(SnapshotError::NotRegularFile)))?;
+    let directory = ConfigDirectory::open(parent).map_err(|error| {
+        if error == ConfigFileError::Io(io::ErrorKind::NotFound) {
+            before(InitializationFailure::Source(SnapshotError::Unavailable))
+        } else {
+            before(InitializationFailure::Profile(error))
+        }
+    })?;
+    initialize(
+        &directory,
+        source,
+        journal,
+        private_backup_root,
+        sequence,
+        |_| Ok(()),
+    )
+    .map(|(receipt, _)| receipt)
 }
 
 /// Seal and verify the original config and database together before initializing the database.
@@ -417,12 +446,76 @@ pub fn initialize_profile_session(
     profile_id: [u8; 32],
     expected_config_sha256: [u8; 32],
 ) -> Result<(Initialization, ProfileStorage<InitializedWriter>), InitializationError> {
+    let profile = recovery::profile_directory(profile_dir)
+        .map_err(|error| before(InitializationFailure::Recovery(error)))?;
+    initialize_selected_profile(
+        profile,
+        journal,
+        private_backup_root,
+        sequence,
+        profile_id,
+        ConfigApproval::Digest(expected_config_sha256),
+    )
+}
+
+impl PrivateProfileWriter {
+    /// Start on the exact directory protected by this lease. Bind the YAML
+    /// selected for recovery to the held file used to derive the worker account.
+    /// The caller keeps this lease until the resulting connection has closed.
+    pub fn initialize_storage(
+        &self,
+        original: &ActiveConfigFile,
+        journal: SourceJournal,
+        private_backup_root: &Path,
+        sequence: u64,
+        profile_id: [u8; 32],
+    ) -> Result<(Initialization, ProfileStorage<InitializedWriter>), InitializationError> {
+        self.check_current()
+            .map_err(|error| before(InitializationFailure::Profile(error)))?;
+        initialize_selected_profile(
+            self.profile().clone(),
+            journal,
+            private_backup_root,
+            sequence,
+            profile_id,
+            ConfigApproval::Held(original),
+        )
+    }
+}
+
+enum ConfigApproval<'a> {
+    Digest([u8; 32]),
+    Held(&'a ActiveConfigFile),
+}
+
+fn initialize_selected_profile(
+    profile: ConfigDirectory,
+    journal: SourceJournal,
+    private_backup_root: &Path,
+    sequence: u64,
+    profile_id: [u8; 32],
+    approval: ConfigApproval<'_>,
+) -> Result<(Initialization, ProfileStorage<InitializedWriter>), InitializationError> {
+    require_settings_transaction_absent(profile.directory())
+        .map_err(|error| before(InitializationFailure::Profile(error)))?;
     let recovery = RecoveryDestination::open(private_backup_root, profile_id)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
-    let mut config = recovery::admit_config(profile_dir, expected_config_sha256)
+    let digest = match approval {
+        ConfigApproval::Digest(digest) => digest,
+        ConfigApproval::Held(original) => original.original_sha256(),
+    };
+    let mut config = recovery::admit_config(profile.directory(), digest)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
+    if let ConfigApproval::Held(original) = approval
+        && !config.matches_editor(original)
+    {
+        return Err(before(InitializationFailure::Profile(
+            ConfigFileError::EntryChanged,
+        )));
+    }
     let (receipt, writer) = initialize(
-        &profile_dir.join("sync-state.db"),
+        &profile,
+        &profile.logical_path().join("sync-state.db"),
         journal,
         private_backup_root,
         sequence,
@@ -442,6 +535,7 @@ pub fn initialize_profile_session(
         receipt,
         ProfileStorage {
             storage: writer,
+            profile,
             recovery,
             config,
         },
@@ -449,12 +543,15 @@ pub fn initialize_profile_session(
 }
 
 fn initialize(
+    profile: &ConfigDirectory,
     source: &Path,
     journal: SourceJournal,
     private_backup_root: &Path,
     sequence: u64,
     seal_generation: impl FnOnce(&Initialization) -> Result<(), RecoveryError>,
 ) -> Result<(Initialization, InitializedWriter), InitializationError> {
+    recovery::require_current_settings_profile(profile)
+        .map_err(|error| before(InitializationFailure::Profile(error)))?;
     admit_journal(source, journal).map_err(before)?;
     // Inspect through a read-only connection before opening a writer. Keep its
     // read transaction until reservation, then obtain a fresh view under the
@@ -473,6 +570,9 @@ fn initialize(
         .map_err(InitializationFailure::from)
         .map_err(before)?;
     drop(preflight);
+    if let Err(error) = recovery::require_current_settings_profile(profile) {
+        return Err(abort(tx, InitializationFailure::Profile(error), None));
+    }
     let result = match backup_reserved(&tx, source, journal, private_backup_root, sequence) {
         Ok(result) => result,
         Err(cause) => return Err(abort(tx, cause, None)),

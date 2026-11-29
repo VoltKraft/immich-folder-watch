@@ -27,6 +27,7 @@ pub enum ConfigFileError {
     PrivateProfile(RecoveryError),
     DirectoryChanged,
     WriterLockChanged,
+    SettingsTransactionReservationPresent,
 }
 
 impl fmt::Display for ConfigFileError {
@@ -48,6 +49,9 @@ impl fmt::Display for ConfigFileError {
             Self::PrivateProfile(error) => error.fmt(f),
             Self::DirectoryChanged => f.write_str("the selected profile directory has changed"),
             Self::WriterLockChanged => f.write_str("the profile writer lock has changed"),
+            Self::SettingsTransactionReservationPresent => {
+                f.write_str("the profile contains a reserved settings transaction entry")
+            }
         }
     }
 }
@@ -60,7 +64,21 @@ impl From<io::Error> for ConfigFileError {
     }
 }
 
+/// Per-profile name reserved for settings transaction recovery.
+pub const SETTINGS_TRANSACTION_RESERVATION: &str = "settings-transactions";
+
+/// Check the reserved settings transaction name under this held profile directory.
+/// Any occupant requires inspection before normal startup. Absence describes
+/// this lookup only. The host retains responsibility for writer exclusion.
+pub fn require_settings_transaction_absent(profile: &Directory) -> Result<(), ConfigFileError> {
+    if profile.entry_present(OsStr::new(SETTINGS_TRANSACTION_RESERVATION))? {
+        return Err(ConfigFileError::SettingsTransactionReservationPresent);
+    }
+    Ok(())
+}
+
 /// A selected profile directory and the absolute spelling used for relative settings.
+#[derive(Clone)]
 pub struct ConfigDirectory {
     directory: Directory,
     logical_path: PathBuf,
@@ -89,28 +107,47 @@ impl ConfigDirectory {
 /// The host owns the private profile and its stable ancestors, protects the
 /// lock entry and has separately stopped and excluded legacy writers.
 pub struct PrivateProfileWriter {
-    directory: Directory,
+    profile: ConfigDirectory,
     lock: FileLock,
 }
 
 impl PrivateProfileWriter {
-    /// Open or create the persistent empty writer.lock relative to the private
-    /// directory. Contention is reported as an I/O error of kind WouldBlock.
+    /// Check the transaction reservation before opening the persistent empty
+    /// writer.lock and again under the acquired lock. Contention is reported
+    /// as an I/O error of kind WouldBlock.
     pub fn acquire(path: &Path) -> Result<Self, ConfigFileError> {
         let directory = private_root(path).map_err(ConfigFileError::PrivateProfile)?;
+        require_settings_transaction_absent(&directory)?;
         let lock = directory.try_lock_file(OsStr::new("writer.lock"))?;
-        Ok(Self { directory, lock })
+        require_settings_transaction_absent(&directory)?;
+        Ok(Self {
+            profile: ConfigDirectory {
+                directory,
+                logical_path: path.to_owned(),
+            },
+            lock,
+        })
     }
 
     pub fn directory(&self) -> &Directory {
-        &self.directory
+        self.profile.directory()
+    }
+
+    pub fn profile(&self) -> &ConfigDirectory {
+        &self.profile
+    }
+
+    /// Check the original path and lock before inspecting the reservation.
+    pub fn check_current(&self) -> Result<(), ConfigFileError> {
+        self.check_directory(self.profile.logical_path())?;
+        require_settings_transaction_absent(self.directory())
     }
 
     /// Recheck the SQLite pathname's parent against the held profile before
     /// handing it to the initializer. The host keeps the path stable thereafter.
     pub fn check_directory(&self, path: &Path) -> Result<(), ConfigFileError> {
         let current = private_root(path).map_err(ConfigFileError::PrivateProfile)?;
-        if !self.directory.same_directory(&current)? {
+        if !self.directory().same_directory(&current)? {
             return Err(ConfigFileError::DirectoryChanged);
         }
         if !self.lock.is_current()? {
@@ -127,6 +164,10 @@ pub struct ActiveConfigFile {
 }
 
 impl ActiveConfigFile {
+    pub(super) fn original_sha256(&self) -> [u8; 32] {
+        self.original_sha256
+    }
+
     /// Open the ordinary, single-link config.yaml relative to an admitted private
     /// directory. The document retains its encoding and any decoding errors. Only
     /// the product decoder decides whether it can be turned into an editable draft.
@@ -270,6 +311,56 @@ mod tests {
         fn drop(&mut self) {
             fs::remove_dir_all(&self.0).unwrap();
         }
+    }
+
+    #[test]
+    fn the_settings_reservation_rejects_files_and_even_empty_directories() {
+        let profile = Profile::new();
+        let directory = Directory::open_root(&profile.0).unwrap();
+        let reservation = profile.0.join("settings-transactions");
+        assert_eq!(require_settings_transaction_absent(&directory), Ok(()));
+        assert!(!reservation.exists());
+        fs::write(&reservation, b"unrecognized reservation").unwrap();
+        assert_eq!(
+            require_settings_transaction_absent(&directory),
+            Err(ConfigFileError::SettingsTransactionReservationPresent)
+        );
+        assert_eq!(fs::read(&reservation).unwrap(), b"unrecognized reservation");
+        fs::remove_file(&reservation).unwrap();
+        fs::create_dir(&reservation).unwrap();
+        assert!(matches!(
+            PrivateProfileWriter::acquire(&profile.0),
+            Err(ConfigFileError::SettingsTransactionReservationPresent)
+        ));
+        assert!(!profile.0.join("writer.lock").exists());
+        assert_eq!(fs::read_dir(&reservation).unwrap().count(), 0);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn the_settings_reservation_checks_only_the_held_directory_and_leaf() {
+        use std::os::unix::fs::symlink;
+        let root = Profile::new();
+        let selected = root.0.join("selected");
+        let moved = root.0.join("moved");
+        fs::create_dir(&selected).unwrap();
+        let held = Directory::open_root(&selected).unwrap();
+        fs::rename(&selected, &moved).unwrap();
+        fs::create_dir(&selected).unwrap();
+        let replacement = Directory::open_root(&selected).unwrap();
+        let target = root.0.join("missing");
+        symlink(&target, moved.join("settings-transactions")).unwrap();
+        symlink(&target, selected.join("unrelated")).unwrap();
+        assert_eq!(
+            require_settings_transaction_absent(&held),
+            Err(ConfigFileError::SettingsTransactionReservationPresent)
+        );
+        assert_eq!(require_settings_transaction_absent(&replacement), Ok(()));
+        assert_eq!(
+            fs::read_link(moved.join("settings-transactions")).unwrap(),
+            target
+        );
+        assert!(!target.exists());
     }
 
     #[test]

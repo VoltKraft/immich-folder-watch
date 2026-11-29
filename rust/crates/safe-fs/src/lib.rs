@@ -190,6 +190,19 @@ impl Directory {
         )
     }
 
+    /// Check whether a name under this held directory is occupied. A link or
+    /// reparse point counts as present. Never follow the entry or open its data.
+    pub fn entry_present(&self, name: &OsStr) -> io::Result<bool> {
+        validate_child(name)?;
+        match native::open_entry_for_metadata(&self.0.file, name) {
+            Ok(_) => Ok(true),
+            // ENOENT on Linux and ERROR_FILE_NOT_FOUND on Windows. A missing
+            // volume or inaccessible parent must not certify an absent child.
+            Err(error) if error.raw_os_error() == Some(2) => Ok(false),
+            Err(error) => Err(error),
+        }
+    }
+
     /// Read a Linux user attribute from this open directory. The size of
     /// the supplied buffer bounds the read even if the attribute changes.
     #[cfg(target_os = "linux")]

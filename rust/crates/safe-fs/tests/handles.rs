@@ -210,6 +210,8 @@ fn linked_directory_and_disguised_root_fail_closed_during_enumeration() {
     }
     let root = profile.root();
     let link = profile.0.join("link");
+    assert!(root.entry_present(OsStr::new("link")).unwrap());
+    assert!(!root.entry_present(OsStr::new("absent")).unwrap());
     assert!(Directory::open_root(&link).is_err());
     assert!(Directory::open_root(&link.join(".")).is_err());
     assert!(root.open_directory(OsStr::new("link")).is_err());
@@ -235,11 +237,13 @@ fn reserved_names_and_invalid_components_never_authorize_media() {
         "a/../b",
         "a\0b",
     ] {
+        assert!(root.entry_present(OsStr::new(invalid)).is_err());
         assert!(root.open_file(OsStr::new(invalid)).is_err());
         assert!(root.open_directory(OsStr::new(invalid)).is_err());
     }
     #[cfg(windows)]
     for invalid in [r"a\b", "Grüße-雪:stream", "name.", "name "] {
+        assert!(root.entry_present(OsStr::new(invalid)).is_err());
         assert!(root.open_file(OsStr::new(invalid)).is_err());
     }
     assert!(root.entries(1).is_err());

@@ -1445,6 +1445,38 @@ untrusted issuer blocked preparation before any HTTP request. The input
 files retained their original digests throughout.
 [Native test and reports](../../tools/rust-qa/config-validation/apply-connection/README.md).
 
+#### Reserved settings entry in the active profile
+
+The application reserves the immediate child name `settings-transactions`
+in each selected profile. The native lookup is relative to the held profile
+directory. A file, directory or link at that name stops normal admission,
+including when the YAML still has one link and its approved bytes. A lookup
+error also stops admission. An occupied name requires inspection of the
+original profile. Its presence alone cannot identify a particular transaction
+or authorize cleanup.
+
+The editor checks at open, before starting an apply attempt and when validating
+a prepared edit. Storage checks before creating the writer lock, after taking
+it and after the first status callback before opening SQLite. Direct database
+and paired-profile initialization and post-drain backups also check the
+profile. Application startup passes the writer's original directory to
+initialization and compares the YAML file used for the recovery set with
+the held file from which it derived the sync account. A marker present before
+the backup prevents reservation of its sequence. The host still has to
+exclude legacy writers throughout. The
+separate replacement experiment below used its own private ledger.
+[Storage fixture](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+On Fedora x64 the rollback-journal and WAL profiles each ran two starts.
+Each start first encountered a pre-existing marker, and in a separate run
+the first status callback created one. Tracing all eight refused processes
+observed no access to SQLite or the backup directory and no worker thread
+creation. After draining, both backup APIs refused the reservation. Moving
+the fixture marker aside allowed the same sequence on all four starts. The
+shipping store reopened all four post-activity snapshots. The traced results
+are in `artifacts/rust/rw03-reservation-native/trace-receipt.json`
+(SHA-256 `280ddcbb64bb2daa84946994ee711d63f1a5f8a304413f4c74a30b5b081972cb`).
+
 #### Linux configuration replacement after process termination
 
 A separate Fedora x64 experiment applied the proposed replacement to private

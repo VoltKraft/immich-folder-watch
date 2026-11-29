@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import sqlite3
+import stat
 
 from evidence import sha256, write_json
 from product_initialization import ROOT, RUNTIME_VERSION, comparable, standalone, state
@@ -49,6 +50,65 @@ def set_size(db, size):
     db.commit()
 
 
+def reserved_inputs(area):
+    members = {}
+    for root in (area / "profile", area / "backups"):
+        for item in (root, *root.rglob("*")):
+            metadata = item.lstat()
+            row = {"mode": metadata.st_mode, "device": metadata.st_dev, "id": metadata.st_ino,
+                   "links": metadata.st_nlink, "mtimeNs": metadata.st_mtime_ns}
+            if stat.S_ISREG(metadata.st_mode):
+                row.update(bytes=metadata.st_size, sha256=sha256(item))
+            elif not stat.S_ISDIR(metadata.st_mode):
+                raise ValueError("Unexpected entry in the private startup fixture")
+            members[item.relative_to(area).as_posix()] = row
+    return members
+
+
+def check_reserved_start(app, area, journal, phase, external_id, approved, account, env):
+    marker = area / "profile/settings-transactions"
+    marker.mkdir(mode=0o700)
+    (marker / "fixture-data").write_bytes(b"reserved before startup")
+    before = reserved_inputs(area)
+    if (before["profile/config.yaml"]["links"] != 1 or before["profile/config.yaml"]["sha256"] != approved
+            or ("profile/writer.lock" in before) != (phase == 2)):
+        raise ValueError("Expected the approved single-link YAML and the original writer-lock state")
+    if journal == "wal" and not {"profile/sync-state.db-wal", "profile/sync-state.db-shm"} <= before.keys():
+        raise ValueError("Expected a real WAL and shared index during the reserved start")
+    result_file = area / f"pending-start-{phase}.json"
+    args = [area, journal, str(phase), external_id, approved, account]
+    result = command([app, "--reserved-start", *args], env, result_file)
+    after = reserved_inputs(area)
+    refusal = {"refused": "settings-transaction-reservation-present", "historyCallbacks": 0,
+               "clearCallbacks": 0, "clockCallbacks": 0}
+    if result != refusal or after != before:
+        raise ValueError("The reserved start reached the worker or changed the profile or its backups")
+    inventory = area / f"pending-inputs-{phase}.json"
+    write_json(inventory, {"before": before, "after": after})
+    marker.rename(area / f"reserved-before-start-{phase}")
+
+    before = reserved_inputs(area)
+    callback_file = area / f"reserved-clear-{phase}.json"
+    result = command([app, "--reserve-at-clear", *args], env, callback_file)
+    after = reserved_inputs(area)
+    reservation = "profile/settings-transactions"
+    lock = "profile/writer.lock"
+    if (result != {**refusal, "historyCallbacks": 1, "clearCallbacks": 1}
+            or set(after) != set(before) | {reservation, reservation + "/fixture-data", lock}
+            or after[lock]["bytes"] != 0 or after[lock]["links"] != 1
+            or (marker / "fixture-data").read_bytes() != b"reserved at status clear"
+            or any(after[key] != row for key, row in before.items() if key != "profile")):
+        raise ValueError("The reservation created by the clear callback did not stop SQLite startup")
+    # This directory acquired the callback's child and, on the first start, the writer lock.
+    if any(after["profile"][key] != before["profile"][key] for key in ("device", "id", "mode")):
+        raise ValueError("The callback's selected profile directory changed identity")
+    callback_inventory = area / f"reserved-clear-inputs-{phase}.json"
+    write_json(callback_inventory, {"before": before, "after": after})
+    marker.rename(area / f"reserved-at-clear-{phase}")
+    return {"result": sha256(result_file), "inventory": sha256(inventory),
+            "clearResult": sha256(callback_file), "clearInventory": sha256(callback_inventory)}
+
+
 def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
     output = output.resolve()
     if not output.is_relative_to((ROOT / "artifacts/rust").resolve()):
@@ -91,7 +151,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
         approved = command([*csharp, "--check-migration-config", area, "profile/config.yaml"], env, area / "approval.json")
         if approved != {**identity, "sha256": sha256(config), "valid": True, "category": "valid"}:
             raise ValueError("The shipping validator did not approve the exact source YAML")
-        generations = {}
+        generations, reservation_checks = {}, {}
         for phase, cutoff in ((1, EXPIRY), (2, NEXT)):
             before = area / f"before-{phase}.db"
             size = 500 + phase
@@ -116,6 +176,8 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
                         raise ValueError("The startup marker was not committed exclusively in the original WAL")
                     for suffix in ("", "-wal"):
                         shutil.copyfile(str(source) + suffix, area / f"before-{phase}.raw{suffix}")
+                reservation_checks[str(phase)] = check_reserved_start(
+                    app, area, journal, phase, external_id, approved["sha256"], account, env)
                 started = command([app, area, journal, str(phase), external_id, approved["sha256"], account],
                                   env, area / f"start-{phase}.json")
             generation = inspect_generation(area, phase, external_id, verifier, env, started, baseline, raw)
@@ -146,9 +208,13 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             startup_fields = {"history": [None, ref["restored"]], "expired": ref["expired"], "revoked": 1,
                               "configuredAlbumPresent": ref["configuredAlbum"] is not None,
                               "failedWrites": int(phase == 2), "stopped": True, "clockAfterRestore": True,
-                              "contendedAtClock": True, "competingProcess": True, "drainedWriterBusy": True, "foreignEditorRefused": True, "configuredSourceRead": ref["configuredSourceRead"]}
+                              "contendedAtClock": True, "competingProcess": True, "drainedWriterBusy": True,
+                              "pendingBackupRefused": True, "foreignEditorRefused": True, "configuredSourceRead": ref["configuredSourceRead"]}
             if any(started[k] != v for k, v in startup_fields.items()):
                 raise ValueError("The application startup and shipping worker sequence disagree")
+            reserved = area / f"reserved-after-drain-{phase}"
+            if set(p.name for p in reserved.iterdir()) != {"fixture-data"} or (reserved / "fixture-data").read_bytes() != b"reserved after drain":
+                raise ValueError("The refused backup changed the fixture owner's reservation")
             if any(comparable(state(file)) != comparable(expected) for file in (source, copy, reference)):
                 raise ValueError("A reopened mapping, journal, account history or album differs from shipping")
             names = {p.name for p in (area / "backups").iterdir()}
@@ -164,7 +230,8 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
                 raise ValueError("Restart changed an original pre-start generation")
             if tree(area / "backups" / f"ifw-backup-{int(phase) + 100:016x}") != evidence["postActivity"]:
                 raise ValueError("Restart changed an original post-activity generation")
-        cases[journal] = {"profileId": external_id, "configSha256": approved["sha256"], "generations": generations}
+        cases[journal] = {"profileId": external_id, "configSha256": approved["sha256"],
+                          "generations": generations, "reservationChecks": reservation_checks}
     if any(sha256(file) != programs[file.name] for file in (app, verifier, assembly, core)):
         raise ValueError("A native program changed during the startup exchange")
     report = {**identity, "programs": programs, "cases": cases}

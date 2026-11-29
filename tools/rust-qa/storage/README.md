@@ -187,6 +187,16 @@ Both attempts are refused before reserving the generation. The editor of
 the original profile checks its own draft and takes the backup on the same
 sequence. The native receipt records the refused foreign editor and the number of failed writes.
 
+The fixture also occupies `settings-transactions` in the actual profile while
+the approved YAML is still present. An attempted start must stop before its
+first callback. A second attempt creates the marker in the first status
+callback and must stop before opening SQLite or sampling the expiry clock.
+Compare the original files, journal sidecars, writer lock and backup
+directory across both refusals. After a successful start and drain,
+the fixture creates another reservation. Both the editor and the direct
+worker backup must refuse it. The fixture owner moves its marker aside and
+the original editor can then use the same backup sequence.
+
 ### Recording successful transfers
 
 Use `--product-clock` on a native Linux or Windows ARM64 host, or run the

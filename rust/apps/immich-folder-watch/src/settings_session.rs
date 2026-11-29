@@ -1,7 +1,9 @@
 //! Keep an admitted desktop configuration and its original file together across checks.
 use crate::{DraftAccess, storage_session::QuiescedStorage};
 use ifw_persistence::{
-    config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError},
+    config_file::{
+        ActiveConfigFile, ConfigDirectory, ConfigFileError, require_settings_transaction_absent,
+    },
     config_yaml::{
         DecodedConfig, EditableConfig, Failure, LegacyTextProfile, LossyDecoding,
         PreparedConfigSave, RuntimeConfig,
@@ -93,12 +95,13 @@ impl<'editor> PreparedSettingsApply<'editor> {
     /// repeat this check under that ownership before replacing the file. A failed
     /// recheck consumes the preparation, even if the original bytes later return.
     pub fn recheck_source(self) -> Result<Self, ConfigFileError> {
-        self.session.source.verify_source(&self.save)?;
         let selected = &self.session.profile;
+        require_settings_transaction_absent(selected.directory())?;
         let current = ConfigDirectory::open(selected.logical_path())?;
         if !selected.directory().same_directory(current.directory())? {
             return Err(ConfigFileError::DirectoryChanged);
         }
+        self.session.source.verify_source(&self.save)?;
         Ok(self)
     }
 }
@@ -153,6 +156,7 @@ impl SettingsSession {
         profile: ConfigDirectory,
         text_profile: LegacyTextProfile,
     ) -> Result<Self, SettingsError> {
+        require_settings_transaction_absent(profile.directory()).map_err(SettingsError::Source)?;
         let (source, document) = ActiveConfigFile::open(profile.directory(), text_profile)
             .map_err(SettingsError::Source)?;
         let draft = if document.had_decoding_errors() {
@@ -211,6 +215,8 @@ impl SettingsSession {
     /// available during the check. Any edit or new attempt supersedes this one.
     pub fn begin_apply(&mut self) -> Result<Arc<RuntimeConfig>, SettingsError> {
         self.applying = None;
+        require_settings_transaction_absent(self.profile.directory())
+            .map_err(SettingsError::Source)?;
         let snapshot = Arc::new(self.runtime_settings()?);
         self.applying = Some(Arc::clone(&snapshot));
         Ok(snapshot)

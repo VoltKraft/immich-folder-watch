@@ -10,6 +10,14 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+RW-03 now refuses a reserved settings transaction on the original profile.
+On Fedora x64, four starts stopped before opening the lock or YAML. Four
+more stopped after the first status callback created the reservation. The
+system-call traces recorded no database or backup access and no worker
+thread creation in all eight refusals. After the fixture owner moved the
+reservation aside, all four normal starts and C# snapshot readbacks passed.
+[Admission, evidence and remaining recovery work](rust/acceptance.md#reserved-settings-entry-in-the-active-profile).
+
 On Fedora a checked edit now takes its backup from the same drained storage
 worker. Four starts rejected editors holding another profile or a substituted
 file with identical bytes. The original editor subsequently captured the

@@ -43,6 +43,53 @@ fn writer_busy(profile: StartupProfile<'_>, cutoff: UtcTicks) -> bool {
     ) && !called.get()
 }
 
+fn require_reserved_start(
+    profile: StartupProfile<'_>,
+    cutoff: UtcTicks,
+    reserve_at_clear: bool,
+) -> Result<(), Box<dyn Error>> {
+    let mut history = Vec::new();
+    let mut clock_calls = 0;
+    let mut reservation_result = Ok(());
+    let reservation = profile.directory.join("settings-transactions");
+    let result = StorageSession::start(
+        profile,
+        |value| {
+            history.push(value);
+            if reserve_at_clear && history.as_slice() == [None] {
+                reservation_result = fs::create_dir(&reservation).and_then(|()| {
+                    fs::write(
+                        reservation.join("fixture-data"),
+                        b"reserved at status clear",
+                    )
+                });
+            }
+        },
+        || {
+            clock_calls += 1;
+            cutoff
+        },
+    );
+    reservation_result?;
+    let expected_history: &[Option<UtcTicks>] = if reserve_at_clear { &[None] } else { &[] };
+    if !matches!(
+        result,
+        Err(StorageStartError::Profile(
+            ConfigFileError::SettingsTransactionReservationPresent
+        ))
+    ) || history != expected_history
+        || clock_calls != 0
+    {
+        return Err("expected the reserved profile to stop before storage startup".into());
+    }
+    let history_calls = history.len();
+    let clear_calls = history.iter().filter(|value| value.is_none()).count();
+    println!(
+        "{{\"refused\":\"settings-transaction-reservation-present\",\"historyCallbacks\":{history_calls},\"clearCallbacks\":{clear_calls},\"clockCallbacks\":{clock_calls}}}"
+    );
+    Ok(())
+}
+
 fn open_editor(path: &Path) -> Result<SettingsSession, Box<dyn Error>> {
     Ok(SettingsSession::open(
         ConfigDirectory::open(path)?,
@@ -99,9 +146,16 @@ fn prepare_editor(
 
 fn main() -> Result<(), Box<dyn Error>> {
     let supplied: Vec<_> = std::env::args().skip(1).collect();
-    let (contender, args) = match supplied.split_first() {
-        Some((flag, rest)) if flag == "--contend" => (true, rest),
-        _ => (false, supplied.as_slice()),
+    let (mode, args) = match supplied.split_first() {
+        Some((flag, rest))
+            if matches!(
+                flag.as_str(),
+                "--contend" | "--reserved-start" | "--reserve-at-clear"
+            ) =>
+        {
+            (Some(flag.as_str()), rest)
+        }
+        _ => (None, supplied.as_slice()),
     };
     let [directory, journal, phase, id, approved, account] = args else {
         return Err(
@@ -140,7 +194,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         approved_config_sha256,
         text_profile: LegacyTextProfile::IcuUnicode15_1,
     };
-    if contender {
+    if matches!(mode, Some("--reserved-start" | "--reserve-at-clear")) {
+        return require_reserved_start(
+            startup_profile(sequence),
+            cutoff,
+            mode == Some("--reserve-at-clear"),
+        );
+    }
+    if mode == Some("--contend") {
         if !writer_busy(startup_profile(sequence + 200), cutoff) {
             return Err("expected the other process to hold the selected profile".into());
         }
@@ -333,6 +394,35 @@ fn main() -> Result<(), Box<dyn Error>> {
     require_foreign_editor_refusal(&foreign, &mut drained, after_seq)?;
     let mut editor = open_editor(&profile)?;
     let checked = prepare_editor(&mut editor)?;
+    // The fixture owner introduces a reservation after a successful check and
+    // worker drain. Keep its original bytes for independent readback.
+    let reservation = profile.join("settings-transactions");
+    fs::create_dir(&reservation)?;
+    fs::write(reservation.join("fixture-data"), b"reserved after drain")?;
+    if !matches!(
+        checked.back_up(&mut drained, after_seq),
+        Err(CheckpointError::Profile(
+            ConfigFileError::SettingsTransactionReservationPresent
+        ))
+    ) || !matches!(
+        drained.backup(after_seq),
+        Err(CheckpointError::Profile(
+            ConfigFileError::SettingsTransactionReservationPresent
+        ))
+    ) || backups
+        .join(format!("ifw-backup-{after_seq:016x}"))
+        .try_exists()?
+        || fs::read(reservation.join("fixture-data"))? != b"reserved after drain"
+    {
+        return Err(
+            "expected the incomplete settings reservation to survive both backup refusals".into(),
+        );
+    }
+    fs::rename(
+        &reservation,
+        area.join(format!("reserved-after-drain-{sequence}")),
+    )?;
+    let checked = prepare_editor(&mut editor)?;
     let expected_length = checked.yaml_byte_length();
     let backed = checked.back_up(&mut drained, after_seq)?;
     if backed.failed_writes() != failed || backed.yaml_byte_length() != expected_length {
@@ -357,7 +447,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "{{\"backup\":\"{generation}\",\"version\":{fixture_version},\"accounts\":true,\"albums\":true,\
           \"repairs\":true,\"history\":[null,{restored}],\"clockAfterRestore\":true,\
           \"contendedAtClock\":true,\"competingProcess\":true,\"revoked\":{revoked},\"expired\":{expired},\
-          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true,\"configuredAlbumPresent\":{configured_album_present},\"foreignEditorRefused\":true,\"drainedWriterBusy\":true,\"postBackup\":\"{post_backup}\"}}"
+          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true,\"configuredAlbumPresent\":{configured_album_present},\"foreignEditorRefused\":true,\"pendingBackupRefused\":true,\"drainedWriterBusy\":true,\"postBackup\":\"{post_backup}\"}}"
     );
     Ok(())
 }

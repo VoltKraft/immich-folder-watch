@@ -1,10 +1,13 @@
 use ifw_persistence::{
+    config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
+    config_yaml::LegacyTextProfile,
     initialization::{
         Initialization, InitializationError, InitializationFailure, SourceJournal, SourceOutcome,
-        initialize_profile, initialize_profile_writer,
+        initialize_existing, initialize_profile, initialize_profile_session,
+        initialize_profile_writer,
     },
     pre_migration::ExistingLayout,
-    recovery::{RecoveryError, restore_profile_copy, verify_generation},
+    recovery::{CheckpointError, RecoveryError, restore_profile_copy, verify_generation},
 };
 use rusqlite::{Connection, OpenFlags, types::Value};
 use sha2::{Digest, Sha256};
@@ -224,6 +227,126 @@ fn check_generation(p: &Profile, seq: u64, id: [u8; 32], expected: &State, confi
         assert_eq!(actual.bytes, content.len() as u64);
         assert_eq!(actual.sha256, digest);
     }
+}
+
+#[test]
+fn a_settings_transaction_blocks_both_initializers_before_the_journal_or_backup() {
+    let p = Profile::new();
+    let reservation = p.profile().join("settings-transactions");
+    let journal = p.profile().join("sync-state.db-journal");
+    let database = fs::read(p.database()).unwrap();
+    fs::write(&reservation, b"pending").unwrap();
+    fs::write(&journal, b"unadmitted journal").unwrap();
+    for result in [
+        p.initialize(SourceJournal::Rollback, 19, ID),
+        initialize_existing(&p.database(), SourceJournal::Rollback, &p.backups(), 19),
+    ] {
+        let error = result.unwrap_err();
+        assert_eq!(
+            error.cause,
+            InitializationFailure::Profile(ConfigFileError::SettingsTransactionReservationPresent)
+        );
+        assert_eq!(error.outcome, SourceOutcome::Unchanged);
+        assert!(error.backup_path.is_none());
+    }
+    assert_eq!(fs::read(&journal).unwrap(), b"unadmitted journal");
+    assert_eq!(fs::read(&reservation).unwrap(), b"pending");
+    assert_eq!(fs::read(p.config()).unwrap(), CONFIG);
+    assert_eq!(fs::read(p.database()).unwrap(), database);
+    assert_eq!(fs::read_dir(p.profile()).unwrap().count(), 4);
+    assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 0);
+}
+
+#[test]
+fn leased_startup_refuses_identical_bytes_from_a_different_file() {
+    let selected = Profile::new();
+    let foreign = Profile::new();
+    let lease = PrivateProfileWriter::acquire(&selected.profile()).unwrap();
+    let foreign_directory = ConfigDirectory::open(&foreign.profile()).unwrap();
+    let text = LegacyTextProfile::IcuUnicode15_1;
+    let (other_file, _) = ActiveConfigFile::open(foreign_directory.directory(), text).unwrap();
+    let error = lease
+        .initialize_storage(
+            &other_file,
+            SourceJournal::Rollback,
+            &selected.backups(),
+            23,
+            ID,
+        )
+        .err()
+        .expect("the lease must identify the original account configuration");
+    assert_eq!(
+        error.cause,
+        InitializationFailure::Profile(ConfigFileError::EntryChanged)
+    );
+    assert_eq!(error.outcome, SourceOutcome::Unchanged);
+    assert!(error.backup_path.is_none());
+    assert!(!selected.generation(23).exists());
+    let (original, _) = ActiveConfigFile::open(lease.directory(), text).unwrap();
+    let (_receipt, storage) = lease
+        .initialize_storage(
+            &original,
+            SourceJournal::Rollback,
+            &selected.backups(),
+            23,
+            ID,
+        )
+        .unwrap();
+    let drained = storage.start().unwrap().quiesce().unwrap();
+    assert!(drained.matches_editor(&original));
+}
+
+#[test]
+fn the_drained_connection_checks_the_original_profile_before_reserving_a_sequence() {
+    let p = Profile::new();
+    let unrelated = p.backups().join("settings-transactions");
+    fs::write(&unrelated, b"backup root").unwrap();
+    let (_, storage) = initialize_profile_session(
+        &p.profile(),
+        SourceJournal::Rollback,
+        &p.backups(),
+        1,
+        ID,
+        Sha256::digest(CONFIG).into(),
+    )
+    .unwrap();
+    let mut drained = storage.start().unwrap().quiesce().unwrap();
+    let reservation = p.profile().join("settings-transactions");
+    fs::create_dir(&reservation).unwrap();
+    assert_eq!(
+        drained.backup(2),
+        Err(CheckpointError::Profile(
+            ConfigFileError::SettingsTransactionReservationPresent
+        ))
+    );
+    assert!(!p.generation(2).exists());
+    assert_eq!(fs::read_dir(&reservation).unwrap().count(), 0);
+    fs::remove_dir(reservation).unwrap();
+    #[cfg(target_os = "linux")]
+    {
+        let moved = p.0.join("moved");
+        fs::rename(p.profile(), &moved).unwrap();
+        private_directory(&p.profile()).unwrap();
+        assert_eq!(
+            drained.backup(2),
+            Err(CheckpointError::Profile(ConfigFileError::DirectoryChanged))
+        );
+        fs::write(moved.join("settings-transactions"), b"pending").unwrap();
+        assert_eq!(
+            drained.backup(2),
+            Err(CheckpointError::Profile(
+                ConfigFileError::SettingsTransactionReservationPresent
+            ))
+        );
+        assert!(!p.generation(2).exists());
+        assert_eq!(fs::read_dir(p.profile()).unwrap().count(), 0);
+        fs::remove_file(moved.join("settings-transactions")).unwrap();
+        fs::remove_dir(p.profile()).unwrap();
+        fs::rename(moved, p.profile()).unwrap();
+    }
+    let generation = drained.backup(2).unwrap();
+    assert_eq!(verify_generation(&p.backups(), 2, ID).unwrap(), generation);
+    assert_eq!(fs::read(&unrelated).unwrap(), b"backup root");
 }
 
 #[test]

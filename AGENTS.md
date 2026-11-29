@@ -229,6 +229,10 @@ to reconcile project decisions, defaults, and recorded state.
   For [application storage startup](tools/rust-qa/storage/README.md#starting-and-restarting-application-storage),
   use the approved on-disk configuration and a private profile with legacy writers excluded.
   Check the first and second process, backup contents, status order and lock release.
+  A pre-existing `settings-transactions` entry in that profile requires inspection
+  before editor admission, storage startup or a drained worker backup.
+  Exercise the [reservation in the original profile](docs/rust/acceptance.md#reserved-settings-entry-in-the-active-profile)
+  with the original YAML still in place.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the
   qualified components, native resource limits and remaining desktop checks.
   Follow the [Windows import-library reconstruction](docs/rust/rw02-windows-imports.md)

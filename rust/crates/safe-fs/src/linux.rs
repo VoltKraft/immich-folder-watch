@@ -165,8 +165,12 @@ pub(super) fn info(file: &File) -> io::Result<ObjectInfo> {
     })
 }
 
+pub(super) fn open_entry_for_metadata(parent: &File, name: &OsStr) -> io::Result<File> {
+    open_at(parent, name, O_PATH)
+}
+
 pub(super) fn entry_info(parent: &File, name: &OsStr) -> io::Result<ObjectInfo> {
-    info(&open_at(parent, name, O_PATH)?)
+    info(&open_entry_for_metadata(parent, name)?)
 }
 
 fn proc_fd(file: &File) -> String {
