@@ -7,6 +7,7 @@ import sqlite3
 import subprocess
 import time
 
+from clock_wal import finish_race
 from evidence import sha256, write_json
 from product_initialization import ROOT, RUNTIME_VERSION, standalone, state
 
@@ -177,7 +178,16 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
                 later = "rust" if mode == "sensitive" else "csharp"
                 race = {engine: {"scope": "qa-race", "ticks": BASE + (21 if engine == later else 20)}
                         for engine in commands}
-                contend(area, commands, env, race)
+                # Give the contenders their own original file family. The legacy
+                # state.db path receives the verified final standalone copy.
+                writers = area / "race-original"
+                writers.mkdir(mode=0o700)
+                shutil.copyfile(area / "qa.marker", writers / "qa.marker")
+                shutil.copyfile(standalone(db), writers / "state.db")
+                contend(writers, commands, env, race)
+                for path in writers.iterdir():
+                    if path.name.startswith("race-") or path.name in {"start", "retry"}:
+                        shutil.copyfile(path, area / path.name)
                 for engine, op in race.items():
                     out = area / f"race-{engine}.out.json"
                     values = read_result(out, engine)
@@ -185,8 +195,14 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
                         raise ValueError("Competing writer observed a regressed completion")
                     receipts[out.name] = sha256(out)
                 expected_values(list(race.values()), history)
+                closed, recovery = finish_race(writers, area, commands, env,
+                                              lambda p: verify_file(p, original, history), read_result,
+                                              history["qa-race"][1])
+                shutil.copyfile(closed, db)
                 verify_file(db, original, history)
             trials[f"{mode}/{first}-first"] = {"receipts": receipts, "database": sha256(db)}
+            if first == "rust" and recovery is not None:
+                trials[f"{mode}/{first}-first"]["raceRecovery"] = recovery
     result = {**binaries, "os": os_name, "arch": arch, "trials": trials}
     write_json(output / "result.json", result)
     return {**binaries, "profiles": len(trials), "contention": 2, "receipt": sha256(output / "result.json")}

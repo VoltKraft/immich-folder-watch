@@ -187,6 +187,16 @@ account must retain the later time. The Rust process submits the later time
 on one fixture and the C# process submits it on the other. `product-clock/` retains the marked test
 profiles, requests, responses, physical snapshots and original executables.
 
+The race keeps the native writers' original database and any sidecars in
+`race-original/`. When their committed clock remains in the WAL after both
+processes exit, the fixture verifies the WAL checksums and its index against
+an independent reconstruction. Fresh shipping and Rust processes each read
+the clock from their own copy. A third copy must checkpoint and reopen with
+the complete expected schema, ROWIDs and contents of all four tables.
+`race-recovery/` retains those copies and observations. The original
+generation stays available and `state.db` still contains the final standalone
+database consumed by the archive reader.
+
 ### Exchanging ordinary mapped entries
 
 Pass `--product-mappings` to the native storage runner. On Windows x64 the

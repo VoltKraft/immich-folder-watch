@@ -12,8 +12,16 @@ from evidence import sha256
 from product_repairs import closed_rows, rows
 
 
-def wal_commits(wal, before_size, before_digest):
-    """Validate the appended WAL and return the committed page count at each capture."""
+def wal_checksum(data, state, words):
+    first, second = state
+    for x, y in words.iter_unpack(data):
+        first = (first + x + second) & 0xFFFFFFFF
+        second = (second + y + first) & 0xFFFFFFFF
+    return first, second
+
+
+def wal_commits(wal, before_size=None, before_digest=None):
+    """Verify every WAL frame and return the final or both captured commit sizes."""
     after_size = wal.stat().st_size
     with wal.open("rb") as stream:
         header = stream.read(32)
@@ -23,21 +31,18 @@ def wal_commits(wal, before_size, before_digest):
         if (magic not in (0x377F0682, 0x377F0683) or version != 3007000
                 or not 512 <= page_size <= 65536 or page_size & (page_size - 1)):
             raise ValueError("Invalid SQLite WAL header")
-        if (not 32 < before_size < after_size
-                or any((n - 32) % (24 + page_size) for n in (before_size, after_size))):
+        if (before_size is None) != (before_digest is None):
+            raise ValueError("Incomplete earlier WAL capture")
+        ends = [after_size] if before_size is None else [before_size, after_size]
+        if (after_size <= 32 or before_size is not None and not 32 < before_size < after_size
+                or any((n - 32) % (24 + page_size) for n in ends)):
             raise ValueError("The captured WAL does not end on a complete frame")
 
         # The low magic bit selects the checksum word order. Stored checksum
         # fields are always big endian. SQLite chains the header and all frames.
         words = struct.Struct(">II" if magic & 1 else "<II")
-        def checksum(data, state):
-            first, second = state
-            for x, y in words.iter_unpack(data):
-                first = (first + x + second) & 0xFFFFFFFF
-                second = (second + y + first) & 0xFFFFFFFF
-            return first, second
 
-        state = checksum(header[:24], (0, 0))
+        state = wal_checksum(header[:24], (0, 0), words)
         if state != struct.unpack_from(">II", header, 24):
             raise ValueError("Invalid SQLite WAL header checksum")
         prefix = hashlib.sha256(header)
@@ -49,18 +54,18 @@ def wal_commits(wal, before_size, before_digest):
             number, size = struct.unpack_from(">II", frame)
             if number == 0 or frame[8:16] != header[16:24]:
                 raise ValueError("Invalid WAL page number or generation salt")
-            state = checksum(page, checksum(frame[:8], state))
+            state = wal_checksum(page, wal_checksum(frame[:8], state, words), words)
             if state != struct.unpack_from(">II", frame, 16):
                 raise ValueError("Invalid SQLite WAL frame checksum")
             end = stream.tell()
-            if end <= before_size:
+            if before_size is not None and end <= before_size:
                 prefix.update(frame)
                 prefix.update(page)
-            if end in (before_size, after_size):
+            if end in ends:
                 if size == 0:
                     raise ValueError("The captured WAL ends with an uncommitted frame")
                 commits.append(size)
-        if prefix.hexdigest() != before_digest:
+        if before_digest is not None and prefix.hexdigest() != before_digest:
             raise ValueError("The later WAL does not begin with the original WAL bytes")
     return commits
 
