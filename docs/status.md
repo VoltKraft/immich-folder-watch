@@ -38,6 +38,10 @@ refused the linked runtime path. CodeQL checked 110 tracked Rust files per
 target. Windows reported zero findings. On Linux the two Digest findings
 remain open and block acceptance.
 [Original CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292599050).
+The Windows scan also emitted an error from the type-inference consistency
+query at `6c2c0bb` and `018151c`. Both Windows jobs consequently failed.
+All 110 files were extracted. The diagnostic is separate from the two
+Linux security findings. [Scan at 018151c](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294409581).
 The local Windows x64 VM at the same revision completed both fifteen-request TLS
 trials. A 403 on asset deletion allowed the upload-only edit to proceed. The
 untrusted peer received zero HTTP requests, and the guest removed its temporary CA.
@@ -50,6 +54,19 @@ all 73 selected files and the frozen lockfile inside its mount namespace on
 Fedora. Changing either expected digest for the socket or the lockfile
 caused the check to fail. [Compiler procedure](rust/rw02-combined-profile.md) ·
 [Original Ubuntu jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46292593460).
+At `018151c` both corrected Ubuntu builds passed. The original x64 and
+ARM64 executables ran on X11 and Wayland, each with four lifecycle cases,
+AT-SPI input, focus, selection and clipboard checks. Each architecture
+also completed five held-file uploads and the storage and transport checks.
+[Verified Ubuntu builds and desktop runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403535).
+
+On the default Windows ARM64 desktop at `018151c`, the installed WPF
+worker uploaded and Rust captured its 16-frame WAL. The Windows welcome
+experience covered all 16 tray probe locations. The test stopped before
+clicking. On the private desktop both original WPF instances quit through
+their trays and the restored worker uploaded the second file, preserving
+row IDs 1 and 2. Quit and restore on Default remain open.
+[Original ARM64 jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403541).
 
 At `9ae7773` Fedora passed 254 workspace tests and all 18 validation steps.
 CodeQL ran 40 queries per target and verified all 107 source files in each

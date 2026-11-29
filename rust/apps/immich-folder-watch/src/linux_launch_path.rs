@@ -34,9 +34,9 @@ fn setting(name: &str) -> io::Result<Option<String>> {
 impl LegacyRuntime {
     /// Select the released XDG runtime path or the configuration-directory
     /// fallback. An absent directory or unknown home requires host resolution.
-    pub fn for_current_process() -> io::Result<Self> {
+    pub fn for_current_process() -> io::Result<LegacyRuntime> {
         let path = location(setting)?;
-        Self::open(&path)
+        LegacyRuntime::open(&path)
     }
 }
 

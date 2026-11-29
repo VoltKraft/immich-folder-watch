@@ -1119,6 +1119,16 @@ verified SARIF summary in
 SHA-256 `0c078306fffda0161bcdde9fe3cdd88feb13cfe9106eb6d5ed8eff0220839f84`.
 [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46288342020).
 
+At `018151c` both CodeQL configurations analyzed 110 tracked files and
+completed 40 queries. Linux reported the two open Digest findings. Windows
+reported zero security findings, but the type-inference consistency query
+reported an error. Querying its original relation against the Windows
+database identified two `Self` references in the Linux-only
+`LegacyRuntime::for_current_process` implementation, at lines 37 and 39 of
+`linux_launch_path.rs`. The same class of error occurred at `6c2c0bb`.
+The implementation now names the receiver type explicitly in both places.
+[Original scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294409581).
+
 #### Editing connection settings before Apply
 
 The product editing model accepts new URL and API key text from the editor.
@@ -1422,6 +1432,26 @@ untrusted issuer blocked preparation before any HTTP request. The input
 files retained their original digests throughout.
 [Native test and reports](../../tools/rust-qa/config-validation/apply-connection/README.md).
 
+#### Linux configuration replacement after process termination
+
+A separate Fedora x64 experiment applied the proposed replacement to private
+synthetic profiles on Btrfs and tmpfs. Recovery opened the profile in a new
+process and checked its original sealed YAML and SQLite generation. It could
+identify the active YAML after termination before or after rename, including
+interruptions while removing either auxiliary hard link. On each filesystem
+119 cases included 269 actual process kills. Recovery confirmed 30 original
+files, 24 replacements and eight previously completed transactions. All 57
+ambiguous cases preserved the observed entries, identities and file contents.
+The raw observations under `artifacts/rust/rw03-linux-config-cleanup/native/`
+are bound by `result.json` with SHA-256
+`085482e308207af0d728eae8b34d71f867d040d793f8d8d4e5f494ea8d3a646e`.
+
+The experiment requires an exclusive writer, a private transaction directory
+on the same filesystem, stable file handles on the same mount, and the
+filesystem's support for hard links and unnamed temporary files. The product
+still requires a durable format decision, evidence across reboot or remount,
+and safe admission of an installed profile before it can publish an edit.
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)
@@ -1616,6 +1646,24 @@ unoccupied backup sequence. All four shipping post-activity reads and
 eight original generations passed again. The local result at
 `artifacts/rust/rw03-startup-oracle-local/candidate-04-editor/product-startup/result.json`
 has SHA-256 `c79bcf152e227cb12f4305a13a33c14049963faefad426c77c5ca86bb498ab43`.
+
+On the local Windows x64 VM at `018151c`, a separate observer recorded
+334 NTFS events during the four starts. Every start refused the replacement
+at the original name and the copy in a different profile. Both contained
+the approved bytes but had different file IDs. Restoring the original file
+ID allowed the correct editor to reserve the same sequence. C# reopened
+all four post-activity snapshots. The original guest archive has SHA-256
+`2402be356e69d2f48b8708a8e39d89472e8f883e046bf185649c497b29a9e30a`.
+[Native x64 compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403576).
+
+At the same revision Ubuntu x64, Ubuntu ARM64 and Windows ARM64 each
+completed the four start sequences, preserved eight generations and
+reopened four post-activity databases with C#. The synthetic observer in
+every start required both editor identity refusals. Ubuntu passed 260
+workspace tests on each architecture and Windows ARM64 passed 241. The
+independent readback of the six hosted archives has SHA-256
+`125c64f5ba03f0f7aeb92b3e6e6cc8096be3f5d8c77d004fca67508e083c83f3`.
+[Native workspace and storage results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403523).
 
 At `9ae7773` both Ubuntu architectures and Windows ARM64 each completed
 four starts with the drained worker. The C# store reopened all four

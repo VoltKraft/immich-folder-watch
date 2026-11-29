@@ -546,6 +546,15 @@ launch socket. The original Cargo messages, binary
 hashes, native renderer symbols and five held-file upload results identify
 what the run exercised.
 
+At `018151c` the corrected compiler built and exercised both programs on
+Ubuntu x64 and ARM64. Each ordinary GUI ran on both X11 and Wayland with
+four lifecycle cases and the native input, selection, clipboard and AT-SPI
+observations. Both storage/transport programs passed five held-file uploads.
+The original Actions archive SHA-256 values are
+`989a25cd6a5b40ec81c91875df6b3dc2f425b808f39719df27d5e7a9e65734a9`
+(x64) and `a262e55465351ee7d3cf3b5cb14fcde55a3eb35476dde66ab131754ec2aec1aa`
+(ARM64). [Native Ubuntu results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46294403535).
+
 ```sh
 python3 -IB tools/rust-qa/combined-profile/ordinary/native_linux.py \
   --baseline artifacts/rust/combined-profile/runs/windows-startup-source-review-01 \
