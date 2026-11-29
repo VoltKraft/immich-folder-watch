@@ -77,6 +77,8 @@ The signed reader confirmed all connection values and diagnostics across
 176 draft edits. The comparison also found that the Linux desktop mapped
 an unknown log target to `journald` on load. The Rust desktop draft now
 applies this host selection and keeps the original file digest.
+At `faf3255` the signed reader found matching values in every typed field
+of all 176 serialized desktop drafts.
 [Edited connection](rust/acceptance.md#editing-connection-settings-before-apply).
 The signed application now provides a [72-case reference for the API key
 fallback](rust/acceptance.md#shipping-api-key-fallback). Next, implement the

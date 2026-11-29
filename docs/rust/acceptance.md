@@ -1122,6 +1122,17 @@ the original core reader behavior for migration.
 [Shipping target selection](../../src/ImmichFolderWatch.App.Shared/ViewModels/MainWindowViewModel.cs) ·
 [Rust desktop draft](../../rust/crates/ifw-persistence/src/config_yaml.rs).
 
+At `faf3255` the signed reader compared all typed fields in the serialized
+desktop draft for all 176 cases. Both sets passed, including the 88 with
+the unknown target. Formatting differed between the YAML writers. The two
+readbacks under `artifacts/rust/rw03-edited-connection-reference/` are
+`desktop-faf3255-unknown/verified.json` (SHA-256 `69e680b60e36621524d487df60dfda364642c146f484f2605a5acd6987bcd367`)
+and `desktop-faf3255-native/verified.json` (SHA-256 `b24cc80a295b01dbb2625c09ef35ed91635a9d21b2cce0b65df7296d86e1c703`).
+Two independent offline selections of the final GUI profile reproduced
+all 21 files, including the Windows source archives. Both source indices
+and the four target reports passed their checks. The final profile receipt
+has SHA-256 `63b05863c6bc694c6a1eb83d7a0cb5d2d3c11230927d3fed7c78550e24cb11ae`.
+
 #### Shipping API key fallback
 
 An in-process HTTP handler exercised the public access checker from the signed
