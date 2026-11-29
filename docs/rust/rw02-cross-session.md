@@ -539,6 +539,11 @@ real profiles. [Shipping config reader](../../src/ImmichFolderWatch.Core/Configu
 
 ### Save and Apply on the installed WPF window while the config is held
 
+The loopback HTTPS peer requires TLS 1.2 or higher. A client trusting its
+temporary test CA negotiated TLS 1.2 and TLS 1.3 and received the expected
+synthetic permission-check response on both connections. This Fedora trial
+used the host's loopback bind and the original peer's TLS configuration.
+
 On November 28, 2026, a local Windows Server 2025 x64 guest ran the
 original 3.0.4 MSI application and the archived Rust config holder. Both
 used ordinary tokens for the same account. The holder (PID 6284) ran in

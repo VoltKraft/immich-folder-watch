@@ -77,7 +77,8 @@ class ApplyPeer(peer.UploadPeer):
 def serve(stack, area, cert_dir=None):
     server = stack.enter_context(Server(('127.0.0.1', 0), ApplyPeer))
     if cert_dir is not None:
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        context.minimum_version = ssl.TLSVersion.TLSv1_2
         context.load_cert_chain(cert_dir / 'host.pem', cert_dir / 'host-key.pem')
         server.socket = context.wrap_socket(server.socket, server_side=True)
     server.phase, server.output = 'held', area
