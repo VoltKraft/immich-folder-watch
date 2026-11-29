@@ -30,7 +30,10 @@ ordinary ARM64 desktop again had CloudExperienceHost over the WPF Quit target.
 
 The Rust access-result model at `36a59dc` also matched all 695 blocking
 messages in 1,280 result objects from the signed 3.0.4 libraries. The clean
-Fedora workspace passed all 154 tests and 16 steps. The next integration step
+Fedora workspace passed all 154 tests and 16 steps. The three new result
+tests then passed on every target at `e90fa6a`. Each Ubuntu workspace passed
+154 tests, Windows ARM64 passed 147 and the local Windows x64 VM passed 146.
+The 3072 MiB test VM shut down after the run. The next integration step
 is to obtain a fresh access result for the same normalized configuration.
 [Result semantics and signed comparison](rust/acceptance.md#blocking-messages-from-the-access-check).
 

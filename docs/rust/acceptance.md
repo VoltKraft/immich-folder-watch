@@ -817,6 +817,19 @@ has SHA-256 `cbb8b06a3909a7604d30baee8cf8dfe28d6b57a00f27f8ea48b0ea4dc07d4345`.
 The trial evaluated in-memory results. Issuing the access check and connecting
 its result to the live writer remain open.
 
+The `e90fa6a` native workspaces added the same three result-model tests on all
+four targets. Both Ubuntu architectures passed 154 tests, Windows ARM64 passed
+147 and the local Windows x64 VM passed 146. Each set contains all tests from
+`854bbdd`. The original hosted archive comparison in
+`artifacts/rust/rw03-access-workspace-hosted/e90fa6a/verified.json` has SHA-256
+`12e89c2a1beedf64f4a1145d7c0af6a51ce78cdc76f8177c992e57d608a4e6e5`.
+The local guest shut down after all 28 original test executables passed.
+Its receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-access-e90fa6a/verified.json`
+has SHA-256 `1900b6bcc2543aac381f67baa9d4b51987c0841473119ee90feae201e710ddf6`.
+[Native workspaces](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46247512314) ·
+[Windows x64 compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46247512368).
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)
