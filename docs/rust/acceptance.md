@@ -1607,6 +1607,22 @@ snapshots had no sidecars at those observation points. The result is
 `artifacts/rust/rw03-startup-oracle-local/checked-private-stage-03/product-startup/result.json`
 (SHA-256 `17912a7fd794babd16d475ee34d03dd53b5513c2fcdcc3bf40b3a7bdfbb3917d`).
 
+At `2fa06ef` Fedora x64 passed all 18 workspace checks and 269 regular
+tests. Its separate startup exchange reproduced all four stages and each
+C# readback (result SHA-256
+`f53c9c25ac4e49922ca8914da89d9f2ac11b5cfca4c1777b738fffd38c1d9104`).
+Both native Ubuntu machines passed 269 regular tests. Each independently
+produced four stages, 28 verifier calls, four successful C# YAML reads and
+four C# snapshot reads. The Windows ARM64 workspace passed 249 regular
+tests. On the local 3 GiB Windows x64 VM, 36 native test executables passed
+247 regular tests and the four separately executed TLS cases. Each target
+exercised the native hard-link identity checks. The original native Plasma
+compiler archives also bound each Ubuntu inventory worker to the same
+14 reviewed source inputs.
+[Hosted native storage and workspace checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46306102483) ·
+[Ubuntu worker compilers](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46306102306) ·
+[Local Windows x64 procedure](../../tools/rust-qa/windows-local/storage.md).
+
 #### Linux configuration replacement after process termination
 
 A separate Fedora x64 experiment applied the proposed replacement to private

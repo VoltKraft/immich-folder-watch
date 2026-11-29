@@ -10,6 +10,14 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+At `2fa06ef` the witnessed YAML stage passed 28 restart checks on each of
+Fedora x64, Ubuntu x64 and Ubuntu ARM64. Each machine also reopened four
+proposals and four database snapshots with the shipping C# reader. The
+local Windows x64 workspace passed 247 regular tests and four TLS cases.
+Windows ARM64 passed 249 regular tests. Both original Ubuntu compilers
+bound their inventory workers to the 14 reviewed inputs.
+[Native settings results](rust/acceptance.md#private-copy-of-a-checked-settings-change).
+
 The new filesystem operation can read a prepared settings file through its
 two hard links. It checks the recorded file ID on metadata handles before
 opening either name for data. Fedora passed the 21 filesystem tests,
