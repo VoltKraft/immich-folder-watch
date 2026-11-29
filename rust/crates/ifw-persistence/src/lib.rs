@@ -8,6 +8,7 @@ pub mod album_store;
 pub mod backup;
 pub mod initialization;
 pub mod pre_migration;
+pub mod recovery;
 mod repair_identity;
 pub mod repair_json;
 pub mod repair_model;

@@ -1,0 +1,441 @@
+//! Seal the original shipping config and standalone SQLite backup as one recovery generation.
+use crate::{
+    backup::{generation_name, ordinary_path},
+    initialization::Initialization,
+    pre_migration::{ExistingLayout, PreMigrationBackup},
+    validate_input,
+};
+use safe_fs::{Directory, EntryKind, VerifiedFile};
+use sha2::{Digest, Sha256};
+use std::{
+    ffi::OsStr,
+    fmt,
+    fs::{self, File, OpenOptions},
+    io::{self, Read, Seek, Write},
+    path::{Component, Path, PathBuf},
+};
+
+mod restore;
+pub use restore::restore_profile_copy;
+
+const CONFIG: &str = "config.yaml";
+const SNAPSHOT: &str = "snapshot.db";
+const MANIFEST: &str = "recovery.manifest";
+const MEMBERS: [&str; 3] = [SNAPSHOT, CONFIG, MANIFEST];
+const MAGIC: &[u8; 8] = b"IFWREC01";
+const MANIFEST_LEN: usize = 132;
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum RecoveryError {
+    InvalidDirectory,
+    InvalidFile,
+    PrivateAccessRequired,
+    Collision,
+    IncompleteSet,
+    InvalidManifest,
+    WrongGeneration,
+    ContentMismatch,
+    InvalidSnapshot,
+    PublicationUncertain,
+    Io,
+}
+
+impl fmt::Display for RecoveryError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.write_str(match self {
+            Self::InvalidDirectory => "expected a stable ordinary recovery directory",
+            Self::InvalidFile => "expected a stable single-link recovery file",
+            Self::PrivateAccessRequired => "recovery storage requires private access",
+            Self::Collision => "the requested recovery workspace is already reserved",
+            Self::IncompleteSet => "recovery generation contains missing or unexpected members",
+            Self::InvalidManifest => "invalid recovery manifest",
+            Self::WrongGeneration => "recovery profile or sequence differs from the expected value",
+            Self::ContentMismatch => "recovery file contents or layout differ",
+            Self::InvalidSnapshot => {
+                "recovery database failed standalone layout or integrity checks"
+            }
+            Self::PublicationUncertain => "recovery publication requires inspection",
+            Self::Io => "could not access recovery files",
+        })
+    }
+}
+
+impl std::error::Error for RecoveryError {}
+
+impl From<io::Error> for RecoveryError {
+    fn from(_: io::Error) -> Self {
+        Self::Io
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct RecoveryFile {
+    pub bytes: u64,
+    pub sha256: [u8; 32],
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct VerifiedGeneration {
+    pub layout: ExistingLayout,
+    pub sequence: u64,
+    pub profile_id: [u8; 32],
+    pub config: RecoveryFile,
+    pub snapshot: RecoveryFile,
+}
+
+impl VerifiedGeneration {
+    // Big-endian integers. The two reserved bytes must be zero. Each fixed file
+    // slot stores its byte count followed by the raw SHA-256 of exactly those bytes.
+    fn encode(&self) -> Vec<u8> {
+        let layout = self.layout;
+        let flags = u8::from(layout.has_account_status)
+            | (u8::from(layout.has_owned_albums) << 1)
+            | (u8::from(layout.has_timestamp_repairs) << 2);
+        let mut bytes = Vec::with_capacity(MANIFEST_LEN);
+        bytes.extend_from_slice(MAGIC);
+        bytes.extend_from_slice(&self.sequence.to_be_bytes());
+        bytes.extend_from_slice(&self.profile_id);
+        bytes.extend_from_slice(&[layout.user_version as u8, flags, 0, 0]);
+        for file in [&self.config, &self.snapshot] {
+            bytes.extend_from_slice(&file.bytes.to_be_bytes());
+            bytes.extend_from_slice(&file.sha256);
+        }
+        bytes
+    }
+
+    fn decode(bytes: &[u8; MANIFEST_LEN]) -> Result<Self, RecoveryError> {
+        if &bytes[..8] != MAGIC || bytes[48] > 1 || bytes[49] > 7 || bytes[50..52] != [0; 2] {
+            return Err(RecoveryError::InvalidManifest);
+        }
+        let file = |record: &[u8]| RecoveryFile {
+            bytes: u64::from_be_bytes(record[..8].try_into().expect("fixed size field")),
+            sha256: record[8..].try_into().expect("fixed size field"),
+        };
+        Ok(Self {
+            sequence: u64::from_be_bytes(bytes[8..16].try_into().expect("fixed size field")),
+            profile_id: bytes[16..48].try_into().expect("fixed size field"),
+            layout: ExistingLayout {
+                user_version: i64::from(bytes[48]),
+                has_account_status: bytes[49] & 1 != 0,
+                has_owned_albums: bytes[49] & 2 != 0,
+                has_timestamp_repairs: bytes[49] & 4 != 0,
+            },
+            config: file(&bytes[52..92]),
+            snapshot: file(&bytes[92..132]),
+        })
+    }
+}
+
+fn directory_path(path: &Path) -> Result<PathBuf, RecoveryError> {
+    ordinary_path(path).map_err(|_| RecoveryError::InvalidDirectory)?;
+    if path.components().any(|c| c == Component::ParentDir) {
+        return Err(RecoveryError::InvalidDirectory);
+    }
+    // Inspect ordinary components, including ancestors supplied by the caller.
+    // A trailing separator must not cause metadata lookup to follow a final link.
+    let mut current = PathBuf::new();
+    for component in path.components() {
+        current.push(component);
+        if let Component::Normal(_) = component {
+            let metadata = fs::symlink_metadata(&current)?;
+            if !metadata.is_dir() || is_reparse(&metadata) {
+                return Err(RecoveryError::InvalidDirectory);
+            }
+        }
+    }
+    Ok(current)
+}
+
+fn is_reparse(metadata: &fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        metadata.file_attributes() & 0x400 != 0
+    }
+    #[cfg(unix)]
+    {
+        metadata.is_symlink()
+    }
+}
+
+fn require_private(metadata: &fs::Metadata) -> Result<(), RecoveryError> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if metadata.permissions().mode() & 0o077 != 0 {
+            return Err(RecoveryError::PrivateAccessRequired);
+        }
+    }
+    #[cfg(windows)]
+    let _ = metadata; // The caller protects the inherited ACL.
+    Ok(())
+}
+
+pub(super) fn private_root(path: &Path) -> Result<Directory, RecoveryError> {
+    let path = directory_path(path)?;
+    require_private(&fs::symlink_metadata(&path)?)?;
+    Ok(Directory::open_root(&path)?)
+}
+
+fn single_link(file: &VerifiedFile) -> Result<(), RecoveryError> {
+    if !file.is_current_single_link()? {
+        return Err(RecoveryError::InvalidFile);
+    }
+    Ok(())
+}
+
+pub(super) struct AdmittedConfig {
+    file: VerifiedFile,
+    original: RecoveryFile,
+}
+
+pub(super) fn admit_config(path: &Path) -> Result<AdmittedConfig, RecoveryError> {
+    let path = directory_path(path)?;
+    let directory = Directory::open_root(&path)?;
+    // On Linux the adapter rejects hard links before opening a data descriptor.
+    // Closing a separate descriptor on a live SQLite file would release process locks.
+    let mut file = directory
+        .open_single_link_file(OsStr::new(CONFIG))
+        .map_err(|_| RecoveryError::InvalidFile)?;
+    let original = transfer(&mut file, io::sink())?;
+    Ok(AdmittedConfig { file, original })
+}
+
+struct PrivateDirectory {
+    path: PathBuf,
+    directory: Directory,
+}
+
+impl PrivateDirectory {
+    fn child(parent: &Directory, root: &Path, name: &str) -> Result<Self, RecoveryError> {
+        let path = root.join(name);
+        let directory = parent.open_directory(OsStr::new(name))?;
+        require_private(&fs::symlink_metadata(&path)?)?;
+        Ok(Self { path, directory })
+    }
+
+    fn generation(root: &Path, sequence: u64) -> Result<Self, RecoveryError> {
+        Self::child(&private_root(root)?, root, &generation_name(sequence))
+    }
+
+    fn inventory(&self, expected: &[&str]) -> Result<(), RecoveryError> {
+        // entries() counts internal staging names against the limit even when
+        // they are hidden from the returned list. Each expected name must be present.
+        let entries = self
+            .directory
+            .entries(expected.len())
+            .map_err(|_| RecoveryError::IncompleteSet)?;
+        if entries.len() != expected.len()
+            || !expected.iter().all(|name| {
+                entries
+                    .iter()
+                    .any(|e| e.name == OsStr::new(name) && e.kind == EntryKind::File)
+            })
+        {
+            return Err(RecoveryError::IncompleteSet);
+        }
+        Ok(())
+    }
+
+    fn member(&self, name: &str) -> Result<VerifiedFile, RecoveryError> {
+        let file = self
+            .directory
+            .open_single_link_file(OsStr::new(name))
+            .map_err(|_| RecoveryError::InvalidFile)?;
+        require_private(&file.metadata()?)?;
+        Ok(file)
+    }
+
+    fn sync(&self) -> Result<(), RecoveryError> {
+        sync_directory(&self.path)
+    }
+
+    fn publish_manifest(&self, data: &[u8]) -> Result<(), RecoveryError> {
+        let staged = self.path.join("recovery.partial");
+        let mut output = create_private(&staged)?;
+        output.write_all(data)?;
+        output.sync_all()?;
+        drop(output);
+        fs::hard_link(&staged, self.path.join(MANIFEST)).map_err(|error| {
+            if error.kind() == io::ErrorKind::AlreadyExists {
+                RecoveryError::IncompleteSet
+            } else {
+                RecoveryError::PublicationUncertain
+            }
+        })?;
+        fs::remove_file(staged).map_err(|_| RecoveryError::PublicationUncertain)?;
+        self.sync().map_err(|_| RecoveryError::PublicationUncertain)
+    }
+}
+
+fn sync_directory(path: &Path) -> Result<(), RecoveryError> {
+    #[cfg(unix)]
+    File::open(path)?.sync_all()?;
+    #[cfg(windows)]
+    let _ = path;
+    Ok(())
+}
+
+fn create_private(path: &Path) -> Result<File, RecoveryError> {
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options.open(path).map_err(|error| {
+        if error.kind() == io::ErrorKind::AlreadyExists {
+            RecoveryError::IncompleteSet
+        } else {
+            RecoveryError::Io
+        }
+    })
+}
+
+fn transfer(
+    file: &mut VerifiedFile,
+    mut destination: impl Write,
+) -> Result<RecoveryFile, RecoveryError> {
+    file.rewind()?;
+    let bytes = file.metadata()?.len();
+    let mut remaining = bytes;
+    let mut hash = Sha256::new();
+    let mut buffer = [0; 16 * 1024];
+    while remaining != 0 {
+        let count = remaining.min(buffer.len() as u64) as usize;
+        file.read_exact(&mut buffer[..count])?;
+        hash.update(&buffer[..count]);
+        destination.write_all(&buffer[..count])?;
+        remaining -= count as u64;
+    }
+    // Refuse growth and revalidate the same held object at its canonical entry.
+    if file.metadata()?.len() != bytes {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    single_link(file)?;
+    Ok(RecoveryFile {
+        bytes,
+        sha256: hash.finalize().into(),
+    })
+}
+
+/// Verify a generation under a caller-controlled, stable, private backup root.
+///
+/// Supply the sequence and opaque profile ID independently of the directory contents.
+/// Fixed members must be ordinary single-link files. Verification reads only and checks
+/// the standalone SQLite database's original catalog and integrity as well as both hashes.
+/// The private owner protects the manifest against replacement together with its payloads.
+/// Publication flushes each file. Linux also flushes the directory entries. Windows
+/// requires a private inherited ACL and does not establish directory durability on power loss.
+/// A verified generation describes the pre-initialization state and can survive a failed
+/// source commit. The caller decides whether that state is appropriate for a recovery.
+pub fn verify_generation(
+    private_backup_root: &Path,
+    sequence: u64,
+    profile_id: [u8; 32],
+) -> Result<VerifiedGeneration, RecoveryError> {
+    Ok(open_verified(private_backup_root, sequence, profile_id)?.record)
+}
+
+struct VerifiedSources {
+    record: VerifiedGeneration,
+    config: VerifiedFile,
+    snapshot: VerifiedFile,
+}
+
+fn check_bytes(file: &mut VerifiedFile, expected: &RecoveryFile) -> Result<(), RecoveryError> {
+    if file.metadata()?.len() != expected.bytes || transfer(file, io::sink())? != *expected {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    Ok(())
+}
+
+fn check_snapshot(path: &Path, layout: ExistingLayout) -> Result<(), RecoveryError> {
+    validate_input(path).map_err(|_| RecoveryError::InvalidSnapshot)?;
+    let pinned =
+        PreMigrationBackup::open_rollback(path).map_err(|_| RecoveryError::InvalidSnapshot)?;
+    if pinned.layout() != layout {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    Ok(())
+}
+
+fn open_verified(
+    private_backup_root: &Path,
+    sequence: u64,
+    profile_id: [u8; 32],
+) -> Result<VerifiedSources, RecoveryError> {
+    let generation = PrivateDirectory::generation(private_backup_root, sequence)?;
+    generation.inventory(&MEMBERS)?;
+    let mut file = generation.member(MANIFEST)?;
+    if file.metadata()?.len() != MANIFEST_LEN as u64 {
+        return Err(RecoveryError::InvalidManifest);
+    }
+    let mut bytes = [0; MANIFEST_LEN];
+    file.read_exact(&mut bytes)?;
+    let manifest = VerifiedGeneration::decode(&bytes)?;
+    if manifest.profile_id != profile_id || manifest.sequence != sequence {
+        return Err(RecoveryError::WrongGeneration);
+    }
+    let mut config = generation.member(CONFIG)?;
+    let mut snapshot = generation.member(SNAPSHOT)?;
+    check_bytes(&mut config, &manifest.config)?;
+    check_bytes(&mut snapshot, &manifest.snapshot)?;
+    check_snapshot(&generation.path.join(SNAPSHOT), manifest.layout)?;
+    single_link(&file)?;
+    if file.metadata()?.len() != MANIFEST_LEN as u64 {
+        return Err(RecoveryError::InvalidManifest);
+    }
+    generation.inventory(&MEMBERS)?;
+    Ok(VerifiedSources {
+        record: manifest,
+        config,
+        snapshot,
+    })
+}
+
+pub(super) fn seal(
+    root: &Path,
+    sequence: u64,
+    profile_id: [u8; 32],
+    original: &Initialization,
+    source: &mut AdmittedConfig,
+) -> Result<(), RecoveryError> {
+    let generation = PrivateDirectory::generation(root, sequence)?;
+    if generation.path.join(SNAPSHOT) != original.backup_path {
+        return Err(RecoveryError::WrongGeneration);
+    }
+    generation.inventory(&[SNAPSHOT])?;
+    let mut output = create_private(&generation.path.join(CONFIG))?;
+    let config = transfer(&mut source.file, &mut output)?;
+    if config != source.original {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    output.sync_all()?;
+    drop(output);
+    generation.sync()?;
+    if transfer(&mut generation.member(CONFIG)?, io::sink())? != config {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    let snapshot = transfer(&mut generation.member(SNAPSHOT)?, io::sink())?;
+    if transfer(&mut source.file, io::sink())? != config {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    let manifest = VerifiedGeneration {
+        layout: original.previous,
+        sequence,
+        profile_id,
+        config,
+        snapshot,
+    };
+    generation.inventory(&[SNAPSHOT, CONFIG])?;
+    generation.publish_manifest(&manifest.encode())?;
+    if verify_generation(root, sequence, profile_id)? != manifest {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    if transfer(&mut source.file, io::sink())? != manifest.config {
+        return Err(RecoveryError::ContentMismatch);
+    }
+    Ok(())
+}

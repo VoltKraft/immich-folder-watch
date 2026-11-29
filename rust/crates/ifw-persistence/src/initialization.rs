@@ -3,6 +3,7 @@ use crate::{
     SnapshotError,
     backup::{self, BackupError, PinnedBackup},
     pre_migration::{ExistingLayout, PreMigrationBackup, inspect_catalog, v1_catalog},
+    recovery::{self, RecoveryError},
 };
 use rusqlite::{
     Connection, ErrorCode, OpenFlags, Transaction, TransactionBehavior, config::DbConfig,
@@ -45,6 +46,7 @@ pub enum SourceOutcome {
 #[derive(Debug, PartialEq, Eq)]
 pub enum InitializationFailure {
     Backup(BackupError),
+    Recovery(RecoveryError),
     Source(SnapshotError),
     Busy,
     Database,
@@ -56,6 +58,7 @@ impl fmt::Display for InitializationFailure {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Backup(error) => error.fmt(out),
+            Self::Recovery(error) => error.fmt(out),
             Self::Source(error) => error.fmt(out),
             Self::Busy => out.write_str("SQLite initialization was busy"),
             Self::Database => out.write_str("SQLite initialization failed"),
@@ -273,6 +276,51 @@ pub fn initialize_existing(
     private_backup_root: &Path,
     sequence: u64,
 ) -> Result<Initialization, InitializationError> {
+    initialize(source, journal, private_backup_root, sequence, |_| Ok(()))
+}
+
+/// Seal and verify the original config and database together before initializing the database.
+///
+/// The caller exclusively controls the existing profile, its stable ancestor paths, aliases
+/// and journal family, and prevents other engines from restarting through completion. Supply
+/// an independently established profile identity and a fresh sequence in a private backup
+/// root. The fixed shipping siblings are `config.yaml` and `sync-state.db`. See
+/// [`recovery::verify_generation`] for generation verification and filesystem durability.
+pub fn initialize_profile(
+    profile_dir: &Path,
+    journal: SourceJournal,
+    private_backup_root: &Path,
+    sequence: u64,
+    profile_id: [u8; 32],
+) -> Result<Initialization, InitializationError> {
+    let _backup_root = recovery::private_root(private_backup_root)
+        .map_err(|error| before(InitializationFailure::Recovery(error)))?;
+    let mut config = recovery::admit_config(profile_dir)
+        .map_err(|error| before(InitializationFailure::Recovery(error)))?;
+    initialize(
+        &profile_dir.join("sync-state.db"),
+        journal,
+        private_backup_root,
+        sequence,
+        |result| {
+            recovery::seal(
+                private_backup_root,
+                sequence,
+                profile_id,
+                result,
+                &mut config,
+            )
+        },
+    )
+}
+
+fn initialize(
+    source: &Path,
+    journal: SourceJournal,
+    private_backup_root: &Path,
+    sequence: u64,
+    seal_generation: impl FnOnce(&Initialization) -> Result<(), RecoveryError>,
+) -> Result<Initialization, InitializationError> {
     admit_journal(source, journal).map_err(before)?;
     // Inspect through a read-only connection before opening a writer. Keep its
     // read transaction until reservation, then obtain a fresh view under the
@@ -295,6 +343,13 @@ pub fn initialize_existing(
         Ok(result) => result,
         Err(cause) => return Err(abort(tx, cause, None)),
     };
+    if let Err(error) = seal_generation(&result) {
+        return Err(abort(
+            tx,
+            InitializationFailure::Recovery(error),
+            Some(result.backup_path),
+        ));
+    }
     // Keep the transaction object through COMMIT errors to check the rollback.
     if let Err(error) =
         extend_schema(&tx, result.previous).and_then(|()| tx.execute_batch("COMMIT"))

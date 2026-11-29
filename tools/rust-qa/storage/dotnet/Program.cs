@@ -24,6 +24,11 @@ internal static class Program
             await ProductClock.RunAsync(clockRoot, clockPhase);
             return;
         }
+        if (args is ["--read-recovery-profile", var recoveryRoot, var recoveryMode])
+        {
+            await ProductRecovery.ReadAsync(recoveryRoot, recoveryMode);
+            return;
+        }
         if (args is ["--product-initialization", var initRoot, var initPhase])
         {
             await ProductInitialization.CompareAsync(initRoot, initPhase);

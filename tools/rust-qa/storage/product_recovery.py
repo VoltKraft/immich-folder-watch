@@ -1,0 +1,190 @@
+"""Reopen paired, original YAML and SQLite generations with the native product and shipping C#."""
+from contextlib import closing
+import hashlib
+import json
+from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
+
+from evidence import sha256, write_json
+from product_initialization import ROOT, RUNTIME_VERSION, comparable, standalone, state
+
+
+MARKER = b"ifw-recovery-profile-v1"
+FILES = {"recovery.manifest", "snapshot.db", "config.yaml"}
+
+
+def marked(path):
+    path.mkdir(mode=0o700)
+    (path / "qa.marker").write_bytes(MARKER)
+    return path
+
+
+def command(arguments, env, destination, expected=0):
+    with destination.open("xb") as out, destination.with_suffix(".log").open("xb") as err:
+        done = subprocess.run(arguments, env=env, cwd=ROOT, stdout=out, stderr=err, timeout=120)
+    if done.returncode != expected:
+        raise RuntimeError(f"{destination.name} exited {done.returncode}; expected {expected}")
+    return json.loads(destination.read_bytes())
+
+
+def tree(path):
+    return {p.name: sha256(p) for p in path.iterdir() if p.is_file()}
+
+
+def inspect_generation(area, seq, external_id, writer, env, receipt, expected_state, raw):
+    generation = area / "backups" / f"ifw-backup-{seq:016x}"
+    if set(p.name for p in generation.iterdir()) != FILES:
+        raise ValueError("The published recovery directory is incomplete or has unexpected files")
+    snapshot = generation / "snapshot.db"
+    if (Path(receipt["backup"]) != snapshot.relative_to(area) or state(snapshot) != expected_state or
+            (generation / "config.yaml").read_bytes() != raw):
+        raise ValueError("The sealed pair differs from the source generation")
+    report = command([writer, "--verify-set", area, str(seq), external_id], env, area / f"verify-{seq}.json")
+    tables = expected_state[2]
+    layout = {"version": expected_state[0], "accounts": "sync_account_status" in tables,
+              "albums": "owned_albums" in tables, "repairs": "sync_timestamp_repairs" in tables}
+    if (any(receipt[k] != v or report[k] != v for k, v in layout.items()) or
+            bytes(report["configSha256"]).hex() != hashlib.sha256(raw).hexdigest() or
+            bytes(report["dbSha256"]).hex() != sha256(snapshot) or report["sequence"] != seq or
+            bytes(report["profileId"]).hex() != external_id or report["configBytes"] != len(raw) or
+            report["dbBytes"] != snapshot.stat().st_size):
+        raise ValueError("The product verifier reported different file or profile identities")
+    return generation
+
+
+def publish(area, seq, mode, external_id, writer, env, fixtures):
+    profile = area / "profile"
+    source = profile / "sync-state.db"
+    language = "DE" if seq == 1 else "EN"
+    yaml = (fixtures / "config/legacy.input.yaml").read_text(encoding="utf-8").replace('" DE "', f'" {language} "')
+    yaml += f"# Genération {seq}\r\nfutureSettings: [ 001, null ]\r\n"
+    raw = b"\xef\xbb\xbf" + yaml.encode() if seq == 1 else b"\xff\xfe" + yaml.encode("utf-16-le")
+    (profile / "config.yaml").write_bytes(raw)
+    (area / f"config-{seq}.original").write_bytes(raw)
+    before = area / f"before-{seq}.db"
+    journal = "wal" if (mode == "sensitive") == (seq == 1) else "delete"
+    size = 1700 + seq
+    with closing(sqlite3.connect(source)) as keeper:
+        if keeper.execute(f"PRAGMA journal_mode={journal}").fetchone() != (journal,):
+            raise ValueError("Could not establish source journal")
+        if journal == "wal":
+            keeper.execute("PRAGMA wal_autocheckpoint=0")
+            keeper.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        base_hash = sha256(source)
+        changed = keeper.execute("UPDATE sync_entries SET file_size=?, last_synchronized_at_utc=? "
+                                 "WHERE relative_path='download.bin'", (size, f"204{seq}-01-01T00:00:00.0000001+00:00"))
+        if changed.rowcount != 1:
+            raise ValueError("Missing synthetic transfer mapping")
+        keeper.commit()
+        with closing(sqlite3.connect(before)) as dest:
+            keeper.backup(dest)
+        expected_state = state(before)
+        if journal == "wal":
+            if sha256(source) != base_hash or Path(str(source) + "-wal").stat().st_size <= 32:
+                raise ValueError("The committed mapping was not isolated in the WAL")
+            for suffix in ("", "-wal"):
+                shutil.copyfile(str(source) + suffix, area / f"before-{seq}.raw{suffix}")
+        receipt = command([writer, "--profile-set", area, journal, str(seq), external_id], env, area / f"init-{seq}.json")
+    shutil.copyfile(standalone(source), area / f"after-{seq}.db")
+    return inspect_generation(area, seq, external_id, writer, env, receipt, expected_state, raw), language, size, journal
+
+
+def restore_and_read(area, generation, seq, mode, writer, external_id, csharp, env, expected, language, size):
+    result = command([writer, "--restore-set", area, str(seq), external_id], env, area / f"restore-{seq}.json")
+    restored = area / "restored" / f"ifw-restored-{seq:016x}"
+    if (Path(result["restored"]) != restored.relative_to(area) or
+            tree(restored) != {"config.yaml": sha256(generation / "config.yaml"), "sync-state.db": sha256(generation / "snapshot.db")}):
+        raise ValueError("Rust did not restore both original files")
+    shutil.copytree(restored, area / f"restored-original-{seq}")
+    (restored / "qa.marker").write_bytes(MARKER)
+    result = command([*csharp, restored, mode], env, restored / "shipping.json")
+    if (any(result[k] != v for k, v in expected.items()) or result["language"] != language or
+            result["sources"] != 2 or result["entries"] != 3 or result["bytes"] != size or
+            result["history"] != "2041-01-01T00:00:00.0000001+00:00" or
+            sha256(restored / "config.yaml") != sha256(generation / "config.yaml") or
+            comparable(state(restored / "sync-state.db")) != comparable(state(area / f"after-{seq}.db"))):
+        raise ValueError("The shipping readers did not recover the product's original configuration and state")
+    return sha256(restored / "shipping.json")
+
+
+def refusals(area, writer, env, external_id, other_profile):
+    # Work only on independent copies. Retain every damaged pair with the actual verifier's response.
+    name = "ifw-backup-0000000000000001"
+    source = area / "backups" / name
+    newer = area / "backups/ifw-backup-0000000000000002"
+    failures = {}
+    for case in ("mixed-config", "mixed-database", "mixed-manifest", "no-manifest", "extra-byte", "sidecar", "wrong-profile"):
+        trial = marked(area / case)
+        (trial / "restored").mkdir(mode=0o700)
+        directory = trial / "backups" / name
+        directory.parent.mkdir(mode=0o700)
+        shutil.copytree(source, directory)
+        expected_id = external_id
+        if case in ("mixed-config", "mixed-database", "mixed-manifest"):
+            file = {"mixed-config": "config.yaml", "mixed-database": "snapshot.db", "mixed-manifest": "recovery.manifest"}[case]
+            shutil.copyfile(newer / file, directory / file)
+        elif case == "no-manifest":
+            (directory / "recovery.manifest").unlink()
+        elif case == "extra-byte":
+            with (directory / "recovery.manifest").open("ab") as file:
+                file.write(b"\x00")
+        elif case == "sidecar":
+            (directory / "snapshot.db-wal").write_bytes(b"retained synthetic sidecar")
+        else:
+            expected_id = other_profile
+        original = tree(directory)
+        refused = command([writer, "--verify-set", trial, "1", expected_id], env, trial / "refusal.json", expected=3)
+        restore = command([writer, "--restore-set", trial, "1", expected_id], env, trial / "restore-refusal.json", expected=3)
+        if not refused.get("refused") or not restore.get("refused") or any((trial / "restored").iterdir()) or tree(directory) != original:
+            raise ValueError("Incomplete or mixed recovery pair was not preserved after refusal")
+        failures[case] = sha256(trial / "refusal.json")
+    return failures
+
+
+def run(output, writer, assembly, dotnet, env, os_name, arch):
+    output = output.resolve()
+    if not output.is_relative_to((ROOT / "artifacts/rust").resolve()):
+        raise ValueError("Expected a private recovery trial below repository artifacts/rust")
+    output.mkdir(mode=0o700)
+    fixtures = ROOT / "rust/tests/fixtures/legacy" / os_name
+    csharp = [dotnet, "exec", "--fx-version", RUNTIME_VERSION, "--roll-forward", "Disable", assembly, "--read-recovery-profile"]
+    programs = output / "programs"
+    programs.mkdir(mode=0o700)
+    core = assembly.with_name("ImmichFolderWatch.Core.dll")
+    for path in (writer, assembly, core):
+        shutil.copyfile(path, programs / path.name)
+        if sha256(path) != sha256(programs / path.name):
+            raise ValueError("Retained recovery program differs")
+    identity = {"os": os_name, "arch": arch, "runtime": RUNTIME_VERSION, "assembly": sha256(assembly), "core": sha256(core)}
+    report = {}
+    profile_ids = {key: hashlib.sha256((os_name + "/synthetic/" + key).encode()).hexdigest()
+                   for key in ("sensitive", "insensitive")}
+    for mode, external_id in profile_ids.items():
+        area = marked(output / mode)
+        profile = area / "profile"
+        profile.mkdir(mode=0o700)
+        (area / "backups").mkdir(mode=0o700)
+        (area / "restored").mkdir(mode=0o700)
+        with closing(sqlite3.connect(profile / "sync-state.db")) as source:
+            source.executescript((fixtures / f"sqlite/{mode}.sql").read_text(encoding="utf-8"))
+            source.executescript("DROP TABLE sync_account_status; PRAGMA user_version=0; "
+                                 "UPDATE sync_entries SET rowid=-17 WHERE relative_path='download.bin';")
+        generations = {}
+        for seq in (1, 2):
+            generation, language, size, journal = publish(area, seq, mode, external_id, writer, env, fixtures)
+            original = tree(generation)
+            readback = restore_and_read(area, generation, seq, mode, writer, external_id, csharp, env, identity, language, size)
+            generations[str(seq)] = {"files": original, "journal": journal, "shipping": readback,
+                                     "before": sha256(area / f"before-{seq}.db"), "after": sha256(area / f"after-{seq}.db")}
+        other_profile = next(value for value in profile_ids.values() if value != external_id)
+        failures = refusals(area, writer, env, external_id, other_profile)
+        for seq, record in generations.items():
+            if tree(area / "backups" / f"ifw-backup-{int(seq):016x}") != record["files"]:
+                raise ValueError("An original generation changed during restart or refusal")
+        report[mode] = {"profileId": external_id, "generations": generations, "refusals": failures}
+    result = {**identity, "writer": sha256(writer), "profiles": report}
+    write_json(output / "result.json", result)
+    return {"writer": result["writer"], "assembly": identity["assembly"], "core": identity["core"],
+            "generations": 4, "refusals": 14, "receipt": sha256(output / "result.json")}

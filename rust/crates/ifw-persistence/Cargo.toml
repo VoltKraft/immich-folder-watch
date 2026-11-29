@@ -8,9 +8,11 @@ publish.workspace = true
 
 [dependencies]
 ifw-legacy = { path = "../ifw-legacy" }
+safe-fs = { path = "../safe-fs" }
 rusqlite = { version = "=0.43.0", default-features = false, features = ["bundled", "backup"] }
 serde_core = { version = "=1.0.229", default-features = false }
 serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
+sha2 = { version = "=0.11.1", default-features = false }
 
 [lints]
 workspace = true

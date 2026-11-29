@@ -349,6 +349,35 @@ The product initializer below now holds this reservation through commit.
 Platform ownership, stable database identity and legacy worker handover
 have independent gates.
 
+### RW-03 paired configuration and database recovery
+
+`initialize_profile` holds the SQLite writer reservation across backup and
+schema initialization. It binds the original single-link `config.yaml` and a
+standalone SQLite snapshot from that reservation to a caller-supplied profile
+identity and sequence. The 132-byte `IFWREC01` manifest records the v0/v1
+layout, byte lengths and SHA-256 of both files. A verifier requires exactly
+those three members, compares the actual database schema and runs SQLite's
+integrity check. A complete set can survive a subsequent schema rollback.
+The manifest identifies the donor and leaves the source transaction outcome
+to the recovery caller.
+
+`restore_profile_copy` reopens a verified donor, reserves a fresh directory
+in a disjoint private root and copies from the verified file handles. It checks
+both files and the SQLite layout before publishing the database at its shipping
+name, then reopens the final pair. An occupied destination is preserved.
+An interrupted copy remains available for inspection. The caller supplies
+exclusive control of the roots, their ancestors and the live profile. Linux
+flushes files and directory entries. The Windows path relies on private
+inherited ACLs and a volume that supports hard links. Its directory durability
+across power loss still requires qualification.
+
+The [native comparison](../../tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together)
+checks the original bytes, legacy state, shipping reads and rejected donors.
+The application still needs to establish a trustworthy profile identity and
+writer ownership across versions, validate the configuration, select a donor
+after interruption and reconcile intervening sync activity before permitting
+deletions.
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)
@@ -429,7 +458,7 @@ existing registry entries stayed pinned. The trial added nine registry
 entries, including the conditional Linux ARM64 `libc` dependency. The
 receipt under `artifacts/rust/rw03-recovery-graph-5a1afc1/01/result.json`
 has SHA-256 `bb4fe60b55137b1910f519ec5e95aa0bba2460d2ed02dd1f8406f8a304c3ddab`.
-The product recovery manifest and exclusive admission remain open.
+The [paired recovery implementation](#rw-03-paired-configuration-and-database-recovery) uses this graph. Exclusive application admission remains open.
 
 Six Fedora backup attempts ran the initializer with per-process file size
 limits of 0, 4,096 and 8,192 bytes. Each reported a backup failure and

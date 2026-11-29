@@ -1,27 +1,53 @@
-//! Initialize one marked synthetic database using the product's atomic startup operation.
-use ifw_persistence::initialization::{SourceJournal, initialize_existing};
+//! Exercise initialization and verification in a marked, disposable native profile.
+use ifw_persistence::{
+    initialization::{Initialization, SourceJournal, initialize_existing, initialize_profile},
+    recovery::{restore_profile_copy, verify_generation},
+};
 use serde_json::json;
-use std::{error::Error, fs, path::PathBuf};
+use std::{
+    error::Error,
+    ffi::OsStr,
+    fs,
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
 
-fn main() -> Result<(), Box<dyn Error>> {
-    let args: Vec<_> = std::env::args_os().skip(1).collect();
-    let [root, journal, sequence] = args.as_slice() else {
-        return Err("expected a marked private directory, source journal and sequence".into());
-    };
-    let root = PathBuf::from(root);
+fn marked_root(path: &OsStr, marker: &[u8]) -> Result<PathBuf, Box<dyn Error>> {
+    let root = PathBuf::from(path);
     if !root.is_absolute()
         || !fs::canonicalize(&root)?.starts_with(fs::canonicalize("artifacts/rust")?)
-        || fs::read(root.join("qa.marker"))? != b"ifw-initialize-existing-v1"
+        || fs::read(root.join("qa.marker"))? != marker
     {
-        return Err("expected the private initialization fixture".into());
+        return Err("expected a marked private test directory".into());
     }
-    let mode = match journal.to_str() {
-        Some("delete") => SourceJournal::Rollback,
-        Some("wal") => SourceJournal::Wal,
-        _ => return Err("unknown source journal".into()),
-    };
-    let sequence = sequence.to_str().ok_or("invalid sequence")?.parse()?;
-    let result = initialize_existing(&root.join("state.db"), mode, &root, sequence)?;
+    Ok(root)
+}
+
+fn journal(input: &OsStr) -> Result<SourceJournal, Box<dyn Error>> {
+    match input.to_str() {
+        Some("delete") => Ok(SourceJournal::Rollback),
+        Some("wal") => Ok(SourceJournal::Wal),
+        _ => Err("unknown source journal".into()),
+    }
+}
+
+fn sequence(input: &OsStr) -> Result<u64, Box<dyn Error>> {
+    Ok(input.to_str().ok_or("invalid sequence")?.parse()?)
+}
+
+fn profile_id(input: &OsStr) -> Result<[u8; 32], Box<dyn Error>> {
+    let text = input.to_str().ok_or("invalid profile ID")?;
+    if text.len() != 64 || !text.bytes().all(|c| c.is_ascii_hexdigit()) {
+        return Err("expected a 32-byte hexadecimal test profile ID".into());
+    }
+    let mut value = [0; 32];
+    for (i, byte) in value.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&text[2 * i..2 * i + 2], 16)?;
+    }
+    Ok(value)
+}
+
+fn report(root: &Path, result: Initialization) -> Result<(), Box<dyn Error>> {
     let previous = result.previous;
     println!(
         "{}",
@@ -30,8 +56,72 @@ fn main() -> Result<(), Box<dyn Error>> {
             "accounts": previous.has_account_status,
             "albums": previous.has_owned_albums,
             "repairs": previous.has_timestamp_repairs,
-            "backup": result.backup_path.strip_prefix(&root)?.to_str().ok_or("invalid backup name")?,
+            "backup": result.backup_path.strip_prefix(root)?.to_str().ok_or("invalid backup name")?,
         })
     );
     Ok(())
+}
+
+fn main() -> Result<ExitCode, Box<dyn Error>> {
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    match args.as_slice() {
+        [dir, mode, seq] => {
+            let root = marked_root(dir, b"ifw-initialize-existing-v1")?;
+            let result = initialize_existing(
+                &root.join("state.db"),
+                journal(mode)?,
+                &root,
+                sequence(seq)?,
+            )?;
+            report(&root, result)?;
+        }
+        [op, dir, mode, seq, id] if op == "--profile-set" => {
+            let root = marked_root(dir, b"ifw-recovery-profile-v1")?;
+            let result = initialize_profile(
+                &root.join("profile"),
+                journal(mode)?,
+                &root.join("backups"),
+                sequence(seq)?,
+                profile_id(id)?,
+            )?;
+            report(&root, result)?;
+        }
+        [op, dir, seq, id] if op == "--restore-set" => {
+            let root = marked_root(dir, b"ifw-recovery-profile-v1")?;
+            match restore_profile_copy(
+                &root.join("backups"),
+                sequence(seq)?,
+                profile_id(id)?,
+                &root.join("restored"),
+            ) {
+                Ok(path) => println!(
+                    "{}",
+                    json!({"restored": path.strip_prefix(&root)?.to_str().ok_or("invalid restored path")?})
+                ),
+                Err(error) => {
+                    println!("{}", json!({"refused": error.to_string()}));
+                    return Ok(ExitCode::from(3));
+                }
+            }
+        }
+        [op, dir, seq, id] if op == "--verify-set" => {
+            let root = marked_root(dir, b"ifw-recovery-profile-v1")?;
+            match verify_generation(&root.join("backups"), sequence(seq)?, profile_id(id)?) {
+                Ok(set) => println!(
+                    "{}",
+                    json!({"sequence": set.sequence, "profileId": set.profile_id,
+                    "version": set.layout.user_version, "accounts": set.layout.has_account_status,
+                    "albums": set.layout.has_owned_albums, "repairs": set.layout.has_timestamp_repairs,
+                    "configBytes": set.config.bytes, "configSha256": set.config.sha256,
+                    "dbBytes": set.snapshot.bytes, "dbSha256": set.snapshot.sha256})
+                ),
+                Err(error) => {
+                    println!("{}", json!({"refused": error.to_string()}));
+                    return Ok(ExitCode::from(3));
+                }
+            }
+        }
+        _ => return Err("expected an initialization or verification request".into()),
+    }
+    Ok(ExitCode::SUCCESS)
 }

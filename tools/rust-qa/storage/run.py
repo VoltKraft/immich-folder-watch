@@ -24,6 +24,7 @@ from product_albums import observation as album_observation
 from product_backup import observation as backup_observation
 from product_clock import run as compare_clocks
 from product_initialization import run as compare_initialization
+from product_recovery import run as compare_recovery
 from product_repairs import observation as repair_observation
 
 
@@ -173,7 +174,8 @@ def main() -> int:
         crate = workspace / "crates/ifw-persistence"
         extra_inputs.extend([workspace / ".cargo/config.toml", workspace / "Cargo.lock",
                              HERE.parent / "workspace_sources.py", *workspace.glob("crates/*/Cargo.toml"),
-                             *crate.rglob("*.rs"), *(crate / "tests").glob("*.tsv"),
+                             *crate.rglob("*.rs"), *(workspace / "crates/safe-fs/src").rglob("*.rs"),
+                             *(crate / "tests").glob("*.tsv"),
                              *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.sql"),
                              *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.legacy-schema-cases.json")])
     if args.repair_codec or product_repairs:
@@ -378,6 +380,9 @@ def main() -> int:
         if product_initialization and not args.compile_for_local_vm:
             result["productInitialization"] = compare_initialization(
                 output / "product-initialization", binaries["initialize_profile"], assembly, dotnet,
+                env, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+            result["productRecovery"] = compare_recovery(
+                output / "product-recovery", binaries["initialize_profile"], assembly, dotnet,
                 env, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
             write_json(output / "result.json", result)
         if worker_handoff:

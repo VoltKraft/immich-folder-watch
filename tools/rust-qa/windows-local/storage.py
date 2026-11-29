@@ -22,6 +22,7 @@ from product_albums import observation as album_observation
 from product_backup import observation as backup_observation
 from product_clock import run as run_clock
 from product_initialization import run as run_initialization
+from product_recovery import run as run_recovery
 from product_repairs import observation as repair_observation
 from realtime.guest import verify_host, verify_sources
 
@@ -201,6 +202,8 @@ def run(archive, expected, output, dotnet, worker_sdk):
                                      area / 'dotnet/ImmichFolderWatch.Core.dll', 'windows', 'x64')
         initialization = run_initialization(output / 'product-initialization', area / INITIALIZER, area / DLL,
                                             str(dotnet), env, 'windows', 'x64')
+        recovery = run_recovery(output / 'product-recovery', area / INITIALIZER, area / DLL,
+                                str(dotnet), env, 'windows', 'x64')
         clocks = run_clock(output / 'product-clock', area / CLOCK, area / DLL, str(dotnet), env, 'windows', 'x64')
         activities = worker_restarts(output, area, revision, worker_sdk, env)
     rust, csharp = native_results(databases, inputs)
@@ -208,7 +211,8 @@ def run(archive, expected, output, dotnet, worker_sdk):
     write_json(output / 'guest.json', {'revision': revision, 'compilerRun': build['compilerRun'], 'target': TARGET,
                'archiveSha256': expected, 'dotnetSha256': DOTNET, 'host': platform.node(), 'os': platform.platform(),
                'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'productRepairs': repairs,
-               'productBackup': backups, 'productInitialization': initialization, 'productClock': clocks,
+               'productBackup': backups, 'productInitialization': initialization, 'productRecovery': recovery,
+               'productClock': clocks,
                'workerActivity': activities,
                'files': {p.relative_to(output).as_posix(): sha256(p)
                                                         for p in sorted(output.rglob('*')) if p.is_file()}})

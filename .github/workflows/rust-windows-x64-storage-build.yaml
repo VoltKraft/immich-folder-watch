@@ -20,6 +20,7 @@ on:
       - 'rust/toolchain-inputs.json'
       - 'rust/crates/ifw-legacy/**'
       - 'rust/crates/ifw-persistence/**'
+      - 'rust/crates/safe-fs/**'
       - 'rust/crates/*/Cargo.toml'
       - 'rust/tests/fixtures/legacy/windows/**'
       - 'rust/tests/fixtures/legacy/linux/sqlite/*.sql'

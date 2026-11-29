@@ -83,6 +83,13 @@ SQLite held the writer. The sync engine still needs to report its own
 successful transfers to the storage worker.
 [Account transfer history and native checks](rust/acceptance.md#rw-03-recording-successful-transfers).
 
+The paired recovery step now backs up both original files before the first
+schema change and restores them into a fresh private directory. On Fedora
+x64 the shipping readers opened four Rust-restored profiles. All fourteen
+damaged or mismatched donor cases were refused. The application still needs
+to acquire exclusive ownership of the profile across old and new writers.
+[Paired recovery protocol](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
+
 Windows ARM64 desktop observations remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·

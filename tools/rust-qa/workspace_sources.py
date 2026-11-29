@@ -1,4 +1,4 @@
-"""Verify the product workspace's locked storage and JSON inputs before running build scripts."""
+"""Verify the product's locked SQLite, JSON and SHA-256 inputs before running build scripts."""
 
 import argparse
 import json
@@ -17,10 +17,11 @@ REVIEW = QA / "storage/inputs.json"
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
 # Locked product subset of the reviewed storage assessment, including inactive dependencies.
 PRODUCT_PACKAGES = {
-    "bitflags", "cc", "fallible-iterator", "fallible-streaming-iterator", "find-msvc-tools",
-    "itoa", "libsqlite3-sys", "memchr", "pkg-config", "proc-macro2", "quote", "rusqlite",
-    "serde", "serde_core", "serde_derive", "serde_json", "shlex", "smallvec", "syn",
-    "unicode-ident", "vcpkg", "zmij",
+    "bitflags", "block-buffer", "cc", "cfg-if", "cpufeatures", "crypto-common", "digest",
+    "fallible-iterator", "fallible-streaming-iterator", "find-msvc-tools", "hybrid-array",
+    "itoa", "libc", "libsqlite3-sys", "memchr", "pkg-config", "proc-macro2", "quote", "rusqlite",
+    "serde", "serde_core", "serde_derive", "serde_json", "sha2", "shlex", "smallvec", "syn",
+    "typenum", "unicode-ident", "vcpkg", "zmij",
 }
 
 

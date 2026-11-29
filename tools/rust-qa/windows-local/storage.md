@@ -44,6 +44,12 @@ cover both path case modes and reopening the initialized profile. Keep the
 original databases and their readbacks from `product-initialization/` together
 with the `productInitialization` entry in `guest.json`.
 
+For recovery sets, the guest uses the same archived `initialize_profile.exe`
+to capture the original configuration bytes and SQLite state and to verify
+the resulting set. The shipping C# assembly reopens the recovered database.
+Keep the raw configuration, databases, corruption trials and readback under
+`product-recovery/` together with `productRecovery` in `guest.json`.
+
 For account synchronization times, the guest runs `account_history.exe`
 first on one copy of each Windows fixture and the shipping C# store first on
 another. Both read the final timestamps. Two contention trials check the result

@@ -66,7 +66,7 @@ const READER_FLAGS: OpenFlags = OpenFlags::SQLITE_OPEN_READ_ONLY
     .union(OpenFlags::SQLITE_OPEN_NOFOLLOW)
     .union(OpenFlags::SQLITE_OPEN_PRIVATE_CACHE);
 
-fn ordinary_path(path: &Path) -> Result<&Path, BackupError> {
+pub(super) fn ordinary_path(path: &Path) -> Result<&Path, BackupError> {
     if !path.is_absolute() {
         return Err(BackupError::UnsupportedPath);
     }
@@ -105,6 +105,22 @@ fn regular(meta: &fs::Metadata) -> bool {
         }
     }
     meta.is_file()
+}
+
+pub(super) fn generation_name(sequence: u64) -> String {
+    format!("ifw-backup-{sequence:016x}")
+}
+
+pub(super) fn reserve_directory(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(path)
+    }
+    #[cfg(windows)]
+    {
+        fs::create_dir(path)
+    }
 }
 
 pub(super) fn sidecar(path: &Path, suffix: &str) -> PathBuf {
@@ -231,15 +247,8 @@ impl PinnedBackup {
                 return Err(BackupError::PrivateRootRequired);
             }
         }
-        let dir = root.join(format!("ifw-backup-{sequence:016x}"));
-        #[cfg(unix)]
-        let reservation = {
-            use std::os::unix::fs::DirBuilderExt;
-            fs::DirBuilder::new().mode(0o700).create(&dir)
-        };
-        #[cfg(windows)]
-        let reservation = fs::create_dir(&dir);
-        reservation.map_err(|e| {
+        let dir = root.join(generation_name(sequence));
+        reserve_directory(&dir).map_err(|e| {
             if e.kind() == io::ErrorKind::AlreadyExists {
                 BackupError::Collision
             } else {

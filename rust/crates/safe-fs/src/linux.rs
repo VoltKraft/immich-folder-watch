@@ -1,5 +1,5 @@
 use super::staging::transaction_name;
-use super::{Directory, EntryKind, FileIdentity, ObjectInfo, denied};
+use super::{Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, denied};
 use std::collections::VecDeque;
 use std::ffi::{CString, OsStr, OsString, c_char, c_int};
 use std::fs::{File, OpenOptions};
@@ -173,10 +173,13 @@ fn proc_fd(file: &File) -> String {
     format!("/proc/self/fd/{}", file.as_raw_fd())
 }
 
-pub(super) fn open_file(parent: &File, name: &OsStr, _writable_times: bool) -> io::Result<File> {
+pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::Result<File> {
     let pinned = open_at(parent, name, O_PATH)?;
     let selected = info(&pinned)?;
     selected.require(EntryKind::File)?;
+    if access == FileAccess::ReadSingleLink && selected.links != 1 {
+        return Err(denied("expected a single-link file"));
+    }
     // The procfs magic link names this still-live fd. The original media name
     // can change here without selecting another object.
     let readable = OpenOptions::new()

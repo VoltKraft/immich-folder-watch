@@ -132,6 +132,13 @@ struct DirectoryHandles {
 #[derive(Clone, Debug)]
 pub struct Directory(Arc<DirectoryHandles>);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FileAccess {
+    Read,
+    ReadSingleLink,
+    RepairTimes,
+}
+
 impl Directory {
     fn from_file(file: File, parent: Option<Self>) -> io::Result<Self> {
         native::info(&file)?.require(EntryKind::Directory)?;
@@ -197,9 +204,9 @@ impl Directory {
         native::read_directory_attribute(&self.0.file, name, buffer)
     }
 
-    fn file_lease(&self, name: &OsStr, writable_times: bool) -> io::Result<VerifiedFile> {
+    fn file_lease(&self, name: &OsStr, access: FileAccess) -> io::Result<VerifiedFile> {
         validate_child(name)?;
-        let file = native::open_file(&self.0.file, name, writable_times)?;
+        let file = native::open_file(&self.0.file, name, access)?;
         let info = native::info(&file)?;
         info.require(EntryKind::File)?;
         Ok(VerifiedFile {
@@ -212,12 +219,24 @@ impl Directory {
 
     /// Authorize a regular file for reading, hashing and metadata observations.
     pub fn open_file(&self, name: &OsStr) -> io::Result<VerifiedFile> {
-        self.file_lease(name, false)
+        self.file_lease(name, FileAccess::Read)
+    }
+
+    /// Open an ordinary file and require a current single link. Linux checks the
+    /// pinned metadata handle before opening a data descriptor, so rejecting a
+    /// known alias cannot release this process's existing SQLite record locks.
+    pub fn open_single_link_file(&self, name: &OsStr) -> io::Result<VerifiedFile> {
+        let held = self.file_lease(name, FileAccess::ReadSingleLink)?;
+        if !held.is_current_single_link()? {
+            return Err(denied("expected the current single-link file"));
+        }
+        Ok(held)
     }
 
     /// Acquire explicit timestamp-write authority over the selected file.
     pub fn open_for_time_repair(&self, name: &OsStr) -> io::Result<TimeRepairFile> {
-        self.file_lease(name, true).map(TimeRepairFile)
+        self.file_lease(name, FileAccess::RepairTimes)
+            .map(TimeRepairFile)
     }
 
     /// Create a private stage for a single destination name. The destination
@@ -284,6 +303,12 @@ impl VerifiedFile {
         Ok(self.current_info()?.is_some())
     }
 
+    /// Recheck the original directory entry and the held object's current
+    /// hard-link count. Another writer can create an alias after this check.
+    pub fn is_current_single_link(&self) -> io::Result<bool> {
+        Ok(self.current_info()?.is_some_and(|held| held.links == 1))
+    }
+
     fn current_info(&self) -> io::Result<Option<ObjectInfo>> {
         match native::entry_info(&self.parent.0.file, &self.name) {
             Ok(entry) => {
@@ -324,7 +349,7 @@ impl TimeRepairFile {
     /// and journals its intent. Linux supports updating mtime. Windows also
     /// updates creation time. Reject an observed alias or changed entry.
     pub fn set_times(&self, created: SystemTime, modified: SystemTime) -> io::Result<()> {
-        if !self.0.current_info()?.is_some_and(|held| held.links == 1) {
+        if !self.0.is_current_single_link()? {
             return Err(denied(
                 "timestamp repair requires the same single-link file",
             ));

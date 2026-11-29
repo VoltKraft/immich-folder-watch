@@ -69,6 +69,29 @@ The [local Windows x64 guest](../windows-local/storage.md) uses the
 original compiler archive. The [Rust integration tests](../../../rust/crates/ifw-persistence/tests/initialize_existing.rs)
 also exercise a competing writer, a blocked commit and retry behavior.
 
+### Restoring the configuration and database together
+
+`--product-initialization` also runs the paired recovery comparison. Two
+synthetic profiles each pass through two generations. The original configuration
+contains a BOM, comments and an unknown setting. The second save changes the
+encoding to UTF-16LE. In two of the four generations the newest committed
+mapping exists only in the WAL when Rust takes the snapshot.
+
+The Rust initializer seals the exact configuration bytes and the standalone
+SQLite snapshot. The product verifier reopens the generation with its expected
+profile identity and sequence. The Rust restore operation writes both files
+into a fresh private directory. The shipping C# configuration loader and state
+store open this returned directory and read the language, watch sources,
+transfer mapping and account history. The observer compares the initialized
+database with its independently retained counterpart.
+
+`product-recovery/` retains the programs, original and restored files, raw WAL
+inputs, native receipts and shipping reads. For each profile, both verification
+and restore must reject seven damaged, incomplete or mismatched copies. Each
+rejected restore leaves its output root empty. See the [native integration
+tests](../../../rust/crates/ifw-persistence/tests/recovery_set.rs) for write
+contention, occupied destinations and source aliases.
+
 ### Recording successful transfers
 
 Use `--product-clock` on a native Linux or Windows ARM64 host, or run the

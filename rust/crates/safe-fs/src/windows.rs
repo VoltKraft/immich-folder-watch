@@ -1,6 +1,6 @@
 use super::staging::transaction_name;
 use super::windows_identity;
-use super::{Directory, EntryKind, FileIdentity, ObjectInfo, denied, internal_name};
+use super::{Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, denied, internal_name};
 use std::ffi::{OsStr, OsString, c_void};
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -276,8 +276,13 @@ pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     .and_then(public_handle)
 }
 
-pub(super) fn open_file(parent: &File, name: &OsStr, writable_times: bool) -> io::Result<File> {
-    let access = 0x80000000 | if writable_times { WRITE_ATTRIBUTES } else { 0 };
+pub(super) fn open_file(parent: &File, name: &OsStr, requested: FileAccess) -> io::Result<File> {
+    let access = 0x80000000
+        | if requested == FileAccess::RepairTimes {
+            WRITE_ATTRIBUTES
+        } else {
+            0
+        };
     open_relative(
         parent,
         name,
