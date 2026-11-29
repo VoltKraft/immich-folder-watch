@@ -48,6 +48,15 @@ shutdown was outside this trial. The original `same-id-99ca3yc8/result.json`
 under `artifacts/rust/rw03-linux-legacy-endpoint/reviewed/artifacts/rust/shipping-flatpak-interop/`
 has SHA-256 `99e7c4d54200897bc839dfc020f2575bdb6deeeb60eefd8eb9c91b839963a7d8`.
 
+The source review at `a0b06d0` corrected Linux ARM64's
+`O_NOFOLLOW` constant to `0x8000`. The x64 value is `0x20000`.
+Both ordinary Windows source indices were reproduced from that revision.
+The four frozen target selections changed only the Linux socket's source
+digest relative to `f8cf167`. The offline selection receipt under
+`artifacts/rust/rw03-linux-legacy-endpoint/nofollow/artifacts/rust/combined-profile/endpoints-a0b06d0/receipt.json`
+has SHA-256 `58086af30b23bb2d92eb11153c892c5be2f7c0847596059bce3fd4a090b6862a`.
+The socket path and symlink tests also run on native Ubuntu ARM64.
+
 Build the Rust observer from the pinned workspace, then run the private
 comparison from the repository root. Supply a fresh output directory and
 the locally retained signed Flatpak, reference signing key and native SDK.

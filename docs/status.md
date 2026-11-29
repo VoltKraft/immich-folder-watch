@@ -17,6 +17,10 @@ still start a second signed primary using another runtime directory.
 [Linux launch endpoint and signed comparison](rust/rw02-instance.md#linux-launch-endpoint-in-the-product).
 
 At `9ae7773` Fedora passed 254 workspace tests and all 18 validation steps.
+CodeQL ran 40 queries per target and verified all 107 source files in each
+configuration. Windows reported zero findings. The two Linux Digest findings
+remain open and continue to block candidate acceptance.
+[CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46291646058).
 A subsequent private TLS trial prepared an edited upload-only draft after
 an optional permission denial. Superseded and untrusted attempts were refused.
 The settings editor now binds a complete access result to a single apply

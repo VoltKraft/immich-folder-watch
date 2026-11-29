@@ -13,7 +13,12 @@ WINDOWS_ONLY = {
     "rust/crates/desktop-platform-log/src/windows.rs",
     "rust/crates/ifw-http/src/windows_settings.rs",
 }
-LINUX_ONLY = {"rust/crates/safe-fs/src/linux.rs", "rust/crates/ifw-http/src/digest_proxy.rs"}
+LINUX_ONLY = {
+    "rust/apps/immich-folder-watch/src/linux_launch_path.rs",
+    "rust/apps/immich-folder-watch/src/linux_legacy.rs",
+    "rust/crates/ifw-http/src/digest_proxy.rs",
+    "rust/crates/safe-fs/src/linux.rs",
+}
 TRACKED = WINDOWS_ONLY | LINUX_ONLY | {SHARED_PATH}
 
 

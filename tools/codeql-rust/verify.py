@@ -18,7 +18,12 @@ CFG_SKIPPED = {
         "crates/safe-fs/src/legacy_config_path.rs",
         "crates/safe-fs/src/windows.rs",
     },
-    "x86_64-pc-windows-msvc": {"crates/safe-fs/src/linux.rs", "crates/ifw-http/src/digest_proxy.rs"},
+    "x86_64-pc-windows-msvc": {
+        "apps/immich-folder-watch/src/linux_launch_path.rs",
+        "apps/immich-folder-watch/src/linux_legacy.rs",
+        "crates/ifw-http/src/digest_proxy.rs",
+        "crates/safe-fs/src/linux.rs",
+    },
 }
 # The bundle's resolved security-extended suite. Hash its sorted 20 alert IDs followed
 # by the sorted 40 relative BQRS names, each with a trailing LF.
