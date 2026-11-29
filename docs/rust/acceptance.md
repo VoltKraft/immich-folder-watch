@@ -1311,6 +1311,15 @@ All 114 persistence tests passed on this host, including nine worker tests
 and seven account history tests.
 [Worker regressions](../../rust/crates/ifw-persistence/tests/storage_worker.rs).
 
+Independent review found that reading a damaged, oversized expiry could
+exhaust SQLite's memory before returning the invalid-value diagnostic.
+The writer now checks the stored type and byte length before reading the
+timestamp. In a separate process with a 2 MiB SQLite heap, two 4 MiB
+values (text and blob) produced the expected storage error and both
+database files retained their original bytes. Valid timestamps expired at
+the same tick in UTF-8, UTF-16LE and UTF-16BE databases. All eleven worker
+tests passed on Fedora x64 after the correction.
+
 ### RW-03 recording successful transfers
 
 The [account history API](../../rust/crates/ifw-persistence/src/account_history.rs)

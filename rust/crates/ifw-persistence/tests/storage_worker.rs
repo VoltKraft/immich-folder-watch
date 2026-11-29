@@ -384,6 +384,123 @@ fn expiry_refuses_unrecognized_or_malformed_inputs_before_removing_valid_rows() 
 }
 
 #[test]
+fn expiry_checks_oversized_stored_values_under_a_bounded_sqlite_heap() {
+    const CHILD: &str = "IFW_EXPIRY_HEAP_TEST_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        // SQLite's hard heap limit applies to the whole process and can only be lowered.
+        let child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                stringify!(expiry_checks_oversized_stored_values_under_a_bounded_sqlite_heap),
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        assert!(
+            child.status.success(),
+            "{}",
+            String::from_utf8_lossy(&child.stderr)
+        );
+        assert!(String::from_utf8_lossy(&child.stdout).contains("2 oversized fields preserved"));
+        return;
+    }
+
+    const FIELD_BYTES: usize = 4 * 1024 * 1024;
+    let profiles = [
+        Value::Text("x".repeat(FIELD_BYTES)),
+        Value::Blob(vec![0x58; FIELD_BYTES]),
+    ]
+    .map(|value| {
+        let profile = Database::new();
+        profile
+            .open()
+            .execute(
+                "UPDATE sync_entries SET status=1, tombstone_expires_at_utc=?1
+                 WHERE relative_path='download.bin'",
+                [value],
+            )
+            .unwrap();
+        profile
+    });
+    for profile in profiles {
+        let db = profile.open();
+        let limit: i64 = db
+            .query_one("PRAGMA hard_heap_limit=2097152", [], |row| row.get(0))
+            .unwrap();
+        assert_eq!(limit, 2 * 1024 * 1024);
+        // Reading the field directly exceeds the same connection's heap limit.
+        let direct = db
+            .query_one(
+                "SELECT tombstone_expires_at_utc FROM sync_entries
+                 WHERE relative_path='download.bin'",
+                [],
+                |row| row.get::<_, Value>(0),
+            )
+            .unwrap_err();
+        assert_eq!(
+            direct.sqlite_error_code(),
+            Some(rusqlite::ErrorCode::OutOfMemory)
+        );
+        let state = profile.0.join("state.db");
+        let before = fs::read(&state).unwrap();
+        let worker = StorageWorker::start(db).unwrap();
+        let result = worker
+            .handle()
+            .try_delete_expired_tombstones(fixture_expiry())
+            .unwrap()
+            .wait();
+        assert_eq!(
+            result,
+            Err(ReceiptError::History(HistoryError::Source(
+                SnapshotError::InvalidValue("tombstone_expires_at_utc"),
+            )))
+        );
+        let shutdown = worker.shutdown().unwrap();
+        assert_eq!(shutdown.failed_writes, 1);
+        assert!(shutdown.connection.is_autocommit());
+        assert_eq!(shutdown.connection.total_changes(), 0);
+        assert!(fs::read(state).unwrap() == before);
+    }
+    println!("2 oversized fields preserved");
+}
+
+#[test]
+fn expiry_accepts_canonical_timestamps_in_each_sqlite_text_encoding() {
+    for (encoding, size) in [("UTF-8", 33), ("UTF-16le", 66), ("UTF-16be", 66)] {
+        let profile = Database::with_sql(&format!(
+            "PRAGMA encoding='{encoding}';\n{}",
+            native_fixture!("sensitive.sql")
+        ));
+        let db = profile.open();
+        assert_eq!(
+            db.query_one("PRAGMA main.encoding", [], |row| row.get::<_, String>(0))
+                .unwrap(),
+            encoding
+        );
+        let stored_bytes: i64 = db
+            .query_one(
+                "SELECT octet_length(tombstone_expires_at_utc) FROM sync_entries
+                 WHERE relative_path='removed.jpg'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(stored_bytes, size);
+        let worker = StorageWorker::start(db).unwrap();
+        let handle = worker.handle();
+        let cutoff = fixture_expiry();
+        for (now, deleted) in [(tick(cutoff.ticks() - 1), 0), (cutoff, 1), (cutoff, 0)] {
+            assert_eq!(
+                handle.try_delete_expired_tombstones(now).unwrap().wait(),
+                Ok(deleted)
+            );
+        }
+        assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
+    }
+}
+
+#[test]
 fn accepted_requests_are_fifo_and_shutdown_returns_the_original_connection() {
     let profile = Database::new();
     let db = profile.open();

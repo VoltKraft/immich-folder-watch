@@ -31,9 +31,14 @@ pub(super) fn delete_expired_tombstones(
     }
     // SQLite compares timestamps as text. Reject an unreadable expiry before
     // it could sort ahead of the cutoff and permanently remove its mapping.
+    // A canonical expiry occupies 33 UTF-8 or 66 UTF-16 bytes. SQLite can
+    // inspect the storage type and byte length without reading an oversized field.
     {
         let mut statement = tx.prepare(
-            "SELECT status, tombstone_expires_at_utc FROM main.sync_entries
+            "SELECT status, CASE WHEN typeof(tombstone_expires_at_utc)='text'
+                    AND octet_length(tombstone_expires_at_utc) IN (33,66)
+                    THEN tombstone_expires_at_utc END
+             FROM main.sync_entries
              WHERE status IS NOT 0 OR tombstone_expires_at_utc IS NOT NULL",
         )?;
         let mut rows = statement.query([])?;
