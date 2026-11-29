@@ -830,6 +830,64 @@ has SHA-256 `1900b6bcc2543aac381f67baa9d4b51987c0841473119ee90feae201e710ddf6`.
 [Native workspaces](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46247512314) ·
 [Windows x64 compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46247512368).
 
+#### Reachability and first key check on the apply draft
+
+At `0b5bdc7` the product starts the connection check on the same immutable
+draft that passed local validation. Album names and synchronization modes
+across its normalized watch sources determine which permission rows are
+required. A local settings error stops before the first request. A URL or key
+failure returns diagnostics for that draft. An inconclusive key requires the
+shipping fallback. A recognized key still requires the individual permission
+checks, including when the album route returns HTTP 403.
+[Product entry point](../../rust/apps/immich-folder-watch/src/lib.rs) ·
+[Read-only request sequence](../../rust/crates/ifw-immich/src/access/connection.rs).
+
+The signed Linux x64 3.0.4 libraries supplied 54 synthetic cases for the
+reachability and first key decisions, with 90 in-memory GETs. The observer
+stopped 15 cases at the transition to further requests. Separately, all 52
+permission results matched the original ten rows and their ordered messages
+for all four combinations of album and synchronization requirements.
+The original public checker can report a URL failure after cancellation.
+The Rust entry point returns a distinct cancellation outcome so an abandoned
+draft cannot supply the next check's diagnostics.
+The local receipts are `artifacts/rust/rw03-get-decision-oracle/trial-02/verified.json`
+(SHA-256 `4c5deb61b54e30ed7347ca92098400caaec6534f99d4a425333caf4e27b7eb4d`)
+and `artifacts/rust/rw03-immich-permission-requirements/run-02/verified.json`
+(SHA-256 `a2bb1ba3a8b1d140a93e76b9d2f6bc33ccee6e8e0134957a1201172972126da1`).
+
+On Fedora x64 the reviewed HTTP client passed 13 synthetic wire scenarios.
+The isolated peers observed 22 GETs with the expected path, user agent and
+key. The redirect target received no connection, the untrusted TLS peer saw no
+HTTP request and a 64 KiB diagnostic returned while the peer held the body
+open. The response reader also agreed with the signed reader on 312 cases
+and six raw HTTP headers. Credentials reflected in diagnostics are withheld.
+Transport failures use bounded, credential-free messages. Control characters,
+queries and fragments in the configured API base are refused by this adapter.
+[Native wire comparison](../../tools/rust-qa/realtime/README.md#settings-connection-check) ·
+`artifacts/rust/rw03-immich-access-body/verified.json`
+(SHA-256 `d62832627456d0f96b158e65b7e8b1a6eccacc4bd67ef1278316d37da703fc66`).
+
+The frozen Fedora transport run passed its compiler, source audit, format,
+30 unit tests, Clippy, release build, 13 access scenarios and 76 existing
+transport scenarios. Every first-party file in its source receipt matched
+`0b5bdc7`. The receipt is
+`artifacts/rust/realtime-assessment/apply-connection-0b5bdc7/result.json`
+(SHA-256 `0d3468ced670186903c2a00936032ee72d0116b5c86fd76ed4aea2cfe235730a`).
+
+A separate Fedora x64 process linked the product apply entry point and the
+HTTP client against the same Rust connection library. It opened UTF-8 and
+UTF-16 profiles from different directories. Two private TLS peers observed
+two and three GETs, respectively, with their own key and API path. A third
+profile failed local validation and its listener received no TCP connection.
+Each result remained bound to its original draft. The trial preserved all
+three original YAML files.
+[Reproduction](../../tools/rust-qa/config-validation/apply-connection/README.md) ·
+`artifacts/rust/rw03-apply-loopback-build/final-run/result.json`
+(SHA-256 `7b8f73cf9db48520f57a55848b0fe9084950b4c960ac5924802d5b0ae7654b6d`).
+
+The key fallback, individual permission requests, wiring the result to the
+ordinary editor, live configuration replacement and worker restart remain open.
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)

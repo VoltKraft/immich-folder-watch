@@ -5,6 +5,18 @@ over real loopback connections. The client imports the application's bounded fra
 crate. Python supplies synthetic peers and receives the observations. The assessment
 build has no profile loader, file operations or production Immich endpoint.
 
+## Settings connection check
+
+The native runner also calls `access_check.py` with the release executable.
+It starts private HTTP and TLS peers, sends 13 scenarios through the Rust
+connection checker and writes `access-check.json`. The receipt records
+the actual request paths, matches on the synthetic key and product user
+agent, TLS handshakes and whether the redirect target received a connection.
+The x64 Windows compiler archives the inputs for the same check in the local
+guest. [Draft-bound connection decisions](../../../docs/rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft).
+
+## Running the native assessment
+
 Run on each native host from the repository root with the pinned Rust 1.100.0
 compiler, Cargo, rustfmt and Clippy on PATH. Use Python 3.11 or newer and a
 native C compiler/linker. Windows uses a Visual Studio development environment.

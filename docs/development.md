@@ -321,6 +321,14 @@ must stay independent of Immich, and presentation dependencies belong in
 the presentation layer. [Dependency direction](rust-desktop-standard.md#rds-01-dependency-direction)
 · [Cargo graph check](../tools/rust-qa/workspace-boundaries/check.py).
 
+The product library in `rust/apps/immich-folder-watch` composes local settings
+validation with the server reachability and API key checks. Its
+`check_apply_connection` entry point borrows a normalized draft for the
+entire check. From `rust/`, run
+`cargo test --frozen -p immich-folder-watch` for the public apply API.
+The [HTTP comparison](../tools/rust-qa/realtime/README.md#settings-connection-check)
+observes the corresponding requests on private loopback peers.
+
 The `ifw-persistence` library reads persisted synchronization state from a
 standalone SQLite v1 backup in a caller-controlled directory. Supply a
 detached backup made after Quit or by a consistent backup operation.

@@ -180,6 +180,8 @@ to reconcile project decisions, defaults, and recorded state.
   Verify a subsequent save is refused before SQLite or backup reservation, then reopen the restored profile with both shipping readers.
   Compare [local Save and Apply validation](docs/rust/acceptance.md#rw-03-local-save-and-apply-validation)
   on synthetic profiles against the shipping validator for the same host.
+  Check [server reachability and the first API key request](docs/rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft)
+  against the same normalized draft and observe the real requests on the private loopback peers.
   Compare [watch and retry settings](tools/rust-qa/config-validation/README.md) after typed YAML loading when changing their validation.
   Check watch-source diagnostics on the [native paired recovery profiles](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
   including the order of path and extension errors after normalization.

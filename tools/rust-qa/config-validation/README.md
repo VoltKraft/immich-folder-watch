@@ -1,5 +1,9 @@
 # Watch and retry runtime validation
 
+The [native apply and TLS trial](apply-connection/README.md) exercises the
+product's connection check on three normalized synthetic profiles, with
+separate private peers for each draft.
+
 The five signed 32-bit settings pass runtime validation when their values are greater than zero.
 The assessment parses synthetic UTF-16LE YAML with the existing typed reader, normalizes the configuration using the matching native casing observation, and passes its watch and retry values to the product validator. It records the original files and ordered diagnostics. The input cases include all 32 combinations of zero and the largest signed value, default values, duplicate assignments, integer overflow and the smallest signed value.
 

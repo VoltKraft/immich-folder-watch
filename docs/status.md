@@ -12,8 +12,7 @@ The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-impleme
 
 The Rust runtime now checks normalized server settings, API keys, watch
 sources, scheduling and logging together before Save and Apply. An unresolved
-URI stops this check before directory lookup. Authentication against the
-server and replacing the live profile still require implementation. At
+URI stops this check before directory lookup. At
 `9141965` Fedora x64 passed all 151 workspace tests and 16 validation steps.
 The signed 3.0.4 reference agreed on 14 complete configurations and all 176
 URL diagnostics. Extended host spellings still have explicit deferrals.
@@ -33,9 +32,18 @@ messages in 1,280 result objects from the signed 3.0.4 libraries. The clean
 Fedora workspace passed all 154 tests and 16 steps. The three new result
 tests then passed on every target at `e90fa6a`. Each Ubuntu workspace passed
 154 tests, Windows ARM64 passed 147 and the local Windows x64 VM passed 146.
-The 3072 MiB test VM shut down after the run. The next integration step
-is to obtain a fresh access result for the same normalized configuration.
+The 3072 MiB test VM shut down after the run.
 [Result semantics and signed comparison](rust/acceptance.md#blocking-messages-from-the-access-check).
+
+At `0b5bdc7` the product checks server reachability and the first API key
+route for the same normalized Save and Apply draft. The Fedora HTTP client
+passed 13 loopback scenarios with 22 GETs. The signed .NET reference
+also agreed on 52 permission result objects and 312 response-reader cases.
+A separate Fedora process opened two different YAML drafts and reached
+each draft's own TLS peer. An invalid draft produced zero TCP connections.
+The next connection work is the key fallback and individual permission
+checks before the editor can replace the configuration and restart the worker.
+[Connection decisions and test evidence](rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft).
 
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed
