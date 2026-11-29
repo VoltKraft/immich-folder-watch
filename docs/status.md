@@ -39,13 +39,14 @@ The local guest shut down and released its 3072 MiB slot.
 At `e2caa31` the product's WAL backup comparison passed on Fedora x64,
 Ubuntu x64/ARM64, the local Windows x64 VM and the native Windows ARM64
 runner. SQLite replay and C# readback distinguished both generations in
-both path case modes. The Linux workspace had 85 passing tests per host
-and local Windows x64 had 78. Windows ARM64 stopped at a Windows-only
-Clippy warning before its workspace tests. The per-platform directory
-creation has been corrected for the repeat. The Windows combined-profile
+both path case modes. At `b87dcf5` both Windows architectures passed 78
+workspace tests after the Clippy correction and the Linux hosts each passed
+85. The Windows combined-profile
 selections also include the legacy timestamp sources introduced at `9186965`.
 On Fedora x64 the shipping worker restarted from actual product backups
 after a synthetic download, upload, deletion and interrupted timestamp repair.
+The next storage check is the same product-backup handoff in the native
+Windows and Linux ARM64 worker trials.
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·
 [Timestamp observations](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·

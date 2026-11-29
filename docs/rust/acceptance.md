@@ -327,8 +327,27 @@ backup to the C# worker after a synthetic download, upload and deletion. Each
 case rejected its earlier donor. For all four cases the returned file matched
 the product output by inode and SHA-256. The independent comparison read
 every column and rowid in the four tables. The per-scenario receipts and
-worker TRX files are retained beside the repair result. This handoff still
+worker TRX files are retained beside the repair result. The four-case
+`four-restarts.zip` archive has 428 verified members and SHA-256
+`601b7112061dd72b5652aaa3fbce6943b630306b59352b587dcc781bb81eccf4`.
+This handoff still
 needs native Windows and Linux ARM64 coverage.
+
+The corrected directory reservation at `b87dcf5` passed Clippy and all 78
+native Windows ARM64 workspace tests. Ubuntu x64 and ARM64 and Fedora x64
+each passed 85. The local Windows x64 guest passed 78 tests, including the
+eight backup tests. It also completed the two-generation C# exchange, shut
+down and released its memory. The local receipt SHA-256 is
+`2d22571af7fadfab0442ace56760c5d47d98275fd84df20f20ec98d22b924fb1`.
+Both CodeQL configurations checked 39 source files with zero findings.
+All three hosted backup runs passed both case modes. The eight verified
+workspace, storage and CodeQL archives are indexed by the local receipt
+`artifacts/rust/rw03-hosted/b87dcf5/verified.json` (SHA-256
+`28fc3a71be37d0c14536534ea72f11e45d14ce4f01721bc109895b413bc4f2ae`).
+[Native workspace and backup runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46217065973) ·
+[Local x64 workspace input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46217066028/artifacts/15292485999) ·
+[Local x64 storage input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46217065933/artifacts/15292456198) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46217071040).
 
 ## Overall acceptance
 
