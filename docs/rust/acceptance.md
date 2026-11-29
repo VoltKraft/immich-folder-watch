@@ -1373,6 +1373,24 @@ permission check for its current draft. The comparison is recorded in
 `artifacts/rust/rw03-permission-display-9a96660/trial-03/verified.json`
 (SHA-256 `411617524c7e054ed62d03cca9e5cfae6984cce89df02f371b7c37a9deff31b0`).
 
+#### Preparing the checked editor draft
+
+The [settings session](../../rust/apps/immich-folder-watch/src/settings_session.rs)
+pins the normalized configuration of each apply attempt. Only the complete
+access report for that attempt can prepare the edited YAML. A new attempt,
+an intervening edit (including editing back to the same value), or another
+session with identical settings cannot authorize the earlier result.
+Ordered blocking errors stop preparation. An optional denial permits it.
+The prepared value borrows the editor exclusively and rechecks the original
+directory, file identity and bytes. A failed recheck consumes the preparation.
+The original file stays in place until the separate publication step.
+
+The [application tests](../../rust/apps/immich-folder-watch/src/settings_session/tests.rs)
+also cover lossy input and a replacement containing the original bytes.
+The signed shipping caller's save and restart outcomes are recorded above.
+Publishing under established legacy-writer exclusion and restarting the
+worker on the saved configuration remain open.
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)
@@ -1533,6 +1551,31 @@ writers. Admission of an installed profile shared with the shipping application
 and wiring to its watcher lifecycle remain open.
 [Application API](../../rust/apps/immich-folder-watch/src/storage_session.rs) ·
 [Native fixture](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+#### Recovery after draining the application worker
+
+The application can stop admission, finish every accepted operation and keep
+the original SQLite connection and writer lock while creating a new recovery
+generation. The persistence API holds the initialization's configuration file,
+database and private recovery destination together through start, drain and
+capture. The caller sees the number of failed writes. A recovery generation
+contains the committed state, including a successful final operation for
+which the caller collected its receipt after drain.
+
+On Fedora x64 four private starts covered both DELETE and WAL. Each repeated
+backup sequence collided. A second process still encountered the writer lock.
+A different YAML file containing the approved bytes was refused, then
+restoring the original entry allowed capture using the same available
+sequence. In the second phase of each journal a blank account was rejected
+and the drained worker reported one failed write. The shipping C# store
+opened copies of all four post-activity snapshots. The checks compared the
+original YAML, catalog, every row and its row ID, and preserved all eight
+pre-start and post-activity generations across restart. The readback is
+`artifacts/rust/rw03-startup-oracle-local/candidate-03-opaque/product-startup/result.json`
+(SHA-256 `cc0ae14e51107fe191ae40fa449892ae7917b372ef559ede3061f00707b6b050`).
+[Native comparison](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+#### Earlier startup observations
 
 | Native host at `18ef06a` | Workspace tests | Storage startup and restart |
 | --- | ---: | --- |

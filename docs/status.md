@@ -10,6 +10,17 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The settings editor now binds a complete access result to a single apply
+attempt and its original file. Independently, the drained storage worker
+can back up its committed database with the original YAML while retaining
+the writer lock. On Fedora x64 the shipping C# store reopened four
+post-activity snapshots from DELETE and WAL profiles. A conflicting
+backup sequence and an identical-byte YAML replacement were both refused.
+Installing the checked configuration and restarting under exclusive
+ownership of the shipping profile remain open.
+[Editor preparation](rust/acceptance.md#preparing-the-checked-editor-draft) ·
+[Post-activity backups](rust/acceptance.md#recovery-after-draining-the-application-worker).
+
 At `9797c78` Fedora and both Ubuntu architectures passed 248 workspace
 tests each. Windows x64 passed 234 in the local guest. On these Linux hosts
 and the x64 guest the private TLS peer verified the complete edited draft,

@@ -153,7 +153,7 @@ contention, occupied destinations and source aliases.
 The shipping validator approves the synthetic YAML before the first start.
 The example starts the public storage session on an existing profile, observes
 the cleared and restored synchronization status, records a transfer through
-its worker, and shuts it down. During the clock callback and again in a
+its worker, and drains the queue with the last write still outstanding. During the clock callback and again in a
 separate process after startup, a competing session must encounter the
 writer lock before reserving a backup. A second process reopens the profile and
 observes that completion. The x64 storage compiler stages the same example
@@ -165,13 +165,20 @@ worker's startup sequence through the C# store. The observer compares
 the catalog and all four tables including physical row IDs after each
 start. It checks account-specific album revocation, preservation of the other
 account's history and album, global tombstone expiry at a 100 ns boundary,
-and the contents of both recovery generations. `product-startup/` retains
+and both pre-start and post-activity recovery generations. `product-startup/` retains
 the native programs, original inputs, readbacks and per-start receipts.
 On the first start the worker binds a configured directory, tries to remove
 it with a different ID and moves the original binding. The C# store opens
-the moved binding on a copy. The second backup retains it, while the second
+the moved binding on a copy of the drained worker's snapshot. The second backup retains it, while the second
 startup revokes it. The separate C# control runs the same operations and
 both stores preserve the other account's album and its row ID.
+
+On each drain an attempt to reuse the startup sequence collides, and a
+separate process still observes the writer lock. Substituting a different
+YAML file with identical bytes vetoes capture. Restoring its original entry
+allows a new generation on the same drained connection. On the second start
+the last queued operation uses a blank account and the worker reports one
+failed write. The readback includes the committed state of all four tables.
 
 ### Recording successful transfers
 

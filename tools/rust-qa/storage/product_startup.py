@@ -120,8 +120,11 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
                                   env, area / f"start-{phase}.json")
             generation = inspect_generation(area, phase, external_id, verifier, env, started, baseline, raw)
             expected = expected_after(baseline, account, cutoff, phase, mode == "sensitive")
+            after_seq = phase + 100
+            post = inspect_generation(area, after_seq, external_id, verifier, env,
+                                      {**started, "backup": started["postBackup"], "version": 1}, expected, raw)
             copy = area / f"readback-{phase}.db"
-            shutil.copyfile(standalone(source), copy)
+            shutil.copyfile(standalone(post / "snapshot.db"), copy)
             if state(copy) != expected:
                 raise ValueError("Unexpected shipping layout, ROWID or table contents after application startup")
             observations = {}
@@ -142,23 +145,25 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
                 raise ValueError("The future tombstone was not retained through its own expiry")
             startup_fields = {"history": [None, ref["restored"]], "expired": ref["expired"], "revoked": 1,
                               "configuredAlbumPresent": ref["configuredAlbum"] is not None,
-                              "failedWrites": 0, "stopped": True, "clockAfterRestore": True,
-                              "contendedAtClock": True, "competingProcess": True, "configuredSourceRead": ref["configuredSourceRead"]}
+                              "failedWrites": int(phase == 2), "stopped": True, "clockAfterRestore": True,
+                              "contendedAtClock": True, "competingProcess": True, "drainedWriterBusy": True, "configuredSourceRead": ref["configuredSourceRead"]}
             if any(started[k] != v for k, v in startup_fields.items()):
                 raise ValueError("The application startup and shipping worker sequence disagree")
             if any(comparable(state(file)) != comparable(expected) for file in (source, copy, reference)):
                 raise ValueError("A reopened mapping, journal, account history or album differs from shipping")
             names = {p.name for p in (area / "backups").iterdir()}
-            if names != {f"ifw-backup-{s:016x}" for s in range(1, phase + 1)}:
+            if names != {f"ifw-backup-{s:016x}" for p in range(1, phase + 1) for s in (p, p + 100)}:
                 raise ValueError("Unexpected backup generation after a competing application start")
             if (profile / "writer.lock").read_bytes() != b"" or config.read_bytes() != raw:
                 raise ValueError("Unexpected persistent writer lock or changed approved YAML")
-            generations[str(phase)] = {"files": tree(generation), "start": sha256(area / f"start-{phase}.json"),
+            generations[str(phase)] = {"files": tree(generation), "postActivity": tree(post), "start": sha256(area / f"start-{phase}.json"),
                                        "reference": sha256(area / f"reference-{phase}.json"),
                                        "readback": sha256(area / f"read-{phase}.json"), "database": sha256(copy)}
         for phase, evidence in generations.items():
             if tree(area / "backups" / f"ifw-backup-{int(phase):016x}") != evidence["files"]:
                 raise ValueError("Restart changed an original pre-start generation")
+            if tree(area / "backups" / f"ifw-backup-{int(phase) + 100:016x}") != evidence["postActivity"]:
+                raise ValueError("Restart changed an original post-activity generation")
         cases[journal] = {"profileId": external_id, "configSha256": approved["sha256"], "generations": generations}
     if any(sha256(file) != programs[file.name] for file in (app, verifier, assembly, core)):
         raise ValueError("A native program changed during the startup exchange")

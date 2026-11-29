@@ -1,9 +1,12 @@
 //! Start the application storage session on a marked private interoperability profile.
 use ifw_persistence::{
+    account_history::HistoryError,
+    backup::BackupError,
     config_file::ConfigFileError,
     config_yaml::LegacyTextProfile,
     initialization::SourceJournal,
-    worker::{MappingReadBudget, SubmitError},
+    recovery::{CheckpointError, RecoveryError},
+    worker::{MappingReadBudget, ReceiptError, SubmitError},
 };
 use immich_folder_watch::storage_session::{
     StartupProfile, StorageSession, StorageStartError, UtcTicks,
@@ -204,12 +207,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         if album("ſ:trip")?.wait()?.is_some() {
             return Err("album move retained its original directory".into());
         }
-        handle
-            .try_record_successful_sync(
-                account.clone(),
-                UtcTicks::from_ticks(639_976_142_459_999_999)?,
-            )?
-            .wait()?;
     }
     let configured_album = album("ſ:moved")?.wait()?;
     if configured_album.as_deref() != (sequence == 1).then_some("Album-A") {
@@ -218,8 +215,22 @@ fn main() -> Result<(), Box<dyn Error>> {
     let configured_album_present = configured_album.is_some();
     let revoked = session.revoked_albums();
     let expired = session.expired_tombstones();
-    let failed = session.shutdown()?;
-    if failed != 0
+    let write_account = if sequence == 1 {
+        account.clone()
+    } else {
+        String::new()
+    };
+    let final_write = handle.try_record_successful_sync(
+        write_account,
+        UtcTicks::from_ticks(639_976_142_459_999_999)?,
+    )?;
+    let mut drained = session.quiesce()?;
+    match (sequence, final_write.wait()) {
+        (1, Ok(())) | (2, Err(ReceiptError::History(HistoryError::InvalidAccount))) => {}
+        _ => return Err("unexpected result from the final accepted write".into()),
+    }
+    let failed = drained.failed_writes();
+    if failed != u64::from(sequence == 2)
         || !matches!(
             handle.try_get_last_successful_sync(account.clone()),
             Err(SubmitError::Stopped)
@@ -227,12 +238,55 @@ fn main() -> Result<(), Box<dyn Error>> {
     {
         return Err("storage worker shutdown did not finish cleanly".into());
     }
+    if !matches!(
+        drained.backup(sequence),
+        Err(CheckpointError::Snapshot(BackupError::Collision))
+    ) {
+        return Err("expected the pre-start recovery generation to remain reserved".into());
+    }
+    let other = Command::new(std::env::current_exe()?)
+        .arg("--contend")
+        .args(args)
+        .output()?;
+    if !other.status.success() || std::str::from_utf8(&other.stdout)?.trim_end() != "writer-busy" {
+        return Err(
+            "the drained session released its writer lease after a backup collision".into(),
+        );
+    }
+    let after_seq = sequence + 100;
+    // A different file with the approved bytes must not become the rollback source.
+    let config = profile.join("config.yaml");
+    let original = profile.join("original.yaml");
+    fs::rename(&config, &original)?;
+    fs::copy(&original, &config)?;
+    let refused = drained.backup(after_seq);
+    fs::remove_file(&config)?;
+    fs::rename(&original, &config)?;
+    if !matches!(
+        refused,
+        Err(CheckpointError::Recovery(RecoveryError::InvalidFile))
+    ) {
+        return Err("expected the substituted YAML to be refused before backup".into());
+    }
+    let after = drained.backup(after_seq)?;
+    if after.sequence != after_seq
+        || after.profile_id != profile_id
+        || after.config.sha256 != approved_config_sha256
+        || after.layout.user_version != 1
+        || !after.layout.has_account_status
+        || !after.layout.has_owned_albums
+        || !after.layout.has_timestamp_repairs
+    {
+        return Err("unexpected recovery generation after draining the worker".into());
+    }
+    let post_backup = format!("backups/ifw-backup-{after_seq:016x}/snapshot.db");
+    drop(drained);
     let restored = restored.ticks();
     println!(
         "{{\"backup\":\"{generation}\",\"version\":{fixture_version},\"accounts\":true,\"albums\":true,\
           \"repairs\":true,\"history\":[null,{restored}],\"clockAfterRestore\":true,\
           \"contendedAtClock\":true,\"competingProcess\":true,\"revoked\":{revoked},\"expired\":{expired},\
-          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true,\"configuredAlbumPresent\":{configured_album_present}}}"
+          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true,\"configuredAlbumPresent\":{configured_album_present},\"drainedWriterBusy\":true,\"postBackup\":\"{post_backup}\"}}"
     );
     Ok(())
 }

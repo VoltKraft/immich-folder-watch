@@ -228,6 +228,15 @@ impl PinnedBackup {
     /// A partial file beside the final name can be a second link to the same
     /// database; a recovery reader must reconcile it before using the backup.
     pub fn save(self, private_backup_root: &Path, sequence: u64) -> Result<PathBuf, BackupError> {
+        Self::save_view(self.source, private_backup_root, sequence)
+    }
+
+    /// Copy a source whose read transaction already fixed the committed view.
+    pub(super) fn save_view(
+        source: impl std::borrow::Borrow<Connection>,
+        private_backup_root: &Path,
+        sequence: u64,
+    ) -> Result<PathBuf, BackupError> {
         let root = ordinary_path(private_backup_root)?;
         let meta = fs::symlink_metadata(root)?;
         if !meta.is_dir() {
@@ -280,7 +289,7 @@ impl PinnedBackup {
                 return Err(e.into());
             }
         };
-        if let Err(error) = self.copy(&staged, held) {
+        if let Err(error) = Self::copy(source, &staged, held) {
             discard(&dir, &staged).map_err(|_| BackupError::CleanupIncomplete)?;
             return Err(error);
         }
@@ -307,7 +316,11 @@ impl PinnedBackup {
         Ok(final_path)
     }
 
-    fn copy(self, staged: &Path, held: File) -> Result<(), BackupError> {
+    fn copy(
+        source: impl std::borrow::Borrow<Connection>,
+        staged: &Path,
+        held: File,
+    ) -> Result<(), BackupError> {
         let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
             | OpenFlags::SQLITE_OPEN_NOFOLLOW
             | OpenFlags::SQLITE_OPEN_PRIVATE_CACHE;
@@ -315,7 +328,7 @@ impl PinnedBackup {
         dest.busy_timeout(Duration::ZERO)?;
         dest.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL")?;
         {
-            let copying = Backup::new(&self.source, &mut dest)?;
+            let copying = Backup::new(source.borrow(), &mut dest)?;
             // Other writers use independent connections; the source snapshot
             // is fixed. Bound lock retries instead of holding the read lease indefinitely.
             let mut retries = 0;
@@ -332,7 +345,7 @@ impl PinnedBackup {
                 }
             }
         }
-        drop(self);
+        drop(source);
         let mode: String = dest.query_one("PRAGMA main.journal_mode=DELETE", [], |r| r.get(0))?;
         let integrity: String = dest.query_one("PRAGMA main.integrity_check", [], |r| r.get(0))?;
         if mode != "delete" || integrity != "ok" {

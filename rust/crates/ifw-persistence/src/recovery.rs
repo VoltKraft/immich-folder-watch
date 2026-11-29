@@ -1,9 +1,10 @@
 //! Seal the original shipping config and standalone SQLite backup as one recovery generation.
 use crate::{
-    backup::{generation_name, ordinary_path},
-    initialization::Initialization,
+    backup::{BackupError, PinnedBackup, generation_name, ordinary_path},
+    config_file::ConfigFileError,
     pre_migration::{ExistingLayout, PreMigrationBackup},
     validate_input,
+    worker::StorageShutdown,
 };
 use safe_fs::{Directory, EntryKind, VerifiedFile};
 use sha2::{Digest, Sha256};
@@ -179,6 +180,98 @@ pub(super) fn private_root(path: &Path) -> Result<Directory, RecoveryError> {
     Ok(Directory::open_root(&path)?)
 }
 
+/// Backup location and profile identity selected when the storage worker started.
+pub(super) struct RecoveryDestination {
+    path: PathBuf,
+    directory: Directory,
+    profile_id: [u8; 32],
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum CheckpointError {
+    Profile(ConfigFileError),
+    Snapshot(BackupError),
+    Recovery(RecoveryError),
+}
+
+impl fmt::Display for CheckpointError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Profile(error) => error.fmt(out),
+            Self::Snapshot(error) => error.fmt(out),
+            Self::Recovery(error) => error.fmt(out),
+        }
+    }
+}
+
+impl std::error::Error for CheckpointError {}
+
+impl RecoveryDestination {
+    pub(super) fn open(path: &Path, profile_id: [u8; 32]) -> Result<Self, RecoveryError> {
+        Ok(Self {
+            directory: private_root(path)?,
+            path: path.to_owned(),
+            profile_id,
+        })
+    }
+
+    fn check_directory(&self) -> Result<(), RecoveryError> {
+        if !self.directory.same_directory(&private_root(&self.path)?)? {
+            return Err(RecoveryError::InvalidDirectory);
+        }
+        Ok(())
+    }
+
+    /// Capture the drained worker's committed view with its original approved YAML.
+    /// The caller holds the same profile's writer lease, excludes legacy writers
+    /// and keeps the source and destination paths stable throughout. Inspect a
+    /// reserved generation after failure. A fresh sequence can be tried while
+    /// the original connection and configuration are still held.
+    pub(super) fn capture(
+        &self,
+        worker: &mut StorageShutdown,
+        config: &mut AdmittedConfig,
+        sequence: u64,
+    ) -> Result<VerifiedGeneration, CheckpointError> {
+        self.check_directory().map_err(CheckpointError::Recovery)?;
+        single_link(&config.file).map_err(CheckpointError::Recovery)?;
+        check_bytes(&mut config.file, &config.original).map_err(CheckpointError::Recovery)?;
+        let (snapshot, layout) =
+            snapshot_worker(worker, &self.path, sequence).map_err(CheckpointError::Snapshot)?;
+        let generation = seal(
+            &self.path,
+            sequence,
+            self.profile_id,
+            layout,
+            &snapshot,
+            config,
+        )
+        .map_err(CheckpointError::Recovery)?;
+        self.check_directory().map_err(CheckpointError::Recovery)?;
+        Ok(generation)
+    }
+}
+
+fn snapshot_worker(
+    worker: &mut StorageShutdown,
+    root: &Path,
+    sequence: u64,
+) -> Result<(PathBuf, ExistingLayout), BackupError> {
+    let tx = worker.connection.transaction()?;
+    let version = tx.query_one("PRAGMA main.user_version", [], |row| row.get(0))?;
+    let layout = crate::pre_migration::inspect_existing(&tx, version)?;
+    if layout.user_version != 1
+        || !layout.has_owned_albums
+        || !layout.has_account_status
+        || !layout.has_timestamp_repairs
+    {
+        return Err(crate::SnapshotError::UnsupportedSchema.into());
+    }
+    let snapshot = PinnedBackup::save_view(&*tx, root, sequence)?;
+    tx.rollback()?;
+    Ok((snapshot, layout))
+}
+
 fn single_link(file: &VerifiedFile) -> Result<(), RecoveryError> {
     if !file.is_current_single_link()? {
         return Err(RecoveryError::InvalidFile);
@@ -336,7 +429,7 @@ fn transfer(
 /// The private owner protects the manifest against replacement together with its payloads.
 /// Publication flushes each file. Linux also flushes the directory entries. Windows
 /// requires a private inherited ACL and does not establish directory durability on power loss.
-/// A verified generation describes the pre-initialization state and can survive a failed
+/// A generation records the state at capture. A pre-initialization generation can survive a failed
 /// source commit. The caller decides whether that state is appropriate for a recovery.
 pub fn verify_generation(
     private_backup_root: &Path,
@@ -407,11 +500,12 @@ pub(super) fn seal(
     root: &Path,
     sequence: u64,
     profile_id: [u8; 32],
-    original: &Initialization,
+    layout: ExistingLayout,
+    snapshot_path: &Path,
     source: &mut AdmittedConfig,
-) -> Result<(), RecoveryError> {
+) -> Result<VerifiedGeneration, RecoveryError> {
     let generation = PrivateDirectory::generation(root, sequence)?;
-    if generation.path.join(SNAPSHOT) != original.backup_path {
+    if generation.path.join(SNAPSHOT) != snapshot_path {
         return Err(RecoveryError::WrongGeneration);
     }
     generation.inventory(&[SNAPSHOT])?;
@@ -431,7 +525,7 @@ pub(super) fn seal(
         return Err(RecoveryError::ContentMismatch);
     }
     let manifest = VerifiedGeneration {
-        layout: original.previous,
+        layout,
         sequence,
         profile_id,
         config,
@@ -445,5 +539,5 @@ pub(super) fn seal(
     if transfer(&mut source.file, io::sink())? != manifest.config {
         return Err(RecoveryError::ContentMismatch);
     }
-    Ok(())
+    Ok(manifest)
 }

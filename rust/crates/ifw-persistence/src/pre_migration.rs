@@ -148,7 +148,10 @@ pub(crate) fn inspect_catalog(
     Ok(layout)
 }
 
-fn inspect_existing(db: &Connection, version: i64) -> Result<ExistingLayout, SnapshotError> {
+pub(super) fn inspect_existing(
+    db: &Connection,
+    version: i64,
+) -> Result<ExistingLayout, SnapshotError> {
     let layout = inspect_catalog(db, version)?;
     let mut integrity = db.prepare("PRAGMA main.integrity_check")?;
     let result = integrity.query_row([], |row| row.get::<_, String>(0))?;

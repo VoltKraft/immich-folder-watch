@@ -5,11 +5,13 @@ use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigFileError, PrivateProfileWriter},
     config_yaml::{AccountScopeError, LegacyTextProfile},
     initialization::{
-        Initialization, InitializationError, SourceJournal, initialize_profile_writer,
+        Initialization, InitializationError, ProfileStorage, SourceJournal,
+        initialize_profile_session,
     },
+    recovery::{CheckpointError, VerifiedGeneration},
     worker::{
         AlbumSession, MappingSource, Receipt, ReceiptError, ShutdownError, StorageHandle,
-        StorageWorker, SubmitError,
+        StorageShutdown, StorageWorker, SubmitError,
     },
 };
 use std::{
@@ -104,14 +106,46 @@ fn receive<T>(submitted: Result<Receipt<T>, SubmitError>) -> Result<T, WorkerSta
 /// Own the initialized connection and the writer lock until all accepted jobs
 /// drain. Drop order matters: even implicit shutdown joins the thread first.
 pub struct StorageSession {
-    worker: StorageWorker,
-    _profile: PrivateProfileWriter,
-    directory: PathBuf,
+    worker: ProfileStorage<StorageWorker>,
+    profile: SessionProfile,
     account_scope: String,
     text_profile: LegacyTextProfile,
     initialization: Initialization,
     albums: AlbumSession,
     expired_tombstones: usize,
+}
+
+struct SessionProfile {
+    directory: PathBuf,
+    writer: PrivateProfileWriter,
+}
+
+/// Accepted jobs have finished. The original connection closes before the
+/// profile writer lease is released, including when the caller drops this value.
+pub struct QuiescedStorage {
+    worker: ProfileStorage<StorageShutdown>,
+    profile: SessionProfile,
+}
+
+impl QuiescedStorage {
+    pub fn failed_writes(&self) -> u64 {
+        self.worker.failed_writes()
+    }
+
+    /// Back up the committed database and original YAML under the worker's
+    /// existing ownership. Callers can inspect failed writes before proceeding.
+    pub fn backup(&mut self, sequence: u64) -> Result<VerifiedGeneration, CheckpointError> {
+        self.profile
+            .writer
+            .check_directory(&self.profile.directory)
+            .map_err(CheckpointError::Profile)?;
+        let result = self.worker.backup(sequence)?;
+        self.profile
+            .writer
+            .check_directory(&self.profile.directory)
+            .map_err(CheckpointError::Profile)?;
+        Ok(result)
+    }
 }
 
 impl StorageSession {
@@ -145,7 +179,7 @@ impl StorageSession {
         lease
             .check_directory(profile.directory)
             .map_err(StorageStartError::Profile)?;
-        let (initialization, writer) = initialize_profile_writer(
+        let (initialization, writer) = initialize_profile_session(
             profile.directory,
             profile.journal,
             profile.backup_root,
@@ -154,7 +188,6 @@ impl StorageSession {
             profile.approved_config_sha256,
         )
         .map_err(StorageStartError::Initialize)?;
-        drop(file);
 
         let startup = || {
             let worker = writer.start().map_err(|e| {
@@ -177,8 +210,10 @@ impl StorageSession {
         match startup() {
             Ok((worker, albums, expired_tombstones)) => Ok(Self {
                 worker,
-                _profile: lease,
-                directory: profile.directory.to_owned(),
+                profile: SessionProfile {
+                    directory: profile.directory.to_owned(),
+                    writer: lease,
+                },
                 account_scope: account,
                 text_profile: profile.text_profile,
                 initialization,
@@ -237,16 +272,22 @@ impl StorageSession {
         MappingSource::new(
             &self.account_scope,
             source,
-            &self.directory,
+            &self.profile.directory,
             self.text_profile,
         )
+    }
+
+    /// Stop admission and join the worker while retaining ownership for a backup.
+    pub fn quiesce(self) -> Result<QuiescedStorage, ShutdownError> {
+        Ok(QuiescedStorage {
+            worker: self.worker.quiesce()?,
+            profile: self.profile,
+        })
     }
 
     /// Stop admission and drain the worker. Close its connection before releasing
     /// the private writer lock. Return its count of failed write operations.
     pub fn shutdown(self) -> Result<u64, ShutdownError> {
-        let finished = self.worker.shutdown()?;
-        drop(finished.connection);
-        Ok(finished.failed_writes)
+        Ok(self.quiesce()?.failed_writes())
     }
 }

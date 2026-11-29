@@ -3,8 +3,11 @@ use crate::{
     SnapshotError,
     backup::{self, BackupError, PinnedBackup},
     pre_migration::{ExistingLayout, PreMigrationBackup, inspect_catalog, v1_catalog},
-    recovery::{self, RecoveryError},
-    worker::StorageWorker,
+    recovery::{
+        self, AdmittedConfig, CheckpointError, RecoveryDestination, RecoveryError,
+        VerifiedGeneration,
+    },
+    worker::{ShutdownError, StorageHandle, StorageShutdown, StorageWorker},
 };
 use rusqlite::{
     Connection, ErrorCode, OpenFlags, Transaction, TransactionBehavior, config::DbConfig,
@@ -42,6 +45,57 @@ impl InitializedWriter {
     /// A thread creation failure closes the connection. The caller retains the receipt.
     pub fn start(self) -> io::Result<StorageWorker> {
         StorageWorker::start(self.0)
+    }
+}
+
+/// The initialized connection, the exact YAML used to seal its migration and
+/// the original recovery destination travel together through start and drain.
+pub struct ProfileStorage<T> {
+    storage: T,
+    recovery: RecoveryDestination,
+    config: AdmittedConfig,
+}
+
+impl<T> ProfileStorage<T> {
+    fn transition<U, E>(
+        self,
+        operation: impl FnOnce(T) -> Result<U, E>,
+    ) -> Result<ProfileStorage<U>, E> {
+        Ok(ProfileStorage {
+            storage: operation(self.storage)?,
+            recovery: self.recovery,
+            config: self.config,
+        })
+    }
+}
+
+impl ProfileStorage<InitializedWriter> {
+    pub fn start(self) -> io::Result<ProfileStorage<StorageWorker>> {
+        self.transition(InitializedWriter::start)
+    }
+}
+
+impl ProfileStorage<StorageWorker> {
+    pub fn handle(&self) -> StorageHandle {
+        self.storage.handle()
+    }
+
+    /// Join the worker and retain the committed connection for recovery.
+    pub fn quiesce(self) -> Result<ProfileStorage<StorageShutdown>, ShutdownError> {
+        self.transition(StorageWorker::shutdown)
+    }
+}
+
+impl ProfileStorage<StorageShutdown> {
+    pub fn failed_writes(&self) -> u64 {
+        self.storage.failed_writes
+    }
+
+    /// Save to a new sequence under the original private root. The profile
+    /// owner continues excluding other writers until this value is dropped.
+    pub fn backup(&mut self, sequence: u64) -> Result<VerifiedGeneration, CheckpointError> {
+        self.recovery
+            .capture(&mut self.storage, &mut self.config, sequence)
     }
 }
 
@@ -335,11 +389,32 @@ pub fn initialize_profile_writer(
     profile_id: [u8; 32],
     expected_config_sha256: [u8; 32],
 ) -> Result<(Initialization, InitializedWriter), InitializationError> {
-    let _backup_root = recovery::private_root(private_backup_root)
+    initialize_profile_session(
+        profile_dir,
+        journal,
+        private_backup_root,
+        sequence,
+        profile_id,
+        expected_config_sha256,
+    )
+    .map(|(receipt, profile)| (receipt, profile.storage))
+}
+
+/// Initialize the same profile as [`initialize_profile_writer`] and retain its
+/// original private recovery root for subsequent backups of the drained worker.
+pub fn initialize_profile_session(
+    profile_dir: &Path,
+    journal: SourceJournal,
+    private_backup_root: &Path,
+    sequence: u64,
+    profile_id: [u8; 32],
+    expected_config_sha256: [u8; 32],
+) -> Result<(Initialization, ProfileStorage<InitializedWriter>), InitializationError> {
+    let recovery = RecoveryDestination::open(private_backup_root, profile_id)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
     let mut config = recovery::admit_config(profile_dir, expected_config_sha256)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
-    initialize(
+    let (receipt, writer) = initialize(
         &profile_dir.join("sync-state.db"),
         journal,
         private_backup_root,
@@ -349,11 +424,21 @@ pub fn initialize_profile_writer(
                 private_backup_root,
                 sequence,
                 profile_id,
-                result,
+                result.previous,
+                &result.backup_path,
                 &mut config,
             )
+            .map(|_| ())
         },
-    )
+    )?;
+    Ok((
+        receipt,
+        ProfileStorage {
+            storage: writer,
+            recovery,
+            config,
+        },
+    ))
 }
 
 fn initialize(

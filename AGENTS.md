@@ -218,6 +218,10 @@ to reconcile project decisions, defaults, and recorded state.
   For [single-mapping deletion](docs/rust/acceptance.md#rw-03-removing-one-file-mapping),
   check repeat deletion, surviving pending repairs and the physical row IDs
   in other accounts and sources against the released store.
+  Exercise a [checked editor preparation](docs/rust/acceptance.md#preparing-the-checked-editor-draft)
+  with the complete access result for the same apply attempt. For a
+  [drained worker backup](docs/rust/acceptance.md#recovery-after-draining-the-application-worker)
+  retain the pre-start and post-activity generations and the C# readback of the latter.
   For [application storage startup](tools/rust-qa/storage/README.md#starting-and-restarting-application-storage),
   use the approved on-disk configuration and a private profile with legacy writers excluded.
   Check the first and second process, backup contents, status order and lock release.
