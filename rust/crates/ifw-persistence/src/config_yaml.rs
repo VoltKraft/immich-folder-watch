@@ -5,8 +5,10 @@ use yaml_codec::model::{Config, Immich, Localization, Logging, Retry, Watch};
 use yaml_codec::{codec, encoding};
 
 mod profiles;
+mod settings;
 mod sources;
 pub use profiles::{LegacyTextProfile, decode_with_profile};
+pub use settings::{ApiKeyError, LoggingError};
 pub use sources::WatchSourceError;
 
 pub use yaml_codec::codec::{Failure, MAX_FILE_BYTES};

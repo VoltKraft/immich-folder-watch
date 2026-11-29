@@ -359,6 +359,23 @@ pub struct Immich {
     api_key: String,
 }
 
+impl Immich {
+    /// The normalized server URL as configured, before endpoint validation.
+    pub fn server_api_url(&self) -> &str {
+        &self.server_api_url
+    }
+
+    pub fn allow_insecure_http(&self) -> bool {
+        self.allow_insecure_http
+    }
+
+    /// Borrow the normalized credential for validation or an authenticated request.
+    /// Keep this value out of diagnostics and logs.
+    pub fn expose_api_key(&self) -> &str {
+        &self.api_key
+    }
+}
+
 impl fmt::Debug for Immich {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
@@ -420,6 +437,16 @@ pub struct Logging {
     level: String,
     target: String,
     pub log_directory: String,
+}
+
+impl Logging {
+    pub fn level(&self) -> &str {
+        &self.level
+    }
+
+    pub fn target(&self) -> &str {
+        &self.target
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
