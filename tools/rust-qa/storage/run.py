@@ -397,7 +397,7 @@ def main() -> int:
                 destination = output / label
                 command(label, [dotnet, str(assembly), "--" + label, str(writer), str(destination)])
                 result[key] = repair_observation(destination, writer, native_os, env["IFW_ORACLE_EXPECT_ARCH"],
-                                                 queued=queued)
+                                                 queued=queued, assembly=assembly)
         if product_backup and not args.compile_for_local_vm:
             destination = output / "product-backup"
             writer = binaries["wal_snapshot"]

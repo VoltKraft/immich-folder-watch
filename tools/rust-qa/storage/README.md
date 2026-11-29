@@ -547,7 +547,9 @@ receipt and drains its worker before the shipping reader reopens the database.
 The shutdown count is zero for success and one for a refused write. Each mode
 retains those counts and three database hashes per action in `worker-receipts.json`.
 Reopen the archived databases before the submit, after the Rust receipt and after
-the matching shipping call to compare every row and rowid. The native .NET
+the matching shipping call to compare every row and rowid. The `programs/`
+directory retains the native Rust example, the C# driver and the shipping store
+assembly. Their hashes must match the original compiler outputs. The native .NET
 process records its complete invariant-uppercase table. Its bytes must match
 the selected product table for the account and source bound to the repair.
 

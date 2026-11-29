@@ -63,7 +63,7 @@ def check_worker_generations(area, signed, actions, digest):
             raise ValueError("The archived shipping and queued repair generations disagree")
 
 
-def observation(output, writer, os_name, arch, *, queued=False):
+def observation(output, writer, os_name, arch, *, queued=False, assembly=None):
     result = json.loads((output / "result.json").read_bytes())
     if (result["os"], result["arch"], result["writerSha256"]) != (os_name, arch, sha256(writer)):
         raise ValueError("Repair trials used a different native target or writer")
@@ -71,6 +71,9 @@ def observation(output, writer, os_name, arch, *, queued=False):
         raise ValueError("Missing shipping case mode in repair exchange")
     root = Path(__file__).resolve().parents[3]
     if queued:
+        programs = {p.name: sha256(p) for p in (writer, assembly, assembly.with_name("ImmichFolderWatch.Core.dll"))}
+        if result["programs"] != programs or {p.name: sha256(p) for p in (output / "programs").iterdir()} != programs:
+            raise ValueError("The retained native repair writer or shipping store differs from the build")
         profile = result["workerProfile"]
         if profile not in ("unicode-15.1.0", "unicode-17.0.0", "managed-invariant-10.0.12"):
             raise ValueError("Unknown native repair worker casing profile")

@@ -22,9 +22,18 @@ internal static class ProductRepairTransactions
         {
             var native = queued ? InvariantUppercaseProfile.Capture() : null;
             string? profile = null;
+            var programs = new SortedDictionary<string, string>(StringComparer.Ordinal);
             if (native is not null)
             {
                 native.Write(staging);
+                var retained = Directory.CreateDirectory(Path.Combine(staging, "programs")).FullName;
+                foreach (var file in new[] { writer, typeof(ProductRepairTransactions).Assembly.Location,
+                             typeof(SqliteSyncStateStore).Assembly.Location })
+                {
+                    var name = Path.GetFileName(file);
+                    File.Copy(file, Path.Combine(retained, name));
+                    programs.Add(name, Hash(file));
+                }
                 var productTables = Path.Combine("rust", "crates", "ifw-persistence", "src", "mapping");
                 profile = new[] { "unicode-15.1.0", "unicode-17.0.0", "managed-invariant-10.0.12" }
                     .Single(name => Hash(Path.Combine(productTables, name + ".tsv")) == native.TableSha256);
@@ -36,7 +45,7 @@ internal static class ProductRepairTransactions
             object result = native is null
                 ? new { os, arch, writerSha256 = Hash(writer), caseMapSha256 = CaseMapSha256, cases }
                 : new { os, arch, writerSha256 = Hash(writer), caseMapSha256 = native.TableSha256,
-                    workerProfile = profile, nativeCasing = native.Manifest,
+                    workerProfile = profile, nativeCasing = native.Manifest, programs,
                     workerReceipts = new[] { "sensitive", "insensitive" }.ToDictionary(mode => mode,
                         mode => Hash(Path.Combine(staging, mode, "worker-receipts.json"))), cases };
             await File.WriteAllTextAsync(Path.Combine(staging, "result.json"), JsonSerializer.Serialize(result));

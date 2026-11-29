@@ -17,6 +17,13 @@ Six additional comparisons verified source isolation, equivalent historical
 spellings and the ordering of error checks. All 160 persistence tests passed.
 [Queued repair writes](rust/acceptance.md#rw-03-queued-timestamp-repair-writes).
 
+At `a54b2b7` Fedora passed all 238 workspace tests and 18 native validation
+steps. All 294 signed source and file queries and 84 signed mapping deletion
+states matched the revised worker. All 67 compiled source and manifest
+inputs for the signed repair comparison are bound to this Git revision in
+`artifacts/rust/rw03-repair-mutations-signed/bound-a54b2b7.json`
+(SHA-256 `8f7d7da40e7b363dffd3cd288a20e145f888f725f2a6f7176c52e8f9126fd4ba`).
+
 The Rust storage worker can now list pending timestamp repairs, including a
 journal that survived removal of its file mapping. On Fedora x64 all 152
 persistence tests passed. The signed 3.0.4 comparison agreed on 108 queries,

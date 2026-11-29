@@ -229,7 +229,8 @@ def run(archive, expected, output, dotnet, worker_sdk):
                 subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=120, check=True)
         albums = album_observation(destination, area / WRITER, area / READER, 'windows', 'x64')
         repairs = repair_observation(output / 'product-repairs', area / REPAIRS, 'windows', 'x64')
-        worker_repairs = repair_observation(output / 'product-worker-repairs', area / REPAIRS, 'windows', 'x64', queued=True)
+        worker_repairs = repair_observation(output / 'product-worker-repairs', area / REPAIRS, 'windows', 'x64',
+                                             queued=True, assembly=area / DLL)
         backups = backup_observation(output / 'product-backup', area / BACKUP, area / DLL,
                                      area / 'dotnet/ImmichFolderWatch.Core.dll', 'windows', 'x64')
         initialization = run_initialization(output / 'product-initialization', area / INITIALIZER, area / DLL,
