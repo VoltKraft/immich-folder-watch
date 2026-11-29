@@ -18,6 +18,13 @@ the embedded editor sources. The Fedora resolver receipt has SHA-256
 Two offline runs reproduced all 21 selection files byte for byte, and the
 ordinary GUI graph check rebuilt and verified the report for each target.
 
+The selection at `259ec5a` binds the runtime path model and the native
+Windows short-name adapter. The ordinary resolver receipt has SHA-256
+`b971f3da6afb6eeec9eb773417921a19bebdd8bf7e078bb37ec90d06db06364c`.
+The inventory worker source index also includes the Windows adapter.
+The native offline worker rebuild and Windows staging readback are recorded in
+`artifacts/rust/rw03-yaml-legacy-path-selections/259ec5ae92cfd752d0235b4e0fc6f251a4649a7b/worker-verified.json`.
+
 Use the pinned toolchain, a full rewrite checkout and the completed single-program compiler
 baseline from the same job. In its x64 Visual Studio developer environment run
 

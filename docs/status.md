@@ -76,7 +76,7 @@ Four runtime saves reopened with the same complete model in the signed
 3.0.4 loader. Five more Linux path spellings matched that reader, and the
 122-file Fedora YAML exchange passed at `8f2709e`.
 At `e8543b4` the earlier editing-only saves also passed on the local Windows
-x64 guest and both Ubuntu architectures. Their two path modes retained
+x64 guest, native Windows ARM64 and both Ubuntu architectures. Their two path modes retained
 the original files and returned retry counts 18 and 19 in both C# views.
 [Native writer comparisons](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46239248481).
 

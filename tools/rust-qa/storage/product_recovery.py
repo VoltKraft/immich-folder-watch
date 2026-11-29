@@ -166,7 +166,8 @@ def windows_path_forms(profile):
     alias = Path(buffer.value).name
     distinct = alias.casefold() != directory.name.casefold()
     if distinct:
-        cases.extend([(alias, str(directory)), (alias + r"\uncreated\leaf", str(directory / "uncreated/leaf"))])
+        cases.extend([(alias, str(directory)), (alias + "\\", str(directory) + "\\"),
+                      (alias + r"\uncreated\leaf", str(directory / "uncreated/leaf"))])
         # The native resolver can introduce an extended prefix when an input
         # used forward slashes. This spelling still expands an actual short name.
         def device_name(path):

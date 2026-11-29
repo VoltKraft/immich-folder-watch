@@ -502,12 +502,15 @@ The signed replay in `artifacts/rust/rw03-prepare-save-readback/runtime-signed-r
 has SHA-256 `a9645cc1f94e7b5feb592963e982187e6ed8b5e531b645ad9b5862faa0d6cec8`.
 
 At `e8543b4` the earlier editing-model saves also passed on Ubuntu x64,
-Ubuntu ARM64 and the local Windows Server 2025 x64 guest. On each host
+Ubuntu ARM64, Windows ARM64 and the local Windows Server 2025 x64 guest. On each host
 the original UTF-8 and UTF-16 generations produced retry counts 18 and 19
 in both path modes. The local Windows replay verified all 1,014 returned
 files and both C# reads of all four edits. Its receipt in
 `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-prepared-save-e8543b4/verified.json`
 has SHA-256 `b0175b2553c49db2b08100fc5af458d75fa25668b6d1748d10bd1e3ff8570e32`.
+The independent replay checked all twelve saves from the six hosted ZIPs.
+Its receipt in `artifacts/rust/rw03-prepared-config-hosted/e8543b4/verified.json`
+has SHA-256 `0dabbc11f5db2534472363d78e18a2c0f7fce01f30d5857f4854e9bc2fa7bceb`.
 [Hosted comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46239248481) ·
 [Local guest compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46239248495).
 
