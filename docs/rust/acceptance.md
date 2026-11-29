@@ -115,6 +115,11 @@ CloudExperienceHost when the observer attempted the tray Quit. That observation
 still requires an unobstructed interactive desktop.
 [Original job pair](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46246098439).
 
+At `ea8b464` the private ARM64 desktop again completed the installed WPF
+upload and restore. On the ordinary desktop, the foreground window at Quit
+belonged to the full-screen CloudExperienceHost in session 2. The original
+observer stopped there. [Native WPF jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46268269198).
+
 ### RW-03 transfer history reader
 
 The product crate `ifw-persistence` reads `sync_entries` and the optional
@@ -1419,6 +1424,50 @@ Identity fields are limited to 128 KiB and stored repair JSON to 2 MiB. The
 worker checks field lengths before materializing those values. Unresolved
 historical paths, including unsupported Windows source spellings, and
 out-of-budget records still require migration work.
+
+At `ea8b464` the Fedora x64 build matched all 66 signed reference states.
+The independent comparison checked 1,254 single-entry reads, 594 sorted
+source lists and 330 account clocks on the Rust-written databases. In 318
+historical cases, it checked the catalog and all four tables after each of
+two attempts, observing 480 commits and 156 expected refusals. Eight cases
+using a second SQLite connection showed that a committed change invalidates
+the previous account check. With 16,384 existing rows, the first debug-build
+write took 118 ms in sensitive mode and 380 ms in insensitive mode. Median
+subsequent writes on the same connection took 2.60 ms and 1.72 ms.
+The independent receipt is
+`artifacts/rust/rw03-mapping-upsert-reference/verified-ea8b464.json`
+(SHA-256 `c075464bc50306047b0c375d38268a3aabda981878361ec1e5252055358a91bd`).
+
+In four separate Fedora x64 trials a test observer stopped the writer after
+the first successful write to the original main database. The main-file
+bytes had changed, the rollback journal had a valid header and the caller
+had received no success result. After process termination, a normal SQLite
+reopen recovered the original database byte for byte. The ordinary writer
+then retried both an insert and a replacement in each path mode. A second
+retry preserved the same rows in all four tables. The raw main/journal
+pairs and exact compiler stream are retained with
+`artifacts/rust/rw03-mapping-interruption/ea8b464/verified.json`
+(SHA-256 `cd25bf3c6edfc25314400ab6ea0d94cbc432df7517f6dece54ea5e54ad38c030`).
+
+The same revision passed 203 workspace tests on Fedora and each Ubuntu
+architecture, 190 on Windows ARM64 and 189 on the local Windows x64 VM.
+Each target exchanged 24 writes in both writer orders and reopened eight
+database generations with the shipping store. Direct SQL readback checked
+row IDs and values in all four tables, including the unchanged pending
+journal. The local Windows x64 application also passed both TLS trials.
+The VM shut down and released its 3072 MiB. CI passed. CodeQL ran 40 queries
+over 92 Rust files per configuration. Windows reported zero findings and
+Linux reported the two open Digest findings.
+[Native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46268269243) ·
+[CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46268273665) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46268273641).
+
+The original hosted archives and their independent SQLite comparisons are
+indexed in `artifacts/rust/rw03-mappings-hosted/ea8b464390d9/verified.json`
+(SHA-256 `41ed925297870a11fe5ca53f2c01307c51546c4961463817e3a4cc802ce7a73e`).
+The local Windows x64 receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-mapping-ea8b464/verified.json`
+(SHA-256 `795595357ca4b5400daa1b9976c21cf93b079a2b87a9e96ebd2328f48e6b9a82`).
 
 ### RW-03 expiration of stored tombstones
 
