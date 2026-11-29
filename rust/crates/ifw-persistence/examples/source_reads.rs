@@ -3,6 +3,8 @@ use ifw_persistence::{
     SnapshotError, SyncEntry,
     account_history::HistoryError,
     config_yaml::LegacyTextProfile,
+    repair_json::DecodeError,
+    repair_model::ModelError,
     worker::{
         MappingPathMode, MappingReadBudget, MappingSource, ReceiptError, StorageHandle,
         StorageWorker,
@@ -47,7 +49,26 @@ fn read(
         }
         Err(error) => return Err(error.into()),
     };
-    let result = if let Some(relative) = q.get("relative") {
+    let result = if q["operation"] == "repairs" {
+        let journal_cwd = match q["journalDirectory"].as_str() {
+            None => Some(cwd.to_owned()),
+            Some("unknown") => None,
+            _ => return Err("invalid synthetic journal directory".into()),
+        };
+        match handle
+            .try_get_timestamp_repairs(source, budget, journal_cwd, |_| None)?
+            .wait()
+        {
+            Ok(repairs) => {
+                let records = repairs
+                    .iter()
+                    .map(|repair| serde_json::from_str(&repair.encode_json()))
+                    .collect::<Result<Vec<_>, _>>()?;
+                Ok(("repairs", Value::Array(records)))
+            }
+            Err(error) => Err(error),
+        }
+    } else if let Some(relative) = q.get("relative") {
         let file = match source.file(relative.as_str().ok_or("invalid fixture relative path")?) {
             Ok(file) => file,
             Err(HistoryError::UnresolvedMappingKey) => return Ok(("argument", Value::Null)),
@@ -70,6 +91,12 @@ fn read(
         Ok(value) => value,
         Err(ReceiptError::History(HistoryError::MappingReadLimit)) => ("limit", Value::Null),
         Err(ReceiptError::History(HistoryError::UnresolvedMappingKey)) => ("origin", Value::Null),
+        Err(ReceiptError::History(HistoryError::RepairDecode(DecodeError::InvalidRecord))) => {
+            ("json", Value::Null)
+        }
+        Err(ReceiptError::History(HistoryError::RepairModel(
+            ModelError::InvalidWorkingDirectory,
+        ))) => ("cwd", Value::Null),
         Err(ReceiptError::History(HistoryError::Source(SnapshotError::InvalidValue(_)))) => {
             ("format", Value::Null)
         }

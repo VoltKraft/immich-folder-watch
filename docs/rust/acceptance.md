@@ -1576,6 +1576,48 @@ All worker connections reported zero writes. The per-case rows and native
 program hashes are in `artifacts/rust/rw03-source-read-replay/inflight/native-02/result.json`
 (SHA-256 `5366ea86a996e184de18d05464fa6c16ce93725f331d1472a99c880b6d8a2126`).
 
+### RW-03 reading pending timestamp repairs
+
+The storage worker lists a source's pending repairs in a single SQLite read
+transaction on its initialized connection. A journal can outlive its file
+mapping. Source and account selection therefore use the journal itself. The
+reader checks the selected row count and byte sizes before sorting the file
+keys and decoding the JSON. A malformed last row fails the entire request.
+A relative source in the stored JSON requires the original writer's working
+directory. This read returns labels and performs no filesystem operations on
+them. [Worker implementation](../../rust/crates/ifw-persistence/src/mapping_read/repairs.rs) ·
+[Resource and identity tests](../../rust/crates/ifw-persistence/tests/storage_worker/repair_read.rs).
+
+On Fedora x64, six synthetic databases covered sensitive and insensitive
+paths in UTF-8, UTF-16LE and UTF-16BE. The Rust worker agreed with all 108
+queries to the signed 3.0.4 store, including the order and contents of 414
+returned repairs and 30 rejected requests. The comparison checked every
+timestamp at 100 ns resolution. Expected errors distinguished invalid
+arguments, malformed JSON and an invalid fingerprint. All six original Rust
+database copies retained their bytes. The signed reference receipt in
+`artifacts/rust/rw03-repair-list-signed/signed-01/verified.json` has SHA-256
+`1354d4b183c7a8c25bf7622d3bc1477557829088471fe1d8e5f23e3887f0db9a`.
+The corrected worker replay in
+`artifacts/rust/rw03-repair-list-replay/selected-profile-fixed/result.json`
+has SHA-256 `62e0311213c39b16b2b4b862a906b35d0f8549900909bebdecbd4d2f2a2bca2c`.
+
+An independent review identified a source identity mismatch. A newer writer
+can store the source character `ƛ` under `Ƛ`. A reader whose active table
+distinguishes them must refuse a repair from the other source even if the
+stored key matches the request. The regression failed on the original
+implementation and passed when the selected reader also checked the decoded
+source. A historically valid filename from the correct source remains
+readable. All 152 Fedora persistence tests passed, including the 2 MiB
+SQLite heap test with unrelated 4 MiB records.
+
+The permanent native fixture also runs twelve journal reads on each of nine
+profiles alongside the existing mapping reads. On Fedora the two native
+executables each checked 540 requests, including 108 journal requests. They
+compared normalized UTC values, null fields, original large file sizes and
+stored order in each SQLite encoding. The Rust reader refused the marked
+relative journal when the original working directory was withheld.
+[Native fixture](../../tools/rust-qa/storage/product_journal_reads.py).
+
 ### RW-03 removing one file mapping
 
 The shipping worker calls `DeleteAsync` during a rename or after successful
@@ -1816,6 +1858,17 @@ was released, both retries finished and the greater timestamp survived.
 The observer reopened each database and checked all four tables and row IDs.
 [Native procedure](../../tools/rust-qa/storage/README.md#recording-successful-transfers).
 The sync worker still needs to call this API at successful transfer boundaries.
+
+At `e1416ec` the Ubuntu x64 clock test observed both competing writers exit
+while their last three committed frames remained in the WAL. The later
+timestamp existed only in those frames. At `3846fd9` the corrected fixture
+retained the original database, WAL and SHM. Independent copies read with the
+two original executables returned the later timestamp. A separate copy
+checkpointed and retained all four tables and row IDs. Seven incomplete or
+damaged generations failed the new check. The original job still records the
+standalone-file assertion that failed.
+[Original job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46277973173/job/141394926846) ·
+[Native clock procedure](../../tools/rust-qa/storage/README.md#recording-successful-transfers).
 
 At `5a1afc1` both native Ubuntu targets passed 106 workspace tests each.
 Windows ARM64 and the local Server 2025 x64 VM passed 99 each. The eleven

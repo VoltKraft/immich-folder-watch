@@ -10,6 +10,34 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The Rust storage worker can now list pending timestamp repairs, including a
+journal that survived removal of its file mapping. On Fedora x64 all 152
+persistence tests passed. The signed 3.0.4 comparison agreed on 108 queries,
+414 returned records and all 30 error cases. A separate regression covers
+a source name that newer and older Unicode tables interpret differently.
+[Pending repair reads](rust/acceptance.md#rw-03-reading-pending-timestamp-repairs).
+
+At `d87e879` the clean Fedora build passed all 224 workspace tests and the
+native storage fixture verified 16 closed deletion generations with .NET.
+CodeQL analyzed 98 files with 40 queries per configuration. Windows reported
+zero findings and Linux reported the two open HTTP Digest findings. At
+`e1416ec` an Ubuntu x64 clock trial had both writers' final committed
+timestamp in a WAL with three frames. Its fixture required a standalone
+database and consequently failed. The corrected fixture preserved those
+originals and both original native readers recovered the final clock from
+separate copies. A third copy checkpointed with every table and row ID intact.
+Seven damaged or incomplete file sets were rejected.
+[CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46278808355) ·
+[Original Ubuntu x64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46277973173/job/141394926846).
+
+At `e1416ec` the Ubuntu x64 and ARM64 workspaces each passed 224 tests,
+Windows ARM64 passed 210 and the local Windows x64 guest passed 209.
+The two ARM64 storage runs passed, including 429 mapping queries on Ubuntu
+and 435 on Windows per implementation. The local x64 guest also passed both
+TLS comparisons, 435 mapping queries and four application starts. The
+local receipt `artifacts/rust/rw03-mapping-reads-delete-e1416ec/verified.json`
+has SHA-256 `c077475b900d041eaa457cffe1cd4ee95ec6d38a30da1bf79c7551ce3e5fafa6`.
+
 At `95e6c19` the Rust storage worker reads a complete watch source and looks up single
 files. Its Fedora x64 results match all 294 signed .NET 3.0.4 queries across
 six databases, including the failure of a whole source query when its final

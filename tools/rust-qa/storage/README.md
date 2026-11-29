@@ -226,6 +226,12 @@ the seed, four closed generations, requests and separate reopen results.
 
 ### Reading a source and individual files
 
+The same two native programs run twelve pending timestamp repair queries per
+profile. They compare the full ordered records with the shipping
+`GetTimestampRepairsAsync` result, including records without a file mapping.
+The fixture retains the queries and responses in `product-source-reads/`.
+The per-profile `repairQueries` count is included in `queries`.
+
 The fixture includes a source label and filename whose uppercase spellings
 depend on the historical writer. Check the pair under the same table. An
 unexplained source key prevents an absence result for that account, and an

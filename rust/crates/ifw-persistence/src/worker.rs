@@ -4,9 +4,11 @@ use crate::account_history::{HistoryError, get_last_successful_sync, record_succ
 use crate::album_store::{AlbumError, AlbumStore};
 pub use crate::mapping::MappingPathMode;
 pub use crate::mapping_read::{MappingFile, MappingReadBudget, MappingSource};
-use crate::repair_model::ValidatedEntry;
+use crate::repair_model::{ValidatedEntry, ValidatedRepair};
+use ifw_legacy::timestamp::LocalClockTicks;
 pub use ifw_legacy::timestamp::UtcTicks;
 use rusqlite::Connection;
+use std::path::PathBuf;
 use std::{
     error::Error,
     fmt, io,
@@ -89,9 +91,18 @@ impl<T> Receipt<T> {
 
 type Reply<T> = SyncSender<Result<T, HistoryError>>;
 
+type LocalOffset = Box<dyn Fn(LocalClockTicks) -> Option<i16> + Send>;
+
 enum Job {
     Get(String, Reply<Option<UtcTicks>>),
     GetSource(MappingSource, MappingReadBudget, Reply<Vec<SyncEntry>>),
+    GetRepairs(
+        MappingSource,
+        MappingReadBudget,
+        Option<PathBuf>,
+        LocalOffset,
+        Reply<Vec<ValidatedRepair>>,
+    ),
     GetMapping(MappingFile, MappingReadBudget, Reply<Option<SyncEntry>>),
     Record(String, UtcTicks, Reply<()>),
     ExpireTombstones(UtcTicks, Reply<usize>),
@@ -164,6 +175,22 @@ impl StorageHandle {
         budget: MappingReadBudget,
     ) -> Result<Receipt<Vec<SyncEntry>>, SubmitError> {
         self.try_submit(|reply| Job::GetSource(source, budget, reply))
+    }
+
+    /// List every pending repair in stored relative-key order, including journals
+    /// without a mapping. The labels in the receipt grant no filesystem access.
+    /// A relative source in the JSON requires the original store's explicit
+    /// working directory. Offset-free dates require its qualified local offset.
+    pub fn try_get_timestamp_repairs(
+        &self,
+        source: MappingSource,
+        budget: MappingReadBudget,
+        journal_cwd: Option<PathBuf>,
+        local_offset: impl Fn(LocalClockTicks) -> Option<i16> + Send + 'static,
+    ) -> Result<Receipt<Vec<ValidatedRepair>>, SubmitError> {
+        self.try_submit(|reply| {
+            Job::GetRepairs(source, budget, journal_cwd, Box::new(local_offset), reply)
+        })
     }
 
     /// Look up a single persisted mapping in one committed view. An ambiguous
@@ -260,6 +287,18 @@ impl StorageWorker {
                                 budget,
                                 &mut read_proof,
                             ));
+                            false
+                        }
+                        Job::GetRepairs(source, budget, cwd, local_offset, reply) => {
+                            let result = crate::mapping_read::repairs::read(
+                                &mut db,
+                                &source,
+                                mode,
+                                budget,
+                                cwd.as_deref(),
+                                local_offset,
+                            );
+                            let _ = reply.try_send(result);
                             false
                         }
                         Job::GetMapping(file, budget, reply) => {

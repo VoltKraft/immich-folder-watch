@@ -86,6 +86,7 @@ def unpack(archive, expected, revision, fixtures, scratch):
                        'rust/apps/immich-folder-watch/src/storage_session.rs', 'tools/rust-qa/storage/product_startup.py',
                        'tools/rust-qa/storage/dotnet/ProductStartup.cs'}
             reads = {'rust/crates/ifw-persistence/examples/source_reads.rs', 'rust/crates/ifw-persistence/src/mapping_read.rs',
+                     'rust/crates/ifw-persistence/src/mapping_read/repairs.rs', 'tools/rust-qa/storage/product_journal_reads.py',
                      'tools/rust-qa/storage/product_source_reads.py', 'tools/rust-qa/storage/dotnet/ProductSourceReads.cs'}
             if not reads <= sources.keys():
                 raise ValueError('Missing product source read or shipping observer compiler inputs')

@@ -76,7 +76,7 @@ pub(super) fn lookup(
 // More than one maximum-length native file name, including its UTF-16 representation.
 // The journal budget also allows escaped paths and the other serialized fields.
 pub(super) const MAX_IDENTITY_BYTES: usize = 128 * 1024;
-const MAX_REPAIR_BYTES: usize = 2 * 1024 * 1024;
+pub(super) const MAX_REPAIR_BYTES: usize = 2 * 1024 * 1024;
 
 /// Profile inspection must not materialize a corrupt multi-megabyte index record
 /// to discover its account. Read table records directly and test lengths in the

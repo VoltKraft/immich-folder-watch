@@ -54,7 +54,12 @@ internal static class ProductSourceReads
             string outcome;
             try
             {
-                if (q.TryGetProperty("relative", out var relative))
+                if (q.TryGetProperty("operation", out var operation) && operation.GetString() == "repairs")
+                {
+                    value = JsonSerializer.SerializeToNode(await store.GetTimestampRepairsAsync(scope, source));
+                    outcome = "repairs";
+                }
+                else if (q.TryGetProperty("relative", out var relative))
                 {
                     var entry = await store.GetAsync(scope, source, relative.GetString()!);
                     value = entry is null ? null : Fields(entry);
@@ -68,6 +73,7 @@ internal static class ProductSourceReads
                 }
             }
             catch (FormatException) { outcome = "format"; }
+            catch (JsonException) { outcome = "json"; }
             catch (ArgumentException) { outcome = "argument"; }
             var expected = q.GetProperty("shipping");
             if (expected.GetProperty("outcome").GetString() != outcome ||

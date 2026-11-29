@@ -897,3 +897,6 @@ fn revoke_refuses_invalid_accounts_busy_commit_and_collateral_temp_trigger() {
 
 #[path = "storage_worker/mapping_read.rs"]
 mod mapping_read;
+
+#[path = "storage_worker/repair_read.rs"]
+mod repair_read;

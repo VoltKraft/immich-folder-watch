@@ -204,6 +204,9 @@ to reconcile project decisions, defaults, and recorded state.
   For [source and individual file reads](docs/rust/acceptance.md#rw-03-source-and-file-mapping-reads),
   compare the original SQLite key order, all eleven shipping fields and complete
   failure of a source query with a malformed selected row.
+  For [pending timestamp repairs](docs/rust/acceptance.md#rw-03-reading-pending-timestamp-repairs),
+  check journals without mappings, the original key order and source identity
+  under both the reading profile and a qualified historical writer.
   For [single-mapping deletion](docs/rust/acceptance.md#rw-03-removing-one-file-mapping),
   check repeat deletion, surviving pending repairs and the physical row IDs
   in other accounts and sources against the released store.

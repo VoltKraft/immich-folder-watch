@@ -8,6 +8,7 @@ import sqlite3
 
 from evidence import sha256, write_json
 from product_initialization import ROOT, RUNTIME_VERSION, state
+from product_journal_reads import cases as journal_cases
 from product_recovery import command
 
 
@@ -73,6 +74,7 @@ def cases(donor, sql, encoding, sensitive, uppercase):
         add("unknown-origin", source, "known")
         db.execute("UPDATE sync_entries SET source_key='unexplained' WHERE account_scope='unknown-origin'")
         add("unknown-file", source, "name", stored_key="unexplained")
+        repairs = journal_cases(db, ROOT, ENCODINGS[encoding], key)
         db.commit()
     def listing(account, origin):
         selected = [(key(rel), row) for (a, s, rel), row in rows.items() if (a, s) == (account, origin)]
@@ -134,7 +136,7 @@ def cases(donor, sql, encoding, sensitive, uppercase):
         if key("ƛ") != "ƛ":
             request("ambiguous-list", active, disputed, "list", listing(active, disputed), rust_error="origin")
     request("healthy-after-rejections", active, source, "list", main)
-    return plan
+    return plan + repairs
 
 
 def run(output, reader, assembly, dotnet, env, os_name, arch):
@@ -178,7 +180,9 @@ def run(output, reader, assembly, dotnet, env, os_name, arch):
             if sha256(donor) != original or sha256(area / "rust.db") != original or state(area / "csharp.db") != baseline:
                 raise ValueError("Source read changed the synthetic donor, Rust database or shipping catalog and rows")
             results[area.name] = dict(encoding=encoding, mode=mode, sensitive=sensitive, queries=len(plan),
+                                      repairQueries=sum(q.get("operation") == "repairs" for q in plan),
                                       files={name: sha256(area / name) for name in
                                              ("cases.json", "donor.db", "rust.db", "csharp.db", "shipping.json", "rust.json")})
     write_json(output / "result.json", dict(identity=identity, reader=sha256(reader), table=probe["table"], profiles=results))
-    return dict(profiles=len(results), queries=sum(r["queries"] for r in results.values()), receipt=sha256(output / "result.json"))
+    return dict(profiles=len(results), queries=sum(r["queries"] for r in results.values()),
+                repairQueries=sum(r["repairQueries"] for r in results.values()), receipt=sha256(output / "result.json"))

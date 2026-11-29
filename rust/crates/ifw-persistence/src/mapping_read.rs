@@ -1,4 +1,6 @@
 //! Complete, bounded mapping reads on the worker's initialized SQLite connection.
+pub(super) mod repairs;
+
 use crate::{
     SnapshotError, SyncEntry,
     account_history::{HistoryError, begin_history},
@@ -13,7 +15,8 @@ use rusqlite::{Connection, OptionalExtension, Statement, TransactionBehavior, pa
 use std::{mem::size_of, path::Path};
 
 /// Maximum returned rows and charged bytes for one receipt. The charge includes
-/// one SyncEntry per row and all SQL text, including timestamps. UTF-16 text
+/// the returned model per row and its stored text. Repair reads also charge the
+/// physical relative key and any supplied journal working directory. UTF-16 text
 /// is charged at its maximum UTF-8 width. A zero budget permits an empty result.
 /// Verifying identity uses separate, bounded scratch space for one row at a time.
 #[derive(Clone, Copy)]
