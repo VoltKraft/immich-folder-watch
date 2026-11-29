@@ -44,6 +44,7 @@ on:
       - 'rust/Cargo.toml'
       - 'rust/toolchain-inputs.json'
       - 'rust/crates/desktop-lifecycle/**'
+      - 'rust/apps/immich-folder-watch/src/linux_legacy.rs'
       - 'rust/crates/safe-fs/**'
       - 'rust/assets/fonts/**'
       - 'rust/audit/gui*'

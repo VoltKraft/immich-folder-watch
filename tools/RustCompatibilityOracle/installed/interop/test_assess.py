@@ -320,6 +320,27 @@ class IdentityTests(unittest.TestCase):
                 with self.subTest(names=names), self.assertRaisesRegex(RuntimeError, 'source inventory'):
                     gui_source_snapshot(root, dict.fromkeys(names, ''))
 
+    def test_product_linux_endpoint_must_be_part_of_the_current_signed_gui_snapshot(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            gui = root / 'tools/rust-qa/gui'
+            (gui / 'src').mkdir(parents=True)
+            product = 'rust/apps/immich-folder-watch/src/linux_legacy.rs'
+            (gui / 'src/linux_legacy.rs').write_text(f'#[path = "../../../../{product}"] mod endpoint;')
+            (gui / 'Cargo.toml').write_text("[dependencies]\n[target.'cfg(target_os = \"linux\")'.dependencies]\n")
+            from gui.compiler_inputs import linux_project_sources
+            paths = linux_project_sources(root)
+            self.assertIn(root / product, paths)
+            sources = {}
+            for path in paths:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.touch()
+                sources[path.relative_to(root).as_posix()] = hashlib.sha256(path.read_bytes()).hexdigest()
+            gui_source_snapshot(root, sources)
+            del sources[product]
+            with self.assertRaisesRegex(RuntimeError, 'source inventory'):
+                gui_source_snapshot(root, sources)
+
     def test_hosted_gui_compares_every_archived_file_with_the_selected_commit(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

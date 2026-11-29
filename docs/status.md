@@ -10,6 +10,12 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The Linux application now shares its launch socket implementation with the
+installed Rust GUI. In two launch orders the Fedora test exercised the signed
+3.0.4 coordinator against the product socket. The same configuration could
+still start a second signed primary using another runtime directory.
+[Linux launch endpoint and signed comparison](rust/rw02-instance.md#linux-launch-endpoint-in-the-product).
+
 The settings editor now binds a complete access result to a single apply
 attempt and its original file. Independently, the drained storage worker
 can back up its committed database with the original YAML while retaining

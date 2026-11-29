@@ -14,7 +14,8 @@ UPDATED_YAML = "7c317d1ec009960a6ec7c279539c5380358de956b9846fde7a18ddc0b579f450
 LOCK = "bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679"
 CANONICAL_LOCK = "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539"
 CANONICAL_GUI = ("tools/rust-qa/gui", "1aa374e9c69411aeffabb1889f8856897914b6e65db9d353076a586ea7b0eb59",
-                 "263008d686cc8704eeecd920fa6f5ab937ea9cfae2695da480c359a3d513da96")
+                 "8016917e3c50db7aa5ec1cb7472e1f1056c833a1f7f5f1c1bfa459b7efd51f54")
+CANONICAL_LINUX_SOCKET = "ea5e51b389202925b33f1fecacd689a4285bef0c4b5ae85a968748e414c6afc0"
 CANONICAL_YAML_REVISION = "faf3255bfb219590aa5e5e97a2f0c106fec0923b"
 CANONICAL_YAML_MANIFEST = "4883440424c47e136f2bea8cfd02383c741d2b1349709d69eaf922bf156f087b"
 CANONICAL_YAML = "d54ce3a09584837fc6edc94815054c62cd739b6b96da3cd9a1851fcf3ec6663d"
@@ -66,6 +67,10 @@ class StartupAudit:
         elif lock == (CANONICAL_LOCK if canonical else LOCK):
             if canonical:
                 allowed["native-gui-assessment"] = CANONICAL_GUI
+                if target.endswith("-unknown-linux-gnu"):
+                    socket = self.project / "rust/apps/immich-folder-watch/src/linux_legacy.rs"
+                    if socket.resolve() != socket or source_profile.sha(socket) != CANONICAL_LINUX_SOCKET:
+                        raise ValueError("The native Linux launch endpoint differs from its reviewed input")
                 native = source_profile.profile()["nativeFeatureReports"][target]
                 count, digest = native["packages"], native["nativeFeatureSetsSha256"]
             path, manifest_sha, _ = LOCAL["ifw-yaml-assessment"]

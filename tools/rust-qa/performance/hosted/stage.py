@@ -19,6 +19,7 @@ ARCHIVES = {
     'aarch64-unknown-linux-gnu': (15251093019, 'd508aa5b89f6acc1091e7947bf144593dc0ca2880e99a7a12abba237c557cd2c'),
 }
 INPUTS = ['rust/assets/fonts', 'rust/audit', 'rust/toolchain-inputs.json', 'rust/crates/desktop-lifecycle', 'rust/crates/safe-fs',
+          'rust/apps/immich-folder-watch/src/linux_legacy.rs',
           'rust/Cargo.toml', 'tools/rust-qa/gui/Cargo.toml', 'tools/rust-qa/gui/Cargo.lock', 'tools/rust-qa/gui/src',
           'tools/rust-qa/gui/build.py', 'tools/rust-qa/gui/source_profile.py', 'tools/rust-qa/performance/worker',
           'tools/rust-qa/performance/present.rs', 'tools/rust-qa/performance/build_worker.py', 'tools/rust-qa/yaml/inputs.json']

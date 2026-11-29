@@ -19,6 +19,42 @@ shutdown of actual workers, stale-endpoint recovery and installed handover remai
 open. [Native lock contract](https://doc.rust-lang.org/std/fs/struct.File.html#method.try_lock)
 and [migration requirements](../rust-rewrite-plan.md#data-compatibility-and-migration).
 
+## Linux launch endpoint in the product
+
+The Linux product and the installed test GUI use the same listener for
+`immich-folder-watch.sock`. The installed GUI selects its existing
+`/run/user/<uid>` directory. The ordinary product follows the released
+client's XDG runtime selection and configuration-directory fallback. The
+directory and socket stay pinned until the caller releases the endpoint.
+
+On Fedora x64 the signed .NET 3.0.4 coordinator became primary first and
+Rust refused the occupied socket. When Rust claimed it first, the signed
+coordinator reported secondary and its show request returned false. The
+Rust listener closed its connections. Releasing the socket allowed the
+signed process to become primary again. Both orders passed with an explicit
+XDG runtime and with the release's fallback. With the same configuration
+and a different XDG runtime directory the signed coordinator became a
+second primary while Rust still owned the first socket. The socket guards
+one launch endpoint. Profile admission still needs cross-session writer
+exclusion and a completed shutdown of the old worker.
+
+Build the Rust observer from the pinned workspace, then run the private
+comparison from the repository root. Supply a fresh output directory and
+the locally retained signed Flatpak, reference signing key and native SDK.
+
+```sh
+(cd rust && cargo build --frozen -p immich-folder-watch --example linux_legacy_endpoint --message-format=json > ../artifacts/rust/legacy-endpoint-compiler.jsonl)
+python3 -B tools/rust-qa/instance/linux-legacy/check.py \
+  --compiler artifacts/rust/legacy-endpoint-compiler.jsonl \
+  --sdk artifacts/flatpak-local-2.11.2/sdk --inputs artifacts/rust \
+  --output artifacts/rust/linux-legacy-claim-01
+```
+
+The [comparison](../../tools/rust-qa/instance/linux-legacy/check.py) records
+the signed host loads, compiler input and native socket observations. The
+Fedora result in `artifacts/rust/rw03-linux-legacy-endpoint/replayed-signed-01/result.json`
+has SHA-256 `771273f7f9bda5b5870ba1332cf009e7d9dcb4f34944642e44eb282011771612`.
+
 ## Reproduction
 
 Use the pinned native Rust compiler in `artifacts/rust/toolchain` and put the

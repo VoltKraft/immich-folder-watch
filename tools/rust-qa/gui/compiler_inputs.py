@@ -17,6 +17,10 @@ def project_sources(project, target_os):
     paths = [gui / "Cargo.toml", gui / "Cargo.lock", *sorted((gui / "src").glob("*.rs")),
              gui / "src/tray-icon.argb", project / "rust/Cargo.toml", lifecycle / "Cargo.toml",
              lifecycle / "src/lib.rs"]
+    legacy = gui / "src/linux_legacy.rs"
+    product_socket = "rust/apps/immich-folder-watch/src/linux_legacy.rs"
+    if target_os == "linux" and legacy.is_file() and product_socket in legacy.read_text(encoding="utf-8"):
+        paths.append(project / product_socket)
     manifest = tomllib.loads((gui / "Cargo.toml").read_text(encoding="utf-8"))
     specific = manifest["target"][f'cfg(target_os = "{target_os}")']["dependencies"]
     selected = [deps["ifw-yaml-assessment"] for deps in (manifest["dependencies"], specific)

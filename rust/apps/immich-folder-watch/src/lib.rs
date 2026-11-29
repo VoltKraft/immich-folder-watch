@@ -1,6 +1,10 @@
 //! Configuration checks shared by the product's desktop hosts.
 #![forbid(unsafe_code)]
 
+#[cfg(target_os = "linux")]
+mod linux_launch_path;
+#[cfg(target_os = "linux")]
+pub mod linux_legacy;
 pub mod settings_session;
 pub mod storage_session;
 

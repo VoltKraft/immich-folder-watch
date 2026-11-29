@@ -14,6 +14,7 @@ on:
       - 'tools/rust-qa/combined-profile/Cargo.*'
       - 'tools/rust-qa/gui/Cargo.*'
       - 'tools/rust-qa/gui/src/**'
+      - 'rust/apps/immich-folder-watch/src/linux_legacy.rs'
       - 'tools/rust-qa/yaml/Cargo.*'
       - 'tools/rust-qa/yaml/src/**'
       - 'rust/Cargo.toml'

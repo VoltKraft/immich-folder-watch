@@ -222,6 +222,8 @@ to reconcile project decisions, defaults, and recorded state.
   with the complete access result for the same apply attempt. For a
   [drained worker backup](docs/rust/acceptance.md#recovery-after-draining-the-application-worker)
   retain the pre-start and post-activity generations and the C# readback of the latter.
+  For [Linux launch exclusion](docs/rust/rw02-instance.md#linux-launch-endpoint-in-the-product),
+  run both signed start orders and the same-profile comparison with a separate runtime directory.
   For [application storage startup](tools/rust-qa/storage/README.md#starting-and-restarting-application-storage),
   use the approved on-disk configuration and a private profile with legacy writers excluded.
   Check the first and second process, backup contents, status order and lock release.
