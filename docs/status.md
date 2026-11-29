@@ -10,6 +10,16 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+At `0341214` all 18 Fedora workspace checks passed on a clean source
+tree, including 275 regular tests. The release-mode startup exchange kept
+the four original proposal stages and verified four separate discarded
+stages on both SQLite journal modes. The two native Windows source selections
+were reproduced from `740a617`. On the preceding hosted Linux CodeQL run
+the additional extraction diagnostic came from expanding a Windows-only
+junction assertion on Linux. The test now scopes the complete assertion
+inside its Windows block.
+[Discard evidence](rust/acceptance.md#discarding-a-private-settings-proposal).
+
 RW-03 now supports explicit discard of a checked proposal, both from the
 drained writer and after opening the editor again. Six Fedora process kills
 exercised the persistence path between the rename decision and final flush.

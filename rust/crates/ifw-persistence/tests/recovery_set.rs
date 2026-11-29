@@ -239,22 +239,24 @@ fn settings_stage_checks_both_witnessed_names_and_the_private_receipt_without_re
     #[cfg(unix)]
     std::os::unix::fs::symlink("original-stage", &stage).unwrap();
     #[cfg(windows)]
-    assert!(
-        std::process::Command::new("cmd.exe")
-            .args([
-                "/d",
-                "/c",
-                "mklink",
-                "/j",
-                "ifw-settings-0000000000000002",
-                "original-stage"
-            ])
-            .current_dir(&backups)
-            .output()
-            .unwrap()
-            .status
-            .success()
-    );
+    {
+        assert!(
+            std::process::Command::new("cmd.exe")
+                .args([
+                    "/d",
+                    "/c",
+                    "mklink",
+                    "/j",
+                    "ifw-settings-0000000000000002",
+                    "original-stage"
+                ])
+                .current_dir(&backups)
+                .output()
+                .unwrap()
+                .status
+                .success()
+        );
+    }
     assert!(verify().is_err());
     assert_eq!(fs::read(moved.join("settings.manifest")).unwrap(), record);
     #[cfg(unix)]
