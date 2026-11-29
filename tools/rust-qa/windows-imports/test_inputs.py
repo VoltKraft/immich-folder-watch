@@ -1,5 +1,6 @@
 """Check boundaries that could otherwise validate the wrong source or import ABI."""
 
+import copy
 import struct
 import tempfile
 import unittest
@@ -87,8 +88,30 @@ class InputBoundaries(unittest.TestCase):
         rebuilt = {"probeSha256": "second", "cases": dict(cases)}
         check_access(original, rebuilt, "second")
         rebuilt["cases"]["1"] = {**cases["1"], "result": {"next": "PermissionChecksRequired"}}
-        with self.assertRaisesRegex(ValueError, "GET behavior changed"):
+        with self.assertRaisesRegex(ValueError, "access observations differ"):
             check_access(original, rebuilt, "second")
+
+    def test_relinked_empty_uploads_allow_only_a_fresh_boundary(self):
+        names = ["fallback", "fallback-bounded", "fallback-redirect", "fallback-rejected"]
+        cases = {str(n): {"requests": [], "result": {}, "redirectConnected": False} for n in range(13)}
+        for index, name in enumerate(names):
+            request = {"method": "POST", "path": "/reverse/Media/API/assets", "keyMatched": True,
+                       "userAgentMatched": True, "emptyMultipart": True,
+                       "boundary": f"00000000-0000-4000-8000-{index:012x}"}
+            cases[name] = {"requests": [request], "result": {}, "redirectConnected": False}
+        original = {"probeSha256": "original", "cases": cases}
+        rebuilt = copy.deepcopy(original)
+        rebuilt["probeSha256"] = "rebuilt"
+        post = rebuilt["cases"]["fallback"]["requests"][0]
+        post["boundary"] = "11111111-1111-4111-8111-111111111111"
+        check_access(original, rebuilt, "rebuilt")
+        for change in ({"emptyMultipart": False}, {"path": "/assets"}, {"boundary": "bogus"},
+                       {"boundary": cases["fallback-rejected"]["requests"][0]["boundary"]}):
+            with self.subTest(change=change):
+                trial = copy.deepcopy(rebuilt)
+                trial["cases"]["fallback"]["requests"][0].update(change)
+                with self.assertRaises(ValueError):
+                    check_access(original, trial, "rebuilt")
 
     def test_variant_may_only_replace_the_one_registry_artifact(self):
         before = {"package": [{"name": "windows_aarch64_msvc", "version": "0.52.6",

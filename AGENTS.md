@@ -180,6 +180,9 @@ to reconcile project decisions, defaults, and recorded state.
   Verify a subsequent save is refused before SQLite or backup reservation, then reopen the restored profile with both shipping readers.
   Compare [local Save and Apply validation](docs/rust/acceptance.md#rw-03-local-save-and-apply-validation)
   on synthetic profiles against the shipping validator for the same host.
+  For the [API key fallback](docs/rust/acceptance.md#shipping-api-key-fallback),
+  verify the empty multipart body and its per-request boundary on the original
+  and relinked programs. Compare their requests, outcomes and redirect observations.
   Check [server reachability and the first API key request](docs/rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft)
   against the same normalized draft and observe the real requests on the private loopback peers.
   Run the [ordinary application TLS test](tools/rust-qa/config-validation/apply-connection/README.md)

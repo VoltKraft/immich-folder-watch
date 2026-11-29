@@ -10,10 +10,13 @@ build has no profile loader, file operations or production Immich endpoint.
 ## Settings connection check
 
 The native runner also calls `access_check.py` with the release executable.
-It starts private HTTP and TLS peers, sends 14 scenarios through the Rust
+It starts private HTTP and TLS peers, sends 17 scenarios through the Rust
 connection checker and writes `access-check.json`. The receipt records
 the actual request paths, matches on the synthetic key and product user
 agent, TLS handshakes and whether the redirect target received a connection.
+For an inconclusive album query it records the authenticated POST to
+`assets`, checks its two multipart delimiters against the quoted boundary
+and verifies that the request contains no form fields or file data.
 One case verifies that the client refuses a non-ASCII API key before opening
 a connection.
 The x64 Windows compiler archives the inputs for the same check in the local

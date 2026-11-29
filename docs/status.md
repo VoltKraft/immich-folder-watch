@@ -10,6 +10,23 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+Save and Apply now resolves an inconclusive album-list response using the
+shipping client's empty multipart request. All 72 key decisions matched
+the signed .NET release. On Fedora the native HTTP and TLS peers verified
+17 scenarios including the key, request body, route and redirect behavior.
+Both MD5 and SHA-256 Digest proxy trials verified the entire empty upload
+again after a 407 challenge. On `6bbfe33` CodeQL checked 104 Rust sources
+with 40 queries per configuration. Windows found zero alerts and Linux
+found the two open HTTP Digest alerts.
+[CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46285376536).
+Individual permission checks and live configuration replacement remain open.
+[Key fallback](rust/acceptance.md#shipping-api-key-fallback).
+
+At `6bbfe33` the Fedora workspace passed 243 tests and all 18 validation
+steps. On Windows ARM64 the two corrected journal fixture cases passed
+at `2612d5b` along with the full 224-test workspace.
+[Windows ARM64 repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46284260891).
+
 The Rust storage worker now manages album bindings for the configured
 account. On Fedora all 222 database generations matched the signed .NET
 release. Four application starts verified the moved binding, its backup
@@ -202,7 +219,7 @@ of all 176 serialized desktop drafts.
 [Edited connection](rust/acceptance.md#editing-connection-settings-before-apply).
 The signed application now provides a [72-case reference for the API key
 fallback](rust/acceptance.md#shipping-api-key-fallback). Next, implement the
-fallback and individual permission checks before the editor can replace
+individual permission checks before the editor can replace
 the configuration and restart the worker.
 [Connection decisions and test evidence](rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft).
 

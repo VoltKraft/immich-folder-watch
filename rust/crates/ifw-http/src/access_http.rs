@@ -1,7 +1,7 @@
-//! Authenticated settings GETs on the reviewed no-redirect HTTP client.
+//! Authenticated settings probes on the reviewed no-redirect HTTP client.
 use super::{Error, REQUEST_TIMEOUT, Transport};
 use ifw_immich::access::connection::{
-    AccessTarget, GetFailure, GetResponse, GetRoute, GetTransport,
+    AccessFailure, AccessRequest, AccessResponse, AccessTarget, AccessTransport,
 };
 use reqwest::{Certificate, Method, Url, header};
 use std::time::Duration;
@@ -67,16 +67,43 @@ impl<'a> AccessHttp<'a> {
         Self::with_options(target, product_version, roots, proxy)
     }
 
-    async fn response(&self, route: GetRoute) -> Result<reqwest::Response, Error> {
+    async fn response(&self, route: AccessRequest) -> Result<reqwest::Response, Error> {
         let mut url = self.transport.api.clone();
         url.path_segments_mut()
             .map_err(|_| Error::Origin)?
             .pop_if_empty()
             .extend(route.relative_path().split('/'));
+        let request = if route == AccessRequest::EmptyAssetUpload {
+            // Match the empty MultipartFormDataContent used to validate the key.
+            // Only the delimiters are sent. A proxy-auth retry replays this same body.
+            let mut bytes = [0_u8; 16];
+            rustls::crypto::ring::default_provider()
+                .secure_random
+                .fill(&mut bytes)
+                .map_err(|_| Error::Protocol)?;
+            bytes[6] = (bytes[6] & 0x0f) | 0x40;
+            bytes[8] = (bytes[8] & 0x3f) | 0x80;
+            let hex = format!("{:032x}", u128::from_be_bytes(bytes));
+            let boundary = format!(
+                "{}-{}-{}-{}-{}",
+                &hex[..8],
+                &hex[8..12],
+                &hex[12..16],
+                &hex[16..20],
+                &hex[20..]
+            );
+            self.transport
+                .request(Method::POST, url)?
+                .header(
+                    header::CONTENT_TYPE,
+                    format!("multipart/form-data; boundary=\"{boundary}\""),
+                )
+                .body(format!("--{boundary}\r\n\r\n--{boundary}--\r\n"))
+        } else {
+            self.transport.request(Method::GET, url)?
+        };
         let body_budget = Duration::from_secs(300);
-        let request = self
-            .transport
-            .request(Method::GET, url)?
+        let request = request
             .header(header::USER_AGENT, &self.user_agent)
             .timeout(REQUEST_TIMEOUT + body_budget);
         tokio::time::timeout(
@@ -87,28 +114,28 @@ impl<'a> AccessHttp<'a> {
     }
 }
 
-impl GetTransport for AccessHttp<'_> {
-    async fn get(
+impl AccessTransport for AccessHttp<'_> {
+    async fn send(
         &mut self,
         target: AccessTarget<'_>,
-        route: GetRoute,
-    ) -> Result<GetResponse, GetFailure> {
+        route: AccessRequest,
+    ) -> Result<AccessResponse, AccessFailure> {
         if self.target.server_api_url() != target.server_api_url()
             || self.target.expose_api_key() != target.expose_api_key()
             || self.target.allow_insecure_http() != target.allow_insecure_http()
         {
-            return Err(GetFailure::Failed(
+            return Err(AccessFailure::Failed(
                 "The access check configuration changed.".into(),
             ));
         }
         // The shipping HTTP/1 client uses the default ASCII request-header encoding.
         if !target.expose_api_key().is_ascii() {
-            return Err(GetFailure::Failed(
+            return Err(AccessFailure::Failed(
                 "Request headers must contain only ASCII characters.".into(),
             ));
         }
         let response = self.response(route).await.map_err(|error| {
-            GetFailure::Failed(
+            AccessFailure::Failed(
                 match error {
                     Error::Timeout => "The Immich request timed out.",
                     _ => "The request to the configured Immich server failed.",
@@ -118,6 +145,6 @@ impl GetTransport for AccessHttp<'_> {
         })?;
         let status = response.status().as_u16();
         let body = crate::access_body::read(response).await?;
-        Ok(GetResponse { status, body })
+        Ok(AccessResponse { status, body })
     }
 }

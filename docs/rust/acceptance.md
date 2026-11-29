@@ -951,8 +951,9 @@ shut down and released its memory. Its receipt is
 (SHA-256 `1e11986f99a3bdebd82b4d81db4cce48657e12ff0c58020cd0d1aeb3ae42299e`).
 [Windows compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46252468678).
 
-The key fallback, individual permission requests, wiring the result to the
-ordinary editor, live configuration replacement and worker restart remain open.
+The [key fallback](#shipping-api-key-fallback) now runs in the ordinary Rust
+check. Individual permission requests, applying their result in the editor,
+configuration replacement and worker restart remain open.
 
 ### Ordinary HTTP adapter for Save and Apply
 
@@ -1230,7 +1231,30 @@ used the same fresh boundary as the quoted Content-Type parameter. The
 original requests, bodies, responses and CLR provenance check are recorded in
 `artifacts/rust/rw03-key-fallback-reference/original-01/`. Receipt SHA-256
 `42f6d64e370bed3bbea49e7978d92203685162c60af1e0debb2e17ccca370b49`.
-The current ordinary Rust check exposes this continuation to its caller.
+The ordinary Rust checker now performs this request and returns the same
+key decision in all 72 cases. On Fedora, 17 native HTTP/TLS scenarios
+observed 32 requests. The four upload probes each contained only the
+opening and closing delimiters for their own UUID boundary, used the
+configured reverse-proxy path and supplied the synthetic API key.
+The redirect target received no connection. A peer that held the last
+response chunk open still completed the bounded read. The 36 focused
+tests and Clippy passed. The Fedora comparison in
+`artifacts/rust/rw03-key-fallback/verified.json` has SHA-256
+`de9e44ddb2c97075e41c2eb03ab76219fbb55af93d64afb64d81c2289beafa6f`.
+[Portable native check](../../tools/rust-qa/realtime/README.md#settings-connection-check).
+
+The independent Fedora system-proxy comparison exercised the empty upload
+with a 407 challenge using `auth-int` for both MD5 and SHA-256. Each proxy
+verified the absolute request target and response digest. Both attempts
+carried the same multipart bytes and boundary within a retry. Both keys
+advanced to permission checks, and the direct origin received no connection.
+The result in `artifacts/rust/rw03-key-fallback-review/verified.json`
+has SHA-256 `65606153c1757f64c8759c6677dfda2918421bc7fae9140708f729fd71dbfe27`.
+The ARM64 relink verifier now checks each program's captured boundary and
+body, then compares its observable request sequence, result and redirect
+outcome. Two independent Fedora runs passed this comparison across all 17
+scenarios using eight distinct boundaries for eight empty uploads.
+
 
 The signed desktop view model also supplied the indicator state for 708
 completed permission reports. In 91 cases the checker passed the required

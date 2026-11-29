@@ -6,6 +6,7 @@ import os
 import shutil
 import sys
 import tomllib
+import uuid
 from pathlib import Path
 
 from formats import pe_imports
@@ -113,15 +114,42 @@ def graph_signature(metadata, paths, home):
     return hashlib.sha256(json.dumps(sorted(nodes), separators=(",", ":")).encode()).hexdigest()
 
 
+FALLBACK_CASES = {"fallback", "fallback-bounded", "fallback-redirect", "fallback-rejected"}
+
+
+def access_observations(report):
+    cases = report["cases"]
+    # Older compiler receipts used fourteen GET-only scenarios.
+    has_posts = "fallback-rejected" in cases
+    if len(cases) != (17 if has_posts else 14) or has_posts and not FALLBACK_CASES <= cases.keys():
+        raise ValueError("Incomplete native access checks")
+    boundaries = set()
+    observations = {}
+    for name, case in cases.items():
+        requests = [dict(request) for request in case["requests"]]
+        posts = [i for i, request in enumerate(requests) if request.get("method") == "POST"]
+        if posts != ([len(requests) - 1] if has_posts and name in FALLBACK_CASES else []):
+            raise ValueError("Unexpected empty upload sequence for " + name)
+        for index in posts:
+            request = requests[index]
+            boundary = request.pop("boundary", None)
+            if not isinstance(boundary, str):
+                raise ValueError("Missing observed multipart boundary")
+            parsed = uuid.UUID(boundary)
+            if (parsed.version != 4 or str(parsed) != boundary or boundary in boundaries
+                    or request.get("emptyMultipart") is not True
+                    or request.get("keyMatched") is not True or request.get("userAgentMatched") is not True
+                    or request["path"] != "/reverse/Media/API/assets"):
+                raise ValueError("Invalid observed empty multipart request")
+            boundaries.add(boundary)
+        observations[name] = requests, case["result"], case["redirectConnected"]
+    return observations
+
+
 def check_access(original, rebuilt, executable_sha):
-    if (rebuilt["probeSha256"] != executable_sha or len(rebuilt["cases"]) != 14
-            or rebuilt["cases"].keys() != original["cases"].keys()):
-        raise ValueError("Native authenticated GET observations are incomplete")
-    for name, observation in rebuilt["cases"].items():
-        # Listener ports and ephemeral certificates differ between the two runs.
-        for field in ("requests", "result", "redirectConnected"):
-            if observation[field] != original["cases"][name][field]:
-                raise ValueError("The relinked GET behavior changed for " + name)
+    if (rebuilt["probeSha256"] != executable_sha
+            or access_observations(original) != access_observations(rebuilt)):
+        raise ValueError("The relinked native access observations differ")
 
 
 def variant(work, source, rebuilt, compiler, target, run, env, native, result):

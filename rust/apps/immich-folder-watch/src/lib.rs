@@ -7,7 +7,7 @@ pub mod storage_session;
 use ifw_immich::access::{
     AccessCheckResult, PermissionRequirements,
     connection::{
-        AccessTarget, Cancelled, ConnectionCheck, ConnectionStep, GetTransport, check_connection,
+        AccessTarget, AccessTransport, Cancelled, ConnectionCheck, ConnectionStep, check_connection,
     },
 };
 use ifw_persistence::config_yaml::{LocalConfigError, RuntimeConfig, UnresolvedServerUri};
@@ -23,7 +23,7 @@ pub enum ApplyCheckError<'a> {
 }
 
 /// The original immutable draft and its observed connection result are kept together
-/// through the subsequent key fallback or permission checks.
+/// through the subsequent permission checks.
 pub struct DraftConnection<'a> {
     draft: &'a RuntimeConfig,
     requirements: PermissionRequirements,
@@ -43,7 +43,7 @@ impl<'a> DraftConnection<'a> {
         self.requirements
     }
 
-    /// A terminal failure can be shown immediately. Both other steps need further checks.
+    /// A terminal failure can be shown immediately. An accepted key still needs permission checks.
     pub fn failure_result(&self) -> Option<AccessCheckResult> {
         match self.connection.next() {
             ConnectionStep::UrlFailed => Some(
@@ -54,7 +54,7 @@ impl<'a> DraftConnection<'a> {
                 &self.connection.url().message,
                 &self.connection.api_key().message,
             )),
-            ConnectionStep::KeyFallbackRequired | ConnectionStep::PermissionChecksRequired => None,
+            ConnectionStep::PermissionChecksRequired => None,
         }
     }
 }
@@ -65,14 +65,14 @@ impl<'a> DraftConnection<'a> {
 pub async fn check_apply_connection<'a>(
     draft: &'a RuntimeConfig,
     directory_exists: impl FnMut(&Path) -> bool,
-    transport: &mut impl GetTransport,
+    transport: &mut impl AccessTransport,
 ) -> Result<DraftConnection<'a>, ApplyCheckError<'a>> {
     let (requirements, target) = validate_connection(draft, directory_exists)?;
     check_validated_connection(draft, requirements, target, transport).await
 }
 
 /// Use the native HTTP adapter and the desktop user's TLS trust and proxy settings.
-/// A successful result may still require further key or permission checks.
+/// A successful result still requires permission checks.
 pub async fn check_apply_connection_http<'a>(
     draft: &'a RuntimeConfig,
     directory_exists: impl FnMut(&Path) -> bool,
@@ -112,7 +112,7 @@ async fn check_validated_connection<'a>(
     draft: &'a RuntimeConfig,
     requirements: PermissionRequirements,
     target: AccessTarget<'a>,
-    transport: &mut impl GetTransport,
+    transport: &mut impl AccessTransport,
 ) -> Result<DraftConnection<'a>, ApplyCheckError<'a>> {
     let connection = check_connection(target, transport)
         .await

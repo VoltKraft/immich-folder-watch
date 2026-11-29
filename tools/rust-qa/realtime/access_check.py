@@ -1,4 +1,4 @@
-"""Exercise the product's reachability and first key GET against a numeric loopback peer."""
+"""Exercise the product's reachability and API-key fallback against a numeric loopback peer."""
 
 import argparse
 from dataclasses import dataclass
@@ -6,6 +6,7 @@ import hashlib
 import json
 from pathlib import Path
 import platform
+import re
 import select
 import socket
 import subprocess
@@ -22,6 +23,7 @@ PING = "server/ping"
 SECOND = "server-info/ping"
 THIRD = "server-info"
 ALBUMS = "albums"
+ASSETS = "assets"
 AGENT = "immich-folder-watch-gui/3.0.4"
 UNCHECKED = "Not checked because the URL could not be verified."
 
@@ -35,31 +37,38 @@ class Reply:
     hold_final_chunk: bool = False
 
 
-class GetHandler(Handler):
-    def parse_request(self):
-        if not super().parse_request():
-            return False
-        if self.command != "GET":
-            self.server.errors.append("Unexpected method " + self.command)
-            self.send_error(405)
-            return False
-        return True
-
+class AccessHandler(Handler):
     def do_GET(self):
+        no_body = self.headers.get("Content-Length") in (None, "0") and "Transfer-Encoding" not in self.headers
+        self.respond("GET", {"noRequestBody": no_body}, no_body)
+
+    def do_POST(self):
+        types = self.headers.get_all("Content-Type", [])
+        lengths = self.headers.get_all("Content-Length", [])
+        pattern = r'multipart/form-data; boundary="([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})"'
+        match = re.fullmatch(pattern, types[0]) if len(types) == 1 else None
+        valid = False
+        if match:
+            boundary = match.group(1)
+            expected = f"--{boundary}\r\n\r\n--{boundary}--\r\n".encode("ascii")
+            if lengths == [str(len(expected))] and "Transfer-Encoding" not in self.headers:
+                valid = self.rfile.read(len(expected)) == expected
+        self.respond("POST", {"emptyMultipart": valid, "boundary": match.group(1) if match else None}, valid)
+
+    def respond(self, method, body_evidence, valid):
         origin = self.server
         index = len(origin.requests)
         key_ok = self.headers.get_all("x-api-key") == ["synthetic"]
         agent_ok = self.headers.get_all("User-Agent") == [AGENT]
-        no_body = self.headers.get("Content-Length") in (None, "0") and "Transfer-Encoding" not in self.headers
-        origin.requests.append({"method": self.command, "path": self.path, "keyMatched": key_ok,
-                                "userAgentMatched": agent_ok, "noRequestBody": no_body})
+        origin.requests.append({"method": method, "path": self.path, "keyMatched": key_ok,
+                                "userAgentMatched": agent_ok, **body_evidence})
         if index >= len(origin.replies) or self.path != API + origin.replies[index].route:
             origin.errors.append("Unexpected path " + self.path)
             self.send_error(404)
             return
-        if not key_ok or not agent_ok or not no_body:
-            origin.errors.append("Unexpected GET headers")
         reply = origin.replies[index]
+        if not (key_ok and agent_ok and valid and method == ("POST" if reply.route == ASSETS else "GET")):
+            origin.errors.append("Unexpected probe method, headers or body")
         self.send_response(reply.status)
         self.send_header("Content-Type", reply.content_type)
         if reply.status == 302:
@@ -83,18 +92,17 @@ def url_failed(message):
             "keyState": "NotChecked", "keyMessage": UNCHECKED}
 
 
-def reached(route=PING, *, next_step="PermissionChecksRequired"):
+def reached(route=PING, *, next_step="PermissionChecksRequired", message=None):
     key_state, key_message = {
         "PermissionChecksRequired": ("Passed", "API key accepted by Immich."),
         "KeyRejected": ("Failed", "Immich rejected the API key."),
-        "KeyFallbackRequired": ("Checking", ""),
     }[next_step]
     return {"next": next_step, "urlState": "Passed", "urlMessage": f"Immich URL reached successfully via '{route}'.",
-            "keyState": key_state, "keyMessage": key_message}
+            "keyState": key_state, "keyMessage": message or key_message}
 
 
 def run_case(executable, directory, name, replies, expected, tls, root, policy="https", operation="access-get"):
-    with socket.socket() as destination, peer(name, api=API, tls=tls, handler=GetHandler) as origin:
+    with socket.socket() as destination, peer(name, api=API, tls=tls, handler=AccessHandler) as origin:
         # A second local origin accepts no TLS or HTTP data. A queued connection alone fails the check.
         destination.bind(("127.0.0.1", 0))
         destination.listen()
@@ -155,8 +163,12 @@ def run(executable, output):
             ("reverse-prefix", [Reply(PING, 200), Reply(ALBUMS, 204)], reached()),
             ("key-rejected", [Reply(PING, 401), Reply(ALBUMS, 401)], reached(next_step="KeyRejected")),
             ("key-accepted-forbidden", [Reply(PING, 403), Reply(ALBUMS, 403)], reached()),
-            ("fallback", [Reply(PING, 404), Reply(SECOND, 404), Reply(THIRD, 200), Reply(ALBUMS, 404)],
-             reached(THIRD, next_step="KeyFallbackRequired")),
+            ("fallback", [Reply(PING, 404), Reply(SECOND, 404), Reply(THIRD, 200), Reply(ALBUMS, 404), Reply(ASSETS, 400)],
+             reached(THIRD)),
+            ("fallback-bounded", [Reply(PING, 200), Reply(ALBUMS, 405), Reply(ASSETS, 403, b"x" * 65536, hold_final_chunk=True)], reached()),
+            ("fallback-rejected", [Reply(PING, 200), Reply(ALBUMS, 503), Reply(ASSETS, 401)], reached(next_step="KeyRejected")),
+            ("fallback-redirect", [Reply(PING, 200), Reply(ALBUMS, 404), Reply(ASSETS, 302)],
+             reached(next_step="KeyRejected", message="API key could not be validated against the current Immich API endpoints.")),
             ("all-missing", [Reply(PING, 404), Reply(SECOND, 404), Reply(THIRD, 404)],
              url_failed(f"URL check failed. Endpoint '{THIRD}' was not found.")),
             ("redirect", [Reply(PING, 302, b"moved")], url_failed(diagnostic + "302: moved")),
@@ -178,9 +190,16 @@ def run(executable, output):
                                             "Request headers must contain only ASCII characters."),
              tls, ca, "https", "access-get-nonascii"),
         ])
+        boundaries = set()
         for name, *parameters in trials:
             try:
-                report["cases"][name] = run_case(executable, directory, name, *parameters)
+                case = run_case(executable, directory, name, *parameters)
+                report["cases"][name] = case
+                for req in case["requests"]:
+                    if req["method"] == "POST":
+                        if req["boundary"] in boundaries:
+                            raise ValueError("Two independent key checks reused the multipart boundary")
+                        boundaries.add(req["boundary"])
             except Exception as error:
                 report["failure"] = {"case": name, "error": str(error)}
                 raise

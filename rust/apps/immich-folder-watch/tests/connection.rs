@@ -1,6 +1,8 @@
 use ifw_immich::access::{
     CheckState, PermissionRequirements,
-    connection::{AccessTarget, ConnectionStep, GetFailure, GetResponse, GetRoute, GetTransport},
+    connection::{
+        AccessFailure, AccessRequest, AccessResponse, AccessTarget, AccessTransport, ConnectionStep,
+    },
 };
 use ifw_persistence::config_yaml::{LegacyTextProfile, RuntimeConfig, decode_with_profile};
 use immich_folder_watch::{ApplyCheckError, check_apply_connection};
@@ -46,16 +48,16 @@ fn ready<F: Future>(future: F) -> F::Output {
 
 #[derive(Default)]
 struct Transport {
-    calls: Vec<(GetRoute, String, String, bool)>,
-    replies: VecDeque<Result<u16, GetFailure>>,
+    calls: Vec<(AccessRequest, String, String, bool)>,
+    replies: VecDeque<Result<u16, AccessFailure>>,
 }
 
-impl GetTransport for Transport {
-    async fn get(
+impl AccessTransport for Transport {
+    async fn send(
         &mut self,
         target: AccessTarget<'_>,
-        route: GetRoute,
-    ) -> Result<GetResponse, GetFailure> {
+        route: AccessRequest,
+    ) -> Result<AccessResponse, AccessFailure> {
         self.calls.push((
             route,
             target.server_api_url().to_owned(),
@@ -64,8 +66,8 @@ impl GetTransport for Transport {
         ));
         self.replies
             .pop_front()
-            .expect("unexpected GET")
-            .map(|status| GetResponse {
+            .expect("unexpected access request")
+            .map(|status| AccessResponse {
                 status,
                 body: String::new(),
             })
@@ -165,7 +167,7 @@ watch:
         assert!(binding.failure_result().is_none());
         for (call, route) in transport.calls[index * 2..index * 2 + 2]
             .iter()
-            .zip([GetRoute::ServerPing, GetRoute::Albums])
+            .zip([AccessRequest::ServerPing, AccessRequest::Albums])
         {
             assert_eq!(
                 (call.0, call.1.as_str(), call.2.as_str(), call.3),
@@ -235,15 +237,15 @@ fn inconclusive_key_and_caller_cancellation_never_finish_checking_permissions() 
                    watch: {extensions: [jpg], sources: [{path: second}]}",
     );
     let mut transport = Transport {
-        replies: [Ok(200), Ok(404), Ok(200), Err(GetFailure::Cancelled)].into(),
+        replies: [Ok(200), Ok(404), Ok(200), Err(AccessFailure::Cancelled)].into(),
         ..Default::default()
     };
     let pending = ready(check_apply_connection(&d, exists, &mut transport)).unwrap();
     assert_eq!(
         pending.connection().next(),
-        ConnectionStep::KeyFallbackRequired
+        ConnectionStep::PermissionChecksRequired
     );
-    assert_eq!(pending.connection().api_key().state, CheckState::Checking);
+    assert_eq!(pending.connection().api_key().state, CheckState::Passed);
     assert!(pending.failure_result().is_none());
     assert!(matches!(
         ready(check_apply_connection(&d, exists, &mut transport)),

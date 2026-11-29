@@ -1,4 +1,4 @@
-//! Read-only reachability and the first API-key check for a single configuration.
+//! Reachability and API-key checks for a single configuration.
 
 use super::{CheckOutcome, CheckState};
 use std::{fmt, future::Future};
@@ -34,47 +34,50 @@ impl<'a> AccessTarget<'a> {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum GetRoute {
+pub enum AccessRequest {
     ServerPing,
     ServerInfoPing,
     ServerInfo,
     Albums,
+    EmptyAssetUpload,
 }
 
-impl GetRoute {
+impl AccessRequest {
     pub fn relative_path(self) -> &'static str {
         match self {
             Self::ServerPing => "server/ping",
             Self::ServerInfoPing => "server-info/ping",
             Self::ServerInfo => "server-info",
             Self::Albums => "albums",
+            Self::EmptyAssetUpload => "assets",
         }
     }
 }
 
 /// The transport decodes at most the first 64 KiB of the response using the
 /// declared charset, defaulting to UTF-8. It releases the response after reading.
-pub struct GetResponse {
+pub struct AccessResponse {
     pub status: u16,
     pub body: String,
 }
 
-pub enum GetFailure {
+pub enum AccessFailure {
     /// The caller requested cancellation of this check.
     Cancelled,
     /// A transport failure or timeout with a displayable, credential-free detail.
     Failed(String),
 }
 
-/// Issues each GET beneath the supplied API base with the supplied key and no
-/// redirects. The adapter must enforce the target's explicit plaintext opt-in,
-/// bound response reads and timeouts, and distinguish caller cancellation.
-pub trait GetTransport {
-    fn get(
+/// Issues the fixed probes beneath the supplied API base with the supplied key.
+/// `EmptyAssetUpload` is a POST with an empty multipart form. All other probes
+/// are GETs. The adapter refuses redirects, enforces explicit plaintext opt-in,
+/// bounds response reads and timeouts, and distinguishes caller cancellation.
+pub trait AccessTransport {
+    fn send(
         &mut self,
         target: AccessTarget<'_>,
-        route: GetRoute,
-    ) -> impl Future<Output = Result<GetResponse, GetFailure>> + Send;
+        route: AccessRequest,
+    ) -> impl Future<Output = Result<AccessResponse, AccessFailure>> + Send;
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -92,13 +95,11 @@ impl std::error::Error for Cancelled {}
 pub enum ConnectionStep {
     UrlFailed,
     KeyRejected,
-    /// The album GET could not establish whether the key is accepted.
-    KeyFallbackRequired,
     /// The key was accepted. Individual permissions still need to be checked.
     PermissionChecksRequired,
 }
 
-/// Observations apply only to the borrowed configuration used for these GETs.
+/// Observations apply only to the borrowed configuration used for these requests.
 pub struct ConnectionCheck<'a> {
     target: AccessTarget<'a>,
     url: CheckOutcome,
@@ -175,32 +176,32 @@ fn display_detail<'a>(detail: &'a str, target: AccessTarget<'_>) -> &'a str {
     }
 }
 
-/// Check the shipping ping endpoints in order and, once reachable, GET albums
-/// to check the key. The return value distinguishes terminal failures from
-/// both continuations. Further checks use the same configuration as the result.
+/// Check the shipping ping endpoints in order and then check the key through
+/// album read. An inconclusive album response triggers one empty upload probe.
+/// A successful key check allows the caller to continue with permission checks.
 pub async fn check_connection<'a>(
     target: AccessTarget<'a>,
-    transport: &mut impl GetTransport,
+    transport: &mut impl AccessTransport,
 ) -> Result<ConnectionCheck<'a>, Cancelled> {
     let mut last_failure = String::new();
     for route in [
-        GetRoute::ServerPing,
-        GetRoute::ServerInfoPing,
-        GetRoute::ServerInfo,
+        AccessRequest::ServerPing,
+        AccessRequest::ServerInfoPing,
+        AccessRequest::ServerInfo,
     ] {
         let path = route.relative_path();
-        match transport.get(target, route).await {
-            Err(GetFailure::Cancelled) => return Err(Cancelled),
-            Err(GetFailure::Failed(detail)) => {
+        match transport.send(target, route).await {
+            Err(AccessFailure::Cancelled) => return Err(Cancelled),
+            Err(AccessFailure::Failed(detail)) => {
                 last_failure = format!(
                     "URL check failed for '{path}': {}",
                     display_detail(&detail, target)
                 );
             }
-            Ok(GetResponse { status: 404, .. }) => {
+            Ok(AccessResponse { status: 404, .. }) => {
                 last_failure = format!("Endpoint '{path}' was not found.");
             }
-            Ok(GetResponse {
+            Ok(AccessResponse {
                 status: 200 | 401 | 403,
                 ..
             }) => {
@@ -230,25 +231,38 @@ pub async fn check_connection<'a>(
 
 async fn check_key<'a>(
     target: AccessTarget<'a>,
-    transport: &mut impl GetTransport,
+    transport: &mut impl AccessTransport,
     url: CheckOutcome,
 ) -> Result<ConnectionCheck<'a>, Cancelled> {
-    let (api_key, next) = match transport.get(target, GetRoute::Albums).await {
-        Err(GetFailure::Cancelled) => return Err(Cancelled),
-        Ok(GetResponse {
+    let album = transport.send(target, AccessRequest::Albums).await;
+    let message = match album {
+        Err(AccessFailure::Cancelled) => return Err(Cancelled),
+        Ok(AccessResponse {
             status: 200 | 204 | 403,
             ..
-        }) => (
+        }) => None,
+        Ok(AccessResponse { status: 401, .. }) => Some("Immich rejected the API key."),
+        _ => match transport
+            .send(target, AccessRequest::EmptyAssetUpload)
+            .await
+        {
+            Err(AccessFailure::Cancelled) => return Err(Cancelled),
+            Ok(AccessResponse {
+                status: 200 | 201 | 202 | 204 | 400 | 403 | 409 | 415 | 422,
+                ..
+            }) => None,
+            Ok(AccessResponse { status: 401, .. }) => Some("Immich rejected the API key."),
+            _ => Some("API key could not be validated against the current Immich API endpoints."),
+        },
+    };
+    let (api_key, next) = match message {
+        None => (
             outcome(CheckState::Passed, "API key accepted by Immich."),
             ConnectionStep::PermissionChecksRequired,
         ),
-        Ok(GetResponse { status: 401, .. }) => (
-            outcome(CheckState::Failed, "Immich rejected the API key."),
+        Some(reason) => (
+            outcome(CheckState::Failed, reason),
             ConnectionStep::KeyRejected,
-        ),
-        _ => (
-            outcome(CheckState::Checking, ""),
-            ConnectionStep::KeyFallbackRequired,
         ),
     };
     Ok(ConnectionCheck {
@@ -278,16 +292,16 @@ mod tests {
 
     struct Script {
         expected: AccessTarget<'static>,
-        responses: VecDeque<Result<GetResponse, GetFailure>>,
-        visited: Vec<GetRoute>,
+        responses: VecDeque<Result<AccessResponse, AccessFailure>>,
+        visited: Vec<AccessRequest>,
     }
 
-    impl GetTransport for Script {
-        async fn get(
+    impl AccessTransport for Script {
+        async fn send(
             &mut self,
             target: AccessTarget<'_>,
-            route: GetRoute,
-        ) -> Result<GetResponse, GetFailure> {
+            route: AccessRequest,
+        ) -> Result<AccessResponse, AccessFailure> {
             assert!(std::ptr::eq(
                 target.server_api_url(),
                 self.expected.server_api_url()
@@ -305,8 +319,8 @@ mod tests {
         }
     }
 
-    fn reply(status: u16, body: &str) -> Result<GetResponse, GetFailure> {
-        Ok(GetResponse {
+    fn reply(status: u16, body: &str) -> Result<AccessResponse, AccessFailure> {
+        Ok(AccessResponse {
             status,
             body: body.into(),
         })
@@ -314,8 +328,8 @@ mod tests {
 
     fn run(
         target: AccessTarget<'static>,
-        responses: impl IntoIterator<Item = Result<GetResponse, GetFailure>>,
-        routes: &[GetRoute],
+        responses: impl IntoIterator<Item = Result<AccessResponse, AccessFailure>>,
+        routes: &[AccessRequest],
     ) -> Result<ConnectionCheck<'static>, Cancelled> {
         let mut script = Script {
             expected: target,
@@ -351,16 +365,16 @@ mod tests {
 
     #[test]
     fn probes_only_the_fixed_get_routes_and_takes_the_last_failure() {
-        use GetRoute::*;
+        use AccessRequest::*;
         assert_eq!(
-            [ServerPing, ServerInfoPing, ServerInfo, Albums].map(GetRoute::relative_path),
+            [ServerPing, ServerInfoPing, ServerInfo, Albums].map(AccessRequest::relative_path),
             ["server/ping", "server-info/ping", "server-info", "albums"]
         );
         let result = run(
             target(),
             [
                 reply(404, "first"),
-                Err(GetFailure::Failed("intermediate".into())),
+                Err(AccessFailure::Failed("intermediate".into())),
                 reply(404, "last"),
             ],
             &[ServerPing, ServerInfoPing, ServerInfo],
@@ -386,7 +400,7 @@ mod tests {
             [
                 reply(404, ""),
                 reply(404, ""),
-                Err(GetFailure::Failed("timed out".into())),
+                Err(AccessFailure::Failed("timed out".into())),
             ],
             &[ServerPing, ServerInfoPing, ServerInfo],
         )
@@ -399,14 +413,14 @@ mod tests {
 
     #[test]
     fn reports_the_successful_ping_and_distinguishes_key_and_permission_continuations() {
-        use GetRoute::*;
+        use AccessRequest::*;
         for ping in [200, 401, 403] {
             for album in [200, 204, 403] {
                 let result = run(
                     target(),
                     [
                         reply(404, ""),
-                        Err(GetFailure::Failed("not connected".into())),
+                        Err(AccessFailure::Failed("not connected".into())),
                         reply(ping, ""),
                         reply(album, ""),
                     ],
@@ -450,13 +464,66 @@ mod tests {
             reply(404, ""),
             reply(405, ""),
             reply(503, ""),
-            Err(GetFailure::Failed("timed out".into())),
+            Err(AccessFailure::Failed("timed out".into())),
         ] {
-            let pending = run(target(), [reply(200, ""), album], &[ServerPing, Albums]).unwrap();
-            assert_eq!(pending.url().state, CheckState::Passed);
-            assert_eq!(pending.api_key(), &outcome(CheckState::Checking, ""));
-            assert_eq!(pending.next(), ConnectionStep::KeyFallbackRequired);
+            let result = run(
+                target(),
+                [reply(200, ""), album, reply(403, "")],
+                &[ServerPing, Albums, EmptyAssetUpload],
+            )
+            .unwrap();
+            assert_eq!(
+                result.api_key(),
+                &outcome(CheckState::Passed, "API key accepted by Immich.")
+            );
+            assert_eq!(result.next(), ConnectionStep::PermissionChecksRequired);
         }
+    }
+
+    #[test]
+    fn only_the_shipping_upload_responses_establish_a_key_after_inconclusive_album_read() {
+        use AccessRequest::*;
+        let routes = &[ServerPing, Albums, EmptyAssetUpload];
+        for status in [200, 201, 202, 204, 400, 403, 409, 415, 422] {
+            let result = run(
+                target(),
+                [reply(200, ""), reply(404, ""), reply(status, "")],
+                routes,
+            )
+            .unwrap();
+            assert_eq!(result.next(), ConnectionStep::PermissionChecksRequired);
+        }
+        for (fallback, message) in [
+            (reply(401, "ignored"), "Immich rejected the API key."),
+            (
+                reply(302, "redirect"),
+                "API key could not be validated against the current Immich API endpoints.",
+            ),
+            (
+                reply(404, "missing"),
+                "API key could not be validated against the current Immich API endpoints.",
+            ),
+            (
+                Err(AccessFailure::Failed("timed out".into())),
+                "API key could not be validated against the current Immich API endpoints.",
+            ),
+        ] {
+            let result = run(target(), [reply(200, ""), reply(405, ""), fallback], routes).unwrap();
+            assert_eq!(result.next(), ConnectionStep::KeyRejected);
+            assert_eq!(result.api_key(), &outcome(CheckState::Failed, message));
+        }
+        assert!(matches!(
+            run(
+                target(),
+                [
+                    reply(200, ""),
+                    reply(404, ""),
+                    Err(AccessFailure::Cancelled)
+                ],
+                routes
+            ),
+            Err(Cancelled)
+        ));
     }
 
     #[test]
@@ -465,7 +532,7 @@ mod tests {
             let result = run(
                 target(),
                 [reply(status, "\u{feff}\u{feff}  diagnostic\r\n")],
-                &[GetRoute::ServerPing],
+                &[AccessRequest::ServerPing],
             )
             .unwrap();
             assert_eq!(
@@ -492,15 +559,15 @@ mod tests {
 
     #[test]
     fn caller_cancellation_stops_without_a_diagnostic_or_another_request() {
-        use GetRoute::*;
+        use AccessRequest::*;
         assert!(matches!(
-            run(target(), [Err(GetFailure::Cancelled)], &[ServerPing]),
+            run(target(), [Err(AccessFailure::Cancelled)], &[ServerPing]),
             Err(Cancelled)
         ));
         assert!(matches!(
             run(
                 target(),
-                [reply(404, ""), Err(GetFailure::Cancelled)],
+                [reply(404, ""), Err(AccessFailure::Cancelled)],
                 &[ServerPing, ServerInfoPing]
             ),
             Err(Cancelled)
@@ -508,7 +575,7 @@ mod tests {
         assert!(matches!(
             run(
                 target(),
-                [reply(200, ""), Err(GetFailure::Cancelled)],
+                [reply(200, ""), Err(AccessFailure::Cancelled)],
                 &[ServerPing, Albums]
             ),
             Err(Cancelled)
@@ -522,7 +589,7 @@ mod tests {
         let result = run(
             configured,
             [reply(500, &reflected)],
-            &[GetRoute::ServerPing],
+            &[AccessRequest::ServerPing],
         )
         .unwrap();
         assert!(!result.url().message.contains(configured.expose_api_key()));
@@ -531,12 +598,12 @@ mod tests {
             [
                 reply(404, ""),
                 reply(404, ""),
-                Err(GetFailure::Failed(reflected)),
+                Err(AccessFailure::Failed(reflected)),
             ],
             &[
-                GetRoute::ServerPing,
-                GetRoute::ServerInfoPing,
-                GetRoute::ServerInfo,
+                AccessRequest::ServerPing,
+                AccessRequest::ServerInfoPing,
+                AccessRequest::ServerInfo,
             ],
         )
         .unwrap();

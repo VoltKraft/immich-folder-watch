@@ -1,6 +1,6 @@
 //! Bounded diagnostic bodies for the Immich access checker.
 
-use ifw_immich::access::connection::GetFailure;
+use ifw_immich::access::connection::AccessFailure;
 use reqwest::{Response, header::CONTENT_TYPE};
 use std::time::Duration;
 use tokio::time::{Instant, timeout_at};
@@ -9,7 +9,7 @@ const LIMIT: usize = 64 * 1024;
 const INACTIVITY: Duration = Duration::from_secs(60);
 const TOTAL: Duration = Duration::from_secs(300);
 
-pub(crate) async fn read(response: Response) -> Result<String, GetFailure> {
+pub(crate) async fn read(response: Response) -> Result<String, AccessFailure> {
     read_with_timeouts(response, INACTIVITY, TOTAL).await
 }
 
@@ -17,7 +17,7 @@ async fn read_with_timeouts(
     mut response: Response,
     inactivity: Duration,
     total: Duration,
-) -> Result<String, GetFailure> {
+) -> Result<String, AccessFailure> {
     let start = Instant::now();
     let end = start + total;
     let mut idle_end = start + inactivity;
@@ -31,7 +31,9 @@ async fn read_with_timeouts(
         let frame = timeout_at(deadline, response.chunk())
             .await
             .map_err(|_| timeout_error())?
-            .map_err(|_| GetFailure::Failed("Could not read the Immich response body.".into()))?;
+            .map_err(|_| {
+                AccessFailure::Failed("Could not read the Immich response body.".into())
+            })?;
         let Some(chunk) = frame else { break };
         if !chunk.is_empty() {
             bytes.extend_from_slice(&chunk[..chunk.len().min(LIMIT - bytes.len())]);
@@ -41,8 +43,8 @@ async fn read_with_timeouts(
     Ok(decode(encoding?, &bytes))
 }
 
-fn timeout_error() -> GetFailure {
-    GetFailure::Failed("Timed out reading the Immich response body.".into())
+fn timeout_error() -> AccessFailure {
+    AccessFailure::Failed("Timed out reading the Immich response body.".into())
 }
 
 #[derive(Clone, Copy)]
@@ -56,7 +58,7 @@ enum Encoding {
     Utf32Be,
 }
 
-fn encoding(header: Option<&[u8]>) -> Result<Encoding, GetFailure> {
+fn encoding(header: Option<&[u8]>) -> Result<Encoding, AccessFailure> {
     // The shipping HTTP header parser leaves ContentType unset for malformed values.
     let name = header.and_then(charset).unwrap_or_default();
     // HTTP header bytes above ASCII are interpreted as Latin-1 by the default CLR handler.
@@ -79,7 +81,7 @@ fn encoding(header: Option<&[u8]>) -> Result<Encoding, GetFailure> {
         b"utf-32" | b"utf-32le" => Encoding::Utf32Le,
         b"utf-32be" => Encoding::Utf32Be,
         _ => {
-            return Err(GetFailure::Failed(
+            return Err(AccessFailure::Failed(
                 "Unsupported Immich response charset.".into(),
             ));
         }
@@ -249,7 +251,7 @@ mod tests {
                 read_with_timeouts(response, idle, overall),
             )
             .await;
-            assert!(matches!(result, Ok(Err(GetFailure::Failed(_)))));
+            assert!(matches!(result, Ok(Err(AccessFailure::Failed(_)))));
         }
     }
 
@@ -287,7 +289,7 @@ mod tests {
         ));
         assert!(matches!(
             encoding(Some(b"text/plain; charset=UTF8")),
-            Err(GetFailure::Failed(_))
+            Err(AccessFailure::Failed(_))
         ));
     }
 }
