@@ -1515,8 +1515,9 @@ committed view, checks the selected records against its row and byte budgets
 and decodes all eleven shipping fields. A failed read publishes no rows.
 SQLite orders the list in the database's own text encoding. A prior check
 of the source identities can serve subsequent indexed file lookups on the
-same worker. Writes on that worker or commits on another connection require
-a new check. The worker retains one source identity and version.
+same worker. It checks for external commits on every lookup and revalidates
+after a local write that could have changed its conclusions. The worker
+retains one source identity and version.
 [Rust reader](../../rust/crates/ifw-persistence/src/mapping_read.rs) ·
 [Focused storage tests](../../rust/crates/ifw-persistence/tests/storage_worker/mapping_read.rs).
 
@@ -1588,6 +1589,24 @@ the original rollback or WAL journal family. The shipping store selected
 WAL on open in both cases.
 `artifacts/rust/rw03-delete-signed/differential-final/result.json` has SHA-256
 `4ab3a8f5aba2d6f44e172415e76ca62a13db76a1f41d3b0459140c6bbb08142d`.
+
+The directory-rename path in the shipping worker alternates a removal and
+an upsert for each moved file. At `10fe134` each operation discarded the
+other operation's identity check. The corrected worker can retain its
+account check after a successful removal. After an upsert it can retain
+the source check for an unaffected account or an unambiguous update under
+the same source label. A write failure discards the affected checks.
+An external commit still requires reassessing the committed database view.
+The asset index spans accounts and has a separate size check.
+
+Each Fedora reference database contained 16,384 file mappings. Sixteen
+successive delete/upsert pairs produced the same new row IDs and complete
+four-table state before and after the change. Excluding the first full
+check, the median pair took 14.2 ms with the rollback journal and 7.46 ms
+with WAL, down from 823 and 945 ms respectively in the unoptimized build.
+All 146 persistence tests passed. The programs, ordered measurements and
+physical rows are bound in `artifacts/rust/rw03-rename-sequence/verified.json`
+(SHA-256 `50e62d21efe4ef85523a6221c1a08f773b9a0f8e220943b191fd968142cc6b6d`).
 
 ### RW-03 ordinary file mapping writes
 

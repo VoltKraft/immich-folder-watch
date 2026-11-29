@@ -498,3 +498,140 @@ fn utf16_profile_keys_include_the_canonical_byte_boundary_and_refuse_larger_inpu
             [scope],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?))).unwrap(),(1,131072));
     }
 }
+
+#[test]
+fn rename_keeps_standalone_repair_and_rechecks_external_commits_before_the_next_insert() {
+    use ifw_persistence::{config_yaml::LegacyTextProfile, worker::MappingSource};
+
+    for journal in ["DELETE", "WAL"] {
+        let fixture = Database::with_sql(native_fixture!("insensitive.sql"));
+        let other = fixture.open();
+        other.pragma_update(None, "journal_mode", journal).unwrap();
+        let db = fixture.open();
+        db.busy_timeout(Duration::ZERO).unwrap();
+        let (scope, origin, previous): (String, String, String) = other.query_one(
+            "SELECT account_scope,source_path,relative_path FROM sync_entries JOIN sync_timestamp_repairs USING(account_scope,source_key,relative_path_key)",
+            [], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+        let source =
+            MappingSource::new(&scope, &origin, base(), LegacyTextProfile::IcuUnicode17_0).unwrap();
+        let worker = StorageWorker::start_with_path_mode(db, MappingPathMode::Insensitive).unwrap();
+        let h = worker.handle();
+        let put = |name| {
+            h.try_upsert_mapping(encode(mapping(&scope, name)))
+                .unwrap()
+                .wait()
+        };
+        let remove = |name| {
+            h.try_delete_mapping(source.clone().file(name).unwrap())
+                .unwrap()
+                .wait()
+        };
+        let preserved = controls(&other);
+        assert_eq!(put("before.jpg"), Ok(()));
+        assert_eq!(remove(&previous), Ok(true));
+        let remaining = state_rows(&other, "sync_entries");
+        assert_eq!(controls(&other), preserved);
+
+        if journal == "DELETE" {
+            other.execute_batch("BEGIN").unwrap();
+            assert_eq!(state_rows(&other, "sync_entries"), remaining);
+        } else {
+            other.execute_batch("BEGIN IMMEDIATE").unwrap();
+        }
+        assert_eq!(
+            put("renamed.jpg"),
+            Err(ReceiptError::History(HistoryError::Busy))
+        );
+        other.execute_batch("ROLLBACK").unwrap();
+        assert_eq!(state_rows(&other, "sync_entries"), remaining);
+        assert_eq!(put("renamed.jpg"), Ok(()));
+        assert_eq!(remove("before.jpg"), Ok(true));
+
+        let original_json: String = other
+            .query_one("SELECT repair_json FROM sync_timestamp_repairs", [], |r| {
+                r.get(0)
+            })
+            .unwrap();
+        other
+            .execute(
+                "UPDATE sync_timestamp_repairs SET repair_json='unreadable'",
+                [],
+            )
+            .unwrap();
+        let before = state_rows(&other, "sync_entries");
+        assert_eq!(
+            put("next.jpg"),
+            Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+        );
+        assert_eq!(state_rows(&other, "sync_entries"), before);
+        other
+            .execute(
+                "UPDATE sync_timestamp_repairs SET repair_json=?1",
+                [&original_json],
+            )
+            .unwrap();
+        assert_eq!(put("next.jpg"), Ok(()));
+        assert_eq!(controls(&other), preserved);
+        assert_eq!(worker.shutdown().unwrap().failed_writes, 2);
+    }
+}
+
+#[test]
+fn a_committed_upsert_rechecks_the_global_asset_index_and_other_source_aliases() {
+    use ifw_persistence::{
+        config_yaml::LegacyTextProfile,
+        worker::{MappingReadBudget, MappingSource},
+    };
+    let fixture = Database::new();
+    let db = fixture.open();
+    let worker =
+        StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Insensitive).unwrap();
+    let h = worker.handle();
+    let source = |account, path| {
+        MappingSource::new(account, path, base(), LegacyTextProfile::IcuUnicode15_1).unwrap()
+    };
+    let put = |account, path: &str, name, asset: String| {
+        let mut entry = mapping(account, name);
+        entry.source_path = Some(path.to_owned());
+        entry.asset_id = Some(asset);
+        h.try_upsert_mapping(encode(entry)).unwrap().wait()
+    };
+    let remove = |file: &str| {
+        h.try_delete_mapping(source("A", "Média").file(file).unwrap())
+            .unwrap()
+            .wait()
+    };
+
+    assert_eq!(put("A", "Média", "first", "short".into()), Ok(()));
+    assert_eq!(put("A", "Média", "second", "short".into()), Ok(()));
+    assert_eq!(remove("first"), Ok(true));
+    assert_eq!(put("B", "Other", "large", "x".repeat(131_073)), Ok(()));
+    let before = state_rows(&db, "sync_entries");
+    assert_eq!(
+        remove("second"),
+        Err(ReceiptError::History(HistoryError::MappingReadLimit))
+    );
+    assert_eq!(state_rows(&db, "sync_entries"), before);
+    assert_eq!(put("B", "Other", "large", "short".into()), Ok(()));
+    assert_eq!(remove("second"), Ok(true));
+
+    let query = |account| {
+        h.try_get_mapping(
+            source(account, "ƛ").file("name").unwrap(),
+            MappingReadBudget {
+                max_rows: 1,
+                max_bytes: 65536,
+            },
+        )
+        .unwrap()
+        .wait()
+    };
+    assert!(query("A").unwrap().is_none());
+    assert_eq!(put("A", "Ƛ", "name", "short".into()), Ok(()));
+    assert_eq!(
+        query("A").err(),
+        Some(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+    );
+    assert!(query("B").unwrap().is_none());
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 1);
+}

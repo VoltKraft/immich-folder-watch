@@ -70,10 +70,12 @@ pub(super) fn upsert(
     entry: &ValidatedEntry,
     path_mode: MappingPathMode,
     proof: &mut Option<AccountProof>,
+    read_proof: &mut Option<crate::mapping_read::ReadProof>,
 ) -> Result<(), HistoryError> {
     // Re-publish only after the write has committed. A failed or uncertain
     // operation leaves no reusable proof for a later request.
     let previous = proof.take();
+    let previous_read = read_proof.take();
     if ![
         entry.account_scope(),
         entry.source_path(),
@@ -144,6 +146,7 @@ pub(super) fn upsert(
         return Err(HistoryError::Database);
     }
     tx.commit()?;
+    *read_proof = previous_read.and_then(|p| p.after_upsert(entry, concordant, version));
     if certify {
         *proof = Some(AccountProof {
             account: entry.account_scope().to_owned(),

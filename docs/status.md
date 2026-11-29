@@ -36,7 +36,9 @@ Rust now requires a single writer profile to explain both parts of a saved
 key. On Fedora all three reproduced discrepancies passed with the corrected
 reader. The full native fixture ran 432 requests per library. The actual
 directory-rename sequence alternates a deletion and an insertion for each
-file. Its repeated full-source checks are being measured separately.
+file. With 16,384 stored files, each following pair took a median of
+14.2 ms with a rollback journal and 7.46 ms with WAL after retaining
+applicable identity checks. The previous medians were 823 ms and 945 ms.
 [Mapping consistency review](rust/acceptance.md#rw-03-source-and-file-mapping-reads).
 
 The Rust runtime now checks normalized server settings, API keys, watch

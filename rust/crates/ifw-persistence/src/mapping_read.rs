@@ -7,7 +7,7 @@ use crate::{
     pre_migration::inspect_catalog,
     read_entry,
     repair_identity::MAX_IDENTITY_BYTES,
-    repair_model::{PathMode, normalized_relative, normalized_source},
+    repair_model::{PathMode, ValidatedEntry, normalized_relative, normalized_source},
 };
 use rusqlite::{Connection, OptionalExtension, Statement, TransactionBehavior, params};
 use std::{mem::size_of, path::Path};
@@ -255,6 +255,28 @@ pub(super) struct ReadProof {
     version: i64,
     // Only needed when a deletion removes an entry from the partial asset index.
     asset_index_bounded: bool,
+}
+
+impl ReadProof {
+    /// The upsert checked the width of the new primary key and touched one row.
+    /// A different account cannot change this source's membership. Within the
+    /// account, keep the proof only for a concordant write under the same label.
+    pub(super) fn after_upsert(
+        mut self,
+        entry: &ValidatedEntry,
+        concordant: bool,
+        version: i64,
+    ) -> Option<Self> {
+        if self.version != version
+            || (self.source.account == entry.account_scope()
+                && (self.source.path != entry.source_path() || !concordant))
+        {
+            return None;
+        }
+        // The partial asset index spans every account.
+        self.asset_index_bounded &= entry.asset_id().is_none_or(identity_fits);
+        Some(self)
+    }
 }
 
 // A lookup may encounter a neighboring B-tree record while seeking to the

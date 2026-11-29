@@ -243,10 +243,7 @@ impl StorageWorker {
                     // A connection does not increment its own SQLite data_version.
                     if matches!(
                         &job,
-                        Job::Record(..)
-                            | Job::RevokeAlbums(..)
-                            | Job::UpsertMapping(..)
-                            | Job::ExpireTombstones(..)
+                        Job::Record(..) | Job::RevokeAlbums(..) | Job::ExpireTombstones(..)
                     ) {
                         read_proof = None;
                     }
@@ -295,15 +292,24 @@ impl StorageWorker {
                             )
                         }
                         Job::DeleteMapping(file, reply) => {
-                            proof = None;
-                            write_result(
-                                reply,
-                                crate::mapping::delete(&mut db, &file, mode, &mut read_proof),
-                            )
+                            let result =
+                                crate::mapping::delete(&mut db, &file, mode, &mut read_proof);
+                            // Removing a mapping leaves all surviving account and repair
+                            // identities concordant. External commits change data_version.
+                            if result.is_err() {
+                                proof = None;
+                            }
+                            write_result(reply, result)
                         }
                         Job::UpsertMapping(entry, reply) => write_result(
                             reply,
-                            crate::mapping::upsert(&mut db, &entry, mode, &mut proof),
+                            crate::mapping::upsert(
+                                &mut db,
+                                &entry,
+                                mode,
+                                &mut proof,
+                                &mut read_proof,
+                            ),
                         ),
                     };
                     if failed_write {
