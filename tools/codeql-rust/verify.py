@@ -12,7 +12,11 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[2]
 CFG_SKIPPED = {
-    "x86_64-unknown-linux-gnu": {"crates/desktop-platform-log/src/windows.rs", "crates/safe-fs/src/windows.rs"},
+    "x86_64-unknown-linux-gnu": {
+        "crates/desktop-platform-log/src/windows.rs",
+        "crates/safe-fs/src/legacy_config_path.rs",
+        "crates/safe-fs/src/windows.rs",
+    },
     "x86_64-pc-windows-msvc": {"crates/safe-fs/src/linux.rs"},
 }
 # The bundle's resolved security-extended suite. Hash its sorted 20 alert IDs followed
@@ -28,20 +32,35 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def read_coverage(stream, tracked, target):
+    skipped = {"rust/" + name for name in CFG_SKIPPED[target]}
+    if not skipped <= tracked:
+        raise ValueError("The Rust tree is missing the reviewed target-specific sources")
+    reader = csv.DictReader(stream)
+    if reader.fieldnames != ["path", "status"]:
+        raise ValueError("Expected path and status columns in coverage.csv")
+    coverage = {}
+    for row in reader:
+        name, status = row["path"], row["status"]
+        if None in row or name not in tracked or name in coverage:
+            raise ValueError(f"Invalid or duplicate coverage row for {name!r} on {target}")
+        expected = "cfg-skipped" if name in skipped else "active"
+        if status != expected:
+            raise ValueError(f"Rust coverage for {name} on {target}: expected {expected}, got {status!r}")
+        coverage[name] = status
+    missing = tracked - coverage.keys()
+    if missing:
+        raise ValueError(f"Missing Rust coverage on {target}: {', '.join(sorted(missing))}")
+    return coverage
+
+
 def verify(work, revision, target, bundle_digest):
     out = work / "results"
     tree = git("rev-parse", revision + ":rust").decode().strip()
     files = git("ls-tree", "-r", "-z", "--name-only", revision, "--", "rust", "tools/rust-qa/yaml/src")
     tracked = {name for name in files.decode().split("\0") if name.endswith(".rs")}
-    skipped = {"rust/" + name for name in CFG_SKIPPED[target]}
-    if not tracked or not skipped <= tracked:
-        raise ValueError("The Rust tree is missing the reviewed target-specific sources")
     with (out / "coverage.csv").open(newline="", encoding="utf-8") as stream:
-        rows = list(csv.DictReader(stream))
-    coverage = {row["path"]: row["status"] for row in rows}
-    expected = {name: "cfg-skipped" if name in skipped else "active" for name in tracked}
-    if len(rows) != len(tracked) or coverage != expected:
-        raise ValueError(f"Rust extraction differs from the expected {target} semantic coverage. See coverage.csv")
+        coverage = read_coverage(stream, tracked, target)
     hashes = {}
     with ZipFile(work / "db/src.zip") as archive:
         prefix = (work / "source").as_posix().lstrip("/") + "/"

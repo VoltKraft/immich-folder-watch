@@ -1,0 +1,40 @@
+"""The semantic coverage gate must observe opposite target configurations."""
+import io
+import unittest
+
+from verify import read_coverage
+
+
+WINDOWS_PATH = "rust/crates/safe-fs/src/legacy_config_path.rs"
+SHARED_PATH = "rust/crates/ifw-persistence/src/config_yaml/sources.rs"
+WINDOWS_ONLY = {
+    WINDOWS_PATH,
+    "rust/crates/safe-fs/src/windows.rs",
+    "rust/crates/desktop-platform-log/src/windows.rs",
+}
+LINUX_ONLY = {"rust/crates/safe-fs/src/linux.rs"}
+TRACKED = WINDOWS_ONLY | LINUX_ONLY | {SHARED_PATH}
+
+
+class SemanticCoverageTests(unittest.TestCase):
+    def test_each_target_must_analyze_its_own_code(self):
+        for target, skipped in (("x86_64-unknown-linux-gnu", WINDOWS_ONLY),
+                                ("x86_64-pc-windows-msvc", LINUX_ONLY)):
+            with self.subTest(target=target):
+                rows = {name: "cfg-skipped" if name in skipped else "active" for name in TRACKED}
+                header = "path,status\n"
+                csv_rows = [f"{name},{status}\n" for name, status in rows.items()]
+                report = header + "".join(csv_rows)
+                self.assertEqual(read_coverage(io.StringIO(report), TRACKED, target), rows)
+
+                opposite = "active" if WINDOWS_PATH in skipped else "cfg-skipped"
+                for invalid in (
+                    report.replace(f"{WINDOWS_PATH},{rows[WINDOWS_PATH]}", f"{WINDOWS_PATH},{opposite}"),
+                    report.replace(f"{SHARED_PATH},active", f"{SHARED_PATH},cfg-skipped"),
+                    report.replace(f"{SHARED_PATH},active", f"{SHARED_PATH},unresolved"),
+                    report.replace(f"{SHARED_PATH},active\n", ""),
+                    report + f"{SHARED_PATH},active\n",
+                    report + "untracked.rs,active\n",
+                ):
+                    with self.assertRaises(ValueError):
+                        read_coverage(io.StringIO(invalid), TRACKED, target)

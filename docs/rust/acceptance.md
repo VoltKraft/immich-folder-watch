@@ -538,6 +538,18 @@ directory. The product expanded the existing short name and the unit test
 expected the original alias. The lexical test now uses a synthetic directory
 under the volume root. [Native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46241041976).
 
+The separate Windows ARM64 storage run completed all four held-file saves.
+Both Windows architectures matched the two C# loaders on 13 path spellings,
+including a real NTFS alias, a trailing separator, a missing descendant
+and a slash-spelled device prefix. On the local Server 2025 x64 VM all 127
+workspace tests passed, including the three required short-name observations.
+The VM also completed the 122-file YAML exchange. The hosted replay has
+SHA-256 `f281047ab91ad2f6880e0db122dc405901b72b6421ab3fca4a0cf32ed57128e0`
+in `artifacts/rust/rw03-runtime-paths-hosted/e933eb4/verified.json`.
+The local guest replay in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-runtime-paths-e933eb4/verified.json`
+has SHA-256 `7164b058d1bf932f4bb5965adc676be67e6ace4d7571849ab6ea70bff4cd780d`.
+
 The product runtime model also checks that watch sources are present and
 reports each missing path, unavailable directory and empty extension list
 in shipping order. The host supplies directory existence. Runtime validation
@@ -549,6 +561,30 @@ configurations retained their digests. The signed comparison in
 `41183bf52ab848d7e44cb6deb9b864f56f98ccf467c72c12e382b7240dcdd4aa`.
 Source grants for synchronization, server and logging validation, checking
 Immich permissions and publishing the configuration still require integration.
+
+At `c792aa0` each of the four native targets also passed all six watch-source
+profiles with the exact eight C# diagnostics. The two Ubuntu workspaces each
+passed 138 tests. Windows ARM64 passed 131, including the corrected TEMP case,
+and the local Windows x64 guest passed 130. Both Windows targets passed all
+13 path spellings and the four held-file runtime saves. ARM64 also verified
+the three short-name observations across its encrypted SMB 3.1.1 test share.
+The replay of the six original hosted archives in
+`artifacts/rust/rw03-watch-source-hosted/c792aa0/verified.json` has SHA-256
+`f18de8f9e83f952605161e3734f888b2bb42af9ec434a4b21a91e6f9bfd56e3e`.
+The local x64 receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-watch-sources-c792aa0/verified.json`
+has SHA-256 `7a09fd70235e1f820f25fd2d33a616317e549ea78fddbaccc662e9d16aac2b52`.
+[Native workspace and storage results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46241852237).
+
+To prepare the server-settings check, the signed Fedora x64 validator
+processed 88 synthetic URLs with HTTP enabled and disabled and 21 synthetic
+API keys. The existing Rust transport URL parser and path normalizer made
+30 different accept-or-reject decisions across the 176 URL trials. The 21
+key decisions matched the shipping whitespace and case-sensitive placeholder
+rules. Three accepted keys failed later when encoded as HTTP headers. The
+original diagnostics and native comparisons in
+`artifacts/rust/rw03-immich-settings-oracle/verified.json` have SHA-256
+`85d31b2eb3f102511c18d0ecdb20397df1348d18522fc5becd71f2c76f8b5b3f`.
 
 At `58de610` the native workspace passed 118 tests on each Ubuntu target
 and 110 on each Windows target. Each host checked four original approvals

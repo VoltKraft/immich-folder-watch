@@ -18,6 +18,7 @@ if [[ ! $revision =~ ^[0-9a-f]{40}$ || $(git rev-parse HEAD) != "$revision" ]]; 
     echo "The checkout must match the requested PR head" >&2
     exit 1
 fi
+python3 -B -m unittest discover -s "$root/tools/codeql-rust"
 mkdir "$work"
 mkdir "$work/source" "$work/results"
 out="$work/results"

@@ -99,6 +99,23 @@ tray restart and returned to the installed shipping GUI.
 [Native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46241041976) ·
 [Fedora tray handover](rust/rw02-instance.md#restart-and-quit-from-the-installed-rust-tray-with-live-inventory).
 
+The native storage trial at `e933eb4` also passed on both Windows
+architectures, including all 13 path spellings. The local x64 VM passed
+127 workspace tests and all 296 C# readbacks in the separate YAML exchange.
+At `c792aa0` the clean Fedora x64 workspace passed all 138 tests and all
+16 validation steps. The six new source-validation profiles subsequently
+matched C# on both Ubuntu and both Windows architectures. Each Ubuntu
+workspace passed 138 tests, Windows ARM64 passed 131, and the local Server
+2025 x64 VM passed 130. The Windows ARM64 run also observed the three
+short-name markers on the encrypted SMB 3.1.1 share. The local VM released
+its 3072 MiB after the run. [Native source validation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46241852237).
+
+The CodeQL coverage check found an outdated Linux expectation for the
+Windows-only path adapter. Both original reports include all 69 files.
+The adapter has semantic coverage on Windows and the shared watch-source
+validator has semantic coverage on both targets. The verifier now requires
+exactly one row per tracked file with the expected target-specific status.
+
 The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader
 matched every field in four C# fixtures and six backups taken after the signed

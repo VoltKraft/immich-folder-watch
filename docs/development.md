@@ -786,10 +786,14 @@ The app reads its config from `%LOCALAPPDATA%\Immich Folder Watch\config.yaml`. 
 ### Rust foundation CodeQL
 
 The rewrite draft PR runs the Rust security-extended suite on the workspace
-under `rust/`, including the product storage adapter. A fresh Git archive binds each scan to the PR head.
+under `rust/`, including the product storage adapter and its shared parser
+sources under `tools/rust-qa/yaml/src/`. A fresh Git archive binds each scan to the PR head.
 Two Linux-hosted jobs select the Linux and Windows x64 compiler configurations.
 Each compares every extracted Rust file with its original Git blob and checks
-which files have semantic information for that target. The standalone GUI and
+which files have semantic information for that target. Every source needs
+exactly one coverage row. The Windows configuration must analyze the NTFS
+configuration path adapter, and both configurations must analyze the watch-source
+validator. The standalone GUI and
 QA probes under `tools/rust-qa/` are outside this scan. Platform runtime and
 filesystem evidence comes from the native assessment workflows.
 [Workflow](../.github/workflows/rust-codeql.yaml) · [Native evidence](rust/acceptance.md#native-evidence-matrix).
