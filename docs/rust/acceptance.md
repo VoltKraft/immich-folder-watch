@@ -863,6 +863,8 @@ open. The response reader also agreed with the signed reader on 312 cases
 and six raw HTTP headers. Credentials reflected in diagnostics are withheld.
 Transport failures use bounded, credential-free messages. Control characters,
 queries and fragments in the configured API base are refused by this adapter.
+Some locally accepted host spellings also require further URI support in the
+HTTP adapter, including a numeric final DNS label and IPv6 zone identifiers.
 [Native wire comparison](../../tools/rust-qa/realtime/README.md#settings-connection-check) ·
 `artifacts/rust/rw03-immich-access-body/verified.json`
 (SHA-256 `d62832627456d0f96b158e65b7e8b1a6eccacc4bd67ef1278316d37da703fc66`).
@@ -884,6 +886,13 @@ three original YAML files.
 [Reproduction](../../tools/rust-qa/config-validation/apply-connection/README.md) ·
 `artifacts/rust/rw03-apply-loopback-build/final-run/result.json`
 (SHA-256 `7b8f73cf9db48520f57a55848b0fe9084950b4c960ac5924802d5b0ae7654b6d`).
+
+The signed 3.0.4 public checker opened three TCP connections and sent zero
+HTTP bytes with a synthetic non-ASCII key. The ASCII control sent two GETs.
+The Rust HTTP adapter rejects a non-ASCII key before opening a connection
+and returns the original request-header diagnostic. The signed receipt is
+`artifacts/rust/rw03-access-header-oracle/trial-02/verified.json`
+(SHA-256 `6b0d6cde1a1c9b56a8ed29f62f084531f964541d1f960430aee88c451fea062a`).
 
 The key fallback, individual permission requests, wiring the result to the
 ordinary editor, live configuration replacement and worker restart remain open.

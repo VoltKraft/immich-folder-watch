@@ -90,6 +90,12 @@ impl GetTransport for AccessHttp<'_> {
                 "The access check configuration changed.".into(),
             ));
         }
+        // The shipping HTTP/1 client uses the default ASCII request-header encoding.
+        if !target.expose_api_key().is_ascii() {
+            return Err(GetFailure::Failed(
+                "Request headers must contain only ASCII characters.".into(),
+            ));
+        }
         let response = self.response(route).await.map_err(|error| {
             GetFailure::Failed(
                 match error {

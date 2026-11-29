@@ -93,7 +93,7 @@ def reached(route=PING, *, next_step="PermissionChecksRequired"):
             "keyState": key_state, "keyMessage": key_message}
 
 
-def run_case(executable, directory, name, replies, expected, tls, root, policy="https"):
+def run_case(executable, directory, name, replies, expected, tls, root, policy="https", operation="access-get"):
     with socket.socket() as destination, peer(name, api=API, tls=tls, handler=GetHandler) as origin:
         # A second local origin accepts no TLS or HTTP data. A queued connection alone fails the check.
         destination.bind(("127.0.0.1", 0))
@@ -108,12 +108,14 @@ def run_case(executable, directory, name, replies, expected, tls, root, policy="
             tls.set_servername_callback(count_hello)
         scheme = "https" if tls is not None else "http"
         url = f"{scheme}://127.0.0.1:{origin.server_port}{API}"
-        result = subprocess.run([str(executable), "access-get", url, policy, str(root)], cwd=directory,
+        result = subprocess.run([str(executable), operation, url, policy, str(root)], cwd=directory,
                                 env=proxy_environment(directory), capture_output=True, timeout=15)
         if select.select([destination], [], [], 0)[0]:
             raise ValueError("The client connected to the redirect destination")
         if origin.errors or origin.counts["httpRequests"] != len(replies) or len(origin.requests) != len(replies):
             raise ValueError(f"Unexpected exchange in {name}: {origin.errors}, {origin.requests}")
+        if operation == "access-get-nonascii" and origin.accepted_connections:
+            raise ValueError("A non-ASCII header must be rejected before sending")
         if name == "http-without-opt-in":
             if result.returncode == 0 or result.stdout or result.stderr.strip() != b"Origin" or origin.accepted_connections:
                 raise ValueError("Plain HTTP must be rejected before connecting")
@@ -132,7 +134,7 @@ def run_case(executable, directory, name, replies, expected, tls, root, policy="
                 expected = url_failed(detail)
             if response != expected:
                 raise ValueError(f"Unexpected access result in {name}: {response!r}")
-        return {"requests": origin.requests, "clientHello": origin.counts["clientHello"],
+        return {"requests": origin.requests, "connections": origin.accepted_connections, "clientHello": origin.counts["clientHello"],
                 "redirectConnected": False, "result": response}
 
 
@@ -172,10 +174,13 @@ def run(executable, output):
             ("untrusted-tls", [], None, tls, "-", "https"),
             ("http-without-opt-in", [], None, None, "-", "https"),
             ("http-opt-in", [Reply(PING, 200), Reply(ALBUMS, 200)], reached(), None, "-", "allow-http"),
+            ("nonascii-key", [], url_failed(f"URL check failed. URL check failed for '{THIRD}': "
+                                            "Request headers must contain only ASCII characters."),
+             tls, ca, "https", "access-get-nonascii"),
         ])
-        for name, replies, expected, context, root, policy in trials:
+        for name, *parameters in trials:
             try:
-                report["cases"][name] = run_case(executable, directory, name, replies, expected, context, root, policy)
+                report["cases"][name] = run_case(executable, directory, name, *parameters)
             except Exception as error:
                 report["failure"] = {"case": name, "error": str(error)}
                 raise

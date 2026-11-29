@@ -8,10 +8,12 @@ build has no profile loader, file operations or production Immich endpoint.
 ## Settings connection check
 
 The native runner also calls `access_check.py` with the release executable.
-It starts private HTTP and TLS peers, sends 13 scenarios through the Rust
+It starts private HTTP and TLS peers, sends 14 scenarios through the Rust
 connection checker and writes `access-check.json`. The receipt records
 the actual request paths, matches on the synthetic key and product user
 agent, TLS handshakes and whether the redirect target received a connection.
+One case verifies that the client refuses a non-ASCII API key before opening
+a connection.
 The x64 Windows compiler archives the inputs for the same check in the local
 guest. [Draft-bound connection decisions](../../../docs/rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft).
 

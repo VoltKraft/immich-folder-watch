@@ -220,7 +220,7 @@ fn fixture_proxy(
     Ok(proxy.route())
 }
 
-async fn access_probe(base: &str, mode: &str, root: &str) -> Result<(), Error> {
+async fn access_probe(base: &str, mode: &str, root: &str, fixture_key: &str) -> Result<(), Error> {
     use ifw_immich::access::connection::{AccessTarget, check_connection};
     let url = Url::parse(base).map_err(|_| Error::Origin)?;
     let allow_http = match (url.scheme(), mode) {
@@ -236,7 +236,7 @@ async fn access_probe(base: &str, mode: &str, root: &str) -> Result<(), Error> {
     {
         return Err(Error::Origin);
     }
-    let target = AccessTarget::new(base, "synthetic", allow_http);
+    let target = AccessTarget::new(base, fixture_key, allow_http);
     let mut transport = transport::AccessHttp::new(target, "3.0.4", fixture_roots(root)?, None)?;
     let result = check_connection(target, &mut transport)
         .await
@@ -255,10 +255,13 @@ async fn access_probe(base: &str, mode: &str, root: &str) -> Result<(), Error> {
 }
 
 async fn probe(args: &[String]) -> Result<(), Error> {
-    if let [op, base, mode, root] = args
-        && op == "access-get"
-    {
-        return access_probe(base, mode, root).await;
+    if let [op, base, mode, root] = args {
+        let fixture_key = match op.as_str() {
+            "access-get" => "synthetic",
+            "access-get-nonascii" => "synthetic-Média",
+            _ => return Err(Error::Protocol),
+        };
+        return access_probe(base, mode, root, fixture_key).await;
     }
     let [url, mode, root, budget, retry, period, extra @ ..] = args else {
         return Err(Error::Protocol);
