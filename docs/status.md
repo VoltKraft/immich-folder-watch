@@ -120,6 +120,15 @@ At `e08a20b` Windows ARM64 passed Clippy and the lossy-input case.
 A later assertion compared a short temporary path with its expanded
 spelling. The fixture now checks both against the actual directory.
 Windows x64 passed 181 workspace tests and both TLS trials on this source.
+At `a8b23f0` both Windows architectures completed the file-replacement
+check. Windows ARM64 passed 182 tests and the untrusted-issuer trial.
+The local x64 guest passed 181 tests, both TLS trials and a separate
+file-replacement run under a real NTFS 8.3 temporary path. The guest
+shut down. Fedora and both Ubuntu architectures passed 195 tests each.
+CI passed. CodeQL reported zero Windows findings and the two open Linux
+Digest findings. The visible settings dialog, the remaining key and
+permission checks, live save and the ordinary daemon startup hook remain
+open in the candidate.
 [Application settings session](rust/acceptance.md#holding-the-profile-through-an-application-check).
 
 The ordinary Rust persistence crate now reads legacy YAML and exposes its

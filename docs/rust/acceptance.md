@@ -1189,6 +1189,30 @@ in `artifacts/rust/rw03-settings-session-hosted/e08a20b/partial.json`
 (SHA-256 `734d453f32c936ae59d51ecae2c97471894fefa9671055e52dcf9b760404950b`).
 [Native ARM64 result](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46263747680/artifacts/15310764359).
 
+At `a8b23f0` the local Windows x64 VM passed 181 regular tests and both
+separate TLS trials. It then reran the file-replacement test with its own
+temporary directory entered via a genuine NTFS 8.3 alias. Windows resolved
+the alias and long name to the same directory. A directory notification
+confirmed activity there, and the directory was empty at the end. The
+VM shut down and released its 3072 MiB. The result in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-editor-session-a8b23f0/verified.json`
+has SHA-256 `2804c5c787c423a7377ccab58adb4aac39a8a5573b4296c73b67e357e9712a1e`.
+[Original Windows x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46264899153/artifacts/15311438963).
+
+Windows ARM64 passed all 18 steps on the same commit, including 182
+workspace tests. The file-replacement test completed both the identity
+and content-change checks. The TLS peer recorded three rejected handshakes
+and zero HTTP requests for its untrusted issuer. Fedora and both Ubuntu
+architectures passed 195 tests each. The three hosted archives were
+checked against their Actions digests. Their readback in
+`artifacts/rust/rw03-settings-session-hosted/a8b23f0/verified.json`
+has SHA-256 `5c2ec73acb72a59e73adb0e1b3eb182050000e6329302f61e4cad94b7588cd33`.
+The Windows and Linux CodeQL analyses covered 89 files each. Windows
+reported zero findings and Linux reported the two open Digest findings.
+[Native results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46264899171) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46264902929) ·
+[PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46264902947).
+
 #### Shipping API key fallback
 
 An in-process HTTP handler exercised the public access checker from the signed
