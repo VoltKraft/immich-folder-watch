@@ -191,7 +191,9 @@ seals generation 502 with the published YAML and restores the edited account's
 distinct clock. A second process attempts to take the writer during the first
 restart callback. The old queue and its album token are checked after restart.
 
-The fresh Rust editor uses `--reopen-published AREA PUBLISHED_SHA256`. The C#
+The fresh Rust editor uses `--reopen-published AREA PUBLISHED_SHA256`.
+It compares the derived account with the fixed synthetic reference in memory
+and reports the approved YAML digest and a boolean match. The C#
 oracle runs `--read-config-paths AREA/profile` on the active file and
 `--read-recovery-profile AREA/shipping-rollback sensitive` on the sealed pair's
 copy. In `product-startup/result.json`, each journal's `publication` records

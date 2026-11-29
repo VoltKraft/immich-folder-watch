@@ -174,7 +174,7 @@ def one(root, app, journal, case):
                     "Recovery changed the selected file identities")
             require(observe(history / "apply.manifest") == before_state["intent"], "Intent identity or bytes changed")
         reopened = run_release(app, ["--reopen-published", area, approved], area, "fresh-editor")
-        require(reopened["sha256"] == approved and held.read() == raw and saved == snapshot(backups)
+        require(reopened == {"sha256": approved, "accountMatched": True} and held.read() == raw and saved == snapshot(backups)
                 and logical(keeper) == at_backup, "Fresh editor or protected state differs")
         check_lock(phase)
     return {"case": case, "journal": journal, "first": initial, "fsyncFailure": fault,

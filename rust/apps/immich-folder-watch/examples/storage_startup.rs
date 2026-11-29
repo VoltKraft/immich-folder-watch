@@ -381,20 +381,20 @@ fn print_publication(applied: &ifw_persistence::recovery::AppliedSettings) {
 
 #[cfg(target_os = "linux")]
 fn reopen_published(directory: &str, approved: &str) -> Result<(), Box<dyn Error>> {
+    // Independent SHA-256 reference for the fixed synthetic URL, newline and API key.
+    const EDITED_SCOPE: &str = "00e240ac122c8bca6703a16802ec51b52407f72ad2e69cb8380c9c9f7b0f589f";
     let mut editor = open_editor(&marked_area(directory)?.join("profile"))?;
     let settings = editor.runtime_settings()?;
     let connection = settings.settings().immich;
     if editor.document().original_sha256() != digest(approved)?
         || connection.server_api_url() != "https://edited.example.invalid/api"
         || connection.expose_api_key() != "synthetic-edited-key"
+        || editor.document().sync_account_scope()? != EDITED_SCOPE
     {
         return Err("reopened editor read different settings".into());
     }
     editor.recheck_original()?;
-    println!(
-        "{{\"sha256\":\"{approved}\",\"account\":\"{}\"}}",
-        editor.document().sync_account_scope()?
-    );
+    println!("{{\"sha256\":\"{approved}\",\"accountMatched\":true}}");
     Ok(())
 }
 

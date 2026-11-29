@@ -10,6 +10,20 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+Fedora and both Ubuntu architectures passed 291 regular workspace tests at
+`fc86f79`. All three verified Linux settings publication and worker restart
+with the shipping C# readers in DELETE and WAL modes. Windows ARM64 passed
+258 regular tests. The local Windows x64 guest passed 256 plus four separate
+TLS cases. The original Ubuntu Plasma archives also qualified the two new
+inventory workers. On Fedora the installed tray restarted the worker and
+returned to the signed 3.0.4 GUI. [Native evidence](rust/acceptance.md#applying-checked-settings-on-a-private-linux-profile).
+
+CodeQL found a third Linux issue at `fc86f79`. The synthetic editor observer
+printed an account identifier derived from its API key. It now compares the
+fixed test identity in memory and emits only its match result and the
+approved YAML digest. The two Linux Digest protocol findings remain open
+for acceptance. [CodeQL evidence](rust/acceptance.md#linux-digest-proxy-findings).
+
 At `fc86f79` the Windows combined builds detected two changed Rust source
 hashes in the checked-in compiler inventories. Two independent offline
 resolutions reproduced the complete updated selection. Both Windows

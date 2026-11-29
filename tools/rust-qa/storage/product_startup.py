@@ -355,7 +355,7 @@ def check_linux_publication(parent, journal, source_snapshot, raw, account, app,
                                    {**receipt, "backup": restart_snapshot}, state_before, checked)
 
     reopened = command([app, "--reopen-published", area, published], env, area / "rust-editor.json")
-    if reopened != {"sha256": published, "account": edited_account}:
+    if reopened != {"sha256": published, "accountMatched": True}:
         raise ValueError("The fresh Rust editor did not load the published account")
     control = marked(area / "expected-editor")
     (control / "config.yaml").write_bytes(checked)

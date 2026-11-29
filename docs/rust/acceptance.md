@@ -120,6 +120,13 @@ upload and restore. On the ordinary desktop, the foreground window at Quit
 belonged to the full-screen CloudExperienceHost in session 2. The original
 observer stopped there. [Native WPF jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46268269198).
 
+At `fc86f79` the signed ARM64 WPF worker uploaded the first file on both
+desktops. On the ordinary desktop Rust returned a backup with 16 WAL frames.
+All 16 sampled points on the WPF window belonged to CloudExperienceHost,
+so the observer stopped before sending input. On the private desktop both
+tray Quits completed and the restored worker added the second row. Its
+original input desktop was restored. [Ordinary and private ARM64 observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317825712).
+
 ### RW-03 transfer history reader
 
 The product crate `ifw-persistence` reads `sync_entries` and the optional
@@ -1076,6 +1083,21 @@ original report is
 
 #### Linux Digest proxy findings
 
+At `fc86f79` Linux detected an additional `rust/cleartext-logging` finding
+in the new storage example's editor readback. The example printed the
+account identifier derived from its synthetic credentials. It now compares
+the identifier in memory with an independent SHA-256 reference for the
+fixed test account and reports a boolean match. The fresh-editor observer
+requires that boolean and the approved configuration digest. The Fedora
+DELETE and WAL shipping-reader comparisons passed with the corrected
+output, as did all twelve fresh-editor fault cases. The Windows SARIF from
+the original revision had zero findings. Its coverage verifier omitted the
+three new Linux-only publication modules from its Windows expectations.
+Both original 116-file coverage reports now match the reviewed expectations.
+The modules must be active in the Linux analysis. The two Linux Digest
+findings remain open.
+[Original analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317830992).
+
 At `767eb8e` Fedora exercised the application's HTTP transport and the
 signed C# reference in private network namespaces. The trials recorded 16
 cases for an HTTP origin and 16 for a tunneled HTTPS origin. With both
@@ -1893,6 +1915,34 @@ backup controls, preserving their physical row IDs. The detached C# readback
 `final01/shipping-after/verified.json` has SHA-256
 `2e7723f1a3e3b2735d8b4a2065deafe50f264f7e9c133e686b35089fd12a0ba2`.
 [Native process and flush faults](../../tools/rust-qa/storage/publication-faults/README.md).
+
+At `fc86f79` Ubuntu x64 and ARM64 each ran the publication and worker
+restart with both SQLite journal modes. The shipping reader opened the new
+YAML and its store reopened a rollback copy. An independent reader compared
+six databases per case, including both backup generations, against the
+expected contents and row IDs. Fedora and both Ubuntu hosts passed 291
+regular workspace tests each. Fedora passed all 18 native checks.
+Windows ARM64 passed 258 regular tests and exercised its four staging,
+discard and continuation cases. The six original hosted archives are
+bound by `artifacts/rust/rw03-linux-settings-publication-hosted-fc86f79/native-summary.json`
+(SHA-256 `c56b7643d15c5c630477ecbb32f7840bf685273a01f9c842e8dd4daec3c0b83c`).
+[Ubuntu workspace and storage archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317825740).
+
+On Fedora 45 x64 the signed 3.0.4 Flatpak and the Rust editor used two
+private branches of the same application ID. The tray restarted inventory
+worker 12 as worker 63. Both workers scanned the synthetic files and exited
+cleanly. The signed GUI reopened after Rust quit, and the disposable user
+installation was empty after cleanup. The original observer result in
+`artifacts/rust/shipping-flatpak-interop/same-id-0v6xe03w/result.json`
+has SHA-256 `707d30c92e871528b0730b8e8dba21b3fa124bd4daf7da45ecc12a7283b181e0`.
+[Installed tray observer](rw02-instance.md#restart-and-quit-from-the-installed-rust-tray-with-live-inventory).
+
+Both Ubuntu Plasma archives bound their native GUI and worker to the
+same 14 worker sources as Fedora. The installed observer selects the
+measured worker for the compiler host. The independent archive readback
+`artifacts/rust/rw03-private-publication-workers-fc86f79/verified.json`
+has SHA-256 `7516104c3416925a6a0fa9e135d6c7c2e4e3d3310577e3f7730f32a71a910521`.
+[Original Ubuntu worker builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317825975).
 
 Independent review of the product at `342d3ff` covered the private
 namespace, pending and archived acknowledgements, both sides of the
