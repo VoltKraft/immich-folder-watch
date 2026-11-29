@@ -73,6 +73,15 @@ The two Windows inventories and the Linux inventory each changed three
 first-party entries under `rust/crates/safe-fs/src/`. All four graphs, their
 locks, source archives and original notices matched the preceding selection.
 
+For the profile lock at `18ef06a`, two offline four-target resolutions
+produced receipt SHA-256
+`763e3046c5da021b99fb55cc3d91a8d1e0246a44faef25de2f0a06c98364fada`.
+Compared with the selection from `faf3255`, the Windows and Linux project
+inventories changed the hashes of `safe-fs/src/lib.rs`, `linux.rs` and
+`windows.rs`. The other six selection members on each Windows target were
+byte-identical. The [inventory worker source list](../../../performance/worker-inputs.json)
+contains the same three hashes.
+
 ## Native Windows ARM64 editor and combined storage trial
 
 The ARM64 selection from the same original Fedora receipt has 251 normal/build package

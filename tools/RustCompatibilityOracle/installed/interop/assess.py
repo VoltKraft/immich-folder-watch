@@ -31,14 +31,20 @@ HERE = Path(__file__).resolve().parent
 PROBE = 'org.example.IfwInteropProbe'
 EXPECTED_PROBE = '941d9567ad6c827e1b3b668aef6933d93133421b1de25c87c73f7fad75cb341b'
 EXPECTED_WORKER = '1df5522e13556332eb87523337eb4178f28765e4caa67d5945c3a4b38d94f5b0'
-FEDORA_45_WORKER_SOURCES = {
-    '272b655cf3040790c2e89456de23ced39598004ff6a0bcfa05bd6a8ebfeda422',
-    '0f76098b7aca7ba46cd27679ab6ddb39ce5659a9014d176ae1174913bf13935d',
-}
 FEDORA_45_WORKER = '942448297284a54eb6d4c97288a8689ef63c342c14595582f513ffaff6623034'
+PROFILE_LOCK_SOURCES = 'd4dec0c8afdd71fb1b49723ec9817b5a27ad036354e86d61971f0c6b00ce7430'
+FEDORA_45_WORKERS = {
+    '272b655cf3040790c2e89456de23ced39598004ff6a0bcfa05bd6a8ebfeda422': FEDORA_45_WORKER,
+    '0f76098b7aca7ba46cd27679ab6ddb39ce5659a9014d176ae1174913bf13935d': FEDORA_45_WORKER,
+    PROFILE_LOCK_SOURCES: 'f921134ed1650ade654d8021a457426dc4033875799237a58dbd367e5e358f0d',
+}
 HOSTED_WORKERS = {
     'x86_64': 'b6dca5baf73e334819c5aa7984b163b5ced423f0be8f43927e3622982caf0650',
     'aarch64': '18cffe1c63a297d1ac3cc533609ba1281d5cf556bd1299c9e407e8e1b8fdd2ba',
+}
+PROFILE_LOCK_HOSTED_WORKERS = {
+    'x86_64': 'e5172a5747a7e37d87fa7ab35e695b1469a76431016d4dfd6160f3be5907259a',
+    'aarch64': '8dadab35ab1e63ddb46a89d04bc20a915b8265b749388eacd7ff7b1734e638c8',
 }
 WORKER_CONFIG = '/qa/worker-profile/config'
 WORKER_LAUNCH = '#!/bin/sh\nset -eu\nexport XDG_CONFIG_HOME=' + WORKER_CONFIG + '\nexec /app/bin/ifw-performance-worker\n'
@@ -108,13 +114,14 @@ def gui_source_snapshot(root, recorded, revision=None):
 
 def worker_digest(manifest, arch, hosted):
     """Select a measured native executable for the Git-archived worker profile."""
+    source = hashlib.sha256(manifest).hexdigest()
     if hosted:
-        return HOSTED_WORKERS[arch]
-    if hashlib.sha256(manifest).hexdigest() in FEDORA_45_WORKER_SOURCES:
+        return (PROFILE_LOCK_HOSTED_WORKERS if source == PROFILE_LOCK_SOURCES else HOSTED_WORKERS)[arch]
+    if source in FEDORA_45_WORKERS:
         release = platform.freedesktop_os_release()
         require((platform.system(), arch, release.get('ID'), release.get('VERSION_ID')) == ('Linux', 'x86_64', 'fedora', '45'),
                 'This inventory worker was qualified on Fedora 45 x64')
-        return FEDORA_45_WORKER
+        return FEDORA_45_WORKERS[source]
     return EXPECTED_WORKER
 
 

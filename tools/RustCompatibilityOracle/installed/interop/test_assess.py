@@ -19,7 +19,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, gui_source_snapshot,
+from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, PROFILE_LOCK_HOSTED_WORKERS, gui_source_snapshot,
                     inventory_inputs, verify_paths, verify_siblings, worker_digest)
 from installed_backup import build_input, open_database_handle, snapshot
 from shipping_upload import empty_permission_probe, endpoint_tuple, FILENAME, IMAGE, multipart_image, verify_asset_posts
@@ -270,15 +270,17 @@ class IdentityTests(unittest.TestCase):
     def test_current_worker_uses_only_its_reviewed_fedora_host_and_input_manifest(self):
         manifest = b'qualified test source inventory'
         earlier = b'earlier qualified source inventory'
-        qualified = {hashlib.sha256(item).hexdigest() for item in (manifest, earlier)}
-        with patch('assess.FEDORA_45_WORKER_SOURCES', qualified), \
+        current = hashlib.sha256(manifest).hexdigest()
+        qualified = {current: 'new Fedora worker', hashlib.sha256(earlier).hexdigest(): FEDORA_45_WORKER}
+        with patch('assess.FEDORA_45_WORKERS', qualified), patch('assess.PROFILE_LOCK_SOURCES', current), \
                 patch('assess.platform.system', return_value='Linux'), \
                 patch('assess.platform.freedesktop_os_release', return_value={'ID': 'fedora', 'VERSION_ID': '45'}) as host:
-            self.assertEqual(worker_digest(manifest, 'x86_64', False), FEDORA_45_WORKER)
+            self.assertEqual(worker_digest(manifest, 'x86_64', False), 'new Fedora worker')
             self.assertEqual(worker_digest(earlier, 'x86_64', False), FEDORA_45_WORKER)
             self.assertEqual(worker_digest(manifest + b' ', 'x86_64', False), EXPECTED_WORKER)
             for arch in HOSTED_WORKERS:
-                self.assertEqual(worker_digest(manifest, arch, True), HOSTED_WORKERS[arch])
+                self.assertEqual(worker_digest(manifest, arch, True), PROFILE_LOCK_HOSTED_WORKERS[arch])
+                self.assertEqual(worker_digest(earlier, arch, True), HOSTED_WORKERS[arch])
             with self.assertRaisesRegex(RuntimeError, 'Fedora 45 x64'):
                 worker_digest(manifest, 'aarch64', False)
             host.return_value = {'ID': 'ubuntu', 'VERSION_ID': '24.04'}

@@ -149,6 +149,15 @@ malformed stored clock and contention during revocation and expiry. The next
 check compares Rust startup and restart on the four native targets.
 [Storage startup](rust/acceptance.md#rw-03-storage-startup-on-the-initialized-sqlite-connection).
 
+The ordinary Windows combined compiler at `18ef06a` stopped when its
+recorded inventory no longer matched the three changed `safe-fs` sources.
+The x64 Explorer compiler and Plasma worker checks also detected the change.
+Two offline reconstructions produced the same four dependency graphs and
+new first-party inventories. The Windows compiler records and the measured
+Fedora and Ubuntu worker identities now match those inputs. Sixty-two focused
+compiler and interoperability checks passed. Native reproduction uses the
+[updated source selection](../tools/rust-qa/combined-profile/ordinary/windows/README.md).
+
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed
 reference reads using three explicit text profiles. The shared parser also
