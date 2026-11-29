@@ -30,6 +30,21 @@ steps. The ordinary editor source selection includes the revised YAML reader
 on both Linux and both Windows architectures.
 [Ordinary source selection](../tools/rust-qa/combined-profile/ordinary/windows/README.md).
 
+At `649b970` the Ubuntu x64 native run passed 126 workspace tests. Its
+recovery executable matched the twelve C# configuration verdicts, restored
+four pairs and refused fourteen damaged donors at both verification and restore.
+The separate transport format check stopped before the tests on both Ubuntu
+architectures. Cargo could not find the product workspace's registry alias
+while following a local path dependency from the transport fixture. Running
+the same format check from the product workspace with the transport manifest
+selected now passes. The corrected Fedora x64 driver passed 26 Rust unit tests
+and all 76 loopback transport scenarios. On the hosted ARM64 desktop,
+CloudExperienceHost again occupied the physical Quit coordinate during the
+installed-WPF trial. The corresponding private-desktop trial passed.
+[Native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594956) ·
+[Transport run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594970) ·
+[Installed WPF comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594949).
+
 The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader
 matched every field in four C# fixtures and six backups taken after the signed

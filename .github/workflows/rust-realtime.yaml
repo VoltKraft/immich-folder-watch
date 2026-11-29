@@ -6,6 +6,8 @@ on:
     paths:
       - '.github/workflows/rust-realtime.yaml'
       - 'tools/rust-qa/realtime/**'
+      - 'rust/Cargo.toml'
+      - 'rust/.cargo/config.toml'
       - 'rust/crates/ifw-immich/**'
       - 'rust/toolchain-inputs.json'
       - 'tools/rust-qa/enter-windows-build.ps1'

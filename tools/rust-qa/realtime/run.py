@@ -91,7 +91,7 @@ def main():
         record["mode"] = "build-only"
     for file in sorted([p for p in HERE.glob("*") if p.is_file()] + list((HERE / "src").glob("*.rs"))
                        + list((ROOT / "rust/crates/ifw-immich/src").glob("*.rs"))
-                       + [ROOT / "rust/Cargo.toml", ROOT / "rust/crates/ifw-immich/Cargo.toml",
+                       + [ROOT / "rust/Cargo.toml", ROOT / "rust/.cargo/config.toml", ROOT / "rust/crates/ifw-immich/Cargo.toml",
                           ROOT / "rust/toolchain-inputs.json", QA / "audit-graph.py", QA / "check-toolchain.py",
                           QA / "storage/evidence.py"]):
         record["sourceFiles"][file.relative_to(ROOT).as_posix()] = sha256(file)
@@ -100,11 +100,11 @@ def main():
     if record["lockSha256"] != inputs["lockSha256"]:
         raise ValueError("Lockfile does not match the reviewed network profile")
 
-    def step(name, command, timeout=900):
+    def step(name, command, timeout=900, cwd=HERE):
         with (output / (name + ".txt")).open("wb") as stream:
             print("Running " + name, flush=True)
             try:
-                status = subprocess.run(command, cwd=HERE, env=env, stdout=stream,
+                status = subprocess.run(command, cwd=cwd, env=env, stdout=stream,
                                         stderr=subprocess.STDOUT, timeout=timeout).returncode
             except subprocess.TimeoutExpired:
                 status = 124
@@ -137,7 +137,9 @@ def main():
                 raise ValueError("Expected one compiled realtime unit test executable")
             shutil.copy2(units[0], output / "ifw-realtime-unit.exe")
         else:
-            step("format", ["cargo", "fmt", "--all", "--check"])
+            # rustfmt also visits the product workspace that owns the transport's path dependency.
+            step("format", ["cargo", "fmt", "--manifest-path", manifest, "--all", "--check"],
+                 cwd=ROOT / "rust")
             step("unit", ["cargo", "test", "--frozen"])
             step("clippy", ["cargo", "clippy", "--frozen", "--all-targets", "--", "-D", "warnings"])
         step("build", ["cargo", "build", "--frozen", "--release"])
