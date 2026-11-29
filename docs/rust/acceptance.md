@@ -929,6 +929,23 @@ is `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-connection-0e4eda
 [Native transport jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014257) ·
 [Local Windows compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014271).
 
+The nine original hosted archives for the workspace and transport matched
+their GitHub artifact digests at `0e4eda9`. At `0945fc4` the Python TLS
+test peers gained an explicit TLS 1.2 minimum. The same 14 settings cases
+and all transport scenarios passed again on both Ubuntu architectures and
+Windows ARM64. CodeQL reported no new alerts in the PR diff after analyzing
+the updated Python fixture.
+[Hosted TLS repeat](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46252468868) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46252470430).
+
+The local Windows x64 guest repeated 24 unit tests, all 14 access cases and
+all 53 other transport cases from the matching compiler archive. Both test
+server contexts reported TLS 1.2 as their minimum at runtime. The guest
+shut down and released its memory. Its receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-tls-0945fc4/verified.json`
+(SHA-256 `1e11986f99a3bdebd82b4d81db4cce48657e12ff0c58020cd0d1aeb3ae42299e`).
+[Windows compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46252468678).
+
 The key fallback, individual permission requests, wiring the result to the
 ordinary editor, live configuration replacement and worker restart remain open.
 

@@ -48,6 +48,8 @@ The Ubuntu x64 and ARM64 workspaces each passed 166 tests, Windows ARM64
 passed 159 and the local Windows x64 VM passed 158. Each target passed all
 14 access scenarios. The local guest also completed the 122-fixture YAML
 exchange and released its 3072 MiB after shutdown.
+At `0945fc4` all four native targets repeated the transport suite with a
+TLS 1.2 minimum on the test servers. The Python CodeQL finding cleared.
 The next connection work is the key fallback and individual permission
 checks before the editor can replace the configuration and restart the worker.
 [Connection decisions and test evidence](rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft).
