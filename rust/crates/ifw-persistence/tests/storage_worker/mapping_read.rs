@@ -187,6 +187,135 @@ fn mixed_historical_source_and_file_keys_cannot_hide_behind_an_unchanged_upperca
 }
 
 #[test]
+fn unexplained_keys_cannot_establish_absence_or_authorize_a_delete() {
+    let fixture = Database::new();
+    let db = fixture.open();
+    let worker =
+        StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Insensitive).unwrap();
+    let handle = worker.handle();
+    let folder = base().join("ƛ");
+    let folder = folder.to_str().unwrap();
+    let upper = base().to_str().unwrap().to_ascii_uppercase();
+    let old_key = Path::new(&upper).join("ƛ");
+    let old_key = old_key.to_str().unwrap();
+    add(&db, "control", folder, old_key, "ok", "OK");
+
+    let target = source("account", folder, OLD);
+    let absent = || target.clone().file("missing").unwrap();
+    assert!(
+        handle
+            .try_get_mapping(absent(), BUDGET)
+            .unwrap()
+            .wait()
+            .unwrap()
+            .is_none()
+    );
+    add(&db, "account", folder, "unexplained source key", "ok", "OK");
+    let refuses = |error| error == Some(ReceiptError::History(HistoryError::UnresolvedMappingKey));
+    for (source_key, relative_key) in [
+        ("unexplained source key", "OK"),
+        (old_key, "unexplained file key"),
+        // The older table explains the source and only the newer table explains the file.
+        (old_key, "Ƛ"),
+    ] {
+        db.execute("UPDATE sync_entries SET source_key=?1,relative_path='ƛ',relative_path_key=?2 WHERE account_scope='account'",
+            params![source_key, relative_key]).unwrap();
+        let before = state_rows(&db, "sync_entries");
+        let unrelated = handle
+            .try_get_source_entries(source("account", "separate-folder", OLD), BUDGET)
+            .unwrap()
+            .wait();
+        if source_key == "unexplained source key" {
+            assert!(refuses(unrelated.err()));
+        } else {
+            assert!(unrelated.unwrap().is_empty());
+        }
+        assert!(refuses(
+            handle
+                .try_get_source_entries(target.clone(), BUDGET)
+                .unwrap()
+                .wait()
+                .err()
+        ));
+        assert!(refuses(
+            handle
+                .try_get_mapping(absent(), BUDGET)
+                .unwrap()
+                .wait()
+                .err()
+        ));
+        assert!(refuses(
+            handle.try_delete_mapping(absent()).unwrap().wait().err()
+        ));
+        assert_eq!(before, state_rows(&db, "sync_entries"));
+        assert!(
+            handle
+                .try_get_mapping(source("control", folder, OLD).file("ok").unwrap(), BUDGET)
+                .unwrap()
+                .wait()
+                .unwrap()
+                .is_some()
+        );
+    }
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 3);
+}
+
+#[test]
+fn point_queries_use_the_writer_modes_that_can_explain_the_same_source() {
+    let fixture = Database::new();
+    let db = fixture.open();
+    let origin = base().join("ƛ");
+    let origin = origin.to_str().unwrap();
+    let key = Path::new(&base().to_str().unwrap().to_ascii_uppercase()).join("Ƛ");
+    add(&db, "A", origin, key.to_str().unwrap(), "Ƛ", "Ƛ");
+    let older = Path::new(&base().to_str().unwrap().to_ascii_uppercase()).join("ƛ");
+    add(&db, "C", origin, older.to_str().unwrap(), "Ƛ", "Ƛ");
+    let plain = base().to_str().unwrap();
+    add(&db, "B", plain, &plain.to_ascii_uppercase(), "Ƛ", "Ƛ");
+    let worker =
+        StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Insensitive).unwrap();
+    let handle = worker.handle();
+    let narrowed = source("A", origin, NEW);
+    for _ in 0..2 {
+        assert_eq!(
+            handle
+                .try_get_mapping(narrowed.clone().file("ƛ").unwrap(), BUDGET)
+                .unwrap()
+                .wait()
+                .unwrap()
+                .unwrap()
+                .relative_path,
+            "Ƛ"
+        );
+        assert_eq!(
+            handle
+                .try_get_mapping(source("B", plain, NEW).file("ƛ").unwrap(), BUDGET)
+                .unwrap()
+                .wait()
+                .err(),
+            Some(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+        );
+    }
+    assert!(
+        handle
+            .try_delete_mapping(narrowed.file("ƛ").unwrap())
+            .unwrap()
+            .wait()
+            .unwrap()
+    );
+    let possible_alias = source("C", origin, OLD).file("ƛ").unwrap();
+    assert_eq!(
+        handle
+            .try_delete_mapping(possible_alias)
+            .unwrap()
+            .wait()
+            .err(),
+        Some(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+    );
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 1);
+}
+
+#[test]
 fn oversized_metadata_is_bounded_before_sqlite_projects_a_later_field() {
     const GUARD: &str = "IFW_MAPPING_READ_HEAP_TEST";
     if std::env::var_os(GUARD).is_none() {

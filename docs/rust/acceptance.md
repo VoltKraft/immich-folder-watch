@@ -1545,6 +1545,25 @@ filename. Both observers rejected an intentionally incorrect expected file
 size before reporting success.
 [Native comparison and commands](../../tools/rust-qa/storage/README.md#reading-a-source-and-individual-files).
 
+Independent source review identified two cases at `10fe134`. The reader
+could report an empty result when no qualified uppercase table explained
+a source key in the account or a file key in the selected source. It could
+also refuse a legitimate file match because it considered a table that
+could not have produced the row's source key. The corrected lookup checks
+the source and file together under each table. A plausible alternative
+spelling still blocks an absence claim. After establishing that a different
+source is disjoint under every qualified table, the lookup can skip its files.
+The separate migration and repair checks also examine standalone journals.
+
+On Fedora, the original executable failed all three targeted cases and
+the corrected executable passed them with identical input database bytes.
+The expanded permanent fixture passed 432 queries per language across nine
+profiles. All 144 persistence tests passed, including the corresponding
+deletion and foreign-account cases. The independent reviewer checked the
+corrected source and both example identities. The before-and-after receipt is
+`artifacts/rust/rw03-source-read-replay/paired-negative-02/result.json` (SHA-256
+`41752acc8283a362418fa006f8ec3482a3bb055ebf1ca22159c7f72e826b49bf`).
+
 ### RW-03 removing one file mapping
 
 The shipping worker calls `DeleteAsync` during a rename or after successful

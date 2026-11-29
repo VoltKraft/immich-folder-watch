@@ -26,6 +26,19 @@ states matched the signed store, including repeat requests and a pending
 repair for a removed mapping. All 142 persistence tests passed.
 [Single-mapping deletion](rust/acceptance.md#rw-03-removing-one-file-mapping).
 
+At `10fe134`, CodeQL ran all 40 queries over 98 Rust sources in each
+configuration. Windows reported zero alerts. The Linux check reported
+the same two open findings in the MD5 and SHA-256 Digest branches.
+[CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46276800541).
+
+A review found two edge cases in the historical Unicode key comparisons.
+Rust now requires a single writer profile to explain both parts of a saved
+key. On Fedora all three reproduced discrepancies passed with the corrected
+reader. The full native fixture ran 432 requests per library. The actual
+directory-rename sequence alternates a deletion and an insertion for each
+file. Its repeated full-source checks are being measured separately.
+[Mapping consistency review](rust/acceptance.md#rw-03-source-and-file-mapping-reads).
+
 The Rust runtime now checks normalized server settings, API keys, watch
 sources, scheduling and logging together before Save and Apply. An unresolved
 URI stops this check before directory lookup. At

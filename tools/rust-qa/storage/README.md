@@ -207,6 +207,11 @@ native program hashes are in `product-mappings/`.
 
 ### Reading a source and individual files
 
+The fixture includes a source label and filename whose uppercase spellings
+depend on the historical writer. Check the pair under the same table. An
+unexplained source key prevents an absence result for that account, and an
+unexplained file key prevents one for that source.
+
 Run `--product-mappings` to compare the Rust worker's source lists and
 point reads with `GetSourceEntriesAsync` and `GetAsync` from the shipping
 .NET store. Each native job creates a UTF-8, UTF-16LE and UTF-16BE database

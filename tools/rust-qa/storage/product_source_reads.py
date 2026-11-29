@@ -29,6 +29,7 @@ def cases(donor, sql, encoding, sensitive, uppercase):
     # The source is a database label only. Both native processes resolve its ordinary relative spelling from ROOT.
     source = str(ROOT / "ifw-synthetic" / "Média")
     other, broken, disputed = (str(ROOT / "ifw-synthetic" / tail) for tail in ("Other", "Broken", "Historical"))
+    paired = str(ROOT / "ifw-synthetic" / "ƛ-pair")
     active, foreign, spaced = "Read-A", "read-a", " Read-A "
     def key(text):
         return text if sensitive else text.translate(uppercase)
@@ -68,6 +69,10 @@ def cases(donor, sql, encoding, sensitive, uppercase):
         # Older ICU stores U+019B unchanged. U+A7DC is its newer uppercase mapping.
         if not sensitive:
             add(active, disputed, "ƛ", asset="old-casing", stored_key="ƛ")
+            add(active, paired, "Ƛ", asset="writer-profile")
+        add("unknown-origin", source, "known")
+        db.execute("UPDATE sync_entries SET source_key='unexplained' WHERE account_scope='unknown-origin'")
+        add("unknown-file", source, "name", stored_key="unexplained")
         db.commit()
     def listing(account, origin):
         selected = [(key(rel), row) for (a, s, rel), row in rows.items() if (a, s) == (account, origin)]
@@ -110,6 +115,13 @@ def cases(donor, sql, encoding, sensitive, uppercase):
     request("valid-neighbor", active, broken, "point", rows[active, broken, "a-good"], "a-good")
     request("malformed-other-account", foreign, broken, "list", listing(foreign, broken))
     request("unknown-in-malformed-source", active, broken, "missing", relative="not-there")
+    request("unexplained-source-in-account", "unknown-origin", other, "list", [], rust_error="origin")
+    request("unexplained-file-in-source", "unknown-file", source, "missing", relative="third", rust_error="origin")
+    if not sensitive:
+        if key("ƛ") == "Ƛ":
+            request("paired-source-writer", active, paired, "point", rows[active, paired, "Ƛ"], relative="ƛ")
+        else:
+            request("possible-pair-alias", active, paired, "missing", relative="ƛ", rust_error="origin")
     request("invalid-account", "  ", source, "argument")
     request("invalid-source", active, "  ", "argument")
     request("invalid-file", active, source, "argument", relative="")

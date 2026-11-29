@@ -92,6 +92,22 @@ struct Keys {
     requested: Vec<String>,
 }
 
+/// When checking a source, the preceding account component already matches
+/// exactly. When checking a file, these are the three source comparisons in
+/// each qualified writer mode.
+#[derive(Clone, Copy)]
+struct ParentKey {
+    display_is_stored: bool,
+    display_is_requested: bool,
+    stored_is_requested: bool,
+}
+
+const SAME_ACCOUNT: [ParentKey; 3] = [ParentKey {
+    display_is_stored: true,
+    display_is_requested: true,
+    stored_is_requested: true,
+}; 3];
+
 impl Keys {
     fn new(path: &str, mode: MappingPathMode, profile: LegacyTextProfile) -> Self {
         let modes = match mode {
@@ -114,18 +130,33 @@ impl Keys {
 
     /// Either the selected physical key and all plausible historical reads agree
     /// on this row, or this lookup must not report it present or absent.
-    fn matches(&self, display: &str, stored: &str) -> Result<bool, HistoryError> {
+    fn matches(
+        &self,
+        display: &str,
+        stored: &str,
+        parents: &[ParentKey; 3],
+    ) -> Result<bool, HistoryError> {
         let selected = self.requested[0] == stored;
+        let mut explained = false;
         for (i, (mode, query)) in self.modes.iter().zip(&self.requested).enumerate() {
             let projection = mode.key(display);
-            if i == 0 && selected && projection != stored
-                || !selected && (&projection == query || stored == query)
-                || selected && projection == stored && stored != query
+            let parent = parents[i];
+            let wrote_pair = parent.display_is_stored && projection == stored;
+            let requested_pair = parent.stored_is_requested && stored == query;
+            let possible_alias = parent.display_is_requested && &projection == query;
+            explained |= wrote_pair;
+            if i == 0 && selected && !wrote_pair
+                || !selected && (possible_alias || requested_pair)
+                || selected && wrote_pair && !requested_pair
             {
                 return Err(HistoryError::UnresolvedMappingKey);
             }
         }
-        Ok(selected)
+        if explained {
+            Ok(selected)
+        } else {
+            Err(HistoryError::UnresolvedMappingKey)
+        }
     }
 }
 
@@ -193,7 +224,7 @@ fn verify_source(
             .map_err(|_| HistoryError::UnresolvedMappingKey)?;
         let normalized = normalized_source(display, Path::new(""))
             .map_err(|_| HistoryError::UnresolvedMappingKey)?;
-        found |= keys.matches(&normalized, stored)?;
+        found |= keys.matches(&normalized, stored, &SAME_ACCOUNT)?;
     }
     Ok(found)
 }
@@ -306,8 +337,10 @@ fn visit_matching(
         Some(&keys.requested[0]),
     )?;
     let mut concordant = true;
+    let mut last_origin: Option<String> = None;
+    let mut source_modes = SAME_ACCOUNT;
     let mut stmt = db.prepare(&format!(
-        "SELECT _rowid_,relative_path,relative_path_key {TABLE} WHERE {scope}"
+        "SELECT _rowid_,relative_path,relative_path_key,source_path {TABLE} WHERE {scope}"
     ))?;
     let mut rows = stmt.query(params![
         source.account,
@@ -315,6 +348,23 @@ fn visit_matching(
         keys.requested[0]
     ])?;
     while let Some(row) = rows.next()? {
+        let origin = row
+            .get_ref(3)?
+            .as_str()
+            .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        if last_origin.as_deref() != Some(origin) {
+            let normalized = normalized_source(origin, Path::new(""))
+                .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+            for (i, mode) in keys.modes.iter().enumerate() {
+                let original = mode.key(&normalized);
+                source_modes[i] = ParentKey {
+                    display_is_stored: original == keys.requested[0],
+                    display_is_requested: original == keys.requested[i],
+                    stored_is_requested: keys.requested[0] == keys.requested[i],
+                };
+            }
+            last_origin = Some(origin.to_owned());
+        }
         let display = row
             .get_ref(1)?
             .as_str()
@@ -325,9 +375,21 @@ fn visit_matching(
             .map_err(|_| HistoryError::UnresolvedMappingKey)?;
         let display =
             normalized_relative(display).map_err(|_| HistoryError::UnresolvedMappingKey)?;
-        concordant &= keys.modes.iter().all(|mode| mode.key(&display) == physical);
+        if !keys.modes.iter().all(|mode| mode.key(&display) == physical) {
+            concordant = false;
+            // One shipping writer produced both components of a row's key.
+            // Two individually explainable components can still be incompatible.
+            if !keys
+                .modes
+                .iter()
+                .zip(source_modes)
+                .any(|(mode, parent)| parent.display_is_stored && mode.key(&display) == physical)
+            {
+                return Err(HistoryError::UnresolvedMappingKey);
+            }
+        }
         if let Some(query) = relative {
-            if !query.matches(&display, physical)? {
+            if !query.matches(&display, physical, &source_modes)? {
                 continue;
             }
         } else if keys.modes[0].key(&display) != physical {
