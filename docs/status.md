@@ -10,6 +10,22 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+At `767eb8e` Fedora passed 266 workspace tests and all 18 validation steps.
+Ubuntu x64 and ARM64 each passed 266 workspace tests and exercised the
+ordinary editor on X11 and Wayland. The local Windows Server 2025 x64
+guest passed 244 regular tests and the four separately executed TLS cases.
+The same x64 VM ran the ordinary editor through Explorer's Open, Restart
+and Quit actions and observed both worker exits.
+Windows ARM64 passed 246 regular tests. Its ordinary editor kept its
+original window when reopened.
+[Native editor and storage evidence](rust/acceptance.md#reserved-settings-entry-in-the-active-profile).
+
+The native Rust transport and original C# assemblies ran 32 proxy cases with
+HTTP and tunneled HTTPS origins. The Rust client passed with MD5 and SHA-256
+and both proxies refused the wrong test credentials. The two Linux CodeQL
+findings remain open for candidate acceptance.
+[Digest proxy evidence](rust/acceptance.md#linux-digest-proxy-findings).
+
 RW-03 now refuses a reserved settings transaction on the original profile.
 On Fedora x64, four starts stopped before opening the lock or YAML. Four
 more stopped after the first status callback created the reservation. The
@@ -26,6 +42,12 @@ passed. Both native Ubuntu architectures passed 266 workspace tests at
 inventory. Two offline resolutions reproduced the updated
 [Windows source indexes](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
 [Admission, evidence and remaining recovery work](rust/acceptance.md#reserved-settings-entry-in-the-active-profile).
+
+The next settings operation is to stage the checked bytes under established
+profile ownership and verify that a later process can abandon that stage
+using its original recovery generation. The current reservation check grants
+no authority to delete an entry. Publishing edits to an installed profile
+still requires exclusion of the shipping C# writer through restart.
 
 On Fedora a checked edit now takes its backup from the same drained storage
 worker. Four starts rejected editors holding another profile or a substituted

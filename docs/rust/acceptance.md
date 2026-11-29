@@ -1076,6 +1076,26 @@ original report is
 
 #### Linux Digest proxy findings
 
+At `767eb8e` Fedora exercised the application's HTTP transport and the
+signed C# reference in private network namespaces. The trials recorded 16
+cases for an HTTP origin and 16 for a tunneled HTTPS origin. With both
+MD5 and SHA-256 the Rust client completed the inventory and received its
+realtime event with the correct test credentials. Every wrong-password
+control stopped at the proxy. The HTTPS verifier also checked the nonce
+counts on the original connections. The two reports under
+`artifacts/rust/rw03-settings-reservation/` are
+`digest-http-767eb8e.json` (SHA-256 `12f8b02b95c5ec9200918d5bdc2d701ef98f38efb34a5bcd66432c6a903a8d8d`)
+and `digest-https-767eb8e.json` (SHA-256 `e564e10c9b08f8f607d745065fc9406e2d37479dabc58b5b16c3f06fbe5fc338`).
+[Proxy comparison](rw02-linux-basic-proxy.md).
+
+CodeQL completed all 40 queries on 110 tracked Rust sources on each target
+at `767eb8e`. Neither target reported analysis errors. Windows reported
+zero findings. Linux reported the two open `rust/weak-sensitive-data-hashing`
+findings at lines 28 and 29 of `digest_proxy.rs`. Both original SARIF files
+and their Actions archive digests are recorded under
+`artifacts/rust/rw03-settings-reservation/codeql/767eb8e581a5/`.
+[CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301295982).
+
 On November 29 the user retained compatibility with existing HTTP Digest
 proxies and left both `rust/weak-sensitive-data-hashing` findings open.
 They block acceptance. Independent review traced both Linux findings from
@@ -1498,6 +1518,61 @@ the ordinary inventory workers built from the 14 reviewed source inputs
 at `94515f9` both matched their compiler receipts and were accepted by
 the installed-application oracle.
 [Native Ubuntu worker builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46299889528).
+
+At `94515f9` all four native platforms exercised the reserved configuration
+with both journal modes. On each platform eight startup refusals left the
+database and backups intact, four post-activity snapshots reopened in C#,
+and the post-drain refusal preserved both backup sequences. On the local
+Windows x64 guest the independent NTFS observer recorded 406 name events,
+including both parent directory IDs for the fixture's reservation moves.
+[Ubuntu and Windows ARM64 results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46299889658).
+
+On Windows x64 the local Server 2025 guest at `767eb8e` ran 36 original
+test executables, passed 244 ordinary tests and passed the four separately
+exercised TLS cases. The five reservation and lease-lifetime cases are in
+the guest logs. The readback is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-settings-reservation-767eb8e/verified.json`
+(SHA-256 `c26ad46c6e12a1086eae4e7d319879948c7974be89d172c8675bd5d01c9278da`).
+In a separate local guest run at that revision, both journal modes retained
+the writer lock after drain and released it after close. All eight refused
+starts and eight refused backups preserved the fixtures. C# reopened the four
+post-activity generations. The independent NTFS observer recorded 406 events.
+The guest shut down and its four base files matched their original hashes.
+The readback is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-storage-767eb8e/verified.json`
+(SHA-256 `41f594f8a417c5cf7fc5425a0ab3020184564bcf86c26470dc509c8df3676de6`).
+
+The local x64 guest also ran both ordinary executables from the
+[combined compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301290136).
+The storage and transport program exercised SQLite, a WebSocket ping and
+five upload retries. The ordinary CPU editor showed the file edit on screen
+and produced 148 GDI blits containing meshes. Explorer's Open, Restart and
+Quit menu selections reopened the editor, retired the original worker and
+then stopped its replacement. The guest readback is
+`artifacts/rust/local-windows-server-2025-x64/20261129/ordinary-dual-767eb8e/verified.json`
+(SHA-256 `6c528bbbfca39a6c89973512b70b8f6781225e29a1c2aef504bb28c01513c63f`).
+
+At the same revision both native Ubuntu workspace archives passed 266 tests,
+including the leased worker regression. The ordinary editor opened on X11
+and Wayland on both architectures. The Windows ARM64 workspace passed 246
+regular tests, including the five reservation cases. Its ordinary editor
+rendered through DX12 WARP and retained HWND 590220 across Close and Open.
+The companion ARM64 executable read back SQLite timestamps at 100 ns
+precision, exchanged a WebSocket ping and exercised five uploads. These
+desktop observations do not cover mixed-DPI monitors or a connected RDP
+session on Windows ARM64.
+[Native workspace and storage](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301290324) ·
+[Ubuntu ordinary editor and transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301290201) ·
+[Windows ARM64 ordinary editor and transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46301290140).
+
+For restart, `verify_generation` takes a private backup root, profile ID
+and exact sequence supplied by the caller. The startup backup and a later
+settings backup use different sequences for the same profile. Even a sole
+valid generation does not identify which edit was interrupted. Abandoning a
+stage requires a durable record independent of the reserved profile entry
+that identifies the settings generation and the staged file.
+[Generation verifier](../../rust/crates/ifw-persistence/src/recovery.rs) ·
+[Settings backup](../../rust/apps/immich-folder-watch/src/settings_session.rs).
 
 #### Linux configuration replacement after process termination
 
