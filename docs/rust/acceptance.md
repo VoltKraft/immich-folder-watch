@@ -1085,6 +1085,13 @@ original report is
 
 #### Linux Digest proxy findings
 
+At `3d82948` and `e5978bf` both configurations again covered 116 Rust
+sources and executed all 40 queries without an analysis error. Both Linux
+results kept the original rule, source locations and SARIF fingerprints
+for MD5 and SHA-256. Windows reported zero findings. The gate remains open.
+[Analysis before the NTFS change](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46322307244) ·
+[Analysis with the NTFS change](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323150207).
+
 At `3c89efc` both analyses ran all 40 queries on 116 Rust sources with
 zero analysis errors. Windows passed with zero findings. Linux reported
 only the two original Digest findings at lines 28 and 29 of
@@ -1665,6 +1672,24 @@ The original guest ZIP has SHA-256
 Independent source review of `1a9bce5` found no blocking defect in the
 private stage operation. The installed Windows profile and its recovery
 after power loss still require separate evidence.
+
+At `e5978bf` all 18 native workspace checks and 291 regular tests passed
+on Fedora x64. The signed 3.0.4 Flatpak and Rust editor ran on a private
+desktop with the inventory worker built from the new 14-file source list.
+The tray replaced worker 12 with worker 63 and Quit stopped the latter.
+The shipping GUI reopened and the disposable user installation was empty
+after removal. The Fedora workspace report in
+`artifacts/rust/feasibility/rw03-windows-proposal-e5978bf/result.json`
+has SHA-256 `30a9168eb6b241681441f71986873e83d68e558f4c336d7217bfc8842e735d5c`.
+The installed trial in `artifacts/rust/shipping-flatpak-interop/same-id-joba2tzw/result.json`
+has SHA-256 `cbf59125ec66e7768700b697a9d3cdc5b16939e6736d7396d6e49337e4af3d8a`.
+
+Both native Ubuntu compilers also reproduced the previous worker and GUI
+binaries from the updated inventory. Each worker receipt matched all 14 Git
+sources. The original x64 and ARM64 archives and separate compiler-stream
+checks are recorded in `artifacts/rust/rw03-nt-proposal-workers-e5978bf/verified.json`
+(SHA-256 `27002702412d24638638833e92156967908bc7dfb770a802489d273738d49c8f`).
+[Ubuntu native builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143303).
 
 On Fedora x64 four stages passed 28 fresh-process checks. C# reopened four
 copies of the proposed YAML and four corresponding database snapshots.

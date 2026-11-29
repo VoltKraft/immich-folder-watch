@@ -11,11 +11,21 @@ The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-impleme
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
 RW-03 now creates the second NTFS name of a staged proposal through its
-held file and directory. Both Windows targets type-checked the file adapter
-and its tests. The two Fedora product tests for creating and reopening a
-stage passed. The native Windows tests cover successful linking, an occupied
-witness and a source path that now names a different file with the same bytes.
+held file and directory. At `e5978bf` the local Windows x64 VM passed all
+258 regular tests, including a successful link, an occupied witness and
+a source path rebound to a different file with identical bytes. All four
+separate TLS and permission checks passed. Fedora and both Ubuntu targets
+passed 291 regular tests each. Both Ubuntu compiler archives reproduced the
+previous native GUI and worker binaries from the new source inventory.
 [Stage and native checks](rust/acceptance.md#private-copy-of-a-checked-settings-change).
+
+At `e5978bf` the native Ubuntu and Windows ARM64 combined editors passed.
+All three installed Windows activation jobs stopped while formatting the
+retained GUI source tree. That fixture now copies the Linux endpoint module
+which rustfmt follows on Windows and checks its bytes against the selected
+checkout. The same pinned formatter reproduced the failure and then passed.
+[Original ARM64 activation run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143400) ·
+[ARM64 editor and transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143333).
 
 Two Ubuntu x64 guests at `3c89efc` recovered an acknowledged settings save
 after abrupt termination, one in each SQLite journal mode. The next boot

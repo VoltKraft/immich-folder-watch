@@ -321,15 +321,16 @@ class IdentityTests(unittest.TestCase):
                 worker_digest(manifest, 'riscv64', True)
 
     def test_publication_sources_select_the_measured_native_worker(self):
-        manifest = b'private Linux publication sources'
-        with patch('assess.SETTINGS_PUBLICATION_SOURCES', hashlib.sha256(manifest).hexdigest()):
-            self.assertEqual(set(SETTINGS_PUBLICATION_HOSTED_WORKERS), {'aarch64', 'x86_64'})
-            for arch, measured in SETTINGS_PUBLICATION_HOSTED_WORKERS.items():
-                with self.subTest(arch=arch):
-                    self.assertEqual(worker_digest(manifest, arch, True), measured)
-                    self.assertNotEqual(measured, SETTINGS_DISCARD_HOSTED_WORKERS[arch])
-            with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
-                worker_digest(manifest, 'riscv64', True)
+        self.assertEqual(set(SETTINGS_PUBLICATION_HOSTED_WORKERS), {'aarch64', 'x86_64'})
+        for name in ('SETTINGS_PUBLICATION_SOURCES', 'WINDOWS_STAGE_WITNESS_SOURCES'):
+            manifest = name.encode('ascii')
+            with self.subTest(profile=name), patch('assess.' + name, hashlib.sha256(manifest).hexdigest()):
+                for arch, measured in SETTINGS_PUBLICATION_HOSTED_WORKERS.items():
+                    with self.subTest(arch=arch):
+                        self.assertEqual(worker_digest(manifest, arch, True), measured)
+                        self.assertNotEqual(measured, SETTINGS_DISCARD_HOSTED_WORKERS[arch])
+                with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
+                    worker_digest(manifest, 'riscv64', True)
 
     def test_installed_worker_must_match_the_gui_binary_and_reviewed_sources(self):
         with TemporaryDirectory() as tmp:
