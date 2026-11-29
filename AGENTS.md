@@ -353,6 +353,9 @@ to reconcile project decisions, defaults, and recorded state.
   For a private Linux Save and Apply, retain the [original and published YAML
   identities](docs/rust/acceptance.md#applying-checked-settings-on-a-private-linux-profile)
   with the sealed SQLite generation. Recover only the independently selected transaction.
+  For an [abrupt Linux guest restart](tools/rust-qa/storage/publication-powercut/README.md),
+  use the signed disposable guest and the original Ubuntu compiler archive.
+  Compare the acknowledged snapshot with generation 402 after the next boot.
   Compare a retained NTFS settings reader with the [extended rename trial](tools/rust-qa/instance/cross-session/retained-rename/README.md)
   on the local x64 VM. For a running Linux deployment, use the [signed apphost
   launch comparison](tools/rust-qa/instance/flatpak-apphost/README.md) on private storage.

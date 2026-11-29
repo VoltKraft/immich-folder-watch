@@ -125,7 +125,9 @@ desktops. On the ordinary desktop Rust returned a backup with 16 WAL frames.
 All 16 sampled points on the WPF window belonged to CloudExperienceHost,
 so the observer stopped before sending input. On the private desktop both
 tray Quits completed and the restored worker added the second row. Its
-original input desktop was restored. [Ordinary and private ARM64 observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317825712).
+original input desktop was restored. Both outcomes repeated at `3c89efc`.
+[Original ARM64 observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317825712) ·
+[Repeat on the corrected revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319793357).
 
 ### RW-03 transfer history reader
 
@@ -1083,6 +1085,14 @@ original report is
 
 #### Linux Digest proxy findings
 
+At `3c89efc` both analyses ran all 40 queries on 116 Rust sources with
+zero analysis errors. Windows passed with zero findings. Linux reported
+only the two original Digest findings at lines 28 and 29 of
+`digest_proxy.rs`. The account-logging finding cleared. The original SARIF
+ZIPs matched the Actions SHA-256 values `54b80fe91ea37ae1e35f148b9704c86c38cbaa35b94c817c199e5352b4c16696`
+for Linux and `2430f4720901952fe3b8b438d75ddbd27ce5f403029894ae190de1eec3d0070c`
+for Windows. [Original analyses and coverage](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319799845).
+
 At `fc86f79` Linux detected an additional `rust/cleartext-logging` finding
 in the new storage example's editor readback. The example printed the
 account identifier derived from its synthetic credentials. It now compares
@@ -1928,6 +1938,26 @@ bound by `artifacts/rust/rw03-linux-settings-publication-hosted-fc86f79/native-s
 (SHA-256 `c56b7643d15c5c630477ecbb32f7840bf685273a01f9c842e8dd4daec3c0b83c`).
 [Ubuntu workspace and storage archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46317825740).
 
+The corrected editor readback at `3c89efc` matched both journal modes on
+both Ubuntu targets. Each report contained the expected boolean and the
+approved YAML digest. The six native source and runtime archives were
+verified against their Actions digests. The aggregate
+`artifacts/rust/rw03-linux-settings-publication-hosted-3c89efc/native-summary.json`
+has SHA-256 `16fbc75bf9730c652dd74091d2714c09d10813ee7295217e00d6a34e1939fb33`.
+[Corrected native workspace and storage comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319793296).
+
+The local Server 2025 x64 VM passed 256 regular tests from 36 native
+test programs plus four separate TLS cases at `fc86f79`. On a fresh
+3072 MiB guest the storage comparison covered four stages, 28 verifier
+calls, four discards and four worker continuations. The shipping C#
+reader opened all four returned continuation backups. Both guests shut
+down and their base media matched the original hashes. The workspace
+and storage validation reports under
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-publication-fc86f79-{workspace,storage}/`
+have SHA-256 `8e65fc602e6ba3629b4b537df5f726b228e3c08514b6add8e24f9d9ca4611b72`
+and `62f8953e2d5bb9348c701a327c68fa1bab63e2c486ab08258535a15a4956d3c0`.
+[Local x64 storage observer](../../tools/rust-qa/windows-local/storage.md).
+
 On Fedora 45 x64 the signed 3.0.4 Flatpak and the Rust editor used two
 private branches of the same application ID. The tray restarted inventory
 worker 12 as worker 63. Both workers scanned the synthetic files and exited
@@ -1949,9 +1979,28 @@ namespace, pending and archived acknowledgements, both sides of the
 exchange, and writer lifetime across the new SQLite connection. The review
 found no blocking defect within that scope.
 
-Installed-profile admission, durable recovery after power loss and general
+At `3c89efc` a native Ubuntu x64 guest acknowledged a settings save in
+each SQLite journal mode. The host terminated its own QEMU process and
+booted the same ext4 disks again. In both cases Rust rejected an incorrect
+digest, confirmed the original receipt and reopened the edited account.
+Both original backups, six bound filesystem identities and every row ID
+in the four tables survived. In WAL mode the test committed an edit to
+a 4,152-byte WAL while the main database still had its original hash.
+A separate offline read of the final disks matched the live database and
+both backups to the expected change. The records in
+`artifacts/rust/rw03-linux-publication-powercut-91fybr4x/` are bound by
+`result.json` (SHA-256 `016b3bad1c3ff7e4873dd9232e5f57a98f44d6cb85eed996c3ba7710879a5987`)
+and `offline-result.json` (SHA-256 `5848762d0562402307394e2fda7b992325373ce65b3819d82f1a8764904c260c`).
+The host remained powered and the guest device numbering was stable.
+[Abrupt guest shutdown and offline disk comparison](../../tools/rust-qa/storage/publication-powercut/README.md).
+
+Installed-profile admission, power loss during the exchange and general
 Windows publication remain open. The separate [NTFS comparison](rw02-cross-session.md#retaining-the-original-reader-across-an-ntfs-settings-replacement)
 identifies the tested sharing and replacement flags on the local x64 VM.
+The next Windows product check is to bind the file and directory identities
+through the real writer and configuration handles. After replacement the old
+NTFS reader still sees its original inode and the draft name has disappeared.
+Recovery must also find the original after all readers have exited.
 
 #### Linux configuration replacement after process termination
 

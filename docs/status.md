@@ -10,24 +10,35 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+Two Ubuntu x64 guests at `3c89efc` recovered an acknowledged settings save
+after abrupt termination, one in each SQLite journal mode. The next boot
+confirmed both generations. A separate offline read of each ext4 disk
+verified the SQLite schema and row IDs, both configurations and all six
+recorded identities. Installed-profile migration and Windows Save and Apply
+remain open. [Storage trials and scope](rust/acceptance.md#applying-checked-settings-on-a-private-linux-profile).
+
 Fedora and both Ubuntu architectures passed 291 regular workspace tests at
-`fc86f79`. All three verified Linux settings publication and worker restart
+`fc86f79` and `3c89efc`. All three verified Linux settings publication and worker restart
 with the shipping C# readers in DELETE and WAL modes. Windows ARM64 passed
-258 regular tests. The local Windows x64 guest passed 256 plus four separate
+258 regular tests at both revisions. At `fc86f79` the local Windows x64 guest passed 256 plus four separate
 TLS cases. The original Ubuntu Plasma archives also qualified the two new
 inventory workers. On Fedora the installed tray restarted the worker and
 returned to the signed 3.0.4 GUI. [Native evidence](rust/acceptance.md#applying-checked-settings-on-a-private-linux-profile).
 
-CodeQL found a third Linux issue at `fc86f79`. The synthetic editor observer
-printed an account identifier derived from its API key. It now compares the
-fixed test identity in memory and emits only its match result and the
-approved YAML digest. The two Linux Digest protocol findings remain open
-for acceptance. [CodeQL evidence](rust/acceptance.md#linux-digest-proxy-findings).
+At `3c89efc` CodeQL confirmed the synthetic editor's account comparison
+no longer logs the derived identifier. Both analyses ran 40 queries across
+116 Rust sources. Windows reported zero findings. Linux reported the
+two original Digest protocol findings, which remain open for acceptance.
+[CodeQL evidence](rust/acceptance.md#linux-digest-proxy-findings).
 
 At `fc86f79` the Windows combined builds detected two changed Rust source
 hashes in the checked-in compiler inventories. Two independent offline
-resolutions reproduced the complete updated selection. Both Windows
-indexes now name that selection. [Native compiler inputs](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+resolutions reproduced the complete updated selection. At `3c89efc` both
+Windows compilers accepted it. The ARM64 editor retained its original
+window through hide and show. The other native executable passed SQLite,
+WebSocket and five held-file upload cases.
+[Native compiler inputs](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index) ·
+[Original Windows ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46319793108/artifacts/15334245526).
 
 The native Fedora comparison applied the Linux edit and restarted the worker
 under the same lock with SQLite DELETE and WAL. Fresh Rust and shipping C#
