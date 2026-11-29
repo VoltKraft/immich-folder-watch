@@ -11,6 +11,7 @@ from evidence import sha256, write_json
 ROOT = Path(__file__).resolve().parents[3]
 TABLES = ("sync_entries", "sync_account_status", "owned_albums", "sync_timestamp_repairs")
 MARKER = b"ifw-initialize-existing-v1"
+RUNTIME_VERSION = "10.0.12"
 
 
 def standalone(path):
@@ -123,11 +124,13 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
         for name, case in cases.items():
             init_product(output / name, writer, env, case, phase)
         with (output / f"shipping-{phase}.log").open("xb") as log:
-            subprocess.run([dotnet, assembly, "--product-initialization", output, str(phase)], cwd=ROOT, env=env,
-                           stdout=log, stderr=subprocess.STDOUT, timeout=180, check=True)
+            command = [dotnet, "exec", "--fx-version", RUNTIME_VERSION, "--roll-forward", "Disable",
+                       assembly, "--product-initialization", output, str(phase)]
+            subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
+                           timeout=180, check=True)
         receipt = json.loads((output / f"shipping-{phase}.json").read_bytes())
         if ([receipt[k] for k in ("os", "arch", "phase", "runtime", "assembly", "core")] !=
-                [os_name, arch, str(phase), "10.0.12", binaries["assembly"], binaries["core"]] or
+                [os_name, arch, str(phase), RUNTIME_VERSION, binaries["assembly"], binaries["core"]] or
                 len(receipt["cases"]) != len(cases) * 2):
             raise ValueError("Unexpected shipping initializer identity or case count")
         for name, case in cases.items():
