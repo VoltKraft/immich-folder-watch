@@ -94,6 +94,109 @@ def prepared_save(area, seq, generation, writer, csharp, env, identity):
     return {"original": original, "prepared": digest, "preparation": sha256(preparation), "shipping": sha256(receipt)}
 
 
+def compare_runtime(profile, candidate, raw, editing, normalized, writer, csharp, env, identity):
+    original = hashlib.sha256(raw).hexdigest()
+    attempts = editing["attempts"]
+    with (profile / "config.yaml").open("xb") as handle:
+        handle.write(raw)
+    reference = profile / "shipping.json"
+    expected = command([*csharp, "--edit-config-paths", profile, str(attempts)], env, reference)
+    if (any(expected[k] != v for k, v in identity.items()) or expected["sha256"] != original
+            or expected["editing"] != editing or expected["normalized"] != normalized):
+        raise ValueError("The shipping draft and its resolved runtime paths differ from the native fixture")
+
+    preparation = candidate / "preparation.json"
+    result = command([writer, "--prepare-runtime-save", profile, str(attempts)], env, preparation)
+    if (result["heldSourceVerified"] is not True
+            or result["views"] != {"editing": editing, "runtime": normalized} or result["previousAttempts"] != 5
+            or bytes(result["originalSha256"]).hex() != original):
+        raise ValueError("The Rust normalized view differs or the editing paths changed")
+    data = result["yaml"].encode("utf-8")
+    if data.startswith(b"\xef\xbb\xbf"):
+        raise ValueError("Expected UTF-8 runtime YAML without a BOM")
+    with (candidate / "config.yaml").open("xb") as handle:
+        handle.write(data)
+    receipt = candidate / "shipping.json"
+    actual = command([*csharp, "--read-config-paths", candidate], env, receipt)
+    digest = hashlib.sha256(data).hexdigest()
+    if (any(actual[k] != v for k, v in identity.items()) or actual["sha256"] != digest
+            or actual["editing"] != normalized or actual["normalized"] != normalized
+            or actual["normalizedModel"] != expected["normalizedModel"] or actual["editingModel"] != expected["normalizedModel"]
+            or sha256(profile / "config.yaml") != original
+            or sha256(candidate / "config.yaml") != digest):
+        raise ValueError("The shipping reader did not recover the complete normalized model in a different directory")
+    return {"original": original, "prepared": digest, "reference": sha256(reference),
+            "preparation": sha256(preparation), "shipping": sha256(receipt)}
+
+
+def runtime_save(area, seq, generation, writer, csharp, env, identity):
+    source = generation / "config.yaml"
+    profile = marked(area / f"runtime-source-{seq}")
+    candidate = marked(area / f"runtime-saved-{seq}")
+    attempts = 17 + seq
+    editing = {"sources": ["media/../Média", "second"], "logDirectory": "logs/../logs", "attempts": attempts}
+    normalized = {"sources": [str(profile / "Média"), str(profile / "second")],
+                  "logDirectory": str(profile / "logs"), "attempts": attempts}
+    observed = compare_runtime(profile, candidate, source.read_bytes(), editing, normalized, writer, csharp, env, identity)
+    if sha256(source) != observed["original"]:
+        raise ValueError("Preparing a normalized save changed its sealed source")
+    return observed
+
+
+def windows_path_forms(profile):
+    import ctypes
+    from ctypes import wintypes
+
+    # Both consumers have ROOT as their process directory. Only the NTFS alias
+    # lookup below needs a real directory, created under this marked profile.
+    wrapped = r"\\?" + "\\" + str(profile) + r"\literal\..\name"
+    nt_name = r"\??" + "\\" + str(profile) + r"\literal\..\name"
+    cases = [(ROOT.drive + "ifw-drive-relative", str(ROOT / "ifw-drive-relative")),
+             (r"\ifw-root-relative", ROOT.anchor + "ifw-root-relative"),
+             (wrapped, wrapped), (nt_name, nt_name)]
+    directory = profile / "Folder with a long synthetic name"
+    directory.mkdir()
+    get_short = ctypes.WinDLL("kernel32", use_last_error=True).GetShortPathNameW
+    get_short.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD]
+    get_short.restype = wintypes.DWORD
+    buffer = ctypes.create_unicode_buffer(32768)
+    count = get_short(str(directory), buffer, len(buffer))
+    if not 0 < count < len(buffer):
+        raise OSError(ctypes.get_last_error(), "Could not read the synthetic directory's short name")
+    alias = Path(buffer.value).name
+    distinct = alias.casefold() != directory.name.casefold()
+    if distinct:
+        cases.extend([(alias, str(directory)), (alias + r"\uncreated\leaf", str(directory / "uncreated/leaf"))])
+        # The native resolver can introduce an extended prefix when an input
+        # used forward slashes. This spelling still expands an actual short name.
+        def device_name(path):
+            name = str(path)
+            return (r"\\?\UNC" + name[1:]) if name.startswith("\\\\") else (r"\\?" + "\\" + name)
+        cases.append((device_name(profile / alias).replace("\\", "/"), device_name(directory)))
+    return cases, distinct
+
+
+def runtime_path_forms(output, writer, csharp, env, identity):
+    profile = marked(output / "path-forms-source")
+    candidate = marked(output / "path-forms-saved")
+    absolute = str(ROOT / "unused-ifw-path")
+    separator = "\\" if identity["os"] == "windows" else "/"
+    # The source and saved profile are separate so a relative output cannot pass.
+    cases = [("", ""), ("../parent", str(profile.parent / "parent")), ("./direct", str(profile / "direct")),
+             ("inner/../child/", str(profile / "child") + separator), (absolute, absolute)]
+    short_name = None
+    if identity["os"] == "windows":
+        extra, short_name = windows_path_forms(profile)
+        cases.extend(extra)
+    raw = json.dumps({"watch": {"sources": [{"path": value} for value, _ in cases]},
+                      "logging": {"logDirectory": "./logs/"}}, ensure_ascii=False).encode("utf-8")
+    editing = {"sources": [value for value, _ in cases], "logDirectory": "./logs/", "attempts": 23}
+    normalized = {"sources": [value for _, value in cases], "logDirectory": str(profile / "logs") + separator,
+                  "attempts": 23}
+    return {"count": len(cases), "distinctWindowsShortName": short_name,
+            **compare_runtime(profile, candidate, raw, editing, normalized, writer, csharp, env, identity)}
+
+
 def check_approval(area, seq, yaml, encoding, signature, writer, args, csharp, env, identity):
     config = area / "profile/config.yaml"
     original = config.read_bytes()
@@ -266,7 +369,8 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
             original = tree(generation)
             readback = restore_and_read(area, generation, seq, mode, writer, external_id, csharp, env, identity, language, size)
             saved = prepared_save(area, seq, generation, writer, csharp, env, identity)
-            generations[str(seq)] = {"files": original, "journal": journal, "shipping": readback, "preparedSave": saved,
+            normalized = runtime_save(area, seq, generation, writer, csharp, env, identity)
+            generations[str(seq)] = {"runtimeSave": normalized, "files": original, "journal": journal, "shipping": readback, "preparedSave": saved,
                                      "approval": sha256(area / f"approved-{seq}.json"),
                                      "staleApproval": sha256(area / f"stale-{seq}.json"),
                                      "alternateApproval": sha256(area / f"alternate-{seq}.json"),
@@ -281,8 +385,9 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
         report[mode] = {"profileId": external_id, "generations": generations, "refusals": failures,
                         "nativeConfig": {name: sha256(area / f"native-{name}.json") for name in native_names},
                         "invalidConfigs": {k: sha256(area / f"invalid-{k}.json") for k in ("parse", "validation")}}
-    result = {**identity, "writer": sha256(writer), "profiles": report}
+    path_forms = runtime_path_forms(output, writer, csharp, env, identity)
+    result = {**identity, "writer": sha256(writer), "profiles": report, "runtimePathForms": path_forms}
     write_json(output / "result.json", result)
     return {"writer": result["writer"], "assembly": identity["assembly"], "core": identity["core"],
-            "generations": 4, "refusals": 14, "staleApprovals": 4, "invalidConfigs": 4, "nativeConfigReads": 12, "preparedConfigSaves": 4,
-            "receipt": sha256(output / "result.json")}
+            "generations": 4, "refusals": 14, "staleApprovals": 4, "invalidConfigs": 4, "nativeConfigReads": 12, "preparedConfigSaves": 4, "runtimeConfigSaves": 4,
+            "runtimePathForms": path_forms["count"], "receipt": sha256(output / "result.json")}

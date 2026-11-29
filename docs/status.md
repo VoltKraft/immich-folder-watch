@@ -72,6 +72,20 @@ draft and serializes that copy with the original file digest. Its 14 library
 tests and Clippy passed on Fedora x64. Local validation, Immich permission
 checks, exclusive file replacement and worker restart are the remaining
 steps in the shipping apply sequence.
+Four runtime saves reopened with the same complete model in the signed
+3.0.4 loader. Five more Linux path spellings matched that reader, and the
+122-file Fedora YAML exchange passed at `8f2709e`.
+At `e8543b4` the earlier editing-only saves also passed on the local Windows
+x64 guest and both Ubuntu architectures. Their two path modes retained
+the original files and returned retry counts 18 and 19 in both C# views.
+[Native writer comparisons](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46239248481).
+
+The runtime-save path also holds the original configuration file and checks
+its identity and bytes after serialization. Four new guard tests passed on
+Fedora. Independent review identified a Windows difference for existing
+8.3 aliases. The native adapter now resolves the existing name and preserves
+any missing suffix. The Windows run must observe a distinct alias on the
+test volume. [Configuration and recovery evidence](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
 
 The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader

@@ -488,9 +488,43 @@ validates and serializes a runtime copy with resolved paths. The Rust
 `EditableConfig::runtime_settings` operation retains the draft spellings,
 resolves the source and log paths relative to the explicit profile directory,
 and preserves the original file identity on serialization. The runtime model
-bounds the total size of the resolved paths. These operations perform no
-directory admission or network access. Live publication and restart require
-the remaining local, access and writer-ownership checks.
+bounds the total size of the resolved paths. The path strings grant no
+filesystem authority. Live publication and restart require the remaining
+local, access and writer-ownership checks.
+
+On Fedora x64, four synthetic UTF-8/UTF-16 originals passed through the
+runtime editing and serialization sequence. The signed 3.0.4 loader
+reopened every output from a different directory and recovered the complete
+normalized model. Five additional source path spellings were checked on
+that host. The [paired comparison](../../tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together)
+retains these checks separately from the original byte-preserving backup.
+The signed replay in `artifacts/rust/rw03-prepare-save-readback/runtime-signed-readback/verified.json`
+has SHA-256 `a9645cc1f94e7b5feb592963e982187e6ed8b5e531b645ad9b5862faa0d6cec8`.
+
+At `e8543b4` the earlier editing-model saves also passed on Ubuntu x64,
+Ubuntu ARM64 and the local Windows Server 2025 x64 guest. On each host
+the original UTF-8 and UTF-16 generations produced retry counts 18 and 19
+in both path modes. The local Windows replay verified all 1,014 returned
+files and both C# reads of all four edits. Its receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-prepared-save-e8543b4/verified.json`
+has SHA-256 `b0175b2553c49db2b08100fc5af458d75fa25668b6d1748d10bd1e3ff8570e32`.
+[Hosted comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46239248481) ·
+[Local guest compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46239248495).
+
+The runtime-save comparison now opens `config.yaml` through a held profile
+directory, keeps that file open through serialization, and rechecks its
+current identity, link count and exact bytes before returning the result.
+On Fedora x64 all 18 persistence library tests passed, including an editor
+replacing the name with a new file containing identical bytes. The guard
+does not acquire exclusive ownership or publish a replacement.
+
+On Windows the runtime configuration adapter queries existing short-name
+metadata on the source volume. A missing suffix stays attached to the
+expanded existing parent. Canonical extended inputs preserve their original
+spelling. A lookup stops at the volume or share root and allows at most 64
+native queries per path. The native test records the actual short name
+issued by the provisioned volume. [Shipping path normalizer](https://github.com/dotnet/runtime/blob/v10.0.12/src/libraries/System.Private.CoreLib/src/System/IO/PathHelper.Windows.cs) ·
+[Win32 metadata lookup](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getlongpathnamew).
 
 At `58de610` the native workspace passed 118 tests on each Ubuntu target
 and 110 on each Windows target. Each host checked four original approvals

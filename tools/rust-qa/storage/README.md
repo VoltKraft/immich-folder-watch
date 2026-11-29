@@ -100,6 +100,22 @@ a changed retry count. The observer writes the returned UTF-8 bytes into a
 new private file. Both the shipping editing loader and runtime normalizer
 must read the new value. The observer rechecks the original file's digest.
 
+The four trials also change the retry count in a separate draft and resolve
+its two source paths and log directory against an explicit private profile.
+The Rust reader holds that profile's original single-link configuration
+through serialization and rechecks its identity and hash before returning.
+The C# loader records the relative editing spellings and the absolute native
+runtime paths. Rust prepares UTF-8 YAML from its runtime view and the observer
+writes it into a second private directory. The C# loader reopens it there,
+compares every setting with the first normalized C# model, and checks that
+both original copies kept their SHA-256 digests. A separate file checks an
+empty path, an absolute path, dot segments and a trailing separator. On
+Windows it also compares drive-relative, root-relative and verbatim paths.
+The test creates one long directory name in the synthetic profile and asks
+Windows for its short spelling. When the volume supplies a distinct alias,
+the C# and Rust readers compare that alias and a missing descendant against
+the long name. The result records whether the volume supplied an alias.
+
 The Rust initializer seals the exact configuration bytes and the standalone
 SQLite snapshot. The product verifier reopens the generation with its expected
 profile identity and sequence. The Rust restore operation writes both files

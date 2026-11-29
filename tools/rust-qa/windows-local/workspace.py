@@ -16,6 +16,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "tools/rust-qa"))
+from windows_short_names import observations as short_name_observations
 TARGET = "x86_64-pc-windows-msvc"
 LOCKS = {"workspace": ROOT / "rust/Cargo.lock", "gui": ROOT / "tools/rust-qa/gui/Cargo.lock",
          "yaml": ROOT / "tools/rust-qa/yaml/Cargo.lock"}
@@ -224,21 +225,29 @@ def run(archive, expected, output, suite="workspace"):
         if suite == "workspace":
             env["IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME"] = "1"
         results = {}
+        short_names = []
         for name in rows:
             log = output / (name + ".log")
+            handles = suite == "workspace" and rows[name]["target"] == "handles" and rows[name]["kind"] == ["test"]
             with log.open("xb") as stream:
                 try:
-                    rc = subprocess.run([root / name], cwd=root, env=env, stdout=stream,
+                    rc = subprocess.run([root / name, *(["--show-output"] if handles else [])], cwd=root, env=env, stdout=stream,
                                         stderr=subprocess.STDOUT, timeout=300).returncode
                 except subprocess.TimeoutExpired:
                     rc = 124
             results[name] = {"exit": rc, "logSha256": digest(log), "counts": test_counts(log.read_bytes())}
+            if handles:
+                short_names.append(short_name_observations(log.read_text(encoding="utf-8", errors="replace")))
         passed = (all(row["exit"] == 0 and row["counts"] is not None and row["counts"]["failed"] == 0
                       for row in results.values())
                   and any(row["counts"]["passed"] for row in results.values()))
         result = {"revision": manifest["revision"], "archiveSha256": expected, "target": TARGET, "suite": suite,
                   "platform": platform.platform(), "host": "local-vm", "passed": passed, "tests": results}
         if suite == "workspace":
+            if len(short_names) != 1:
+                raise ValueError("Expected one native safe-fs handles test executable")
+            result["windowsDistinctShortName"] = short_names[0]
+            passed = passed and short_names[0]["verified"]
             report = output / "product-snapshot.json"
             log = output / "product-snapshot.log"
             with log.open("xb") as stream:

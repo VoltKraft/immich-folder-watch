@@ -1,6 +1,7 @@
 //! Exercise initialization and verification in a marked, disposable native profile.
 use ifw_persistence::{
-    config_yaml::{Failure, LegacyTextProfile, MAX_FILE_BYTES, decode_with_profile},
+    config_file::ActiveConfigFile,
+    config_yaml::{ConfigView, Failure, LegacyTextProfile, MAX_FILE_BYTES, decode_with_profile},
     initialization::{
         Initialization, InitializationFailure, SourceJournal, SourceOutcome, initialize_existing,
         initialize_profile,
@@ -94,21 +95,50 @@ fn check_scheduling() -> Result<(), Box<dyn Error>> {
     Ok(())
 }
 
-fn prepare_config_save(attempts: &OsStr) -> Result<(), Box<dyn Error>> {
+fn paths(view: ConfigView<'_>) -> serde_json::Value {
+    json!({
+        "sources": view.watch.sources.iter().map(|source| &source.path).collect::<Vec<_>>(),
+        "logDirectory": view.logging.log_directory,
+        "attempts": view.retry.max_attempts,
+    })
+}
+
+fn prepare_config_save(attempts: &OsStr, profile: Option<PathBuf>) -> Result<(), Box<dyn Error>> {
     let attempts = attempts.to_str().ok_or("invalid retry value")?.parse()?;
-    let mut editing =
-        decode_with_profile(&input_bytes()?, LegacyTextProfile::IcuUnicode15_1)?.into_editable()?;
+    let text = LegacyTextProfile::IcuUnicode15_1;
+    let (document, source) = match profile {
+        Some(profile) => {
+            let directory = safe_fs::Directory::open_root(&profile)?;
+            let (source, document) = ActiveConfigFile::open(&directory, text)?;
+            (document, Some((source, profile)))
+        }
+        None => (decode_with_profile(&input_bytes()?, text)?, None),
+    };
+    let mut editing = document.into_editable()?;
     let previous = editing.document().settings().retry.max_attempts;
     editing.set_retry_max_attempts(attempts);
-    let save = editing.prepare_save()?;
-    println!(
-        "{}",
-        json!({
-            "originalSha256": save.original_sha256(),
-            "previousAttempts": previous,
-            "yaml": std::str::from_utf8(save.yaml())?,
-        })
-    );
+    let (save, views) = if let Some((mut source, profile)) = source {
+        let runtime = editing.runtime_settings(&profile)?;
+        let save = runtime.prepare_save()?;
+        source.verify_source(&save)?;
+        let views = json!({
+            "editing": paths(editing.document().settings()),
+            "runtime": paths(runtime.settings()),
+        });
+        (save, Some(views))
+    } else {
+        (editing.prepare_save()?, None)
+    };
+    let mut result = json!({
+        "originalSha256": save.original_sha256(),
+        "previousAttempts": previous,
+        "yaml": std::str::from_utf8(save.yaml())?,
+    });
+    if let Some(views) = views {
+        result["views"] = views;
+        result["heldSourceVerified"] = true.into();
+    }
+    println!("{result}");
     Ok(())
 }
 
@@ -116,7 +146,11 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
         [op] if op == "--check-scheduling" => check_scheduling()?,
-        [op, attempts] if op == "--prepare-config-save" => prepare_config_save(attempts)?,
+        [op, attempts] if op == "--prepare-config-save" => prepare_config_save(attempts, None)?,
+        [op, dir, attempts] if op == "--prepare-runtime-save" => {
+            let root = marked_root(dir, b"ifw-recovery-profile-v1")?;
+            prepare_config_save(attempts, Some(root))?;
+        }
         [dir, mode, seq] => {
             let root = marked_root(dir, b"ifw-initialize-existing-v1")?;
             let result = initialize_existing(

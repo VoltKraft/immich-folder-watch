@@ -17,7 +17,7 @@ internal static class ProductRecovery
         return Convert.ToHexStringLower(SHA256.HashData(file));
     }
 
-    internal static void ReadPreparedConfig(string directory)
+    internal static void ReadPreparedConfig(string directory, bool includePaths = false, int? editAttempts = null)
     {
         var root = CasingCases.ArtifactDirectory(directory);
         var marker = Path.Combine(root, "qa.marker");
@@ -32,13 +32,28 @@ internal static class ProductRecovery
 
         var identity = Hash(source);
         var editing = new AppConfigLoader().LoadForEditing(source);
+        if (editAttempts.HasValue)
+            editing.Retry.MaxAttempts = editAttempts.Value;
         var editingAttempts = editing.Retry.MaxAttempts;
         var runtimeConfig = AppConfigLoader.NormalizeForRuntime(editing, root);
         if (Hash(source) != identity)
             throw new InvalidDataException("The prepared configuration changed during readback.");
         var (os, arch) = CasingCases.NativeTarget();
-        Console.WriteLine(JsonSerializer.Serialize(new { os, arch, runtime = Environment.Version.ToString(),
-            assembly = Hash(typeof(ProductRecovery).Assembly.Location), core = Hash(typeof(AppConfigLoader).Assembly.Location),
+        var assembly = Hash(typeof(ProductRecovery).Assembly.Location);
+        var core = Hash(typeof(AppConfigLoader).Assembly.Location);
+        var runtime = Environment.Version.ToString();
+        if (includePaths)
+        {
+            static object View(AppConfig config) => new { sources = config.Watch.Sources.Select(source => source.Path).ToArray(),
+                logDirectory = config.Logging.LogDirectory, attempts = config.Retry.MaxAttempts };
+            static string ModelHash(AppConfig config) =>
+                Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(config)));
+            Console.WriteLine(JsonSerializer.Serialize(new { os, arch, runtime, assembly, core, sha256 = identity,
+                editing = View(editing), normalized = View(runtimeConfig),
+                editingModel = ModelHash(editing), normalizedModel = ModelHash(runtimeConfig) }));
+            return;
+        }
+        Console.WriteLine(JsonSerializer.Serialize(new { os, arch, runtime, assembly, core,
             sha256 = identity, editingAttempts, runtimeAttempts = runtimeConfig.Retry.MaxAttempts }));
     }
 

@@ -238,6 +238,8 @@ to reconcile project decisions, defaults, and recorded state.
   Build the ordinary Linux GUI with its [reviewed AccessKit directory source](tools/rust-qa/gui/flatpak-accessibility/README.md#cargo-directory-source-for-the-normal-compiler)
   and keep its Cargo target cache separate from the stock control.
   Run the [Windows x64 YAML exchange in the local guest](tools/rust-qa/windows-local/yaml.md).
+  For [Save and Apply path comparisons](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
+  retain the editing spellings and reopen the runtime YAML from a second private directory.
   Keep [YAML source filtering and byte-level C# readback](docs/rust/rw02-yaml.md),
   the [100- and 300-folder profiles](docs/rust/rw02-yaml.md#ordinary-profiles-with-100-and-300-folders),
   [physical Unicode separators saved by .NET](docs/rust/rw02-yaml.md#physical-unicode-breaks-in-shipping-saves),

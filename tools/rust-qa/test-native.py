@@ -11,6 +11,7 @@ import sys
 
 from legacy.oracle_runtime import RUNTIME_VERSION
 from workspace_sources import yaml_hashes
+from windows_short_names import observations as short_name_observations
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -118,12 +119,9 @@ def main():
             status = 1
         result["steps"][name] = {"exitCode": status, "log": log.name}
         if name == "tests" and os.name == "nt":
-            lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
-            observations = {marker: [line.removeprefix(marker + "=") for line in lines if line.startswith(marker + "=")]
-                            for marker in ("distinct_short_name", "short_name_denial_verified")}
-            verified = all(values == ["true"] for values in observations.values())
-            result["windowsDistinctShortName"] = {**observations, "verified": verified}
-            if not status and env.get("IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME") == "1" and not verified:
+            observed = short_name_observations(log.read_text(encoding="utf-8", errors="replace"))
+            result["windowsDistinctShortName"] = observed
+            if not status and env.get("IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME") == "1" and not observed["verified"]:
                 status = 1
                 result["steps"][name]["exitCode"] = status
                 print("Required Windows short-name observation is missing.")

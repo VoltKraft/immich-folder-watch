@@ -508,6 +508,7 @@ fn reported_windows_short_name_cannot_authorize_a_reserved_directory() {
     if !distinct {
         // Volumes with 8.3 generation disabled return the original spelling.
         println!("short_name_denial_verified=false");
+        println!("short_config_spelling_verified=false");
         assert!(
             !required,
             "the provisioned NTFS fixture must produce a distinct 8.3 alias"
@@ -521,4 +522,112 @@ fn reported_windows_short_name_cannot_authorize_a_reserved_directory() {
     let error = profile.root().open_directory(alias).unwrap_err();
     assert_eq!(error.kind(), std::io::ErrorKind::PermissionDenied);
     println!("short_name_denial_verified=true");
+
+    // Reuse the actual volume-assigned alias, including on the provisioned SMB share.
+    assert!(alias.as_encoded_bytes().contains(&b'~'));
+    let aliased = profile.0.join(alias);
+    let expanded = safe_fs::expand_legacy_config_path(&aliased, &aliased).unwrap();
+    assert_eq!(expanded.file_name(), Some(long));
+    assert_eq!(
+        fs::canonicalize(&expanded).unwrap(),
+        fs::canonicalize(&internal).unwrap()
+    );
+    // A slash-spelled device prefix can become the extended prefix only after
+    // lexical resolution. The original spelling allows lookup in this case.
+    let verbatim = |path: &Path| {
+        let s = path.to_str().unwrap();
+        let s = if let Some(unc) = s.strip_prefix(r"\\") {
+            format!(r"\\?\UNC\{unc}")
+        } else {
+            format!(r"\\?\{s}")
+        };
+        PathBuf::from(s)
+    };
+    let normal_device = verbatim(&aliased);
+    let slash_device = normal_device.to_str().unwrap().replace('\\', "/");
+    assert_eq!(
+        safe_fs::expand_legacy_config_path(Path::new(&slash_device), &normal_device)
+            .unwrap()
+            .as_os_str(),
+        verbatim(&expanded).as_os_str()
+    );
+    let mut existing_with_slash = aliased.clone();
+    existing_with_slash.as_mut_os_string().push(r"\");
+    let mut expected_with_slash = expanded.clone();
+    expected_with_slash.as_mut_os_string().push(r"\");
+    assert_eq!(
+        safe_fs::expand_legacy_config_path(&existing_with_slash, &existing_with_slash)
+            .unwrap()
+            .as_os_str(),
+        expected_with_slash.as_os_str()
+    );
+
+    for suffix in [
+        r"absent",
+        r"absent\second~name\leaf",
+        r"absent\second~name\leaf\",
+    ] {
+        let missing = aliased.join(suffix);
+        let expected = expanded.join(suffix);
+        assert!(!expected.exists());
+        assert_eq!(
+            safe_fs::expand_legacy_config_path(&missing, &missing)
+                .unwrap()
+                .as_os_str(),
+            expected.as_os_str()
+        );
+        assert!(!expected.exists());
+    }
+    let too_deep = aliased.join(r"missing\".repeat(80)).join("leaf");
+    assert_eq!(
+        safe_fs::expand_legacy_config_path(&too_deep, &too_deep)
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::InvalidInput
+    );
+    println!("short_config_spelling_verified=true");
+}
+
+#[cfg(windows)]
+#[test]
+fn resolved_config_spelling_preserves_lexical_and_canonical_extended_names() {
+    use safe_fs::expand_legacy_config_path;
+
+    for spelling in [
+        "",
+        r"C:\folder\",
+        r"\\?\C:\SHORT~1\.\",
+        r"\??\C:\SHORT~1\..\",
+        r"\\?\UNC\synthetic\share\SHORT~1\",
+    ] {
+        assert_eq!(
+            expand_legacy_config_path(Path::new(spelling), Path::new(spelling))
+                .unwrap()
+                .as_os_str(),
+            OsStr::new(spelling)
+        );
+    }
+    // The OS may re-root the NT spelling; the original extended form wins.
+    let nt = Path::new(r"\??\C:\SHORT~1\.\");
+    assert_eq!(
+        expand_legacy_config_path(nt, Path::new(r"C:\??\C:\SHORT~1"))
+            .unwrap()
+            .as_os_str(),
+        nt.as_os_str()
+    );
+    for invalid in ["relative~path", "C:\\path\0part"] {
+        assert_eq!(
+            expand_legacy_config_path(Path::new(invalid), Path::new(invalid))
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::InvalidInput
+        );
+    }
+    let oversized = format!(r"C:\~{}", "x".repeat(32_768));
+    assert_eq!(
+        expand_legacy_config_path(Path::new(&oversized), Path::new(&oversized))
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::InvalidInput
+    );
 }

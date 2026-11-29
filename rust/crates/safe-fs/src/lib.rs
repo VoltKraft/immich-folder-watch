@@ -1,6 +1,6 @@
 //! Handle-bound operations beneath a configured media directory.
 //!
-//! Only acquisition of the configured root resolves an absolute pathname. Each
+//! Media access begins by resolving the configured root. Each
 //! child operation takes one native name relative to a retained parent. A
 //! directory may be renamed while open on Linux. Its replacement receives no
 //! authority from the original pathname.
@@ -24,6 +24,11 @@ mod native;
 
 mod staging;
 pub use staging::{Download, PublishError};
+
+#[cfg(windows)]
+mod legacy_config_path;
+#[cfg(windows)]
+pub use legacy_config_path::expand_legacy_config_path;
 
 #[cfg(windows)]
 #[path = "windows.rs"]

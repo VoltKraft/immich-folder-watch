@@ -611,9 +611,19 @@ impl RawConfig {
 impl Config {
     /// Resolve the draft's paths for the native host without opening the configured directories.
     pub fn runtime(&self, profile: &Path) -> Result<Self, crate::codec::Failure> {
+        self.runtime_with(profile, |_, resolved| Ok(resolved))
+    }
+
+    /// Apply the host's name expansion to the absolute profile directory and each
+    /// nonempty resolved field. The editing model retains its original spellings.
+    pub fn runtime_with(
+        &self,
+        profile: &Path,
+        expand: impl Fn(&Path, String) -> Result<String, crate::codec::Failure>,
+    ) -> Result<Self, crate::codec::Failure> {
         use crate::codec::{Failure, MAX_TEXT_BYTES};
         let base = profile.to_str().ok_or(Failure::InvalidPath)?;
-        if !profile.is_absolute() || base.contains('\0') {
+        if !(profile.is_absolute() || verbatim(base)) || base.contains('\0') {
             return Err(Failure::InvalidPath);
         }
         if base.len() > MAX_TEXT_BYTES {
@@ -621,7 +631,10 @@ impl Config {
         }
         // The shipping loader takes GetFullPath(configDirectory) once, before
         // processing the individual fields. Collapse redundant base components here too.
-        let base = full_path(profile)?;
+        let base = full_path(profile, &expand)?;
+        if base.len() > MAX_TEXT_BYTES {
+            return Err(Failure::Budget);
+        }
         let profile = Path::new(&base);
         let mut result = self.clone();
         let paths = result
@@ -631,7 +644,10 @@ impl Config {
             .map(|source| &mut source.path);
         let mut remaining = MAX_TEXT_BYTES;
         for path in paths.chain(std::iter::once(&mut result.logging.log_directory)) {
-            let resolved = normalize_path(path, profile)?;
+            if path.is_empty() {
+                continue;
+            }
+            let resolved = normalize_path(path, profile, &expand)?;
             remaining = remaining
                 .checked_sub(resolved.len())
                 .ok_or(Failure::Budget)?;
@@ -656,11 +672,12 @@ impl Config {
     }
 }
 
-fn normalize_path(value: &str, profile: &Path) -> Result<String, crate::codec::Failure> {
+fn normalize_path(
+    value: &str,
+    profile: &Path,
+    expand: &impl Fn(&Path, String) -> Result<String, crate::codec::Failure>,
+) -> Result<String, crate::codec::Failure> {
     use crate::codec::Failure;
-    if value.is_empty() {
-        return Ok(String::new());
-    }
     if value.contains('\0') {
         return Err(Failure::InvalidPath);
     }
@@ -675,7 +692,7 @@ fn normalize_path(value: &str, profile: &Path) -> Result<String, crate::codec::F
                 Some(std::path::Component::Prefix(_))
             )
         {
-            return full_path(path);
+            return full_path(path, expand);
         }
         // PathBuf::push rewrites dot segments on a verbatim base. Path.Combine
         // only inserts the separator before GetFullPath.
@@ -684,14 +701,26 @@ fn normalize_path(value: &str, profile: &Path) -> Result<String, crate::codec::F
             combined.push("\\");
         }
         combined.push(value);
-        full_path(Path::new(&combined))
+        full_path(Path::new(&combined), expand)
     }
     #[cfg(not(windows))]
-    full_path(&profile.join(value))
+    full_path(&profile.join(value), expand)
 }
 
-fn full_path(path: &Path) -> Result<String, crate::codec::Failure> {
+fn verbatim(path: &str) -> bool {
+    cfg!(windows) && (path.starts_with(r"\\?\") || path.starts_with(r"\??\"))
+}
+
+fn full_path(
+    path: &Path,
+    expand: &impl Fn(&Path, String) -> Result<String, crate::codec::Failure>,
+) -> Result<String, crate::codec::Failure> {
     use crate::codec::Failure;
+    if let Some(value) = path.to_str()
+        && verbatim(value)
+    {
+        return Ok(value.to_owned());
+    }
     #[cfg(windows)]
     let result = std::path::absolute(path).map_err(|_| Failure::InvalidPath)?;
     #[cfg(not(windows))]
@@ -718,7 +747,7 @@ fn full_path(path: &Path) -> Result<String, crate::codec::Failure> {
     if input.ends_with(separator) && !result.ends_with(separator) {
         result.push(std::path::MAIN_SEPARATOR);
     }
-    Ok(result)
+    expand(path, result)
 }
 
 #[cfg(test)]

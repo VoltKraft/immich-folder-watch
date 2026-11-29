@@ -58,7 +58,7 @@ impl<'a> From<&'a Config> for ConfigView<'a> {
 pub struct EditableConfig(DecodedConfig);
 
 /// A normalized copy of an editable draft with source and log paths resolved for this host.
-/// Resolving path strings neither opens them nor grants access to them.
+/// Resolved path strings grant no authority for subsequent filesystem operations.
 pub struct RuntimeConfig {
     settings: Config,
     original_sha256: [u8; 32],
@@ -164,12 +164,28 @@ impl EditableConfig {
 
     /// Normalize the current draft against the absolute directory containing config.yaml.
     /// The returned model owns the resolved paths. The draft keeps its editing spellings.
+    /// Call on the source host with paths admitted for metadata lookup. On Windows a
+    /// DOS short name can require querying that volume for its existing long spelling.
     pub fn runtime_settings(
         &self,
         profile_directory: &std::path::Path,
     ) -> Result<RuntimeConfig, Failure> {
+        #[cfg(windows)]
+        let settings = self
+            .0
+            .settings
+            .runtime_with(profile_directory, |original, name| {
+                let path =
+                    safe_fs::expand_legacy_config_path(original, std::path::Path::new(&name))
+                        .map_err(|_| Failure::InvalidPath)?;
+                path.into_os_string()
+                    .into_string()
+                    .map_err(|_| Failure::InvalidPath)
+            })?;
+        #[cfg(not(windows))]
+        let settings = self.0.settings.runtime(profile_directory)?;
         Ok(RuntimeConfig {
-            settings: self.0.settings.runtime(profile_directory)?,
+            settings,
             original_sha256: self.0.original_sha256,
         })
     }

@@ -29,6 +29,17 @@ internal static class Program
             ProductRecovery.ReadPreparedConfig(preparedRoot);
             return;
         }
+        if (args is ["--read-config-paths", var pathsRoot])
+        {
+            ProductRecovery.ReadPreparedConfig(pathsRoot, includePaths: true);
+            return;
+        }
+        if (args is ["--edit-config-paths", var draftRoot, var attempts])
+        {
+            ProductRecovery.ReadPreparedConfig(draftRoot, includePaths: true,
+                editAttempts: int.Parse(attempts, System.Globalization.CultureInfo.InvariantCulture));
+            return;
+        }
         if (args is ["--check-migration-config", var configRoot, var configName])
         {
             ProductRecovery.CheckMigrationConfig(configRoot, configName);
