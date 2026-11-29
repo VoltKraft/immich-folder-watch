@@ -43,6 +43,57 @@ fn a_private_pair_requires_two_canonical_names_and_exactly_two_links() {
     assert!(root.open_linked_pair(name, witness, 2, expected).is_err());
 }
 
+#[test]
+fn a_discard_renames_one_link_and_clears_the_object_observed_by_an_existing_reader() {
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let source = OsStr::new("proposed.yaml");
+    let witness = OsStr::new("proposed.witness");
+    let discard = OsStr::new("discarding.yaml");
+    let old = fixture.0.join(source);
+    let kept = fixture.0.join(witness);
+    let next = fixture.0.join(discard);
+    fs::write(&old, b"private draft").unwrap();
+    fs::hard_link(&old, &kept).unwrap();
+    let mut original = File::open(&old).unwrap();
+    let id = FileIdentity::from_file(&original).unwrap().to_bytes();
+
+    fs::write(&next, b"occupied").unwrap();
+    assert!(
+        root.rename_link_noreplace(source, witness, discard, 3, id)
+            .is_err()
+    );
+    assert_eq!(fs::read(&next).unwrap(), b"occupied");
+    fs::remove_file(&next).unwrap();
+    root.rename_link_noreplace(source, witness, discard, 3, id)
+        .unwrap();
+    assert!(!old.try_exists().unwrap());
+    assert_eq!(fs::read(&kept).unwrap(), b"private draft");
+    assert!(
+        root.clear_linked_file(discard, witness, 3, id, |_| Err(std::io::Error::other(
+            "draft changed"
+        )))
+        .is_err()
+    );
+    assert_eq!(fs::read(&next).unwrap(), b"private draft");
+    root.clear_linked_file(discard, witness, 3, id, |observed| {
+        let mut contents = Vec::new();
+        observed.read_to_end(&mut contents)?;
+        assert_eq!(contents, b"private draft");
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(original.read(&mut [0]).unwrap(), 0);
+    assert!(fs::read(&next).unwrap().is_empty());
+    assert!(fs::read(&kept).unwrap().is_empty());
+    assert_eq!(FileIdentity::from_file(&original).unwrap().to_bytes(), id);
+    root.clear_linked_file(discard, witness, 3, id, |observed| {
+        assert_eq!(observed.metadata()?.len(), 0);
+        Ok(())
+    })
+    .unwrap();
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn directory_attribute_follows_the_held_directory_after_an_ordinary_rename() {

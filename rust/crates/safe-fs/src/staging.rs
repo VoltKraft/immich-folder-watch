@@ -1,4 +1,4 @@
-use super::{Directory, native};
+use super::{Directory, FileIdentity, VerifiedFile, denied, native, validate_child};
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::fs::File;
@@ -48,6 +48,90 @@ impl std::error::Error for PublishError {
         match self {
             Self::BeforeRename(e) | Self::RenameOutcomeUnknown(e) | Self::AfterRename(e) => Some(e),
         }
+    }
+}
+
+impl Directory {
+    /// Rename only the selected link in an exclusively controlled private
+    /// directory. The witness keeps the original file alive. An occupied
+    /// destination is preserved even if it appears after the initial check.
+    pub fn rename_link_noreplace(
+        &self,
+        source: &OsStr,
+        witness: &OsStr,
+        destination: &OsStr,
+        entry_limit: usize,
+        expected_id: [u8; 24],
+    ) -> Result<(), PublishError> {
+        validate_child(destination).map_err(PublishError::BeforeRename)?;
+        if !destination.as_encoded_bytes().is_ascii() {
+            return Err(PublishError::BeforeRename(denied(
+                "expected a canonical ASCII link name",
+            )));
+        }
+        let (original, _pin) = self
+            .open_linked_pair(source, witness, entry_limit, expected_id)
+            .map_err(PublishError::BeforeRename)?;
+        if self
+            .entry_present(destination)
+            .map_err(PublishError::BeforeRename)?
+        {
+            return Err(PublishError::BeforeRename(
+                io::ErrorKind::AlreadyExists.into(),
+            ));
+        }
+        native::rename_link(&self.0.file, source, destination, original.identity())?;
+        #[cfg(target_os = "linux")]
+        self.0.file.sync_all().map_err(PublishError::AfterRename)?;
+        self.open_linked_pair(destination, witness, entry_limit, expected_id)
+            .map_err(PublishError::AfterRename)?;
+        if self
+            .entry_present(source)
+            .map_err(PublishError::AfterRename)?
+        {
+            return Err(PublishError::AfterRename(denied(
+                "the original link name is still occupied",
+            )));
+        }
+        Ok(())
+    }
+
+    /// Clear a discarded private payload while both known links remain in
+    /// place. The owner excludes namespace and content changes throughout.
+    /// The caller checks the bytes through the selected read handle. Existing
+    /// readers of that object observe the new length. Errors after truncation
+    /// require readback and another flush before declaring the discard complete.
+    pub fn clear_linked_file(
+        &self,
+        source: &OsStr,
+        witness: &OsStr,
+        entry_limit: usize,
+        expected_id: [u8; 24],
+        check: impl FnOnce(&mut VerifiedFile) -> io::Result<()>,
+    ) -> io::Result<()> {
+        let (mut payload, pin) =
+            self.open_linked_pair(source, witness, entry_limit, expected_id)?;
+        // A restarted caller may be the first to flush the rename that
+        // recorded the owner's decision. Do this before changing the inode.
+        #[cfg(target_os = "linux")]
+        self.0.file.sync_all()?;
+        check(&mut payload)?;
+        let writable = native::write_pinned(&payload.file)?;
+        if FileIdentity::from_file(&writable)? != payload.identity() {
+            return Err(denied("private payload changed before truncation"));
+        }
+        payload.require_current_pair_member()?;
+        pin.require_current_pair_member()?;
+        if writable.metadata()?.len() != 0 {
+            writable.set_len(0)?;
+        }
+        writable.sync_all()?;
+        payload.require_current_pair_member()?;
+        pin.require_current_pair_member()?;
+        if writable.metadata()?.len() != 0 {
+            return Err(denied("private payload is still populated"));
+        }
+        Ok(())
     }
 }
 

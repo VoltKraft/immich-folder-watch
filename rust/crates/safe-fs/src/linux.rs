@@ -1,5 +1,5 @@
 use super::staging::transaction_name;
-use super::{Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, denied};
+use super::{Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, PublishError, denied};
 use std::collections::VecDeque;
 use std::ffi::{CString, OsStr, OsString, c_char, c_int};
 use std::fs::{File, OpenOptions};
@@ -186,6 +186,55 @@ pub(super) fn read_pinned(pin: &File) -> io::Result<File> {
     Ok(readable)
 }
 
+pub(super) fn write_pinned(pin: &File) -> io::Result<File> {
+    // Opening the pinned object grants write access without truncating it.
+    OpenOptions::new()
+        .write(true)
+        .custom_flags(O_NONBLOCK)
+        .open(proc_fd(pin))
+}
+
+pub(super) fn rename_link(
+    parent: &File,
+    source: &OsStr,
+    destination: &OsStr,
+    expected: FileIdentity,
+) -> Result<(), PublishError> {
+    let current = entry_info(parent, source).map_err(PublishError::BeforeRename)?;
+    if current.kind != EntryKind::File || current.links != 2 || current.identity != expected {
+        return Err(PublishError::BeforeRename(denied(
+            "private source link changed",
+        )));
+    }
+    let from = CString::new(source.as_bytes()).map_err(|e| PublishError::BeforeRename(e.into()))?;
+    let to =
+        CString::new(destination.as_bytes()).map_err(|e| PublishError::BeforeRename(e.into()))?;
+    rename_noreplace(parent, &from, parent, &to).map_err(PublishError::RenameOutcomeUnknown)
+}
+
+fn rename_noreplace(
+    from: &File,
+    source: &std::ffi::CStr,
+    to: &File,
+    destination: &std::ffi::CStr,
+) -> io::Result<()> {
+    // SAFETY: both parents and NUL-terminated names are held for the syscall.
+    // The owner controls the source entry. RENAME_NOREPLACE protects the target.
+    if unsafe {
+        renameat2(
+            from.as_raw_fd(),
+            source.as_ptr(),
+            to.as_raw_fd(),
+            destination.as_ptr(),
+            1,
+        )
+    } != 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
 pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::Result<File> {
     if access == FileAccess::WriterLock {
         const O_RDWR: c_int = 2;
@@ -200,13 +249,19 @@ pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::
     let pinned = open_at(parent, name, O_PATH)?;
     let selected = info(&pinned)?;
     selected.require(EntryKind::File)?;
-    if matches!(access, FileAccess::ReadSingleLink | FileAccess::WriterLock) && selected.links != 1
+    if matches!(
+        access,
+        FileAccess::ReadSingleLink | FileAccess::WriterLock | FileAccess::ExistingWriterLock
+    ) && selected.links != 1
     {
         return Err(denied("expected a single-link file"));
     }
     // The procfs magic link names this still-live fd. The original media name
     // can change here without selecting another object.
-    let readable = if access == FileAccess::WriterLock {
+    let readable = if matches!(
+        access,
+        FileAccess::WriterLock | FileAccess::ExistingWriterLock
+    ) {
         OpenOptions::new()
             .read(true)
             .write(true)
@@ -364,21 +419,7 @@ impl Transaction {
         destination: &File,
         name: RenameName,
     ) -> io::Result<()> {
-        // SAFETY: the source name is inside the protected directory. Both
-        // directories are pinned. RENAME_NOREPLACE is the atomic collision gate.
-        if unsafe {
-            renameat2(
-                self.directory.as_raw_fd(),
-                c"payload".as_ptr(),
-                destination.as_raw_fd(),
-                name.as_ptr(),
-                1,
-            )
-        } != 0
-        {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
+        rename_noreplace(&self.directory, c"payload", destination, &name)
     }
 
     pub(super) fn sync_rename(&self, destination: &File) -> io::Result<()> {

@@ -32,6 +32,17 @@ directory and its mount topology throughout the operation. A matching ID
 alone gives no authority to remove either entry after restart.
 [Windows handle reopening](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-reopenfile).
 
+Under exclusive control of a private stage, the discard operation renames
+the chosen link without replacement. It retains the other link under its
+original name. Before truncation it verifies the selected contents, both
+names, the number of links and the recorded file ID. Reopening the held
+object for writing preserves its identity. Linux syncs the renamed directory
+before truncating and flushes the file afterwards. Windows flushes the
+file, and readers must have allowed the necessary sharing. In the Fedora
+test, a destination collision and a failed content check preserved the
+payload. A reader opened before the successful discard then read EOF on
+its original handle.
+
 | Operation | Linux | Windows |
 | --- | --- | --- |
 | Pin and descend | `O_DIRECTORY\|O_NOFOLLOW`, then `openat` on the parent fd | Drive or UNC root with backup semantics and open-reparse-point flags, then `NtCreateFile` with a retained `RootDirectory`. Directory handles deny delete sharing. |

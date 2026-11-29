@@ -1,6 +1,8 @@
 use super::staging::transaction_name;
 use super::windows_identity;
-use super::{Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, denied, internal_name};
+use super::{
+    Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, PublishError, denied, internal_name,
+};
 use std::ffi::{OsStr, OsString, c_void};
 use std::fs::{File, OpenOptions};
 use std::io;
@@ -278,14 +280,21 @@ pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
 }
 
 pub(super) fn open_file(parent: &File, name: &OsStr, requested: FileAccess) -> io::Result<File> {
-    if requested == FileAccess::WriterLock {
+    if matches!(
+        requested,
+        FileAccess::WriterLock | FileAccess::ExistingWriterLock
+    ) {
         const FILE_OPEN_IF: u32 = 3;
         return open_relative(
             parent,
             name,
             0x80000000 | 0x40000000,
             SHARE_READ_WRITE,
-            FILE_OPEN_IF,
+            if requested == FileAccess::WriterLock {
+                FILE_OPEN_IF
+            } else {
+                FILE_OPEN
+            },
             FILE_NON_DIRECTORY_FILE,
         )
         .and_then(public_handle);
@@ -312,16 +321,17 @@ pub(super) fn open_entry_for_metadata(parent: &File, name: &OsStr) -> io::Result
 }
 
 pub(super) fn read_pinned(pin: &File) -> io::Result<File> {
+    reopen_pinned(pin, 0x80000000)
+}
+
+pub(super) fn write_pinned(pin: &File) -> io::Result<File> {
+    reopen_pinned(pin, 0x40000000 | READ_ATTRIBUTES)
+}
+
+fn reopen_pinned(pin: &File, access: u32) -> io::Result<File> {
     // SAFETY: pin owns a live filesystem handle. ReOpenFile grants a new
-    // synchronous read handle to that object, independent of its current name.
-    let handle = unsafe {
-        ReOpenFile(
-            pin.as_raw_handle(),
-            0x80000000,
-            SHARE_ALL,
-            OPEN_REPARSE_POINT,
-        )
-    };
+    // synchronous handle to that object, independent of its current name.
+    let handle = unsafe { ReOpenFile(pin.as_raw_handle(), access, SHARE_ALL, OPEN_REPARSE_POINT) };
     if handle as isize == -1 {
         return Err(io::Error::last_os_error());
     }
@@ -528,6 +538,47 @@ pub(super) struct RenameName {
     name_bytes: u16,
 }
 
+impl RenameName {
+    fn new(name: &OsStr) -> io::Result<Self> {
+        let text: Vec<_> = name.encode_wide().collect();
+        let name_bytes = u16::try_from(text.len().saturating_mul(2)).map_err(|_| {
+            io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "destination name exceeds the NT name limit",
+            )
+        })?;
+        Ok(Self { text, name_bytes })
+    }
+}
+
+pub(super) fn rename_link(
+    parent: &File,
+    source: &OsStr,
+    destination: &OsStr,
+    expected: FileIdentity,
+) -> Result<(), PublishError> {
+    let name = RenameName::new(destination).map_err(PublishError::BeforeRename)?;
+    // Acquire DELETE on the selected name specifically. The other hard link
+    // to the same object must retain its original name.
+    let file = open_relative(
+        parent,
+        source,
+        DELETE | READ_ATTRIBUTES,
+        SHARE_ALL,
+        FILE_OPEN,
+        FILE_NON_DIRECTORY_FILE,
+    )
+    .and_then(public_handle)
+    .map_err(PublishError::BeforeRename)?;
+    let selected = info(&file).map_err(PublishError::BeforeRename)?;
+    if selected.kind != EntryKind::File || selected.links != 2 || selected.identity != expected {
+        return Err(PublishError::BeforeRename(denied(
+            "private source link changed",
+        )));
+    }
+    rename_handle(&file, parent, name).map_err(PublishError::RenameOutcomeUnknown)
+}
+
 fn rename_handle(file: &File, destination: &File, name: RenameName) -> io::Result<()> {
     let RenameName { text, name_bytes } = name;
     let offset = std::mem::offset_of!(RenameInformation, first_unit);
@@ -598,14 +649,7 @@ impl Transaction {
     }
 
     pub(super) fn prepare_rename(&self, _file: &File, name: &OsStr) -> io::Result<RenameName> {
-        let text: Vec<_> = name.encode_wide().collect();
-        let name_bytes = u16::try_from(text.len().saturating_mul(2)).map_err(|_| {
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "destination name exceeds the NT name limit",
-            )
-        })?;
-        Ok(RenameName { text, name_bytes })
+        RenameName::new(name)
     }
 
     pub(super) fn remove_payload(&self, file: &File) -> io::Result<()> {

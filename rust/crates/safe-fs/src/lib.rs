@@ -161,6 +161,7 @@ enum FileAccess {
     ReadSingleLink,
     RepairTimes,
     WriterLock,
+    ExistingWriterLock,
 }
 
 impl Directory {
@@ -317,9 +318,7 @@ impl Directory {
                 name: name.to_owned(),
                 identity,
             };
-            if !held.current_info()?.is_some_and(|info| info.links == 2) {
-                return Err(denied("hard-link pair changed during inspection"));
-            }
+            held.require_current_pair_member()?;
             Ok(held)
         };
         Ok((open(&first_pin, first)?, open(&second_pin, second)?))
@@ -329,7 +328,16 @@ impl Directory {
     /// Every cooperating writer must use the same name and leave it in place
     /// across shutdown. The caller prevents rebinding of this private entry.
     pub fn try_lock_file(&self, name: &OsStr) -> io::Result<FileLock> {
-        let held = self.file_lease(name, FileAccess::WriterLock)?;
+        self.lock_file(name, FileAccess::WriterLock)
+    }
+
+    /// Acquire an existing empty single-link lock without ever creating it.
+    pub fn try_lock_existing_file(&self, name: &OsStr) -> io::Result<FileLock> {
+        self.lock_file(name, FileAccess::ExistingWriterLock)
+    }
+
+    fn lock_file(&self, name: &OsStr, access: FileAccess) -> io::Result<FileLock> {
+        let held = self.file_lease(name, access)?;
         if held.metadata()?.len() != 0 || !held.is_current_single_link()? {
             return Err(denied("expected an empty single-link writer lock"));
         }
@@ -412,6 +420,13 @@ impl FileLock {
 }
 
 impl VerifiedFile {
+    fn require_current_pair_member(&self) -> io::Result<()> {
+        if !self.current_info()?.is_some_and(|info| info.links == 2) {
+            return Err(denied("hard-link pair changed during inspection"));
+        }
+        Ok(())
+    }
+
     pub fn metadata(&self) -> io::Result<Metadata> {
         self.file.metadata()
     }

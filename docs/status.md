@@ -10,6 +10,11 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The filesystem adapter can rename one private settings link without
+replacement and clear the original file through its held identity. Fedora
+passed the collision, refused-content and existing-reader regressions.
+[Filesystem contract](rust/rw02-filesystem.md#acquisition-and-lifetime).
+
 At `2fa06ef` the witnessed YAML stage passed 28 restart checks on each of
 Fedora x64, Ubuntu x64 and Ubuntu ARM64. Each machine also reopened four
 proposals and four database snapshots with the shipping C# reader. The
