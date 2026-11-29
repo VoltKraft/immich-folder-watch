@@ -1270,6 +1270,31 @@ with a canonical UTC string. The Fedora reference receipt at
 `7d91877410561cb979217efcdef7cc39809952234e219a77943e346936787146`.
 [Shipping store tests](../../src/ImmichFolderWatch.Tests.Core/Services/SqliteSyncStateStoreTests.cs).
 
+### RW-03 expiration of stored tombstones
+
+The shipping worker expires tombstones at startup across all accounts and
+sources. The Rust storage worker accepts the same inclusive UTC cutoff on an
+initialized v1 database. Its receipt reports the number of expired mappings
+after commit. It validates the schema and stored expiry times under the same
+SQLite write reservation. A blocked commit rolls back the deletion. A retry
+sees the current expiry, including extensions committed by another writer.
+The ordinary sync daemon still needs to submit this operation at startup.
+[Shipping call site](../../src/ImmichFolderWatch.Core/Services/FolderWatchWorker.cs) ·
+[Rust operation](../../rust/crates/ifw-persistence/src/tombstones.rs).
+
+On Fedora x64 the signed 3.0.4 store and the Rust worker agreed on all 24
+paired calls across two path comparison modes and two journal modes. The
+cutoffs included exact equality, changes of one 100 ns tick, equivalent
+instants with different UTC offsets and repeated calls. After each call the
+observer compared the catalog, values and row IDs in all four tables.
+The permanent worker tests also use the host's original shipping SQL and
+operation fixtures. The signed comparison is recorded in
+`artifacts/rust/rw03-tombstone-expiry-signed/compare-03/verified.json`
+(SHA-256 `b56516225910753024f66a27bd6a7f4790be071c718171dbe91d9b7802354bc6`).
+All 114 persistence tests passed on this host, including nine worker tests
+and seven account history tests.
+[Worker regressions](../../rust/crates/ifw-persistence/tests/storage_worker.rs).
+
 ### RW-03 recording successful transfers
 
 The [account history API](../../rust/crates/ifw-persistence/src/account_history.rs)

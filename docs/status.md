@@ -80,6 +80,12 @@ fallback and individual permission checks before the editor can replace
 the configuration and restart the worker.
 [Connection decisions and test evidence](rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft).
 
+The Rust storage worker can expire tombstones at the cutoff used by the
+shipping sync worker. On Fedora x64 its removal counts and all four SQLite
+tables matched the signed 3.0.4 store after each of 24 paired calls.
+The ordinary daemon startup hook remains open.
+[Tombstone expiry](rust/acceptance.md#rw-03-expiration-of-stored-tombstones).
+
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed
 reference reads using three explicit text profiles. The shared parser also

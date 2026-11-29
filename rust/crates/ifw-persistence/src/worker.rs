@@ -1,4 +1,4 @@
-//! A bounded SQLite worker for transfer history on an already admitted profile.
+//! A bounded SQLite worker for sync history on an already admitted profile.
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
 use ifw_legacy::timestamp::UtcTicks;
 use rusqlite::Connection;
@@ -87,6 +87,7 @@ type Reply<T> = SyncSender<Result<T, HistoryError>>;
 enum Job {
     Get(String, Reply<Option<UtcTicks>>),
     Record(String, UtcTicks, Reply<()>),
+    ExpireTombstones(UtcTicks, Reply<usize>),
 }
 
 /// A cloneable submission handle. All handles share the same admission state.
@@ -115,6 +116,15 @@ impl StorageHandle {
         self.try_submit(|reply| Job::Record(account_scope, completed, reply))
     }
 
+    /// Expire stored tombstones in every account and source through the given
+    /// inclusive UTC cutoff. The receipt reports the count after commit.
+    pub fn try_delete_expired_tombstones(
+        &self,
+        now: UtcTicks,
+    ) -> Result<Receipt<usize>, SubmitError> {
+        self.try_submit(|reply| Job::ExpireTombstones(now, reply))
+    }
+
     fn try_submit<T>(&self, job: impl FnOnce(Reply<T>) -> Job) -> Result<Receipt<T>, SubmitError> {
         let slot = match self.queue.try_lock() {
             Ok(slot) => slot,
@@ -136,7 +146,7 @@ impl StorageHandle {
 /// Outcome after the worker has finished all accepted jobs and joined.
 pub struct StorageShutdown {
     pub connection: Connection,
-    /// Saturating count of failed accepted record attempts, including failures
+    /// Saturating count of failed accepted write attempts, including failures
     /// observed by their callers and attempts followed by a successful retry.
     pub failed_writes: u64,
 }
@@ -167,17 +177,21 @@ impl StorageWorker {
             .spawn(move || {
                 let mut failed_writes = 0_u64;
                 for job in jobs {
-                    match job {
+                    let failed_write = match job {
                         Job::Get(scope, reply) => {
                             let _ = reply.try_send(get_last_successful_sync(&mut db, &scope));
+                            false
                         }
                         Job::Record(scope, completed, reply) => {
-                            let result = record_successful_sync(&mut db, &scope, completed);
-                            if result.is_err() {
-                                failed_writes = failed_writes.saturating_add(1);
-                            }
-                            let _ = reply.try_send(result);
+                            write_result(reply, record_successful_sync(&mut db, &scope, completed))
                         }
+                        Job::ExpireTombstones(now, reply) => write_result(
+                            reply,
+                            crate::tombstones::delete_expired_tombstones(&mut db, now),
+                        ),
+                    };
+                    if failed_write {
+                        failed_writes = failed_writes.saturating_add(1);
                     }
                 }
                 StorageShutdown {
@@ -213,6 +227,12 @@ impl StorageWorker {
             .take();
         Some(thread.join().map_err(|_| ShutdownError::ThreadPanicked))
     }
+}
+
+fn write_result<T>(reply: Reply<T>, result: Result<T, HistoryError>) -> bool {
+    let failed = result.is_err();
+    let _ = reply.try_send(result);
+    failed
 }
 
 impl Drop for StorageWorker {

@@ -17,6 +17,7 @@ pub mod repair_json;
 pub mod repair_model;
 pub mod repair_store;
 mod schema;
+mod tombstones;
 pub mod worker;
 
 pub use album_and_repair::{AlbumAndRepairTables, OwnedAlbum, TimestampRepair};

@@ -371,6 +371,12 @@ transaction using the original stored keys.
 [Album ownership and compatibility](rust/acceptance.md#rw-03-album-ownership-and-repair-records) ·
 [Replay on signed backups](../tools/rust-qa/storage/README.md#rw-03-product-snapshot-reader).
 
+On an initialized profile, submit `try_delete_expired_tombstones` to the
+storage worker with the UTC cutoff. Wait for its receipt off the UI thread.
+Run `cargo test --frozen -p ifw-persistence --test storage_worker` from
+`rust/` to check the shipping expiry boundary, writer contention and retry.
+[Tombstone expiry evidence](rust/acceptance.md#rw-03-expiration-of-stored-tombstones).
+
 The same product library decodes a bounded slice of original YAML bytes.
 It returns the original digest and encoding together with the normalized
 settings. A decoding error permits inspection and prevents conversion to

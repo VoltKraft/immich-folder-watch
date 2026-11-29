@@ -25,11 +25,11 @@ impl fmt::Display for HistoryError {
             Self::Source(error) => error.fmt(out),
             Self::InvalidTimestamp => out.write_str("invalid stored account completion time"),
             Self::Busy => out.write_str("the SQLite database is busy"),
-            Self::UnsafeJournal => out.write_str("account history requires a durable file journal"),
-            Self::UnsafeIsolation => out.write_str("account history requires committed reads"),
+            Self::UnsafeJournal => out.write_str("sync history requires a durable file journal"),
+            Self::UnsafeIsolation => out.write_str("sync history requires committed reads"),
             Self::TransactionActive => out.write_str("the connection already has a transaction"),
-            Self::ReadOnly => out.write_str("account history is read-only"),
-            Self::Database => out.write_str("SQLite account history operation failed"),
+            Self::ReadOnly => out.write_str("sync history is read-only"),
+            Self::Database => out.write_str("SQLite sync history operation failed"),
         }
     }
 }
@@ -45,14 +45,10 @@ impl From<rusqlite::Error> for HistoryError {
     }
 }
 
-fn begin<'db>(
-    db: &'db mut Connection,
-    account_scope: &str,
+pub(crate) fn begin_history(
+    db: &mut Connection,
     behavior: TransactionBehavior,
-) -> Result<Transaction<'db>, HistoryError> {
-    if account_scope.chars().all(char::is_whitespace) {
-        return Err(HistoryError::InvalidAccount);
-    }
+) -> Result<Transaction<'_>, HistoryError> {
     if !db.is_autocommit() {
         return Err(HistoryError::TransactionActive);
     }
@@ -67,6 +63,18 @@ fn begin<'db>(
         )));
     }
     schema::check_sqlite_build(&tx).map_err(HistoryError::Source)?;
+    Ok(tx)
+}
+
+fn begin<'db>(
+    db: &'db mut Connection,
+    account_scope: &str,
+    behavior: TransactionBehavior,
+) -> Result<Transaction<'db>, HistoryError> {
+    if account_scope.chars().all(char::is_whitespace) {
+        return Err(HistoryError::InvalidAccount);
+    }
+    let tx = begin_history(db, behavior)?;
     // The shipping definition gives account_scope and the clock BINARY collation.
     // Additional triggers or indexes could change other rows or reject a completion.
     let qualified: bool = tx.query_one(
@@ -133,6 +141,21 @@ pub fn record_successful_sync(
     completed: UtcTicks,
 ) -> Result<(), HistoryError> {
     let tx = begin(db, account_scope, TransactionBehavior::Immediate)?;
+    require_durable_journal(&tx)?;
+    // Validate even an older completion under the same writer reservation. SQL
+    // MAX orders canonical UTC text chronologically and preserves row identity.
+    current(&tx, account_scope)?;
+    tx.execute(
+        "INSERT INTO main.sync_account_status(account_scope,last_successful_sync_utc) VALUES (?1,?2)
+         ON CONFLICT(account_scope) DO UPDATE SET last_successful_sync_utc =
+             MAX(sync_account_status.last_successful_sync_utc, excluded.last_successful_sync_utc)",
+        [account_scope, &completed.format_sql()],
+    )?;
+    tx.commit()?;
+    Ok(())
+}
+
+pub(crate) fn require_durable_journal(tx: &Transaction<'_>) -> Result<(), HistoryError> {
     let mode: String = tx.query_one("PRAGMA main.journal_mode", [], |r| r.get(0))?;
     let sync: i64 = tx.query_one("PRAGMA main.synchronous", [], |r| r.get(0))?;
     let file_backed: bool = tx.query_one(
@@ -146,15 +169,5 @@ pub fn record_successful_sync(
     {
         return Err(HistoryError::UnsafeJournal);
     }
-    // Validate even an older completion under the same writer reservation. SQL
-    // MAX orders canonical UTC text chronologically and preserves row identity.
-    current(&tx, account_scope)?;
-    tx.execute(
-        "INSERT INTO main.sync_account_status(account_scope,last_successful_sync_utc) VALUES (?1,?2)
-         ON CONFLICT(account_scope) DO UPDATE SET last_successful_sync_utc =
-             MAX(sync_account_status.last_successful_sync_utc, excluded.last_successful_sync_utc)",
-        [account_scope, &completed.format_sql()],
-    )?;
-    tx.commit()?;
     Ok(())
 }

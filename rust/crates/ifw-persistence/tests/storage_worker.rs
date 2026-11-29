@@ -1,9 +1,11 @@
 use ifw_legacy::timestamp::UtcTicks;
 use ifw_persistence::{
+    SnapshotError,
     account_history::HistoryError,
     worker::{QUEUE_CAPACITY, ReceiptError, StorageWorker, SubmitError},
 };
 use rusqlite::Connection;
+use rusqlite::types::Value;
 use std::{
     fs,
     io::ErrorKind,
@@ -17,15 +19,30 @@ use std::{
     time::{Duration, Instant},
 };
 
-#[cfg(unix)]
-const SQL: &str = include_str!("../../../tests/fixtures/legacy/linux/sqlite/sensitive.sql");
-#[cfg(windows)]
-const SQL: &str = include_str!("../../../tests/fixtures/legacy/windows/sqlite/sensitive.sql");
+macro_rules! native_fixture {
+    ($file:literal) => {{
+        #[cfg(unix)]
+        const DATA: &str = include_str!(concat!(
+            "../../../tests/fixtures/legacy/linux/sqlite/",
+            $file
+        ));
+        #[cfg(windows)]
+        const DATA: &str = include_str!(concat!(
+            "../../../tests/fixtures/legacy/windows/sqlite/",
+            $file
+        ));
+        DATA
+    }};
+}
 
 struct Database(PathBuf);
 
 impl Database {
     fn new() -> Self {
+        Self::with_sql(native_fixture!("sensitive.sql"))
+    }
+
+    fn with_sql(sql: &str) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         loop {
             let path = std::env::temp_dir().join(format!(
@@ -43,7 +60,7 @@ impl Database {
             match created {
                 Ok(()) => {
                     let db = Self(path);
-                    db.open().execute_batch(SQL).unwrap();
+                    db.open().execute_batch(sql).unwrap();
                     return db;
                 }
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
@@ -76,6 +93,294 @@ fn stored(db: &Connection, scope: &str) -> String {
         |r| r.get(0),
     )
     .unwrap()
+}
+
+fn state_rows(db: &Connection, table: &str) -> Vec<Vec<Value>> {
+    let mut query = db
+        .prepare(&format!("SELECT rowid,* FROM main.{table} ORDER BY rowid"))
+        .unwrap();
+    let columns = query.column_count();
+    query
+        .query_map([], |row| (0..columns).map(|index| row.get(index)).collect())
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn fixture_expiry() -> UtcTicks {
+    UtcTicks::parse_sql("2024-02-29T03:06:05.1234567+00:00").unwrap()
+}
+
+#[test]
+fn native_shipping_fixtures_match_worker_expiry_at_the_100ns_boundary() {
+    for (sql, observations) in [
+        (
+            native_fixture!("sensitive.sql"),
+            native_fixture!("sensitive.operations.json"),
+        ),
+        (
+            native_fixture!("insensitive.sql"),
+            native_fixture!("insensitive.operations.json"),
+        ),
+    ] {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(observations).unwrap();
+        let case = cases
+            .iter()
+            .find(|entry| entry["Case"] == "tombstone-boundary")
+            .unwrap();
+        let profile = Database::with_sql(sql);
+        let observer = profile.open();
+        let before = state_rows(&observer, "sync_entries");
+        let target: i64 = observer
+            .query_one(
+                "SELECT rowid FROM sync_entries WHERE relative_path='removed.jpg' AND status=1
+             AND tombstone_expires_at_utc=?1",
+                [fixture_expiry().format_sql()],
+                |row| row.get(0),
+            )
+            .unwrap();
+        let worker = StorageWorker::start(profile.open()).unwrap();
+        let client = worker.handle();
+        let expire = |now| {
+            client
+                .try_delete_expired_tombstones(now)
+                .unwrap()
+                .wait()
+                .unwrap() as u64
+        };
+        assert_eq!(
+            expire(tick(fixture_expiry().ticks() - 1)),
+            case["BeforeExpiry"].as_u64().unwrap()
+        );
+        assert_eq!(state_rows(&observer, "sync_entries"), before);
+        assert_eq!(expire(fixture_expiry()), case["AtExpiry"].as_u64().unwrap());
+        let expected: Vec<_> = before
+            .into_iter()
+            .filter(|row| row[0] != Value::Integer(target))
+            .collect();
+        assert_eq!(state_rows(&observer, "sync_entries"), expected);
+        assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
+    }
+}
+
+#[test]
+fn startup_expiry_is_inclusive_across_sources_and_preserves_other_state() {
+    let cutoff = fixture_expiry();
+    for journal_mode in ["DELETE", "WAL"] {
+        let profile = Database::new();
+        let db = profile.open();
+        db.pragma_update(None, "journal_mode", journal_mode)
+            .unwrap();
+        for (rowid, account, source, expiry) in [
+            (-17, "other account", "source A", cutoff.ticks() - 1),
+            (19, "other account", "source B", cutoff.ticks() + 1),
+        ] {
+            db.execute("INSERT INTO main.sync_entries SELECT ?1, ?2, ?2, 'file', 'file', asset_id,
+                       album_name, file_size, last_write_time_utc, direction, status,
+                       last_synchronized_at_utc, ?3 FROM main.sync_entries WHERE relative_path='removed.jpg'",
+                       rusqlite::params![account, source, tick(expiry).format_sql()]).unwrap();
+            db.execute(
+                "UPDATE main.sync_entries SET rowid=? WHERE rowid=last_insert_rowid()",
+                [rowid],
+            )
+            .unwrap();
+        }
+        let mut entries = state_rows(&db, "sync_entries");
+        let control_tables = [
+            "sync_account_status",
+            "sync_timestamp_repairs",
+            "owned_albums",
+        ];
+        let controls = control_tables.map(|table| state_rows(&db, table));
+        let observer = profile.open();
+        let worker = StorageWorker::start(db).unwrap();
+        let client = worker.handle();
+        for (now, removed) in [
+            (cutoff.ticks() - 2, 0),
+            (cutoff.ticks() - 1, 1),
+            (cutoff.ticks(), 1),
+            (cutoff.ticks(), 0),
+            (cutoff.ticks() + 1, 1),
+        ] {
+            let now = tick(now);
+            assert_eq!(
+                client.try_delete_expired_tombstones(now).unwrap().wait(),
+                Ok(removed)
+            );
+            entries.retain(|row| match row.last().unwrap() {
+                Value::Text(expiry) => UtcTicks::parse_sql(expiry).unwrap() > now,
+                Value::Null => true,
+                unexpected => panic!("unexpected fixture expiry {unexpected:?}"),
+            });
+            assert_eq!(state_rows(&observer, "sync_entries"), entries);
+            assert_eq!(
+                control_tables.map(|table| state_rows(&observer, table)),
+                controls
+            );
+        }
+        assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
+        assert_eq!(
+            client.try_delete_expired_tombstones(cutoff).err(),
+            Some(SubmitError::Stopped)
+        );
+    }
+}
+
+#[test]
+fn busy_expiry_commit_rolls_back_and_its_retry_can_complete() {
+    let profile = Database::new();
+    let db = profile.open();
+    db.busy_timeout(Duration::ZERO).unwrap();
+    let before_changes = db.total_changes();
+    let reader = profile.open();
+    reader
+        .execute_batch("PRAGMA main.journal_mode=DELETE; BEGIN")
+        .unwrap();
+    let entries = state_rows(&reader, "sync_entries");
+    let worker = StorageWorker::start(db).unwrap();
+    let client = worker.handle();
+    assert_eq!(
+        client
+            .try_delete_expired_tombstones(fixture_expiry())
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::Busy))
+    );
+    let after_failure = worker.shutdown().unwrap();
+    assert_eq!(after_failure.failed_writes, 1);
+    // A busy BEGIN would precede the DELETE and leave SQLite's change count alone.
+    assert_eq!(after_failure.connection.total_changes() - before_changes, 1);
+    assert!(after_failure.connection.is_autocommit());
+    assert_eq!(
+        state_rows(&after_failure.connection, "sync_entries"),
+        entries
+    );
+    reader.execute_batch("ROLLBACK").unwrap();
+    let retry = StorageWorker::start(after_failure.connection).unwrap();
+    assert_eq!(
+        retry
+            .handle()
+            .try_delete_expired_tombstones(fixture_expiry())
+            .unwrap()
+            .wait(),
+        Ok(1)
+    );
+    assert_eq!(retry.shutdown().unwrap().failed_writes, 0);
+}
+
+#[test]
+fn competing_writer_can_extend_expiry_before_retry_on_the_same_worker() {
+    let profile = Database::new();
+    let writer = profile.open();
+    let db = profile.open();
+    db.busy_timeout(Duration::ZERO).unwrap();
+    let worker = StorageWorker::start(db).unwrap();
+    let client = worker.handle();
+    let cutoff = fixture_expiry();
+    let extended = tick(cutoff.ticks() + 1);
+    writer.execute_batch("BEGIN IMMEDIATE").unwrap();
+    assert_eq!(writer.execute(
+        "UPDATE sync_entries SET tombstone_expires_at_utc=?1 WHERE relative_path='removed.jpg'",
+        [extended.format_sql()],
+    ).unwrap(), 1);
+    let expire = |now| client.try_delete_expired_tombstones(now).unwrap().wait();
+    assert_eq!(
+        expire(cutoff),
+        Err(ReceiptError::History(HistoryError::Busy))
+    );
+    writer.execute_batch("COMMIT").unwrap();
+    let after_extension = state_rows(&writer, "sync_entries");
+    assert_eq!(expire(cutoff), Ok(0));
+    assert_eq!(state_rows(&writer, "sync_entries"), after_extension);
+    writer.pragma_update(None, "user_version", 2).unwrap();
+    assert_eq!(
+        expire(extended),
+        Err(ReceiptError::History(HistoryError::Source(
+            SnapshotError::UnsupportedVersion(2)
+        )))
+    );
+    assert_eq!(state_rows(&writer, "sync_entries"), after_extension);
+    writer.pragma_update(None, "user_version", 1).unwrap();
+    assert_eq!(expire(extended), Ok(1));
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 2);
+    assert_eq!(
+        client.try_delete_expired_tombstones(extended).err(),
+        Some(SubmitError::Stopped)
+    );
+}
+
+#[test]
+fn expiry_refuses_unrecognized_or_malformed_inputs_before_removing_valid_rows() {
+    const UNSUPPORTED: HistoryError = HistoryError::Source(SnapshotError::UnsupportedSchema);
+    const INVALID_EXPIRY: HistoryError =
+        HistoryError::Source(SnapshotError::InvalidValue("tombstone_expires_at_utc"));
+    for (change, expected) in [
+        (
+            "PRAGMA main.user_version=99",
+            HistoryError::Source(SnapshotError::UnsupportedVersion(99)),
+        ),
+        ("PRAGMA main.application_id=7", UNSUPPORTED),
+        ("DROP TABLE sync_timestamp_repairs", UNSUPPORTED),
+        (
+            "CREATE TRIGGER remove_album AFTER DELETE ON sync_entries BEGIN DELETE FROM owned_albums; END",
+            UNSUPPORTED,
+        ),
+        (
+            "CREATE TEMP TRIGGER temp_remove_album AFTER DELETE ON main.sync_entries BEGIN DELETE FROM owned_albums; END",
+            UNSUPPORTED,
+        ),
+        (
+            "CREATE TABLE extra(k TEXT REFERENCES sync_entries ON DELETE CASCADE)",
+            UNSUPPORTED,
+        ),
+        ("PRAGMA read_uncommitted=ON", HistoryError::UnsafeIsolation),
+        ("PRAGMA synchronous=OFF", HistoryError::UnsafeJournal),
+        ("PRAGMA query_only=ON", HistoryError::ReadOnly),
+        ("BEGIN", HistoryError::TransactionActive),
+        (
+            "UPDATE sync_entries SET status=1, tombstone_expires_at_utc='0000' WHERE relative_path='download.bin'",
+            INVALID_EXPIRY,
+        ),
+        (
+            "UPDATE sync_entries SET status=1, tombstone_expires_at_utc=x'FF' WHERE relative_path='download.bin'",
+            INVALID_EXPIRY,
+        ),
+        (
+            "PRAGMA ignore_check_constraints=ON; UPDATE sync_entries SET status=2
+             WHERE relative_path='download.bin'; PRAGMA ignore_check_constraints=OFF",
+            HistoryError::Source(SnapshotError::InvalidValue("status")),
+        ),
+        (
+            "PRAGMA ignore_check_constraints=ON; UPDATE sync_entries SET tombstone_expires_at_utc=NULL
+             WHERE relative_path='removed.jpg'; PRAGMA ignore_check_constraints=OFF",
+            INVALID_EXPIRY,
+        ),
+        (
+            "PRAGMA ignore_check_constraints=ON; UPDATE sync_entries SET tombstone_expires_at_utc=last_write_time_utc
+             WHERE relative_path='download.bin'; PRAGMA ignore_check_constraints=OFF",
+            INVALID_EXPIRY,
+        ),
+    ] {
+        let profile = Database::new();
+        let db = profile.open();
+        db.execute_batch(change).unwrap();
+        let entries = state_rows(&db, "sync_entries");
+        let albums = state_rows(&db, "owned_albums");
+        let before_changes = db.total_changes();
+        let worker = StorageWorker::start(db).unwrap();
+        let actual = worker
+            .handle()
+            .try_delete_expired_tombstones(fixture_expiry())
+            .unwrap()
+            .wait();
+        assert_eq!(actual, Err(ReceiptError::History(expected)), "{change}");
+        let shutdown = worker.shutdown().unwrap();
+        assert_eq!(shutdown.failed_writes, 1);
+        assert_eq!(shutdown.connection.is_autocommit(), change != "BEGIN");
+        assert_eq!(shutdown.connection.total_changes(), before_changes);
+        assert_eq!(state_rows(&shutdown.connection, "sync_entries"), entries);
+        assert_eq!(state_rows(&shutdown.connection, "owned_albums"), albums);
+    }
 }
 
 #[test]
