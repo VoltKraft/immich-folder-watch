@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records per-account completion times on all four targets. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -1158,6 +1158,16 @@ the session's URL and key, and observed four GETs for the earlier snapshot.
 All sessions verified their original files after the checks.
 [Native application fixture](../../tools/rust-qa/config-validation/apply-connection/README.md).
 
+At `d5c51be` Fedora and both Ubuntu targets passed 195 workspace tests.
+The archived Ubuntu Cargo logs include all three session tests and the
+separate TLS trial. Windows ARM64 stopped in Clippy before the workspace
+tests. The temporary directory builder was mutable only in its Unix
+configuration. The fixture now uses each host's directory creation API.
+The Windows log and both Ubuntu readbacks are recorded under
+`artifacts/rust/rw03-settings-session-hosted/d5c51be/partial.json`
+(SHA-256 `c1d30ef08d95274fdd1b1be884bc0349f799cc7793325799afbd4651067fab77`).
+[First three native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46263062412).
+
 #### Shipping API key fallback
 
 An in-process HTTP handler exercised the public access checker from the signed
@@ -1373,6 +1383,25 @@ observed the commit before the first write to the main database. Its
 original process and journal observations are in
 `artifacts/rust/rw03-tombstone-interruption-2923ac6/trial-01/verified.json`
 (SHA-256 `f352ede4cd6329b0fc565bdc4f85be788bea47a174e9383590fba947e80d5666`).
+
+The same source passed 192 workspace tests on Fedora and each native
+Ubuntu architecture, 180 on Windows ARM64 and 179 in the local Windows
+x64 VM. The eleven storage worker tests passed on every target. Each
+hosted architecture completed four restores followed by a shipping worker
+restart. Independent readback checked nine original hosted archives
+(`artifacts/rust/rw03-edited-settings-hosted/2923ac6/verified.json`,
+SHA-256 `3c3992811c52693f8fbe440aea3d355d998c0708859f3248319e0b2125dbb267`).
+[Native workspace and worker results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497687).
+
+The local offline Windows x64 guest also completed the 122-input YAML
+exchange, 32 legacy schema initializations, both application TLS trials
+and the storage comparisons from its original compiler archives. Its
+result under `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-draft-tombstones/verified.json`
+has SHA-256 `2923c1443c0847f735625cbc68127471f2791639873309d8accb3df039687c66`.
+The guest released its 3072 MiB after shutdown.
+[Windows x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497675) ·
+[YAML compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497631) ·
+[Storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497871).
 
 ### RW-03 recording successful transfers
 

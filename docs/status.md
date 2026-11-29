@@ -99,6 +99,9 @@ Two interrupted SQLite commits preserved all four tables. Each ordinary
 retry expired one entry and the second retry expired zero.
 Both Ubuntu architectures passed the same 192 workspace tests. Windows
 ARM64 passed 180, and all three targets passed the transport suite.
+The local Windows x64 guest passed 179 workspace tests, both TLS trials,
+all 122 YAML fixtures and the native storage comparisons. It released its
+3072 MiB after shutdown.
 CodeQL checked 88 Rust sources in both configurations. Linux has the two
 open Digest findings and Windows has zero.
 [Native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497687) ·
@@ -109,6 +112,10 @@ The Rust application now holds its original config file and admitted profile
 directory across an asynchronous check. On Fedora the TLS peer received
 the selected snapshot after a later edit, and a session on a renamed
 directory kept reading its original configuration.
+At `d5c51be` Fedora and both Ubuntu architectures passed 195 tests. The
+Windows ARM64 test build stopped at an unused mutable binding in the
+fixture's directory setup. The corrected fixture preserves the private
+Unix directory mode and uses ordinary directory creation on Windows.
 [Application settings session](rust/acceptance.md#holding-the-profile-through-an-application-check).
 
 The ordinary Rust persistence crate now reads legacy YAML and exposes its

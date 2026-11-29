@@ -192,19 +192,20 @@ impl FileFixture {
         use std::io::ErrorKind;
         use std::sync::atomic::{AtomicU64, Ordering};
         static NEXT: AtomicU64 = AtomicU64::new(0);
-        let mut builder = fs::DirBuilder::new();
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
-        }
         loop {
             let root = std::env::temp_dir().join(format!(
                 "ifw-settings-session-{}-{}",
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-            match builder.create(&root) {
+            #[cfg(unix)]
+            let created = {
+                use std::os::unix::fs::DirBuilderExt;
+                fs::DirBuilder::new().mode(0o700).create(&root)
+            };
+            #[cfg(windows)]
+            let created = fs::create_dir(&root);
+            match created {
                 Ok(()) => return Self(root),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
                 Err(error) => panic!("cannot reserve a synthetic settings directory: {error}"),
