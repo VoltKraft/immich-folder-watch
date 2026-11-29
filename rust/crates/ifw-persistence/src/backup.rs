@@ -107,7 +107,7 @@ fn regular(meta: &fs::Metadata) -> bool {
     meta.is_file()
 }
 
-fn sidecar(path: &Path, suffix: &str) -> PathBuf {
+pub(super) fn sidecar(path: &Path, suffix: &str) -> PathBuf {
     let mut name = path.as_os_str().to_owned();
     name.push(suffix);
     name.into()
@@ -122,7 +122,8 @@ fn vacant(path: &Path) -> Result<(), BackupError> {
     }
 }
 
-fn source_file(path: &Path, need_wal: bool) -> Result<(), BackupError> {
+pub(super) fn check_source_files(path: &Path, need_wal: bool) -> Result<(), BackupError> {
+    ordinary_path(path)?;
     let meta = fs::symlink_metadata(path).map_err(|_| SnapshotError::Unavailable)?;
     if !regular(&meta) {
         return Err(SnapshotError::NotRegularFile.into());
@@ -171,9 +172,8 @@ impl PinnedBackup {
         source: &Path,
         need_wal: bool,
     ) -> Result<(Connection, i64), BackupError> {
-        let path = ordinary_path(source)?;
-        source_file(path, need_wal)?;
-        let source = Connection::open_with_flags(path, READER_FLAGS)?;
+        check_source_files(source, need_wal)?;
+        let source = Connection::open_with_flags(source, READER_FLAGS)?;
         source.busy_timeout(Duration::from_millis(100))?;
         source.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON; BEGIN DEFERRED")?;
         // The first actual read fixes the snapshot, including committed WAL frames.

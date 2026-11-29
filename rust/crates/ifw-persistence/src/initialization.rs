@@ -1,0 +1,304 @@
+//! Initialize a known existing shipping database after sealing its original SQLite view.
+use crate::{
+    SnapshotError,
+    backup::{self, BackupError, PinnedBackup},
+    pre_migration::{ExistingLayout, PreMigrationBackup, inspect_catalog, v1_catalog},
+};
+use rusqlite::{
+    Connection, ErrorCode, OpenFlags, Transaction, TransactionBehavior, config::DbConfig,
+};
+use std::{
+    fmt, fs,
+    io::{self, Read},
+    path::{Path, PathBuf},
+    time::Duration,
+};
+
+/// Journal family independently established by the caller on the admitted profile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SourceJournal {
+    /// Ordinary rollback mode established by the profile owner. Missing WAL
+    /// sidecars alone do not establish this mode on a stopped database.
+    Rollback,
+    /// Active WAL mode with the original ordinary WAL and SHM available.
+    Wal,
+}
+
+/// The original layout and the closed, published backup from this invocation.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Initialization {
+    pub previous: ExistingLayout,
+    pub backup_path: PathBuf,
+}
+
+/// State of the source transaction when initialization returned an error.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SourceOutcome {
+    /// The initializer had not started its write transaction.
+    Unchanged,
+    /// SQLite rolled back the reserved transaction successfully.
+    RolledBack,
+    /// The commit or rollback result requires inspection before another attempt.
+    Uncertain,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum InitializationFailure {
+    Backup(BackupError),
+    Source(SnapshotError),
+    Busy,
+    Database,
+    UnsafeJournal,
+    ReadOnly,
+}
+
+impl fmt::Display for InitializationFailure {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Backup(error) => error.fmt(out),
+            Self::Source(error) => error.fmt(out),
+            Self::Busy => out.write_str("SQLite initialization was busy"),
+            Self::Database => out.write_str("SQLite initialization failed"),
+            Self::UnsafeJournal => out.write_str("the source journal requires separate admission"),
+            Self::ReadOnly => out.write_str("the source database opened read-only"),
+        }
+    }
+}
+
+/// A known published backup remains available even if the source commit fails.
+/// An uncertain publication is reported by the backup error for the requested
+/// sequence. Its reserved directory requires inspection before recovery.
+#[derive(PartialEq, Eq)]
+pub struct InitializationError {
+    pub cause: InitializationFailure,
+    pub backup_path: Option<PathBuf>,
+    pub outcome: SourceOutcome,
+}
+
+impl fmt::Debug for InitializationError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        out.debug_struct("InitializationError")
+            .field("cause", &self.cause)
+            .field("backup_published", &self.backup_path.is_some())
+            .field("outcome", &self.outcome)
+            .finish()
+    }
+}
+
+impl fmt::Display for InitializationError {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(out, "{} (source {:?})", self.cause, self.outcome)
+    }
+}
+impl std::error::Error for InitializationError {}
+
+impl From<rusqlite::Error> for InitializationFailure {
+    fn from(error: rusqlite::Error) -> Self {
+        match error.sqlite_error_code() {
+            Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => Self::Busy,
+            Some(ErrorCode::ReadOnly) => Self::ReadOnly,
+            _ => Self::Database,
+        }
+    }
+}
+
+fn source_failure(error: BackupError) -> InitializationFailure {
+    match error {
+        BackupError::Source(cause) => InitializationFailure::Source(cause),
+        BackupError::Busy => InitializationFailure::Busy,
+        other => InitializationFailure::Backup(other),
+    }
+}
+
+fn before(cause: InitializationFailure) -> InitializationError {
+    InitializationError {
+        cause,
+        backup_path: None,
+        outcome: SourceOutcome::Unchanged,
+    }
+}
+
+fn abort(
+    tx: Transaction<'_>,
+    cause: InitializationFailure,
+    backup_path: Option<PathBuf>,
+) -> InitializationError {
+    // A failed COMMIT can leave the transaction active (e.g. an unrelated reader
+    // in rollback mode). Observe the explicit rollback before closing the writer.
+    let outcome = if !tx.is_autocommit() && tx.rollback().is_ok() {
+        SourceOutcome::RolledBack
+    } else {
+        SourceOutcome::Uncertain
+    };
+    InitializationError {
+        cause,
+        backup_path,
+        outcome,
+    }
+}
+
+fn admit_journal(source: &Path, journal: SourceJournal) -> Result<(), InitializationFailure> {
+    backup::check_source_files(source, journal == SourceJournal::Wal).map_err(source_failure)?;
+    // On this admitted, single-database profile SQLite finalizes a rollback
+    // journal by deleting it, truncating it, or zeroing the first 28 bytes.
+    // Opening a writable connection against a hot journal could recover the
+    // source before its state has been accepted and backed up.
+    let path = backup::sidecar(source, "-journal");
+    let mut file = match fs::File::open(path) {
+        Ok(file) => file,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
+        Err(_) => return Err(InitializationFailure::UnsafeJournal),
+    };
+    let len = file
+        .metadata()
+        .map_err(|_| InitializationFailure::UnsafeJournal)?
+        .len()
+        .min(28) as usize;
+    let mut header = [0; 28];
+    file.read_exact(&mut header[..len])
+        .map_err(|_| InitializationFailure::UnsafeJournal)?;
+    if header != [0; 28] {
+        return Err(InitializationFailure::UnsafeJournal);
+    }
+    Ok(())
+}
+
+fn open_writer(source: &Path, journal: SourceJournal) -> Result<Connection, InitializationFailure> {
+    let flags = OpenFlags::SQLITE_OPEN_READ_WRITE
+        | OpenFlags::SQLITE_OPEN_NOFOLLOW
+        | OpenFlags::SQLITE_OPEN_PRIVATE_CACHE;
+    let db = Connection::open_with_flags(source, flags)?;
+    if db.is_readonly("main")? {
+        return Err(InitializationFailure::ReadOnly);
+    }
+    db.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)?;
+    db.busy_timeout(Duration::from_millis(100))?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA main.synchronous=FULL")?;
+    let sync: i64 = db.query_one("PRAGMA main.synchronous", [], |r| r.get(0))?;
+    let mode: String = db.query_one("PRAGMA main.journal_mode", [], |r| r.get(0))?;
+    let allowed = match journal {
+        SourceJournal::Rollback => matches!(mode.as_str(), "delete" | "truncate" | "persist"),
+        SourceJournal::Wal => mode == "wal",
+    };
+    if !allowed || sync < 2 {
+        return Err(InitializationFailure::UnsafeJournal);
+    }
+    Ok(db)
+}
+
+fn backup_reserved(
+    tx: &Transaction<'_>,
+    source: &Path,
+    journal: SourceJournal,
+    root: &Path,
+    sequence: u64,
+) -> Result<Initialization, InitializationFailure> {
+    let version: i64 = tx.query_one("PRAGMA main.user_version", [], |r| r.get(0))?;
+    let previous = inspect_catalog(tx, version).map_err(InitializationFailure::Source)?;
+    let pin = match journal {
+        SourceJournal::Rollback => PreMigrationBackup::open_rollback(source),
+        SourceJournal::Wal => PreMigrationBackup::open(source),
+    }
+    .map_err(source_failure)?;
+    if pin.layout() != previous {
+        return Err(InitializationFailure::Source(
+            SnapshotError::UnsupportedSchema,
+        ));
+    }
+    let backup_path = pin
+        .save(root, sequence)
+        .map_err(InitializationFailure::Backup)?;
+    Ok(Initialization {
+        previous,
+        backup_path,
+    })
+}
+
+fn extend_schema(tx: &Transaction<'_>, layout: ExistingLayout) -> rusqlite::Result<()> {
+    if !(layout.has_owned_albums && layout.has_timestamp_repairs && layout.has_account_status) {
+        // Preserve the catalog's existing LF/CRLF convention in new definitions.
+        let crlf: bool = tx.query_one(
+            "SELECT instr(sql, char(13)||char(10)) <> 0 FROM main.sqlite_schema WHERE name='sync_entries'",
+            [], |r| r.get(0),
+        )?;
+        for (present, ddl) in [
+            (layout.has_owned_albums, v1_catalog::OWNED_ALBUMS),
+            (layout.has_timestamp_repairs, v1_catalog::TIMESTAMP_REPAIRS),
+            (layout.has_account_status, v1_catalog::ACCOUNT_STATUS),
+        ] {
+            if !present {
+                if crlf {
+                    tx.execute_batch(&ddl.replace('\n', "\r\n"))?;
+                } else {
+                    tx.execute_batch(ddl)?;
+                }
+            }
+        }
+    }
+    if !layout.has_account_status {
+        tx.execute(
+            "INSERT INTO main.sync_account_status(account_scope, last_successful_sync_utc)
+             SELECT account_scope, MAX(last_synchronized_at_utc)
+             FROM main.sync_entries WHERE status = 0 GROUP BY account_scope",
+            [],
+        )?;
+    }
+    if layout.user_version == 0 {
+        tx.pragma_update(Some("main"), "user_version", 1)?;
+    }
+    Ok(())
+}
+
+/// Back up one admitted v0/v1 database and initialize its missing shipping tables.
+///
+/// The caller owns the private profile, all ancestor names and aliases, and the
+/// established journal family throughout this call. For WAL the caller admits a
+/// live WAL and SHM. Windows requires single-link provenance for the database
+/// and sidecars. The backup destination follows [`PinnedBackup::save`].
+/// An application taking over a live profile must separately exclude old workers
+/// and their re-entry. This storage operation holds a SQLite writer reservation.
+///
+/// The writer opens the existing file with a private cache and FULL synchronous
+/// mode. A pending rollback journal requires separate recovery. A fresh reader
+/// backs up the committed view while the write reservation prevents a competing
+/// SQLite commit. DDL and the optional transfer-history backfill commit together.
+///
+/// Every invocation requires a fresh backup sequence, including an already
+/// complete v1 layout. Existing account history is preserved. After an error
+/// retain any returned backup and inspect uncertain outcomes before retrying.
+pub fn initialize_existing(
+    source: &Path,
+    journal: SourceJournal,
+    private_backup_root: &Path,
+    sequence: u64,
+) -> Result<Initialization, InitializationError> {
+    admit_journal(source, journal).map_err(before)?;
+    // Inspect through a read-only connection before opening a writer. Keep its
+    // read transaction until reservation, then obtain a fresh view under the
+    // reservation because WAL writers could have committed since this first read.
+    let (preflight, version) = PinnedBackup::read_view(source, journal == SourceJournal::Wal)
+        .map_err(source_failure)
+        .map_err(before)?;
+    if !matches!(version, 0 | 1) {
+        return Err(before(InitializationFailure::Source(
+            SnapshotError::UnsupportedVersion(version),
+        )));
+    }
+    let mut writer = open_writer(source, journal).map_err(before)?;
+    let tx = writer
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(InitializationFailure::from)
+        .map_err(before)?;
+    drop(preflight);
+    let result = match backup_reserved(&tx, source, journal, private_backup_root, sequence) {
+        Ok(result) => result,
+        Err(cause) => return Err(abort(tx, cause, None)),
+    };
+    // Keep the transaction object through COMMIT errors to check the rollback.
+    if let Err(error) =
+        extend_schema(&tx, result.previous).and_then(|()| tx.execute_batch("COMMIT"))
+    {
+        return Err(abort(tx, error.into(), Some(result.backup_path)));
+    }
+    Ok(result)
+}

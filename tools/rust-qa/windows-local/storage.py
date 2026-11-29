@@ -20,6 +20,7 @@ sys.path.insert(0, str(QA))
 from evidence import relative_member, sha256, verify_fixture, write_json
 from product_albums import observation as album_observation
 from product_backup import observation as backup_observation
+from product_initialization import run as run_initialization
 from product_repairs import observation as repair_observation
 from realtime.guest import verify_host, verify_sources
 
@@ -29,6 +30,7 @@ WRITER = 'album_operations.exe'
 READER = 'snapshot_rows.exe'
 REPAIRS = 'repair_operations.exe'
 BACKUP = 'wal_snapshot.exe'
+INITIALIZER = 'initialize_profile.exe'
 WORKER_BACKUP = 'worker_snapshot.exe'
 WORKER_VALIDATOR = 'worker_activity_backup.exe'
 WORKER_TESTS = 'worker-tests/ImmichFolderWatch.Tests.Core.dll'
@@ -51,13 +53,13 @@ def unpack(archive, expected, revision, fixtures, scratch):
                     or index['fixtureManifestSha256'] != sha256(fixtures / 'manifest.json')
                     or index['lockSha256'] != sha256(QA / 'storage/Cargo.lock')
                     or sorted(names) != sorted([*files, 'storage-build.json'])
-                    or not {WRITER, READER, REPAIRS, BACKUP} <= files.keys()
+                    or not {WRITER, READER, REPAIRS, BACKUP, INITIALIZER} <= files.keys()
                     or files[EXE] != index['rustExecutableSha256'] or files[DLL] != index['csharpAssemblySha256']):
                 raise ValueError('Native compiler or test corpus identity differs')
             for name, checksum in files.items():
                 path = scratch / relative_member(name)
                 if (path == scratch or not path.resolve().is_relative_to(scratch)
-                        or name not in {EXE, WRITER, READER, REPAIRS, BACKUP, WORKER_BACKUP, WORKER_VALIDATOR}
+                        or name not in {EXE, WRITER, READER, REPAIRS, BACKUP, INITIALIZER, WORKER_BACKUP, WORKER_VALIDATOR}
                         and not name.startswith(('compiler/', 'dotnet/', 'worker-tests/'))):
                     raise ValueError('Unexpected native compiler output')
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -71,7 +73,7 @@ def unpack(archive, expected, revision, fixtures, scratch):
     return index, inputs
 
 
-def worker_compiler_inputs(area, files):
+def verify_compiler_inputs(area, files):
     worker_files = {WORKER_TESTS, 'compiler/activity-reference-build.log',
                     'worker-tests/ImmichFolderWatch.Tests.Core.deps.json',
                     'worker-tests/ImmichFolderWatch.Tests.Core.runtimeconfig.json',
@@ -80,7 +82,8 @@ def worker_compiler_inputs(area, files):
                     'worker-tests/xunit.runner.visualstudio.testadapter.dll'}
     if not worker_files.issubset(files):
         raise ValueError('Missing shipping worker test or compiler inputs')
-    for exe, project, log in ((WORKER_BACKUP, 'ifw-persistence', 'product-build.log'),
+    for exe, project, log in ((INITIALIZER, 'ifw-persistence', 'product-build.log'),
+                              (WORKER_BACKUP, 'ifw-persistence', 'product-build.log'),
                               (WORKER_VALIDATOR, 'storage', 'worker-backup-build.log')):
         name = Path(exe).stem
         matches = []
@@ -172,10 +175,10 @@ def run(archive, expected, output, dotnet, worker_sdk):
     with TemporaryDirectory(dir=output) as tmp:
         area = Path(tmp)
         build, inputs = unpack(archive, expected, revision, fixtures, area)
-        worker_compiler_inputs(area, build['files'])
+        verify_compiler_inputs(area, build['files'])
         machine = runpy.run_path(str(QA / 'windows-performance/build.py'))['pe_machine']
-        if any(machine(path) != 0x8664 for path in (area / EXE, area / WRITER, area / READER, area / REPAIRS,
-                                                     area / BACKUP, area / WORKER_BACKUP, area / WORKER_VALIDATOR, dotnet)):
+        programs = [EXE, WRITER, READER, REPAIRS, BACKUP, INITIALIZER, WORKER_BACKUP, WORKER_VALIDATOR]
+        if any(machine(path) != 0x8664 for path in [dotnet, *(area / name for name in programs)]):
             raise ValueError('The native programs require AMD64 PE images')
         env = {k: v for k, v in os.environ.items() if k.upper() in
                {'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PROCESSOR_ARCHITECTURE'}}
@@ -193,13 +196,15 @@ def run(archive, expected, output, dotnet, worker_sdk):
         repairs = repair_observation(output / 'product-repairs', area / REPAIRS, 'windows', 'x64')
         backups = backup_observation(output / 'product-backup', area / BACKUP, area / DLL,
                                      area / 'dotnet/ImmichFolderWatch.Core.dll', 'windows', 'x64')
+        initialization = run_initialization(output / 'product-initialization', area / INITIALIZER, area / DLL,
+                                            str(dotnet), env, 'windows', 'x64')
         activities = worker_restarts(output, area, revision, worker_sdk, env)
     rust, csharp = native_results(databases, inputs)
     verify_fixture(fixtures, 'windows')
     write_json(output / 'guest.json', {'revision': revision, 'compilerRun': build['compilerRun'], 'target': TARGET,
                'archiveSha256': expected, 'dotnetSha256': DOTNET, 'host': platform.node(), 'os': platform.platform(),
                'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'productRepairs': repairs,
-               'productBackup': backups, 'workerActivity': activities,
+               'productBackup': backups, 'productInitialization': initialization, 'workerActivity': activities,
                'files': {p.relative_to(output).as_posix(): sha256(p)
                                                         for p in sorted(output.rglob('*')) if p.is_file()}})
 

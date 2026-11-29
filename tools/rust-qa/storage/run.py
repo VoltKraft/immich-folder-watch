@@ -22,6 +22,7 @@ import uuid
 from evidence import external_lock, sha256, target_graph, verify_fixture, verify_sources, write_json
 from product_albums import observation as album_observation
 from product_backup import observation as backup_observation
+from product_initialization import run as compare_initialization
 from product_repairs import observation as repair_observation
 
 
@@ -122,6 +123,8 @@ def main() -> int:
                         help="Exchange pending repairs and compare transaction outcomes with the shipping store")
     parser.add_argument("--product-backup", action="store_true",
                         help="Compare two pinned product snapshots across concurrent shipping WAL commits")
+    parser.add_argument("--product-initialization", action="store_true",
+                        help="Initialize legacy databases with Rust and compare both starts with the shipping store")
     parser.add_argument("--repair-codec", action="store_true",
                         help="Read synthetic repair journals with the Linux shipping store and compare Rust timestamp scalars")
     parser.add_argument("--worker-activity", action="store_true",
@@ -159,7 +162,8 @@ def main() -> int:
     product_repairs = args.product_repairs or args.compile_for_local_vm
     product_backup = args.product_backup or args.compile_for_local_vm
     worker_handoff = args.worker_activity or args.compile_for_local_vm
-    build_product = product_albums or product_repairs or product_backup or worker_handoff
+    product_initialization = args.product_initialization or args.compile_for_local_vm
+    build_product = product_albums or product_repairs or product_backup or worker_handoff or product_initialization
     if build_product or args.repair_codec:
         workspace = ROOT / "rust"
         crate = workspace / "crates/ifw-persistence"
@@ -333,6 +337,8 @@ def main() -> int:
                 examples.append("repair_operations")
             if product_backup:
                 examples.append("wal_snapshot")
+            if product_initialization:
+                examples.append("initialize_profile")
             if worker_handoff:
                 examples.append("worker_snapshot")
             command("product-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
@@ -359,6 +365,11 @@ def main() -> int:
             result["productBackup"] = backup_observation(destination, writer, assembly,
                                                        assembly.with_name("ImmichFolderWatch.Core.dll"),
                                                        native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+        if product_initialization and not args.compile_for_local_vm:
+            result["productInitialization"] = compare_initialization(
+                output / "product-initialization", binaries["initialize_profile"], assembly, dotnet,
+                env, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+            write_json(output / "result.json", result)
         if worker_handoff:
             command("worker-backup-build", ["cargo", "build", "--manifest-path", str(MANIFEST), "--frozen",
                                             "--release", "--target", args.target, "--example", "worker_activity_backup",

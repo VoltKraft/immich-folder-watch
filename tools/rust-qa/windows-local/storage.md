@@ -2,7 +2,7 @@
 
 The [storage compiler](../../../.github/workflows/rust-windows-x64-storage-build.yaml)
 exports the SQLite assessment, the product album and repair examples, the
-snapshot reader, both product backup examples, the worker donor validator and
+snapshot reader, profile initializer, both product backup examples, the worker donor validator and
 the .NET 10 readback and worker test assemblies with their dependencies.
 The [guest adapter](storage.py) uses the original
 ZIP from Actions and the Windows legacy corpus from the exact compiler
@@ -36,6 +36,12 @@ the existing C# store to read both Rust outputs and their backups. It
 retains the programs' independent logs, their JSON output, the physical
 databases and the SHA-256 of every output. The [storage assessment](../../../docs/rust/rw02-storage-inputs.md)
 describes the quiescent WAL and finalized rollback-journal cases.
+
+For existing profiles, the guest runs `initialize_profile.exe` and the shipping
+C# store against separate copies of the same historical database. The 32 cases
+cover both path case modes and reopening the initialized profile. Keep the
+original databases and their readbacks from `product-initialization/` together
+with the `productInitialization` entry in `guest.json`.
 
 The same guest restarts the shipping C# worker after a download, upload,
 deletion and interrupted timestamp repair. Each restart consumes the backup

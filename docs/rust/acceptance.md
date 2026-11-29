@@ -343,6 +343,32 @@ The Rust initializer still needs to own the writer reservation, validate
 the authorized database identity and keep it stable through commit. Platform
 ownership and legacy worker handover have independent gates.
 
+### RW-03 initialization of existing databases
+
+The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)
+takes an existing, admitted v0/v1 database and its known journal mode. It
+reserves the SQLite writer, publishes a consistent backup from a second
+connection, creates missing optional tables, backfills newly created account
+history from synchronized entries and commits under the same reservation.
+A later failure retains any confirmed backup. The returned error reports
+whether the source transaction rolled back or requires inspection. Callers
+must own the profile and keep its database and journal names stable throughout
+the operation. Establishing that ownership during live application handover
+remains a separate requirement.
+[Native comparison procedure](../../tools/rust-qa/storage/README.md#initialization-of-existing-databases).
+
+On Fedora x64, the package passed all six new integration tests. Every
+one of the 64 C# layouts was exercised under both rollback journal and WAL.
+A reader blocked an actual commit after the original backup was published.
+Rust reported the rollback and the backup path, and a retry succeeded.
+Separately, the shipping C# store and the Rust initializer produced the same
+four tables, values and row IDs in 32 native fixture cases. Both starts were
+checked, including the account clock after a metadata-only edit. Independent
+review verified every original and both generations against the shipping store.
+The Fedora receipt under `artifacts/rust/rw03-initialization-local/differential-02/result.json`
+has SHA-256 `251f20dcd9e1cb645882f834737852a2ec5e8d98342b8039db479f76ed25effd`.
+The same directory retains the Rust executable and both C# assemblies.
+
 ### RW-03 product WAL backup
 
 The product backup reader pins a v1 SQLite read transaction before copying

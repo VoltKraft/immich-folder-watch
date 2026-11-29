@@ -175,7 +175,7 @@ jobs:
           NUGET_PACKAGES: ${{ github.workspace }}/artifacts/rust/assessment-nuget
         run: |
           export PATH="$PWD/artifacts/rust/toolchain/bin:$PATH"
-          options=(--worker-activity --product-albums --product-repairs --product-backup)
+          options=(--worker-activity --product-albums --product-repairs --product-backup --product-initialization)
           if [[ "$RUNNER_OS" == Linux ]]; then options+=(--repair-codec); fi
           python3 -B tools/rust-qa/storage/run.py "$NATIVE_TARGET" "${options[@]}" \
             --output "artifacts/rust/worker-backup-native/$NATIVE_TARGET"

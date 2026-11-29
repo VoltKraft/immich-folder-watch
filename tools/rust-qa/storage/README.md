@@ -44,6 +44,31 @@ disagree and checks the original database hash. The top-level `result.json`
 records the row and counts under `storedKeys.newEntries`. Each standalone
 database is available under `native-insert-*`.
 
+### Initialization of existing databases
+
+Run `--product-initialization` from the storage driver to compare the Rust
+initializer with the shipping C# store on the current native platform.
+
+```sh
+python3 -B tools/rust-qa/storage/run.py x86_64-unknown-linux-gnu --product-initialization \
+  --output artifacts/rust/storage-native/initialize-linux-x64
+```
+
+Each of 32 private profiles starts with a known v0/v1 layout from the C#
+corpus. Rust holds a write reservation while a second SQLite connection
+saves the original layout. The test then compares every table, column,
+row ID and schema definition with a separately initialized C# copy. A
+second run changes one mapping's timestamp before reopening both copies.
+The shipping account history must keep its original value. The C# store
+also opens separate copies of the two Rust results.
+
+For each case, `product-initialization/` retains the input database, both
+original Rust backups, the first and final initialized states and the
+shipping readbacks. Each stage records the executable and assembly hashes.
+The [local Windows x64 guest](../windows-local/storage.md) uses the
+original compiler archive. The [Rust integration tests](../../../rust/crates/ifw-persistence/tests/initialize_existing.rs)
+also exercise a competing writer, a blocked commit and retry behavior.
+
 ### Restore after a synthetic download
 
 `--worker-activity` adds the shipping worker to the same native SQLite

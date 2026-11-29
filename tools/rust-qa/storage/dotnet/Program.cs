@@ -19,6 +19,11 @@ internal static class Program
             ProductWalBackup.Capture(root, phase);
             return;
         }
+        if (args is ["--product-initialization", var initRoot, var initPhase])
+        {
+            await ProductInitialization.CompareAsync(initRoot, initPhase);
+            return;
+        }
         if (args is ["--product-backup", var backupWriter, var backupOutput])
         {
             await ProductWalBackup.RunAsync(backupWriter, backupOutput);

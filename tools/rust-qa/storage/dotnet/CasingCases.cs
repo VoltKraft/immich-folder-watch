@@ -67,7 +67,7 @@ internal static partial class CasingCases
         return (os, arch);
     }
 
-    private static string ArtifactDirectory(string destination)
+    internal static string ArtifactDirectory(string destination)
     {
         var root = Path.GetFullPath("artifacts/rust") + Path.DirectorySeparatorChar;
         var output = Path.TrimEndingDirectorySeparator(Path.GetFullPath(destination));

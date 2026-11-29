@@ -54,9 +54,10 @@ optional tables. All four native platforms passed the 64 corpus configurations
 and the refusal and WAL tests. Windows passed 82 workspace tests per target
 and Linux passed 89. The local Windows guest shut down after its run with
 3072 MiB. On Fedora the C# store also initialized and reopened all 64 backup
-copies with the expected account history. The next storage step is atomic Rust
-initialization on an admitted private database with its backup and writer
-reservation held across the transition. Windows ARM64 desktop observations
+copies with the expected account history. The new Rust initializer now holds its write reservation across backup,
+creation of missing tables and the one-time history backfill. See the
+[initialization evidence](rust/acceptance.md#rw-03-initialization-of-existing-databases)
+for native comparisons and the conditions needed to use it on a live profile. Windows ARM64 desktop observations
 remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·

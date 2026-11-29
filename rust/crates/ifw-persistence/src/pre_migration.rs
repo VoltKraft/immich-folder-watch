@@ -5,7 +5,7 @@ use crate::{
     schema,
 };
 use rusqlite::Connection;
-mod v1_catalog;
+pub(crate) mod v1_catalog;
 use std::path::{Path, PathBuf};
 
 /// Original metadata from the same read transaction that supplies the backup.
@@ -88,7 +88,10 @@ fn catalog(db: &Connection, limit: usize) -> Result<Vec<CatalogObject>, Snapshot
     Ok(objects)
 }
 
-fn inspect_existing(db: &Connection, version: i64) -> Result<ExistingLayout, SnapshotError> {
+pub(crate) fn inspect_catalog(
+    db: &Connection,
+    version: i64,
+) -> Result<ExistingLayout, SnapshotError> {
     if !matches!(version, 0 | 1) {
         return Err(SnapshotError::UnsupportedVersion(version));
     }
@@ -104,7 +107,9 @@ fn inspect_existing(db: &Connection, version: i64) -> Result<ExistingLayout, Sna
         has_timestamp_repairs: schema::check_timestamp_repairs(db)?,
     };
     let reference = Connection::open_in_memory()?;
-    reference.execute_batch(v1_catalog::SHIPPING_DDL)?;
+    for statement in v1_catalog::SHIPPING_DDL {
+        reference.execute_batch(statement)?;
+    }
     let mut expected = catalog(&reference, usize::MAX)?;
     expected.retain(|object| match object.table.as_str() {
         "sync_account_status" => layout.has_account_status,
@@ -115,6 +120,11 @@ fn inspect_existing(db: &Connection, version: i64) -> Result<ExistingLayout, Sna
     if catalog(db, expected.len())? != expected {
         return Err(SnapshotError::UnsupportedSchema);
     }
+    Ok(layout)
+}
+
+fn inspect_existing(db: &Connection, version: i64) -> Result<ExistingLayout, SnapshotError> {
+    let layout = inspect_catalog(db, version)?;
     let mut integrity = db.prepare("PRAGMA main.integrity_check")?;
     let result = integrity.query_row([], |row| row.get::<_, String>(0))?;
     // SQLite 3.54.1 omits CHECK expressions from its parsed schema on a
