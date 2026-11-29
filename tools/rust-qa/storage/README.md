@@ -57,11 +57,19 @@ python3 -B tools/rust-qa/storage/run.py x86_64-unknown-linux-gnu --worker-activi
 The first worker downloads `photo.jpg`, records its mapping and account Last
 Sync, and stops. Its private watch directory remains alive. Rust inspects
 both finalized backups. It must reject the earlier backup before creating
-an output. It uses SQLite's backup API on the later one and rereads all
-four tables. The second worker receives those exact returned bytes in a
-disposable copy and reconciles the original watch directory. Its
-xUnit output identifies both the JSON observations and the backup it consumed.
-The default C# reference continues to run its own restore on all four targets.
+an output. The native `worker_snapshot` executable calls
+`ifw_persistence::backup::PinnedBackup::open_rollback` on the later donor.
+The validator checks the product snapshot and creates an exclusive hard link
+to it at `exchange/returned.db`. The second worker receives these exact bytes
+and reconciles the original watch directory. Its xUnit result identifies both
+the observed activity and the backup it consumed.
+
+All four scenarios retain the sealed product snapshot, the stale-donor refusal,
+the returned database and `product-handoff.json`. The replay compares the schema
+and all rows, including SQLite row IDs. The native run retains both Rust
+executables under `worker-executables/`. The local Windows x64 guest takes
+its executables and worker test assembly from the original compiler archive.
+See the [Windows storage procedure](../windows-local/storage.md).
 
 ### Restore after a synthetic upload
 

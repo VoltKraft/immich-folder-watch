@@ -9,6 +9,7 @@ guest result and logs together. Use a fresh output directory for each trial.
 
 For SQLite and the legacy C# store, use the [native storage readback](storage.md)
 with the original compiler ZIP and a private Windows x64 .NET 10.0.12 runtime.
+The shipping worker restart tests also use the original .NET SDK 10.0.401 win-x64 ZIP.
 
 For the eleven desktop resource limits, run the [installed WPF and ordinary x64 editor comparison](performance.md) on the same standard-user console.
 

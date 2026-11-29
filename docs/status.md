@@ -45,8 +45,10 @@ workspace tests after the Clippy correction and the Linux hosts each passed
 selections also include the legacy timestamp sources introduced at `9186965`.
 On Fedora x64 the shipping worker restarted from actual product backups
 after a synthetic download, upload, deletion and interrupted timestamp repair.
-The next storage check is the same product-backup handoff in the native
-Windows and Linux ARM64 worker trials.
+The native worker harness now builds the product backup example and hands its
+sealed file to the shipping worker. Each case retains the executable hashes,
+the earlier donor refusal, and the restarted worker's xUnit result. The
+four-scenario run on Windows and Linux ARM64 is pending.
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·
 [Timestamp observations](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·

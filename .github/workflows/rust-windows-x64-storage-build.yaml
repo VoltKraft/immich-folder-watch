@@ -10,6 +10,10 @@ on:
       - 'Directory.Build.*'
       - 'NuGet.Config'
       - 'src/ImmichFolderWatch.Core/**'
+      - 'src/ImmichFolderWatch.Immich/**'
+      - 'src/ImmichFolderWatch.App.Shared/**'
+      - 'src/ImmichFolderWatch.App.Linux/Platform/**'
+      - 'src/ImmichFolderWatch.Tests.Core/**'
       - 'rust/Cargo.toml'
       - 'rust/Cargo.lock'
       - 'rust/.cargo/config.toml'
@@ -21,6 +25,9 @@ on:
       - 'rust/tests/fixtures/legacy/linux/sqlite/*.sql'
       - 'tools/rust-qa/storage/**'
       - 'tools/rust-qa/windows-local/storage.py'
+      - 'tools/rust-qa/windows-performance/native.py'
+      - 'tools/RustCompatibilityOracle/verify_activity.py'
+      - 'tools/RustCompatibilityOracle/verify_rollback.py'
       - 'tools/rust-qa/workspace_sources.py'
       - 'tools/rust-qa/check-toolchain.py'
       - 'tools/rust-qa/install-toolchain.sh'
@@ -51,7 +58,7 @@ jobs:
         shell: bash
         run: bash tools/rust-qa/install-toolchain.sh x86_64-pc-windows-msvc
 
-      - name: Build the audited SQLite assessment and shipping-format reader
+      - name: Build the SQLite assessment, product backups and shipping worker tests
         shell: pwsh
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64

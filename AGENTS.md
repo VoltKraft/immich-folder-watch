@@ -168,7 +168,9 @@ to reconcile project decisions, defaults, and recorded state.
   Use the [worker activity reference](docs/development.md#download-activity-backups-and-restart)
   and [native Rust backup trials](tools/rust-qa/storage/README.md#restore-after-a-synthetic-download)
   for synthetic downloads, uploads, deletions and interrupted timestamp repairs.
-  Each restarted C# worker consumes the backup returned by Rust.
+  Each restarted C# worker consumes the sealed backup from the
+  [product backup example](rust/crates/ifw-persistence/examples/worker_snapshot.rs).
+  Retain the two native executables and match the returned database to the worker's xUnit result.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the
   qualified components, native resource limits and remaining desktop checks.
   Follow the [Windows import-library reconstruction](docs/rust/rw02-windows-imports.md)

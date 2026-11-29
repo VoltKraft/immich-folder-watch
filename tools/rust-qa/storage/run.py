@@ -73,13 +73,14 @@ def confirm_sources(fixtures: Path, extra_inputs: list[Path], archived: dict) ->
         raise ValueError("Assessment sources changed during execution: " + ", ".join(changed))
 
 
-def run_worker_activities(output, result, probe, test_assembly, dotnet, env, target):
+def run_worker_activities(output, result, probe, product_writer, test_assembly, dotnet, env, target):
     from worker_activity import SCENARIOS, run as run_activity
 
     def executable_hashes():
         if shutil.which(dotnet, path=env.get("PATH")) is None:
             raise FileNotFoundError(f"Worker test launcher is unavailable: {dotnet}")
-        return {"rustExecutable": sha256(probe), "testAssembly": sha256(test_assembly)}
+        return {"rustExecutable": sha256(probe), "productExecutable": sha256(product_writer),
+                "testAssembly": sha256(test_assembly)}
 
     originals = executable_hashes()
     activity = result["workerActivity"] = originals.copy()
@@ -88,7 +89,7 @@ def run_worker_activities(output, result, probe, test_assembly, dotnet, env, tar
         field = "readback" if kind == "download" else kind + "Readback"
         try:
             activity[field] = run_activity(output / name, probe, test_assembly, dotnet, env,
-                                           target, result["source"], kind=kind)
+                                           target, result["source"], kind=kind, product_executable=product_writer)
         except Exception as error:
             # Leave the original case directory, worker log, databases and xUnit result intact.
             log = output / (name + "-failure.log")
@@ -157,7 +158,8 @@ def main() -> int:
     product_albums = args.product_albums or args.compile_for_local_vm
     product_repairs = args.product_repairs or args.compile_for_local_vm
     product_backup = args.product_backup or args.compile_for_local_vm
-    build_product = product_albums or product_repairs or product_backup
+    worker_handoff = args.worker_activity or args.compile_for_local_vm
+    build_product = product_albums or product_repairs or product_backup or worker_handoff
     if build_product or args.repair_codec:
         workspace = ROOT / "rust"
         crate = workspace / "crates/ifw-persistence"
@@ -169,12 +171,18 @@ def main() -> int:
         extra_inputs.extend([HERE.parent / "legacy/casing/unicode-15.1.0.tsv",
                              HERE.parent / "legacy/licenses/Unicode-LICENSE.txt"])
     activity_project = ROOT / "src/ImmichFolderWatch.Tests.Core/ImmichFolderWatch.Tests.Core.csproj"
-    if args.worker_activity:
-        extra_inputs.extend([activity_project, ROOT / "tools/RustCompatibilityOracle/verify_activity.py",
+    activity_source_dirs = [activity_project.parent, ROOT / "src/ImmichFolderWatch.Immich",
+                            ROOT / "src/ImmichFolderWatch.App.Shared", ROOT / "src/ImmichFolderWatch.App.Linux/Platform"]
+    if worker_handoff:
+        extra_inputs.extend([ROOT / "tools/RustCompatibilityOracle/verify_activity.py",
                              ROOT / "tools/RustCompatibilityOracle/verify_rollback.py",
-                             ROOT / "Directory.Build.targets", HERE.parent / "windows-performance/native.py",
-                             HERE.parent / "legacy/casing/unicode-15.1.0.tsv",
-                             *sorted((activity_project.parent / "Services").glob("FolderWatchWorkerPersistenceTests*.cs"))])
+                             HERE.parent / "windows-performance/native.py",
+                             HERE.parent / "legacy/casing/unicode-15.1.0.tsv"])
+    status_inputs = [path.relative_to(ROOT).as_posix() for path in extra_inputs]
+    if worker_handoff:
+        status_inputs.extend(path.relative_to(ROOT).as_posix() for path in activity_source_dirs)
+        tracked = subprocess.check_output(["git", "ls-files", "-z", "--", *activity_source_dirs], cwd=ROOT)
+        extra_inputs.extend(ROOT / os.fsdecode(name) for name in tracked.split(b"\0") if name)
     env = os.environ.copy()
     # Build flag overrides must not silently change the reviewed native input.
     removed = []
@@ -200,9 +208,7 @@ def main() -> int:
             "src/ImmichFolderWatch.Core", "Directory.Build.props", "Directory.Build.targets", "global.json", "NuGet.Config",
             "rust/tests/fixtures/legacy", "tools/rust-qa/check-toolchain.py",
             "tools/rust-qa/legacy/InvariantUppercaseProfile.cs",
-            *map(str, extra_inputs), *(["src/ImmichFolderWatch.Immich", "src/ImmichFolderWatch.App.Shared",
-                                       "src/ImmichFolderWatch.App.Linux/Platform", str(activity_project.parent)]
-                                      if args.worker_activity else [])], cwd=ROOT, text=True).splitlines(),
+            *status_inputs], cwd=ROOT, text=True).splitlines(),
         "workflowRun": os.getenv("GITHUB_RUN_ID"), "operatingSystem": platform.platform(),
         "offline": args.offline, "removedBuildOverrideNames": sorted(removed),
         "nativeBuild": {"LIBSQLITE3_FLAGS": inputs["sqlite"]["flags"], "LIBSQLITE3_SYS_USE_PKG_CONFIG": "0"},
@@ -232,7 +238,7 @@ def main() -> int:
         return data
 
     try:
-        if args.worker_activity and result["modifiedSources"]:
+        if worker_handoff and result["modifiedSources"]:
             raise ValueError("the worker handoff requires committed test, compiler and worker sources")
         command("native-compiler", [sys.executable, str(ROOT / "tools/rust-qa/check-toolchain.py"), args.target])
         if not args.compile_for_local_vm:
@@ -326,6 +332,8 @@ def main() -> int:
                 examples.append("repair_operations")
             if product_backup:
                 examples.append("wal_snapshot")
+            if worker_handoff:
+                examples.append("worker_snapshot")
             command("product-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
                                       "-p", "ifw-persistence", *[arg for name in examples for arg in ("--example", name)],
                                       "--message-format=json-render-diagnostics"],
@@ -350,6 +358,21 @@ def main() -> int:
             result["productBackup"] = backup_observation(destination, writer, assembly,
                                                        assembly.with_name("ImmichFolderWatch.Core.dll"),
                                                        native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+        if worker_handoff:
+            command("worker-backup-build", ["cargo", "build", "--manifest-path", str(MANIFEST), "--frozen",
+                                            "--release", "--target", args.target, "--example", "worker_activity_backup",
+                                            "--message-format=json-render-diagnostics"], verbose=False)
+            validator = executable.parent / "examples" / ("worker_activity_backup" + executable.suffix)
+            activity_build = work / "activity-dotnet"
+            common = [str(activity_project), "--artifacts-path", str(activity_build), "--disable-build-servers"]
+            restore = [dotnet, "restore", *common]
+            if args.offline:
+                empty_feed = work / "empty-feed"
+                empty_feed.mkdir()
+                restore += ["--source", str(empty_feed), "-p:NuGetAudit=false"]
+            command("activity-reference-restore", restore)
+            command("activity-reference-build", [dotnet, "build", *common, "--no-restore", "--configuration", "Release"])
+            test_assembly = activity_build / "bin/ImmichFolderWatch.Tests.Core/release/ImmichFolderWatch.Tests.Core.dll"
         if args.compile_for_local_vm:
             confirm_sources(fixtures, extra_inputs, archived)
             if result["modifiedSources"] or os.environ["GITHUB_SHA"] != result["source"]:
@@ -359,11 +382,14 @@ def main() -> int:
             shutil.copy2(executable, kit / executable.name)
             for example in binaries.values():
                 shutil.copy2(example, kit / example.name)
+            shutil.copy2(validator, kit / validator.name)
+            shutil.copytree(test_assembly.parent, kit / "worker-tests")
             shutil.copytree(assembly.parent, kit / "dotnet")
             compiler = kit / "compiler"
             compiler.mkdir()
             for name in ("first-party-source-hashes.json", "native-graph.json", "native-compiler.log", "build.log",
-                         "csharp-build.log", "product-sources.log", "product-build.log"):
+                         "csharp-build.log", "product-sources.log", "product-build.log",
+                         "worker-backup-build.log", "activity-reference-build.log"):
                 shutil.copy2(output / name, compiler / name)
             shutil.copytree(output / "native-build-logs", compiler / "native-build-logs")
             write_json(kit / "storage-build.json", {
@@ -420,20 +446,13 @@ def main() -> int:
                                               "-s", str(HERE), "-p", "test_worker*.py"])
             command("worker-backup-tests", ["cargo", "test", "--manifest-path", str(MANIFEST), "--frozen",
                                             "--target", args.target, "--example", "worker_activity_backup"])
-            command("worker-backup-build", ["cargo", "build", "--manifest-path", str(MANIFEST), "--frozen",
-                                            "--release", "--target", args.target, "--example", "worker_activity_backup"])
-            example = executable.parent / "examples" / ("worker_activity_backup" + executable.suffix)
-            activity_build = work / "activity-dotnet"
-            common = [str(activity_project), "--artifacts-path", str(activity_build), "--disable-build-servers"]
-            restore = [dotnet, "restore", *common]
-            if args.offline:
-                empty_feed = work / "empty-feed"
-                empty_feed.mkdir()
-                restore += ["--source", str(empty_feed), "-p:NuGetAudit=false"]
-            command("activity-reference-restore", restore)
-            command("activity-reference-build", [dotnet, "build", *common, "--no-restore", "--configuration", "Release"])
-            test_assembly = activity_build / "bin/ImmichFolderWatch.Tests.Core/release/ImmichFolderWatch.Tests.Core.dll"
-            run_worker_activities(output, result, example, test_assembly, dotnet, env, args.target)
+            retained = output / "worker-executables"
+            retained.mkdir()
+            shutil.copy2(validator, retained / validator.name)
+            product_writer = binaries["worker_snapshot"]
+            shutil.copy2(product_writer, retained / product_writer.name)
+            run_worker_activities(output, result, retained / validator.name, retained / product_writer.name,
+                                  test_assembly, dotnet, env, args.target)
         confirm_sources(fixtures, extra_inputs, archived)
         result["status"] = "passed"
         print(f"Storage assessment passed; evidence: {output}", flush=True)

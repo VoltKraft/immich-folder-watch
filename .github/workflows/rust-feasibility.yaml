@@ -16,7 +16,14 @@ on:
       - '!tools/rust-qa/windows-msi-interop/**'
       - 'tools/RustCompatibilityOracle/verify_activity.py'
       - 'tools/RustCompatibilityOracle/verify_rollback.py'
-      - 'src/ImmichFolderWatch.Tests.Core/Services/FolderWatchWorkerPersistenceTests*.cs'
+      - 'global.json'
+      - 'NuGet.Config'
+      - 'Directory.Build.*'
+      - 'src/ImmichFolderWatch.Core/**'
+      - 'src/ImmichFolderWatch.Immich/**'
+      - 'src/ImmichFolderWatch.App.Shared/**'
+      - 'src/ImmichFolderWatch.App.Linux/Platform/**'
+      - 'src/ImmichFolderWatch.Tests.Core/**'
   workflow_dispatch:
 
 permissions:

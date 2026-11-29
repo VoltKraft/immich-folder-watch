@@ -3,14 +3,19 @@
 import json
 import os
 from pathlib import Path
+import shutil
+import sqlite3
+import subprocess
 import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
 from run import run_worker_activities
-from worker_activity import original_bytes, stale_control
-from verify_activity import check_peer_requests
+from evidence import sha256, write_json
+from worker_activity import (PRODUCT_HANDOFF, PRODUCT_PATH, ROOT, SCENARIOS, original_bytes, original_rows,
+                             product_readback, run_backup, stale_control)
+from verify_activity import check_peer_requests, schema
 
 
 class WorkerActivityTests(unittest.TestCase):
@@ -82,24 +87,132 @@ class WorkerActivityTests(unittest.TestCase):
                     original_bytes(path, 16 << 20)
 
 
+class ProductHandoffTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.probe, self.product = self.root / "validator", self.root / "writer"
+        self.probe.write_bytes(b"validator")
+        self.product.write_bytes(b"product")
+        self.donor = self.root / "donor.db"
+        db = sqlite3.connect(self.donor)
+        try:
+            sql = ROOT / "rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql"
+            db.executescript(sql.read_text(encoding="utf-8"))
+            self.schema = schema(db)
+        finally:
+            db.close()
+
+    def exercise(self, kind, *, copy=False, stale_product=False):
+        case = SCENARIOS[kind]
+        directory = self.root / kind
+        exchange = directory / "exchange"
+        exchange.mkdir(parents=True)
+        (exchange / "before.db").write_bytes(b"earlier donor")
+        shutil.copyfile(self.donor, exchange / "after.db")
+        request = {"format": case.stem + "-backup-request-v1", "token": "c" * 32,
+                   "beforeSha256": sha256(exchange / "before.db"), "afterSha256": sha256(exchange / "after.db")}
+        write_json(exchange / "request.json", request)
+        rust = {"format": case.receipt_format, "token": request["token"], "sourceSha256": request["afterSha256"],
+                "restoredSha256": request["afterSha256"], "productBackup": {
+                    "library": "ifw-persistence", "path": PRODUCT_PATH, "sha256": request["afterSha256"]}}
+
+        def producer(args, **kwargs):
+            name = args[2]
+            self.assertEqual(args, [self.probe, exchange, name, request[name + "Sha256"], self.product])
+            if name == "before":
+                stale = {"format": case.stem + "-backup-stale-v1", "token": request["token"],
+                         "sourceSha256": request["beforeSha256"]}
+                kwargs["stderr"].write(b"IFW_WORKER_STALE=" + json.dumps(stale).encode() +
+                                       f'\nError: "{case.stale_reason}"\n'.encode())
+                if stale_product:
+                    (directory / "product").mkdir()
+                return subprocess.CompletedProcess(args, 1)
+            snapshot = directory / PRODUCT_PATH
+            snapshot.parent.mkdir(parents=True)
+            shutil.copyfile(self.donor, snapshot)
+            if copy:
+                shutil.copyfile(snapshot, exchange / "returned.db")
+            else:
+                os.link(snapshot, exchange / "returned.db")
+            kwargs["stdout"].write(json.dumps(rust).encode())
+            return subprocess.CompletedProcess(args, 0)
+
+        with patch("worker_activity.subprocess.run", side_effect=producer):
+            run_backup(self.probe, directory, {}, kind=kind, product_executable=self.product)
+        return directory, rust, request
+
+    def test_original_product_survives_archive_extraction_for_each_scenario(self):
+        for kind in SCENARIOS:
+            with self.subTest(kind=kind):
+                directory, rust, request = self.exercise(kind)
+                returned = directory / "exchange/returned.db"
+                ready = json.loads((returned.parent / "ready.json").read_bytes())
+                digest = ready["restoredSha256"]
+                returned.unlink()
+                shutil.copyfile(directory / PRODUCT_PATH, returned)
+                rows = original_rows(returned, self.schema, digest)
+                platform = "windows" if os.name == "nt" else "linux"
+                result = product_readback(directory, rust, request, platform, self.schema, digest, rows,
+                                          self.product, self.probe)
+                self.assertEqual(result["rowids"], {k: [r[0] for r in values] for k, values in rows.items()})
+                self.assertEqual(result["productExecutableSha256"], sha256(self.product))
+                self.assertEqual(result["validatorExecutableSha256"], sha256(self.probe))
+                self.assertEqual(result["snapshotSha256"], digest)
+
+    def test_prepublication_rejects_a_copy_or_an_output_from_the_stale_donor(self):
+        for kind, kwargs, reason in (("upload", {"copy": True}, "original product file"),
+                                     ("repair", {"stale_product": True}, "stale donor")):
+            if kwargs.get("copy") and os.name == "nt" and not self.donor.stat().st_ino:
+                continue
+            with self.subTest(kind=kind), self.assertRaisesRegex(ValueError, reason):
+                self.exercise(kind, **kwargs)
+            self.assertFalse((self.root / kind / "exchange/ready.json").exists())
+
+    def test_replay_checks_program_bytes_roundtrip_token_and_physical_rowids(self):
+        directory, rust, request = self.exercise("deletion")
+        digest = request["afterSha256"]
+        rows = original_rows(directory / PRODUCT_PATH, self.schema, digest)
+        wrong_rows = dict(rows)
+        wrong_rows["sync_entries"] = [(99, *r[1:]) for r in rows["sync_entries"]]
+        for product, validator, data, r, reason in (
+                (self.probe, self.probe, rows, request, "productExecutableSha256"),
+                (self.product, self.product, rows, request, "validatorExecutableSha256"),
+                (self.product, self.probe, wrong_rows, request, "physical rows"),
+                (self.product, self.probe, rows, dict(request, token="d" * 32), "unrelated")):
+            with self.subTest(reason=reason), self.assertRaisesRegex(ValueError, reason):
+                product_readback(directory, rust, r, "windows", self.schema, digest, data, product, validator)
+        receipt = json.loads((directory / PRODUCT_HANDOFF).read_bytes())
+        receipt["sameFileAtHandoff"] = None
+        write_json(directory / PRODUCT_HANDOFF, receipt)
+        self.assertIsNone(product_readback(directory, rust, request, "windows", self.schema, digest,
+                                           rows, self.product, self.probe)["sameFileAtHandoff"])
+        with self.assertRaisesRegex(ValueError, "file identity"):
+            product_readback(directory, rust, request, "linux", self.schema, digest, rows, self.product, self.probe)
+
+
 class WorkerActivityRunnerTests(unittest.TestCase):
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.output = Path(directory.name)
         self.probe = self.output / "probe"
+        self.product = self.output / "product-writer"
         self.assembly = self.output / "assembly"
         self.probe.write_bytes(b"Rust fixture")
+        self.product.write_bytes(b"Rust product fixture")
         self.assembly.write_bytes(b"C# fixture")
         self.result = {"source": "test-source"}
 
     def run_cases(self, trial):
         with patch("worker_activity.run", side_effect=trial):
-            run_worker_activities(self.output, self.result, self.probe, self.assembly,
+            run_worker_activities(self.output, self.result, self.probe, self.product, self.assembly,
                                   sys.executable, os.environ, "synthetic-target")
 
     def test_independent_cases_retain_their_original_results_and_failures(self):
-        def trial(directory, *args, kind):
+        def trial(directory, *args, kind, product_executable):
+            self.assertEqual(product_executable, self.product)
             directory.mkdir()
             (directory / "worker.log").write_text(kind)
             if kind in ("upload", "deletion"):
@@ -117,15 +230,17 @@ class WorkerActivityRunnerTests(unittest.TestCase):
             self.assertEqual((self.output / failure["directory"] / "worker.log").read_text(), kind)
 
     def test_success_keeps_the_existing_readback_names(self):
-        self.run_cases(lambda *args, kind: kind)
+        self.run_cases(lambda *args, kind, product_executable: kind)
         self.assertEqual(set(self.result["workerActivity"]),
-                         {"rustExecutable", "testAssembly", "readback", "uploadReadback", "deletionReadback", "repairReadback"})
+                         {"rustExecutable", "productExecutable", "testAssembly", "readback", "uploadReadback",
+                          "deletionReadback", "repairReadback"})
+        self.assertEqual(self.result["workerActivity"]["productExecutable"], sha256(self.product))
 
     def test_failed_case_with_a_changed_executable_stops_the_remaining_cases(self):
-        for changed in (self.probe, self.assembly):
+        for changed in (self.probe, self.product, self.assembly):
             attempted = []
 
-            def change_and_fail(*args, kind):
+            def change_and_fail(*args, kind, product_executable):
                 attempted.append(kind)
                 changed.write_bytes(changed.read_bytes() + b" changed")
                 raise ValueError("fixture failed")
@@ -138,7 +253,7 @@ class WorkerActivityRunnerTests(unittest.TestCase):
     def test_cancellation_stops_before_the_next_case(self):
         attempted = []
 
-        def cancel(*args, kind):
+        def cancel(*args, kind, product_executable):
             attempted.append(kind)
             raise KeyboardInterrupt()
 

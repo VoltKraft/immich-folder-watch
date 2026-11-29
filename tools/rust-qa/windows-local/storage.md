@@ -1,9 +1,10 @@
 # Native storage readback in the Windows x64 guest
 
 The [storage compiler](../../../.github/workflows/rust-windows-x64-storage-build.yaml)
-exports the SQLite assessment, the product release examples `album_operations.exe`
-and `snapshot_rows.exe`, the repair writer `repair_operations.exe`, and the .NET 10 C# readback assembly with its
-runtime dependencies. The [guest adapter](storage.py) uses the original
+exports the SQLite assessment, the product album and repair examples, the
+snapshot reader, both product backup examples, the worker donor validator and
+the .NET 10 readback and worker test assemblies with their dependencies.
+The [guest adapter](storage.py) uses the original
 ZIP from Actions and the Windows legacy corpus from the exact compiler
 revision. It checks the file and source hashes, target graph, fixture
 manifest, lockfile and AMD64 PE images. The private Windows runtime comes
@@ -11,12 +12,23 @@ from the original 10.0.12 win-x64 distribution. Its `dotnet.exe` has
 SHA-256 `21a46f1e5235cf4e844b9de5429f0e198b9c97a41f0503a66442f1d639ca3ee6`.
 
 Run the command in an ordinary user session of the local 3072 MiB guest
-with a fresh checkout. Select an output directory beneath its
-`artifacts/rust` directory.
+with a fresh checkout. The worker oracle compares its shipping sources
+with Git commit `19dcbaf63be583c4cf9071302abeb9ccdc2bd3dc`. Include that
+commit and its trees in the offline checkout. Select a new output directory
+beneath the checkout's `artifacts/rust` directory. Supply the original
+Microsoft .NET SDK 10.0.401 win-x64 ZIP for VSTest. The adapter checks its
+SHA-512 before extracting it into the guest's temporary directory.
+[Microsoft's SDK archive](https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-win-x64.zip)
+and [release checksums](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json).
+
+To replay an earlier archive, check out its own compiler revision and use the
+guest command documented there. Archives through `b87dcf5` used the
+`--dotnet` argument alone and contained the readback suite for that revision.
 
 ```powershell
 python -B tools/rust-qa/windows-local/storage.py D:\compiler.zip $digest `
-    .\artifacts\rust\local-storage --dotnet C:\QA\dotnet\dotnet.exe
+    .\artifacts\rust\local-storage --dotnet C:\QA\dotnet\dotnet.exe `
+    --worker-sdk D:\sdk.zip
 ```
 
 The guest runs the Rust binary on two synthetic native databases and uses
@@ -24,6 +36,15 @@ the existing C# store to read both Rust outputs and their backups. It
 retains the programs' independent logs, their JSON output, the physical
 databases and the SHA-256 of every output. The [storage assessment](../../../docs/rust/rw02-storage-inputs.md)
 describes the quiescent WAL and finalized rollback-journal cases.
+
+The same guest restarts the shipping C# worker after a download, upload,
+deletion and interrupted timestamp repair. Each restart consumes the backup
+returned by the product `worker_snapshot.exe`. The guest replays all four
+exchanges with both original Rust executables. The `worker-restarts/`
+directory retains each request, original donor databases, completed product
+snapshot, returned database, test log, TRX and readback. The `workerActivity`
+record in `guest.json` identifies the SDK, VSTest, test assembly, validator
+and product executable used for those observations.
 
 The same guest run checks product album writes against the shipping store
 in both path case modes. Compare the archived executable hashes with

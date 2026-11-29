@@ -3,7 +3,7 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 import platform
 import re
 import runpy
@@ -29,8 +29,13 @@ WRITER = 'album_operations.exe'
 READER = 'snapshot_rows.exe'
 REPAIRS = 'repair_operations.exe'
 BACKUP = 'wal_snapshot.exe'
+WORKER_BACKUP = 'worker_snapshot.exe'
+WORKER_VALIDATOR = 'worker_activity_backup.exe'
+WORKER_TESTS = 'worker-tests/ImmichFolderWatch.Tests.Core.dll'
 DLL = 'dotnet/StorageReadback.dll'
 DOTNET = '21a46f1e5235cf4e844b9de5429f0e198b9c97a41f0503a66442f1d639ca3ee6'
+SDK_SHA512 = ('24b670ad3d923bfcf47df6c3b034152398b42f6dbc388e10d783aee1cfb5e5817'
+              'd399fc0ae2a12cfa822a55e61d34830ccb15c50ef6efee437ab874bb7c79430')
 
 
 def unpack(archive, expected, revision, fixtures, scratch):
@@ -52,7 +57,8 @@ def unpack(archive, expected, revision, fixtures, scratch):
             for name, checksum in files.items():
                 path = scratch / relative_member(name)
                 if (path == scratch or not path.resolve().is_relative_to(scratch)
-                        or name not in {EXE, WRITER, READER, REPAIRS, BACKUP} and not name.startswith(('compiler/', 'dotnet/'))):
+                        or name not in {EXE, WRITER, READER, REPAIRS, BACKUP, WORKER_BACKUP, WORKER_VALIDATOR}
+                        and not name.startswith(('compiler/', 'dotnet/', 'worker-tests/'))):
                     raise ValueError('Unexpected native compiler output')
                 path.parent.mkdir(parents=True, exist_ok=True)
                 with kit.open(name) as src, path.open('xb') as dest:
@@ -63,6 +69,66 @@ def unpack(archive, expected, revision, fixtures, scratch):
             if json.loads(kit.read('compiler/native-graph.json')) != inputs['target_graphs'][TARGET]:
                 raise ValueError('The Windows compiler graph differs from the selected profile')
     return index, inputs
+
+
+def worker_compiler_inputs(area, files):
+    worker_files = {WORKER_TESTS, 'compiler/activity-reference-build.log',
+                    'worker-tests/ImmichFolderWatch.Tests.Core.deps.json',
+                    'worker-tests/ImmichFolderWatch.Tests.Core.runtimeconfig.json',
+                    'worker-tests/ImmichFolderWatch.Core.dll', 'worker-tests/ImmichFolderWatch.Immich.dll',
+                    'worker-tests/ImmichFolderWatch.App.Shared.dll', 'worker-tests/testhost.dll',
+                    'worker-tests/xunit.runner.visualstudio.testadapter.dll'}
+    if not worker_files.issubset(files):
+        raise ValueError('Missing shipping worker test or compiler inputs')
+    for exe, project, log in ((WORKER_BACKUP, 'ifw-persistence', 'product-build.log'),
+                              (WORKER_VALIDATOR, 'storage', 'worker-backup-build.log')):
+        name = Path(exe).stem
+        matches = []
+        for line in (area / 'compiler' / log).read_bytes().splitlines():
+            if line.startswith(b'{'):
+                row = json.loads(line)
+                if (row.get('reason') == 'compiler-artifact' and row.get('executable')
+                        and row['target']['name'] == name and row['target']['kind'] == ['example']):
+                    matches.append(row)
+        if len(matches) != 1:
+            raise ValueError(f'Missing unique native compiler record for {exe}')
+        row = matches[0]
+        cargo = PureWindowsPath(row['manifest_path'])
+        if (cargo.parts[-2:] != (project, 'Cargo.toml') or PureWindowsPath(row['executable']).name != exe
+                or PureWindowsPath(row['target']['src_path']) != cargo.parent / 'examples' / f'{name}.rs'
+                or row['profile']['opt_level'] != '3' or row['profile']['test']):
+            raise ValueError(f'Unexpected native compiler output for {exe}')
+
+
+def worker_restarts(output, area, revision, sdk_archive, env):
+    from run import run_worker_activities
+    from worker_activity import SCENARIOS, replay
+
+    sdk = area / 'worker-sdk'
+    with sdk_archive.open('rb') as original:
+        if hashlib.file_digest(original, 'sha512').hexdigest() != SDK_SHA512:
+            raise ValueError('Expected the original Microsoft .NET SDK 10.0.401 win-x64 ZIP')
+        with ZipFile(original) as package:
+            package.extractall(sdk)
+    host = sdk / 'dotnet.exe'
+    vstest = sdk / 'sdk/10.0.401/vstest.console.dll'
+    if sha256(host) != DOTNET or not vstest.is_file():
+        raise ValueError('Missing original Windows x64 SDK host or VSTest')
+    worker_env = dict(env, DOTNET_ROOT=str(sdk), PATH=str(sdk) + os.pathsep + env['PATH'],
+                      DOTNET_SKIP_FIRST_TIME_EXPERIENCE='1', DOTNET_NOLOGO='1')
+    product, validator = area / WORKER_BACKUP, area / WORKER_VALIDATOR
+    folder = output / 'worker-restarts'
+    folder.mkdir()
+    result = {'source': revision}
+    run_worker_activities(folder, result, validator, product, area / WORKER_TESTS, str(host), worker_env, TARGET)
+    for kind in SCENARIOS:
+        case = 'worker-activity' if kind == 'download' else f'worker-{kind}-activity'
+        readback = replay(folder / case, TARGET, revision, kind=kind,
+                          product_executable=product, validator_executable=validator)
+        field = 'readback' if kind == 'download' else kind + 'Readback'
+        if readback != result['workerActivity'][field] or 'productBackup' not in readback:
+            raise ValueError(f'The shipping {kind} restart or original product backup differs on replay')
+    return {**result['workerActivity'], 'sdkArchiveSha512': SDK_SHA512, 'vstestSha256': sha256(vstest)}
 
 
 def native_results(databases, inputs):
@@ -90,7 +156,7 @@ def native_results(databases, inputs):
     return rust, csharp
 
 
-def run(archive, expected, output, dotnet):
+def run(archive, expected, output, dotnet, worker_sdk):
     if os.environ.get('GITHUB_ACTIONS') or platform.node().casefold() != 'ifw-qa25':
         raise ValueError('Use the disposable local Windows x64 VM')
     verify_host()
@@ -106,8 +172,10 @@ def run(archive, expected, output, dotnet):
     with TemporaryDirectory(dir=output) as tmp:
         area = Path(tmp)
         build, inputs = unpack(archive, expected, revision, fixtures, area)
+        worker_compiler_inputs(area, build['files'])
         machine = runpy.run_path(str(QA / 'windows-performance/build.py'))['pe_machine']
-        if any(machine(path) != 0x8664 for path in (area / EXE, area / WRITER, area / READER, area / REPAIRS, area / BACKUP, dotnet)):
+        if any(machine(path) != 0x8664 for path in (area / EXE, area / WRITER, area / READER, area / REPAIRS,
+                                                     area / BACKUP, area / WORKER_BACKUP, area / WORKER_VALIDATOR, dotnet)):
             raise ValueError('The native programs require AMD64 PE images')
         env = {k: v for k, v in os.environ.items() if k.upper() in
                {'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PROCESSOR_ARCHITECTURE'}}
@@ -125,11 +193,13 @@ def run(archive, expected, output, dotnet):
         repairs = repair_observation(output / 'product-repairs', area / REPAIRS, 'windows', 'x64')
         backups = backup_observation(output / 'product-backup', area / BACKUP, area / DLL,
                                      area / 'dotnet/ImmichFolderWatch.Core.dll', 'windows', 'x64')
+        activities = worker_restarts(output, area, revision, worker_sdk, env)
     rust, csharp = native_results(databases, inputs)
     verify_fixture(fixtures, 'windows')
     write_json(output / 'guest.json', {'revision': revision, 'compilerRun': build['compilerRun'], 'target': TARGET,
                'archiveSha256': expected, 'dotnetSha256': DOTNET, 'host': platform.node(), 'os': platform.platform(),
-               'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'productRepairs': repairs, 'productBackup': backups,
+               'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'productRepairs': repairs,
+               'productBackup': backups, 'workerActivity': activities,
                'files': {p.relative_to(output).as_posix(): sha256(p)
                                                         for p in sorted(output.rglob('*')) if p.is_file()}})
 
@@ -140,5 +210,7 @@ if __name__ == '__main__':
     parser.add_argument('sha256', help='original Actions artifact digest')
     parser.add_argument('output', type=Path)
     parser.add_argument('--dotnet', required=True, type=Path, help='private original .NET 10.0.12 x64 runtime host')
+    parser.add_argument('--worker-sdk', required=True, type=Path, help='original Microsoft .NET SDK 10.0.401 win-x64 ZIP')
     args = parser.parse_args()
-    run(args.archive.resolve(strict=True), args.sha256.removeprefix('sha256:'), args.output.resolve(), args.dotnet.resolve(strict=True))
+    run(args.archive.resolve(strict=True), args.sha256.removeprefix('sha256:'), args.output.resolve(),
+        args.dotnet.resolve(strict=True), args.worker_sdk.resolve(strict=True))
