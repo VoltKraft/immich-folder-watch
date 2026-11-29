@@ -6,10 +6,11 @@ use crate::{
         ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter,
         require_settings_transaction_absent,
     },
+    config_yaml::PreparedConfigSave,
     pre_migration::{ExistingLayout, PreMigrationBackup, inspect_catalog, v1_catalog},
     recovery::{
         self, AdmittedConfig, CheckpointError, RecoveryDestination, RecoveryError,
-        VerifiedGeneration,
+        VerifiedGeneration, VerifiedSettingsStage,
     },
     worker::{ShutdownError, StorageHandle, StorageShutdown, StorageWorker},
 };
@@ -160,7 +161,30 @@ impl ProfileStorage<StorageShutdown> {
         self.profile
             .check_current()
             .map_err(CheckpointError::Profile)?;
+        self.recovery.confirm_drained_checkpoint(&generation);
         Ok(generation)
+    }
+
+    /// Write a private copy of a prepared edit beside the last confirmed
+    /// drained checkpoint. The caller keeps legacy writers excluded and owns
+    /// the distinct, stable backup root (with a private inherited ACL on
+    /// Windows). On error a reserved stage is left for independent inspection.
+    /// Staging never changes the active configuration or its reservation.
+    pub fn stage_settings(
+        &mut self,
+        generation: &VerifiedGeneration,
+        save: &PreparedConfigSave,
+    ) -> Result<VerifiedSettingsStage, CheckpointError> {
+        let ProfileOwnership::Leased(writer) = &self.profile else {
+            return Err(CheckpointError::WriterLeaseRequired);
+        };
+        writer.check_current().map_err(CheckpointError::Profile)?;
+        let stage = self
+            .recovery
+            .stage_settings(writer.directory(), &mut self.config, generation, save)
+            .map_err(CheckpointError::Recovery)?;
+        writer.check_current().map_err(CheckpointError::Profile)?;
+        Ok(stage)
     }
 }
 

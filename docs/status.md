@@ -49,11 +49,15 @@ inventory. Two offline resolutions reproduced the updated
 [Windows source indexes](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
 [Admission, evidence and remaining recovery work](rust/acceptance.md#reserved-settings-entry-in-the-active-profile).
 
-The next settings operation is to stage the checked bytes under established
-profile ownership and verify that a later process can abandon that stage
-using its original recovery generation. The current reservation check grants
-no authority to delete an entry. Publishing edits to an installed profile
-still requires exclusion of the shipping C# writer through restart.
+The editor now stages its checked YAML beside the drained worker's sealed
+backup. On Fedora, four stages passed 28 fresh-process checks with both
+SQLite journal modes. The shipping configuration reader opened each proposal.
+An independent process verified the active database, YAML and sidecars
+before and after each stage. The next operation is cancellation after restart,
+including the removal of the proposed credentials from private staging.
+Publishing to an installed profile still requires exclusion of the shipping
+C# writer through restart.
+[Private settings stage](rust/acceptance.md#private-copy-of-a-checked-settings-change).
 
 On Fedora a checked edit now takes its backup from the same drained storage
 worker. Four starts rejected editors holding another profile or a substituted

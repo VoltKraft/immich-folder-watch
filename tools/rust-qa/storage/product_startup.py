@@ -2,6 +2,7 @@
 from contextlib import closing
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 import sqlite3
@@ -109,6 +110,135 @@ def check_reserved_start(app, area, journal, phase, external_id, approved, accou
             "clearResult": sha256(callback_file), "clearInventory": sha256(callback_inventory)}
 
 
+def stage_file_id(path):
+    if os.name != "nt":
+        meta = path.stat()
+        return (os.major(meta.st_dev) << 32) | os.minor(meta.st_dev), meta.st_ino
+    # The NTFS fixture's full volume serial and 128-bit file ID are available by handle.
+    import ctypes
+    from ctypes import wintypes
+    import msvcrt
+    get_info = ctypes.WinDLL("kernel32", use_last_error=True).GetFileInformationByHandleEx
+    get_info.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
+    get_info.restype = wintypes.BOOL
+    data = ctypes.create_string_buffer(24)
+    with path.open("rb") as file:
+        if not get_info(msvcrt.get_osfhandle(file.fileno()), 18, data, len(data)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    return int.from_bytes(data.raw[:8], "little"), int.from_bytes(data.raw[8:], "little")
+
+
+def check_stage_live_files(area, phase):
+    before = (area / f"stage-live-before-{phase}.bin").read_bytes()
+    if before != (area / f"stage-live-after-{phase}.bin").read_bytes():
+        raise ValueError("The live YAML, SQLite database, or sidecars changed during staging")
+    members = {}
+    offset = 0
+    for name in ("config.yaml", "sync-state.db", "sync-state.db-wal", "sync-state.db-shm", "sync-state.db-journal"):
+        if offset + 8 > len(before):
+            raise ValueError("Missing live-file length")
+        size = int.from_bytes(before[offset:offset + 8], "big")
+        offset += 8
+        members[name] = None
+        if size != 2**64 - 1:
+            data = before[offset:offset + size]
+            if len(data) != size:
+                raise ValueError("Truncated live-file observation")
+            members[name] = {"bytes": size, "sha256": hashlib.sha256(data).hexdigest()}
+            offset += size
+    if (offset != len(before) or members["config.yaml"]["sha256"] != sha256(area / "profile/config.yaml")
+            or not members["sync-state.db"] or members["sync-state.db-journal"] is not None):
+        raise ValueError("Unexpected live-file inventory at the private stage")
+    for name in ("sync-state.db-wal", "sync-state.db-shm"):
+        if (members[name] is not None) != (area.name == "wal"):
+            raise ValueError("The original live SQLite journal family is missing")
+    return {"sha256": hashlib.sha256(before).hexdigest(), "files": members}
+
+
+def check_settings_stage(app, area, phase, external_id, post, env, csharp, identity):
+    sequence = phase + 100
+    stage = area / "backups" / f"ifw-settings-{sequence:016x}"
+    candidate, witness, manifest = (stage / name for name in ("proposed.yaml", "proposed.witness", "settings.manifest"))
+    if set(stage.iterdir()) != {candidate, witness, manifest}:
+        raise ValueError("The private settings stage has an unexpected inventory")
+    owner = area / f"stage-check-{phase}"
+    owner.mkdir(mode=0o700)
+    result = {}
+
+    def verify(label, approval, expected):
+        observed_file = owner / (label + ".json")
+        before = reserved_inputs(area)
+        observed = command([app, "--verify-stage", area, str(sequence), approval], env, observed_file)
+        if (observed != expected or before != reserved_inputs(area)
+                or (area / "profile/settings-transactions").exists()):
+            raise ValueError(f"Unexpected settings stage readback or profile mutation during {label}")
+        result[label] = {"receipt": sha256(observed_file),
+                         "members": {p.name: before[p.relative_to(area).as_posix()] for p in (candidate, witness, manifest)}}
+
+    checked = (area / f"checked-{phase}.yaml").read_bytes()
+    digest = hashlib.sha256(checked).digest()
+    meta = candidate.stat()
+    if (not candidate.samefile(witness) or meta.st_nlink != 2 or manifest.stat().st_nlink != 1
+            or candidate.read_bytes() != checked or witness.read_bytes() != checked
+            or checked == (area / "profile/config.yaml").read_bytes()
+            or b"https://edited.example.invalid/api" not in checked or b"synthetic-edited-key" not in checked):
+        raise ValueError("The candidate and its two private names differ from the checked editor draft")
+    volume, file_id = stage_file_id(candidate)
+    original_manifest = (post / "recovery.manifest").read_bytes()
+    expected_manifest = (b"IFWSTG01" + original_manifest + len(checked).to_bytes(8, "big")
+                         + digest + volume.to_bytes(8, "big") + file_id.to_bytes(16, "big"))
+    if len(expected_manifest) != 204 or manifest.read_bytes() != expected_manifest:
+        raise ValueError("The settings manifest differs from the sealed generation, draft or filesystem identity")
+    positive = {"sequence": sequence, "profileId": list(bytes.fromhex(external_id)),
+                "original": list(bytes.fromhex(sha256(post / "config.yaml"))),
+                "snapshot": list(bytes.fromhex(sha256(post / "snapshot.db"))),
+                "bytes": len(checked), "sha256": list(digest)}
+    verify("restart", external_id, positive)
+    shipping = marked(owner / "shipping")
+    shutil.copyfile(candidate, shipping / "config.yaml")
+    report = command([*csharp, "--read-prepared-config", shipping], env, shipping / "read.json")
+    if report != {**identity, "sha256": digest.hex(), "editingAttempts": 5, "runtimeAttempts": 5}:
+        raise ValueError("The shipping reader could not reopen the checked stage bytes")
+    wrong_id = bytes([bytes.fromhex(external_id)[0] ^ 1]) + bytes.fromhex(external_id)[1:]
+    verify("other-profile", wrong_id.hex(), {"refused": "wrong-generation"})
+
+    extra = owner / "extra-link"
+    os.link(witness, extra)
+    if candidate.stat().st_nlink != 3:
+        raise ValueError("Expected one additional link to the original settings candidate")
+    verify("third-link", external_id, {"refused": "invalid-file"})
+    extra.unlink()
+
+    # Keep the owner-created replacements after the read-only calls. Reinstall the original two
+    # names before restarting normal storage so it sees the very first durable generation.
+    for member in (candidate, witness):
+        old = owner / ("original-" + member.name)
+        member.rename(old)
+        member.write_bytes(checked)
+        if member.samefile(old) or member.stat().st_nlink != 1:
+            raise ValueError("The single-name substitution did not create a foreign object")
+        verify("foreign-" + member.name, external_id, {"refused": "invalid-file"})
+        member.rename(owner / ("foreign-" + member.name))
+        old.rename(member)
+
+    old_candidate, old_witness = owner / "original-candidate", owner / "original-witness"
+    candidate.rename(old_candidate)
+    witness.rename(old_witness)
+    candidate.write_bytes(checked)
+    os.link(candidate, witness)
+    if not candidate.samefile(witness) or candidate.samefile(old_candidate) or candidate.stat().st_nlink != 2:
+        raise ValueError("The foreign pair did not reproduce the two original names with a different file")
+    verify("foreign-pair", external_id, {"refused": "invalid-file"})
+    candidate.rename(owner / "foreign-pair.yaml")
+    witness.rename(owner / "foreign-pair.witness")
+    old_candidate.rename(candidate)
+    old_witness.rename(witness)
+    verify("restored", external_id, positive)
+    return {"manifest": sha256(manifest), "proposed": digest.hex(), "bytes": len(checked),
+            "live": check_stage_live_files(area, phase), "volume": volume, "fileId": file_id,
+            "observations": result, "shipping": sha256(shipping / "read.json")}
+
+
 def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
     output = output.resolve()
     if not output.is_relative_to((ROOT / "artifacts/rust").resolve()):
@@ -151,7 +281,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
         approved = command([*csharp, "--check-migration-config", area, "profile/config.yaml"], env, area / "approval.json")
         if approved != {**identity, "sha256": sha256(config), "valid": True, "category": "valid"}:
             raise ValueError("The shipping validator did not approve the exact source YAML")
-        generations, reservation_checks = {}, {}
+        generations, reservation_checks, stages = {}, {}, {}
         for phase, cutoff in ((1, EXPIRY), (2, NEXT)):
             before = area / f"before-{phase}.db"
             size = 500 + phase
@@ -185,6 +315,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             after_seq = phase + 100
             post = inspect_generation(area, after_seq, external_id, verifier, env,
                                       {**started, "backup": started["postBackup"], "version": 1}, expected, raw)
+            stages[str(phase)] = check_settings_stage(app, area, phase, external_id, post, env, csharp, identity)
             copy = area / f"readback-{phase}.db"
             shutil.copyfile(standalone(post / "snapshot.db"), copy)
             if state(copy) != expected:
@@ -218,7 +349,9 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             if any(comparable(state(file)) != comparable(expected) for file in (source, copy, reference)):
                 raise ValueError("A reopened mapping, journal, account history or album differs from shipping")
             names = {p.name for p in (area / "backups").iterdir()}
-            if names != {f"ifw-backup-{s:016x}" for p in range(1, phase + 1) for s in (p, p + 100)}:
+            expected_names = {f"ifw-backup-{s:016x}" for p in range(1, phase + 1) for s in (p, p + 100)}
+            expected_names.update(f"ifw-settings-{p + 100:016x}" for p in range(1, phase + 1))
+            if names != expected_names:
                 raise ValueError("Unexpected backup generation after a competing application start")
             if (profile / "writer.lock").read_bytes() != b"" or config.read_bytes() != raw:
                 raise ValueError("Unexpected persistent writer lock or changed approved YAML")
@@ -231,7 +364,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             if tree(area / "backups" / f"ifw-backup-{int(phase) + 100:016x}") != evidence["postActivity"]:
                 raise ValueError("Restart changed an original post-activity generation")
         cases[journal] = {"profileId": external_id, "configSha256": approved["sha256"],
-                          "generations": generations, "reservationChecks": reservation_checks}
+                          "generations": generations, "reservationChecks": reservation_checks, "settingsStages": stages}
     if any(sha256(file) != programs[file.name] for file in (app, verifier, assembly, core)):
         raise ValueError("A native program changed during the startup exchange")
     report = {**identity, "programs": programs, "cases": cases}

@@ -159,6 +159,15 @@ writer lock before reserving a backup. A second process reopens the profile and
 observes that completion. The x64 storage compiler stages the same example
 for the [local Windows VM](../windows-local/storage.md).
 
+After the post-activity backup, the editor stages its checked proposal beside
+that backup. A separate process compares the live YAML, database and sidecars
+before and after staging. The test then starts fresh Rust verifiers with the
+externally supplied profile ID and sequence. It checks both original file
+names, an extra link, a wrong profile and byte-identical replacements. The
+shipping configuration reader opens a copy of the actual proposal. The
+`settingsStages` entries in `product-startup/result.json` bind these
+observations to the original manifests, file identities and C# readbacks.
+
 Each native run exercises a rollback journal and a live WAL with committed
 data absent from the main database. A separate copy follows the shipping
 worker's startup sequence through the C# store. The observer compares

@@ -3,16 +3,23 @@ use ifw_persistence::{
     account_history::HistoryError,
     backup::BackupError,
     config_file::{ConfigDirectory, ConfigFileError},
-    config_yaml::LegacyTextProfile,
+    config_yaml::{LegacyTextProfile, PreparedConfigSave},
     initialization::SourceJournal,
-    recovery::{CheckpointError, RecoveryError},
+    recovery::{CheckpointError, RecoveryError, verify_settings_stage},
     worker::{MappingReadBudget, ReceiptError, SubmitError},
 };
 use immich_folder_watch::settings_session::{PreparedSettingsApply, SettingsSession};
 use immich_folder_watch::storage_session::{
     QuiescedStorage, StartupProfile, StorageSession, StorageStartError, UtcTicks,
 };
-use std::{cell::Cell, error::Error, fs, io::ErrorKind, path::Path, process::Command};
+use std::{
+    cell::Cell,
+    error::Error,
+    fs,
+    io::{self, ErrorKind, Read, Write},
+    path::Path,
+    process::Command,
+};
 
 fn digest(value: &str) -> Result<[u8; 32], Box<dyn Error>> {
     if value.len() != 64 || !value.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -104,7 +111,7 @@ fn require_foreign_editor_refusal(
 ) -> Result<(), Box<dyn Error>> {
     let mut editor = open_editor(path)?;
     if !matches!(
-        prepare_editor(&mut editor)?.back_up(drained, sequence),
+        prepare_editor(&mut editor)?.0.back_up(drained, sequence),
         Err(CheckpointError::Profile(ConfigFileError::DifferentProfile))
     ) {
         return Err("expected an editor holding a different original to be refused".into());
@@ -114,7 +121,7 @@ fn require_foreign_editor_refusal(
 
 fn prepare_editor(
     session: &mut SettingsSession,
-) -> Result<PreparedSettingsApply<'_>, Box<dyn Error>> {
+) -> Result<(PreparedSettingsApply<'_>, PreparedConfigSave), Box<dyn Error>> {
     use ifw_immich::access::connection::{
         AccessFailure, AccessRequest, AccessResponse, AccessTarget, AccessTransport,
     };
@@ -141,11 +148,96 @@ fn prepare_editor(
             &mut Approved,
         ))
         .map_err(|_| "synthetic editor access check failed")?;
-    Ok(session.prepare_apply(check)?)
+    let expected = check.draft().prepare_save()?;
+    Ok((session.prepare_apply(check)?, expected))
+}
+
+fn marked_area(path: &str) -> Result<&Path, Box<dyn Error>> {
+    let area = Path::new(path);
+    if !area.is_absolute()
+        || !fs::canonicalize(area)?.starts_with(fs::canonicalize("artifacts/rust")?)
+        || fs::read(area.join("qa.marker"))? != b"ifw-recovery-profile-v1"
+    {
+        return Err("invalid synthetic startup directory".into());
+    }
+    Ok(area)
+}
+
+fn verify_stage(directory: &str, sequence: &str, id: &str) -> Result<(), Box<dyn Error>> {
+    let backups = marked_area(directory)?.join("backups");
+    match verify_settings_stage(&backups, sequence.parse()?, digest(id)?) {
+        Ok(stage) => println!(
+            "{{\"sequence\":{},\"profileId\":{:?},\"original\":{:?},\"snapshot\":{:?},\"bytes\":{},\"sha256\":{:?}}}",
+            stage.generation.sequence,
+            stage.generation.profile_id,
+            stage.generation.config.sha256,
+            stage.generation.snapshot.sha256,
+            stage.proposed.bytes,
+            stage.proposed.sha256
+        ),
+        Err(RecoveryError::InvalidFile) => println!("{{\"refused\":\"invalid-file\"}}"),
+        Err(RecoveryError::WrongGeneration) => println!("{{\"refused\":\"wrong-generation\"}}"),
+        Err(other) => return Err(other.into()),
+    }
+    Ok(())
+}
+
+// The observer reads exact files in a separate process. Closing a raw database fd in the
+// SQLite owner process could release its process-scoped record locks.
+fn emit_live_files(directory: &str) -> Result<(), Box<dyn Error>> {
+    let root = safe_fs::Directory::open_root(marked_area(directory)?)?;
+    let profile = root.open_directory("profile".as_ref())?;
+    let mut out = io::stdout().lock();
+    for name in [
+        "config.yaml",
+        "sync-state.db",
+        "sync-state.db-wal",
+        "sync-state.db-shm",
+        "sync-state.db-journal",
+    ] {
+        match profile.open_single_link_file(name.as_ref()) {
+            Ok(file) => {
+                let size = file.metadata()?.len();
+                if size > 4 * 1024 * 1024 {
+                    return Err("live fixture file exceeds the observation limit".into());
+                }
+                out.write_all(&size.to_be_bytes())?;
+                if io::copy(&mut file.take(size + 1), &mut out)? != size {
+                    return Err("live fixture member changed while reading".into());
+                }
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                out.write_all(&u64::MAX.to_be_bytes())?
+            }
+            Err(error) => return Err(error.into()),
+        }
+    }
+    Ok(())
+}
+
+fn live_files(directory: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
+    let result = Command::new(std::env::current_exe()?)
+        .arg("--stage-live-files")
+        .arg(directory)
+        .output()?;
+    if !result.status.success() {
+        return Err("independent observation of the live fixture files failed".into());
+    }
+    Ok(result.stdout)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let supplied: Vec<_> = std::env::args().skip(1).collect();
+    if let [mode, directory] = supplied.as_slice()
+        && mode == "--stage-live-files"
+    {
+        return emit_live_files(directory);
+    }
+    if let [mode, directory, sequence, id] = supplied.as_slice()
+        && mode == "--verify-stage"
+    {
+        return verify_stage(directory, sequence, id);
+    }
     let (mode, args) = match supplied.split_first() {
         Some((flag, rest))
             if matches!(
@@ -163,13 +255,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 .into(),
         );
     };
-    let area = Path::new(directory);
-    if !area.is_absolute()
-        || !fs::canonicalize(area)?.starts_with(fs::canonicalize("artifacts/rust")?)
-        || fs::read(area.join("qa.marker"))? != b"ifw-recovery-profile-v1"
-    {
-        return Err("invalid synthetic startup directory".into());
-    }
+    let area = marked_area(directory)?;
     let journal = match journal.as_str() {
         "delete" => SourceJournal::Rollback,
         "wal" => SourceJournal::Wal,
@@ -393,7 +479,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     require_foreign_editor_refusal(&foreign, &mut drained, after_seq)?;
     let mut editor = open_editor(&profile)?;
-    let checked = prepare_editor(&mut editor)?;
+    let (checked, _) = prepare_editor(&mut editor)?;
     // The fixture owner introduces a reservation after a successful check and
     // worker drain. Keep its original bytes for independent readback.
     let reservation = profile.join("settings-transactions");
@@ -422,7 +508,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         &reservation,
         area.join(format!("reserved-after-drain-{sequence}")),
     )?;
-    let checked = prepare_editor(&mut editor)?;
+    let (checked, expected) = prepare_editor(&mut editor)?;
     let expected_length = checked.yaml_byte_length();
     let backed = checked.back_up(&mut drained, after_seq)?;
     if backed.failed_writes() != failed || backed.yaml_byte_length() != expected_length {
@@ -440,7 +526,31 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("unexpected recovery generation after draining the worker".into());
     }
     let post_backup = format!("backups/ifw-backup-{after_seq:016x}/snapshot.db");
-    drop(backed);
+    let live = live_files(area)?;
+    let stage = backed.stage()?;
+    let after_stage = live_files(area)?;
+    fs::write(
+        area.join(format!("stage-live-before-{sequence}.bin")),
+        &live,
+    )?;
+    fs::write(
+        area.join(format!("stage-live-after-{sequence}.bin")),
+        &after_stage,
+    )?;
+    if stage.generation.sequence != after_seq
+        || stage.generation.config.sha256 != expected.original_sha256()
+        || stage.proposed.bytes != expected_length as u64
+        || after_stage != live
+        || reservation.try_exists()?
+    {
+        return Err(
+            "private settings stage changed the approved profile or recovery binding".into(),
+        );
+    }
+    fs::write(
+        area.join(format!("checked-{sequence}.yaml")),
+        expected.yaml(),
+    )?;
     drop(drained);
     let restored = restored.ticks();
     println!(

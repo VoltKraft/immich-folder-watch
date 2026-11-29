@@ -231,6 +231,9 @@ to reconcile project decisions, defaults, and recorded state.
   Check the first and second process, backup contents, status order and lock release.
   A pre-existing `settings-transactions` entry in that profile requires inspection
   before editor admission, storage startup or a drained worker backup.
+  For a [checked proposal in private storage](docs/rust/acceptance.md#private-copy-of-a-checked-settings-change),
+  reopen it in a new process with the independently selected backup root,
+  profile ID and sequence. Observe the live SQLite files from another process.
   Exercise the [reservation in the original profile](docs/rust/acceptance.md#reserved-settings-entry-in-the-active-profile)
   with the original YAML still in place.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the

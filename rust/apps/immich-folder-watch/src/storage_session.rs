@@ -3,9 +3,9 @@ pub use ifw_persistence::worker::UtcTicks;
 use ifw_persistence::{
     account_history::HistoryError,
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
-    config_yaml::{AccountScopeError, LegacyTextProfile},
+    config_yaml::{AccountScopeError, LegacyTextProfile, PreparedConfigSave},
     initialization::{Initialization, InitializationError, ProfileStorage, SourceJournal},
-    recovery::{CheckpointError, VerifiedGeneration},
+    recovery::{CheckpointError, VerifiedGeneration, VerifiedSettingsStage},
     worker::{
         AlbumSession, MappingSource, Receipt, ReceiptError, ShutdownError, StorageHandle,
         StorageShutdown, StorageWorker, SubmitError,
@@ -131,6 +131,14 @@ impl QuiescedStorage {
     /// existing ownership. Callers can inspect failed writes before proceeding.
     pub fn backup(&mut self, sequence: u64) -> Result<VerifiedGeneration, CheckpointError> {
         self.worker.backup(sequence)
+    }
+
+    pub(super) fn stage_settings(
+        &mut self,
+        generation: &VerifiedGeneration,
+        save: &PreparedConfigSave,
+    ) -> Result<VerifiedSettingsStage, CheckpointError> {
+        self.worker.stage_settings(generation, save)
     }
 }
 

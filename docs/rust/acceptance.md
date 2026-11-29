@@ -1574,6 +1574,39 @@ that identifies the settings generation and the staged file.
 [Generation verifier](../../rust/crates/ifw-persistence/src/recovery.rs) ·
 [Settings backup](../../rust/apps/immich-folder-watch/src/settings_session.rs).
 
+#### Private copy of a checked settings change
+
+`BackedUpSettingsApply::stage` rechecks the editor and its original file
+under the drained worker's private lease. It reserves a fresh directory
+next to the specific post-activity backup and writes the proposed YAML there.
+`proposed.yaml` and `proposed.witness` are two hard links to the file created
+by that operation. The 204-byte `settings.manifest` contains the eight-byte
+`IFWSTG01` identifier, the original IFWREC01 manifest, the proposed byte
+count and SHA-256, and the file's 24-byte volume and object ID. The sealed
+backup retains its original three members.
+
+After restart, `verify_settings_stage` takes the owner's stable private
+backup root, profile ID and exact sequence. It verifies the original backup,
+the entire stage inventory, both links, the recorded identity and the
+proposed bytes. Failure leaves the observed entries available for inspection.
+The Linux writer syncs the files and affected directories. On Windows the
+host supplies a private inherited ACL and file flushes are part of the
+process-restart check. Windows power-loss durability remains unverified.
+Writing a stage leaves the live configuration in place. Safe cancellation
+after restart and publication under exclusion of the installed C# writer
+remain open.
+[Stage format and verifier](../../rust/crates/ifw-persistence/src/recovery/settings_stage.rs) ·
+[Native procedure](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+On Fedora x64 four stages passed 28 fresh-process checks. C# reopened four
+copies of the proposed YAML and four corresponding database snapshots.
+The original 604-byte YAML and 45,056-byte database compared byte for byte
+before and after each stage. In WAL mode the independent reader also compared
+the 32,768-byte SHM and the WAL (53,592 or 24,752 bytes). Both rollback-journal
+snapshots had no sidecars at those observation points. The result is
+`artifacts/rust/rw03-startup-oracle-local/checked-private-stage-03/product-startup/result.json`
+(SHA-256 `17912a7fd794babd16d475ee34d03dd53b5513c2fcdcc3bf40b3a7bdfbb3917d`).
+
 #### Linux configuration replacement after process termination
 
 A separate Fedora x64 experiment applied the proposed replacement to private

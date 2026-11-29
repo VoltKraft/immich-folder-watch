@@ -1,13 +1,17 @@
 use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
-    config_yaml::LegacyTextProfile,
+    config_yaml::{LegacyTextProfile, PreparedConfigSave},
     initialization::{
-        Initialization, InitializationError, InitializationFailure, SourceJournal, SourceOutcome,
-        initialize_existing, initialize_profile, initialize_profile_session,
+        Initialization, InitializationError, InitializationFailure, ProfileStorage, SourceJournal,
+        SourceOutcome, initialize_existing, initialize_profile, initialize_profile_session,
         initialize_profile_writer,
     },
     pre_migration::ExistingLayout,
-    recovery::{CheckpointError, RecoveryError, restore_profile_copy, verify_generation},
+    recovery::{
+        CheckpointError, RecoveryError, restore_profile_copy, verify_generation,
+        verify_settings_stage,
+    },
+    worker::StorageShutdown,
 };
 use rusqlite::{Connection, OpenFlags, types::Value};
 use sha2::{Digest, Sha256};
@@ -119,6 +123,169 @@ impl Drop for Profile {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.0).unwrap();
     }
+}
+
+fn settings_worker(
+    p: &Profile,
+    backups: &Path,
+) -> (ProfileStorage<StorageShutdown>, PreparedConfigSave) {
+    let lease = PrivateProfileWriter::acquire(&p.profile()).unwrap();
+    let (original, decoded) =
+        ActiveConfigFile::open(lease.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
+    let mut edit = decoded.into_editable().unwrap();
+    edit.set_retry_max_attempts(12);
+    let (_, worker) = lease
+        .initialize_storage(&original, SourceJournal::Rollback, backups, 1, ID)
+        .unwrap();
+    (
+        worker.start().unwrap().quiesce().unwrap(),
+        edit.prepare_save().unwrap(),
+    )
+}
+
+#[test]
+fn settings_stage_requires_the_current_drained_checkpoint_lease_and_separate_backup_root() {
+    let p = Profile::new();
+    let backups = p.backups();
+    let (mut worker, save) = settings_worker(&p, &backups);
+    let startup = verify_generation(&backups, 1, ID).unwrap();
+    let first = worker.backup(2).unwrap();
+    let last = worker.backup(3).unwrap();
+    for previous in [&startup, &first] {
+        assert_eq!(
+            worker.stage_settings(previous, &save),
+            Err(CheckpointError::Recovery(RecoveryError::WrongGeneration))
+        );
+    }
+    let verified = worker.stage_settings(&last, &save).unwrap();
+    assert_eq!(verified.generation, last);
+    assert_eq!(verified.proposed.bytes, save.yaml().len() as u64);
+    assert_eq!(
+        verified.proposed.sha256[..],
+        Sha256::digest(save.yaml())[..]
+    );
+    assert_eq!(
+        worker.stage_settings(&last, &save),
+        Err(CheckpointError::Recovery(RecoveryError::Collision))
+    );
+    drop(worker);
+    assert_eq!(verify_settings_stage(&backups, 3, ID), Ok(verified));
+    assert_eq!(
+        verify_settings_stage(&backups, 3, OTHER_ID),
+        Err(RecoveryError::WrongGeneration)
+    );
+    assert_eq!(fs::read(p.config()).unwrap(), CONFIG);
+    assert!(!p.profile().join("settings-transactions").exists());
+
+    let (_, external) = initialize_profile_session(
+        &p.profile(),
+        SourceJournal::Rollback,
+        &backups,
+        4,
+        ID,
+        Sha256::digest(CONFIG).into(),
+    )
+    .unwrap();
+    let mut drained = external.start().unwrap().quiesce().unwrap();
+    let generation = drained.backup(5).unwrap();
+    assert_eq!(
+        drained.stage_settings(&generation, &save),
+        Err(CheckpointError::WriterLeaseRequired)
+    );
+    assert!(!backups.join("ifw-settings-0000000000000005").exists());
+
+    let nested = Profile::new();
+    let inside = nested.profile().join("nested-backups");
+    private_directory(&inside).unwrap();
+    let (mut worker, save) = settings_worker(&nested, &inside);
+    let generation = worker.backup(2).unwrap();
+    assert_eq!(
+        worker.stage_settings(&generation, &save),
+        Err(CheckpointError::Recovery(RecoveryError::InvalidDirectory))
+    );
+    assert!(!inside.join("ifw-settings-0000000000000002").exists());
+}
+
+#[test]
+fn settings_stage_checks_both_witnessed_names_and_the_private_receipt_without_repairing_them() {
+    let p = Profile::new();
+    let backups = p.backups();
+    let (mut worker, save) = settings_worker(&p, &backups);
+    let generation = worker.backup(2).unwrap();
+    worker.stage_settings(&generation, &save).unwrap();
+    drop(worker);
+    let stage = backups.join("ifw-settings-0000000000000002");
+    let proposed = stage.join("proposed.yaml");
+    let witness = stage.join("proposed.witness");
+    let receipt = stage.join("settings.manifest");
+    let verify = || verify_settings_stage(&backups, 2, ID);
+    let record = fs::read(&receipt).unwrap();
+    assert_eq!(record.len(), 204);
+    assert_eq!(&record[..8], b"IFWSTG01");
+    assert_eq!(
+        record[8..140],
+        fs::read(p.generation(2).join("recovery.manifest")).unwrap()
+    );
+    fs::write(&receipt, &record[..203]).unwrap();
+    assert_eq!(verify(), Err(RecoveryError::InvalidManifest));
+    assert_eq!(fs::read(&receipt).unwrap(), &record[..203]);
+    fs::write(&receipt, &record).unwrap();
+    // A good, complete stage at the far end of a link still has the wrong directory.
+    let moved = backups.join("original-stage");
+    fs::rename(&stage, &moved).unwrap();
+    #[cfg(unix)]
+    std::os::unix::fs::symlink("original-stage", &stage).unwrap();
+    #[cfg(windows)]
+    assert!(
+        std::process::Command::new("cmd.exe")
+            .args([
+                "/d",
+                "/c",
+                "mklink",
+                "/j",
+                "ifw-settings-0000000000000002",
+                "original-stage"
+            ])
+            .current_dir(&backups)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert!(verify().is_err());
+    assert_eq!(fs::read(moved.join("settings.manifest")).unwrap(), record);
+    #[cfg(unix)]
+    fs::remove_file(&stage).unwrap();
+    #[cfg(windows)]
+    fs::remove_dir(&stage).unwrap();
+    fs::rename(moved, &stage).unwrap();
+    let mut changed = save.yaml().to_vec();
+    changed[0] ^= 1;
+    fs::write(&proposed, &changed).unwrap();
+    assert_eq!(verify(), Err(RecoveryError::ContentMismatch));
+    assert_eq!(fs::read(&witness).unwrap(), changed);
+    fs::write(&proposed, save.yaml()).unwrap();
+    let extra = stage.join("unrecognized");
+    fs::write(&extra, b"preserve").unwrap();
+    assert_eq!(verify(), Err(RecoveryError::IncompleteSet));
+    assert_eq!(fs::read(&extra).unwrap(), b"preserve");
+    fs::remove_file(&extra).unwrap();
+    fs::hard_link(&proposed, &extra).unwrap();
+    fs::rename(&extra, p.0.join("additional-link")).unwrap();
+    assert_eq!(verify(), Err(RecoveryError::InvalidFile));
+    fs::remove_file(p.0.join("additional-link")).unwrap();
+    fs::rename(&proposed, p.0.join("old-proposed")).unwrap();
+    assert_eq!(verify(), Err(RecoveryError::IncompleteSet));
+    fs::copy(&witness, &proposed).unwrap();
+    assert_eq!(verify(), Err(RecoveryError::InvalidFile));
+    fs::rename(&witness, p.0.join("old-witness")).unwrap();
+    fs::hard_link(&proposed, &witness).unwrap();
+    assert_eq!(verify(), Err(RecoveryError::InvalidFile));
+    for name in [&proposed, &witness] {
+        assert_eq!(fs::read(name).unwrap(), save.yaml());
+    }
+    assert_eq!(fs::read(receipt).unwrap(), record);
+    assert_eq!(verify_generation(&backups, 2, ID), Ok(generation));
 }
 
 type Rows = Vec<Vec<Value>>;
@@ -985,6 +1152,29 @@ fn refusal_of_a_linked_config_preserves_the_existing_sqlite_writer_reservation()
     assert_eq!(refused.outcome, SourceOutcome::Unchanged);
     assert!(refused.backup_path.is_none());
     assert!(fs::read_dir(p.backups()).unwrap().next().is_none());
+    probe("busy");
+    db.execute_batch("ROLLBACK").unwrap();
+    probe("available");
+
+    // Prepare a real settings copy, then substitute an alias of the live DB.
+    // Inspecting (even briefly opening and closing) it with a data descriptor
+    // would release the unrelated POSIX writer reservation in this process.
+    fs::remove_file(p.config()).unwrap();
+    fs::write(p.config(), CONFIG).unwrap();
+    let (mut worker, save) = settings_worker(&p, &p.backups());
+    let checkpoint = worker.backup(2).unwrap();
+    db.execute_batch("BEGIN IMMEDIATE").unwrap();
+    worker.stage_settings(&checkpoint, &save).unwrap();
+    probe("busy");
+    let proposed = p
+        .backups()
+        .join("ifw-settings-0000000000000002/proposed.yaml");
+    fs::rename(&proposed, p.0.join("private-original")).unwrap();
+    fs::hard_link(p.database(), &proposed).unwrap();
+    assert_eq!(
+        verify_settings_stage(&p.backups(), 2, ID),
+        Err(RecoveryError::InvalidFile)
+    );
     probe("busy");
     db.execute_batch("ROLLBACK").unwrap();
     probe("available");

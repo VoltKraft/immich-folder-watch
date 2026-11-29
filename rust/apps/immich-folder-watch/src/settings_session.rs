@@ -8,7 +8,7 @@ use ifw_persistence::{
         DecodedConfig, EditableConfig, Failure, LegacyTextProfile, LossyDecoding,
         PreparedConfigSave, RuntimeConfig,
     },
-    recovery::{CheckpointError, VerifiedGeneration},
+    recovery::{CheckpointError, VerifiedGeneration, VerifiedSettingsStage},
 };
 use std::{fmt, ptr, sync::Arc};
 
@@ -126,6 +126,28 @@ impl BackedUpSettingsApply<'_, '_> {
 
     pub fn yaml_byte_length(&self) -> usize {
         self.prepared.yaml_byte_length()
+    }
+
+    /// Persist the checked YAML beside its recovery generation under the original
+    /// drained writer lease. The live settings and database keep their contents.
+    /// If this fails, keep any private stage for inspection before retrying.
+    pub fn stage(self) -> Result<VerifiedSettingsStage, CheckpointError> {
+        let prepared = self
+            .prepared
+            .recheck_source()
+            .map_err(CheckpointError::Profile)?;
+        self.storage
+            .check_editor(&prepared.session.profile, &prepared.session.source)
+            .map_err(CheckpointError::Profile)?;
+        let staged = self
+            .storage
+            .stage_settings(&self.generation, &prepared.save)?;
+        drop(
+            prepared
+                .recheck_source()
+                .map_err(CheckpointError::Profile)?,
+        );
+        Ok(staged)
     }
 }
 

@@ -20,6 +20,8 @@ use std::{
 
 mod restore;
 pub use restore::restore_profile_copy;
+mod settings_stage;
+pub use settings_stage::{VerifiedSettingsStage, verify_settings_stage};
 
 const CONFIG: &str = "config.yaml";
 const SNAPSHOT: &str = "snapshot.db";
@@ -48,7 +50,7 @@ impl fmt::Display for RecoveryError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         out.write_str(match self {
             Self::InvalidDirectory => "expected a stable ordinary recovery directory",
-            Self::InvalidFile => "expected a stable single-link recovery file",
+            Self::InvalidFile => "recovery file type, identity or link count is invalid",
             Self::PrivateAccessRequired => "recovery storage requires private access",
             Self::Collision => "the requested recovery workspace is already reserved",
             Self::IncompleteSet => "recovery generation contains missing or unexpected members",
@@ -206,10 +208,12 @@ pub(super) struct RecoveryDestination {
     path: PathBuf,
     directory: Directory,
     profile_id: [u8; 32],
+    last_drained_checkpoint: Option<[u8; 32]>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum CheckpointError {
+    WriterLeaseRequired,
     Profile(ConfigFileError),
     Snapshot(BackupError),
     Recovery(RecoveryError),
@@ -218,6 +222,9 @@ pub enum CheckpointError {
 impl fmt::Display for CheckpointError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::WriterLeaseRequired => {
+                out.write_str("settings staging requires the original profile writer lease")
+            }
             Self::Profile(error) => error.fmt(out),
             Self::Snapshot(error) => error.fmt(out),
             Self::Recovery(error) => error.fmt(out),
@@ -233,6 +240,7 @@ impl RecoveryDestination {
             directory: private_root(path)?,
             path: path.to_owned(),
             profile_id,
+            last_drained_checkpoint: None,
         })
     }
 
@@ -421,10 +429,23 @@ fn create_private(path: &Path) -> Result<File, RecoveryError> {
 
 fn transfer(
     file: &mut VerifiedFile,
+    destination: impl Write,
+) -> Result<RecoveryFile, RecoveryError> {
+    let result = measure_bytes(file, destination, u64::MAX)?;
+    single_link(file)?;
+    Ok(result)
+}
+
+fn measure_bytes(
+    file: &mut VerifiedFile,
     mut destination: impl Write,
+    limit: u64,
 ) -> Result<RecoveryFile, RecoveryError> {
     file.rewind()?;
     let bytes = file.metadata()?.len();
+    if bytes > limit {
+        return Err(RecoveryError::ContentMismatch);
+    }
     let mut remaining = bytes;
     let mut hash = Sha256::new();
     let mut buffer = [0; 16 * 1024];
@@ -435,11 +456,10 @@ fn transfer(
         destination.write_all(&buffer[..count])?;
         remaining -= count as u64;
     }
-    // Refuse growth and revalidate the same held object at its canonical entry.
+    // The caller revalidates the single link or witnessed pair after reading.
     if file.metadata()?.len() != bytes {
         return Err(RecoveryError::ContentMismatch);
     }
-    single_link(file)?;
     Ok(RecoveryFile {
         bytes,
         sha256: hash.finalize().into(),
