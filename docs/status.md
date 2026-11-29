@@ -73,6 +73,10 @@ and repeat observations.
 The product now accepts edits to the Immich URL and key before Apply.
 The Fedora TLS peer received the edited values, and reopening the serialized
 draft preserved the loaded HTTP policy.
+The signed reader confirmed all connection values and diagnostics across
+176 draft edits. The comparison also found that the Linux desktop mapped
+an unknown log target to `journald` on load. The Rust desktop draft now
+applies this host selection and keeps the original file digest.
 [Edited connection](rust/acceptance.md#editing-connection-settings-before-apply).
 The signed application now provides a [72-case reference for the API key
 fallback](rust/acceptance.md#shipping-api-key-fallback). Next, implement the

@@ -158,6 +158,15 @@ impl DecodedConfig {
         }
         Ok(EditableConfig(self))
     }
+
+    /// Load a draft for the native settings editor, including its platform log selection.
+    /// The source digest still identifies the original bytes for backup and verification.
+    #[cfg(any(target_os = "linux", windows))]
+    pub fn into_desktop_draft(self) -> Result<EditableConfig, LossyDecoding> {
+        let mut draft = self.into_editable()?;
+        draft.0.settings.logging.select_desktop_target();
+        Ok(draft)
+    }
 }
 
 impl EditableConfig {
@@ -239,6 +248,34 @@ pub fn decode(bytes: &[u8], rules: &TextRules) -> Result<DecodedConfig, Failure>
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn desktop_draft_selects_a_supported_log_target_and_preserves_the_source_digest() {
+        let profile = LegacyTextProfile::IcuUnicode15_1;
+        let native = if cfg!(windows) {
+            "eventLog"
+        } else {
+            "journald"
+        };
+        for (stored, core, editor) in [
+            ("file", "file", "file"),
+            ("JOURNALD", "journald", native),
+            ("eventLog", "eventLog", native),
+            ("journal", "eventLog", native),
+        ] {
+            let yaml = format!("logging: {{target: {stored}, logDirectory: old-logs}}");
+            let source = decode_with_profile(yaml.as_bytes(), profile).unwrap();
+            let digest = source.original_sha256();
+            assert_eq!(source.settings().logging.target(), core);
+            let draft = source.into_desktop_draft().unwrap();
+            assert_eq!(draft.document().settings().logging.target(), editor);
+            let saved = draft.prepare_save().unwrap();
+            assert_eq!(saved.original_sha256(), digest);
+            let reopened = decode_with_profile(saved.yaml(), profile).unwrap();
+            assert_eq!(reopened.settings().logging.target(), editor);
+            assert_eq!(reopened.settings().logging.log_directory, "old-logs");
+        }
+    }
 
     #[test]
     fn connection_edits_keep_the_original_digest_policy_and_prior_runtime_snapshot() {

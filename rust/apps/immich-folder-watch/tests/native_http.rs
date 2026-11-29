@@ -41,7 +41,7 @@ fn load(root: &Path, name: &str, port: u16, key: &str) -> RuntimeConfig {
     let dir = Directory::open_root(&folder).unwrap();
     let profile = LegacyTextProfile::IcuUnicode15_1;
     let (mut source, document) = ActiveConfigFile::open(&dir, profile).unwrap();
-    let mut draft = document.into_editable().unwrap();
+    let mut draft = document.into_desktop_draft().unwrap();
     if name == "second" {
         let stored = draft.document().settings().immich;
         assert!(stored.server_api_url().ends_with("/previous/api"));
@@ -62,6 +62,14 @@ fn load(root: &Path, name: &str, port: u16, key: &str) -> RuntimeConfig {
     source.verify_source(&save).unwrap();
     let reopened = decode_with_profile(save.yaml(), profile).unwrap();
     assert_eq!(reopened.settings().immich, view.immich);
+    assert_eq!(
+        reopened.settings().logging.target(),
+        if cfg!(windows) {
+            "eventLog"
+        } else {
+            "journald"
+        }
+    );
     runtime
 }
 

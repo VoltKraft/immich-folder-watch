@@ -462,6 +462,19 @@ impl Logging {
     pub fn target(&self) -> &str {
         &self.target
     }
+
+    /// Select the target offered by the native editor when loading this profile.
+    #[cfg(any(target_os = "linux", windows))]
+    pub fn select_desktop_target(&mut self) {
+        let system = if cfg!(windows) {
+            "eventLog"
+        } else {
+            "journald"
+        };
+        if self.target != "file" && self.target != system {
+            system.clone_into(&mut self.target);
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

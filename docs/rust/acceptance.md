@@ -1106,6 +1106,22 @@ values, and the original file retained its bytes.
 [Shipping view model](../../src/ImmichFolderWatch.App.Shared/ViewModels/MainWindowViewModel.cs) ·
 [Native test procedure](../../tools/rust-qa/config-validation/apply-connection/README.md).
 
+On Fedora x64, the signed 3.0.4 view model and the Rust editing API at
+`0cab3e5` agreed on the connection values and local diagnostics in two
+sets of 88 edits. Each set included 75 locally accepted and 13 rejected
+drafts. The signed reader reopened both writers' YAML. With a stored
+`journald` target all typed fields agreed. With the unknown spelling
+`journal` the Linux desktop selected `journald` as soon as it loaded
+the profile. The core reader gave the normalized value `eventLog`.
+The log target accounted for the sole typed difference in those 88 edits.
+The original comparisons are in
+`artifacts/rust/rw03-edited-connection-reference/{rust-native-01,rust-03}/`.
+The Rust desktop now selects the host's supported system log or retains
+file logging when creating a settings draft. Generic YAML loading keeps
+the original core reader behavior for migration.
+[Shipping target selection](../../src/ImmichFolderWatch.App.Shared/ViewModels/MainWindowViewModel.cs) ·
+[Rust desktop draft](../../rust/crates/ifw-persistence/src/config_yaml.rs).
+
 #### Shipping API key fallback
 
 An in-process HTTP handler exercised the public access checker from the signed

@@ -23,7 +23,7 @@ fn profile() -> &'static Path {
 fn draft(yaml: &str) -> RuntimeConfig {
     decode_with_profile(yaml.as_bytes(), LegacyTextProfile::IcuUnicode15_1)
         .unwrap()
-        .into_editable()
+        .into_desktop_draft()
         .unwrap()
         .runtime_settings(profile())
         .unwrap()
