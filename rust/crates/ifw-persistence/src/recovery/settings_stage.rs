@@ -14,6 +14,11 @@ use std::{
     path::Path,
 };
 
+mod discard;
+pub(crate) use discard::DiscardRequest;
+pub use discard::SettingsDiscard;
+
+const DISCARDING: &str = "discarding.yaml";
 const PROPOSED: &str = "proposed.yaml";
 const WITNESS: &str = "proposed.witness";
 const RECEIPT: &str = "settings.manifest";
@@ -53,15 +58,26 @@ fn record(
 
 fn pair(
     stage: &PrivateDirectory,
+    candidate: &str,
     id: [u8; 24],
 ) -> Result<(VerifiedFile, VerifiedFile), RecoveryError> {
     stage
         .directory
-        .open_linked_pair(OsStr::new(PROPOSED), OsStr::new(WITNESS), FILES.len(), id)
+        .open_linked_pair(OsStr::new(candidate), OsStr::new(WITNESS), FILES.len(), id)
         .map_err(|_| RecoveryError::InvalidFile)
 }
 
 impl RecoveryDestination {
+    fn require_separate_backup(&self, live_profile: &Directory) -> Result<(), RecoveryError> {
+        // Include the root itself and use directory identities for case aliases.
+        for ancestor in self.path.ancestors() {
+            if live_profile.same_directory(&Directory::open_root(ancestor)?)? {
+                return Err(RecoveryError::InvalidDirectory);
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn confirm_drained_checkpoint(&mut self, generation: &VerifiedGeneration) {
         self.last_drained_checkpoint = Some(Sha256::digest(generation.encode()).into());
     }
@@ -85,12 +101,7 @@ impl RecoveryDestination {
             return Err(RecoveryError::ConfigApprovalMismatch);
         }
         check_bytes(&mut config.file, &config.original)?;
-        // Include the root itself and use directory identities for case aliases.
-        for ancestor in self.path.ancestors() {
-            if live_profile.same_directory(&Directory::open_root(ancestor)?)? {
-                return Err(RecoveryError::InvalidDirectory);
-            }
-        }
+        self.require_separate_backup(live_profile)?;
         let name = stage_name(generation.sequence);
         reserve_directory(&self.path.join(&name)).map_err(|error| {
             if error.kind() == io::ErrorKind::AlreadyExists {
@@ -110,7 +121,7 @@ impl RecoveryDestination {
         output.write_all(save.yaml())?;
         output.sync_all()?;
         fs::hard_link(&proposed_path, stage.path.join(WITNESS))?;
-        let (_held, _witness) = pair(&stage, id.to_bytes())?;
+        let (_held, _witness) = pair(&stage, PROPOSED, id.to_bytes())?;
         stage.sync()?;
         let proposed = RecoveryFile {
             bytes: save.yaml().len() as u64,
@@ -133,11 +144,46 @@ impl RecoveryDestination {
         sequence: u64,
         created: Option<FileIdentity>,
     ) -> Result<VerifiedSettingsStage, RecoveryError> {
-        let generation = verify_generation(&self.path, sequence, self.profile_id)?;
+        let (mut stage, _) = OpenStage::open(self, sequence, false)?;
+        if created.is_some_and(|id| id.to_bytes() != stage.id) {
+            return Err(RecoveryError::InvalidFile);
+        }
+        stage.check(self, PROPOSED)?;
+        Ok(stage.evidence)
+    }
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Payload {
+    Original,
+    Empty,
+}
+
+struct OpenStage {
+    directory: PrivateDirectory,
+    receipt: VerifiedFile,
+    bytes: [u8; RECORD_LEN],
+    evidence: VerifiedSettingsStage,
+    id: [u8; 24],
+}
+
+impl OpenStage {
+    fn open(
+        root: &RecoveryDestination,
+        sequence: u64,
+        allow_discard: bool,
+    ) -> Result<(Self, &'static str), RecoveryError> {
+        let generation = verify_generation(&root.path, sequence, root.profile_id)?;
         let name = stage_name(sequence);
-        let stage = PrivateDirectory::child(&self.directory, &self.path, &name)?;
-        stage.inventory(&FILES)?;
-        let mut receipt = stage.member(RECEIPT)?;
+        let directory = PrivateDirectory::child(&root.directory, &root.path, &name)?;
+        let candidate =
+            if allow_discard && directory.directory.entry_present(OsStr::new(DISCARDING))? {
+                DISCARDING
+            } else {
+                PROPOSED
+            };
+        directory.inventory(&[candidate, WITNESS, RECEIPT])?;
+        let mut receipt = directory.member(RECEIPT)?;
         if receipt.metadata()?.len() != RECORD_LEN as u64 {
             return Err(RecoveryError::InvalidManifest);
         }
@@ -149,37 +195,76 @@ impl RecoveryDestination {
         if bytes[8..GENERATION_END] != generation.encode() {
             return Err(RecoveryError::WrongGeneration);
         }
-        let expected_id = bytes[ID_OFFSET..].try_into().expect("fixed identity field");
-        if created.is_some_and(|id| id.to_bytes() != expected_id) {
-            return Err(RecoveryError::InvalidFile);
-        }
-        let (mut yaml, _witness) = pair(&stage, expected_id)?;
-        let id = yaml.identity();
-        require_private(&yaml.metadata()?)?;
-        let proposed = measure_bytes(&mut yaml, io::sink(), MAX_PROPOSED)?;
-        if bytes != record(&generation, &proposed, id) {
-            return Err(RecoveryError::ContentMismatch);
-        }
-        pair(&stage, expected_id)?;
-        single_link(&receipt)?;
-        let mut final_record = [0; RECORD_LEN];
-        receipt.rewind()?;
-        receipt.read_exact(&mut final_record)?;
-        if final_record != bytes || receipt.metadata()?.len() != RECORD_LEN as u64 {
+        let proposed = RecoveryFile {
+            bytes: u64::from_be_bytes(
+                bytes[GENERATION_END..GENERATION_END + 8]
+                    .try_into()
+                    .expect("fixed length field"),
+            ),
+            sha256: bytes[GENERATION_END + 8..ID_OFFSET]
+                .try_into()
+                .expect("fixed digest field"),
+        };
+        if !(1..=MAX_PROPOSED).contains(&proposed.bytes) {
             return Err(RecoveryError::InvalidManifest);
         }
-        stage.inventory(&FILES)?;
-        if !stage
+        let id = bytes[ID_OFFSET..].try_into().expect("fixed identity field");
+        Ok((
+            Self {
+                directory,
+                receipt,
+                bytes,
+                id,
+                evidence: VerifiedSettingsStage {
+                    generation,
+                    proposed,
+                },
+            },
+            candidate,
+        ))
+    }
+
+    fn check_payload(&self, file: &mut VerifiedFile, name: &str) -> Result<Payload, RecoveryError> {
+        let metadata = file.metadata()?;
+        require_private(&metadata)?;
+        if name == DISCARDING && metadata.len() == 0 {
+            return Ok(Payload::Empty);
+        }
+        if metadata.len() != self.evidence.proposed.bytes
+            || measure_bytes(file, io::sink(), MAX_PROPOSED)? != self.evidence.proposed
+        {
+            return Err(RecoveryError::ContentMismatch);
+        }
+        Ok(Payload::Original)
+    }
+
+    fn check(
+        &mut self,
+        root: &RecoveryDestination,
+        candidate: &str,
+    ) -> Result<Payload, RecoveryError> {
+        self.directory.inventory(&[candidate, WITNESS, RECEIPT])?;
+        let (mut yaml, _witness) = pair(&self.directory, candidate, self.id)?;
+        let payload = self.check_payload(&mut yaml, candidate)?;
+        pair(&self.directory, candidate, self.id)?;
+        single_link(&self.receipt)?;
+        let mut final_record = [0; RECORD_LEN];
+        self.receipt.rewind()?;
+        self.receipt.read_exact(&mut final_record)?;
+        if final_record != self.bytes || self.receipt.metadata()?.len() != RECORD_LEN as u64 {
+            return Err(RecoveryError::InvalidManifest);
+        }
+        self.directory.inventory(&[candidate, WITNESS, RECEIPT])?;
+        let name = stage_name(self.evidence.generation.sequence);
+        if !self
             .directory
-            .same_directory(&self.directory.open_directory(OsStr::new(&name))?)?
+            .directory
+            .same_directory(&root.directory.open_directory(OsStr::new(&name))?)?
         {
             return Err(RecoveryError::InvalidDirectory);
         }
-        self.check_directory()?;
-        Ok(VerifiedSettingsStage {
-            generation,
-            proposed,
-        })
+        root.check_directory()?;
+        Ok(payload)
     }
 }
 

@@ -5,7 +5,7 @@ use ifw_persistence::{
     config_file::{ConfigDirectory, ConfigFileError},
     config_yaml::{LegacyTextProfile, PreparedConfigSave},
     initialization::SourceJournal,
-    recovery::{CheckpointError, RecoveryError, verify_settings_stage},
+    recovery::{CheckpointError, RecoveryError, SettingsDiscard, verify_settings_stage},
     worker::{MappingReadBudget, ReceiptError, SubmitError},
 };
 use immich_folder_watch::settings_session::{PreparedSettingsApply, SettingsSession};
@@ -182,6 +182,39 @@ fn verify_stage(directory: &str, sequence: &str, id: &str) -> Result<(), Box<dyn
     Ok(())
 }
 
+fn discard_stage(
+    mode: &str,
+    directory: &str,
+    sequence: &str,
+    id: &str,
+) -> Result<(), Box<dyn Error>> {
+    let area = marked_area(directory)?;
+    let backups = area.join("backups");
+    let sequence = sequence.parse()?;
+    let id = digest(id)?;
+    let mut editor = open_editor(&area.join("profile"))?;
+    let result = if mode == "--begin-discard" {
+        let mut reader =
+            fs::File::open(backups.join(format!("ifw-settings-{sequence:016x}/proposed.yaml")))?;
+        let result = editor.begin_discard(&backups, sequence, id)?;
+        if reader.read(&mut [0; 1])? != 0 {
+            return Err("the original staged file is still readable after discard".into());
+        }
+        result
+    } else {
+        editor.resume_discard(&backups, sequence, id)?
+    };
+    let (state, stage) = match result {
+        SettingsDiscard::NotStarted(stage) => ("prepared", stage),
+        SettingsDiscard::Discarded(stage) => ("discarded", stage),
+    };
+    println!(
+        "{{\"state\":\"{state}\",\"sequence\":{},\"bytes\":{}}}",
+        stage.generation.sequence, stage.proposed.bytes
+    );
+    Ok(())
+}
+
 // The observer reads exact files in a separate process. Closing a raw database fd in the
 // SQLite owner process could release its process-scoped record locks.
 fn emit_live_files(directory: &str) -> Result<(), Box<dyn Error>> {
@@ -237,6 +270,11 @@ fn main() -> Result<(), Box<dyn Error>> {
         && mode == "--verify-stage"
     {
         return verify_stage(directory, sequence, id);
+    }
+    if let [mode, directory, sequence, id] = supplied.as_slice()
+        && matches!(mode.as_str(), "--begin-discard" | "--resume-discard")
+    {
+        return discard_stage(mode, directory, sequence, id);
     }
     let (mode, args) = match supplied.split_first() {
         Some((flag, rest))
@@ -551,6 +589,28 @@ fn main() -> Result<(), Box<dyn Error>> {
         area.join(format!("checked-{sequence}.yaml")),
         expected.yaml(),
     )?;
+    // Use a separate generation so that fresh verifiers can still reopen the
+    // original stage and the shipping reference can read its full contents.
+    let discard_sequence = sequence + 200;
+    let (checked, _) = prepare_editor(&mut editor)?;
+    let discard = checked.back_up(&mut drained, discard_sequence)?.stage()?;
+    if !matches!(drained.resume_discard(discard_sequence)?, SettingsDiscard::NotStarted(stage) if stage == discard)
+    {
+        return Err("a restart consumed the prepared settings without an explicit discard".into());
+    }
+    if sequence == 1 {
+        let mut reader = fs::File::open(backups.join(format!(
+            "ifw-settings-{discard_sequence:016x}/proposed.yaml"
+        )))?;
+        if drained.begin_discard(discard_sequence)? != SettingsDiscard::Discarded(discard)
+            || reader.read(&mut [0; 1])? != 0
+        {
+            return Err("the drained writer did not discard the original staged settings".into());
+        }
+    }
+    if live_files(area)? != live {
+        return Err("discard trial changed the live settings or database".into());
+    }
     drop(drained);
     let restored = restored.ticks();
     println!(

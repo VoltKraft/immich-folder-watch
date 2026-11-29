@@ -99,6 +99,13 @@ the new Git hashes of `safe-fs/src/lib.rs`, `linux.rs` and `windows.rs`.
 Both Windows source archives, their original notices and all four target
 graphs and locks matched the previous selection.
 
+For the private settings discard at `740a617`, both offline Fedora
+resolutions produced receipt SHA-256
+`f366f47d547df2f9b417d6403b0c1c64513ce5a42cc31e9fc4781349b81b70a2`.
+Compared with `f6d3f0d`, the Linux and two Windows project inventories
+changed the four Git source hashes for `safe-fs/src/{lib,linux,staging,windows}.rs`.
+The other 17 selection files matched, including all four target graphs.
+
 ## Native Windows ARM64 editor and combined storage trial
 
 The ARM64 selection from the same original Fedora receipt has 251 normal/build package

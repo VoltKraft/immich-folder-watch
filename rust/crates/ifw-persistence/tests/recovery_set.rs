@@ -1,3 +1,6 @@
+#[path = "recovery_set/settings_discard.rs"]
+mod settings_discard;
+
 use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::{LegacyTextProfile, PreparedConfigSave},
@@ -1174,6 +1177,10 @@ fn refusal_of_a_linked_config_preserves_the_existing_sqlite_writer_reservation()
     assert_eq!(
         verify_settings_stage(&p.backups(), 2, ID),
         Err(RecoveryError::InvalidFile)
+    );
+    assert_eq!(
+        worker.resume_discard(2),
+        Err(CheckpointError::Recovery(RecoveryError::InvalidFile))
     );
     probe("busy");
     db.execute_batch("ROLLBACK").unwrap();

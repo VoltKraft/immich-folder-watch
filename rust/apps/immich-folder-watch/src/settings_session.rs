@@ -2,15 +2,16 @@
 use crate::{DraftAccess, storage_session::QuiescedStorage};
 use ifw_persistence::{
     config_file::{
-        ActiveConfigFile, ConfigDirectory, ConfigFileError, require_settings_transaction_absent,
+        ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter,
+        require_settings_transaction_absent,
     },
     config_yaml::{
         DecodedConfig, EditableConfig, Failure, LegacyTextProfile, LossyDecoding,
         PreparedConfigSave, RuntimeConfig,
     },
-    recovery::{CheckpointError, VerifiedGeneration, VerifiedSettingsStage},
+    recovery::{CheckpointError, SettingsDiscard, VerifiedGeneration, VerifiedSettingsStage},
 };
-use std::{fmt, ptr, sync::Arc};
+use std::{fmt, path::Path, ptr, sync::Arc};
 
 enum Draft {
     Editable(EditableConfig),
@@ -171,6 +172,40 @@ impl fmt::Display for SettingsError {
 impl std::error::Error for SettingsError {}
 
 impl SettingsSession {
+    /// Discard a staged proposal before starting a worker. The host supplies
+    /// the private backup root, settings sequence and profile ID selected for
+    /// that edit. It keeps the shipping writer excluded throughout recovery.
+    pub fn begin_discard(
+        &mut self,
+        backup_root: &Path,
+        sequence: u64,
+        profile_id: [u8; 32],
+    ) -> Result<SettingsDiscard, CheckpointError> {
+        self.discard_writer()?
+            .begin_discard(backup_root, sequence, profile_id)
+    }
+
+    /// Continue only when the previous owner recorded a discard. On a
+    /// normally staged proposal this returns NotStarted with its verified facts.
+    pub fn resume_discard(
+        &mut self,
+        backup_root: &Path,
+        sequence: u64,
+        profile_id: [u8; 32],
+    ) -> Result<SettingsDiscard, CheckpointError> {
+        self.discard_writer()?
+            .resume_discard(backup_root, sequence, profile_id)
+    }
+
+    fn discard_writer(&mut self) -> Result<PrivateProfileWriter, CheckpointError> {
+        let owner = PrivateProfileWriter::acquire_selected(&self.profile)
+            .map_err(CheckpointError::Profile)?;
+        self.source
+            .recheck_original()
+            .map_err(CheckpointError::Profile)?;
+        Ok(owner)
+    }
+
     /// The host checks the selected directory through its handle and identifies the
     /// source installation's text profile. Config reads follow that directory handle.
     /// The original spelling only supplies the base for normalizing relative settings.

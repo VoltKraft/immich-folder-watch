@@ -308,6 +308,13 @@ class IdentityTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
                 worker_digest(manifest, 'riscv64', True)
 
+    def test_discard_sources_require_an_independent_ubuntu_measurement(self):
+        manifest = b'private settings discard worker sources'
+        with patch('assess.SETTINGS_DISCARD_SOURCES', hashlib.sha256(manifest).hexdigest()):
+            for arch in HOSTED_WORKERS:
+                with self.subTest(arch=arch), self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
+                    worker_digest(manifest, arch, True)
+
     def test_installed_worker_must_match_the_gui_binary_and_reviewed_sources(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

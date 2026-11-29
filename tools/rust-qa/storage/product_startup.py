@@ -239,6 +239,55 @@ def check_settings_stage(app, area, phase, external_id, post, env, csharp, ident
             "observations": result, "shipping": sha256(shipping / "read.json")}
 
 
+def check_settings_discard(app, area, phase, external_id, env):
+    sequence = phase + 200
+    backups = area / "backups"
+    stage = backups / f"ifw-settings-{sequence:016x}"
+    recovered = backups / f"ifw-backup-{sequence:016x}"
+    checked = (area / f"checked-{phase}.yaml").read_bytes()
+    manifest = stage / "settings.manifest"
+    witness = stage / "proposed.witness"
+    volume, file_id = stage_file_id(witness)
+    original = (b"IFWSTG01" + (recovered / "recovery.manifest").read_bytes()
+                + len(checked).to_bytes(8, "big") + hashlib.sha256(checked).digest()
+                + volume.to_bytes(8, "big") + file_id.to_bytes(16, "big"))
+    if len(original) != 204 or manifest.read_bytes() != original:
+        raise ValueError("Discard trial has an unexpected original receipt")
+    before = reserved_inputs(area)
+    observations = []
+    def observe(operation, expected):
+        index = len(observations) + 1
+        receipt = area / f"discard-{phase}-{index}.json"
+        if command([app, operation, area, str(sequence), external_id], env, receipt) != {
+                "state": expected, "sequence": sequence, "bytes": len(checked)}:
+            raise ValueError("The restarted editor observed an unexpected discard state")
+        observations.append(sha256(receipt))
+    if phase == 2:
+        observe("--resume-discard", "prepared")
+        if witness.read_bytes() != checked or not witness.samefile(stage / "proposed.yaml"):
+            raise ValueError("A restart consumed an unconfirmed settings discard")
+        observe("--begin-discard", "discarded")
+    observe("--resume-discard", "discarded")
+    erased = stage / "discarding.yaml"
+    if (set(stage.iterdir()) != {manifest, erased, witness} or manifest.read_bytes() != original
+            or not witness.samefile(erased) or stage_file_id(erased) != (volume, file_id)
+            or witness.stat().st_nlink != 2 or witness.read_bytes() or erased.read_bytes()):
+        raise ValueError("The discarded settings data or its original identity changed unexpectedly")
+    after = reserved_inputs(area)
+    stage_name = stage.relative_to(area).as_posix()
+    prefix = stage_name + "/"
+    if ({k: v for k, v in before.items() if k != stage_name and not k.startswith(prefix)}
+            != {k: v for k, v in after.items() if k != stage_name and not k.startswith(prefix)}):
+        raise ValueError("Discard affected the live profile or a separate recovery generation")
+    inventory = area / f"discard-inputs-{phase}.json"
+    write_json(inventory, {"beforeRestart": before, "afterRestart": after,
+                           "terminal": {p.name: {"id": list(stage_file_id(p)), "links": p.stat().st_nlink,
+                                                  "bytes": p.stat().st_size} for p in (erased, witness)}})
+    return {"manifest": sha256(manifest), "originalSha256": hashlib.sha256(checked).hexdigest(),
+            "volume": volume, "fileId": file_id, "restarts": observations, "recovery": tree(recovered),
+            "inventories": sha256(inventory)}
+
+
 def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
     output = output.resolve()
     if not output.is_relative_to((ROOT / "artifacts/rust").resolve()):
@@ -281,7 +330,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
         approved = command([*csharp, "--check-migration-config", area, "profile/config.yaml"], env, area / "approval.json")
         if approved != {**identity, "sha256": sha256(config), "valid": True, "category": "valid"}:
             raise ValueError("The shipping validator did not approve the exact source YAML")
-        generations, reservation_checks, stages = {}, {}, {}
+        generations, reservation_checks, stages, discards = {}, {}, {}, {}
         for phase, cutoff in ((1, EXPIRY), (2, NEXT)):
             before = area / f"before-{phase}.db"
             size = 500 + phase
@@ -316,6 +365,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             post = inspect_generation(area, after_seq, external_id, verifier, env,
                                       {**started, "backup": started["postBackup"], "version": 1}, expected, raw)
             stages[str(phase)] = check_settings_stage(app, area, phase, external_id, post, env, csharp, identity)
+            discards[str(phase)] = check_settings_discard(app, area, phase, external_id, env)
             copy = area / f"readback-{phase}.db"
             shutil.copyfile(standalone(post / "snapshot.db"), copy)
             if state(copy) != expected:
@@ -349,8 +399,9 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             if any(comparable(state(file)) != comparable(expected) for file in (source, copy, reference)):
                 raise ValueError("A reopened mapping, journal, account history or album differs from shipping")
             names = {p.name for p in (area / "backups").iterdir()}
-            expected_names = {f"ifw-backup-{s:016x}" for p in range(1, phase + 1) for s in (p, p + 100)}
+            expected_names = {f"ifw-backup-{s:016x}" for p in range(1, phase + 1) for s in (p, p + 100, p + 200)}
             expected_names.update(f"ifw-settings-{p + 100:016x}" for p in range(1, phase + 1))
+            expected_names.update(f"ifw-settings-{p + 200:016x}" for p in range(1, phase + 1))
             if names != expected_names:
                 raise ValueError("Unexpected backup generation after a competing application start")
             if (profile / "writer.lock").read_bytes() != b"" or config.read_bytes() != raw:
@@ -364,7 +415,8 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             if tree(area / "backups" / f"ifw-backup-{int(phase) + 100:016x}") != evidence["postActivity"]:
                 raise ValueError("Restart changed an original post-activity generation")
         cases[journal] = {"profileId": external_id, "configSha256": approved["sha256"],
-                          "generations": generations, "reservationChecks": reservation_checks, "settingsStages": stages}
+                          "generations": generations, "reservationChecks": reservation_checks, "settingsStages": stages,
+                          "settingsDiscards": discards}
     if any(sha256(file) != programs[file.name] for file in (app, verifier, assembly, core)):
         raise ValueError("A native program changed during the startup exchange")
     report = {**identity, "programs": programs, "cases": cases}

@@ -234,6 +234,9 @@ to reconcile project decisions, defaults, and recorded state.
   For a [checked proposal in private storage](docs/rust/acceptance.md#private-copy-of-a-checked-settings-change),
   reopen it in a new process with the independently selected backup root,
   profile ID and sequence. Observe the live SQLite files from another process.
+  For [discarding a private proposal](docs/rust/acceptance.md#discarding-a-private-settings-proposal),
+  check the original file through an already open reader. Exercise the drained writer
+  and the newly opened editor with the existing profile lock.
   Exercise the [reservation in the original profile](docs/rust/acceptance.md#reserved-settings-entry-in-the-active-profile)
   with the original YAML still in place.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the

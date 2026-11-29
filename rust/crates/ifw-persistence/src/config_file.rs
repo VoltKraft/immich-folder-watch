@@ -116,8 +116,34 @@ impl PrivateProfileWriter {
     /// as an I/O error of kind WouldBlock.
     pub fn acquire(path: &Path) -> Result<Self, ConfigFileError> {
         let directory = private_root(path).map_err(ConfigFileError::PrivateProfile)?;
+        Self::claim(directory, path, Directory::try_lock_file)
+    }
+
+    /// Reacquire the persistent lock left by the original storage session
+    /// through the editor's held directory. Both the lock and that directory
+    /// must already exist.
+    pub fn acquire_selected(selected: &ConfigDirectory) -> Result<Self, ConfigFileError> {
+        let current =
+            private_root(selected.logical_path()).map_err(ConfigFileError::PrivateProfile)?;
+        if !selected.directory().same_directory(&current)? {
+            return Err(ConfigFileError::DirectoryChanged);
+        }
+        let writer = Self::claim(
+            selected.directory().clone(),
+            selected.logical_path(),
+            Directory::try_lock_existing_file,
+        )?;
+        writer.check_current()?;
+        Ok(writer)
+    }
+
+    fn claim(
+        directory: Directory,
+        path: &Path,
+        open: fn(&Directory, &OsStr) -> io::Result<FileLock>,
+    ) -> Result<Self, ConfigFileError> {
         require_settings_transaction_absent(&directory)?;
-        let lock = directory.try_lock_file(OsStr::new("writer.lock"))?;
+        let lock = open(&directory, OsStr::new("writer.lock"))?;
         require_settings_transaction_absent(&directory)?;
         Ok(Self {
             profile: ConfigDirectory {
@@ -333,6 +359,45 @@ mod tests {
         ));
         assert!(!profile.0.join("writer.lock").exists());
         assert_eq!(fs::read_dir(&reservation).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn recovering_an_editor_requires_the_existing_writer_lock() {
+        let profile = Profile::new();
+        let selected = ConfigDirectory::open(&profile.0).unwrap();
+        assert!(matches!(
+            PrivateProfileWriter::acquire_selected(&selected),
+            Err(ConfigFileError::Io(io::ErrorKind::NotFound))
+        ));
+        assert!(!profile.0.join("writer.lock").exists());
+        drop(PrivateProfileWriter::acquire(&profile.0).unwrap());
+        PrivateProfileWriter::acquire_selected(&selected).unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_rebound_editor_directory_gets_no_recovery_lock() {
+        use std::os::unix::fs::DirBuilderExt;
+
+        let profile = Profile::new();
+        let selected_path = profile.0.join("editor");
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&selected_path)
+            .unwrap();
+        let selected = ConfigDirectory::open(&selected_path).unwrap();
+        let original = profile.0.join("original");
+        fs::rename(&selected_path, &original).unwrap();
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&selected_path)
+            .unwrap();
+        assert!(matches!(
+            PrivateProfileWriter::acquire_selected(&selected),
+            Err(ConfigFileError::DirectoryChanged)
+        ));
+        assert!(!selected_path.join("writer.lock").exists());
+        assert!(!original.join("writer.lock").exists());
     }
 
     #[cfg(target_os = "linux")]

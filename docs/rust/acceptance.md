@@ -1592,9 +1592,8 @@ proposed bytes. Failure leaves the observed entries available for inspection.
 The Linux writer syncs the files and affected directories. On Windows the
 host supplies a private inherited ACL and file flushes are part of the
 process-restart check. Windows power-loss durability remains unverified.
-Writing a stage leaves the live configuration in place. Safe cancellation
-after restart and publication under exclusion of the installed C# writer
-remain open.
+Writing a stage leaves the live configuration in place. Publication under
+exclusion of the installed C# writer remains open.
 [Stage format and verifier](../../rust/crates/ifw-persistence/src/recovery/settings_stage.rs) ·
 [Native procedure](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
 
@@ -1622,6 +1621,63 @@ compiler archives also bound each Ubuntu inventory worker to the same
 [Hosted native storage and workspace checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46306102483) ·
 [Ubuntu worker compilers](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46306102306) ·
 [Local Windows x64 procedure](../../tools/rust-qa/windows-local/storage.md).
+
+The Windows ARM64 storage archive at `2fa06ef` passed the same 28 verifier
+calls and eight C# reads as each Ubuntu archive. The independent replay
+checked the four settings manifests and both PE machine types. The combined
+hosted replay is `artifacts/rust/rw03-settings-stage-hosted-2fa06ef/native-summary.json`
+(SHA-256 `c56579303526439c13dc864638bfabc988f11cc0055c43f734a23d9f063d46ea`).
+
+The same Windows x64 compiler revision ran the full storage comparison in
+the local guest. Four stages passed all 28 restart calls. The shipping C#
+reader reopened all four proposed YAML files and all four corresponding
+database snapshots. An independent NTFS trace matched 634 events against
+the four original pairs, substitutions and restorations. The Windows run
+retained the original VM archive (SHA-256
+`deaabb92b617cef4977a4c71684c17f6009ad38b64112810fa29141f6790dca4`).
+The cross-target record is
+`artifacts/rust/rw03-settings-stage-hosted-2fa06ef/four-targets.json`
+(SHA-256 `5aa65b4e821ea8178fa3bff8b3f7f5aa620f172d46a540d1e2e37a635cff27b3`).
+
+#### Discarding a private settings proposal
+
+The drained writer or a freshly opened editor can discard the selected
+proposal. After restart the editor requires the existing empty profile lock
+and the approved live YAML. The host supplies the private backup root, profile
+ID and sequence. It protects that root and excludes the shipping writer.
+An ordinary resume leaves the proposal available for review. Explicit
+discard renames its original link to `discarding.yaml` without replacing an
+existing entry. That name records the decision for the next process. The
+owner checks the original generation, both aliases, file ID and payload
+before it truncates and flushes the file. A completed discard retains both
+empty links and the original 204-byte receipt. The original readable
+proposal and an already empty file are the two legal payload states after
+the rename. Any other contents require inspection.
+[Recovery implementation](../../rust/crates/ifw-persistence/src/recovery/settings_stage/discard.rs) ·
+[Native startup and restart checks](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+A Fedora x64 fault trial used the production persistence path on seven fresh
+stages. Six owners stopped under an external debugger and were killed on
+either side of rename, directory sync, truncate or file sync. Each process
+held the profile lock at termination. The seventh run was a normal control.
+In every case a reader opened before the discard observed EOF on its
+original handle after completion, and the original active profile and both
+backup generations retained their contents. The captured source hashes,
+breakpoint addresses, process exits and file identities are in
+`artifacts/rust/rw03-settings-discard-product/death/runs/fedora01/result.json`
+(SHA-256 `ffd6e2b052bd863386808ebd102566d22b6d6ada33236bdd79de52f90202e1df`).
+The trial covers process termination on that filesystem. Power-loss behavior
+on Windows and publication of settings to an installed application remain open.
+
+The release-mode Fedora application also exercised four independent discard
+stages with the shipping YAML and SQLite readers. Two proposals were
+discarded by the original drained writer. Two were explicitly discarded
+after reopening the editor. Eight fresh editor calls checked the prepared
+or completed states. All four final inventories bound both empty aliases
+to their original identity with exactly two links. The original staged
+proposals used for the C# comparison remained separately available.
+`artifacts/rust/rw03-startup-oracle-local/discard-owned-01/product-startup/result.json`
+has SHA-256 `67a74d049f54805c19291831d72d5c31d367eb4a45756255c24d2b8d28ebafe2`.
 
 #### Linux configuration replacement after process termination
 

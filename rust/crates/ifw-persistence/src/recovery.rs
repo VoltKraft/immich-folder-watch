@@ -21,7 +21,8 @@ use std::{
 mod restore;
 pub use restore::restore_profile_copy;
 mod settings_stage;
-pub use settings_stage::{VerifiedSettingsStage, verify_settings_stage};
+pub(crate) use settings_stage::DiscardRequest;
+pub use settings_stage::{SettingsDiscard, VerifiedSettingsStage, verify_settings_stage};
 
 const CONFIG: &str = "config.yaml";
 const SNAPSHOT: &str = "snapshot.db";
@@ -43,6 +44,8 @@ pub enum RecoveryError {
     ContentMismatch,
     InvalidSnapshot,
     PublicationUncertain,
+    DiscardInProgress,
+    DiscardUncertain,
     Io,
 }
 
@@ -61,6 +64,10 @@ impl fmt::Display for RecoveryError {
             Self::InvalidSnapshot => {
                 "recovery database failed standalone layout or integrity checks"
             }
+            Self::DiscardInProgress => {
+                "a settings discard already began; resume the selected operation"
+            }
+            Self::DiscardUncertain => "reopen the selected settings discard and verify its state",
             Self::PublicationUncertain => "recovery publication requires inspection",
             Self::Io => "could not access recovery files",
         })

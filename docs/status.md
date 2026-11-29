@@ -10,18 +10,30 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+RW-03 now supports explicit discard of a checked proposal, both from the
+drained writer and after opening the editor again. Six Fedora process kills
+exercised the persistence path between the rename decision and final flush.
+The active profile and original backup generations survived all six and a
+normal control. The fresh editor also refuses recovery when its persistent
+writer lock is missing. Publishing an approved edit into the live profile
+under exclusion of the shipping writer is still open.
+[Private settings discard](rust/acceptance.md#discarding-a-private-settings-proposal).
+
 The filesystem adapter can rename one private settings link without
 replacement and clear the original file through its held identity. Fedora
 passed the collision, refused-content and existing-reader regressions.
 [Filesystem contract](rust/rw02-filesystem.md#acquisition-and-lifetime).
 
 At `2fa06ef` the witnessed YAML stage passed 28 restart checks on each of
-Fedora x64, Ubuntu x64 and Ubuntu ARM64. Each machine also reopened four
+Fedora x64, both Ubuntu targets and both Windows targets. Each also reopened four
 proposals and four database snapshots with the shipping C# reader. The
 local Windows x64 workspace passed 247 regular tests and four TLS cases.
 Windows ARM64 passed 249 regular tests. Both original Ubuntu compilers
 bound their inventory workers to the 14 reviewed inputs.
-[Native settings results](rust/acceptance.md#private-copy-of-a-checked-settings-change).
+The Linux SARIF contained the two open Digest findings. Its verifier also
+rejected the extraction diagnostic inventory. The Windows CodeQL job passed.
+[Native settings results](rust/acceptance.md#private-copy-of-a-checked-settings-change) ·
+[Original CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46306108002).
 
 The new filesystem operation can read a prepared settings file through its
 two hard links. It checks the recorded file ID on metadata handles before

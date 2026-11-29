@@ -5,7 +5,7 @@ use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::{AccountScopeError, LegacyTextProfile, PreparedConfigSave},
     initialization::{Initialization, InitializationError, ProfileStorage, SourceJournal},
-    recovery::{CheckpointError, VerifiedGeneration, VerifiedSettingsStage},
+    recovery::{CheckpointError, SettingsDiscard, VerifiedGeneration, VerifiedSettingsStage},
     worker::{
         AlbumSession, MappingSource, Receipt, ReceiptError, ShutdownError, StorageHandle,
         StorageShutdown, StorageWorker, SubmitError,
@@ -139,6 +139,17 @@ impl QuiescedStorage {
         save: &PreparedConfigSave,
     ) -> Result<VerifiedSettingsStage, CheckpointError> {
         self.worker.stage_settings(generation, save)
+    }
+
+    /// Apply an explicit discard decision to the private proposal at this
+    /// sequence while the original storage connection is drained.
+    pub fn begin_discard(&self, sequence: u64) -> Result<SettingsDiscard, CheckpointError> {
+        self.worker.begin_discard(sequence)
+    }
+
+    /// Resume a recorded discard. An untouched proposal returns NotStarted.
+    pub fn resume_discard(&self, sequence: u64) -> Result<SettingsDiscard, CheckpointError> {
+        self.worker.resume_discard(sequence)
     }
 }
 

@@ -9,8 +9,8 @@ use crate::{
     config_yaml::PreparedConfigSave,
     pre_migration::{ExistingLayout, PreMigrationBackup, inspect_catalog, v1_catalog},
     recovery::{
-        self, AdmittedConfig, CheckpointError, RecoveryDestination, RecoveryError,
-        VerifiedGeneration, VerifiedSettingsStage,
+        self, AdmittedConfig, CheckpointError, DiscardRequest, RecoveryDestination, RecoveryError,
+        SettingsDiscard, VerifiedGeneration, VerifiedSettingsStage,
     },
     worker::{ShutdownError, StorageHandle, StorageShutdown, StorageWorker},
 };
@@ -163,6 +163,29 @@ impl ProfileStorage<StorageShutdown> {
             .map_err(CheckpointError::Profile)?;
         self.recovery.confirm_drained_checkpoint(&generation);
         Ok(generation)
+    }
+
+    /// Abandon the selected private stage using the drained worker's original
+    /// writer lease, approved file identity, backup destination and profile ID.
+    pub fn begin_discard(&self, sequence: u64) -> Result<SettingsDiscard, CheckpointError> {
+        self.discard_settings(sequence, DiscardRequest::Begin)
+    }
+
+    /// Continue a recorded discard. An intact private stage remains untouched.
+    pub fn resume_discard(&self, sequence: u64) -> Result<SettingsDiscard, CheckpointError> {
+        self.discard_settings(sequence, DiscardRequest::Resume)
+    }
+
+    fn discard_settings(
+        &self,
+        sequence: u64,
+        request: DiscardRequest,
+    ) -> Result<SettingsDiscard, CheckpointError> {
+        let ProfileOwnership::Leased(writer) = &self.profile else {
+            return Err(CheckpointError::WriterLeaseRequired);
+        };
+        self.recovery
+            .discard(writer, Some(&self.config), sequence, request)
     }
 
     /// Write a private copy of a prepared edit beside the last confirmed

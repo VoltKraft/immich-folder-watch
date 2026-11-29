@@ -168,6 +168,15 @@ shipping configuration reader opens a copy of the actual proposal. The
 `settingsStages` entries in `product-startup/result.json` bind these
 observations to the original manifests, file identities and C# readbacks.
 
+Each start also creates an independent post-drain backup and settings
+stage for the discard check. On the first start the drained writer discards
+its proposal while a reader holds the original file. On the second start a
+fresh editor first observes the prepared proposal and a later process
+explicitly discards it. Both readers must reach EOF on the original handle.
+Another editor verifies each completed discard under the existing profile
+lock. The `settingsDiscards` rows retain the recovery files, proposed
+content hash, file identity, manifest and fresh-process receipts.
+
 Each native run exercises a rollback journal and a live WAL with committed
 data absent from the main database. A separate copy follows the shipping
 worker's startup sequence through the C# store. The observer compares
