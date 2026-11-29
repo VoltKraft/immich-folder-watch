@@ -1403,6 +1403,64 @@ and wiring to its watcher lifecycle remain open.
 [Application API](../../rust/apps/immich-folder-watch/src/storage_session.rs) ·
 [Native fixture](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
 
+At `18ef06a`, the signed 3.0.4 worker supplied 76 storage observations across
+eleven private startup profiles on Fedora x64. Seven runs reached their first
+watch-source query after a watcher I/O diagnostic. For both WAL and rollback
+journals, Rust matched the status sequence, all four tables and their row IDs,
+including rejection of a future schema, write contention during revocation,
+an invalid stored clock and contention during expiry. The expiry failure
+retained the published clock and earlier committed revocation. Other accounts
+kept their album ownership and clocks.
+
+Four shutdown trials held a competing SQLite transaction while a previously
+accepted write drained. Both explicit shutdown and drop closed admission,
+retained the original writable file and excluded a second Rust writer until
+the queued write finished. Six additional trials covered contention, stale
+approval, a same-length configuration edit and unwinding from status or clock
+callbacks. Callback panics propagate to the host. In a separate real Linux
+thread-creation failure, the OS returned `EAGAIN` after migration. The
+original configuration and v0 snapshot verified, the live database was v1
+and the process released the database and profile lock.
+
+The independent comparison of 32 Rust invocations is recorded in
+`artifacts/rust/rw03-storage-startup-signed/verified-18ef06a.json`
+(SHA-256 `10d9ce49245a5a84341d4cf04e34e2fc4945e791eaa5c4c1395a50f3c1a84e9a`).
+The thread-refusal observations are under
+`artifacts/rust/rw03-worker-startup-thread-refusal/`.
+
+On Fedora, eight further application processes were terminated at observed
+boundaries in a v0 profile, four each with WAL and rollback journals. The
+boundaries were the initial status reset, the restored clock after revocation,
+successful expiry, and a transfer-time commit acknowledged by the worker.
+After each process exit, the OS released the lock. A second application run
+restored the expected clock and performed exactly the writes still due.
+The recovery API restored all fourteen published generations into fresh
+directories. The configuration bytes, SQLite catalog, table contents and
+row IDs matched their respective original states, including the absent
+history table in v0. The six interruptions after migration preserved the first
+generation through the retry. These were process terminations, with the
+host and storage device remaining powered.
+`artifacts/rust/rw03-startup-interrupt/exact-01/verified.json` records the
+checkpoints and readbacks (SHA-256
+`9883dfadb367492f1eb5268e54a52a478b43b4662cb79117822ad1cdcd2c1d35`).
+
+The next operations in the shipping worker load state for a watch source.
+A signed 3.0.4 reference made 90 source queries and 204 individual file
+queries on six initialized Fedora profiles in both path comparison modes and
+all three SQLite text encodings. The source query returned mappings and
+tombstones in stored key order. A malformed timestamp failed the whole
+selected source query while a neighboring file remained readable on its own.
+All SELECTs left the main and WAL bytes intact through the read, including
+failure cases. The comparison data is in
+`artifacts/rust/rw03-source-read-signed/signed-02/verified.json`
+(SHA-256 `6b3f862eab29ad04197a3d22c6bf49df47a0bc00f3a93573cda1f04984abcdb8`).
+For the sync worker, a miss under one uppercase table still requires checking
+the stored display identity. For example, an older profile can store `ƛ`
+under that same key while a newer writer would derive `Ƛ`. Querying just
+the different uppercase forms of `Ƛ` misses the older record. A source
+read must report an error if the identity, complete result or resource
+bound cannot be established. Stored paths remain database values.
+
 ### RW-03 ordinary file mapping writes
 
 The shipping worker uses `SqliteSyncStateStore.UpsertAsync` to insert a

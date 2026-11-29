@@ -57,6 +57,13 @@ the resulting set. The shipping C# assembly reopens the recovered database.
 Keep the raw configuration, databases, corruption trials and readback under
 `product-recovery/` together with `productRecovery` in `guest.json`.
 
+For application startup, the original `storage_startup.exe` takes the
+initialized connection into its worker. Compare both private journal profiles
+and their second starts with the shipping store. Keep the ordinary and
+competing process results, configuration digests, generation manifests and
+raw SQLite rows in `product-startup/` with `productStartup` in `guest.json`.
+[Startup and restart fixture](../storage/README.md#starting-and-restarting-application-storage).
+
 For account synchronization times, the guest runs `account_history.exe`
 first on one copy of each Windows fixture and the shipping C# store first on
 another. Both read the final timestamps. Two contention trials check the result

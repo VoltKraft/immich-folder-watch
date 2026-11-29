@@ -122,12 +122,16 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("competing application process did not observe the live writer lock".into());
     }
     let layout = &sealed.previous;
-    let (version, accounts, albums, repairs) = (
-        layout.user_version,
-        layout.has_account_status,
-        layout.has_owned_albums,
-        layout.has_timestamp_repairs,
-    );
+    // Only the two documented fixture layouts may appear in the receipt.
+    // Keep the application's observed profile metadata inside the comparison.
+    let fixture_version = if sequence == 1 { 0 } else { 1 };
+    if layout.user_version != fixture_version
+        || !layout.has_account_status
+        || !layout.has_owned_albums
+        || !layout.has_timestamp_repairs
+    {
+        return Err("the initialized profile differs from the startup fixture layout".into());
+    }
     let handle = session.handle();
     if handle
         .try_get_last_successful_sync(account.clone())?
@@ -157,8 +161,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
     let restored = restored.ticks();
     println!(
-        "{{\"backup\":\"{generation}\",\"version\":{version},\"accounts\":{accounts},\"albums\":{albums},\
-          \"repairs\":{repairs},\"history\":[null,{restored}],\"clockAfterRestore\":true,\
+        "{{\"backup\":\"{generation}\",\"version\":{fixture_version},\"accounts\":true,\"albums\":true,\
+          \"repairs\":true,\"history\":[null,{restored}],\"clockAfterRestore\":true,\
           \"contendedAtClock\":true,\"competingProcess\":true,\"revoked\":{revoked},\"expired\":{expired},\
           \"failedWrites\":{failed},\"stopped\":true}}"
     );

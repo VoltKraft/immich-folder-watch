@@ -158,6 +158,12 @@ Fedora and Ubuntu worker identities now match those inputs. Sixty-two focused
 compiler and interoperability checks passed. Native reproduction uses the
 [updated source selection](../tools/rust-qa/combined-profile/ordinary/windows/README.md).
 
+At `18ef06a`, CodeQL also traced a tuple of schema properties into the
+synthetic startup observer's output on both configurations. The observer now
+checks those properties against the specific fixture inside the process and
+emits the fixture's documented layout. Both Linux Digest findings remain open.
+[Original CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271672365).
+
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed
 reference reads using three explicit text profiles. The shared parser also
