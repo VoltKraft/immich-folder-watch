@@ -75,6 +75,15 @@ def input_receipt(canonical):
     return receipt
 
 
+def formatter_sources(gui):
+    # rustfmt follows the GUI's Linux module even when Cargo compiles for Windows.
+    endpoint = "rust/apps/immich-folder-watch/src/linux_legacy.rs"
+    wrapper = gui / "src/linux_legacy.rs"
+    if wrapper.is_file() and endpoint in wrapper.read_text(encoding="utf-8"):
+        return {endpoint: (gui.parents[2] / endpoint).read_bytes()}
+    return {}
+
+
 def stage(project, *, canonical=None):
     canonical = GUI if canonical is None else canonical
     files, _ = comparison_inputs(canonical)
@@ -83,6 +92,10 @@ def stage(project, *, canonical=None):
     for name in ("Cargo.toml", "Cargo.lock"):
         shutil.copyfile(canonical / name, gui / name)
     shutil.copytree(canonical / "src", gui / "src")
+    for name, data in formatter_sources(canonical).items():
+        target = project / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
     for name, data in files.items():
         (gui / "src" / name).write_bytes(data)
     # Cargo's first-party paths and the reconstructed, audited text source trees retain their layout.
@@ -244,12 +257,16 @@ def main(target, *, isolated_vm=False, compile_only=False):
     log.write_bytes(compiled)
     compiler.update(file=log.name, sha256=sha(log))
     sources = eframe_source.source_bundle(gui, output / "eframe-source.zip")
+    formatted = formatter_sources(gui)
+    if formatted != formatter_sources(GUI):
+        raise ValueError("The staged rustfmt modules differ from the canonical GUI inputs")
     record = dict(target=target, revision=revision, nativeCompiler=compiler_version.strip(),
                   buildHost="github-hosted" if hosted else "isolated-vm",
                   baselineReceipt=sha(ordinary_path), baseline=sha(canonical),
                   binary=compiler["application"]["sha256"],
                   canonicalGraph=graph, canonicalLock=lock, lock=sha(gui / "Cargo.lock"),
                   selectedFeatureRows=len(selected), compilerEvidence=compiler, **input_receipt(GUI),
+                  rustfmtSources={name: hashlib.sha256(data).hexdigest() for name, data in formatted.items()},
                   eframeSource=sources, eframeUnit=libraries["eframe"], winitUnit=libraries["winit"],
                   baseFonts={p.name: sha(p) for p in sorted((ROOT / "rust/assets/fonts").glob("*.ttf"))},
                   fallbackFonts={name: asset["sha256"] for name, asset in approved["fonts"].items()},

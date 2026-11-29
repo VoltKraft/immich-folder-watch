@@ -145,11 +145,30 @@ class WarmTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Unreviewed canonical main.rs"):
                 builder.input_receipt(project)
 
+    def test_formatter_reads_the_product_module_from_the_selected_checkout(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            gui = root / "tools/rust-qa/gui"
+            (gui / "src").mkdir(parents=True)
+            wrapper = gui / "src/linux_legacy.rs"
+            wrapper.write_bytes(b"fn historical_standalone_module() {}\n")
+            self.assertEqual(builder.formatter_sources(gui), {})
+            relative = "rust/apps/immich-folder-watch/src/linux_legacy.rs"
+            wrapper.write_text(f'#[path = "../../../../{relative}"]\nmod endpoint;\n', encoding="utf-8")
+            with self.assertRaises(FileNotFoundError):
+                builder.formatter_sources(gui)
+            endpoint = root / relative
+            endpoint.parent.mkdir(parents=True)
+            endpoint.write_bytes(b"// private fixture\r\n")
+            self.assertEqual(builder.formatter_sources(gui), {relative: endpoint.read_bytes()})
+
     def test_staging_preserves_the_shared_inputs(self):
         if not (builder.GUI / "artifacts/text/egui").is_dir():
             self.skipTest("requires the reconstructed canonical GUI inputs")
         with tempfile.TemporaryDirectory() as temp:
             gui = builder.stage(Path(temp) / "stage")
+            relative = "rust/apps/immich-folder-watch/src/linux_legacy.rs"
+            self.assertEqual(builder.formatter_sources(gui), {relative: (builder.ROOT / relative).read_bytes()})
             builder.eframe_source.verify_lock(gui, builder.eframe_source.pins_for(builder.GUI))
             for name in ("src/windows_worker.rs", "src/windows_control_input.rs", "src/windows_tray.rs",
                          "src/windows_tray_state.rs", "src/windows_tray_shell.rs", "src/windows_tray_menu.rs",
