@@ -1,0 +1,222 @@
+//! A bounded SQLite worker for transfer history on an already admitted profile.
+use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
+use ifw_legacy::timestamp::UtcTicks;
+use rusqlite::Connection;
+use std::{
+    error::Error,
+    fmt, io,
+    sync::{
+        Arc, Mutex, TryLockError,
+        mpsc::{self, Receiver, SyncSender, TrySendError},
+    },
+    thread::{self, JoinHandle},
+};
+
+/// Maximum waiting jobs, in addition to the one currently executing on SQLite.
+pub const QUEUE_CAPACITY: usize = 16;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SubmitError {
+    /// The queue is full or another caller is submitting or closing admission.
+    Busy,
+    Stopped,
+}
+
+impl fmt::Display for SubmitError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Busy => "SQLite worker admission is busy",
+            Self::Stopped => "SQLite worker admission has closed",
+        })
+    }
+}
+impl Error for SubmitError {}
+
+#[derive(Debug, PartialEq, Eq)]
+pub enum ReceiptError {
+    History(HistoryError),
+    /// The worker exited before it could deliver the operation's outcome.
+    WorkerStopped,
+}
+
+impl fmt::Display for ReceiptError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::History(error) => error.fmt(f),
+            Self::WorkerStopped => f.write_str("SQLite worker stopped before delivering a result"),
+        }
+    }
+}
+impl Error for ReceiptError {
+    fn source(&self) -> Option<&(dyn Error + 'static)> {
+        match self {
+            Self::History(error) => Some(error),
+            Self::WorkerStopped => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ShutdownError {
+    ThreadPanicked,
+}
+
+impl fmt::Display for ShutdownError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SQLite worker panicked before returning its connection")
+    }
+}
+impl Error for ShutdownError {}
+
+/// One accepted job's result. Dropping this receipt leaves the job queued or running.
+#[derive(Debug)]
+pub struct Receipt<T>(Receiver<Result<T, HistoryError>>);
+
+impl<T> Receipt<T> {
+    /// Wait off the UI thread. A successful write result follows its SQLite commit.
+    pub fn wait(self) -> Result<T, ReceiptError> {
+        self.0
+            .recv()
+            .map_err(|_| ReceiptError::WorkerStopped)?
+            .map_err(ReceiptError::History)
+    }
+}
+
+type Reply<T> = SyncSender<Result<T, HistoryError>>;
+
+enum Job {
+    Get(String, Reply<Option<UtcTicks>>),
+    Record(String, UtcTicks, Reply<()>),
+}
+
+/// A cloneable submission handle. All handles share the same admission state.
+#[derive(Clone, Debug)]
+pub struct StorageHandle {
+    // Keep the only sender in this slot. Removing it closes the job stream
+    // even when an application retains submission handles through shutdown.
+    queue: Arc<Mutex<Option<SyncSender<Job>>>>,
+}
+
+impl StorageHandle {
+    /// Submit a read without waiting for a queue slot or a database lock.
+    pub fn try_get_last_successful_sync(
+        &self,
+        account_scope: String,
+    ) -> Result<Receipt<Option<UtcTicks>>, SubmitError> {
+        self.try_submit(|reply| Job::Get(account_scope, reply))
+    }
+
+    /// Submit a durable completion. The returned receipt reports any storage failure.
+    pub fn try_record_successful_sync(
+        &self,
+        account_scope: String,
+        completed: UtcTicks,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| Job::Record(account_scope, completed, reply))
+    }
+
+    fn try_submit<T>(&self, job: impl FnOnce(Reply<T>) -> Job) -> Result<Receipt<T>, SubmitError> {
+        let slot = match self.queue.try_lock() {
+            Ok(slot) => slot,
+            Err(TryLockError::WouldBlock) => return Err(SubmitError::Busy),
+            Err(TryLockError::Poisoned(poison)) => poison.into_inner(),
+        };
+        let sender = slot.as_ref().ok_or(SubmitError::Stopped)?;
+        // Each accepted job sends exactly once. Sending its result can never
+        // wait for the caller to consume or free a receipt.
+        let (reply, receiver) = mpsc::sync_channel(1);
+        sender.try_send(job(reply)).map_err(|error| match error {
+            TrySendError::Full(_) => SubmitError::Busy,
+            TrySendError::Disconnected(_) => SubmitError::Stopped,
+        })?;
+        Ok(Receipt(receiver))
+    }
+}
+
+/// Outcome after the worker has finished all accepted jobs and joined.
+pub struct StorageShutdown {
+    pub connection: Connection,
+    /// Saturating count of failed accepted record attempts, including failures
+    /// observed by their callers and attempts followed by a successful retry.
+    pub failed_writes: u64,
+}
+
+impl fmt::Debug for StorageShutdown {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StorageShutdown")
+            .field("failed_writes", &self.failed_writes)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Owns the worker and its original connection until shutdown. The owner should
+/// shut down off the UI thread. Drop also closes admission, drains and joins.
+pub struct StorageWorker {
+    handle: StorageHandle,
+    thread: Option<JoinHandle<StorageShutdown>>,
+}
+
+impl StorageWorker {
+    /// Transfer one idle, already admitted connection to a dedicated thread.
+    /// SQLite's configured lock waits still apply to accepted jobs and drain.
+    /// Failure to start the thread closes the supplied connection.
+    pub fn start(mut db: Connection) -> io::Result<Self> {
+        let (sender, jobs) = mpsc::sync_channel(QUEUE_CAPACITY);
+        let thread = thread::Builder::new()
+            .name("ifw-sqlite".into())
+            .spawn(move || {
+                let mut failed_writes = 0_u64;
+                for job in jobs {
+                    match job {
+                        Job::Get(scope, reply) => {
+                            let _ = reply.try_send(get_last_successful_sync(&mut db, &scope));
+                        }
+                        Job::Record(scope, completed, reply) => {
+                            let result = record_successful_sync(&mut db, &scope, completed);
+                            if result.is_err() {
+                                failed_writes = failed_writes.saturating_add(1);
+                            }
+                            let _ = reply.try_send(result);
+                        }
+                    }
+                }
+                StorageShutdown {
+                    connection: db,
+                    failed_writes,
+                }
+            })?;
+        let handle = StorageHandle {
+            queue: Arc::new(Mutex::new(Some(sender))),
+        };
+        Ok(Self {
+            handle,
+            thread: Some(thread),
+        })
+    }
+
+    pub fn handle(&self) -> StorageHandle {
+        self.handle.clone()
+    }
+
+    /// Close admission for every handle, finish accepted jobs in queue order,
+    /// join the thread and return its connection and count of failed writes.
+    pub fn shutdown(mut self) -> Result<StorageShutdown, ShutdownError> {
+        self.drain().expect("the owning worker has its thread")
+    }
+
+    fn drain(&mut self) -> Option<Result<StorageShutdown, ShutdownError>> {
+        let thread = self.thread.take()?;
+        self.handle
+            .queue
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
+        Some(thread.join().map_err(|_| ShutdownError::ThreadPanicked))
+    }
+}
+
+impl Drop for StorageWorker {
+    fn drop(&mut self) {
+        drop(self.drain());
+    }
+}

@@ -22,6 +22,7 @@ import uuid
 from evidence import external_lock, sha256, target_graph, verify_fixture, verify_sources, write_json
 from product_albums import observation as album_observation
 from product_backup import observation as backup_observation
+from product_clock import run as compare_clocks
 from product_initialization import run as compare_initialization
 from product_repairs import observation as repair_observation
 
@@ -123,6 +124,8 @@ def main() -> int:
                         help="Exchange pending repairs and compare transaction outcomes with the shipping store")
     parser.add_argument("--product-backup", action="store_true",
                         help="Compare two pinned product snapshots across concurrent shipping WAL commits")
+    parser.add_argument("--product-clock", action="store_true",
+                        help="Exchange account transfer completions with the shipping store across restarts")
     parser.add_argument("--product-initialization", action="store_true",
                         help="Initialize legacy databases with Rust and compare both starts with the shipping store")
     parser.add_argument("--repair-codec", action="store_true",
@@ -163,7 +166,8 @@ def main() -> int:
     product_backup = args.product_backup or args.compile_for_local_vm
     worker_handoff = args.worker_activity or args.compile_for_local_vm
     product_initialization = args.product_initialization or args.compile_for_local_vm
-    build_product = product_albums or product_repairs or product_backup or worker_handoff or product_initialization
+    product_clock = args.product_clock or args.compile_for_local_vm
+    build_product = any((product_albums, product_repairs, product_backup, worker_handoff, product_initialization, product_clock))
     if build_product or args.repair_codec:
         workspace = ROOT / "rust"
         crate = workspace / "crates/ifw-persistence"
@@ -337,6 +341,8 @@ def main() -> int:
                 examples.append("repair_operations")
             if product_backup:
                 examples.append("wal_snapshot")
+            if product_clock:
+                examples.append("account_history")
             if product_initialization:
                 examples.append("initialize_profile")
             if worker_handoff:
@@ -365,6 +371,10 @@ def main() -> int:
             result["productBackup"] = backup_observation(destination, writer, assembly,
                                                        assembly.with_name("ImmichFolderWatch.Core.dll"),
                                                        native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+        if product_clock and not args.compile_for_local_vm:
+            result["productClock"] = compare_clocks(output / "product-clock", binaries["account_history"], assembly,
+                                                    dotnet, env, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+            write_json(output / "result.json", result)
         if product_initialization and not args.compile_for_local_vm:
             result["productInitialization"] = compare_initialization(
                 output / "product-initialization", binaries["initialize_profile"], assembly, dotnet,

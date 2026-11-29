@@ -69,6 +69,25 @@ The [local Windows x64 guest](../windows-local/storage.md) uses the
 original compiler archive. The [Rust integration tests](../../../rust/crates/ifw-persistence/tests/initialize_existing.rs)
 also exercise a competing writer, a blocked commit and retry behavior.
 
+### Recording successful transfers
+
+Use `--product-clock` on a native Linux or Windows ARM64 host, or run the
+[local x64 guest harness](../windows-local/storage.md). The compiler builds
+`ifw-persistence`'s `account_history` example and the shipping C# store.
+On each of the two native legacy fixtures, Rust writes completions that C#
+reads and advances. A second profile reverses the languages. Both processes
+then reopen each completed profile and read the same account timestamps.
+The observer checks every row and its SQLite row ID after each phase.
+The Rust executable uses the product database worker and checks its count of
+failed writes after draining the queue and joining the thread.
+
+Two further trials hold a SQLite write reservation until both native stores
+have returned a busy error for the same account. The harness releases the
+reservation and retries both writes. Both operations must succeed and the
+account must retain the later time. The Rust process submits the later time
+on one fixture and the C# process submits it on the other. `product-clock/` retains the marked test
+profiles, requests, responses, physical snapshots and original executables.
+
 ### Restore after a synthetic download
 
 `--worker-activity` adds the shipping worker to the same native SQLite

@@ -66,9 +66,13 @@ At `a93ba03` all four native targets passed the Rust/C# comparison for
 32 profiles in both generations and four worker restarts each. Windows
 x64 and ARM64 each passed 88 workspace tests, and Ubuntu x64 and ARM64
 each passed 95. The local Windows x64 VM shut down and released its 3 GiB
-slot. The next storage work covers recording actual transfer completions
-and binding recovery to the configuration, backup generation and exclusive
-writer for a live profile.
+slot. The Rust adapter now records the last successful transfer per account.
+Seven native Fedora account history tests, four storage worker tests and the
+two-language clock exchange passed. The SQLite worker drains its bounded queue
+on shutdown and reports failed write attempts. Calling it from the sync engine
+and binding recovery to a configuration, backup generation and exclusive
+profile writer remain open.
+[Account transfer history](rust/acceptance.md#rw-03-recording-successful-transfers).
 [Initialization and recovery evidence](rust/acceptance.md#rw-03-initialization-of-existing-databases).
 
 Windows ARM64 desktop observations remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·

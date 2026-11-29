@@ -175,6 +175,8 @@ to reconcile project decisions, defaults, and recorded state.
   on the admitted database and verify its original version and optional tables.
   For [initialization of existing databases](tools/rust-qa/storage/README.md#initialization-of-existing-databases),
   compare both Rust starts and their backups with the shipping initializer, including the account clock after a metadata-only edit.
+  Check [account transfer history](tools/rust-qa/storage/README.md#recording-successful-transfers) with
+  both native stores writing the same profile and with simultaneous completions.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the
   qualified components, native resource limits and remaining desktop checks.
   Follow the [Windows import-library reconstruction](docs/rust/rw02-windows-imports.md)

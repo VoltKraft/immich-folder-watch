@@ -2,6 +2,7 @@
 //! Stored path identities are data. They grant no filesystem access.
 #![forbid(unsafe_code)]
 
+pub mod account_history;
 mod album_and_repair;
 pub mod album_store;
 pub mod backup;
@@ -12,6 +13,7 @@ pub mod repair_json;
 pub mod repair_model;
 pub mod repair_store;
 mod schema;
+pub mod worker;
 
 pub use album_and_repair::{AlbumAndRepairTables, OwnedAlbum, TimestampRepair};
 

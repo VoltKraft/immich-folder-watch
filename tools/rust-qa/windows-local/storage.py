@@ -20,6 +20,7 @@ sys.path.insert(0, str(QA))
 from evidence import relative_member, sha256, verify_fixture, write_json
 from product_albums import observation as album_observation
 from product_backup import observation as backup_observation
+from product_clock import run as run_clock
 from product_initialization import run as run_initialization
 from product_repairs import observation as repair_observation
 from realtime.guest import verify_host, verify_sources
@@ -31,8 +32,10 @@ READER = 'snapshot_rows.exe'
 REPAIRS = 'repair_operations.exe'
 BACKUP = 'wal_snapshot.exe'
 INITIALIZER = 'initialize_profile.exe'
+CLOCK = 'account_history.exe'
 WORKER_BACKUP = 'worker_snapshot.exe'
 WORKER_VALIDATOR = 'worker_activity_backup.exe'
+PROGRAMS = {EXE, WRITER, READER, REPAIRS, BACKUP, INITIALIZER, CLOCK, WORKER_BACKUP, WORKER_VALIDATOR}
 WORKER_TESTS = 'worker-tests/ImmichFolderWatch.Tests.Core.dll'
 DLL = 'dotnet/StorageReadback.dll'
 DOTNET = '21a46f1e5235cf4e844b9de5429f0e198b9c97a41f0503a66442f1d639ca3ee6'
@@ -53,13 +56,13 @@ def unpack(archive, expected, revision, fixtures, scratch):
                     or index['fixtureManifestSha256'] != sha256(fixtures / 'manifest.json')
                     or index['lockSha256'] != sha256(QA / 'storage/Cargo.lock')
                     or sorted(names) != sorted([*files, 'storage-build.json'])
-                    or not {WRITER, READER, REPAIRS, BACKUP, INITIALIZER} <= files.keys()
+                    or not PROGRAMS <= files.keys()
                     or files[EXE] != index['rustExecutableSha256'] or files[DLL] != index['csharpAssemblySha256']):
                 raise ValueError('Native compiler or test corpus identity differs')
             for name, checksum in files.items():
                 path = scratch / relative_member(name)
                 if (path == scratch or not path.resolve().is_relative_to(scratch)
-                        or name not in {EXE, WRITER, READER, REPAIRS, BACKUP, INITIALIZER, WORKER_BACKUP, WORKER_VALIDATOR}
+                        or name not in PROGRAMS
                         and not name.startswith(('compiler/', 'dotnet/', 'worker-tests/'))):
                     raise ValueError('Unexpected native compiler output')
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -82,7 +85,8 @@ def verify_compiler_inputs(area, files):
                     'worker-tests/xunit.runner.visualstudio.testadapter.dll'}
     if not worker_files.issubset(files):
         raise ValueError('Missing shipping worker test or compiler inputs')
-    for exe, project, log in ((INITIALIZER, 'ifw-persistence', 'product-build.log'),
+    for exe, project, log in ((CLOCK, 'ifw-persistence', 'product-build.log'),
+                              (INITIALIZER, 'ifw-persistence', 'product-build.log'),
                               (WORKER_BACKUP, 'ifw-persistence', 'product-build.log'),
                               (WORKER_VALIDATOR, 'storage', 'worker-backup-build.log')):
         name = Path(exe).stem
@@ -177,8 +181,7 @@ def run(archive, expected, output, dotnet, worker_sdk):
         build, inputs = unpack(archive, expected, revision, fixtures, area)
         verify_compiler_inputs(area, build['files'])
         machine = runpy.run_path(str(QA / 'windows-performance/build.py'))['pe_machine']
-        programs = [EXE, WRITER, READER, REPAIRS, BACKUP, INITIALIZER, WORKER_BACKUP, WORKER_VALIDATOR]
-        if any(machine(path) != 0x8664 for path in [dotnet, *(area / name for name in programs)]):
+        if any(machine(path) != 0x8664 for path in [dotnet, *(area / name for name in PROGRAMS)]):
             raise ValueError('The native programs require AMD64 PE images')
         env = {k: v for k, v in os.environ.items() if k.upper() in
                {'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PROCESSOR_ARCHITECTURE'}}
@@ -198,13 +201,15 @@ def run(archive, expected, output, dotnet, worker_sdk):
                                      area / 'dotnet/ImmichFolderWatch.Core.dll', 'windows', 'x64')
         initialization = run_initialization(output / 'product-initialization', area / INITIALIZER, area / DLL,
                                             str(dotnet), env, 'windows', 'x64')
+        clocks = run_clock(output / 'product-clock', area / CLOCK, area / DLL, str(dotnet), env, 'windows', 'x64')
         activities = worker_restarts(output, area, revision, worker_sdk, env)
     rust, csharp = native_results(databases, inputs)
     verify_fixture(fixtures, 'windows')
     write_json(output / 'guest.json', {'revision': revision, 'compilerRun': build['compilerRun'], 'target': TARGET,
                'archiveSha256': expected, 'dotnetSha256': DOTNET, 'host': platform.node(), 'os': platform.platform(),
                'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'productRepairs': repairs,
-               'productBackup': backups, 'productInitialization': initialization, 'workerActivity': activities,
+               'productBackup': backups, 'productInitialization': initialization, 'productClock': clocks,
+               'workerActivity': activities,
                'files': {p.relative_to(output).as_posix(): sha256(p)
                                                         for p in sorted(output.rglob('*')) if p.is_file()}})
 

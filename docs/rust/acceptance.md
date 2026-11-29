@@ -462,6 +462,33 @@ with a canonical UTC string. The Fedora reference receipt at
 `7d91877410561cb979217efcdef7cc39809952234e219a77943e346936787146`.
 [Shipping store tests](../../src/ImmichFolderWatch.Tests.Core/Services/SqliteSyncStateStoreTests.cs).
 
+### RW-03 recording successful transfers
+
+The [account history API](../../rust/crates/ifw-persistence/src/account_history.rs)
+reads and records the completion time on a caller-admitted v1 connection.
+A writer checks the stored time and applies the shipping UTC maximum in the
+same SQLite transaction. Account identities retain their original bytes.
+A noncanonical timestamp or unexpected storage type in the selected row
+stops the write and preserves the value for recovery.
+The [storage worker](../../rust/crates/ifw-persistence/src/worker.rs) owns
+that connection on a dedicated thread. Up to 16 jobs can wait behind the
+active job. Submission returns immediately when the queue is busy. Shutdown
+closes submission for every handle, drains accepted jobs in order and
+returns the original connection with the count of failed write attempts.
+A discarded receipt still contributes to that count if its write fails.
+
+On Fedora x64, seven integration tests passed. These included concurrent
+writers in rollback and WAL modes, a reader blocking commit and a successful
+retry. Four additional worker tests covered saturation, draining with live
+handles, discarded receipts and shutdown after an unsuccessful write and retry.
+Rust and shipping C# also exchanged transfer completions in both
+directions on four profiles. In two trials, both stores reported SQLite
+contention while a third connection held the writer. Once the reservation
+was released, both retries finished and the greater timestamp survived.
+The observer reopened each database and checked all four tables and row IDs.
+[Native procedure](../../tools/rust-qa/storage/README.md#recording-successful-transfers).
+The sync worker still needs to call this API at successful transfer boundaries.
+
 ### RW-03 product WAL backup
 
 The product backup reader pins a v1 SQLite read transaction before copying

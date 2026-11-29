@@ -19,6 +19,11 @@ internal static class Program
             ProductWalBackup.Capture(root, phase);
             return;
         }
+        if (args is ["--product-clock", var clockRoot, var clockPhase])
+        {
+            await ProductClock.RunAsync(clockRoot, clockPhase);
+            return;
+        }
         if (args is ["--product-initialization", var initRoot, var initPhase])
         {
             await ProductInitialization.CompareAsync(initRoot, initPhase);

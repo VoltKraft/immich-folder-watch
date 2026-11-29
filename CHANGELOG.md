@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Read transfer mappings, tombstones and account sync times from detached .NET 3.0.4 SQLite snapshots in the Rust persistence adapter.
+- Persist the last successful transfer per account in the Rust SQLite adapter. Concurrent and retried completions retain the newest timestamp at the original 100-nanosecond precision.
 - Read album ownership and pending timestamp-repair records from v1 snapshots. Rust can now save, rename, remove and revoke album bindings within a caller-owned transaction using the stored account, source and directory keys.
 - Decode timestamps in shipping repair journals with explicit UTC offsets and preserve local wall times for host-specific conversion.
 - Save and complete pending timestamp repairs in the Rust SQLite adapter. Completion checks the original file mapping and commits its update and the journal removal together.
