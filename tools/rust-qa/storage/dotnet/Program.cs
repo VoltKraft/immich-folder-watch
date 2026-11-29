@@ -80,9 +80,9 @@ internal static class Program
             await ProductWalBackup.RunAsync(backupWriter, backupOutput);
             return;
         }
-        if (args is ["--product-repairs", var repairWriter, var repairOutput])
+        if (args is ["--product-repairs" or "--product-worker-repairs", var repairWriter, var repairOutput])
         {
-            await ProductRepairTransactions.RunAsync(repairWriter, repairOutput);
+            await ProductRepairTransactions.RunAsync(repairWriter, repairOutput, args[0] == "--product-worker-repairs");
             return;
         }
         if (args is ["--product-repair-codec", var privateDirectory])

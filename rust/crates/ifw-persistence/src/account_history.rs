@@ -12,6 +12,7 @@ pub enum HistoryError {
     InvalidTimestamp,
     RepairDecode(crate::repair_json::DecodeError),
     RepairModel(crate::repair_model::ModelError),
+    RepairWrite(crate::repair_store::RepairError),
     UnresolvedMappingKey,
     MappingReadLimit,
     Busy,
@@ -30,6 +31,7 @@ impl fmt::Display for HistoryError {
             Self::InvalidTimestamp => out.write_str("invalid stored account completion time"),
             Self::RepairDecode(error) => error.fmt(out),
             Self::RepairModel(error) => error.fmt(out),
+            Self::RepairWrite(error) => error.fmt(out),
             Self::MappingReadLimit => out.write_str("mapping read exceeds its resource limit"),
             Self::UnresolvedMappingKey => {
                 out.write_str("could not establish the original file key")

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using ImmichFolderWatch.Core.Models;
 using ImmichFolderWatch.Core.Services;
+using ImmichFolderWatch.LegacyScalarOracle;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -12,23 +13,37 @@ internal static class ProductRepairTransactions
 {
     private const string CaseMapSha256 = "02c4363688e37251e1169559be56231d6e9c398ba046ea3773cdf037df72cd2f";
 
-    internal static async Task RunAsync(string writer, string destination)
+    internal static async Task RunAsync(string writer, string destination, bool queued = false)
     {
         var (os, arch) = CasingCases.NativeTarget();
         var caseMap = Path.GetFullPath("tools/rust-qa/legacy/casing/unicode-15.1.0.tsv");
         if (Hash(caseMap) != CaseMapSha256) throw new InvalidDataException("Unexpected Unicode case reference.");
         await CasingCases.WithFreshDirectoryAsync(destination, async staging =>
         {
+            var native = queued ? InvariantUppercaseProfile.Capture() : null;
+            string? profile = null;
+            if (native is not null)
+            {
+                native.Write(staging);
+                var productTables = Path.Combine("rust", "crates", "ifw-persistence", "src", "mapping");
+                profile = new[] { "unicode-15.1.0", "unicode-17.0.0", "managed-invariant-10.0.12" }
+                    .Single(name => Hash(Path.Combine(productTables, name + ".tsv")) == native.TableSha256);
+            }
             var cases = new List<object>();
             foreach (var mode in new[] { "sensitive", "insensitive" })
-                cases.Add(await CompareAsync(writer, caseMap, Path.Combine(staging, mode), os, mode));
+                cases.Add(await CompareAsync(writer, caseMap, Path.Combine(staging, mode), os, mode, profile));
             if (Hash(caseMap) != CaseMapSha256) throw new InvalidDataException("The Unicode case reference changed.");
-            var result = new { os, arch, writerSha256 = Hash(writer), caseMapSha256 = CaseMapSha256, cases };
+            object result = native is null
+                ? new { os, arch, writerSha256 = Hash(writer), caseMapSha256 = CaseMapSha256, cases }
+                : new { os, arch, writerSha256 = Hash(writer), caseMapSha256 = native.TableSha256,
+                    workerProfile = profile, nativeCasing = native.Manifest,
+                    workerReceipts = new[] { "sensitive", "insensitive" }.ToDictionary(mode => mode,
+                        mode => Hash(Path.Combine(staging, mode, "worker-receipts.json"))), cases };
             await File.WriteAllTextAsync(Path.Combine(staging, "result.json"), JsonSerializer.Serialize(result));
         });
     }
 
-    private static async Task<object> CompareAsync(string writer, string caseMap, string directory, string os, string mode)
+    private static async Task<object> CompareAsync(string writer, string caseMap, string directory, string os, string mode, string? profile)
     {
         Directory.CreateDirectory(directory);
         var fixture = Path.Combine("rust/tests/fixtures/legacy", os, "sqlite", mode);
@@ -54,6 +69,7 @@ internal static class ProductRepairTransactions
         var subject = new SqliteSyncStateStore(returned, NullLogger<SqliteSyncStateStore>.Instance, sensitive);
         var oracle = new SqliteSyncStateStore(reference, NullLogger<SqliteSyncStateStore>.Instance, sensitive);
         var actions = new List<object>();
+        var receipts = new List<object>();
         var inputs = new SortedDictionary<string, string>(StringComparer.Ordinal);
 
         string Input(SyncTimestampRepair value)
@@ -92,10 +108,17 @@ internal static class ProductRepairTransactions
             // child only a closed, independent database, including committed frames.
             Detach(returned);
             var before = Rows(returned);
+            string? generation = null;
+            if (profile is not null)
+            {
+                generation = Directory.CreateDirectory(Path.Combine(directory, $"worker-{actions.Count:D2}")).FullName;
+                File.Copy(returned, Path.Combine(generation, "before.db"));
+            }
             var arguments = new List<string> { verb, returned, mode, Input(intent) };
             if (verb == "complete")
                 arguments.Add(update is null ? "-" : Input(intent with { OriginalEntry = update }));
-            var stderr = await RunRustAsync(writer, caseMap, arguments, exit);
+            var workerArgs = profile is null ? arguments : new List<string> { "--worker", profile, Input(repair) }.Concat(arguments);
+            var (stderr, failedWrites) = await RunRustAsync(writer, caseMap, workerArgs, exit, profile is not null);
             await ExpectCSharpAsync(exit, () => verb == "save"
                 ? oracle.SaveTimestampRepairAsync(intent)
                 : oracle.CompleteTimestampRepairAsync(intent, update));
@@ -103,6 +126,15 @@ internal static class ProductRepairTransactions
             if (preserved != (unchanged || exit != 0))
                 throw new InvalidDataException($"Unexpected SQLite row changes during {mode}/{name}.");
             await CheckStores();
+            if (generation is not null)
+            {
+                Detach(returned);
+                Detach(reference);
+                File.Copy(returned, Path.Combine(generation, "returned.db"));
+                File.Copy(reference, Path.Combine(generation, "reference.db"));
+                receipts.Add(new { name, failedWrites, before = Hash(Path.Combine(generation, "before.db")),
+                    returned = Hash(returned), reference = Hash(reference) });
+            }
             actions.Add(new { name, verb, intent = Path.GetFileName(arguments[3]),
                 update = arguments.Count == 5 ? Path.GetFileName(arguments[4]) : null, exit, stderr, preserved });
         }
@@ -168,19 +200,23 @@ internal static class ProductRepairTransactions
         File.Delete(marker);
         if (Hash(original) != originalSha256)
             throw new InvalidDataException("The untouched original repair database changed.");
+        if (profile is not null)
+            await File.WriteAllTextAsync(Path.Combine(directory, "worker-receipts.json"), JsonSerializer.Serialize(receipts));
         return new { mode, fixtureSha256 = Hash(fixture + ".sql"), originalSha256,
             rustPendingSha256 = Hash(rustPending), shippingPendingSha256 = Hash(shippingPending),
             returnedSha256 = Hash(returned), referenceSha256 = Hash(reference), inputs, actions };
     }
 
-    private static async Task<string> RunRustAsync(string writer, string caseMap, IEnumerable<string> arguments, int expected)
+    private static async Task<(string Stderr, int? FailedWrites)> RunRustAsync(string writer, string caseMap, IEnumerable<string> arguments, int expected, bool queued)
     {
         var start = new ProcessStartInfo(Path.GetFullPath(writer))
-            { RedirectStandardError = true, UseShellExecute = false };
-        start.Environment["IFW_REPAIR_QA_CASE_MAP"] = caseMap;
+            { RedirectStandardError = true, RedirectStandardOutput = true, UseShellExecute = false };
+        if (!queued) start.Environment["IFW_REPAIR_QA_CASE_MAP"] = caseMap;
         foreach (var argument in arguments) start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start repair writer.");
+        var stdoutTask = process.StandardOutput.ReadToEndAsync();
         var stderr = (await process.StandardError.ReadToEndAsync()).Trim();
+        var stdout = (await stdoutTask).Trim();
         await process.WaitForExitAsync();
         var reason = expected switch
         {
@@ -192,7 +228,9 @@ internal static class ProductRepairTransactions
         };
         if (process.ExitCode != expected || (expected != 0 && stderr != reason))
             throw new InvalidDataException($"Expected repair exit {expected}, received {process.ExitCode}: {stderr}");
-        return stderr;
+        if (stdout != (queued ? expected == 0 ? "0" : "1" : ""))
+            throw new InvalidDataException("Unexpected repair worker shutdown result.");
+        return (stderr, queued ? int.Parse(stdout, System.Globalization.CultureInfo.InvariantCulture) : null);
     }
 
     private static async Task ExpectCSharpAsync(int expected, Func<Task> operation)

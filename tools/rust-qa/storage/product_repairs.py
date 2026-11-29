@@ -28,14 +28,60 @@ def closed_rows(path):
         return rows(db)
 
 
-def observation(output, writer, os_name, arch):
+def check_worker_generations(area, signed, actions, digest):
+    receipt = area / "worker-receipts.json"
+    if sha256(receipt) != digest:
+        raise ValueError("The storage worker receipt changed")
+    observed = json.loads(receipt.read_bytes())
+    if len(observed) != len(actions):
+        raise ValueError("Missing queued repair generation")
+    for ordinal, (item, (name, code, unchanged)) in enumerate(zip(observed, actions)):
+        if item["name"] != name or type(item["failedWrites"]) is not int or item["failedWrites"] != int(code != 0):
+            raise ValueError("The storage worker failed-write count differs from the repair outcome")
+        views = {}
+        for role in ("before", "returned", "reference"):
+            path = area / f"worker-{ordinal:02d}" / (role + ".db")
+            if sha256(path) != item[role]:
+                raise ValueError("The original repair generation changed")
+            views[role] = closed_rows(path)
+        before, returned, reference = (views[role] for role in ("before", "returned", "reference"))
+        if (before == returned) != unchanged:
+            raise ValueError("Unexpected change to rows or rowids after the queued repair")
+        if any(before[table] != returned[table] for table in ("owned_albums", "sync_account_status")):
+            raise ValueError("A queued repair changed ownership or a synchronization clock")
+        for table in ("sync_entries", "sync_timestamp_repairs"):
+            others_before = [row for row in before[table] if row[1] != signed["Account"]]
+            others_returned = [row for row in returned[table] if row[1] != signed["Account"]]
+            if others_before != others_returned:
+                raise ValueError("A queued repair changed a different account")
+        # Allow JSON spelling differences only in the selected account's journal.
+        for view in (returned, reference):
+            view["sync_timestamp_repairs"] = [
+                (*row[:-1], json.loads(row[-1])) if row[1] == signed["Account"] else row
+                for row in view["sync_timestamp_repairs"]]
+        if returned != reference:
+            raise ValueError("The archived shipping and queued repair generations disagree")
+
+
+def observation(output, writer, os_name, arch, *, queued=False):
     result = json.loads((output / "result.json").read_bytes())
     if (result["os"], result["arch"], result["writerSha256"]) != (os_name, arch, sha256(writer)):
         raise ValueError("Repair trials used a different native target or writer")
     if [case["mode"] for case in result["cases"]] != ["sensitive", "insensitive"]:
         raise ValueError("Missing shipping case mode in repair exchange")
     root = Path(__file__).resolve().parents[3]
-    if result["caseMapSha256"] != CASE_MAP_SHA256 or sha256(root / "tools/rust-qa/legacy/casing/unicode-15.1.0.tsv") != CASE_MAP_SHA256:
+    if queued:
+        profile = result["workerProfile"]
+        if profile not in ("unicode-15.1.0", "unicode-17.0.0", "managed-invariant-10.0.12"):
+            raise ValueError("Unknown native repair worker casing profile")
+        table = root / "rust/crates/ifw-persistence/src/mapping" / (profile + ".tsv")
+        original = table.read_bytes()
+        digest = sha256(table)
+        if (output / "invariant-uppercase.tsv").read_bytes() != original or result["caseMapSha256"] != digest or result["nativeCasing"] != {
+                "scannedScalars": 0x110000 - 0x800, "changedScalars": len(original.splitlines()) - 1,
+                "contextBatchChecked": True, "tableSha256": digest}:
+            raise ValueError("The native .NET full casing scan differs from the worker's product table")
+    elif result["caseMapSha256"] != CASE_MAP_SHA256 or sha256(root / "tools/rust-qa/legacy/casing/unicode-15.1.0.tsv") != CASE_MAP_SHA256:
         raise ValueError("Repair trials used a different Unicode case reference")
     fixtures = root / "rust/tests/fixtures/legacy" / os_name / "sqlite"
     for case in result["cases"]:
@@ -91,6 +137,8 @@ def observation(output, writer, os_name, arch):
         [pending] = baseline["sync_timestamp_repairs"]
         [control] = final["sync_timestamp_repairs"]
         expected = json.loads((fixtures / f"{mode}.expected.json").read_bytes())
+        if queued:
+            check_worker_generations(area, expected, actions, result["workerReceipts"][mode])
         expected_repair = json.loads(pending[4])
         expected_control = {**expected_repair, "OriginalEntry": {
             **expected_repair["OriginalEntry"], "AccountScope": expected["OtherAccount"]}}

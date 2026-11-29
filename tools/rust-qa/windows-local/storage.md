@@ -97,7 +97,10 @@ row stream for each mode are under `product-albums/`.
 The same compiler archive supplies the repair writer for both path case modes.
 The guest keeps the transaction inputs, ten detached databases and the shipping
 store's observations under `product-repairs/`. Match the writer hash to
-`productRepairs.writerSha256` in `guest.json`.
+`productRepairs.writerSha256` in `guest.json`. The guest also runs the 29
+operations through the Rust storage worker. Its closed SQLite generations,
+native casing table and failed-write receipts are under
+`product-worker-repairs/`. The summary is `productWorkerRepairs` in `guest.json`.
 [Repair transaction readback](../storage/README.md#product-timestamp-repair-transactions).
 
 The guest runs `wal_snapshot.exe` with the original shipping C# assembly on both

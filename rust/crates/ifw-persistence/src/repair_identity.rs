@@ -2,14 +2,14 @@ use crate::repair_json::decode_repair;
 use crate::repair_model::{PathMode, ValidatedEntry, ValidatedRepair, normalized_paths};
 use crate::repair_store::RepairError;
 use ifw_legacy::timestamp::LocalClockTicks;
-use rusqlite::Connection;
+use rusqlite::{Connection, params};
 use std::path::Path;
 
 pub(super) type FileKey = (String, String);
 
 pub(super) struct Lookup {
     pub key: Option<FileKey>,
-    pub has_mapping: bool,
+    pub mapping_rowid: Option<i64>,
     /// Every inspected display spelling reproduces its stored key in every mode.
     pub all_concordant: bool,
     pub pending: Option<ValidatedRepair>,
@@ -22,24 +22,40 @@ impl Lookup {
         display: (&str, &str),
         modes: &[PathMode<'_>],
         requested: &[FileKey],
+        source_keys: Option<&[String]>,
     ) -> Result<bool, RepairError> {
         let mut explained = false;
         let mut possible = false;
         let mut disagrees = false;
-        for (mode, requested) in modes.iter().zip(requested) {
+        let mut physical = false;
+        for (i, (mode, requested)) in modes.iter().zip(requested).enumerate() {
+            let selected_source = source_keys.map_or(&requested.0, |keys| &keys[i]);
             let original = (mode.key(display.0), mode.key(display.1));
-            possible |= original == *requested;
+            possible |= original == *requested
+                || original.0 == *selected_source && original.1 == requested.1;
+            physical |=
+                stored == *requested || stored.0 == *selected_source && stored.1 == requested.1;
             self.all_concordant &= original == stored;
             if original == stored {
                 explained = true;
-                disagrees |= *requested != stored;
+                disagrees |= *requested != stored || *selected_source != stored.0;
             }
         }
         if !explained {
             return Err(RepairError::UnresolvedKey);
         }
-        if !possible && !requested.contains(&stored) {
+        if !possible && !physical {
             return Ok(false);
+        }
+        // For a queued repair the caller also qualified the active reader. A
+        // different historical filename projection is usable only if the
+        // active reader still identifies the same display spelling and source.
+        if source_keys.is_some()
+            && (stored.0 != requested[0].0
+                || modes[0].key(display.0) != requested[0].0
+                || modes[0].key(display.1) != requested[0].1)
+        {
+            return Err(RepairError::UnresolvedKey);
         }
         if disagrees || self.key.as_ref().is_some_and(|other| *other != stored) {
             return Err(RepairError::UnresolvedKey);
@@ -58,19 +74,24 @@ pub(super) fn lookup(
     cwd: &Path,
     local_offset: &impl Fn(LocalClockTicks) -> Option<i16>,
 ) -> Result<Lookup, RepairError> {
-    scan(
+    let search = Search::new(expected, modes, None);
+    let mut found = Lookup::empty();
+    search.mappings(
         db,
-        expected,
-        modes,
+        &mut found,
+        cwd,
+        "SELECT source_key,relative_path_key,source_path,relative_path,_rowid_
+        FROM main.sync_entries WHERE account_scope=?1 COLLATE BINARY",
+    )?;
+    search.journals(
+        db,
+        &mut found,
         cwd,
         local_offset,
-        &[
-            "SELECT source_key,relative_path_key,source_path,relative_path FROM main.sync_entries
-         WHERE account_scope=?1 COLLATE BINARY",
-            "SELECT source_key,relative_path_key,repair_json FROM main.sync_timestamp_repairs
-         WHERE account_scope=?1 COLLATE BINARY",
-        ],
-    )
+        "SELECT source_key,relative_path_key,repair_json
+        FROM main.sync_timestamp_repairs WHERE account_scope=?1 COLLATE BINARY",
+    )?;
+    Ok(found)
 }
 
 // More than one maximum-length native file name, including its UTF-16 representation.
@@ -86,6 +107,18 @@ pub(super) fn lookup_mapping(
     expected: &ValidatedEntry,
     modes: &[PathMode<'_>],
 ) -> Result<Lookup, RepairError> {
+    let search = Search::new(expected, modes, None);
+    let [entries, journals] = bounded_queries();
+    let mut found = Lookup::empty();
+    for (check, _) in [entries, journals] {
+        search.require_valid_widths(db, check)?;
+    }
+    search.mappings(db, &mut found, Path::new(""), &entries.1)?;
+    search.journals(db, &mut found, Path::new(""), &|_| None, &journals.1)?;
+    Ok(found)
+}
+
+fn bounded_queries() -> &'static [(String, String); 2] {
     static QUERIES: std::sync::LazyLock<[(String, String); 2]> = std::sync::LazyLock::new(|| {
         [
             ("sync_entries", &["source_key","relative_path_key","source_path","relative_path"][..]),
@@ -98,74 +131,192 @@ pub(super) fn lookup_mapping(
                 let limit = if *field == "repair_json" {MAX_REPAIR_BYTES} else {MAX_IDENTITY_BYTES};
                 format!("typeof({field})<>'text' OR octet_length({field})>{limit}")
             }).collect::<Vec<_>>().join(" OR ");
+            let id = if table == "sync_entries" { ",_rowid_" } else { "" };
             (format!("SELECT EXISTS(SELECT 1 {from} AND ({invalid}))"),
-             format!("SELECT {} {from}",fields.join(",")))
+             format!("SELECT {}{id} {from}",fields.join(",")))
         })
     });
-    // Asking SQLite for a small column after a giant overflow field can also
-    // materialize the preceding bytes. Check all lengths before selecting any
-    // key, display path or journal. The same write transaction covers both reads.
-    for (check, _) in &*QUERIES {
-        if db.query_one(check, [expected.account_scope()], |r| r.get::<_, bool>(0))? {
-            return Err(RepairError::InvalidStoredValue);
-        }
-    }
-    // Ordinary shipping journals contain absolute source paths and UTC dates.
-    // An unresolved working directory or local time zone cannot prove identity.
-    scan(
-        db,
-        expected,
-        modes,
-        Path::new(""),
-        &|_| None,
-        &[&QUERIES[0].1, &QUERIES[1].1],
-    )
+    &QUERIES
 }
 
-fn scan(
-    db: &Connection,
-    expected: &ValidatedEntry,
-    modes: &[PathMode<'_>],
-    cwd: &Path,
-    local_offset: &impl Fn(LocalClockTicks) -> Option<i16>,
-    sql: &[&str; 2],
-) -> Result<Lookup, RepairError> {
-    let queries: Vec<_> = modes.iter().map(|m| expected.path_keys(*m)).collect();
-    let mut found = Lookup {
-        key: None,
-        has_mapping: false,
-        all_concordant: true,
-        pending: None,
-    };
-    let mut entries = db.prepare(sql[0])?;
-    let mut rows = entries.query([expected.account_scope()])?;
-    while let Some(row) = rows.next()? {
-        let paths = normalized_paths(text(row, 2)?, text(row, 3)?, cwd)?;
-        found.has_mapping |= found.observe(
-            (text(row, 0)?.to_owned(), text(row, 1)?.to_owned()),
-            (&paths.0, &paths.1),
-            modes,
-            &queries,
-        )?;
+impl Lookup {
+    fn empty() -> Self {
+        Self {
+            key: None,
+            mapping_rowid: None,
+            all_concordant: true,
+            pending: None,
+        }
     }
-    let mut journals = db.prepare(sql[1])?;
-    let mut rows = journals.query([expected.account_scope()])?;
-    while let Some(row) = rows.next()? {
-        let repair = ValidatedRepair::from_raw(decode_repair(text(row, 2)?, local_offset)?, cwd)?;
+}
+
+pub(super) struct Search<'a> {
+    account: &'a str,
+    modes: &'a [PathMode<'a>],
+    queries: Vec<FileKey>,
+    sources: Option<Vec<String>>,
+}
+
+impl<'a> Search<'a> {
+    pub(super) fn new(
+        entry: &'a ValidatedEntry,
+        modes: &'a [PathMode<'a>],
+        source: Option<&str>,
+    ) -> Self {
+        Self {
+            account: entry.account_scope(),
+            modes,
+            queries: modes.iter().map(|m| entry.path_keys(*m)).collect(),
+            sources: source.map(|s| modes.iter().map(|m| m.key(s)).collect()),
+        }
+    }
+
+    fn require_valid_widths(&self, db: &Connection, check: &str) -> Result<(), RepairError> {
+        if db.query_one(check, [self.account], |r| r.get::<_, bool>(0))? {
+            return Err(RepairError::InvalidStoredValue);
+        }
+        Ok(())
+    }
+
+    fn mappings(
+        &self,
+        db: &Connection,
+        found: &mut Lookup,
+        cwd: &Path,
+        sql: &str,
+    ) -> Result<(), RepairError> {
+        let mut stmt = db.prepare(sql)?;
+        let mut rows = stmt.query([self.account])?;
+        while let Some(row) = rows.next()? {
+            let paths = normalized_paths(text(row, 2)?, text(row, 3)?, cwd)?;
+            if found.observe(
+                (text(row, 0)?.to_owned(), text(row, 1)?.to_owned()),
+                (&paths.0, &paths.1),
+                self.modes,
+                &self.queries,
+                self.sources.as_deref(),
+            )? {
+                found.mapping_rowid = Some(row.get(4)?);
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn bounded_mappings(
+        &self,
+        db: &Connection,
+        found: &mut Lookup,
+        cwd: &Path,
+    ) -> Result<(), RepairError> {
+        let (check, sql) = &bounded_queries()[0];
+        self.require_valid_widths(db, check)?;
+        self.mappings(db, found, cwd, sql)
+    }
+
+    fn journal(
+        &self,
+        found: &mut Lookup,
+        stored: FileKey,
+        json: &str,
+        cwd: &Path,
+        offset: &impl Fn(LocalClockTicks) -> Option<i16>,
+    ) -> Result<(), RepairError> {
+        let repair = ValidatedRepair::from_raw(decode_repair(json, offset)?, cwd)?;
         let entry = repair.original_entry();
-        if entry.account_scope() != expected.account_scope() {
+        if entry.account_scope() != self.account {
             return Err(RepairError::UnresolvedKey);
         }
         if found.observe(
-            (text(row, 0)?.to_owned(), text(row, 1)?.to_owned()),
+            stored,
             (entry.source_path(), entry.relative_path()),
-            modes,
-            &queries,
+            self.modes,
+            &self.queries,
+            self.sources.as_deref(),
         )? {
             found.pending = Some(repair);
         }
+        Ok(())
     }
-    Ok(found)
+
+    fn journals(
+        &self,
+        db: &Connection,
+        found: &mut Lookup,
+        cwd: &Path,
+        offset: &impl Fn(LocalClockTicks) -> Option<i16>,
+        sql: &str,
+    ) -> Result<(), RepairError> {
+        let mut stmt = db.prepare(sql)?;
+        let mut rows = stmt.query([self.account])?;
+        while let Some(row) = rows.next()? {
+            self.journal(
+                found,
+                (text(row, 0)?.to_owned(), text(row, 1)?.to_owned()),
+                text(row, 2)?,
+                cwd,
+                offset,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Inspect the physical identifiers before fetching a journal. The ICU 17
+    /// uppercase table unifies the mappings of all qualified insensitive
+    /// writers; disjoint projections cannot select the same file. A match
+    /// still requires the complete active and historical identity checks.
+    pub(super) fn candidate_journals(
+        &self,
+        db: &Connection,
+        cwd: &Path,
+        offset: &impl Fn(LocalClockTicks) -> Option<i16>,
+    ) -> Result<Lookup, RepairError> {
+        let fold = match self.modes[0] {
+            PathMode::Sensitive => PathMode::Sensitive,
+            PathMode::Insensitive(_) => PathMode::Insensitive(&crate::mapping::UPPERCASE[2]),
+        };
+        let source = fold.key(&self.queries[0].0);
+        let relative = fold.key(&self.queries[0].1);
+        let mut keys = db.prepare(
+            "SELECT _rowid_,
+                    CASE WHEN typeof(source_key)='text' AND octet_length(source_key)<=?2
+                         THEN source_key END,
+                    CASE WHEN typeof(relative_path_key)='text' AND octet_length(relative_path_key)<=?2
+                         THEN relative_path_key END
+               FROM main.sync_timestamp_repairs NOT INDEXED
+              WHERE CASE WHEN typeof(account_scope)='text' AND octet_length(account_scope)<=?2
+                         THEN account_scope END=?1 COLLATE BINARY",
+        )?;
+        let mut rows = keys.query(params![self.account, MAX_IDENTITY_BYTES as i64])?;
+        let mut payload = db.prepare(
+            "SELECT CASE WHEN typeof(repair_json)='text' AND octet_length(repair_json)<=?2
+                         THEN repair_json END
+               FROM main.sync_timestamp_repairs WHERE _rowid_=?1",
+        )?;
+        let mut found = Lookup::empty();
+        while let Some(row) = rows.next()? {
+            let stored_source = row.get_ref(1)?.as_str().ok();
+            let stored_relative = row.get_ref(2)?.as_str().ok();
+            let disjoint = |key: &str, wanted: &str| key != wanted && fold.key(key) != wanted;
+            if stored_source.is_some_and(|k| disjoint(k, &source))
+                || stored_relative.is_some_and(|k| disjoint(k, &relative))
+            {
+                continue;
+            }
+            let stored = (
+                stored_source
+                    .ok_or(RepairError::InvalidStoredValue)?
+                    .to_owned(),
+                stored_relative
+                    .ok_or(RepairError::InvalidStoredValue)?
+                    .to_owned(),
+            );
+            let mut records =
+                payload.query(params![row.get::<_, i64>(0)?, MAX_REPAIR_BYTES as i64])?;
+            let record = records.next()?.ok_or(RepairError::Database)?;
+            self.journal(&mut found, stored, text(record, 0)?, cwd, offset)?;
+        }
+        Ok(found)
+    }
 }
 
 fn text<'r>(row: &'r rusqlite::Row<'_>, field: usize) -> Result<&'r str, RepairError> {

@@ -1576,6 +1576,53 @@ All worker connections reported zero writes. The per-case rows and native
 program hashes are in `artifacts/rust/rw03-source-read-replay/inflight/native-02/result.json`
 (SHA-256 `5366ea86a996e184de18d05464fa6c16ce93725f331d1472a99c880b6d8a2126`).
 
+### RW-03 queued timestamp repair writes
+
+The initialized Rust storage worker accepts journal saves and completions on
+its owned SQLite connection. A retry of an identical pending save retains
+the journal. Completion with a replacement mapping checks the original
+mapping and commits both the update and the journal deletion together.
+Completion without a replacement clears the journal and leaves the mapping
+in place. [Queued operation](../../rust/crates/ifw-persistence/src/worker/repair_write.rs) ·
+[Worker regressions](../../rust/crates/ifw-persistence/tests/storage_worker/repair_write.rs).
+
+The signed .NET 3.0.4 store ran 19 operations per profile across six Fedora
+databases covering both path modes and all three SQLite encodings. Each
+operation has its own saved database generation. Across all six profiles,
+the store recorded 78 successes, 12 journal conflicts, 12 stale or missing mappings and
+12 invalid replacement identities. The signed reference in
+`artifacts/rust/rw03-repair-mutations-signed/signed-01/verified.json`
+has SHA-256 `e0bfd566b43d6c81c43fb2aefa9aeed261ef8d5497026ab9dc1355b851138913`.
+
+An independent review identified three differences in which records a write
+must inspect and which error it returns. The released store cleared a valid
+repair despite a disjoint source containing malformed, oversized or offset-free
+journal data. Under ICU 17 it accepted a repeated completion for an absent
+repair whose replacement filename used an equivalent uppercase spelling. A
+conflicting pending repair was reported before reading a large album field in
+the selected mapping. Each difference was reproduced in the original binary.
+The Rust worker now qualifies physical journal keys before decoding their
+payloads, validates the active identity before a repeated completion and checks
+the pending intent before reading the mapping for an update.
+
+With the corrected worker, all 114 receipts and database generations matched
+the signed reference, including the catalog, row IDs, mapping fields and
+journal contents. The 36 rejected writes preserved every table. All six
+additional comparisons, including the wrong-file control, returned the same
+outcome and final rows in both programs. Fedora passed all 160 persistence
+tests. The comparison in
+`artifacts/rust/rw03-repair-mutations-signed/final-03/verified.json`
+has SHA-256 `8e1c39b43ff8bf830060d4b46189622a3a7e2c20bd71e36012ff3dc1ef6a95dc`.
+The six additional results in
+`artifacts/rust/rw03-repair-mutations-signed/fixed-controls-final/result.json`
+have SHA-256 `282239bb4019f869760467b08875e102edb88102687b166d46b57e79cdac085d`.
+The reviewer confirmed closure of all three findings on the corrected worker.
+The portable comparison exercises the 29 repair operations through the queued
+API and the direct adapter separately. The worker run retains its 29 actual
+receipts and 87 before, after and shipping-reference databases. The Fedora
+fixture verified 15 successful requests, six journal conflicts, four stale
+mappings and four wrong replacement identities. [Native procedure](../../tools/rust-qa/storage/README.md#product-timestamp-repair-transactions).
+
 ### RW-03 reading pending timestamp repairs
 
 The storage worker lists a source's pending repairs in a single SQLite read

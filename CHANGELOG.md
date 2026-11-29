@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Save and complete timestamp repairs on the active Rust storage worker. A successful completion updates the expected file mapping and clears its repair together. Retrying a completed repair preserves the current state.
 - Read all pending timestamp repairs for a watch source through the Rust storage worker, including repairs whose file mapping has already been removed.
 - Remove a single saved file mapping through the Rust storage worker. Repeating the operation reports that it was already absent. A pending timestamp repair keeps its original record.
 - Read a watch source's saved file mappings in their original SQLite order and look up individual files through the Rust storage worker. An incomplete or ambiguous result returns an error.

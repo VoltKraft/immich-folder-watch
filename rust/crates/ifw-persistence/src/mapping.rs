@@ -124,7 +124,7 @@ pub(super) fn upsert(
             RepairError::Schema(error) => HistoryError::Source(error),
             _ => HistoryError::UnresolvedMappingKey,
         })?;
-        if found.has_mapping {
+        if found.mapping_rowid.is_some() {
             (
                 found.key.ok_or(HistoryError::UnresolvedMappingKey)?,
                 RowWrite::Update,

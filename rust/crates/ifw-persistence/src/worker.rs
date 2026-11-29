@@ -1,4 +1,6 @@
 //! A bounded SQLite worker for sync history on an already admitted profile.
+mod repair_write;
+
 use crate::SyncEntry;
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
 use crate::album_store::{AlbumError, AlbumStore};
@@ -109,6 +111,7 @@ enum Job {
     RevokeAlbums(String, Reply<usize>),
     UpsertMapping(ValidatedEntry, Reply<()>),
     DeleteMapping(MappingFile, Reply<bool>),
+    WriteRepair(Box<repair_write::Write>, Reply<()>),
 }
 
 /// A cloneable submission handle. All handles share the same admission state.
@@ -190,6 +193,67 @@ impl StorageHandle {
     ) -> Result<Receipt<Vec<ValidatedRepair>>, SubmitError> {
         self.try_submit(|reply| {
             Job::GetRepairs(source, budget, journal_cwd, Box::new(local_offset), reply)
+        })
+    }
+
+    /// Commit a timestamp repair on this watch source. Repeating an identical
+    /// intent preserves the original row. Relative stored source labels and
+    /// offset-free dates require the same explicit context as repair reads.
+    pub fn try_save_timestamp_repair(
+        &self,
+        source: MappingSource,
+        repair: ValidatedRepair,
+        original_cwd: Option<PathBuf>,
+        local_offset: impl Fn(LocalClockTicks) -> Option<i16> + Send + 'static,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.submit_repair(
+            source,
+            repair,
+            repair_write::Operation::Save,
+            original_cwd,
+            Box::new(local_offset),
+        )
+    }
+
+    /// Commit removal of the matching repair. With an update, compare the
+    /// original mapping and write both changes atomically. Without an update,
+    /// keep any present mapping intact. A missing pending repair is idempotent.
+    pub fn try_complete_timestamp_repair(
+        &self,
+        source: MappingSource,
+        repair: ValidatedRepair,
+        updated: Option<ValidatedEntry>,
+        original_cwd: Option<PathBuf>,
+        local_offset: impl Fn(LocalClockTicks) -> Option<i16> + Send + 'static,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.submit_repair(
+            source,
+            repair,
+            repair_write::Operation::Complete(updated),
+            original_cwd,
+            Box::new(local_offset),
+        )
+    }
+
+    fn submit_repair(
+        &self,
+        source: MappingSource,
+        repair: ValidatedRepair,
+        operation: repair_write::Operation,
+        original_cwd: Option<PathBuf>,
+        local_offset: LocalOffset,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| {
+            Job::WriteRepair(
+                Box::new(repair_write::Write {
+                    source,
+                    repair,
+                    operation,
+                    original_cwd,
+                    local_offset,
+                }),
+                reply,
+            )
         })
     }
 
@@ -339,6 +403,13 @@ impl StorageWorker {
                                 proof = None;
                             }
                             write_result(reply, result)
+                        }
+                        Job::WriteRepair(request, reply) => {
+                            // Saving a standalone journal can introduce an identity even
+                            // without changing any mapping. data_version excludes our writes.
+                            proof = None;
+                            read_proof = None;
+                            write_result(reply, request.run(&mut db, mode))
                         }
                         Job::UpsertMapping(entry, reply) => write_result(
                             reply,

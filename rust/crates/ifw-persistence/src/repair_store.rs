@@ -1,5 +1,5 @@
 //! Durable timestamp-repair intents on an admitted, initialized v1 writer.
-use crate::repair_identity::{FileKey, lookup};
+use crate::repair_identity::{FileKey, Lookup, lookup};
 use crate::repair_json::DecodeError;
 use crate::repair_model::{ModelError, PathMode, ValidatedEntry, ValidatedRepair};
 use crate::{SnapshotError, read_entry, schema};
@@ -13,7 +13,7 @@ pub enum RepairPaths<'a> {
     Insensitive(&'a [&'a ReferenceCaseMap]),
 }
 
-#[derive(Debug)]
+#[derive(Debug, PartialEq, Eq)]
 pub enum RepairError {
     Schema(SnapshotError),
     Decode(DecodeError),
@@ -23,6 +23,7 @@ pub enum RepairError {
     MappingChanged,
     WrongIdentity,
     InvalidStoredValue,
+    SizeLimit,
     UnsafeJournal,
     Busy,
     Database,
@@ -39,6 +40,7 @@ impl fmt::Display for RepairError {
             Self::MappingChanged => out.write_str("the original synchronization mapping changed"),
             Self::WrongIdentity => out.write_str("the updated mapping identifies a different file"),
             Self::InvalidStoredValue => out.write_str("invalid stored repair value"),
+            Self::SizeLimit => out.write_str("timestamp repair exceeds the storage size limit"),
             Self::UnsafeJournal => {
                 out.write_str("SQLite journal settings cannot protect the repair transaction")
             }
@@ -112,40 +114,7 @@ impl<'a> RepairStore<'a> {
         let tx = begin(self.db)?;
         let entry = repair.original_entry();
         let found = lookup(&tx, entry, &self.modes, self.cwd, &local_offset)?;
-        match (found.key, found.pending) {
-            (Some(key), Some(pending)) => check_pending(&pending, repair, &key, &self.modes)?,
-            (key, None) => {
-                let (source, relative) = match key {
-                    Some(stored) => stored,
-                    None => {
-                        let key = entry.path_keys(self.modes[0]);
-                        if self
-                            .modes
-                            .iter()
-                            .skip(1)
-                            .any(|mode| entry.path_keys(*mode) != key)
-                        {
-                            return Err(RepairError::UnresolvedKey);
-                        }
-                        key
-                    }
-                };
-                if tx.execute(
-                    "INSERT OR ABORT INTO main.sync_timestamp_repairs
-                    (account_scope,source_key,relative_path_key,repair_json) VALUES (?1,?2,?3,?4)",
-                    params![
-                        entry.account_scope(),
-                        source,
-                        relative,
-                        repair.encode_json()
-                    ],
-                )? != 1
-                {
-                    return Err(RepairError::Database);
-                }
-            }
-            (None, Some(_)) => return Err(RepairError::UnresolvedKey),
-        }
+        save_pending(&tx, repair, found, &self.modes, || Ok(repair.encode_json()))?;
         tx.commit()?;
         Ok(())
     }
@@ -167,57 +136,119 @@ impl<'a> RepairStore<'a> {
         }
         let tx = begin(self.db)?;
         let found = lookup(&tx, original, &self.modes, self.cwd, &local_offset)?;
-        if let Some(updated) = updated {
-            // A different spelling must still identify the same file under
-            // every possible origin of its stored key.
-            let agrees = self.modes.iter().all(|m| {
-                found
-                    .key
-                    .as_ref()
-                    .is_some_and(|key| original.path_keys(*m) != *key)
-                    || original.same_identity(updated, *m)
-            });
-            if !agrees {
-                return Err(RepairError::WrongIdentity);
-            }
-        }
-        if let Some(pending) = found.pending {
-            let key = found.key.ok_or(RepairError::UnresolvedKey)?;
-            check_pending(&pending, repair, &key, &self.modes)?;
-            if let Some(updated) = updated {
-                let current = {
-                    let mut select = tx.prepare(
-                        "SELECT _rowid_,* FROM main.sync_entries WHERE account_scope=?1 COLLATE BINARY
-                         AND source_key=?2 COLLATE BINARY AND relative_path_key=?3 COLLATE BINARY",
-                    )?;
-                    let mut rows = select.query(params![original.account_scope(), key.0, key.1])?;
-                    read_entry(rows.next()?.ok_or(RepairError::MappingChanged)?)?
-                };
-                let current = ValidatedEntry::from_stored(&current, self.cwd)?;
-                if !self
-                    .modes
-                    .iter()
-                    .any(|m| current.path_keys(*m) == key && current.equivalent(original, *m))
-                {
-                    return Err(RepairError::MappingChanged);
-                }
-                update_mapping(&tx, updated, &key)?;
-            }
-            if tx.execute(
-                "DELETE FROM main.sync_timestamp_repairs WHERE account_scope=?1 COLLATE BINARY
-                 AND source_key=?2 COLLATE BINARY AND relative_path_key=?3 COLLATE BINARY",
-                params![original.account_scope(), key.0, key.1],
-            )? != 1
-            {
-                return Err(RepairError::JournalConflict);
-            }
-        }
+        complete_pending(
+            &tx,
+            repair,
+            updated,
+            found,
+            &self.modes,
+            self.cwd,
+            || Ok(()),
+        )?;
         tx.commit()?;
         Ok(())
     }
 }
 
-fn check_pending(
+pub(super) fn save_pending(
+    tx: &Transaction<'_>,
+    repair: &ValidatedRepair,
+    found: Lookup,
+    modes: &[PathMode<'_>],
+    encode: impl FnOnce() -> Result<String, RepairError>,
+) -> Result<(), RepairError> {
+    let entry = repair.original_entry();
+    match (found.key, found.pending) {
+        (Some(key), Some(pending)) => check_pending(&pending, repair, &key, modes)?,
+        (key, None) => {
+            let (source, relative) = match key {
+                Some(stored) => stored,
+                None => {
+                    let key = entry.path_keys(modes[0]);
+                    if modes
+                        .iter()
+                        .skip(1)
+                        .any(|mode| entry.path_keys(*mode) != key)
+                    {
+                        return Err(RepairError::UnresolvedKey);
+                    }
+                    key
+                }
+            };
+            if tx.execute(
+                "INSERT OR ABORT INTO main.sync_timestamp_repairs
+                    (account_scope,source_key,relative_path_key,repair_json) VALUES (?1,?2,?3,?4)",
+                params![entry.account_scope(), source, relative, encode()?],
+            )? != 1
+            {
+                return Err(RepairError::Database);
+            }
+        }
+        (None, Some(_)) => return Err(RepairError::UnresolvedKey),
+    }
+    Ok(())
+}
+
+pub(super) fn complete_pending(
+    tx: &Transaction<'_>,
+    repair: &ValidatedRepair,
+    updated: Option<&ValidatedEntry>,
+    found: Lookup,
+    modes: &[PathMode<'_>],
+    cwd: &Path,
+    before_change: impl FnOnce() -> Result<(), RepairError>,
+) -> Result<(), RepairError> {
+    let original = repair.original_entry();
+    if let Some(updated) = updated {
+        // A different spelling must still identify the same file under
+        // every possible origin of its stored key.
+        let agrees = modes.iter().all(|m| {
+            found
+                .key
+                .as_ref()
+                .is_some_and(|key| original.path_keys(*m) != *key)
+                || original.same_identity(updated, *m)
+        });
+        if !agrees {
+            return Err(RepairError::WrongIdentity);
+        }
+    }
+    if let Some(pending) = found.pending {
+        let key = found.key.ok_or(RepairError::UnresolvedKey)?;
+        check_pending(&pending, repair, &key, modes)?;
+        if updated.is_some() {
+            let current = {
+                let id = found.mapping_rowid.ok_or(RepairError::MappingChanged)?;
+                let mut select =
+                    tx.prepare("SELECT _rowid_,* FROM main.sync_entries WHERE _rowid_=?")?;
+                let mut rows = select.query([id])?;
+                read_entry(rows.next()?.ok_or(RepairError::MappingChanged)?)?
+            };
+            let current = ValidatedEntry::from_stored(&current, cwd)?;
+            if !modes
+                .iter()
+                .any(|m| current.path_keys(*m) == key && current.equivalent(original, *m))
+            {
+                return Err(RepairError::MappingChanged);
+            }
+        }
+        before_change()?;
+        if let Some(updated) = updated {
+            update_mapping(tx, updated, &key)?;
+        }
+        if tx.execute(
+            "DELETE FROM main.sync_timestamp_repairs WHERE account_scope=?1 COLLATE BINARY
+                 AND source_key=?2 COLLATE BINARY AND relative_path_key=?3 COLLATE BINARY",
+            params![original.account_scope(), key.0, key.1],
+        )? != 1
+        {
+            return Err(RepairError::JournalConflict);
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn check_pending(
     stored: &ValidatedRepair,
     wanted: &ValidatedRepair,
     key: &FileKey,

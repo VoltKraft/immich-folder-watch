@@ -30,7 +30,7 @@ pub struct MappingReadBudget {
 #[derive(Clone, PartialEq, Eq)]
 pub struct MappingSource {
     account: String,
-    path: String,
+    pub(super) path: String,
     profile: LegacyTextProfile,
 }
 
@@ -65,6 +65,20 @@ impl MappingSource {
             path,
             profile: text_profile,
         })
+    }
+
+    pub(super) fn repair_modes(
+        &self,
+        mode: MappingPathMode,
+        entry: &ValidatedEntry,
+    ) -> Result<Vec<PathMode<'static>>, HistoryError> {
+        let keys = Keys::new(&self.path, mode, self.profile);
+        if entry.account_scope() != self.account
+            || keys.modes[0].key(entry.source_path()) != keys.requested[0]
+        {
+            return Err(HistoryError::UnresolvedMappingKey);
+        }
+        Ok(keys.modes)
     }
 
     /// Select a file identity using the shipping relative-path spelling rules.
@@ -329,6 +343,26 @@ fn charge(
         .checked_sub(charged)
         .ok_or(HistoryError::MappingReadLimit)?;
     Ok(())
+}
+
+/// Check all stored columns before materializing a repair's original mapping.
+pub(super) fn bound_repair_entry(
+    db: &Connection,
+    rowid: i64,
+    max_bytes: usize,
+) -> Result<(), HistoryError> {
+    let utf16 = db
+        .query_one("PRAGMA main.encoding", [], |r| r.get::<_, String>(0))?
+        .starts_with("UTF-16");
+    charge(
+        &mut MappingReadBudget {
+            max_rows: 1,
+            max_bytes,
+        },
+        &mut db.prepare(ROW_WIDTH)?,
+        rowid,
+        utf16,
+    )
 }
 
 const PAYLOAD: &str = "SELECT _rowid_,* FROM main.sync_entries WHERE _rowid_=?";

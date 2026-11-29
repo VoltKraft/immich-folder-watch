@@ -207,6 +207,9 @@ to reconcile project decisions, defaults, and recorded state.
   For [pending timestamp repairs](docs/rust/acceptance.md#rw-03-reading-pending-timestamp-repairs),
   check journals without mappings, the original key order and source identity
   under both the reading profile and a qualified historical writer.
+  For [queued repair writes](docs/rust/acceptance.md#rw-03-queued-timestamp-repair-writes),
+  compare receipts, the original mapping and adjacent journals after each
+  commit or rejection with the shipping store.
   For [single-mapping deletion](docs/rust/acceptance.md#rw-03-removing-one-file-mapping),
   check repeat deletion, surviving pending repairs and the physical row IDs
   in other accounts and sources against the released store.

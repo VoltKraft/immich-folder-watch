@@ -900,3 +900,6 @@ mod mapping_read;
 
 #[path = "storage_worker/repair_read.rs"]
 mod repair_read;
+
+#[path = "storage_worker/repair_write.rs"]
+mod repair_write;

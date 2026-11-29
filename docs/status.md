@@ -10,6 +10,13 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The Rust worker now queues saves and completions for pending timestamp
+repairs on its initialized SQLite connection. On Fedora all 114 write
+receipts and resulting database generations matched the signed store.
+Six additional comparisons verified source isolation, equivalent historical
+spellings and the ordering of error checks. All 160 persistence tests passed.
+[Queued repair writes](rust/acceptance.md#rw-03-queued-timestamp-repair-writes).
+
 The Rust storage worker can now list pending timestamp repairs, including a
 journal that survived removal of its file mapping. On Fedora x64 all 152
 persistence tests passed. The signed 3.0.4 comparison agreed on 108 queries,
@@ -44,13 +51,16 @@ Windows ARM64 passed 210 and the local Windows x64 guest passed 209.
 The two ARM64 storage runs passed, including 429 mapping queries on Ubuntu
 and 435 on Windows per implementation. The local x64 guest also passed both
 TLS comparisons, 435 mapping queries and four application starts. The
-local receipt `artifacts/rust/rw03-mapping-reads-delete-e1416ec/verified.json`
+local receipt `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-mapping-reads-delete-e1416ec/verified.json`
 has SHA-256 `c077475b900d041eaa457cffe1cd4ee95ec6d38a30da1bf79c7551ce3e5fafa6`.
 
 At `d87e879` all four native storage runs passed. Each reopened all 16
 deletion generations in the shipping store. Each language checked 429 file
 and source queries on each Ubuntu architecture and 435 on each Windows
 architecture. The Windows x64 storage suite ran on the local 3072 MiB VM.
+Its independently checked archive receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-mapping-reads-delete-d87e879/verified.json`
+has SHA-256 `9ffc5fcfe0a38ec633dd4538c772951dff9c564d7c88503cc43204561c6d382e`.
 [Hosted native results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46278800715).
 
 At `95e6c19` the Rust storage worker reads a complete watch source and looks up single

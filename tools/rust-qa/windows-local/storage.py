@@ -88,6 +88,12 @@ def unpack(archive, expected, revision, fixtures, scratch):
             reads = {'rust/crates/ifw-persistence/examples/source_reads.rs', 'rust/crates/ifw-persistence/src/mapping_read.rs',
                      'rust/crates/ifw-persistence/src/mapping_read/repairs.rs', 'tools/rust-qa/storage/product_journal_reads.py',
                      'tools/rust-qa/storage/product_source_reads.py', 'tools/rust-qa/storage/dotnet/ProductSourceReads.cs'}
+            repairs = {'rust/crates/ifw-persistence/examples/repair_operations.rs',
+                       'rust/crates/ifw-persistence/src/worker/repair_write.rs', 'rust/crates/ifw-persistence/src/worker.rs',
+                       'tools/rust-qa/storage/product_repairs.py', 'tools/rust-qa/storage/dotnet/ProductRepairTransactions.cs',
+                       'tools/rust-qa/legacy/InvariantUppercaseProfile.cs'}
+            if not repairs <= sources.keys():
+                raise ValueError('Missing native queued repair sources in the compiler input record')
             if not reads <= sources.keys():
                 raise ValueError('Missing product source read or shipping observer compiler inputs')
             if not startup <= sources.keys():
@@ -216,11 +222,14 @@ def run(archive, expected, output, dotnet, worker_sdk):
         for label, command in [('rust', [area / EXE, fixtures, databases]), ('csharp', [dotnet, area / DLL, databases]),
                                ('product-albums', [dotnet, area / DLL, '--product-albums', area / WRITER, area / READER, destination]),
                                ('product-repairs', [dotnet, area / DLL, '--product-repairs', area / REPAIRS, output / 'product-repairs']),
+                               ('product-worker-repairs', [dotnet, area / DLL, '--product-worker-repairs', area / REPAIRS,
+                                                           output / 'product-worker-repairs']),
                                ('product-backup', [dotnet, area / DLL, '--product-backup', area / BACKUP, output / 'product-backup'])]:
             with (output / (label + '.log')).open('xb') as log:
                 subprocess.run(command, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, timeout=120, check=True)
         albums = album_observation(destination, area / WRITER, area / READER, 'windows', 'x64')
         repairs = repair_observation(output / 'product-repairs', area / REPAIRS, 'windows', 'x64')
+        worker_repairs = repair_observation(output / 'product-worker-repairs', area / REPAIRS, 'windows', 'x64', queued=True)
         backups = backup_observation(output / 'product-backup', area / BACKUP, area / DLL,
                                      area / 'dotnet/ImmichFolderWatch.Core.dll', 'windows', 'x64')
         initialization = run_initialization(output / 'product-initialization', area / INITIALIZER, area / DLL,
@@ -238,6 +247,7 @@ def run(archive, expected, output, dotnet, worker_sdk):
     write_json(output / 'guest.json', {'revision': revision, 'compilerRun': build['compilerRun'], 'target': TARGET,
                'archiveSha256': expected, 'dotnetSha256': DOTNET, 'host': platform.node(), 'os': platform.platform(),
                'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'productRepairs': repairs,
+               'productWorkerRepairs': worker_repairs,
                'productBackup': backups, 'productInitialization': initialization, 'productRecovery': recovery,
                'productClock': clocks, 'productMappings': mappings, 'productSourceReads': reads, 'productStartup': startup,
                'workerActivity': activities,
