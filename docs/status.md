@@ -19,6 +19,21 @@ The signed 3.0.4 reference agreed on 14 complete configurations and all 176
 URL diagnostics. Extended host spellings still have explicit deferrals.
 [Local configuration validation](rust/acceptance.md#rw-03-local-save-and-apply-validation).
 
+At `854bbdd` the same 14 settings profiles passed on Ubuntu x64 and ARM64
+and Windows x64 and ARM64. Workspace counts were 151 per Ubuntu target,
+144 on Windows ARM64 and 143 on the local Windows x64 guest. The guest
+matched the Windows reference on all 176 URL settings, passed the 122-file
+YAML exchange and released its 3072 MiB. CI and Rust CodeQL passed. The
+ordinary ARM64 desktop again had CloudExperienceHost over the WPF Quit target.
+[Native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46246098402) ·
+[Interactive ARM64 observations](rust/acceptance.md#deferred-windows-arm64-tests).
+
+The Rust access-result model at `36a59dc` also matched all 695 blocking
+messages in 1,280 result objects from the signed 3.0.4 libraries. The clean
+Fedora workspace passed all 154 tests and 16 steps. The next integration step
+is to obtain a fresh access result for the same normalized configuration.
+[Result semantics and signed comparison](rust/acceptance.md#blocking-messages-from-the-access-check).
+
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed
 reference reads using three explicit text profiles. The shared parser also

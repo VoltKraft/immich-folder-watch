@@ -104,6 +104,12 @@ Quit belonged to the full-screen CloudExperienceHost. The observer stopped
 before moving the pointer. The [private desktop](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46229948738/job/141243293450)
 completed both uploads and normal Quits and returned to the original desktop.
 
+At `854bbdd` the installed WPF backup trial again passed on the private ARM64
+desktop. On the ordinary desktop the foreground window belonged to
+CloudExperienceHost when the observer attempted the tray Quit. That observation
+still requires an unobstructed interactive desktop.
+[Original job pair](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46246098439).
+
 ### RW-03 transfer history reader
 
 The product crate `ifw-persistence` reads `sync_entries` and the optional
@@ -775,6 +781,41 @@ and deferred 2,193. The integrated comparison has SHA-256
 `04c7524d5fc5b3def70b2c4133666f6e4756ee0fa6033e9d82c96c05f916d4e8`
 in `artifacts/rust/rw03-server-authority/integrated-result.json`.
 Support for the deferred forms, including extended IPv6 syntax, remains open.
+
+At `854bbdd` both Ubuntu architectures, hosted Windows ARM64 and the local
+Windows Server 2025 x64 VM passed all 14 complete settings profiles. The
+Ubuntu workspaces each passed 151 tests, Windows ARM64 passed 144, and the
+local Windows x64 VM passed 143. All four targets also exercised the four
+restored configuration/database pairs. The hosted archive comparison in
+`artifacts/rust/rw03-local-settings-hosted/854bbdd/verified.json` has SHA-256
+`362c036417d2cb5da77d439ebcc1eaa1bc5df5b376163f168ce248a8553b946b`.
+The local guest matched all 176 Windows URL diagnostics and passed the
+122-file YAML exchange. It shut down and released its 3072 MiB after the run.
+Its receipt in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-local-settings/verified.json`
+has SHA-256 `a712da4dad6b31ddcfe4d97aa569f52fc44976e01d886d1af189e89e5279f75f`.
+[Native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46246098402) ·
+[Local guest procedure](../../tools/rust-qa/windows-local/storage.md).
+
+#### Blocking messages from the access check
+
+At `36a59dc` the Rust Immich adapter preserves the URL and key outcomes, the
+permissions summary and the individual permission rows returned by an access
+check. Its message iterator reports a failed URL and key first, followed by
+each failed required permission in input order. An unchecked result can also
+yield an empty list. Save and Apply must obtain a fresh result for the
+normalized draft before using these diagnostics to decide whether to write.
+[Shipping apply sequence](../../src/ImmichFolderWatch.App.Shared/Services/ConfigApplyService.cs) ·
+[Rust result type](../../rust/crates/ifw-immich/src/access.rs).
+
+On Fedora x64 all 1,280 synthetic result objects produced the same 695 messages
+as the original signed 3.0.4 libraries, including duplicate and empty
+permission labels. Both implementations skipped the same 25 blank characters
+when checking failure messages across all 1,112,064 Unicode scalar values.
+The comparison in `artifacts/rust/rw03-immich-blocking-errors/product-01/verified.json`
+has SHA-256 `cbb8b06a3909a7604d30baee8cf8dfe28d6b57a00f27f8ea48b0ea4dc07d4345`.
+The trial evaluated in-memory results. Issuing the access check and connecting
+its result to the live writer remain open.
 
 ### RW-03 initialization of existing databases
 
