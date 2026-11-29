@@ -35,11 +35,15 @@ pub(super) fn delete_expired_tombstones(
     // inspect the storage type and byte length without reading an oversized field.
     {
         let mut statement = tx.prepare(
-            "SELECT status, CASE WHEN typeof(tombstone_expires_at_utc)='text'
+            "WITH entries AS (
+                 SELECT CASE WHEN typeof(status)='integer' THEN status END AS checked_status,
+                        tombstone_expires_at_utc FROM main.sync_entries
+             )
+             SELECT checked_status, CASE WHEN typeof(tombstone_expires_at_utc)='text'
                     AND octet_length(tombstone_expires_at_utc) IN (33,66)
                     THEN tombstone_expires_at_utc END
-             FROM main.sync_entries
-             WHERE status IS NOT 0 OR tombstone_expires_at_utc IS NOT NULL",
+             FROM entries
+             WHERE checked_status IS NOT 0 OR tombstone_expires_at_utc IS NOT NULL",
         )?;
         let mut rows = statement.query([])?;
         while let Some(row) = rows.next()? {

@@ -402,7 +402,7 @@ fn expiry_checks_oversized_stored_values_under_a_bounded_sqlite_heap() {
             "{}",
             String::from_utf8_lossy(&child.stderr)
         );
-        assert!(String::from_utf8_lossy(&child.stdout).contains("2 oversized fields preserved"));
+        assert!(String::from_utf8_lossy(&child.stdout).contains("3 oversized fields preserved"));
         return;
     }
 
@@ -423,7 +423,19 @@ fn expiry_checks_oversized_stored_values_under_a_bounded_sqlite_heap() {
             .unwrap();
         profile
     });
-    for profile in profiles {
+    let damaged_status = Database::new();
+    {
+        let db = damaged_status.open();
+        db.pragma_update(None, "ignore_check_constraints", true)
+            .unwrap();
+        db.execute(
+            "UPDATE sync_entries SET status=zeroblob(?1) WHERE relative_path='download.bin'",
+            [i64::try_from(FIELD_BYTES).unwrap()],
+        )
+        .unwrap();
+    }
+    let cases = profiles.map(|p| (p, "tombstone_expires_at_utc"));
+    for (profile, field) in cases.into_iter().chain([(damaged_status, "status")]) {
         let db = profile.open();
         let limit: i64 = db
             .query_one("PRAGMA hard_heap_limit=2097152", [], |row| row.get(0))
@@ -432,8 +444,7 @@ fn expiry_checks_oversized_stored_values_under_a_bounded_sqlite_heap() {
         // Reading the field directly exceeds the same connection's heap limit.
         let direct = db
             .query_one(
-                "SELECT tombstone_expires_at_utc FROM sync_entries
-                 WHERE relative_path='download.bin'",
+                &format!("SELECT {field} FROM sync_entries WHERE relative_path='download.bin'"),
                 [],
                 |row| row.get::<_, Value>(0),
             )
@@ -453,7 +464,7 @@ fn expiry_checks_oversized_stored_values_under_a_bounded_sqlite_heap() {
         assert_eq!(
             result,
             Err(ReceiptError::History(HistoryError::Source(
-                SnapshotError::InvalidValue("tombstone_expires_at_utc"),
+                SnapshotError::InvalidValue(field),
             )))
         );
         let shutdown = worker.shutdown().unwrap();
@@ -462,7 +473,7 @@ fn expiry_checks_oversized_stored_values_under_a_bounded_sqlite_heap() {
         assert_eq!(shutdown.connection.total_changes(), 0);
         assert!(fs::read(state).unwrap() == before);
     }
-    println!("2 oversized fields preserved");
+    println!("3 oversized fields preserved");
 }
 
 #[test]

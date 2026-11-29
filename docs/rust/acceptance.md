@@ -1331,6 +1331,12 @@ database files retained their original bytes. Valid timestamps expired at
 the same tick in UTF-8, UTF-16LE and UTF-16BE databases. All eleven worker
 tests passed on Fedora x64 after the correction.
 
+The same bound also applies to a damaged status field. With a 4 MiB blob
+in that column the worker reported the invalid status and preserved the
+original file. The 24 signed comparisons also passed with the final
+projection (`compare-04/verified.json`, SHA-256
+`f79e9b349aab2d5bc9c2cbb7844d89a6b87232e6781af0b7693c71c5adb8f7b7`).
+
 ### RW-03 recording successful transfers
 
 The [account history API](../../rust/crates/ifw-persistence/src/account_history.rs)
