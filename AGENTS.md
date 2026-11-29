@@ -171,6 +171,8 @@ to reconcile project decisions, defaults, and recorded state.
   Each restarted C# worker consumes the sealed backup from the
   [product backup example](rust/crates/ifw-persistence/examples/worker_snapshot.rs).
   Retain the two native executables and match the returned database to the worker's xUnit result.
+  Before initializing an older SQLite layout, use the [pre-migration backup](docs/rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile)
+  on the admitted database and verify its original version and optional tables.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the
   qualified components, native resource limits and remaining desktop checks.
   Follow the [Windows import-library reconstruction](docs/rust/rw02-windows-imports.md)

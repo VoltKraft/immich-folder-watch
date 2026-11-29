@@ -1,0 +1,135 @@
+//! Preserve a known shipping layout before initialization can add tables or backfill history.
+use crate::{
+    SnapshotError,
+    backup::{BackupError, PinnedBackup},
+    schema,
+};
+use rusqlite::Connection;
+mod v1_catalog;
+use std::path::{Path, PathBuf};
+
+/// Original metadata from the same read transaction that supplies the backup.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ExistingLayout {
+    pub user_version: i64,
+    pub has_account_status: bool,
+    pub has_owned_albums: bool,
+    pub has_timestamp_repairs: bool,
+}
+
+/// The caller establishes exclusive ownership for a migration and admits the
+/// native source and private destination under the same conditions as PinnedBackup.
+/// This handle validates the catalog and SQLite integrity. It does not authorize
+/// an upgrade or interpret stored path identities and repair payloads.
+pub struct PreMigrationBackup {
+    backup: PinnedBackup,
+    layout: ExistingLayout,
+}
+
+impl PreMigrationBackup {
+    /// Inspect an existing WAL database while its WAL and SHM are available.
+    pub fn open(source: &Path) -> Result<Self, BackupError> {
+        Self::pin(source, true)
+    }
+
+    /// Inspect an existing database with independently established rollback-journal mode.
+    pub fn open_rollback(source: &Path) -> Result<Self, BackupError> {
+        Self::pin(source, false)
+    }
+
+    fn pin(source: &Path, need_wal: bool) -> Result<Self, BackupError> {
+        let (source, version) = PinnedBackup::read_view(source, need_wal)?;
+        let layout = inspect_existing(&source, version)?;
+        Ok(Self {
+            backup: PinnedBackup::from_read_view(source),
+            layout,
+        })
+    }
+
+    pub fn layout(&self) -> ExistingLayout {
+        self.layout
+    }
+
+    /// Publish the complete original SQLite view, retaining the original
+    /// version, missing optional tables, rowids and data.
+    pub fn save(self, private_backup_root: &Path, sequence: u64) -> Result<PathBuf, BackupError> {
+        self.backup.save(private_backup_root, sequence)
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+struct CatalogObject {
+    kind: String,
+    name: String,
+    table: String,
+    sql: Option<String>,
+}
+
+fn catalog(db: &Connection, limit: usize) -> Result<Vec<CatalogObject>, SnapshotError> {
+    let mut statement = db.prepare(
+        "SELECT type,name,tbl_name,sql FROM main.sqlite_schema ORDER BY name COLLATE BINARY",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut objects = Vec::new();
+    while let Some(row) = rows.next()? {
+        if objects.len() >= limit {
+            return Err(SnapshotError::UnsupportedSchema);
+        }
+        objects.push(CatalogObject {
+            kind: row.get(0)?,
+            name: row.get(1)?,
+            table: row.get(2)?,
+            // Multiline SQL from a Windows C# build contains CRLFs.
+            sql: row
+                .get::<_, Option<String>>(3)?
+                .map(|sql| sql.replace("\r\n", "\n")),
+        });
+    }
+    Ok(objects)
+}
+
+fn inspect_existing(db: &Connection, version: i64) -> Result<ExistingLayout, SnapshotError> {
+    if !matches!(version, 0 | 1) {
+        return Err(SnapshotError::UnsupportedVersion(version));
+    }
+    // The shipping store has no assigned SQLite application_id. A nonzero
+    // marker can identify a different application using similar table names.
+    if db.query_one("PRAGMA main.application_id", [], |row| row.get::<_, i64>(0))? != 0 {
+        return Err(SnapshotError::UnsupportedSchema);
+    }
+    let layout = ExistingLayout {
+        user_version: version,
+        has_account_status: schema::check_history_tables(db)?,
+        has_owned_albums: schema::check_owned_albums(db)?,
+        has_timestamp_repairs: schema::check_timestamp_repairs(db)?,
+    };
+    let reference = Connection::open_in_memory()?;
+    reference.execute_batch(v1_catalog::SHIPPING_DDL)?;
+    let mut expected = catalog(&reference, usize::MAX)?;
+    expected.retain(|object| match object.table.as_str() {
+        "sync_account_status" => layout.has_account_status,
+        "owned_albums" => layout.has_owned_albums,
+        "sync_timestamp_repairs" => layout.has_timestamp_repairs,
+        _ => true,
+    });
+    if catalog(db, expected.len())? != expected {
+        return Err(SnapshotError::UnsupportedSchema);
+    }
+    let mut integrity = db.prepare("PRAGMA main.integrity_check")?;
+    let result = integrity.query_row([], |row| row.get::<_, String>(0))?;
+    // SQLite 3.54.1 omits CHECK expressions from its parsed schema on a
+    // read-only B-tree. Apply the shipping constraints here before reserving
+    // a destination, as well as the pager/index checks above.
+    let invalid: bool = db.query_one(
+        "SELECT EXISTS (SELECT 1 FROM main.sync_entries WHERE
+            file_size < 0 OR direction NOT IN (0,1) OR status NOT IN (0,1)
+            OR (status = 0 AND tombstone_expires_at_utc IS NOT NULL)
+            OR (status = 1 AND tombstone_expires_at_utc IS NULL))",
+        [],
+        |row| row.get(0),
+    )?;
+    if result != "ok" || invalid {
+        return Err(SnapshotError::InvalidValue("SQLite integrity"));
+    }
+    Ok(layout)
+}

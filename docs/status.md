@@ -49,6 +49,9 @@ The native worker harness now builds the product backup example and hands its
 sealed file to the shipping worker. Each case retains the executable hashes,
 the earlier donor refusal, and the restarted worker's xUnit result. The
 four-scenario run on Windows and Linux ARM64 is pending.
+The product also preserves the original v0 or v1 layout before initialization.
+Its Fedora replay matched 79 synthetic databases, including six saved after
+the installed shipping worker quit. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·
 [Timestamp observations](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·

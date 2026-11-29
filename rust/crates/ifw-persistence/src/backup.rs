@@ -167,7 +167,10 @@ impl PinnedBackup {
         Self::pin(source, false)
     }
 
-    fn pin(source: &Path, need_wal: bool) -> Result<Self, BackupError> {
+    pub(super) fn read_view(
+        source: &Path,
+        need_wal: bool,
+    ) -> Result<(Connection, i64), BackupError> {
         let path = ordinary_path(source)?;
         source_file(path, need_wal)?;
         let source = Connection::open_with_flags(path, READER_FLAGS)?;
@@ -180,6 +183,15 @@ impl PinnedBackup {
         if (mode == "wal") != need_wal {
             return Err(SnapshotError::Unavailable.into());
         }
+        Ok((source, version))
+    }
+
+    pub(super) fn from_read_view(source: Connection) -> Self {
+        Self { source }
+    }
+
+    fn pin(source: &Path, need_wal: bool) -> Result<Self, BackupError> {
+        let (source, version) = Self::read_view(source, need_wal)?;
         if version != 1 {
             return Err(SnapshotError::UnsupportedVersion(version).into());
         }

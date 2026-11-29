@@ -166,7 +166,8 @@ def main() -> int:
         extra_inputs.extend([workspace / ".cargo/config.toml", workspace / "Cargo.lock",
                              HERE.parent / "workspace_sources.py", *workspace.glob("crates/*/Cargo.toml"),
                              *crate.rglob("*.rs"), *(crate / "tests").glob("*.tsv"),
-                             *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.sql")])
+                             *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.sql"),
+                             *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.legacy-schema-cases.json")])
     if args.repair_codec or product_repairs:
         extra_inputs.extend([HERE.parent / "legacy/casing/unicode-15.1.0.tsv",
                              HERE.parent / "legacy/licenses/Unicode-LICENSE.txt"])

@@ -5,6 +5,7 @@
 mod album_and_repair;
 pub mod album_store;
 pub mod backup;
+pub mod pre_migration;
 mod repair_identity;
 pub mod repair_json;
 pub mod repair_model;

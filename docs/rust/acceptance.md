@@ -278,6 +278,30 @@ zone resolver. Filesystem timestamp changes, worker recovery after interruption
 and profile admission have separate product checks.
 [Locked inputs](../../rust/Cargo.lock) · [Source and feature checks](../../tools/rust-qa/workspace_sources.py).
 
+### RW-03 backup before initializing an older profile
+
+The product API `PreMigrationBackup` inspects a single read transaction and
+uses it to back up the existing v0 or v1 layout. It checks the catalog against
+the schema emitted by the shipping store, including constraints and indexes.
+It accepts missing optional tables in the combinations recorded by the C#
+oracle. The backup retains the original version, catalog, values and row IDs.
+Future versions, unknown layouts and failed integrity checks prevent creation
+of the backup directory. The caller must already control the profile and its
+journal mode. Initialization, migration of settings and admission of an active
+application profile require separate evidence.
+[Product source](../../rust/crates/ifw-persistence/src/pre_migration.rs) ·
+[Native test cases](../../rust/crates/ifw-persistence/tests/pre_migration.rs).
+
+On Fedora x64 the pilot compared 64 configurations from the native C# corpora,
+six databases saved after the signed Flatpak worker quit and nine databases
+from C# worker restart trials. All 79 backups matched the original catalog,
+typed values and row IDs. All source files kept their original hashes.
+The independent readback is in
+`artifacts/rust/rw03-pre-migration-pilot/independent-replay.json`, SHA-256
+`c330c55774108ab6ef7523c23c95f0a66d9aea71fcd34e81628201ca147a0b61`.
+The native suite also covers a concurrent WAL schema change, 16 refusals and
+C# catalog text with Windows line endings.
+
 ### RW-03 product WAL backup
 
 The product backup reader pins a v1 SQLite read transaction before copying
