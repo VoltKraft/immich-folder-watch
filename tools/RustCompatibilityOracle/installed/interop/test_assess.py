@@ -19,7 +19,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, PROFILE_LOCK_HOSTED_WORKERS, gui_source_snapshot,
+from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, PROFILE_LOCK_HOSTED_WORKERS,
+                    SETTINGS_RESERVATION_HOSTED_WORKERS, gui_source_snapshot,
                     inventory_inputs, verify_paths, verify_siblings, worker_digest)
 from installed_backup import build_input, open_database_handle, snapshot
 from shipping_upload import empty_permission_probe, endpoint_tuple, FILENAME, IMAGE, multipart_image, verify_asset_posts
@@ -289,11 +290,13 @@ class IdentityTests(unittest.TestCase):
 
     def test_reservation_sources_require_the_worker_measured_for_the_same_architecture(self):
         manifest = b'fixture reservation sources'
-        with patch('assess.SETTINGS_RESERVATION_SOURCES', hashlib.sha256(manifest).hexdigest()), \
-                patch('assess.SETTINGS_RESERVATION_HOSTED_WORKERS', {'aarch64': 'measured ARM64 worker'}):
-            self.assertEqual(worker_digest(manifest, 'aarch64', True), 'measured ARM64 worker')
+        with patch('assess.SETTINGS_RESERVATION_SOURCES', hashlib.sha256(manifest).hexdigest()):
+            self.assertEqual(set(SETTINGS_RESERVATION_HOSTED_WORKERS), {'aarch64', 'x86_64'})
+            for arch, measured in SETTINGS_RESERVATION_HOSTED_WORKERS.items():
+                self.assertEqual(worker_digest(manifest, arch, True), measured)
+                self.assertNotEqual(measured, PROFILE_LOCK_HOSTED_WORKERS[arch])
             with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
-                worker_digest(manifest, 'x86_64', True)
+                worker_digest(manifest, 'riscv64', True)
 
     def test_installed_worker_must_match_the_gui_binary_and_reviewed_sources(self):
         with TemporaryDirectory() as tmp:

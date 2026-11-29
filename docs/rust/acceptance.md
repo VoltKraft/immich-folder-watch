@@ -1492,6 +1492,12 @@ runs. The lock-lifetime assertion now runs in a dedicated test process
 so sibling tests cannot inherit its file descriptors while spawning.
 The trace receipt is in `artifacts/rust/rw03-reservation-native-982a756/trace-receipt.json`
 (SHA-256 `0cd83ac150bd5e3cd031df21c8769af8ebce8b17fba428596088da28ed7cfe6c`).
+With the isolated lifetime trial, Fedora passed all 266 workspace tests
+and all 18 validation steps at `36c3a0a`. On Ubuntu x64 and ARM64,
+the ordinary inventory workers built from the 14 reviewed source inputs
+at `94515f9` both matched their compiler receipts and were accepted by
+the installed-application oracle.
+[Native Ubuntu worker builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46299889528).
 
 #### Linux configuration replacement after process termination
 
