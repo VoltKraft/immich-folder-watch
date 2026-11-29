@@ -60,14 +60,15 @@ test when the checkout compiler was missing. CodeQL reported four findings
 on Windows and eight on Linux, including the two protocol hashes used to
 authenticate to a Linux Digest proxy. The user retained proxy compatibility
 and left both findings open for acceptance. [Decision](rust/acceptance.md#linux-digest-proxy-findings).
-The clean Fedora and both Ubuntu workspaces at `9a96660` passed all 183 tests
-and the positive application TLS trial. Windows ARM64 passed the transport
-suite. Its workspace compiler ran, then Clippy stopped on a URL import
-unused by the ordinary Windows build. The Linux CodeQL scan now reports
-exactly the two Digest protocol hashes. The Windows scan passed with zero
-findings. The local Windows x64 guest passed both ordinary application TLS
-tests at `9a96660`, including server rejection and the positive trial with
-the disposable account's confirmed certificate.
+At `fdd1daa` the corrected Windows ARM64 workspace passed 171 tests and
+refused the untrusted TLS issuer on all three connection attempts.
+Fedora and both Ubuntu targets passed 183 workspace tests each. Both Ubuntu
+targets and Windows ARM64 passed the access and Realtime suites. Linux
+CodeQL reported exactly the two Digest findings and Windows reported zero.
+The local Windows x64 guest passed 170 workspace tests, both application
+TLS trials and all 16 system-proxy cases on the same commit. The wildcard
+discrepancy from the earlier `9a96660` run is recorded with its original
+and repeat observations.
 [Native evidence](rust/acceptance.md#ordinary-http-adapter-for-save-and-apply).
 The signed application now provides a [72-case reference for the API key
 fallback](rust/acceptance.md#shipping-api-key-fallback). Next, implement the

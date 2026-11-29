@@ -1026,26 +1026,72 @@ reproduced the previously archived inputs.
 [Native workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256791324) ·
 [Transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256791349).
 
+The local Windows x64 guest ran 170 workspace tests at `9a96660`. The
+disposable Windows account confirmed the exact public certificate on import
+and removal. The valid application drafts sent two and four authenticated
+GETs. The locally invalid draft opened zero connections. In a separate
+trial the Windows verifier refused an unknown issuer on all three TLS
+handshakes before any HTTP request. The guest passed 24 transport unit
+tests, 14 access cases and 53 Realtime scenarios. Its separate WinINet
+system-proxy test stopped at the HTTP wildcard bypass. In a repeat that
+case passed with 13 direct requests and zero proxy connections. The repeat
+record ends after the HTTPS bypass case. The next scheduled case was the
+HTTPS wildcard bypass. Its outcome and the source of the extra proxy
+activity in the first run are unknown. Both runs verified restoration of
+the original proxy settings. The guest shut down and
+released its 3072 MiB. The original local result is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-http-guard-9a96660/verified.json`
+(SHA-256 `1afca9c1cb6bac77cae63e1e33f8a053e2a67bee009db53b8dbcf47253a4265a`).
+
+At `fdd1daa` the corrected import passed on the native Windows ARM64
+compiler. All 18 workspace steps passed, including 171 regular tests and
+the separate ordinary application trial. The peer recorded three ClientHellos,
+three unknown-CA alerts and zero authenticated requests. The new issuer
+was absent from the Windows root store before and after the trial. Fedora
+and both Ubuntu targets repeated all 183 workspace tests and the successful
+2/4/0 application TLS trial. Realtime passed the 14 access cases with
+22 requests on Windows ARM64 and both Ubuntu targets. The three programs
+also passed their respective 53 or 76 transport scenarios.
+[Workspace and original Windows ARM64 archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896564/artifacts/15309580469) ·
+[Native transport run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896665).
+
+The local Windows x64 guest at `fdd1daa` passed 170 workspace tests, both
+ordinary TLS trials and all 16 Windows system-proxy cases. The two valid
+drafts sent two and four authenticated GETs. The invalid draft opened zero
+connections. The peer with an unknown issuer recorded three TLS alerts and
+zero HTTP requests. The disposable account confirmed the matching certificate
+on both import and removal. The final checks confirmed removal of that CA
+and restoration of the Windows proxy settings. The same guest also passed
+24 transport unit tests, 14 access cases and 53 Realtime scenarios. Its
+original report is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-http-native-fdd1daa/verified.json`
+(SHA-256 `a7c1d0cf4c0b733313e02c311399f8d12735b12a2bfd1ff2d8c4dc1a60cc9772`).
+[Windows x64 compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257896577).
+
 #### Linux Digest proxy findings
 
 On November 29 the user retained compatibility with existing HTTP Digest
 proxies and left both `rust/weak-sensitive-data-hashing` findings open.
 They block acceptance. Independent review traced both Linux findings from
 the configured proxy password to the digest used in the proxy response.
-Only that response is sent. The nonce cache holds a hash of the server nonce,
-a random client nonce and a counter. The process computes the protocol hash
-in memory. A party that observes an exchange on an unencrypted proxy hop can
-still try candidate passwords offline. SHA-256 is preferred when offered
-alongside MD5. The original client also supports a proxy offering either
+The proxy authorization header carries the response, username and parameters
+for the negotiated challenge. The nonce cache holds a hash of the server
+nonce, a random client nonce and a counter. The process computes the
+password-dependent protocol hash in memory. A party that observes an exchange
+on an unencrypted proxy hop can still try candidate passwords offline.
+The adapter prefers SHA-256 when the proxy also offers MD5.
+The original client also supports a proxy offering either
 algorithm alone. The Linux report at `9a96660` contains exactly these two
 findings at lines 28 and 29 of `digest_proxy.rs`. The previous six other
 Linux findings cleared. The Windows report has zero findings. Both scans
 covered all 87 tracked files and completed 40 queries without extraction
-errors. The two Linux findings keep the overall gate red.
+errors. The scan of the Windows import fix at `fdd1daa` reproduced both
+results with the same coverage. The two Linux findings keep the overall gate red.
 [Protocol definition](https://www.rfc-editor.org/rfc/rfc7616.html#section-3.4.2) ·
 [CodeQL rule](https://codeql.github.com/codeql-query-help/rust/rust-weak-sensitive-data-hashing/) ·
 [Original Linux scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254990259) ·
-[Follow-up scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256796331).
+[Follow-up scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256796331) ·
+[Scan at fdd1daa](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257901561).
 
 #### Shipping API key fallback
 
@@ -1060,6 +1106,16 @@ original requests, bodies, responses and CLR provenance check are recorded in
 `artifacts/rust/rw03-key-fallback-reference/original-01/`. Receipt SHA-256
 `42f6d64e370bed3bbea49e7978d92203685162c60af1e0debb2e17ccca370b49`.
 The current ordinary Rust check exposes this continuation to its caller.
+
+The signed desktop view model also supplied the indicator state for 708
+completed permission reports. In 91 cases the checker passed the required
+permissions and the view still showed a warning for an optional permission.
+An empty passed report displayed as unchecked. An isolated Rust comparison
+matched those indicator states, 7,080 ordered rows and 1,828 blocking messages.
+Recheck these observations when the editor receives results from a real
+permission check for its current draft. The comparison is recorded in
+`artifacts/rust/rw03-permission-display-9a96660/trial-03/verified.json`
+(SHA-256 `411617524c7e054ed62d03cca9e5cfae6984cce89df02f371b7c37a9deff31b0`).
 
 ### RW-03 initialization of existing databases
 
