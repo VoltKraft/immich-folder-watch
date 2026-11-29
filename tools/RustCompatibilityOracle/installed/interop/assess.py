@@ -60,6 +60,10 @@ SETTINGS_STAGE_HOSTED_WORKERS = {
     'x86_64': '47bdc5a80a6f8250ad83608eeaf270f610267105b69e36d25570692878ac789e',
     'aarch64': 'b0d141f0460f5a745d0fb3c8d6e201e6309d1cf5ff7d9f0b627f9e73c7af3e8a',
 }
+SETTINGS_DISCARD_HOSTED_WORKERS = {
+    'x86_64': '2c8bc5af661d30161381cc4b2683fd34e04a04dc31ad25d11949bff828f0f2ab',
+    'aarch64': 'bca5192eb6dd5a466676eb22e4149f37fcf9d09890002965397b4a3696544086',
+}
 WORKER_CONFIG = '/qa/worker-profile/config'
 WORKER_LAUNCH = '#!/bin/sh\nset -eu\nexport XDG_CONFIG_HOME=' + WORKER_CONFIG + '\nexec /app/bin/ifw-performance-worker\n'
 QUALIFIED_SOURCES = {
@@ -134,7 +138,7 @@ def worker_digest(manifest, arch, hosted):
             PROFILE_LOCK_SOURCES: PROFILE_LOCK_HOSTED_WORKERS,
             SETTINGS_RESERVATION_SOURCES: SETTINGS_RESERVATION_HOSTED_WORKERS,
             SETTINGS_STAGE_SOURCES: SETTINGS_STAGE_HOSTED_WORKERS,
-            SETTINGS_DISCARD_SOURCES: {},
+            SETTINGS_DISCARD_SOURCES: SETTINGS_DISCARD_HOSTED_WORKERS,
         }.get(source, HOSTED_WORKERS)
         require(arch in workers, 'The matching native Ubuntu worker must be measured first')
         return workers[arch]

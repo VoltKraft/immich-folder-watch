@@ -1679,6 +1679,28 @@ proposals used for the C# comparison remained separately available.
 `artifacts/rust/rw03-startup-oracle-local/discard-owned-01/product-startup/result.json`
 has SHA-256 `67a74d049f54805c19291831d72d5c31d367eb4a45756255c24d2b8d28ebafe2`.
 
+At `68c1cfc` a second Fedora supervisor ran those six termination points
+against the ordinary `storage_startup --begin-discard` editor entry point.
+The debugger controlled only the six fixture processes. Each held the
+original profile lock at termination. A fresh editor finished the recorded
+discard, or waited for an explicit decision when the interrupted owner had
+yet to rename the link. The live profile, three independent backups and the
+separate discard stage retained their contents and identities. All seven
+readers, including the uninterrupted control, reached EOF. The original
+debug executable, compiler input hashes, GDB events and kernel lock probes
+are bound by the receipt at
+`artifacts/rust/rw03-settings-discard-application-death-68c1cfc/runs/fedora01/result.json`
+(SHA-256 `8ef1fc7f87b762615717ac740b2b77fba20126f76c1611cf0a46adb77cc0a075`).
+
+The shipping Apply service invokes its restart callback after successfully
+writing the normalized settings. A failed access check, cancellation before
+the write, or a write error leaves that callback uncalled. If the restart
+itself fails, the written settings remain on disk. At `68c1cfc` all 15
+existing C# service tests passed in a fresh build. The internal Rust discard
+trial therefore compares the original configuration and store independently
+of a successful Apply or a restart in the shipping application.
+[Shipping service tests](../../src/ImmichFolderWatch.Tests.Core/Services/ConfigApplyServiceTests.cs).
+
 #### Linux configuration replacement after process termination
 
 A separate Fedora x64 experiment applied the proposed replacement to private

@@ -10,6 +10,17 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+At `68c1cfc` the clean Fedora workspace passed all 18 checks and 275
+regular tests. Both Ubuntu targets also passed 275 regular tests and Windows
+ARM64 passed 254. On Fedora the ordinary editor itself recovered after six
+process kills. All seven open readers, including the uninterrupted control,
+observed EOF on their original handles. Fifteen C# tests also verified the
+shipping Apply service's successful save and its error and cancellation paths.
+The native Ubuntu compilers qualified both inventory workers against the
+14 sources of the discard revision.
+[Native discard evidence](rust/acceptance.md#discarding-a-private-settings-proposal) ·
+[Ubuntu worker compilers](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46308764905).
+
 At `0341214` all 18 Fedora workspace checks passed on a clean source
 tree, including 275 regular tests. The release-mode startup exchange kept
 the four original proposal stages and verified four separate discarded

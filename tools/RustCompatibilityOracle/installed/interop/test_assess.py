@@ -20,7 +20,8 @@ import unittest
 from unittest.mock import Mock, patch
 
 from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, PROFILE_LOCK_HOSTED_WORKERS,
-                    SETTINGS_RESERVATION_HOSTED_WORKERS, SETTINGS_STAGE_HOSTED_WORKERS, gui_source_snapshot,
+                    SETTINGS_DISCARD_HOSTED_WORKERS, SETTINGS_RESERVATION_HOSTED_WORKERS, SETTINGS_STAGE_HOSTED_WORKERS,
+                    gui_source_snapshot,
                     inventory_inputs, verify_paths, verify_siblings, worker_digest)
 from installed_backup import build_input, open_database_handle, snapshot
 from shipping_upload import empty_permission_probe, endpoint_tuple, FILENAME, IMAGE, multipart_image, verify_asset_posts
@@ -311,9 +312,12 @@ class IdentityTests(unittest.TestCase):
     def test_discard_sources_require_an_independent_ubuntu_measurement(self):
         manifest = b'private settings discard worker sources'
         with patch('assess.SETTINGS_DISCARD_SOURCES', hashlib.sha256(manifest).hexdigest()):
-            for arch in HOSTED_WORKERS:
-                with self.subTest(arch=arch), self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
-                    worker_digest(manifest, arch, True)
+            self.assertEqual(set(SETTINGS_DISCARD_HOSTED_WORKERS), {'aarch64', 'x86_64'})
+            for arch, measured in SETTINGS_DISCARD_HOSTED_WORKERS.items():
+                self.assertEqual(worker_digest(manifest, arch, True), measured)
+                self.assertNotEqual(measured, SETTINGS_STAGE_HOSTED_WORKERS[arch])
+            with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
+                worker_digest(manifest, 'riscv64', True)
 
     def test_installed_worker_must_match_the_gui_binary_and_reviewed_sources(self):
         with TemporaryDirectory() as tmp:
