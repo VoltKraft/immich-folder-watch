@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. Application-level recovery, writer exclusion, independent safe-fs review and adversarial native tests remain open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records per-account completion times on all four targets. Application-level recovery, writer exclusion, independent safe-fs review and adversarial native tests remain open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -92,6 +92,12 @@ At `9390302` the installed WPF worker trial passed again on the private
 ARM64 input desktop. On the ordinary desktop the sampled foreground window
 belonged to Windows CloudExperienceHost, and the WPF observation stopped.
 [Original job pair](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219708183).
+At `5a1afc1` the ordinary ARM64 desktop again reached the live backup
+after the installed WPF worker's upload (16 WAL frames). At the physical
+Quit position Windows identified its full-screen CloudExperienceHost window.
+The ordinary run stopped there. The complete trial passed on the private
+input desktop. [Ordinary desktop](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368214/job/141235325047) ·
+[Private desktop](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368214/job/141235325261).
 
 ### RW-03 transfer history reader
 
@@ -404,6 +410,27 @@ and backup to the interrupted migration under exclusive writer ownership.
 Restoring an older generation after transfer activity also requires
 reconciliation before deletion resumes. [Cutover protocol](../rust-rewrite-plan.md#cutover-protocol).
 
+On Fedora x64 the shipping 3.0.4 configuration writer replaced `config.yaml`
+while another process held `BEGIN IMMEDIATE` on the sibling database.
+The second SQLite writer returned `SQLITE_BUSY` before, during and after
+the save. A held configuration handle continued to read the original 646
+bytes. Reopening the same name returned a different inode with a changed
+configuration of the same length. The database hash, row IDs, four tables and schema version stayed
+unchanged. This establishes why a migration must own both files and bind the
+original configuration bytes to its specific SQLite backup before changing
+the schema. The native shipping observation under
+`artifacts/rust/rw03-config-generation-5a1afc1/native/result.json`
+has SHA-256 `816707562621d16a52eccbbb687264e3bd7c94577e26f84395611f08bdddd818`.
+
+An offline dependency trial added the previously qualified SHA-256 reader's
+`sha2` 0.11.1 dependency to a private copy of the persistence package.
+The four target graphs reproduced the reviewed features and notices. All
+existing registry entries stayed pinned. The trial added nine registry
+entries, including the conditional Linux ARM64 `libc` dependency. The
+receipt under `artifacts/rust/rw03-recovery-graph-5a1afc1/01/result.json`
+has SHA-256 `bb4fe60b55137b1910f519ec5e95aa0bba2460d2ed02dd1f8406f8a304c3ddab`.
+The product recovery manifest and exclusive admission remain open.
+
 Six Fedora backup attempts ran the initializer with per-process file size
 limits of 0, 4,096 and 8,192 bytes. Each reported a backup failure and
 rolled back, leaving the original file hash and directory contents intact.
@@ -488,6 +515,59 @@ was released, both retries finished and the greater timestamp survived.
 The observer reopened each database and checked all four tables and row IDs.
 [Native procedure](../../tools/rust-qa/storage/README.md#recording-successful-transfers).
 The sync worker still needs to call this API at successful transfer boundaries.
+
+At `5a1afc1` both native Ubuntu targets passed 106 workspace tests each.
+Windows ARM64 and the local Server 2025 x64 VM passed 99 each. The eleven
+account and worker tests passed on every target. Each target also ran four
+two-language profiles. In both contention cases per host C# reported SQLite
+code 5 and Rust reported Busy. On each retry both writers completed and the
+later timestamp survived. On every host the ten Rust processes reported
+eight shutdowns with zero failed write attempts and two with one each.
+Independent replay checked the six hosted archives, including 54 closed
+clock databases and the original Cargo and C# outputs.
+`artifacts/rust/rw03-account-history-hosted/5a1afc1/verified.json` has SHA-256
+`901a83d02e414561317123bbe8dec6d95ba22d5faa1ab5ddda4898f9e5ae4821`.
+[Native hosted runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368237) ·
+[PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227372127).
+
+The local Windows x64 run used 27 test programs from the original
+[workspace compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368167/artifacts/15297095417)
+and the original [storage programs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227368172/artifacts/15297280154).
+Its 3072 MiB guest ran offline, shut down and released the VM slot. The
+original guest ZIP has SHA-256
+`17464c7de5f1531dcb2b58f589f6542b7c4c2ba3df71d864dea729ba6efcab25`.
+The host readback in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-account-clock/verified.json`
+has SHA-256 `6d7c9663c023c60a63687d2990795fa4b4ac646cbc022d839bd07edc6580939f`.
+
+At `5a1afc1` the Fedora workspace passed 106 tests. Two native readers also
+opened nine databases from the shipping worker's synthetic download, upload,
+deletion and interrupted repair runs. Rust and C# agreed on all 18 reads
+per implementation. Download and upload populated an empty history. The
+deletion and all three repair phases retained their preceding transfer time.
+The nine originals and all Rust copies stayed byte-identical. Initializing
+each C# copy changed four SQLite header bytes while retaining the schema,
+row IDs and all table values. The independent readback under
+`artifacts/rust/rw03-clock-worker-profiles-5a1afc1/original/result.json`
+has SHA-256 `e61bb9b5cf0b51f5a08d2162282e2d1e79b5451583e14eef70e3a1530ac309dc`.
+
+A separate Fedora process-interruption trial held a read transaction in
+rollback-journal mode across an account update and a new account insertion
+in each path mode. Once the Rust process had written the journal and before
+it acknowledged a commit, the observer killed the process. Both stores
+reopened each profile with its preceding value or missing row. Retrying
+with both languages produced exactly one row with the new tick. The
+observer preserved the interrupted pairs and checked all four tables before
+and after retry. The receipt under
+`artifacts/rust/rw03-clock-interruption-5a1afc1/trial-02/result.json`
+has SHA-256 `7c0834d0be2d8a000aa1e9ad03412fa820987ca1b7ef7aa89892f2b98d4d8cf5`.
+
+Both [Rust CodeQL configurations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46227372123)
+checked all 51 source hashes at this commit. The Linux configuration extracted
+49 active files and Windows extracted 50. Both returned zero alerts and zero
+analysis errors. The two original SARIF results and their Git source bindings
+are indexed by `artifacts/rust/rw03-clock-codeql-5a1afc1/verified.json`,
+SHA-256 `42d006df7bf1d477c15992f5869010361119b482a1c3eee5d8dcc05dd4d744e1`.
 
 ### RW-03 product WAL backup
 

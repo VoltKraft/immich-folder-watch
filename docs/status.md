@@ -66,14 +66,22 @@ At `a93ba03` all four native targets passed the Rust/C# comparison for
 32 profiles in both generations and four worker restarts each. Windows
 x64 and ARM64 each passed 88 workspace tests, and Ubuntu x64 and ARM64
 each passed 95. The local Windows x64 VM shut down and released its 3 GiB
-slot. The Rust adapter now records the last successful transfer per account.
-Seven native Fedora account history tests, four storage worker tests and the
-two-language clock exchange passed. The SQLite worker drains its bounded queue
-on shutdown and reports failed write attempts. Calling it from the sync engine
-and binding recovery to a configuration, backup generation and exclusive
-profile writer remain open.
-[Account transfer history](rust/acceptance.md#rw-03-recording-successful-transfers).
+slot.
 [Initialization and recovery evidence](rust/acceptance.md#rw-03-initialization-of-existing-databases).
+
+At `5a1afc1` the Rust storage worker records the last successful transfer
+per account, drains accepted writes on shutdown and reports failed attempts.
+Ubuntu x64 and ARM64 each passed 106 workspace tests. Windows ARM64 and the
+local Windows x64 VM each passed 99. Each target also passed four two-language
+profiles, including two real SQLite lock failures followed by successful
+retries. The 3 GiB local guest shut down. On Fedora the product read the
+original transfer times from nine shipping-worker databases and recovered
+the preceding state after four pre-commit process interruptions. The next
+storage step binds the original configuration to the SQLite backup before
+schema changes. A shipping configuration save replaced the file even while
+SQLite held the writer. The sync engine still needs to report its own
+successful transfers to the storage worker.
+[Account transfer history and native checks](rust/acceptance.md#rw-03-recording-successful-transfers).
 
 Windows ARM64 desktop observations remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
