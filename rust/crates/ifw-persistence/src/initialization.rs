@@ -4,6 +4,7 @@ use crate::{
     backup::{self, BackupError, PinnedBackup},
     pre_migration::{ExistingLayout, PreMigrationBackup, inspect_catalog, v1_catalog},
     recovery::{self, RecoveryError},
+    worker::StorageWorker,
 };
 use rusqlite::{
     Connection, ErrorCode, OpenFlags, Transaction, TransactionBehavior, config::DbConfig,
@@ -30,6 +31,18 @@ pub enum SourceJournal {
 pub struct Initialization {
     pub previous: ExistingLayout,
     pub backup_path: PathBuf,
+}
+
+/// The same idle SQLite connection that committed the paired profile initialization.
+/// Dropping the writer closes the connection. The independent recovery receipt stays valid.
+pub struct InitializedWriter(Connection);
+
+impl InitializedWriter {
+    /// Transfer the initialized connection directly to the bounded storage worker.
+    /// A thread creation failure closes the connection. The caller retains the receipt.
+    pub fn start(self) -> io::Result<StorageWorker> {
+        StorageWorker::start(self.0)
+    }
 }
 
 /// State of the source transaction when initialization returned an error.
@@ -277,6 +290,7 @@ pub fn initialize_existing(
     sequence: u64,
 ) -> Result<Initialization, InitializationError> {
     initialize(source, journal, private_backup_root, sequence, |_| Ok(()))
+        .map(|(receipt, _)| receipt)
 }
 
 /// Seal and verify the original config and database together before initializing the database.
@@ -298,6 +312,29 @@ pub fn initialize_profile(
     profile_id: [u8; 32],
     expected_config_sha256: [u8; 32],
 ) -> Result<Initialization, InitializationError> {
+    initialize_profile_writer(
+        profile_dir,
+        journal,
+        private_backup_root,
+        sequence,
+        profile_id,
+        expected_config_sha256,
+    )
+    .map(|(receipt, _)| receipt)
+}
+
+/// Perform the same sealed migration as [`initialize_profile`] and keep its committed
+/// connection for a subsequent worker. Keep the receipt independently of the worker
+/// so the original recovery generation remains available if starting the thread fails.
+/// The caller maintains exclusive ownership of the profile through worker shutdown.
+pub fn initialize_profile_writer(
+    profile_dir: &Path,
+    journal: SourceJournal,
+    private_backup_root: &Path,
+    sequence: u64,
+    profile_id: [u8; 32],
+    expected_config_sha256: [u8; 32],
+) -> Result<(Initialization, InitializedWriter), InitializationError> {
     let _backup_root = recovery::private_root(private_backup_root)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
     let mut config = recovery::admit_config(profile_dir, expected_config_sha256)
@@ -325,7 +362,7 @@ fn initialize(
     private_backup_root: &Path,
     sequence: u64,
     seal_generation: impl FnOnce(&Initialization) -> Result<(), RecoveryError>,
-) -> Result<Initialization, InitializationError> {
+) -> Result<(Initialization, InitializedWriter), InitializationError> {
     admit_journal(source, journal).map_err(before)?;
     // Inspect through a read-only connection before opening a writer. Keep its
     // read transaction until reservation, then obtain a fresh view under the
@@ -361,5 +398,6 @@ fn initialize(
     {
         return Err(abort(tx, error.into(), Some(result.backup_path)));
     }
-    Ok(result)
+    drop(tx);
+    Ok((result, InitializedWriter(writer)))
 }

@@ -1,8 +1,9 @@
 //! A bounded SQLite worker for sync history on an already admitted profile.
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
+use crate::album_store::{AlbumError, AlbumStore};
 pub use crate::mapping::MappingPathMode;
 use crate::repair_model::ValidatedEntry;
-use ifw_legacy::timestamp::UtcTicks;
+pub use ifw_legacy::timestamp::UtcTicks;
 use rusqlite::Connection;
 use std::{
     error::Error,
@@ -90,6 +91,7 @@ enum Job {
     Get(String, Reply<Option<UtcTicks>>),
     Record(String, UtcTicks, Reply<()>),
     ExpireTombstones(UtcTicks, Reply<usize>),
+    RevokeAlbums(String, Reply<usize>),
     UpsertMapping(ValidatedEntry, Reply<()>),
 }
 
@@ -102,6 +104,15 @@ pub struct StorageHandle {
 }
 
 impl StorageHandle {
+    /// Revoke the stopped worker's album ownership in this exact account across all
+    /// sources. Wait for the commit before reading its previous completion at startup.
+    pub fn try_revoke_album_ownership(
+        &self,
+        account_scope: String,
+    ) -> Result<Receipt<usize>, SubmitError> {
+        self.try_submit(|reply| Job::RevokeAlbums(account_scope, reply))
+    }
+
     /// Submit a read without waiting for a queue slot or a database lock.
     pub fn try_get_last_successful_sync(
         &self,
@@ -210,6 +221,10 @@ impl StorageWorker {
                             }
                             write_result(reply, result)
                         }
+                        Job::RevokeAlbums(scope, reply) => {
+                            proof = None;
+                            write_result(reply, revoke_album_ownership(&mut db, &scope))
+                        }
                         Job::ExpireTombstones(now, reply) => {
                             proof = None;
                             write_result(
@@ -259,6 +274,22 @@ impl StorageWorker {
             .take();
         Some(thread.join().map_err(|_| ShutdownError::ThreadPanicked))
     }
+}
+
+fn revoke_album_ownership(db: &mut Connection, account_scope: &str) -> Result<usize, HistoryError> {
+    if account_scope.trim().is_empty() {
+        return Err(HistoryError::InvalidAccount);
+    }
+    let mut tx = crate::mapping::begin_write(db)?;
+    let removed = AlbumStore::new(&mut tx)
+        .and_then(|store| store.revoke(account_scope))
+        .map_err(|error| match error {
+            AlbumError::Busy => HistoryError::Busy,
+            AlbumError::Schema(source) => HistoryError::Source(source),
+            _ => HistoryError::Database,
+        })?;
+    tx.commit()?;
+    Ok(removed)
 }
 
 fn write_result<T>(reply: Reply<T>, result: Result<T, HistoryError>) -> bool {

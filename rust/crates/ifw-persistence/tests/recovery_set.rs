@@ -1,7 +1,7 @@
 use ifw_persistence::{
     initialization::{
         Initialization, InitializationError, InitializationFailure, SourceJournal, SourceOutcome,
-        initialize_profile,
+        initialize_profile, initialize_profile_writer,
     },
     pre_migration::ExistingLayout,
     recovery::{RecoveryError, restore_profile_copy, verify_generation},
@@ -223,6 +223,76 @@ fn check_generation(p: &Profile, seq: u64, id: [u8; 32], expected: &State, confi
         let digest: [u8; 32] = Sha256::digest(content).into();
         assert_eq!(actual.bytes, content.len() as u64);
         assert_eq!(actual.sha256, digest);
+    }
+}
+
+#[test]
+fn startup_uses_the_connection_that_committed_the_backfill_and_retains_the_paired_backup() {
+    use ifw_persistence::worker::UtcTicks;
+    const SCOPE: &str = "29975cc6cf48f8943e4321a7c8cf9e3db160d3f68c7331bda0c2b3650c9beb13";
+    for journal in [SourceJournal::Wal, SourceJournal::Rollback] {
+        let p = Profile::new();
+        let observer = Connection::open(p.database()).unwrap();
+        if journal == SourceJournal::Wal {
+            observer.pragma_update(None, "journal_mode", "WAL").unwrap();
+        }
+        observer
+            .execute_batch("DROP TABLE sync_account_status; PRAGMA user_version=0")
+            .unwrap();
+        let before = State::read(&observer);
+        let (recovery, writer) = initialize_profile_writer(
+            &p.profile(),
+            journal,
+            &p.backups(),
+            17,
+            ID,
+            Sha256::digest(CONFIG).into(),
+        )
+        .unwrap();
+        assert_eq!(recovery.previous, before.layout());
+        assert_eq!(recovery.backup_path, p.generation(17).join("snapshot.db"));
+        let worker = writer.start().unwrap();
+        let client = worker.handle();
+        assert_eq!(
+            client
+                .try_revoke_album_ownership(SCOPE.into())
+                .unwrap()
+                .wait(),
+            Ok(1)
+        );
+        let read = client
+            .try_get_last_successful_sync(SCOPE.into())
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert_eq!(
+            read,
+            Some(UtcTicks::parse_sql("2024-02-29T05:04:05.1234567+00:00").unwrap())
+        );
+        let expiry = UtcTicks::parse_sql("2024-02-29T03:06:05.1234567+00:00").unwrap();
+        assert_eq!(
+            client.try_delete_expired_tombstones(expiry).unwrap().wait(),
+            Ok(1)
+        );
+        let shutdown = worker.shutdown().unwrap();
+        // Two backfilled accounts, one revoked album, one expired row. A reopened
+        // connection would have counted only the last two changes.
+        assert_eq!(shutdown.connection.total_changes(), 4);
+        assert_eq!(shutdown.failed_writes, 0);
+        assert!(shutdown.connection.is_autocommit());
+        let after = State::read(&observer);
+        assert_eq!(after.version, 1);
+        assert_eq!(after.tables["sync_account_status"].len(), 2);
+        assert_eq!(after.tables["owned_albums"].len(), 1);
+        assert_eq!(
+            after.tables["owned_albums"][0],
+            before.tables["owned_albums"][0]
+        );
+        assert_eq!(
+            after.tables["sync_timestamp_repairs"],
+            before.tables["sync_timestamp_repairs"]
+        );
+        check_generation(&p, 17, ID, &before, CONFIG);
     }
 }
 

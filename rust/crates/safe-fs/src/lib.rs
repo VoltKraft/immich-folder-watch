@@ -142,6 +142,7 @@ enum FileAccess {
     Read,
     ReadSingleLink,
     RepairTimes,
+    WriterLock,
 }
 
 impl Directory {
@@ -238,6 +239,26 @@ impl Directory {
         Ok(held)
     }
 
+    /// Claim a persistent empty lock file in a caller-controlled directory.
+    /// Every cooperating writer must use the same name and leave it in place
+    /// across shutdown. The caller prevents rebinding of this private entry.
+    pub fn try_lock_file(&self, name: &OsStr) -> io::Result<FileLock> {
+        let held = self.file_lease(name, FileAccess::WriterLock)?;
+        if held.metadata()?.len() != 0 || !held.is_current_single_link()? {
+            return Err(denied("expected an empty single-link writer lock"));
+        }
+        held.file.try_lock()?;
+        if !held.is_current_single_link()? {
+            return Err(denied("writer lock entry changed"));
+        }
+        Ok(FileLock { held })
+    }
+
+    /// Compare live directory handles. Both handles must still be held.
+    pub fn same_directory(&self, other: &Self) -> io::Result<bool> {
+        Ok(native::info(&self.0.file)?.identity == native::info(&other.0.file)?.identity)
+    }
+
     /// Acquire explicit timestamp-write authority over the selected file.
     pub fn open_for_time_repair(&self, name: &OsStr) -> io::Result<TimeRepairFile> {
         self.file_lease(name, FileAccess::RepairTimes)
@@ -290,6 +311,18 @@ pub struct VerifiedFile {
     identity: FileIdentity,
     parent: Directory,
     name: OsString,
+}
+
+/// The exclusive OS lock ends on drop. The empty file remains for the next writer.
+pub struct FileLock {
+    held: VerifiedFile,
+}
+
+impl FileLock {
+    /// Check that the original empty file still owns the agreed name.
+    pub fn is_current(&self) -> io::Result<bool> {
+        Ok(self.held.metadata()?.len() == 0 && self.held.is_current_single_link()?)
+    }
 }
 
 impl VerifiedFile {

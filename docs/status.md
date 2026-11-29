@@ -139,10 +139,15 @@ recovered the original database bytes after a write to the main file.
 Fedora and both Ubuntu targets passed 203 workspace tests each, Windows
 ARM64 passed 190, and the local Windows x64 VM passed 189 plus both
 application TLS trials. The VM shut down. CI passed. The two Linux Digest
-findings continue to block acceptance. The next application integration is
-to pass the admitted SQLite connection from profile initialization to the
-storage worker and retain exclusive ownership through worker shutdown.
+findings continue to block acceptance.
 [Mapping implementation and native trials](rust/acceptance.md#rw-03-ordinary-file-mapping-writes).
+
+The application's storage session now takes ownership of the initialized
+SQLite connection and holds the private profile lock through worker shutdown.
+The signed 3.0.4 worker supplied eleven startup references, including a
+malformed stored clock and contention during revocation and expiry. The next
+check compares Rust startup and restart on the four native targets.
+[Storage startup](rust/acceptance.md#rw-03-storage-startup-on-the-initialized-sqlite-connection).
 
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed

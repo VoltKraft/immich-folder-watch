@@ -1,0 +1,205 @@
+//! Start the sync worker's storage on an exclusively controlled private profile.
+pub use ifw_persistence::worker::UtcTicks;
+use ifw_persistence::{
+    config_file::{ActiveConfigFile, ConfigFileError, PrivateProfileWriter},
+    config_yaml::{AccountScopeError, LegacyTextProfile},
+    initialization::{
+        Initialization, InitializationError, SourceJournal, initialize_profile_writer,
+    },
+    worker::{Receipt, ReceiptError, ShutdownError, StorageHandle, StorageWorker, SubmitError},
+};
+use std::{fmt, io, path::Path};
+
+/// Inputs established by the host before opening an existing profile. The SHA-256
+/// covers the approved on-disk YAML bytes, including any encoding marker.
+pub struct StartupProfile<'a> {
+    pub directory: &'a Path,
+    pub backup_root: &'a Path,
+    pub journal: SourceJournal,
+    pub sequence: u64,
+    pub profile_id: [u8; 32],
+    pub approved_config_sha256: [u8; 32],
+    pub text_profile: LegacyTextProfile,
+}
+
+#[derive(Debug)]
+pub enum WorkerStartFailure {
+    Thread(io::ErrorKind),
+    Submit(SubmitError),
+    Operation(ReceiptError),
+}
+
+impl fmt::Display for WorkerStartFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Thread(kind) => write!(f, "could not start the SQLite worker ({kind})"),
+            Self::Submit(error) => error.fmt(f),
+            Self::Operation(error) => error.fmt(f),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StartupStage {
+    StartThread,
+    RevokeAlbums,
+    ReadAccountHistory,
+    ExpireTombstones,
+}
+
+/// After initialization committed, callers retain its backup and the precise
+/// failing stage. Earlier successful startup operations are already durable.
+pub enum StorageStartError {
+    Profile(ConfigFileError),
+    ConfigApprovalMismatch,
+    Account(AccountScopeError),
+    Initialize(InitializationError),
+    AfterCommit {
+        initialization: Initialization,
+        stage: StartupStage,
+        cause: WorkerStartFailure,
+    },
+}
+
+impl fmt::Display for StorageStartError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Profile(error) => error.fmt(f),
+            Self::ConfigApprovalMismatch => {
+                f.write_str("the configuration differs from the approved bytes")
+            }
+            Self::Account(error) => error.fmt(f),
+            Self::Initialize(error) => error.fmt(f),
+            Self::AfterCommit { stage, cause, .. } => write!(
+                f,
+                "storage startup failed at {stage:?} after initialization committed ({cause})"
+            ),
+        }
+    }
+}
+
+impl fmt::Debug for StorageStartError {
+    // Keep recovery paths and user data out of diagnostics.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
+impl std::error::Error for StorageStartError {}
+
+fn receive<T>(submitted: Result<Receipt<T>, SubmitError>) -> Result<T, WorkerStartFailure> {
+    submitted
+        .map_err(WorkerStartFailure::Submit)?
+        .wait()
+        .map_err(WorkerStartFailure::Operation)
+}
+
+/// Own the initialized connection and the writer lock until all accepted jobs
+/// drain. Drop order matters: even implicit shutdown joins the thread first.
+pub struct StorageSession {
+    worker: StorageWorker,
+    _profile: PrivateProfileWriter,
+    initialization: Initialization,
+    revoked_albums: usize,
+    expired_tombstones: usize,
+}
+
+impl StorageSession {
+    /// Run off the UI thread on a private profile with stable paths, aliases,
+    /// backup root and journal family. The host has excluded legacy writers for
+    /// the session's lifetime. Cooperating Rust writers contend on writer.lock.
+    /// On Windows the host also supplies a private inherited ACL.
+    ///
+    /// The status callback belongs to this run. It first clears the previous
+    /// account's time and later receives the restored clock. Sample UTC at the
+    /// point of expiry. Watchers and reconciliation can start after success.
+    pub fn start(
+        profile: StartupProfile<'_>,
+        mut report_last_sync: impl FnMut(Option<UtcTicks>),
+        now: impl FnOnce() -> UtcTicks,
+    ) -> Result<Self, StorageStartError> {
+        let lease =
+            PrivateProfileWriter::acquire(profile.directory).map_err(StorageStartError::Profile)?;
+        let (mut file, config) = ActiveConfigFile::open(lease.directory(), profile.text_profile)
+            .map_err(StorageStartError::Profile)?;
+        if config.original_sha256() != profile.approved_config_sha256 {
+            return Err(StorageStartError::ConfigApprovalMismatch);
+        }
+        let account = config
+            .sync_account_scope()
+            .map_err(StorageStartError::Account)?;
+        drop(config);
+        report_last_sync(None);
+        file.recheck_original()
+            .map_err(StorageStartError::Profile)?;
+        lease
+            .check_directory(profile.directory)
+            .map_err(StorageStartError::Profile)?;
+        let (initialization, writer) = initialize_profile_writer(
+            profile.directory,
+            profile.journal,
+            profile.backup_root,
+            profile.sequence,
+            profile.profile_id,
+            profile.approved_config_sha256,
+        )
+        .map_err(StorageStartError::Initialize)?;
+        drop(file);
+
+        let startup = || {
+            let worker = writer.start().map_err(|e| {
+                (
+                    StartupStage::StartThread,
+                    WorkerStartFailure::Thread(e.kind()),
+                )
+            })?;
+            let handle = worker.handle();
+            let revoked = receive(handle.try_revoke_album_ownership(account.clone()))
+                .map_err(|e| (StartupStage::RevokeAlbums, e))?;
+            let last_sync = receive(handle.try_get_last_successful_sync(account))
+                .map_err(|e| (StartupStage::ReadAccountHistory, e))?;
+            report_last_sync(last_sync);
+            let expired = receive(handle.try_delete_expired_tombstones(now()))
+                .map_err(|e| (StartupStage::ExpireTombstones, e))?;
+            Ok((worker, revoked, expired))
+        };
+        match startup() {
+            Ok((worker, revoked_albums, expired_tombstones)) => Ok(Self {
+                worker,
+                _profile: lease,
+                initialization,
+                revoked_albums,
+                expired_tombstones,
+            }),
+            Err((stage, cause)) => Err(StorageStartError::AfterCommit {
+                initialization,
+                stage,
+                cause,
+            }),
+        }
+    }
+
+    pub fn initialization(&self) -> &Initialization {
+        &self.initialization
+    }
+
+    pub fn revoked_albums(&self) -> usize {
+        self.revoked_albums
+    }
+
+    pub fn expired_tombstones(&self) -> usize {
+        self.expired_tombstones
+    }
+
+    pub fn handle(&self) -> StorageHandle {
+        self.worker.handle()
+    }
+
+    /// Stop admission and drain the worker. Close its connection before releasing
+    /// the private writer lock. Return its count of failed write operations.
+    pub fn shutdown(self) -> Result<u64, ShutdownError> {
+        let finished = self.worker.shutdown()?;
+        drop(finished.connection);
+        Ok(finished.failed_writes)
+    }
+}

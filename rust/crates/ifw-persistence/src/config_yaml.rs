@@ -65,6 +65,26 @@ impl<'a> From<&'a Config> for ConfigView<'a> {
 /// Settings whose original bytes decoded without replacements.
 pub struct EditableConfig(DecodedConfig);
 
+/// A source document cannot identify the account used by the sync worker.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum AccountScopeError {
+    LossyConfiguration,
+    MissingServerUrl,
+    MissingApiKey,
+}
+
+impl std::fmt::Display for AccountScopeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::LossyConfiguration => "configuration contains decoding errors",
+            Self::MissingServerUrl => "missing configured server URL",
+            Self::MissingApiKey => "missing configured API key",
+        })
+    }
+}
+
+impl std::error::Error for AccountScopeError {}
+
 /// A normalized copy of an editable draft with source and log paths resolved for this host.
 /// Resolved path strings grant no authority for subsequent filesystem operations.
 pub struct RuntimeConfig {
@@ -127,6 +147,35 @@ impl std::fmt::Display for LossyDecoding {
 impl std::error::Error for LossyDecoding {}
 
 impl DecodedConfig {
+    /// The shipping worker's database scope for this loaded configuration.
+    /// The loader has trimmed both fields. The account codec then strips
+    /// trailing URL slashes and hashes the UTF-8 URL, a newline and the key.
+    /// No other URL normalization or case folding participates in this identity.
+    pub fn sync_account_scope(&self) -> Result<String, AccountScopeError> {
+        if self.had_decoding_errors {
+            return Err(AccountScopeError::LossyConfiguration);
+        }
+        let immich = self.settings().immich;
+        let url = immich.server_api_url();
+        let key = immich.expose_api_key();
+        if url.is_empty() {
+            return Err(AccountScopeError::MissingServerUrl);
+        }
+        if key.is_empty() {
+            return Err(AccountScopeError::MissingApiKey);
+        }
+        let mut digest = Sha256::new();
+        digest.update(url.trim_end_matches('/').as_bytes());
+        digest.update(b"\n");
+        digest.update(key.as_bytes());
+        use std::fmt::Write;
+        let mut scope = String::with_capacity(64);
+        for byte in digest.finalize() {
+            write!(scope, "{byte:02x}").expect("writing to a String is infallible");
+        }
+        Ok(scope)
+    }
+
     /// Inspect the five configuration sections.
     ///
     /// ```compile_fail
@@ -248,6 +297,48 @@ pub fn decode(bytes: &[u8], rules: &TextRules) -> Result<DecodedConfig, Failure>
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn derives_the_shipping_account_from_the_loaded_fields() {
+        let profile = LegacyTextProfile::IcuUnicode15_1;
+        for (url, key, expected) in [
+            (
+                " https://immich.example.invalid/api/// ",
+                " RW01-SYNTHETIC-NOT-A-CREDENTIAL ",
+                "29975cc6cf48f8943e4321a7c8cf9e3db160d3f68c7331bda0c2b3650c9beb13",
+            ),
+            (
+                "https://immich.example.invalid/api/",
+                "RW01-SYNTHETIC-ä-日本語",
+                "381bea6e467a882d6f8a4d8ae64caf52b34d3966440bcff7f8684b5910ecc471",
+            ),
+        ] {
+            let bytes = format!("immich: {{serverApiUrl: '{url}', apiKey: '{key}'}}");
+            let config = decode_with_profile(bytes.as_bytes(), profile).unwrap();
+            assert_eq!(config.sync_account_scope().unwrap(), expected);
+        }
+        for (bytes, err) in [
+            (
+                b"immich: {serverApiUrl: ' ', apiKey: demo}".as_slice(),
+                AccountScopeError::MissingServerUrl,
+            ),
+            (
+                b"immich: {serverApiUrl: 'https://example.invalid', apiKey: ' '}",
+                AccountScopeError::MissingApiKey,
+            ),
+            (
+                b"# \xff\nimmich: {serverApiUrl: 'https://example.invalid', apiKey: demo}",
+                AccountScopeError::LossyConfiguration,
+            ),
+        ] {
+            assert_eq!(
+                decode_with_profile(bytes, profile)
+                    .unwrap()
+                    .sync_account_scope(),
+                Err(err)
+            );
+        }
+    }
 
     #[test]
     fn desktop_draft_selects_a_supported_log_target_and_preserves_the_source_digest() {

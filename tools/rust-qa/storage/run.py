@@ -27,6 +27,7 @@ from product_initialization import run as compare_initialization
 from product_mappings import run as compare_mappings
 from product_recovery import run as compare_recovery
 from product_repairs import observation as repair_observation
+from product_startup import run as compare_startup
 
 
 HERE = Path(__file__).resolve().parent
@@ -131,7 +132,7 @@ def main() -> int:
     parser.add_argument("--product-mappings", action="store_true",
                         help="Exchange ordinary mapping writes with the shipping store and verify all four tables across restarts")
     parser.add_argument("--product-initialization", action="store_true",
-                        help="Initialize legacy databases with Rust and compare both starts with the shipping store")
+                        help="Compare legacy initialization and the application's storage startup with the shipping store")
     parser.add_argument("--repair-codec", action="store_true",
                         help="Read synthetic repair journals with the Linux shipping store and compare Rust timestamp scalars")
     parser.add_argument("--worker-activity", action="store_true",
@@ -195,6 +196,11 @@ def main() -> int:
     if args.repair_codec or product_repairs:
         extra_inputs.extend([HERE.parent / "legacy/casing/unicode-15.1.0.tsv",
                              HERE.parent / "legacy/licenses/Unicode-LICENSE.txt"])
+    if product_initialization:
+        app = workspace / "apps/immich-folder-watch"
+        extra_inputs.append(app / "examples/storage_startup.rs")
+        for package in [app, workspace / "crates/ifw-http", workspace / "crates/ifw-immich"]:
+            extra_inputs.extend((package / "src").rglob("*.rs"))
     activity_project = ROOT / "src/ImmichFolderWatch.Tests.Core/ImmichFolderWatch.Tests.Core.csproj"
     activity_source_dirs = [activity_project.parent, ROOT / "src/ImmichFolderWatch.Immich",
                             ROOT / "src/ImmichFolderWatch.App.Shared", ROOT / "src/ImmichFolderWatch.App.Linux/Platform"]
@@ -371,6 +377,11 @@ def main() -> int:
                                       "--message-format=json-render-diagnostics"],
                     cwd=workspace, verbose=False)
             binaries = {name: executable.parent / "examples" / (name + executable.suffix) for name in examples}
+        if product_initialization:
+            command("app-storage-build", ["cargo", "build", "--frozen", "--release", "--target", args.target,
+                                          "-p", "immich-folder-watch", "--example", "storage_startup",
+                                          "--message-format=json-render-diagnostics"], cwd=workspace, verbose=False)
+            binaries["storage_startup"] = executable.parent / "examples" / ("storage_startup" + executable.suffix)
         if product_albums and not args.compile_for_local_vm:
             writer, reader = binaries["album_operations"], binaries["snapshot_rows"]
             destination = output / "product-albums"
@@ -405,6 +416,9 @@ def main() -> int:
             result["productRecovery"] = compare_recovery(
                 output / "product-recovery", binaries["initialize_profile"], assembly, dotnet,
                 env, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+            result["productStartup"] = compare_startup(output / "product-startup", binaries["storage_startup"],
+                                                      binaries["initialize_profile"], assembly, dotnet, env,
+                                                      native_os, env["IFW_ORACLE_EXPECT_ARCH"])
             write_json(output / "result.json", result)
         if worker_handoff:
             command("worker-backup-build", ["cargo", "build", "--manifest-path", str(MANIFEST), "--frozen",
@@ -436,7 +450,7 @@ def main() -> int:
             compiler = kit / "compiler"
             compiler.mkdir()
             for name in ("first-party-source-hashes.json", "native-graph.json", "native-compiler.log", "build.log",
-                         "csharp-build.log", "product-sources.log", "product-build.log",
+                         "csharp-build.log", "product-sources.log", "product-build.log", "app-storage-build.log",
                          "worker-backup-build.log", "activity-reference-build.log"):
                 shutil.copy2(output / name, compiler / name)
             shutil.copytree(output / "native-build-logs", compiler / "native-build-logs")

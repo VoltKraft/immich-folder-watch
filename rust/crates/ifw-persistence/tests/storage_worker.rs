@@ -746,3 +746,151 @@ fn shutdown_reports_each_failed_write_including_an_abandoned_receipt_and_success
 
 #[path = "storage_worker/mapping.rs"]
 mod mapping;
+
+#[test]
+fn startup_failures_preserve_the_committed_album_revocation_and_existing_clock() {
+    for clock_fails in [true, false] {
+        let profile = Database::new();
+        let observer = profile.open();
+        let owner: String = observer
+            .query_one(
+                "SELECT account_scope FROM owned_albums WHERE album_id='album-exact-id'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        if clock_fails {
+            observer.execute("UPDATE sync_account_status SET last_successful_sync_utc='invalid' WHERE account_scope=?1",[&owner]).unwrap();
+        } else {
+            observer
+                .execute(
+                    "UPDATE sync_entries SET tombstone_expires_at_utc='invalid' WHERE status=1",
+                    [],
+                )
+                .unwrap();
+        }
+        let clocks = state_rows(&observer, "sync_account_status");
+        let entries = state_rows(&observer, "sync_entries");
+        let repairs = state_rows(&observer, "sync_timestamp_repairs");
+        let worker = StorageWorker::start(profile.open()).unwrap();
+        let handle = worker.handle();
+        let revoke = || {
+            handle
+                .try_revoke_album_ownership(owner.clone())
+                .unwrap()
+                .wait()
+        };
+        assert_eq!(revoke(), Ok(1));
+        let read = handle.try_get_last_successful_sync(owner).unwrap().wait();
+        if clock_fails {
+            assert_eq!(
+                read,
+                Err(ReceiptError::History(HistoryError::InvalidTimestamp))
+            );
+        } else {
+            assert_eq!(
+                read,
+                Ok(Some(
+                    UtcTicks::parse_sql("2024-02-29T06:04:05.1234567+00:00").unwrap()
+                ))
+            );
+            assert_eq!(
+                handle
+                    .try_delete_expired_tombstones(fixture_expiry())
+                    .unwrap()
+                    .wait(),
+                Err(ReceiptError::History(HistoryError::Source(
+                    ifw_persistence::SnapshotError::InvalidValue("tombstone_expires_at_utc")
+                )))
+            );
+        }
+        assert_eq!(
+            worker.shutdown().unwrap().failed_writes,
+            u64::from(!clock_fails)
+        );
+        assert_eq!(state_rows(&observer, "sync_account_status"), clocks);
+        assert_eq!(state_rows(&observer, "sync_entries"), entries);
+        assert_eq!(state_rows(&observer, "sync_timestamp_repairs"), repairs);
+        assert_eq!(
+            observer
+                .query_one("SELECT count(*),album_id FROM owned_albums", [], |r| Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?
+                )))
+                .unwrap(),
+            (1, "album-other".into())
+        );
+    }
+}
+
+#[test]
+fn revoke_refuses_invalid_accounts_busy_commit_and_collateral_temp_trigger() {
+    let profile = Database::new();
+    let observer = profile.open();
+    let scope: String = observer
+        .query_one(
+            "SELECT account_scope FROM owned_albums WHERE album_id='album-exact-id'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    let albums = state_rows(&observer, "owned_albums");
+    let entries = state_rows(&observer, "sync_entries");
+    let db = profile.open();
+    db.busy_timeout(Duration::ZERO).unwrap();
+    let worker = StorageWorker::start(db).unwrap();
+    let client = worker.handle();
+    let revoke = |s: &str| {
+        client
+            .try_revoke_album_ownership(s.to_owned())
+            .unwrap()
+            .wait()
+    };
+    assert_eq!(
+        revoke(" "),
+        Err(ReceiptError::History(HistoryError::InvalidAccount))
+    );
+    observer.execute_batch("BEGIN").unwrap();
+    assert_eq!(state_rows(&observer, "owned_albums"), albums);
+    assert_eq!(
+        revoke(&scope),
+        Err(ReceiptError::History(HistoryError::Busy))
+    );
+    observer.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(state_rows(&observer, "owned_albums"), albums);
+    let shutdown = worker.shutdown().unwrap();
+    assert_eq!(shutdown.failed_writes, 2);
+    assert!(shutdown.connection.is_autocommit());
+    shutdown.connection.execute_batch("CREATE TEMP TRIGGER collateral AFTER DELETE ON main.owned_albums BEGIN DELETE FROM sync_entries; END").unwrap();
+    let worker = StorageWorker::start(shutdown.connection).unwrap();
+    assert_eq!(
+        worker
+            .handle()
+            .try_revoke_album_ownership(scope.clone())
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::Source(
+            SnapshotError::UnsupportedSchema
+        )))
+    );
+    assert_eq!(state_rows(&observer, "owned_albums"), albums);
+    assert_eq!(state_rows(&observer, "sync_entries"), entries);
+    let shutdown = worker.shutdown().unwrap();
+    assert_eq!(shutdown.failed_writes, 1);
+    shutdown
+        .connection
+        .execute_batch("DROP TRIGGER temp.collateral")
+        .unwrap();
+    let worker = StorageWorker::start(shutdown.connection).unwrap();
+    let client = worker.handle();
+    for removed in [1, 0] {
+        assert_eq!(
+            client
+                .try_revoke_album_ownership(scope.clone())
+                .unwrap()
+                .wait(),
+            Ok(removed)
+        );
+    }
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
+}

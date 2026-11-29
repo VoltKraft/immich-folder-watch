@@ -106,7 +106,10 @@ fn begin<'db>(
 
 fn current(tx: &Transaction<'_>, scope: &str) -> Result<Option<UtcTicks>, HistoryError> {
     let mut stmt = tx.prepare(
-        "SELECT last_successful_sync_utc FROM main.sync_account_status WHERE account_scope=?1",
+        "SELECT CASE WHEN typeof(last_successful_sync_utc)='text'
+              AND octet_length(last_successful_sync_utc) IN (33,66)
+              THEN last_successful_sync_utc END
+         FROM main.sync_account_status WHERE account_scope=?1",
     )?;
     let mut rows = stmt.query([scope])?;
     let Some(row) = rows.next()? else {

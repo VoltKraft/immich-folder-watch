@@ -146,6 +146,28 @@ rejected restore leaves its output root empty. See the [native integration
 tests](../../../rust/crates/ifw-persistence/tests/recovery_set.rs) for write
 contention, occupied destinations and source aliases.
 
+### Starting and restarting application storage
+
+`--product-initialization` also builds the application's
+[`storage_startup` example](../../../rust/apps/immich-folder-watch/examples/storage_startup.rs).
+The shipping validator approves the synthetic YAML before the first start.
+The example starts the public storage session on an existing profile, observes
+the cleared and restored synchronization status, records a transfer through
+its worker, and shuts it down. During the clock callback and again in a
+separate process after startup, a competing session must encounter the
+writer lock before reserving a backup. A second process reopens the profile and
+observes that completion. The x64 storage compiler stages the same example
+for the [local Windows VM](../windows-local/storage.md).
+
+Each native run exercises a rollback journal and a live WAL with committed
+data absent from the main database. A separate copy follows the shipping
+worker's startup sequence through the C# store. The observer compares
+the catalog and all four tables including physical row IDs after each
+start. It checks account-specific album revocation, preservation of the other
+account's history and album, global tombstone expiry at a 100 ns boundary,
+and the contents of both recovery generations. `product-startup/` retains
+the native programs, original inputs, readbacks and per-start receipts.
+
 ### Recording successful transfers
 
 Use `--product-clock` on a native Linux or Windows ARM64 host, or run the

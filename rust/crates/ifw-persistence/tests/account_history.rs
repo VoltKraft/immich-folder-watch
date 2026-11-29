@@ -30,6 +30,10 @@ struct Profile(PathBuf);
 
 impl Profile {
     fn new() -> Self {
+        Self::with_encoding("UTF-8")
+    }
+
+    fn with_encoding(encoding: &str) -> Self {
         static NEXT_DIR: AtomicUsize = AtomicUsize::new(0);
         loop {
             let dir = std::env::temp_dir().join(format!(
@@ -48,6 +52,7 @@ impl Profile {
                 Ok(()) => {
                     let profile = Self(dir);
                     let db = Connection::open(profile.0.join("state.db")).unwrap();
+                    db.pragma_update(None, "encoding", encoding).unwrap();
                     db.execute_batch(SQL).unwrap();
                     return profile;
                 }
@@ -382,4 +387,91 @@ fn honors_read_only_connections_and_leaves_the_callers_active_transaction_intact
         Err(HistoryError::UnsafeJournal)
     );
     assert_eq!(row(&db, PRIMARY), (2, OLD.to_owned()));
+}
+
+#[test]
+fn oversized_clock_is_refused_before_materialization_during_startup_and_completion() {
+    const CHILD: &str = "IFW_CLOCK_HEAP_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        // The SQLite heap limit is process-global and can only be lowered.
+        let result = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                stringify!(
+                    oversized_clock_is_refused_before_materialization_during_startup_and_completion
+                ),
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(String::from_utf8_lossy(&result.stdout).contains("oversized clocks preserved"));
+        return;
+    }
+    let cases = ["zeroblob(4194304)", "CAST(zeroblob(4194304) AS TEXT)"].map(|value| {
+        let profile=Profile::new();
+        profile.connection().execute(&format!("UPDATE sync_account_status SET last_successful_sync_utc={value} WHERE account_scope=?"),[PRIMARY]).unwrap();
+        profile
+    });
+    for profile in cases {
+        let path = profile.0.join("state.db");
+        let before = fs::read(&path).unwrap();
+        let mut db = profile.connection();
+        assert_eq!(
+            db.query_one("PRAGMA hard_heap_limit=2097152", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            2 * 1024 * 1024
+        );
+        let direct = db
+            .query_one(
+                "SELECT last_successful_sync_utc FROM sync_account_status WHERE account_scope=?",
+                [PRIMARY],
+                |r| r.get::<_, Value>(0),
+            )
+            .unwrap_err();
+        assert_eq!(
+            direct.sqlite_error_code(),
+            Some(rusqlite::ErrorCode::OutOfMemory)
+        );
+        assert_eq!(
+            get_last_successful_sync(&mut db, PRIMARY),
+            Err(HistoryError::InvalidTimestamp)
+        );
+        assert_eq!(
+            record_successful_sync(&mut db, PRIMARY, ticks(NEXT)),
+            Err(HistoryError::InvalidTimestamp)
+        );
+        assert!(db.is_autocommit());
+        assert_eq!(db.total_changes(), 0);
+        drop(db);
+        assert!(fs::read(&path).unwrap() == before);
+    }
+    println!("oversized clocks preserved");
+}
+
+#[test]
+fn startup_clocks_accept_canonical_text_in_each_database_encoding() {
+    for (encoding, bytes) in [("UTF-8", 33), ("UTF-16le", 66), ("UTF-16be", 66)] {
+        let profile = Profile::with_encoding(encoding);
+        let mut db = profile.connection();
+        let length = |db: &Connection| {
+            db.query_one("SELECT octet_length(last_successful_sync_utc) FROM sync_account_status WHERE account_scope=?1",[PRIMARY],|r|r.get::<_,i64>(0)).unwrap()
+        };
+        assert_eq!(length(&db), bytes);
+        assert_eq!(
+            get_last_successful_sync(&mut db, PRIMARY),
+            Ok(Some(ticks(OLD)))
+        );
+        record_successful_sync(&mut db, PRIMARY, ticks(NEXT)).unwrap();
+        assert_eq!(length(&db), bytes);
+        assert_eq!(
+            get_last_successful_sync(&mut db, PRIMARY),
+            Ok(Some(ticks(NEXT)))
+        );
+    }
 }

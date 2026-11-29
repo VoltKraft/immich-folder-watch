@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 
 pub mod settings_session;
+pub mod storage_session;
 
 use ifw_immich::access::{
     AccessCheckResult, PermissionRequirements,

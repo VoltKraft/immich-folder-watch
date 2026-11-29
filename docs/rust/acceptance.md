@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product now [inserts and updates file mappings](#rw-03-ordinary-file-mapping-writes) on initialized v1 profiles. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates file mappings](#rw-03-ordinary-file-mapping-writes). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -1381,6 +1381,27 @@ with a canonical UTC string. The Fedora reference receipt at
 `artifacts/rust/rw03-account-clock-a93ba03/verified.json` has SHA-256
 `7d91877410561cb979217efcdef7cc39809952234e219a77943e346936787146`.
 [Shipping store tests](../../src/ImmichFolderWatch.Tests.Core/Services/SqliteSyncStateStoreTests.cs).
+
+### RW-03 storage startup on the initialized SQLite connection
+
+The Rust application's `StorageSession::start` accepts an existing, admitted
+private profile. It claims the persistent empty `writer.lock` and matches the
+original YAML bytes against the approved digest. The account comes from the
+loaded server URL and key. Startup clears the previous status and hands the
+committed SQLite connection directly from paired backup and initialization to
+the worker. Its first requests revoke album ownership for this account, read
+and report the account clock, and expire tombstones across accounts using the
+UTC time sampled after status publication. Each write has its own commit.
+An error after migration returns its stage and original recovery receipt.
+Normal and implicit shutdown drain accepted jobs and close the connection
+while still holding the profile lock.
+
+The caller controls the directory, its aliases, its ancestors and the backup
+root for the whole session, supplies private Windows ACLs and excludes legacy
+writers. Admission of an installed profile shared with the shipping application
+and wiring to its watcher lifecycle remain open.
+[Application API](../../rust/apps/immich-folder-watch/src/storage_session.rs) ·
+[Native fixture](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
 
 ### RW-03 ordinary file mapping writes
 

@@ -174,16 +174,28 @@ fn proc_fd(file: &File) -> String {
 }
 
 pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::Result<File> {
+    if access == FileAccess::WriterLock {
+        const O_RDWR: c_int = 2;
+        const O_CREAT: c_int = 0o100;
+        const O_EXCL: c_int = 0o200;
+        match open_at(parent, name, O_RDWR | O_CREAT | O_EXCL) {
+            Ok(file) => return Ok(file),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => (),
+            Err(error) => return Err(error),
+        }
+    }
     let pinned = open_at(parent, name, O_PATH)?;
     let selected = info(&pinned)?;
     selected.require(EntryKind::File)?;
-    if access == FileAccess::ReadSingleLink && selected.links != 1 {
+    if matches!(access, FileAccess::ReadSingleLink | FileAccess::WriterLock) && selected.links != 1
+    {
         return Err(denied("expected a single-link file"));
     }
     // The procfs magic link names this still-live fd. The original media name
     // can change here without selecting another object.
     let readable = OpenOptions::new()
         .read(true)
+        .write(access == FileAccess::WriterLock)
         .custom_flags(O_NONBLOCK)
         .open(proc_fd(&pinned))?;
     if info(&readable)?.identity != selected.identity {
@@ -191,7 +203,9 @@ pub(super) fn open_file(parent: &File, name: &OsStr, access: FileAccess) -> io::
             "media identity changed while acquiring a read handle",
         ));
     }
-    readable.try_lock_shared()?;
+    if access != FileAccess::WriterLock {
+        readable.try_lock_shared()?;
+    }
     Ok(readable)
 }
 

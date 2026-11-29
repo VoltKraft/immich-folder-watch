@@ -386,6 +386,19 @@ The [native storage comparison](../tools/rust-qa/storage/README.md#exchanging-or
 exchanges writes between Rust and .NET in both modes and checks the reopened
 records, pending repairs, album ownership and transfer history.
 
+For an existing, privately controlled profile, start `StorageSession` off the UI
+thread after the caller has approved the on-disk configuration and excluded
+legacy writers. Supply the original YAML SHA-256, qualified text profile, journal
+family, backup root, profile ID and generation. Keep the directory, its ancestors
+and its persistent empty `writer.lock` stable. On Windows the caller also owns
+the inherited private ACL. A second cooperating Rust writer can retry after the
+first session closes. The status sink receives the reset and then the loaded
+account clock. The UTC callback supplies the expiry cutoff after the second
+status update. Start watchers only on success. On a post-migration failure,
+use the returned initialization receipt to identify the original recovery pair.
+[Storage session](../rust/apps/immich-folder-watch/src/storage_session.rs) ·
+[Native restart comparison](../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
 The same product library decodes a bounded slice of original YAML bytes.
 It returns the original digest and encoding together with the normalized
 settings. A decoding error permits inspection and prevents conversion to

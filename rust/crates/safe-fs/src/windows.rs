@@ -277,6 +277,18 @@ pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
 }
 
 pub(super) fn open_file(parent: &File, name: &OsStr, requested: FileAccess) -> io::Result<File> {
+    if requested == FileAccess::WriterLock {
+        const FILE_OPEN_IF: u32 = 3;
+        return open_relative(
+            parent,
+            name,
+            0x80000000 | 0x40000000,
+            SHARE_READ_WRITE,
+            FILE_OPEN_IF,
+            FILE_NON_DIRECTORY_FILE,
+        )
+        .and_then(public_handle);
+    }
     let access = 0x80000000
         | if requested == FileAccess::RepairTimes {
             WRITE_ATTRIBUTES

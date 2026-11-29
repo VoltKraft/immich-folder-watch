@@ -4,7 +4,8 @@ use crate::config_yaml::{
     DecodedConfig, Failure, LegacyTextProfile, MAX_FILE_BYTES, PreparedConfigSave,
     decode_with_profile,
 };
-use safe_fs::{Directory, VerifiedFile};
+use crate::recovery::{RecoveryError, private_root};
+use safe_fs::{Directory, FileLock, VerifiedFile};
 use sha2::{Digest, Sha256};
 use std::{
     ffi::OsStr,
@@ -22,6 +23,9 @@ pub enum ConfigFileError {
     EntryChanged,
     ContentsChanged,
     DifferentOriginal,
+    PrivateProfile(RecoveryError),
+    DirectoryChanged,
+    WriterLockChanged,
 }
 
 impl fmt::Display for ConfigFileError {
@@ -37,6 +41,9 @@ impl fmt::Display for ConfigFileError {
             Self::DifferentOriginal => {
                 f.write_str("the draft was prepared from different configuration bytes")
             }
+            Self::PrivateProfile(error) => error.fmt(f),
+            Self::DirectoryChanged => f.write_str("the selected profile directory has changed"),
+            Self::WriterLockChanged => f.write_str("the profile writer lock has changed"),
         }
     }
 }
@@ -71,6 +78,41 @@ impl ConfigDirectory {
 
     pub fn logical_path(&self) -> &Path {
         &self.logical_path
+    }
+}
+
+/// Cooperating Rust writers hold this lease through the final SQLite close.
+/// The host owns the private profile and its stable ancestors, protects the
+/// lock entry and has separately stopped and excluded legacy writers.
+pub struct PrivateProfileWriter {
+    directory: Directory,
+    lock: FileLock,
+}
+
+impl PrivateProfileWriter {
+    /// Open or create the persistent empty writer.lock relative to the private
+    /// directory. Contention is reported as an I/O error of kind WouldBlock.
+    pub fn acquire(path: &Path) -> Result<Self, ConfigFileError> {
+        let directory = private_root(path).map_err(ConfigFileError::PrivateProfile)?;
+        let lock = directory.try_lock_file(OsStr::new("writer.lock"))?;
+        Ok(Self { directory, lock })
+    }
+
+    pub fn directory(&self) -> &Directory {
+        &self.directory
+    }
+
+    /// Recheck the SQLite pathname's parent against the held profile before
+    /// handing it to the initializer. The host keeps the path stable thereafter.
+    pub fn check_directory(&self, path: &Path) -> Result<(), ConfigFileError> {
+        let current = private_root(path).map_err(ConfigFileError::PrivateProfile)?;
+        if !self.directory.same_directory(&current)? {
+            return Err(ConfigFileError::DirectoryChanged);
+        }
+        if !self.lock.is_current()? {
+            return Err(ConfigFileError::WriterLockChanged);
+        }
+        Ok(())
     }
 }
 
@@ -220,6 +262,49 @@ mod tests {
         fn drop(&mut self) {
             fs::remove_dir_all(&self.0).unwrap();
         }
+    }
+
+    #[test]
+    fn only_one_writer_can_claim_the_persistent_empty_marker() {
+        let profile = Profile::new();
+        let other = Profile::new();
+        let acquire = || PrivateProfileWriter::acquire(&profile.0);
+        let first = acquire().unwrap();
+        first.check_directory(&profile.0).unwrap();
+        assert_eq!(
+            first.check_directory(&other.0),
+            Err(ConfigFileError::DirectoryChanged)
+        );
+        assert!(matches!(
+            acquire(),
+            Err(ConfigFileError::Io(io::ErrorKind::WouldBlock))
+        ));
+        drop(first);
+        let marker = profile.0.join("writer.lock");
+        assert_eq!(fs::metadata(&marker).unwrap().len(), 0);
+        drop(acquire().unwrap());
+        fs::write(&marker, b"existing data").unwrap();
+        assert!(acquire().is_err());
+        assert_eq!(fs::read(&marker).unwrap(), b"existing data");
+        fs::remove_file(&marker).unwrap();
+        fs::write(profile.file(), []).unwrap();
+        fs::hard_link(profile.file(), &marker).unwrap();
+        assert!(acquire().is_err());
+        assert!(fs::read(profile.file()).unwrap().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn detects_a_replaced_empty_marker_before_handoff() {
+        let profile = Profile::new();
+        let lease = PrivateProfileWriter::acquire(&profile.0).unwrap();
+        let marker = profile.0.join("writer.lock");
+        fs::rename(&marker, profile.0.join("moved.lock")).unwrap();
+        fs::write(&marker, []).unwrap();
+        assert_eq!(
+            lease.check_directory(&profile.0),
+            Err(ConfigFileError::WriterLockChanged)
+        );
     }
 
     #[test]

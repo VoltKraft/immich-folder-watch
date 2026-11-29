@@ -201,6 +201,9 @@ to reconcile project decisions, defaults, and recorded state.
   at the 100 ns boundary in both path modes against the host's shipping fixtures.
   For [ordinary mapping writes](tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries),
   run both writer orders and verify row IDs, the pending repair and account history after reopen.
+  For [application storage startup](tools/rust-qa/storage/README.md#starting-and-restarting-application-storage),
+  use the approved on-disk configuration and a private profile with legacy writers excluded.
+  Check the first and second process, backup contents, status order and lock release.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the
   qualified components, native resource limits and remaining desktop checks.
   Follow the [Windows import-library reconstruction](docs/rust/rw02-windows-imports.md)
