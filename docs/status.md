@@ -10,6 +10,16 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+At `e35fa3c` Fedora passed all 18 native checks and 279 regular tests.
+Both Ubuntu architectures passed the same regular test count and all four
+worker continuations with the C# storage control. The Windows ARM64
+workspace found an unresolved mapping while preparing an album authority
+test, before draining the worker. Its two callback shutdown tests passed.
+The test now builds its lexical source key against an ordinary absolute
+fixture base on each OS. The real profile, database and writer still use
+the disposable temporary directory.
+[Native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46311114821).
+
 RW-03 can now continue the original worker after the owner explicitly
 discards every checked settings proposal from its drained session. The new
 queue keeps the same SQLite connection, writer lock and album ownership.

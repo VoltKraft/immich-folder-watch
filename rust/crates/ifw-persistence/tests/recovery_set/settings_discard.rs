@@ -13,7 +13,15 @@ use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File},
     io::{Read, Seek},
-    path::PathBuf,
+    path::{Path, PathBuf},
+};
+
+// This lexical source label is independent of the filesystem spelling of the
+// test profile, which can include an unresolved short name on Windows.
+const SOURCE_ROOT: &str = if cfg!(windows) {
+    r"C:\IFW-SYNTHETIC"
+} else {
+    "/IFW-SYNTHETIC"
 };
 
 fn staged() -> (
@@ -271,7 +279,7 @@ fn continued_queue_keeps_album_authority_clock_and_failed_write_count() {
     let worker = owner.start().unwrap();
     let old = worker.handle();
     let account = "fixture-account";
-    let source = MappingSource::new(account, "media", &p.profile(), profile).unwrap();
+    let source = MappingSource::new(account, "media", Path::new(SOURCE_ROOT), profile).unwrap();
     let album = old
         .try_begin_album_session(account.into(), profile)
         .unwrap()
@@ -353,11 +361,7 @@ fn storage_with_local_repair(
 ) {
     use ifw_persistence::worker::MappingSource;
     let profile = super::LegacyTextProfile::IcuUnicode15_1;
-    let path = if cfg!(windows) {
-        r"C:\IFW-SYNTHETIC"
-    } else {
-        "/IFW-SYNTHETIC"
-    };
+    let path = SOURCE_ROOT;
     let json = serde_json::json!({
         "OriginalEntry": {"AccountScope":"callback", "SourcePath":path, "RelativePath":"A.JPG",
             "AlbumName":"", "FileSize":1, "LastWriteTimeUtc":"2024-02-29T00:00:00Z",
