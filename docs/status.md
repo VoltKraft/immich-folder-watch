@@ -36,11 +36,16 @@ tables in ten closed databases. At `2898ef2` the same 29 operations passed on
 native Ubuntu x64/ARM64, Windows ARM64 and the local Windows x64 VM. The Linux
 targets passed 75 Rust tests each and the Windows targets passed 70 each.
 The local guest shut down and released its 3072 MiB slot.
-The first product WAL backup comparison on Fedora x64 matched both
-generations across all four tables while the shipping store continued to write.
-The local Windows x64 and three hosted native trials for this new operation
-are the next checks. The Windows combined-profile selections also now include
-the legacy timestamp sources introduced at `9186965`.
+At `e2caa31` the product's WAL backup comparison passed on Fedora x64,
+Ubuntu x64/ARM64, the local Windows x64 VM and the native Windows ARM64
+runner. SQLite replay and C# readback distinguished both generations in
+both path case modes. The Linux workspace had 85 passing tests per host
+and local Windows x64 had 78. Windows ARM64 stopped at a Windows-only
+Clippy warning before its workspace tests. The per-platform directory
+creation has been corrected for the repeat. The Windows combined-profile
+selections also include the legacy timestamp sources introduced at `9186965`.
+On Fedora x64 the shipping worker restarted from actual product backups
+after a synthetic download, upload, deletion and interrupted timestamp repair.
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·
 [Timestamp observations](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·

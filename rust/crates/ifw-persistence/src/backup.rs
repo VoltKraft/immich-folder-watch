@@ -220,13 +220,14 @@ impl PinnedBackup {
             }
         }
         let dir = root.join(format!("ifw-backup-{sequence:016x}"));
-        let mut builder = fs::DirBuilder::new();
         #[cfg(unix)]
-        {
+        let reservation = {
             use std::os::unix::fs::DirBuilderExt;
-            builder.mode(0o700);
-        }
-        builder.create(&dir).map_err(|e| {
+            fs::DirBuilder::new().mode(0o700).create(&dir)
+        };
+        #[cfg(windows)]
+        let reservation = fs::create_dir(&dir);
+        reservation.map_err(|e| {
             if e.kind() == io::ErrorKind::AlreadyExists {
                 BackupError::Collision
             } else {

@@ -300,6 +300,36 @@ reservations, rejected versions in the WAL and failed final integrity checks.
 [Backup source and requirements](../../rust/crates/ifw-persistence/src/backup.rs) ·
 [Native trial](../../tools/rust-qa/storage/README.md#product-wal-backups).
 
+At `e2caa31` the same live-WAL trial passed on Ubuntu x64/ARM64, Windows
+ARM64 and the local Windows x64 guest. Both generations were distinguished by
+a single 100 ns tick in account history and by the completed repair, asset and
+album binding. Each Linux target passed 85 workspace tests. The local Windows
+x64 guest passed 78 tests in 20 original harnesses. Its `verified.json` digest
+is `671dc06ec1e0cd13e339babb9360d6bf49efbf3410e8ed176eba72b3491cfc0c`.
+The separate workspace step on Windows ARM64 stopped at Clippy's unused
+mutable directory builder. Its product backup step completed independently.
+[Native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46216322274) ·
+[Windows x64 workspace input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46216322691/artifacts/15292545273) ·
+[Windows x64 storage input](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46216322252/artifacts/15291649564).
+
+On Fedora x64 at `e2caa31`, the existing C# worker test restarted from
+a 45,056-byte backup made by the product API after a synthetic interrupted
+timestamp repair. The pre-repair donor was rejected. The test received the
+product's backup through a hard link, verified the copy in its restart profile
+and completed the pending repair without another transfer. The journal row
+count went from zero to one and back to zero. The restored file time was
+`2004-02-04T06:08:10.0000000+00:00`. The backup SHA-256 was
+`77a5177e1cb6f38fa08d0ea451dc56d3080970353efc1c8cfda1863766ad0f22`.
+The local `artifacts/rust/rw03-worker-product-e2caa31/product-worker.json`
+binds the QA adapter, worker test assembly, returned bytes and original TRX.
+Using the same adapter, independent Fedora x64 runs also handed the product
+backup to the C# worker after a synthetic download, upload and deletion. Each
+case rejected its earlier donor. For all four cases the returned file matched
+the product output by inode and SHA-256. The independent comparison read
+every column and rowid in the four tables. The per-scenario receipts and
+worker TRX files are retained beside the repair result. This handoff still
+needs native Windows and Linux ARM64 coverage.
+
 ## Overall acceptance
 
 The ordinary Linux x64 editor and the storage and transport assessment
