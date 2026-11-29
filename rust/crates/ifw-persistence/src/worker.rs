@@ -1,7 +1,9 @@
 //! A bounded SQLite worker for sync history on an already admitted profile.
+use crate::SyncEntry;
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
 use crate::album_store::{AlbumError, AlbumStore};
 pub use crate::mapping::MappingPathMode;
+pub use crate::mapping_read::{MappingFile, MappingReadBudget, MappingSource};
 use crate::repair_model::ValidatedEntry;
 pub use ifw_legacy::timestamp::UtcTicks;
 use rusqlite::Connection;
@@ -89,6 +91,8 @@ type Reply<T> = SyncSender<Result<T, HistoryError>>;
 
 enum Job {
     Get(String, Reply<Option<UtcTicks>>),
+    GetSource(MappingSource, MappingReadBudget, Reply<Vec<SyncEntry>>),
+    GetMapping(MappingFile, MappingReadBudget, Reply<Option<SyncEntry>>),
     Record(String, UtcTicks, Reply<()>),
     ExpireTombstones(UtcTicks, Reply<usize>),
     RevokeAlbums(String, Reply<usize>),
@@ -143,6 +147,26 @@ impl StorageHandle {
     /// metadata change or tombstone preserves the account's completion clock.
     pub fn try_upsert_mapping(&self, entry: ValidatedEntry) -> Result<Receipt<()>, SubmitError> {
         self.try_submit(|reply| Job::UpsertMapping(entry, reply))
+    }
+
+    /// Submit a complete, ordered snapshot of this watch source, including tombstones.
+    /// A failed receipt never publishes a prefix of the source.
+    pub fn try_get_source_entries(
+        &self,
+        source: MappingSource,
+        budget: MappingReadBudget,
+    ) -> Result<Receipt<Vec<SyncEntry>>, SubmitError> {
+        self.try_submit(|reply| Job::GetSource(source, budget, reply))
+    }
+
+    /// Look up a single persisted mapping in one committed view. An ambiguous
+    /// historical spelling or exhausted result budget is an error.
+    pub fn try_get_mapping(
+        &self,
+        file: MappingFile,
+        budget: MappingReadBudget,
+    ) -> Result<Receipt<Option<SyncEntry>>, SubmitError> {
+        self.try_submit(|reply| Job::GetMapping(file, budget, reply))
     }
 
     fn try_submit<T>(&self, job: impl FnOnce(Reply<T>) -> Job) -> Result<Receipt<T>, SubmitError> {
@@ -207,10 +231,41 @@ impl StorageWorker {
             .spawn(move || {
                 let mut failed_writes = 0_u64;
                 let mut proof = None;
+                let mut read_proof = None;
                 for job in jobs {
+                    // A connection does not increment its own SQLite data_version.
+                    if matches!(
+                        &job,
+                        Job::Record(..)
+                            | Job::RevokeAlbums(..)
+                            | Job::UpsertMapping(..)
+                            | Job::ExpireTombstones(..)
+                    ) {
+                        read_proof = None;
+                    }
                     let failed_write = match job {
                         Job::Get(scope, reply) => {
                             let _ = reply.try_send(get_last_successful_sync(&mut db, &scope));
+                            false
+                        }
+                        Job::GetSource(source, budget, reply) => {
+                            let _ = reply.try_send(crate::mapping_read::source(
+                                &mut db,
+                                &source,
+                                mode,
+                                budget,
+                                &mut read_proof,
+                            ));
+                            false
+                        }
+                        Job::GetMapping(file, budget, reply) => {
+                            let _ = reply.try_send(crate::mapping_read::file(
+                                &mut db,
+                                &file,
+                                mode,
+                                budget,
+                                &mut read_proof,
+                            ));
                             false
                         }
                         Job::Record(scope, completed, reply) => {

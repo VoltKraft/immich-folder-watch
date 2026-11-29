@@ -1,14 +1,21 @@
 //! Start the sync worker's storage on an exclusively controlled private profile.
 pub use ifw_persistence::worker::UtcTicks;
 use ifw_persistence::{
+    account_history::HistoryError,
     config_file::{ActiveConfigFile, ConfigFileError, PrivateProfileWriter},
     config_yaml::{AccountScopeError, LegacyTextProfile},
     initialization::{
         Initialization, InitializationError, SourceJournal, initialize_profile_writer,
     },
-    worker::{Receipt, ReceiptError, ShutdownError, StorageHandle, StorageWorker, SubmitError},
+    worker::{
+        MappingSource, Receipt, ReceiptError, ShutdownError, StorageHandle, StorageWorker,
+        SubmitError,
+    },
 };
-use std::{fmt, io, path::Path};
+use std::{
+    fmt, io,
+    path::{Path, PathBuf},
+};
 
 /// Inputs established by the host before opening an existing profile. The SHA-256
 /// covers the approved on-disk YAML bytes, including any encoding marker.
@@ -99,6 +106,9 @@ fn receive<T>(submitted: Result<Receipt<T>, SubmitError>) -> Result<T, WorkerSta
 pub struct StorageSession {
     worker: StorageWorker,
     _profile: PrivateProfileWriter,
+    directory: PathBuf,
+    account_scope: String,
+    text_profile: LegacyTextProfile,
     initialization: Initialization,
     revoked_albums: usize,
     expired_tombstones: usize,
@@ -156,7 +166,7 @@ impl StorageSession {
             let handle = worker.handle();
             let revoked = receive(handle.try_revoke_album_ownership(account.clone()))
                 .map_err(|e| (StartupStage::RevokeAlbums, e))?;
-            let last_sync = receive(handle.try_get_last_successful_sync(account))
+            let last_sync = receive(handle.try_get_last_successful_sync(account.clone()))
                 .map_err(|e| (StartupStage::ReadAccountHistory, e))?;
             report_last_sync(last_sync);
             let expired = receive(handle.try_delete_expired_tombstones(now()))
@@ -167,6 +177,9 @@ impl StorageSession {
             Ok((worker, revoked_albums, expired_tombstones)) => Ok(Self {
                 worker,
                 _profile: lease,
+                directory: profile.directory.to_owned(),
+                account_scope: account,
+                text_profile: profile.text_profile,
                 initialization,
                 revoked_albums,
                 expired_tombstones,
@@ -193,6 +206,34 @@ impl StorageSession {
 
     pub fn handle(&self) -> StorageHandle {
         self.worker.handle()
+    }
+
+    /// Resolve a configured source for a database query using this session's
+    /// approved account, original text profile and configuration directory.
+    /// On Windows, rooted paths without a drive and drive-relative paths
+    /// require the shipping process's current drive or per-drive directory.
+    /// The resulting identity grants no filesystem access.
+    pub fn mapping_source(&self, configured_source: &str) -> Result<MappingSource, HistoryError> {
+        let source = configured_source.trim();
+        #[cfg(windows)]
+        {
+            let path = Path::new(source);
+            if !path.is_absolute()
+                && (path.has_root()
+                    || matches!(
+                        path.components().next(),
+                        Some(std::path::Component::Prefix(_))
+                    ))
+            {
+                return Err(HistoryError::UnresolvedMappingKey);
+            }
+        }
+        MappingSource::new(
+            &self.account_scope,
+            source,
+            &self.directory,
+            self.text_profile,
+        )
     }
 
     /// Stop admission and drain the worker. Close its connection before releasing

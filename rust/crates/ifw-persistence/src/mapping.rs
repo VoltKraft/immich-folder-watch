@@ -19,7 +19,7 @@ pub enum MappingPathMode {
     Insensitive,
 }
 
-static UPPERCASE: LazyLock<[ReferenceCaseMap; 3]> = LazyLock::new(|| {
+pub(super) static UPPERCASE: LazyLock<[ReferenceCaseMap; 3]> = LazyLock::new(|| {
     [
         include_str!("mapping/unicode-15.1.0.tsv"),
         include_str!("mapping/managed-invariant-10.0.12.tsv"),
@@ -61,7 +61,7 @@ pub(super) struct AccountProof {
     version: i64,
 }
 
-fn identity_fits(text: &str) -> bool {
+pub(super) fn identity_fits(text: &str) -> bool {
     text.len() <= MAX_IDENTITY_BYTES && text.encode_utf16().count() <= MAX_IDENTITY_BYTES / 2
 }
 

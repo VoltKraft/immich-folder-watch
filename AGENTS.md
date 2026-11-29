@@ -201,6 +201,9 @@ to reconcile project decisions, defaults, and recorded state.
   at the 100 ns boundary in both path modes against the host's shipping fixtures.
   For [ordinary mapping writes](tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries),
   run both writer orders and verify row IDs, the pending repair and account history after reopen.
+  For [source and individual file reads](docs/rust/acceptance.md#rw-03-source-and-file-mapping-reads),
+  compare the original SQLite key order, all eleven shipping fields and complete
+  failure of a source query with a malformed selected row.
   For [application storage startup](tools/rust-qa/storage/README.md#starting-and-restarting-application-storage),
   use the approved on-disk configuration and a private profile with legacy writers excluded.
   Check the first and second process, backup contents, status order and lock release.

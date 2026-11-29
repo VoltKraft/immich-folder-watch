@@ -894,3 +894,6 @@ fn revoke_refuses_invalid_accounts_busy_commit_and_collateral_temp_trigger() {
     }
     assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
 }
+
+#[path = "storage_worker/mapping_read.rs"]
+mod mapping_read;

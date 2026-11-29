@@ -1,0 +1,440 @@
+//! Complete, bounded mapping reads on the worker's initialized SQLite connection.
+use crate::{
+    SnapshotError, SyncEntry,
+    account_history::{HistoryError, begin_history},
+    config_yaml::LegacyTextProfile,
+    mapping::{MappingPathMode, UPPERCASE, identity_fits},
+    pre_migration::inspect_catalog,
+    read_entry,
+    repair_identity::MAX_IDENTITY_BYTES,
+    repair_model::{PathMode, normalized_relative, normalized_source},
+};
+use rusqlite::{Connection, OptionalExtension, Statement, TransactionBehavior, params};
+use std::{mem::size_of, path::Path};
+
+/// Maximum returned rows and charged bytes for one receipt. The charge includes
+/// one SyncEntry per row and all SQL text, including timestamps. UTF-16 text
+/// is charged at its maximum UTF-8 width. A zero budget permits an empty result.
+/// Verifying identity uses separate, bounded scratch space for one row at a time.
+#[derive(Clone, Copy)]
+pub struct MappingReadBudget {
+    pub max_rows: usize,
+    pub max_bytes: usize,
+}
+
+/// The exact account and normalized source label for a qualified legacy text
+/// profile. These strings identify SQLite rows and grant no filesystem access.
+#[derive(Clone, PartialEq, Eq)]
+pub struct MappingSource {
+    account: String,
+    path: String,
+    profile: LegacyTextProfile,
+}
+
+impl MappingSource {
+    /// Resolve the source lexically against the caller's explicit native working
+    /// directory. Keep the account's case and whitespace.
+    pub fn new(
+        account_scope: &str,
+        source_path: &str,
+        cwd: &Path,
+        text_profile: LegacyTextProfile,
+    ) -> Result<Self, HistoryError> {
+        if account_scope.trim().is_empty() {
+            return Err(HistoryError::InvalidAccount);
+        }
+        if !identity_fits(account_scope)
+            || !identity_fits(source_path)
+            || cwd.as_os_str().len() > MAX_IDENTITY_BYTES
+        {
+            return Err(HistoryError::MappingReadLimit);
+        }
+        if !cwd.is_absolute() || source_path.trim().is_empty() {
+            return Err(HistoryError::UnresolvedMappingKey);
+        }
+        let path =
+            normalized_source(source_path, cwd).map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        if !identity_fits(&path) {
+            return Err(HistoryError::MappingReadLimit);
+        }
+        Ok(Self {
+            account: account_scope.into(),
+            path,
+            profile: text_profile,
+        })
+    }
+
+    /// Select a file identity using the shipping relative-path spelling rules.
+    pub fn file(self, relative_path: &str) -> Result<MappingFile, HistoryError> {
+        if !identity_fits(relative_path) {
+            return Err(HistoryError::MappingReadLimit);
+        }
+        if relative_path.trim().is_empty() {
+            return Err(HistoryError::UnresolvedMappingKey);
+        }
+        let relative =
+            normalized_relative(relative_path).map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        Ok(MappingFile {
+            source: self,
+            relative,
+        })
+    }
+}
+
+/// A text-only database identity for one file in an explicitly selected source.
+pub struct MappingFile {
+    source: MappingSource,
+    relative: String,
+}
+
+struct Keys {
+    modes: Vec<PathMode<'static>>,
+    requested: Vec<String>,
+}
+
+impl Keys {
+    fn new(path: &str, mode: MappingPathMode, profile: LegacyTextProfile) -> Self {
+        let modes = match mode {
+            MappingPathMode::Sensitive => vec![PathMode::Sensitive],
+            MappingPathMode::Insensitive => {
+                let maps = UPPERCASE.each_ref().map(PathMode::Insensitive);
+                let preferred = match profile {
+                    LegacyTextProfile::IcuUnicode15_1 => 0,
+                    LegacyTextProfile::ManagedInvariant10_0_12 => 1,
+                    LegacyTextProfile::IcuUnicode17_0 => 2,
+                };
+                let mut modes = maps.to_vec();
+                modes.swap(0, preferred);
+                modes
+            }
+        };
+        let requested = modes.iter().map(|m| m.key(path)).collect();
+        Self { modes, requested }
+    }
+
+    /// Either the selected physical key and all plausible historical reads agree
+    /// on this row, or this lookup must not report it present or absent.
+    fn matches(&self, display: &str, stored: &str) -> Result<bool, HistoryError> {
+        let selected = self.requested[0] == stored;
+        for (i, (mode, query)) in self.modes.iter().zip(&self.requested).enumerate() {
+            let projection = mode.key(display);
+            if i == 0 && selected && projection != stored
+                || !selected && (&projection == query || stored == query)
+                || selected && projection == stored && stored != query
+            {
+                return Err(HistoryError::UnresolvedMappingKey);
+            }
+        }
+        Ok(selected)
+    }
+}
+
+// Scope is the first physical column. CASE avoids reading a corrupt oversized
+// account key (or a later field in an unrelated row) to decide membership.
+const ACCOUNT: &str = "CASE WHEN typeof(account_scope)='text' AND octet_length(account_scope)<=?2 THEN account_scope END=?1 COLLATE BINARY";
+const SQL_IDENTITY_BYTES: i64 = MAX_IDENTITY_BYTES as i64;
+const TABLE: &str = "FROM main.sync_entries NOT INDEXED";
+
+fn require_identity_widths(
+    db: &Connection,
+    predicate: &str,
+    fields: [&str; 2],
+    source: &MappingSource,
+    key: Option<&str>,
+) -> Result<(), HistoryError> {
+    let invalid_type = fields.map(|f| format!("typeof({f})<>'text'")).join(" OR ");
+    let too_wide = fields.map(|f| format!("octet_length({f})>?2")).join(" OR ");
+    let sql = format!(
+        "SELECT ({invalid_type}) {TABLE}
+        WHERE CASE WHEN {predicate} THEN ({invalid_type} OR {too_wide}) ELSE 0 END LIMIT 1"
+    );
+    let mut stmt = db.prepare(&sql)?;
+    let invalid: Option<bool> = if let Some(key) = key {
+        stmt.query_row(params![source.account, SQL_IDENTITY_BYTES, key], |r| {
+            r.get(0)
+        })
+        .optional()?
+    } else {
+        stmt.query_row(params![source.account, SQL_IDENTITY_BYTES], |r| r.get(0))
+            .optional()?
+    };
+    if let Some(bad_type) = invalid {
+        return Err(if bad_type {
+            HistoryError::UnresolvedMappingKey
+        } else {
+            HistoryError::MappingReadLimit
+        });
+    }
+
+    Ok(())
+}
+
+fn verify_source(
+    db: &Connection,
+    source: &MappingSource,
+    keys: &Keys,
+) -> Result<bool, HistoryError> {
+    require_identity_widths(db, ACCOUNT, ["source_path", "source_key"], source, None)?;
+    // Check displayed as well as physical keys. Just applying three casing maps
+    // to the request misses old lowercase keys when the request is already uppercase.
+    let mut stmt = db.prepare(&format!(
+        "SELECT source_path,source_key {TABLE} WHERE {ACCOUNT}"
+    ))?;
+    let mut rows = stmt.query(params![source.account, SQL_IDENTITY_BYTES])?;
+    let mut found = false;
+    while let Some(row) = rows.next()? {
+        let display = row
+            .get_ref(0)?
+            .as_str()
+            .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        let stored = row
+            .get_ref(1)?
+            .as_str()
+            .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        let normalized = normalized_source(display, Path::new(""))
+            .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        found |= keys.matches(&normalized, stored)?;
+    }
+    Ok(found)
+}
+
+// Read only SQLite metadata in this pass. Asking for even a small trailing
+// column can materialize a preceding overflow field when SQLite decodes a row.
+const ROW_WIDTH: &str="SELECT
+ typeof(account_scope)='text' AND typeof(source_key)='text' AND typeof(relative_path_key)='text'
+ AND typeof(source_path)='text' AND typeof(relative_path)='text' AND typeof(album_name)='text'
+ AND typeof(asset_id) IN ('null','text') AND typeof(file_size)='integer'
+ AND typeof(direction)='integer' AND typeof(status)='integer'
+ AND typeof(last_write_time_utc)='text' AND octet_length(last_write_time_utc) IN (33,66)
+ AND typeof(last_synchronized_at_utc)='text' AND octet_length(last_synchronized_at_utc) IN (33,66)
+ AND (typeof(tombstone_expires_at_utc)='null' OR
+      (typeof(tombstone_expires_at_utc)='text' AND octet_length(tombstone_expires_at_utc) IN (33,66))),
+ octet_length(account_scope)+octet_length(source_path)+octet_length(source_key)
+ +octet_length(relative_path)+octet_length(relative_path_key)+ifnull(octet_length(asset_id),0)
+ +octet_length(album_name)+octet_length(last_write_time_utc)+octet_length(last_synchronized_at_utc)
+ +ifnull(octet_length(tombstone_expires_at_utc),0)
+ FROM main.sync_entries WHERE _rowid_=?";
+
+/// At most one source proof lives on its worker's original connection. The
+/// source check considered historical aliases from the whole account. Every
+/// file in the source reproduced its physical key across all qualified modes.
+/// No file names or rows are cached.
+pub(super) struct ReadProof {
+    source: MappingSource,
+    version: i64,
+}
+
+// A lookup may encounter a neighboring B-tree record while seeking to the
+// requested key. Only use the primary index if all of its keys are bounded,
+// including those in other accounts. A wide key disables this optimization.
+fn primary_index_fits(db: &Connection) -> Result<bool, HistoryError> {
+    Ok(db.query_one(
+        "SELECT NOT EXISTS(SELECT 1 FROM main.sync_entries NOT INDEXED
+        WHERE typeof(account_scope)<>'text' OR octet_length(account_scope)>?1
+        OR typeof(source_key)<>'text' OR octet_length(source_key)>?1
+        OR typeof(relative_path_key)<>'text' OR octet_length(relative_path_key)>?1)",
+        [SQL_IDENTITY_BYTES],
+        |r| r.get(0),
+    )?)
+}
+
+fn charge(
+    budget: &mut MappingReadBudget,
+    width: &mut Statement<'_>,
+    rowid: i64,
+    utf16: bool,
+) -> Result<(), HistoryError> {
+    budget.max_rows = budget
+        .max_rows
+        .checked_sub(1)
+        .ok_or(HistoryError::MappingReadLimit)?;
+    let (valid, bytes) = width.query_row([rowid], |r| {
+        Ok((r.get::<_, bool>(0)?, r.get::<_, Option<i64>>(1)?))
+    })?;
+    if !valid {
+        return Err(HistoryError::Source(SnapshotError::InvalidValue(
+            "sync_entries",
+        )));
+    }
+    // SQLite stores up to two GiB per record, and at most three UTF-8 bytes
+    // per UTF-16 code unit. Check before materializing any payload.
+    let bytes = bytes.ok_or(HistoryError::Database)?;
+    let charged = if utf16 { bytes + bytes / 2 } else { bytes };
+    let charged = usize::try_from(charged)
+        .ok()
+        .and_then(|b| b.checked_add(size_of::<SyncEntry>()))
+        .ok_or(HistoryError::MappingReadLimit)?;
+    budget.max_bytes = budget
+        .max_bytes
+        .checked_sub(charged)
+        .ok_or(HistoryError::MappingReadLimit)?;
+    Ok(())
+}
+
+const PAYLOAD: &str = "SELECT _rowid_,* FROM main.sync_entries WHERE _rowid_=?";
+fn payload(stmt: &mut Statement<'_>, id: i64) -> Result<SyncEntry, HistoryError> {
+    let mut rows = stmt.query([id])?;
+    read_entry(rows.next()?.ok_or(HistoryError::Database)?).map_err(HistoryError::Source)
+}
+
+pub(super) fn source(
+    db: &mut Connection,
+    source: &MappingSource,
+    mode: MappingPathMode,
+    budget: MappingReadBudget,
+    proof: &mut Option<ReadProof>,
+) -> Result<Vec<SyncEntry>, HistoryError> {
+    read(db, source, None, mode, budget, proof)
+}
+pub(super) fn file(
+    db: &mut Connection,
+    file: &MappingFile,
+    mode: MappingPathMode,
+    budget: MappingReadBudget,
+    proof: &mut Option<ReadProof>,
+) -> Result<Option<SyncEntry>, HistoryError> {
+    Ok(read(db, &file.source, Some(&file.relative), mode, budget, proof)?.pop())
+}
+
+fn read(
+    db: &mut Connection,
+    source: &MappingSource,
+    relative: Option<&str>,
+    mode: MappingPathMode,
+    mut budget: MappingReadBudget,
+    proof: &mut Option<ReadProof>,
+) -> Result<Vec<SyncEntry>, HistoryError> {
+    let tx = begin_history(db, TransactionBehavior::Deferred)?;
+    let keys = Keys::new(&source.path, mode, source.profile);
+    let relative = relative.map(|v| Keys::new(v, mode, source.profile));
+    let utf16 = tx
+        .query_one("PRAGMA main.encoding", [], |r| r.get::<_, String>(0))?
+        .starts_with("UTF-16");
+    let version: i64 = tx.query_one("PRAGMA main.data_version", [], |r| r.get(0))?;
+    if let Some(query) = &relative
+        && proof
+            .as_ref()
+            .is_some_and(|p| p.source == *source && p.version == version)
+        && query.requested.iter().all(|k| k == &query.requested[0])
+    {
+        let id: Option<i64> = tx
+            .query_row(
+                "SELECT _rowid_ FROM main.sync_entries WHERE account_scope=?1 COLLATE BINARY
+             AND source_key=?2 COLLATE BINARY AND relative_path_key=?3 COLLATE BINARY",
+                params![source.account, keys.requested[0], query.requested[0]],
+                |r| r.get(0),
+            )
+            .optional()?;
+        let mut result = Vec::new();
+        if let Some(id) = id {
+            charge(&mut budget, &mut tx.prepare(ROW_WIDTH)?, id, utf16)?;
+            result
+                .try_reserve_exact(1)
+                .map_err(|_| HistoryError::MappingReadLimit)?;
+            result.push(payload(&mut tx.prepare(PAYLOAD)?, id)?);
+        }
+        tx.commit()?;
+        return Ok(result);
+    }
+    // This source proof also pins the qualified main catalog to its
+    // committed data version. Check it anew before any other read.
+    let layout = inspect_catalog(&tx, 1).map_err(HistoryError::Source)?;
+    if !layout.has_account_status || !layout.has_timestamp_repairs || !layout.has_owned_albums {
+        return Err(HistoryError::Source(SnapshotError::UnsupportedSchema));
+    }
+    if !verify_source(&tx, source, &keys)? {
+        let certify = primary_index_fits(&tx)?;
+        tx.commit()?;
+        if certify {
+            *proof = Some(ReadProof {
+                source: source.clone(),
+                version,
+            });
+        }
+        return Ok(Vec::new());
+    }
+    let scope = format!("CASE WHEN {ACCOUNT} THEN source_key=?3 COLLATE BINARY ELSE 0 END");
+    require_identity_widths(
+        &tx,
+        &scope,
+        ["relative_path", "relative_path_key"],
+        source,
+        Some(&keys.requested[0]),
+    )?;
+    let mut concordant = true;
+    let mut count = 0usize;
+    let mut last = None;
+    {
+        let mut width = tx.prepare(ROW_WIDTH)?;
+        let mut stmt = tx.prepare(&format!(
+            "SELECT _rowid_,relative_path,relative_path_key {TABLE} WHERE {scope}"
+        ))?;
+        let mut rows = stmt.query(params![
+            source.account,
+            SQL_IDENTITY_BYTES,
+            keys.requested[0]
+        ])?;
+        while let Some(row) = rows.next()? {
+            let display = row
+                .get_ref(1)?
+                .as_str()
+                .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+            let physical = row
+                .get_ref(2)?
+                .as_str()
+                .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+            let display =
+                normalized_relative(display).map_err(|_| HistoryError::UnresolvedMappingKey)?;
+            concordant &= keys.modes.iter().all(|mode| mode.key(&display) == physical);
+            if let Some(query) = &relative {
+                if !query.matches(&display, physical)? {
+                    continue;
+                }
+            } else if keys.modes[0].key(&display) != physical {
+                return Err(HistoryError::UnresolvedMappingKey);
+            }
+            let rowid = row.get::<_, i64>(0)?;
+            charge(&mut budget, &mut width, rowid, utf16)?;
+            count += 1;
+            last = Some(rowid);
+        }
+    }
+    let mut result = Vec::new();
+    result
+        .try_reserve_exact(count)
+        .map_err(|_| HistoryError::MappingReadLimit)?;
+    {
+        let mut rows_by_id = tx.prepare(PAYLOAD)?;
+        if relative.is_some() {
+            if let Some(id) = last {
+                result.push(payload(&mut rows_by_id, id)?);
+            }
+        } else if count != 0 {
+            // SQLite orders the bounded keys using the database's original UTF-8,
+            // UTF-16LE or UTF-16BE encoding. The sorter carries only rowid and key.
+            let mut stmt = tx.prepare(&format!(
+                "SELECT _rowid_ {TABLE} WHERE {scope} ORDER BY relative_path_key COLLATE BINARY"
+            ))?;
+            let mut rows = stmt.query(params![
+                source.account,
+                SQL_IDENTITY_BYTES,
+                keys.requested[0]
+            ])?;
+            while let Some(row) = rows.next()? {
+                result.push(payload(&mut rows_by_id, row.get(0)?)?);
+            }
+        }
+    }
+    if result.len() != count {
+        return Err(HistoryError::UnresolvedMappingKey);
+    }
+    let certify = concordant && primary_index_fits(&tx)?;
+    tx.commit()?;
+    if certify {
+        *proof = Some(ReadProof {
+            source: source.clone(),
+            version,
+        });
+    }
+    Ok(result)
+}

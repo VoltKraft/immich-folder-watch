@@ -306,7 +306,7 @@ pub(crate) fn normalized_paths(
     ))
 }
 
-fn normalized_source(source: &str, cwd: &Path) -> Result<String, ModelError> {
+pub(crate) fn normalized_source(source: &str, cwd: &Path) -> Result<String, ModelError> {
     let path = Path::new(source);
     let absolute = if path.is_absolute() {
         Cow::Borrowed(path)
@@ -382,7 +382,7 @@ fn resolve_source(path: &Path, cwd: &Path) -> Result<PathBuf, ModelError> {
 // Unlike the filesystem adapter, the shipping repair decoder retains interior
 // NULs and dot components in a relative identity. Only the leading root or
 // drive designator and native alternate directory separator are significant.
-fn normalized_relative(value: &str) -> Result<String, ModelError> {
+pub(crate) fn normalized_relative(value: &str) -> Result<String, ModelError> {
     #[cfg(windows)]
     {
         let bytes = value.as_bytes();

@@ -10,6 +10,14 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The Rust storage worker now reads a complete watch source and looks up single
+files. Its Fedora x64 results match all 294 signed .NET 3.0.4 queries across
+six databases, including the failure of a whole source query when its final
+row is malformed. With 16,384 entries, subsequent individual lookups took a
+median of 0.236 ms. All 138 persistence tests passed. The independent Windows
+ARM64 desktop observations and the two Linux Digest findings remain open.
+[Source and file mapping reads](rust/acceptance.md#rw-03-source-and-file-mapping-reads).
+
 The Rust runtime now checks normalized server settings, API keys, watch
 sources, scheduling and logging together before Save and Apply. An unresolved
 URI stops this check before directory lookup. At
@@ -145,8 +153,14 @@ findings continue to block acceptance.
 The application's storage session now takes ownership of the initialized
 SQLite connection and holds the private profile lock through worker shutdown.
 The signed 3.0.4 worker supplied eleven startup references, including a
-malformed stored clock and contention during revocation and expiry. The next
-check compares Rust startup and restart on the four native targets.
+malformed stored clock and contention during revocation and expiry. At
+`18ef06a` the startup and restart matched on every native target. Fedora
+and each Ubuntu architecture passed 211 workspace tests, Windows ARM64
+passed 197 and the local x64 guest passed 196 plus both TLS trials. Eight
+Fedora process terminations preserved the expected committed state and all
+fourteen published generations restored into fresh profiles. Work proceeds
+to the account and source reads needed by the watch worker. The signed reader
+has supplied 294 reference queries in all three SQLite text encodings.
 [Storage startup](rust/acceptance.md#rw-03-storage-startup-on-the-initialized-sqlite-connection).
 
 The ordinary Windows combined compiler at `18ef06a` stopped when its
@@ -155,14 +169,31 @@ The x64 Explorer compiler and Plasma worker checks also detected the change.
 Two offline reconstructions produced the same four dependency graphs and
 new first-party inventories. The Windows compiler records and the measured
 Fedora and Ubuntu worker identities now match those inputs. Sixty-two focused
-compiler and interoperability checks passed. Native reproduction uses the
+compiler and interoperability checks passed. At `c9f60a2` the ordinary
+Windows ARM64 editor retained and reopened its original HWND, and the
+combined storage executable passed its native check. The Plasma and Orca
+trials passed on both Ubuntu architectures. On the local Windows x64 guest
+both editor renderers displayed the filename edits. Explorer Open, Restart
+and Quit reached the original GUI, replaced the inventory worker, and then
+removed the icon and drained the process job. All five synthetic upload
+retries started again at the first byte. The guest shut down and released
+its 3072 MiB.
+[Windows ARM64](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46273081832) ·
+[Ubuntu Plasma](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46273081866).
+Native reproduction uses the
 [updated source selection](../tools/rust-qa/combined-profile/ordinary/windows/README.md).
 
 At `18ef06a`, CodeQL also traced a tuple of schema properties into the
 synthetic startup observer's output on both configurations. The observer now
 checks those properties against the specific fixture inside the process and
-emits the fixture's documented layout. Both Linux Digest findings remain open.
-[Original CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271672365).
+emits the fixture's documented layout. At `66f3f59` all four Fedora
+startup cases passed. A valid v0 database with the optional repair table
+absent received a recoverable backup and produced no success receipt from
+the test program. CodeQL analyzed 94 Rust sources with 40 queries in each
+configuration. Windows reported zero findings. Only the two Linux Digest
+findings remain open.
+[Original CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271672365) ·
+[Corrected CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46273860461).
 
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed

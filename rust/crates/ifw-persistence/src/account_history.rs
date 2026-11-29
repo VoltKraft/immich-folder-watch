@@ -11,6 +11,7 @@ pub enum HistoryError {
     Source(SnapshotError),
     InvalidTimestamp,
     UnresolvedMappingKey,
+    MappingReadLimit,
     Busy,
     UnsafeJournal,
     UnsafeIsolation,
@@ -25,6 +26,7 @@ impl fmt::Display for HistoryError {
             Self::InvalidAccount => out.write_str("expected a nonblank account scope"),
             Self::Source(error) => error.fmt(out),
             Self::InvalidTimestamp => out.write_str("invalid stored account completion time"),
+            Self::MappingReadLimit => out.write_str("mapping read exceeds its resource limit"),
             Self::UnresolvedMappingKey => {
                 out.write_str("could not establish the original file key")
             }

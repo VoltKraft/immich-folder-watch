@@ -1403,6 +1403,26 @@ and wiring to its watcher lifecycle remain open.
 [Application API](../../rust/apps/immich-folder-watch/src/storage_session.rs) ·
 [Native fixture](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
 
+| Native host at `18ef06a` | Workspace tests | Storage startup and restart |
+| --- | ---: | --- |
+| Fedora x64 | 211 | Four starts, including the transfer clock retrieved by a new process |
+| Ubuntu x64 | 211 | Four starts and recovery generations |
+| Ubuntu ARM64 | 211 | Four starts and recovery generations |
+| Local Windows Server 2025 x64 | 196 | Four starts and recovery generations, both TLS trials on the offline guest |
+| Windows ARM64 | 197 | Four starts and recovery generations |
+
+Each host ran both journal families. The first process revoked one album
+binding and removed two expired entries. The second restored the recorded
+transfer time, revoked zero bindings and expired the remaining entry exactly
+100 ns later. Both contenders were rejected on each start. The shipping
+store, raw tables, row IDs, original configurations and paired recovery
+generations agreed. On x64 Windows the 3072 MiB guest shut down and all
+four base files retained their original hashes. Its returned archive SHA-256
+is `65707665a8c75eade8e995138c097e7d203dd1353be32382cc14d4d6cf6e6ec0`.
+[Native Linux and Windows ARM64 runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271665457) ·
+[Windows x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271665426) ·
+[Windows x64 storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271665596).
+
 At `18ef06a`, the signed 3.0.4 worker supplied 76 storage observations across
 eleven private startup profiles on Fedora x64. Seven runs reached their first
 watch-source query after a watcher I/O diagnostic. For both WAL and rollback
@@ -1444,7 +1464,20 @@ host and storage device remaining powered.
 checkpoints and readbacks (SHA-256
 `9883dfadb367492f1eb5268e54a52a478b43b4662cb79117822ad1cdcd2c1d35`).
 
-The next operations in the shipping worker load state for a watch source.
+The signed 3.0.4 worker then opened each of fourteen fresh profiles returned
+by the Rust restore API. All reached their first source query after running
+the original initialization, revocation, history and expiry methods. In both
+journal families the generation captured after the acknowledged transfer
+restored its newer clock. The original backups remained byte-identical, the
+four final tables and row IDs matched the signed reference, and the transport
+observer counted zero calls.
+`artifacts/rust/rw03-startup-interrupt/signed-01/verified.json` records each
+restore and signed runtime trace (SHA-256
+`6bf4a6eca532e78a091108c03bffa8e0c6d016b591be771ed16b9caeca0d0fe7`).
+
+### RW-03 source and file mapping reads
+
+The shipping worker loads state for one configured watch source at a time.
 A signed 3.0.4 reference made 90 source queries and 204 individual file
 queries on six initialized Fedora profiles in both path comparison modes and
 all three SQLite text encodings. The source query returned mappings and
@@ -1460,6 +1493,34 @@ under that same key while a newer writer would derive `Ƛ`. Querying just
 the different uppercase forms of `Ƛ` misses the older record. A source
 read must report an error if the identity, complete result or resource
 bound cannot be established. Stored paths remain database values.
+
+The Rust storage worker now exposes a complete source listing and an optional
+single-file result on its original SQLite connection. The application derives
+the account from the approved configuration and resolves ordinary relative
+source labels against that configuration's directory. Each receipt uses one
+committed view, checks the selected records against its row and byte budgets
+and decodes all eleven shipping fields. A failed read publishes no rows.
+SQLite orders the list in the database's own text encoding. A prior check
+of the source identities can serve subsequent indexed file lookups on the
+same worker. Writes on that worker or commits on another connection require
+a new check. The worker retains one source identity and version.
+[Rust reader](../../rust/crates/ifw-persistence/src/mapping_read.rs) ·
+[Focused storage tests](../../rust/crates/ifw-persistence/tests/storage_worker/mapping_read.rs).
+
+On Fedora x64 the final reader matched all 294 signed queries across the
+six original database images. All six copies retained their original bytes.
+The five focused Rust tests cover malformed and oversized rows, exact budget
+boundaries, historical aliases, external commits in both journal families
+and database-native ordering. All 138 persistence tests passed. In three
+16,384-entry trials the median of 120 mixed hit and miss lookups following
+a complete list fell from 312 ms to 0.236 ms. The initial list took
+0.96–1.14 s. A commit on another connection caused one fresh scan before
+subsequent indexed lookups. The local comparison receipt is
+`artifacts/rust/rw03-source-read-replay/warm-read-01/report.json` (SHA-256
+`d817a6ab4725ca80d727192342df2bf5265264c012ece6a6490c2f5c412062fd`).
+The source and timing receipt is
+`artifacts/rust/rw03-source-read-implementation/verified.json` (SHA-256
+`59d4465190382c043fdd4b9b10d74fc181ec73ff9527319b4e86057a2c620205`).
 
 ### RW-03 ordinary file mapping writes
 

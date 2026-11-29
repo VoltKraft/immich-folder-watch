@@ -11,6 +11,7 @@ pub mod config_validation;
 pub mod config_yaml;
 pub mod initialization;
 mod mapping;
+mod mapping_read;
 pub mod pre_migration;
 pub mod recovery;
 mod repair_identity;

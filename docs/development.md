@@ -386,6 +386,17 @@ The [native storage comparison](../tools/rust-qa/storage/README.md#exchanging-or
 exchanges writes between Rust and .NET in both modes and checks the reopened
 records, pending repairs, album ownership and transfer history.
 
+To list stored mappings for a configured source, obtain its identity from
+`StorageSession::mapping_source`. Submit it with `try_get_source_entries`.
+For a single lookup, call `source.file(relative_path)` and submit the result
+with `try_get_mapping`. Supply the maximum number of returned rows and charged
+bytes in `MappingReadBudget`, then wait for the receipt off the UI thread.
+A successful list includes active entries and retained tombstones in the
+database's key order. An error discards the entire result. Only a successful
+individual lookup can report a missing file. Use a separately opened watch
+root for any subsequent filesystem access.
+[Source and file evidence](rust/acceptance.md#rw-03-source-and-file-mapping-reads).
+
 For an existing, privately controlled profile, start `StorageSession` off the UI
 thread after the caller has approved the on-disk configuration and excluded
 legacy writers. Supply the original YAML SHA-256, qualified text profile, journal
