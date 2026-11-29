@@ -25,6 +25,10 @@ exited before starting the worker comparison. Its isolated single-process
 retry restored the project successfully. The subsequent YAML change shares
 inherited extension lists across sources and the signed 122-input corpus
 passed on Fedora x64.
+At `8c795b9` the clean Fedora workspace passed all 126 tests and 16 validation
+steps. The ordinary editor source selection includes the revised YAML reader
+on both Linux and both Windows architectures.
+[Ordinary source selection](../tools/rust-qa/combined-profile/ordinary/windows/README.md).
 
 The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader

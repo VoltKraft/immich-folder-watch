@@ -15,8 +15,9 @@ LOCK = "bdda6dc843f34b90bbe9efd99c84e994fd293a5d6ad88c52f6c70ceb8ea97679"
 CANONICAL_LOCK = "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539"
 CANONICAL_GUI = ("tools/rust-qa/gui", "1aa374e9c69411aeffabb1889f8856897914b6e65db9d353076a586ea7b0eb59",
                  "263008d686cc8704eeecd920fa6f5ab937ea9cfae2695da480c359a3d513da96")
-CANONICAL_YAML_REVISION = "d74d4f9ea73feffd6b7f6f26b2b4551bd18e6cc5"
-CANONICAL_YAML = "3dfeb11245a3646d7e4c5a6f11b3eba8118affcc41dfd1d6f6630a75d01e5d53"
+CANONICAL_YAML_REVISION = "8c795b9827e4dc643714d30743f086769c1fc25d"
+CANONICAL_YAML_MANIFEST = "4883440424c47e136f2bea8cfd02383c741d2b1349709d69eaf922bf156f087b"
+CANONICAL_YAML = "dc068640e36d3a0c7229147daff14d967c4bc5cfc40d9ce213254ee141c843a1"
 ORDINARY_LOCK = "6716b1cc5835c1fbec9c9485773bdacfd63c4f5d01568a9aa94a8839c2e81d25"
 ORDINARY_GUI = ("tools/rust-qa/gui", "aa1d480aebc839c4c5a742be3a547af19273739bcd6634c36afd556a353139ed",
                 "04a43e887aa4440b29a87b9d36e545e51dbc39f36c388a4bc24b3544ba2d6205")
@@ -71,7 +72,7 @@ class StartupAudit:
             actual = source_profile.tree_info(self.project / path / "src")["sha256"]
             if canonical:
                 self.yaml_revision = CANONICAL_YAML_REVISION
-                allowed["ifw-yaml-assessment"] = (path, manifest_sha, CANONICAL_YAML)
+                allowed["ifw-yaml-assessment"] = (path, CANONICAL_YAML_MANIFEST, CANONICAL_YAML)
             elif actual == UPDATED_YAML:
                 self.yaml_revision = UPDATED
                 allowed["ifw-yaml-assessment"] = (path, manifest_sha, actual)

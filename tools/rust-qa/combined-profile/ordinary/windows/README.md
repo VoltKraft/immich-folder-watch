@@ -6,6 +6,12 @@ the ordinary four-target selection. Its original Fedora x64 resolver receipt was
 `74424e01c198fe238e333c39c61ab7f1cd684310`. The seven original file digests and receipt
 digest are in [source-index.json](source-index.json).
 
+The current x64 and ARM64 indices use the Fedora selection at `8c795b9`.
+Its receipt has SHA-256 `160fc80626a72fac84d01c8d7d55e2c522cf6a9c8259cea7acea7a415838a5df`.
+The embedded editor sources include the revised YAML manifest, normalized
+configuration model and scalar scanner. All four targets kept their previous
+registry packages, features, locks and original third-party notices.
+
 Use the pinned toolchain, a full rewrite checkout and the completed single-program compiler
 baseline from the same job. In its x64 Visual Studio developer environment run
 
