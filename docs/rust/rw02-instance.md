@@ -38,6 +38,16 @@ second primary while Rust still owned the first socket. The socket guards
 one launch endpoint. Profile admission still needs cross-session writer
 exclusion and a completed shutdown of the old worker.
 
+At `f8cf167` the signed application and the ordinary Rust GUI also ran as
+private same-ID Flatpak installs on Fedora x64 Xvnc. With the signed GUI
+running, both Rust starts exited before taking the service name. After a
+tray Quit the Rust GUI took over, the signed secondary exited and the
+signed GUI reopened after Rust quit. This run observed two socket
+connections and an empty private install after cleanup. A positive worker
+shutdown was outside this trial. The original `same-id-99ca3yc8/result.json`
+under `artifacts/rust/rw03-linux-legacy-endpoint/reviewed/artifacts/rust/shipping-flatpak-interop/`
+has SHA-256 `99e7c4d54200897bc839dfc020f2575bdb6deeeb60eefd8eb9c91b839963a7d8`.
+
 Build the Rust observer from the pinned workspace, then run the private
 comparison from the repository root. Supply a fresh output directory and
 the locally retained signed Flatpak, reference signing key and native SDK.

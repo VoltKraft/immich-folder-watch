@@ -35,7 +35,10 @@ fn identity(info: &fs::Metadata) -> (u64, u64) {
 fn pin(path: &Path) -> io::Result<File> {
     // Linux O_PATH pins a filesystem node without opening any socket or FIFO for I/O.
     const O_PATH: i32 = 0x200000;
+    #[cfg(target_arch = "x86_64")]
     const O_NOFOLLOW: i32 = 0x20000;
+    #[cfg(target_arch = "aarch64")]
+    const O_NOFOLLOW: i32 = 0x8000;
     File::options()
         .read(true)
         .custom_flags(O_PATH | O_NOFOLLOW)
