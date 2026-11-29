@@ -10,6 +10,13 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+RW-03 now creates the second NTFS name of a staged proposal through its
+held file and directory. Both Windows targets type-checked the file adapter
+and its tests. The two Fedora product tests for creating and reopening a
+stage passed. The native Windows tests cover successful linking, an occupied
+witness and a source path that now names a different file with the same bytes.
+[Stage and native checks](rust/acceptance.md#private-copy-of-a-checked-settings-change).
+
 Two Ubuntu x64 guests at `3c89efc` recovered an acknowledged settings save
 after abrupt termination, one in each SQLite journal mode. The next boot
 confirmed both generations. A separate offline read of each ext4 disk

@@ -9,7 +9,6 @@ use safe_fs::{Directory, FileIdentity, VerifiedFile};
 use sha2::{Digest, Sha256};
 use std::{
     ffi::OsStr,
-    fs,
     io::{self, Read, Seek, Write},
     path::Path,
 };
@@ -130,7 +129,14 @@ impl RecoveryDestination {
         let id = FileIdentity::from_file(&output)?;
         output.write_all(save.yaml())?;
         output.sync_all()?;
-        fs::hard_link(&proposed_path, stage.path.join(WITNESS))?;
+        #[cfg(windows)]
+        stage.directory.link_private_file_noreplace(
+            &output,
+            OsStr::new(PROPOSED),
+            OsStr::new(WITNESS),
+        )?;
+        #[cfg(unix)]
+        std::fs::hard_link(&proposed_path, stage.path.join(WITNESS))?;
         let (_held, _witness) = pair(&stage, PROPOSED, id.to_bytes())?;
         stage.sync()?;
         let proposed = RecoveryFile {

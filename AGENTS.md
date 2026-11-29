@@ -234,6 +234,8 @@ to reconcile project decisions, defaults, and recorded state.
   For a [checked proposal in private storage](docs/rust/acceptance.md#private-copy-of-a-checked-settings-change),
   reopen it in a new process with the independently selected backup root,
   profile ID and sequence. Observe the live SQLite files from another process.
+  On Windows check that the second NTFS name identifies the held proposal
+  and that an occupied witness name preserves its file.
   For [discarding a private proposal](docs/rust/acceptance.md#discarding-a-private-settings-proposal),
   check the original file through an already open reader. Exercise the drained writer
   and the newly opened editor with the existing profile lock.

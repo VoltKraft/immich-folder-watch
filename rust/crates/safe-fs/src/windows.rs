@@ -75,7 +75,7 @@ struct FileIdInfo {
 }
 
 #[repr(C)]
-struct RenameInformation {
+struct LinkOrRenameInformation {
     flags: u32,
     root: RawHandle,
     name_bytes: u32,
@@ -87,7 +87,8 @@ const _: () = assert!(size_of::<UnicodeString>() == 16);
 const _: () = assert!(size_of::<IoStatusBlock>() == 16);
 const _: () = assert!(size_of::<HandleInformation>() == 52);
 const _: () = assert!(size_of::<FileIdInfo>() == 24);
-const _: () = assert!(std::mem::offset_of!(RenameInformation, first_unit) == 20);
+const _: () = assert!(size_of::<LinkOrRenameInformation>() == 24);
+const _: () = assert!(std::mem::offset_of!(LinkOrRenameInformation, first_unit) == 20);
 
 #[link(name = "ntdll")]
 unsafe extern "system" {
@@ -576,19 +577,67 @@ pub(super) fn rename_link(
             "private source link changed",
         )));
     }
-    rename_handle(&file, parent, name).map_err(PublishError::RenameOutcomeUnknown)
+    set_entry_name(&file, parent, name, NameOperation::Rename)
+        .map_err(PublishError::RenameOutcomeUnknown)
 }
 
-fn rename_handle(file: &File, destination: &File, name: RenameName) -> io::Result<()> {
+impl Directory {
+    /// Add a witness for the held single-link file in this private staging directory.
+    /// The caller controls both names and file contents and verifies the resulting
+    /// pair before recording it. An occupied witness is preserved. On error leave
+    /// the incomplete stage in place for inspection.
+    pub fn link_private_file_noreplace(
+        &self,
+        source: &File,
+        source_name: &OsStr,
+        witness: &OsStr,
+    ) -> io::Result<()> {
+        super::validate_child(source_name)?;
+        super::validate_child(witness)?;
+        let named = public_handle(open_entry_for_metadata(&self.0.file, source_name)?)?;
+        let selected = info(&named)?;
+        // FileLinkInformation needs no data access. Reopen the caller's actual
+        // object synchronously so the native status block cannot outlive the call.
+        let link_source = reopen_pinned(source, READ_ATTRIBUTES)?;
+        let held = info(&link_source)?;
+        if held.links != 1
+            || selected.links != 1
+            || !held.agrees_with_entry(held.identity, &selected)
+        {
+            return Err(denied("expected the original single-link private file"));
+        }
+        set_entry_name(
+            &link_source,
+            &self.0.file,
+            RenameName::new(witness)?,
+            NameOperation::Link,
+        )
+    }
+}
+
+#[repr(u32)]
+enum NameOperation {
+    Rename = 10, // FileRenameInformation
+    Link = 11,   // FileLinkInformation
+}
+
+fn set_entry_name(
+    file: &File,
+    destination: &File,
+    name: RenameName,
+    operation: NameOperation,
+) -> io::Result<()> {
     let RenameName { text, name_bytes } = name;
-    let offset = std::mem::offset_of!(RenameInformation, first_unit);
-    let size = (offset + usize::from(name_bytes)).max(size_of::<RenameInformation>());
+    let offset = std::mem::offset_of!(LinkOrRenameInformation, first_unit);
+    let size = (offset + usize::from(name_bytes)).max(size_of::<LinkOrRenameInformation>());
     let mut record = vec![0usize; size.div_ceil(size_of::<usize>())];
     let raw = record.as_mut_ptr().cast::<u8>();
-    let header = raw.cast::<RenameInformation>();
+    let header = raw.cast::<LinkOrRenameInformation>();
     let mut io_status = IoStatusBlock::default();
     // SAFETY: record is pointer-aligned and large enough for the native header
-    // and the counted UTF-16 flexible array. The zero flags forbid replacement.
+    // and the counted UTF-16 flexible array. FILE_LINK_INFORMATION and
+    // FILE_RENAME_INFORMATION share this layout on both supported 64-bit targets.
+    // The zeroed ReplaceIfExists field forbids replacing an existing entry.
     // Target and source handles outlive this synchronous operation.
     let status = unsafe {
         (&raw mut (*header).root).write(destination.as_raw_handle());
@@ -599,7 +648,7 @@ fn rename_handle(file: &File, destination: &File, name: RenameName) -> io::Resul
             &mut io_status,
             raw.cast(),
             size as u32,
-            10,
+            operation as u32,
         )
     };
     check_nt(status)
@@ -645,7 +694,7 @@ impl Transaction {
         destination: &File,
         name: RenameName,
     ) -> io::Result<()> {
-        rename_handle(file, destination, name)
+        set_entry_name(file, destination, name, NameOperation::Rename)
     }
 
     pub(super) fn prepare_rename(&self, _file: &File, name: &OsStr) -> io::Result<RenameName> {

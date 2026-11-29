@@ -1646,6 +1646,16 @@ exclusion of the installed C# writer remains open.
 [Stage format and verifier](../../rust/crates/ifw-persistence/src/recovery/settings_stage.rs) ·
 [Native procedure](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
 
+When creating the Windows proposal's second name, Rust checks the ordinary
+output handle against `proposed.yaml` in the held staging directory. It
+creates `proposed.witness` through that file object and directory with
+NTFS replacement disabled. The stage still reopens and verifies both names
+before writing its receipt. The native regression cases use the same
+write-only creation mode as the application and check an occupied witness
+and a source name rebound to a different file containing identical bytes.
+[Windows adapter](../../rust/crates/safe-fs/src/windows.rs) ·
+[Native file tests](../../rust/crates/safe-fs/tests/handles.rs).
+
 On Fedora x64 four stages passed 28 fresh-process checks. C# reopened four
 copies of the proposed YAML and four corresponding database snapshots.
 The original 604-byte YAML and 45,056-byte database compared byte for byte

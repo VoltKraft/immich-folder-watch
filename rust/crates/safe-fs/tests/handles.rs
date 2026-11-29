@@ -8,6 +8,74 @@ use std::time::{Duration, SystemTime};
 mod support;
 use support::Synthetic;
 
+#[cfg(windows)]
+#[test]
+fn a_held_private_output_gains_a_witness_in_its_own_directory() {
+    let fixture = Synthetic::new();
+    let stage = fixture.root();
+    let source = OsStr::new("proposed.yaml");
+    let witness = OsStr::new("proposed.witness");
+    let mut output = File::options()
+        .write(true)
+        .create_new(true)
+        .open(fixture.0.join(source))
+        .unwrap();
+    output.write_all(b"checked settings").unwrap();
+    output.sync_all().unwrap();
+    let id = FileIdentity::from_file(&output).unwrap().to_bytes();
+    stage
+        .link_private_file_noreplace(&output, source, witness)
+        .unwrap();
+    let (proposal, pin) = stage.open_linked_pair(source, witness, 2, id).unwrap();
+    assert_eq!(
+        std::io::read_to_string(proposal).unwrap(),
+        "checked settings"
+    );
+    assert_eq!(std::io::read_to_string(pin).unwrap(), "checked settings");
+}
+
+#[cfg(windows)]
+#[test]
+fn a_private_witness_preserves_an_occupied_name_and_rejects_a_rebound_source() {
+    let fixture = Synthetic::new();
+    let stage = fixture.root();
+    let source = OsStr::new("proposed.yaml");
+    let witness = OsStr::new("proposed.witness");
+    let path = fixture.0.join(source);
+    let witness_path = fixture.0.join(witness);
+    let mut held = File::options()
+        .write(true)
+        .create_new(true)
+        .open(&path)
+        .unwrap();
+    held.write_all(b"checked").unwrap();
+    held.sync_all().unwrap();
+    fs::write(&witness_path, b"preserve").unwrap();
+    let occupied = stage.open_single_link_file(witness).unwrap();
+    assert_eq!(
+        stage
+            .link_private_file_noreplace(&held, source, witness)
+            .unwrap_err()
+            .kind(),
+        std::io::ErrorKind::AlreadyExists
+    );
+    assert!(occupied.is_current_single_link().unwrap());
+    assert_eq!(fs::read(&witness_path).unwrap(), b"preserve");
+    assert!(stage.open_single_link_file(source).is_ok());
+    drop(occupied);
+    fs::rename(&witness_path, fixture.0.join("occupied")).unwrap();
+    fs::rename(&path, fixture.0.join("original")).unwrap();
+    fs::write(&path, b"checked").unwrap();
+    assert!(
+        stage
+            .link_private_file_noreplace(&held, source, witness)
+            .is_err()
+    );
+    assert!(!stage.entry_present(witness).unwrap());
+    assert!(stage.open_single_link_file(source).is_ok());
+    assert!(stage.open_single_link_file(OsStr::new("original")).is_ok());
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn private_child_rename_preserves_occupied_destinations_and_requires_the_original_directory() {
