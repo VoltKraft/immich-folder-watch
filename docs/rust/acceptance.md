@@ -83,6 +83,11 @@ The same-user writer exclusion and installed WPF handover have their own
 acceptance cases. Exercise interactive-session coverage when two sessions of
 the same standard account are available. [Writer and handover evidence](rw02-cross-session.md).
 
+At `0e4eda9` GitHub marked the ARM64 desktop assessment as failed.
+Its job record has no assigned runner, steps or log. A request to retry
+that job was refused while the parent run was pending. This attempt supplies
+no desktop observation. [Job record](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014138/job/141309025149).
+
 At `bbf7ac1` the ARM64 installed-worker backup and restore passed on the
 private input desktop. On the ordinary hosted desktop each sampled point on
 the WPF client hit a different process's foreground window. The observer
@@ -893,6 +898,36 @@ The Rust HTTP adapter rejects a non-ASCII key before opening a connection
 and returns the original request-header diagnostic. The signed receipt is
 `artifacts/rust/rw03-access-header-oracle/trial-02/verified.json`
 (SHA-256 `6b0d6cde1a1c9b56a8ed29f62f084531f964541d1f960430aee88c451fea062a`).
+
+At `0e4eda9` the clean native Fedora workspace passed all 166 tests and 16
+validation steps. The transport passed 30 unit tests, all 14 access scenarios
+and 76 existing transport scenarios. The extra case sent zero TCP and HTTP
+traffic and produced the original non-ASCII header diagnostic. The joined
+local receipt is `artifacts/rust/rw03-access-connection/native-final-local.json`
+(SHA-256 `be7519ef6779f0beddf418f9370a5c937d8f03131c52cb3f790e57b6eca70571`).
+
+An isolated application build at the same revision resolved the original
+sources together in a single Cargo graph. The existing reviewed directory
+supplied all 173 registry archives. On Fedora x64 the same three-profile
+trial passed with this executable. The other three target graphs were
+resolved offline. Exposing the HTTP adapter in the ordinary product build
+remains an integration step. The comparison is recorded in
+`artifacts/rust/rw03-ordinary-https-library/0e4eda9e64d644699b9fa6640b8da24c55e26072/verified-wire.json`
+(SHA-256 `9768c19b855bf4b4472892b66dea75ee3833d4b4bc84382dbc499d92ab92554a`).
+
+All four native targets ran the product workspace and the real transport at
+`0e4eda9`. The two Ubuntu architectures each passed 166 workspace tests and
+76 transport scenarios. Windows ARM64 passed 159 workspace tests and the
+local Windows Server 2025 x64 guest passed 158. Both Windows targets passed
+24 transport unit tests and 53 transport scenarios. All four peers observed
+the same 22 GETs in 14 access cases, including zero requests for the non-ASCII
+key. The local guest also passed 16 system-proxy cases, restored its original
+settings, exchanged the 122 YAML fixtures with C# and shut down. Its receipt
+is `artifacts/rust/local-windows-server-2025-x64/20261129/rw03-connection-0e4eda9/verified.json`
+(SHA-256 `6bf4b174fd39b815f4f4e182647f9835a7ba889eb0b97da0f4eda3e9cc03921e`).
+[Native workspace jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014311) ·
+[Native transport jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014257) ·
+[Local Windows compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46251014271).
 
 The key fallback, individual permission requests, wiring the result to the
 ordinary editor, live configuration replacement and worker restart remain open.

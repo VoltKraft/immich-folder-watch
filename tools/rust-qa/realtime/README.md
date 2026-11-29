@@ -17,6 +17,9 @@ a connection.
 The x64 Windows compiler archives the inputs for the same check in the local
 guest. [Draft-bound connection decisions](../../../docs/rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft).
 
+The shared test server requires TLS 1.2 or later on every listener, including
+the tunneled TLS listener and the separate peers for normalized drafts.
+
 ## Running the native assessment
 
 Run on each native host from the repository root with the pinned Rust 1.100.0

@@ -516,6 +516,13 @@ def peer(scenario, api="/api", tls=None, handler=Handler):
             tls.set_servername_callback(None)
 
 
+def server_context(certificate, key):
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+    context.load_cert_chain(certificate, key)
+    return context
+
+
 def make_trust(directory):
     openssl = shutil.which("openssl")
     if not openssl and os.name == "nt":
@@ -548,9 +555,7 @@ def make_trust(directory):
         run(*verify, address, str(leaf))
         if address != "127.0.0.1" and run(*verify, "127.0.0.1", str(leaf), check=False).returncode == 0:
             raise ValueError("The different-address certificate unexpectedly names the fixture endpoint")
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.load_cert_chain(leaf, directory / "peer.key")
-        contexts[address] = context
+        contexts[address] = server_context(leaf, directory / "peer.key")
         certificates[address] = hashlib.sha256(ssl.PEM_cert_to_DER_cert(leaf.read_text("ascii"))).hexdigest()
     return contexts, certificates
 
@@ -687,8 +692,7 @@ def run_proxy_scenario(executable, platform_name, name, directory, contexts, red
     trust = directory / ("other.crt" if untrusted else "ca.crt")
     # Both paths name the same origin. Each owns its own TLS context and
     # ClientHello observer, so even a rejected direct attempt is distinguishable.
-    tunneled_tls = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-    tunneled_tls.load_cert_chain(directory / ("peer-4.crt" if wrong_host else "peer-3.crt"), directory / "peer.key")
+    tunneled_tls = server_context(directory / ("peer-4.crt" if wrong_host else "peer-3.crt"), directory / "peer.key")
     with peer("tls", api, contexts["127.0.0.1"], handler) as direct:
         authority = f"127.0.0.1:{direct.server_port}"
         tunnel = FixedTunnel(authority, tunneled_tls, authentication)

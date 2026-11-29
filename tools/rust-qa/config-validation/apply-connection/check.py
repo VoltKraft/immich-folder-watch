@@ -6,14 +6,13 @@ from http.server import BaseHTTPRequestHandler
 import json
 import os
 from pathlib import Path
-import ssl
 import subprocess
 import sys
 import tempfile
 
 from build import ARTIFACTS, HERE, QA, ROOT, digest, fresh
 sys.path.insert(0, str(QA / "realtime"))
-from verify import make_trust, peer, proxy_environment
+from verify import make_trust, peer, proxy_environment, server_context
 
 
 SCENARIOS = {
@@ -98,8 +97,7 @@ def trial(build, destination):
         peers = {}
         ports = []
         for name in SCENARIOS:
-            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-            context.load_cert_chain(temp / "peer-3.crt", temp / "peer.key")
+            context = server_context(temp / "peer-3.crt", temp / "peer.key")
             listener = stack.enter_context(peer(name, tls=context, handler=Observer))
             listener.observed = []
             peers[name] = listener
