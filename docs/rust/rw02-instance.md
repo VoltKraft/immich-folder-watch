@@ -372,6 +372,16 @@ directory with the native GIO bindings.
 python3 -B tools/RustCompatibilityOracle/installed/interop/tray_readback.py artifacts/rust/shipping-flatpak-interop/same-id-wb5pomgt
 ```
 
+On Fedora 45 x64 the same installed comparison also ran with the ordinary
+editor built from the `259ec5a` sources. The observer pins the selected
+compiler generation and checks the complete GUI source list, including the
+YAML reader, against Git. The worker manifest and native Fedora ELF identify
+the measured worker. Both trials observed the two synthetic files and all three
+application exits. In the tray trial Restart replaced sandbox PID 12 with
+PID 63 and Quit stopped the replacement. The independent receipt in
+`artifacts/rust/rw03-yaml-legacy-path-selections/259ec5ae92cfd752d0235b4e0fc6f251a4649a7b/fedora-interop-verified.json`
+has SHA-256 `c015423813950a85498574f3ac59559e18e6c1cbe7f8fb356b02dbc94e4446dd`.
+
 ### Rust startup during a signed worker upload
 
 At `f5e84bc` on Fedora x64, a configured, signed 3.0.4 Flatpak uploaded

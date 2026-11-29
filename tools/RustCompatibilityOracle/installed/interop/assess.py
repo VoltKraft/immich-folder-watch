@@ -31,6 +31,8 @@ HERE = Path(__file__).resolve().parent
 PROBE = 'org.example.IfwInteropProbe'
 EXPECTED_PROBE = '941d9567ad6c827e1b3b668aef6933d93133421b1de25c87c73f7fad75cb341b'
 EXPECTED_WORKER = '1df5522e13556332eb87523337eb4178f28765e4caa67d5945c3a4b38d94f5b0'
+FEDORA_45_WORKER_SOURCES = '272b655cf3040790c2e89456de23ced39598004ff6a0bcfa05bd6a8ebfeda422'
+FEDORA_45_WORKER = '942448297284a54eb6d4c97288a8689ef63c342c14595582f513ffaff6623034'
 HOSTED_WORKERS = {
     'x86_64': 'b6dca5baf73e334819c5aa7984b163b5ced423f0be8f43927e3622982caf0650',
     'aarch64': '18cffe1c63a297d1ac3cc533609ba1281d5cf556bd1299c9e407e8e1b8fdd2ba',
@@ -84,11 +86,8 @@ def pidfd(stack, pid):
 
 
 def gui_source_snapshot(root, recorded, revision=None):
-    qa = root / 'tools/rust-qa/gui'
-    paths = [*sorted((qa / 'src').glob('*.rs')), qa / 'src/tray-icon.argb',
-             qa / 'Cargo.toml', qa / 'Cargo.lock', root / 'rust/Cargo.toml',
-             root / 'rust/crates/desktop-lifecycle/Cargo.toml', root / 'rust/crates/desktop-lifecycle/src/lib.rs']
-    allowed = {p.relative_to(root).as_posix(): p for p in paths}
+    from gui.compiler_inputs import linux_project_sources
+    allowed = {p.relative_to(root).as_posix(): p for p in linux_project_sources(root)}
     require(isinstance(recorded, dict) and recorded.keys() == allowed.keys()
             and 'tools/rust-qa/gui/src/linux_legacy.rs' in allowed,
             'The native GUI source inventory differs from the expected local sources')
@@ -99,12 +98,24 @@ def gui_source_snapshot(root, recorded, revision=None):
         require(hashlib.sha256(contents).hexdigest() == recorded[name], 'The native GUI source binding differs')
         if revision is not None:
             require(contents == subprocess.check_output(['git', 'show', revision + ':' + name], cwd=root),
-                    'The native GUI source differs from the hosted revision: ' + name)
+                    'The native GUI source differs from the selected revision: ' + name)
         snapshot[name] = contents
     return snapshot
 
 
-def inventory_inputs(subject, root, revision, gui_hash, release, out, expected_worker):
+def worker_digest(manifest, arch, hosted):
+    """Select a measured native executable for the Git-archived worker profile."""
+    if hosted:
+        return HOSTED_WORKERS[arch]
+    if hashlib.sha256(manifest).hexdigest() == FEDORA_45_WORKER_SOURCES:
+        release = platform.freedesktop_os_release()
+        require((platform.system(), arch, release.get('ID'), release.get('VERSION_ID')) == ('Linux', 'x86_64', 'fedora', '45'),
+                'This inventory worker was qualified on Fedora 45 x64')
+        return FEDORA_45_WORKER
+    return EXPECTED_WORKER
+
+
+def inventory_inputs(subject, root, revision, gui_hash, release, out, arch, hosted):
     subjects = root / 'artifacts/rust/performance/subjects'
     directory = subject.absolute()
     require(directory.resolve(strict=True) == directory and directory.parent == subjects, 'Expected a local native worker subject')
@@ -114,12 +125,14 @@ def inventory_inputs(subject, root, revision, gui_hash, release, out, expected_w
     manifest = 'tools/rust-qa/performance/worker-inputs.json'
     def original(rev, name):
         return subprocess.check_output(['git', 'show', rev + ':' + name], cwd=root)
-    pins = json.loads(original(revision, manifest))
+    contents = original(revision, manifest)
+    pins = json.loads(contents)
+    expected_worker = worker_digest(contents, arch, hosted)
     require(build['sources'] == pins and build['worker_sha256'] == sha(worker) == expected_worker and
             build['gui_sha256'] == gui_hash, 'The worker, native GUI or pinned source set differs')
     archive_path = out / 'inventory-sources.zip'
     with ZipFile(archive_path, 'x', ZIP_DEFLATED) as archive:
-        archive.writestr(manifest, original(revision, manifest))
+        archive.writestr(manifest, contents)
         for name, expected in sorted(pins.items()):
             blob = original(revision, name)
             require(hashlib.sha256(blob).hexdigest() == expected, 'The reviewed worker source differs: ' + name)
@@ -158,7 +171,8 @@ def outer(same_id, gui_build=None, inventory_subject=None, shipping_upload=False
     if gui_build is None:
         shared.extend('tools/rust-qa/instance/' + name for name in QUALIFIED_SOURCES)
     else:
-        shared.extend(('rust/audit/gui-profile.json', 'rust/audit/gui-text-inputs.json', 'tools/rust-qa/gui/source_profile.py'))
+        shared.extend(('rust/audit/gui-profile.json', 'rust/audit/gui-text-inputs.json', 'tools/rust-qa/gui/source_profile.py',
+                       'tools/rust-qa/gui/compiler_inputs.py', 'tools/rust-qa/gui/publication.py'))
     snapshot = {}
     with ZipFile(out / 'observer-source.zip', 'x', ZIP_DEFLATED) as archive:
         for name in shared:
@@ -182,7 +196,7 @@ def outer(same_id, gui_build=None, inventory_subject=None, shipping_upload=False
             snapshot[relative] = sha(dest)
     frozen_qa = frozen / 'tools/rust-qa'
     legacy = frozen / 'tools/RustCompatibilityOracle/installed/launch'
-    sys.path[:0] = [str(legacy), str(frozen_qa / 'portal-dialog'), str(frozen_qa / 'performance')]
+    sys.path[:0] = [str(legacy), str(frozen_qa / 'portal-dialog'), str(frozen_qa / 'performance'), str(frozen_qa)]
     from run import save, namespaces, APP, COMMITS, SIGNATURES, native_elf_machine
     from graphics import graphics_deployment
     from linux import namespace
@@ -215,8 +229,11 @@ def outer(same_id, gui_build=None, inventory_subject=None, shipping_upload=False
     gui_hash = None
     gui_files = None
     if gui_build is not None:
+        from gui import publication
         build = gui_build.resolve(strict=True)
         require(build.is_relative_to(art.resolve()) and build != art, 'Expected an isolated GUI build')
+        if (build / publication.CURRENT).is_symlink():
+            build = publication.pin_build(build)
         gui = build / 'release/native-gui-assessment'
         receipt = gui.with_suffix('.inputs.json')
         require(all(p.resolve(strict=True) == p and p.is_file() for p in (gui, receipt)), 'Expected local build files')
@@ -229,7 +246,7 @@ def outer(same_id, gui_build=None, inventory_subject=None, shipping_upload=False
                 and evidence['sourceProfileSha256'] == sha(frozen / 'rust/audit/gui-text-inputs.json')
                 and evidence['sourceReconstructionSha256'] == sha(frozen_qa / 'gui/source_profile.py'),
                 'The native GUI binary, compiler or reviewed input profile differs')
-        gui_sources = gui_source_snapshot(root, evidence['sources'], revision if hosted_runtime is not None else None)
+        gui_sources = gui_source_snapshot(root, evidence['sources'], revision)
         with ZipFile(out / 'gui-sources.zip', 'x', ZIP_DEFLATED) as archive:
             for name, contents in sorted(gui_sources.items()):
                 archive.writestr(name, contents)
@@ -239,8 +256,8 @@ def outer(same_id, gui_build=None, inventory_subject=None, shipping_upload=False
     worker = worker_files = None
     if inventory_subject is not None:
         require(same_id and gui_hash, 'The installed worker requires the same-ID native GUI trial')
-        expected_worker = HOSTED_WORKERS[arch] if hosted_runtime is not None else EXPECTED_WORKER
-        worker, worker_files = inventory_inputs(inventory_subject, root, revision, gui_hash, release['commit'], out, expected_worker)
+        worker, worker_files = inventory_inputs(inventory_subject, root, revision, gui_hash, release['commit'], out, arch,
+                                               hosted_runtime is not None)
         native_elf_machine(worker, arch)
     backup = backup_files = None
     if backup_build:

@@ -19,7 +19,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from assess import gui_source_snapshot, inventory_inputs, verify_paths, verify_siblings
+from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, gui_source_snapshot,
+                    inventory_inputs, verify_paths, verify_siblings, worker_digest)
 from installed_backup import build_input, open_database_handle, snapshot
 from shipping_upload import empty_permission_probe, endpoint_tuple, FILENAME, IMAGE, multipart_image, verify_asset_posts
 
@@ -261,6 +262,26 @@ class ConfiguredUploadTests(unittest.TestCase):
 
 
 class IdentityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = str(Path(__file__).resolve().parents[3] / 'rust-qa')
+        cls.enterClassContext(patch.object(sys, 'path', [path, *sys.path]))
+
+    def test_current_worker_uses_only_its_reviewed_fedora_host_and_input_manifest(self):
+        manifest = b'qualified test source inventory'
+        with patch('assess.FEDORA_45_WORKER_SOURCES', hashlib.sha256(manifest).hexdigest()), \
+                patch('assess.platform.system', return_value='Linux'), \
+                patch('assess.platform.freedesktop_os_release', return_value={'ID': 'fedora', 'VERSION_ID': '45'}) as host:
+            self.assertEqual(worker_digest(manifest, 'x86_64', False), FEDORA_45_WORKER)
+            self.assertEqual(worker_digest(manifest + b' ', 'x86_64', False), EXPECTED_WORKER)
+            for arch in HOSTED_WORKERS:
+                self.assertEqual(worker_digest(manifest, arch, True), HOSTED_WORKERS[arch])
+            with self.assertRaisesRegex(RuntimeError, 'Fedora 45 x64'):
+                worker_digest(manifest, 'aarch64', False)
+            host.return_value = {'ID': 'ubuntu', 'VERSION_ID': '24.04'}
+            with self.assertRaisesRegex(RuntimeError, 'Fedora 45 x64'):
+                worker_digest(manifest, 'x86_64', False)
+
     def test_installed_worker_must_match_the_gui_binary_and_reviewed_sources(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
@@ -270,15 +291,15 @@ class IdentityTests(unittest.TestCase):
             (subject / 'ifw-performance-worker').write_bytes(worker)
             digest = hashlib.sha256(worker).hexdigest()
             build = dict(worker_sha256=digest, gui_sha256='original-gui', sources={'source': 'digest'})
-            with patch('assess.subprocess.check_output', return_value=b'{"source":"digest"}'):
+            with patch('assess.subprocess.check_output', return_value=b'{"source":"digest"}'), patch('assess.EXPECTED_WORKER', digest):
                 for field, wrong in [('worker_sha256', 'another-worker'), ('gui_sha256', 'another-gui'), ('sources', {})]:
                     (subject / 'worker.inputs.json').write_text(json.dumps({**build, field: wrong}))
                     with self.subTest(field=field), self.assertRaisesRegex(RuntimeError, 'worker, native GUI or pinned source'):
-                        inventory_inputs(subject, root, 'revision', 'original-gui', 'release', root, digest)
+                        inventory_inputs(subject, root, 'revision', 'original-gui', 'release', root, 'x86_64', False)
                     self.assertFalse((root / 'inventory-sources.zip').exists())
                 (subject / 'worker.inputs.json').write_text(json.dumps(build))
                 with self.assertRaisesRegex(RuntimeError, 'worker, native GUI or pinned source'):
-                    inventory_inputs(subject, root, 'revision', 'original-gui', 'release', root, 'other-host-worker')
+                    inventory_inputs(subject, root, 'revision', 'original-gui', 'release', root, 'x86_64', True)
 
     def test_receipt_cannot_select_files_for_the_native_gui_archive(self):
         with TemporaryDirectory() as tmp:
@@ -286,6 +307,7 @@ class IdentityTests(unittest.TestCase):
             src = root / 'tools/rust-qa/gui/src'
             src.mkdir(parents=True)
             (src / 'linux_legacy.rs').touch()
+            (src.parent / 'Cargo.toml').write_text('[dependencies]\n[target.\'cfg(target_os = "linux")\'.dependencies]\n')
             expected = {'tools/rust-qa/gui/' + p for p in ('Cargo.toml', 'Cargo.lock', 'src/linux_legacy.rs', 'src/tray-icon.argb')}
             expected.update(('rust/Cargo.toml', 'rust/crates/desktop-lifecycle/Cargo.toml', 'rust/crates/desktop-lifecycle/src/lib.rs'))
             for names in (expected | {'../outside'}, expected - {'rust/Cargo.toml'}):
@@ -300,8 +322,11 @@ class IdentityTests(unittest.TestCase):
                 'tools/rust-qa/gui/src/linux_legacy.rs', 'tools/rust-qa/gui/src/tray-icon.argb',
                 'tools/rust-qa/gui/Cargo.toml', 'tools/rust-qa/gui/Cargo.lock', 'rust/Cargo.toml',
                 'rust/crates/desktop-lifecycle/Cargo.toml', 'rust/crates/desktop-lifecycle/src/lib.rs',
+                'tools/rust-qa/yaml/Cargo.toml', 'tools/rust-qa/yaml/src/lib.rs', 'tools/rust-qa/yaml/src/model/writable.rs',
             }
             contents = {name: name.encode() for name in files}
+            contents['tools/rust-qa/gui/Cargo.toml'] = (b'[dependencies]\nifw-yaml-assessment = { path = "../yaml" }\n'
+                                                       b'[target.\'cfg(target_os = "linux")\'.dependencies]\n')
             for name, original in contents.items():
                 path = root / name
                 path.parent.mkdir(parents=True, exist_ok=True)
@@ -311,8 +336,8 @@ class IdentityTests(unittest.TestCase):
             with patch('assess.subprocess.check_output', side_effect=lambda cmd, cwd: git_blobs[cmd[2]]) as git:
                 self.assertEqual(gui_source_snapshot(root, digests, 'reference'), contents)
                 self.assertEqual({call.args[0][2] for call in git.call_args_list}, set(git_blobs))
-                git_blobs['reference:tools/rust-qa/gui/src/linux_legacy.rs'] = b'different committed source'
-                with self.assertRaisesRegex(RuntimeError, 'hosted revision'):
+                git_blobs['reference:tools/rust-qa/yaml/src/model/writable.rs'] = b'different committed source'
+                with self.assertRaisesRegex(RuntimeError, 'selected revision'):
                     gui_source_snapshot(root, digests, 'reference')
                 self.assertEqual(gui_source_snapshot(root, digests), contents)
 
