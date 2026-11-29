@@ -119,13 +119,13 @@ class PermissionObserver(BaseHTTPRequestHandler):
     do_GET = do_POST = do_DELETE = do_PATCH = do_PUT = handle_request
 
 
-def profile(folder, name, port):
+def profile(folder, name, port, *, upload_only=False):
     directory = folder / name
     directory.mkdir(mode=0o700)
     (directory / "qa.marker").write_bytes(b"ifw-apply-connection-qa-v1")
     (directory / "Média").mkdir(mode=0o700)
     named_album = "'  Travel  '" if name == "second" else "''"
-    mode = "' SYNC '" if name == "second" else "'unknown'"
+    mode = "'upload'" if upload_only else ("' SYNC '" if name == "second" else "'unknown'")
     insecure = "true" if name == "second" else "false"
     # The second profile gets a new URL and key in the editor before Apply.
     stored = "previous" if name == "second" else name
@@ -315,19 +315,22 @@ def trusted_trial(binary, out, temp, ca_der, disposable_windows_user):
                         or row["userAgent"] != "immich-folder-watch-gui/3.0.4"):
                     raise ValueError("Unexpected observed HTTP request for " + name)
         # Exercise the whole edited draft during the same temporary CA installation.
-        folder = out / "permissions"
-        folder.mkdir(mode=0o700)
-        (folder / "qa.marker").write_bytes((out / "qa.marker").read_bytes())
-        context = server_context(temp / "peer-3.crt", temp / "peer.key")
-        with peer("permissions", tls=context, handler=PermissionObserver) as listener:
-            listener.observed, listener.errors = [], []
-            config = profile(folder, "second", listener.server_port)
-            test_name = "edited_draft_checks_all_permissions_with_the_original_key"
-            complete = run_test(binary, folder, test_name, [str(listener.server_port)], trust_env)
-            (folder / "peer.json").write_text(json.dumps(listener.observed, indent=2) + "\n")
-            if (not complete or listener.errors or len(listener.observed) != len(PermissionObserver.plan)
-                    or not listener.tls_client_hello.is_set() or digest(folder / "second/config.yaml") != config):
-                raise ValueError("The complete permission check failed; see permissions/peer.json and process.log")
+        for name, test_name, upload_only in (
+            ("permissions", "edited_draft_checks_all_permissions_with_the_original_key", False),
+            ("optional-delete", "optional_delete_denial_allows_the_checked_upload_profile", True),
+        ):
+            folder = out / name
+            folder.mkdir(mode=0o700)
+            (folder / "qa.marker").write_bytes((out / "qa.marker").read_bytes())
+            context = server_context(temp / "peer-3.crt", temp / "peer.key")
+            with peer("permissions", tls=context, handler=PermissionObserver) as listener:
+                listener.observed, listener.errors = [], []
+                config = profile(folder, "second", listener.server_port, upload_only=upload_only)
+                complete = run_test(binary, folder, test_name, [str(listener.server_port)], trust_env)
+                (folder / "peer.json").write_text(json.dumps(listener.observed, indent=2) + "\n")
+                if (not complete or listener.errors or len(listener.observed) != len(PermissionObserver.plan)
+                        or not listener.tls_client_hello.is_set() or digest(folder / "second/config.yaml") != config):
+                    raise ValueError(f"Permission check failed in {folder.name}; see peer.json and process.log")
     return test, trust, checks
 
 
@@ -359,8 +362,9 @@ def trial(build, binary, expected, destination, disposable_windows_user, system_
               "files": {n: r["configSha256"] for n, r in checks.items()}, "test": test,
               "requests": {n: len(r["requests"]) for n, r in checks.items()}}
     if not system_untrusted:
-        folder = out / "permissions"
-        report["permissionCheck"] = {name: digest(folder / name) for name in ("peer.json", "process.log", "second/config.yaml")}
+        for field, name in (("permissionCheck", "permissions"), ("optionalDelete", "optional-delete")):
+            report[field] = {member: digest(out / name / member)
+                             for member in ("peer.json", "process.log", "second/config.yaml")}
     (out / "result.json").write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
     print(json.dumps(report, sort_keys=True))
 

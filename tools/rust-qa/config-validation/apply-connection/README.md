@@ -13,8 +13,13 @@ During the same private CA trial, a fourth profile exercises
 ten permissions, including the four possible routes for adding an asset to
 an album. The peer checks the synthetic key, exact JSON and empty multipart
 bytes. It refuses asset deletion with HTTP 403. The application must return
-that single blocking error with the original snapshot. The request sequence
-and file digest are in `permissions/peer.json` and `result.json`.
+that single blocking error with the original snapshot. The editor has since
+changed and refuses this superseded result. A fifth, upload-only profile
+sends the same fifteen requests. Its delete permission is optional and the
+editor prepares the checked draft after the same HTTP 403. See
+`permissions/peer.json`, `optional-delete/peer.json` and `result.json`.
+When the normal trust store rejects the issuer, the editor returns the
+blocking URL diagnostic before sending an HTTP request.
 
 With the [native toolchain and reviewed workspace sources](../../../../docs/development.md#rust-feasibility-workspace) prepared, run these commands from the repository root on the native target. Use fresh output directories.
 

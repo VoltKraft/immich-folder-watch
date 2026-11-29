@@ -1391,6 +1391,14 @@ The signed shipping caller's save and restart outcomes are recorded above.
 Publishing under established legacy-writer exclusion and restarting the
 worker on the saved configuration remain open.
 
+The native Fedora TLS test ran the complete sequence twice. The peer
+returned HTTP 403 for asset deletion on both sets of fifteen requests.
+The editor refused the superseded sync attempt and prepared the current
+upload-only draft where deletion was optional. In a third trial the
+untrusted issuer blocked preparation before any HTTP request. The input
+files retained their original digests throughout.
+[Native test and reports](../../tools/rust-qa/config-validation/apply-connection/README.md).
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)

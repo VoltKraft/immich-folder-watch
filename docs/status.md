@@ -11,11 +11,14 @@ The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-impleme
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
 The Linux application now shares its launch socket implementation with the
-installed Rust GUI. In two launch orders the Fedora test exercised the signed
-3.0.4 coordinator against the product socket. The same configuration could
+installed Rust GUI. On Fedora the signed 3.0.4 coordinator and the original signed GUI
+each ran in both launch orders with Rust. The same configuration could
 still start a second signed primary using another runtime directory.
 [Linux launch endpoint and signed comparison](rust/rw02-instance.md#linux-launch-endpoint-in-the-product).
 
+At `9ae7773` Fedora passed 254 workspace tests and all 18 validation steps.
+A subsequent private TLS trial prepared an edited upload-only draft after
+an optional permission denial. Superseded and untrusted attempts were refused.
 The settings editor now binds a complete access result to a single apply
 attempt and its original file. Independently, the drained storage worker
 can back up its committed database with the original YAML while retaining

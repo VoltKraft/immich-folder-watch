@@ -2,11 +2,12 @@
 use ifw_immich::access::{PermissionRequirements, connection::ConnectionStep};
 use ifw_persistence::config_file::ConfigDirectory;
 use ifw_persistence::config_yaml::{LegacyTextProfile, RuntimeConfig, decode_with_profile};
-use immich_folder_watch::settings_session::SettingsSession;
-use immich_folder_watch::{ApplyCheckError, check_apply_connection_http};
+use immich_folder_watch::settings_session::{PrepareApplyError, SettingsSession};
+use immich_folder_watch::{ApplyCheckError, check_apply_access_http, check_apply_connection_http};
 use std::{
     fs,
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 const MARKER: &[u8] = b"ifw-apply-connection-qa-v1";
@@ -43,7 +44,7 @@ fn select_profile(path: &Path) -> ConfigDirectory {
     selected
 }
 
-fn load(root: &Path, name: &str, port: u16, key: &str) -> (SettingsSession, RuntimeConfig) {
+fn load(root: &Path, name: &str, port: u16, key: &str) -> (SettingsSession, Arc<RuntimeConfig>) {
     let folder = root.join(name);
     let profile = LegacyTextProfile::IcuUnicode15_1;
     let mut session = SettingsSession::open(select_profile(&folder), profile).unwrap();
@@ -58,7 +59,7 @@ fn load(root: &Path, name: &str, port: u16, key: &str) -> (SettingsSession, Runt
             )
             .unwrap();
     }
-    let runtime = session.runtime_settings().unwrap();
+    let runtime = session.begin_apply().unwrap();
     let view = runtime.settings();
     assert_eq!(view.watch.sources.len(), 1);
     assert_eq!(Path::new(&view.watch.sources[0].path), folder.join("Média"));
@@ -133,8 +134,8 @@ async fn two_checked_drafts_and_a_local_refusal() {
         errors[0].to_string(),
         "retry.maxAttempts must be greater than zero."
     );
-    assert!(std::ptr::eq(prior.draft(), &first));
-    assert!(std::ptr::eq(latest.draft(), &second));
+    assert!(std::ptr::eq(prior.draft(), first.as_ref()));
+    assert!(std::ptr::eq(latest.draft(), second.as_ref()));
     for (checked, album, sync, via) in [
         (&prior, false, false, "server/ping"),
         (&latest, true, true, "server-info"),
@@ -160,7 +161,6 @@ async fn two_checked_drafts_and_a_local_refusal() {
 #[ignore = "requires the private TLS permission peer and an editable synthetic profile"]
 async fn edited_draft_checks_all_permissions_with_the_original_key() {
     use ifw_immich::access::CheckState;
-    use immich_folder_watch::check_apply_access_http;
 
     let root = private_root();
     let port: u16 = std::env::var("IFW_APPLY_PORTS").unwrap().parse().unwrap();
@@ -171,7 +171,7 @@ async fn edited_draft_checks_all_permissions_with_the_original_key() {
     let checked = check_apply_access_http(&draft, Path::is_dir, "3.0.4")
         .await
         .unwrap();
-    assert!(std::ptr::eq(checked.draft(), &draft));
+    assert!(std::ptr::eq(checked.draft(), draft.as_ref()));
     let report = checked.result();
     assert_eq!(report.url.state, CheckState::Passed);
     assert_eq!(report.api_key.state, CheckState::Passed);
@@ -190,7 +190,42 @@ async fn edited_draft_checks_all_permissions_with_the_original_key() {
         report.blocking_errors().collect::<Vec<_>>(),
         ["Asset Delete: Trash assets is not permitted for this API key."]
     );
+    assert!(matches!(
+        session.prepare_apply(checked),
+        Err(PrepareApplyError::Superseded)
+    ));
     session.recheck_original().unwrap();
+}
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "requires the private TLS peer and an edited upload-only profile"]
+async fn optional_delete_denial_allows_the_checked_upload_profile() {
+    use ifw_immich::access::CheckState;
+    let root = private_root();
+    let port: u16 = std::env::var("IFW_APPLY_PORTS").unwrap().parse().unwrap();
+    let (mut session, draft) = load(&root, "second", port, "synthetic-second");
+    let checked = check_apply_access_http(&draft, Path::is_dir, "3.0.4")
+        .await
+        .unwrap();
+    let report = checked.result();
+    assert_eq!(report.permission_results.len(), 10);
+    assert!(
+        report
+            .permission_results
+            .iter()
+            .any(|row| row.permission_name == "asset.delete"
+                && row.outcome.state == CheckState::Failed
+                && !row.blocks_config_verification)
+    );
+    assert!(report.blocking_errors().next().is_none());
+    let prepared = session
+        .prepare_apply(checked)
+        .unwrap()
+        .recheck_source()
+        .unwrap();
+    let expected = draft.prepare_save().unwrap();
+    assert_eq!(prepared.original_sha256(), expected.original_sha256());
+    assert_eq!(prepared.yaml_byte_length(), expected.yaml().len());
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -200,25 +235,29 @@ async fn ordinary_apply_rejects_an_untrusted_tls_peer() {
     let port: u16 = std::env::var("IFW_APPLY_PORTS").unwrap().parse().unwrap();
     assert_ne!(port, 0);
     let (mut session, draft) = load(&root, "untrusted", port, "synthetic-untrusted");
-    let check = check_apply_connection_http(&draft, Path::is_dir, "3.0.4")
+    let checked = check_apply_access_http(&draft, Path::is_dir, "3.0.4")
         .await
         .unwrap();
-    session.recheck_original().unwrap();
-    let connection = check.connection();
-    assert!(std::ptr::eq(check.draft(), &draft));
-    assert_eq!(connection.next(), ConnectionStep::UrlFailed);
+    assert!(std::ptr::eq(checked.draft(), draft.as_ref()));
+    let report = checked.result();
+    assert_eq!(report.url.state, ifw_immich::access::CheckState::Failed);
     assert_eq!(
-        connection.url().state,
-        ifw_immich::access::CheckState::Failed
-    );
-    assert_eq!(
-        connection.url().message,
+        report.url.message,
         "URL check failed. URL check failed for 'server-info': The request to the configured Immich server failed."
     );
     assert_eq!(
-        connection.api_key().state,
+        report.api_key.state,
         ifw_immich::access::CheckState::NotChecked
     );
+    let errors = report
+        .blocking_errors()
+        .map(|message| message.into_owned())
+        .collect::<Vec<_>>();
+    assert!(!errors.is_empty());
+    assert!(
+        matches!(session.prepare_apply(checked), Err(PrepareApplyError::Blocked(actual)) if actual == errors)
+    );
+    session.recheck_original().unwrap();
 }
 
 /// A private directory for the file-handle checks which run without a server.
