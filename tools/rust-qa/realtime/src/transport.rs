@@ -15,6 +15,10 @@ use tokio_tungstenite::tungstenite::{
 
 use crate::Error;
 
+#[path = "access_http.rs"]
+mod access_http;
+pub(crate) use access_http::AccessHttp;
+
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 
 pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -421,6 +425,16 @@ impl Transport {
     }
 
     async fn send(&self, request: RequestBuilder) -> Result<Response, Error> {
+        self.send_with_body_budget(request, Duration::ZERO).await
+    }
+
+    // The configuration checker reads diagnostics under a separate deadline
+    // after the headers arrive. Proxy retries share the original header budget.
+    async fn send_with_body_budget(
+        &self,
+        request: RequestBuilder,
+        body_budget: Duration,
+    ) -> Result<Response, Error> {
         if let Some(proxy) = &self.tls_proxy {
             let retry = request.try_clone().ok_or(Error::Protocol)?;
             let deadline = tokio::time::Instant::now() + REQUEST_TIMEOUT;
@@ -433,7 +447,7 @@ impl Transport {
                         .checked_duration_since(tokio::time::Instant::now())
                         .ok_or(Error::Timeout)?;
                     let request = RequestBuilder::from_parts(authenticated, retry.build()?);
-                    Ok(request.timeout(remaining).send().await?)
+                    Ok(request.timeout(remaining + body_budget).send().await?)
                 }
                 Ok(response) => Ok(response),
             };
@@ -476,7 +490,7 @@ impl Transport {
         let remaining = deadline
             .checked_duration_since(tokio::time::Instant::now())
             .ok_or(Error::Timeout)?;
-        *retry.timeout_mut() = Some(remaining);
+        *retry.timeout_mut() = Some(remaining + body_budget);
         Ok(self.client.execute(retry).await?)
     }
 

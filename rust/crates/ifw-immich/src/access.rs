@@ -1,6 +1,11 @@
 //! Immich access-check results and their user-facing diagnostics.
 
+pub mod connection;
+
 use std::borrow::Cow;
+
+mod requirements;
+pub use requirements::PermissionRequirements;
 
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub enum CheckState {

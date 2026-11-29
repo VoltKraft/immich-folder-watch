@@ -418,6 +418,14 @@ fn read_extensions<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Arc<[St
 }
 
 impl Source {
+    pub fn album_name(&self) -> &str {
+        &self.album_name
+    }
+
+    pub fn sync_mode(&self) -> &str {
+        &self.sync_mode
+    }
+
     /// Normalized extensions, including inherited watch defaults.
     pub fn extensions(&self) -> &[String] {
         &self.extensions

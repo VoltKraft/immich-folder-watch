@@ -201,6 +201,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "immich-folder-watch"
+version = "0.0.0"
+dependencies = [
+ "ifw-immich",
+ "ifw-persistence",
+]
+
+[[package]]
 name = "itoa"
 version = "1.0.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"

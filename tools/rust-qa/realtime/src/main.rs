@@ -1,6 +1,7 @@
 //! Loopback-only RW-02 harness for the actual Rust network adapter.
 #![forbid(unsafe_code)]
 
+mod access_body;
 #[cfg(target_os = "linux")]
 mod digest_proxy;
 mod plaintext_proxy;
@@ -219,7 +220,46 @@ fn fixture_proxy(
     Ok(proxy.route())
 }
 
+async fn access_probe(base: &str, mode: &str, root: &str) -> Result<(), Error> {
+    use ifw_immich::access::connection::{AccessTarget, check_connection};
+    let url = Url::parse(base).map_err(|_| Error::Origin)?;
+    let allow_http = match (url.scheme(), mode) {
+        ("https", "https") => false,
+        ("http", "allow-http") => true,
+        _ => return Err(Error::Origin),
+    };
+    if url.port().is_none()
+        || !url
+            .host_str()
+            .and_then(|h| h.trim_matches(['[', ']']).parse::<IpAddr>().ok())
+            .is_some_and(|addr| addr.is_loopback())
+    {
+        return Err(Error::Origin);
+    }
+    let target = AccessTarget::new(base, "synthetic", allow_http);
+    let mut transport = transport::AccessHttp::new(target, "3.0.4", fixture_roots(root)?, None)?;
+    let result = check_connection(target, &mut transport)
+        .await
+        .map_err(|_| Error::Disconnected)?;
+    println!(
+        "{}",
+        serde_json::json!({
+            "next": format!("{:?}", result.next()),
+            "urlState": format!("{:?}", result.url().state),
+            "urlMessage": result.url().message,
+            "keyState": format!("{:?}", result.api_key().state),
+            "keyMessage": result.api_key().message,
+        })
+    );
+    Ok(())
+}
+
 async fn probe(args: &[String]) -> Result<(), Error> {
+    if let [op, base, mode, root] = args
+        && op == "access-get"
+    {
+        return access_probe(base, mode, root).await;
+    }
     let [url, mode, root, budget, retry, period, extra @ ..] = args else {
         return Err(Error::Protocol);
     };

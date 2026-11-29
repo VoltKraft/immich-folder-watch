@@ -112,7 +112,7 @@ def main():
             result["probeSha256"] = digest(subject)
             if compiled.get("mode") == "build-only":
                 if (compiled["steps"].get("unit-build") != 0
-                        or {"format", "clippy", "sessions", "unit"}.intersection(compiled["steps"])):
+                        or {"format", "clippy", "sessions", "access-check", "unit"}.intersection(compiled["steps"])):
                     raise ValueError("Expected compiler-only output before executing guest tests")
                 unit = unpack_subject(archive, "ifw-realtime-unit.exe", native, compiled["outputs"]["ifw-realtime-unit.exe"])
                 result["unitSha256"] = digest(unit)
@@ -122,6 +122,14 @@ def main():
                 result["unitAvailability"] = "compiler archive did not include a unit executable"
             else:
                 raise ValueError("Unrecognized compiler artifact")
+            access_fixture = "tools/rust-qa/realtime/access_check.py"
+            if access_fixture in compiled["sourceFiles"]:
+                step("access-check", [sys.executable, "-B", source / access_fixture, "--probe", subject,
+                                      "--output", output / "access-check.json"], 240)
+                access = json.loads((output / "access-check.json").read_bytes())
+                if access["probeSha256"] != result["probeSha256"]:
+                    raise ValueError("The access check used a different executable")
+                result["accessCheckCases"] = len(access["cases"])
             step("sessions", [sys.executable, source / "tools/rust-qa/realtime/verify.py",
                               "--probe", subject, "--output", output / "sessions.json"], 600)
             sessions = json.loads((output / "sessions.json").read_text(encoding="utf-8"))

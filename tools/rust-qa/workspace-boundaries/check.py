@@ -22,6 +22,7 @@ ROLES = {
     "desktop-lifecycle": "generic lifecycle policy",
     "desktop-platform-log": "generic native log adapter",
     "safe-fs": "generic native filesystem adapter",
+    "immich-folder-watch": "product desktop composition root",
     "ifw-immich": "product transport adapter",
     "ifw-legacy": "product legacy codec",
     "ifw-persistence": "product SQLite persistence adapter",

@@ -90,7 +90,7 @@ def main():
     if args.build_only:
         record["mode"] = "build-only"
     for file in sorted([p for p in HERE.glob("*") if p.is_file()] + list((HERE / "src").glob("*.rs"))
-                       + list((ROOT / "rust/crates/ifw-immich/src").glob("*.rs"))
+                       + list((ROOT / "rust/crates/ifw-immich/src").rglob("*.rs"))
                        + [ROOT / "rust/Cargo.toml", ROOT / "rust/.cargo/config.toml", ROOT / "rust/crates/ifw-immich/Cargo.toml",
                           ROOT / "rust/toolchain-inputs.json", QA / "audit-graph.py", QA / "check-toolchain.py",
                           QA / "storage/evidence.py"]):
@@ -148,6 +148,8 @@ def main():
             # Replay the compiler's actual executable alongside the installed reference.
             binary = Path(shutil.copy2(binary, output / binary.name))
         if not args.build_only:
+            step("access-check", [sys.executable, "-B", HERE / "access_check.py",
+                                  "--probe", binary, "--output", output / "access-check.json"])
             step("sessions", [sys.executable, HERE / "verify.py", "--probe", binary, "--output", output / "sessions.json"])
         record["passed"] = True
     finally:
