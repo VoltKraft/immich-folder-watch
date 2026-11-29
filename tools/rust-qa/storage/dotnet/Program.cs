@@ -24,6 +24,11 @@ internal static class Program
             await ProductClock.RunAsync(clockRoot, clockPhase);
             return;
         }
+        if (args is ["--product-source-reads", var readRoot, var readMode])
+        {
+            await ProductSourceReads.RunAsync(readRoot, readMode);
+            return;
+        }
         if (args is ["--product-mappings", var mappingRoot, var mappingMode, var mappingPhase, var mappingOperation])
         {
             await ProductMappings.RunAsync(mappingRoot, mappingMode, mappingPhase, mappingOperation);

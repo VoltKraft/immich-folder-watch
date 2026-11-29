@@ -25,6 +25,7 @@ from product_initialization import run as run_initialization
 from product_mappings import run as run_mappings
 from product_recovery import run as run_recovery
 from product_repairs import observation as repair_observation
+from product_source_reads import run as run_source_reads
 from product_startup import run as run_startup
 from realtime.guest import verify_host, verify_sources
 from workspace_sources import mapping_hashes
@@ -38,10 +39,11 @@ BACKUP = 'wal_snapshot.exe'
 INITIALIZER = 'initialize_profile.exe'
 CLOCK = 'account_history.exe'
 MAPPINGS = 'mapping_operations.exe'
+READS = 'source_reads.exe'
 STARTUP = 'storage_startup.exe'
 WORKER_BACKUP = 'worker_snapshot.exe'
 WORKER_VALIDATOR = 'worker_activity_backup.exe'
-PROGRAMS = {EXE, WRITER, READER, REPAIRS, BACKUP, INITIALIZER, CLOCK, MAPPINGS, STARTUP, WORKER_BACKUP, WORKER_VALIDATOR}
+PROGRAMS = {EXE, WRITER, READER, REPAIRS, BACKUP, INITIALIZER, CLOCK, MAPPINGS, READS, STARTUP, WORKER_BACKUP, WORKER_VALIDATOR}
 WORKER_TESTS = 'worker-tests/ImmichFolderWatch.Tests.Core.dll'
 DLL = 'dotnet/StorageReadback.dll'
 DOTNET = '21a46f1e5235cf4e844b9de5429f0e198b9c97a41f0503a66442f1d639ca3ee6'
@@ -83,6 +85,10 @@ def unpack(archive, expected, revision, fixtures, scratch):
             startup = {'rust/apps/immich-folder-watch/examples/storage_startup.rs',
                        'rust/apps/immich-folder-watch/src/storage_session.rs', 'tools/rust-qa/storage/product_startup.py',
                        'tools/rust-qa/storage/dotnet/ProductStartup.cs'}
+            reads = {'rust/crates/ifw-persistence/examples/source_reads.rs', 'rust/crates/ifw-persistence/src/mapping_read.rs',
+                     'tools/rust-qa/storage/product_source_reads.py', 'tools/rust-qa/storage/dotnet/ProductSourceReads.cs'}
+            if not reads <= sources.keys():
+                raise ValueError('Missing product source read or shipping observer compiler inputs')
             if not startup <= sources.keys():
                 raise ValueError('Missing application storage startup or shipping observer compiler inputs')
             if json.loads(kit.read('compiler/native-graph.json')) != inputs['target_graphs'][TARGET]:
@@ -101,6 +107,7 @@ def verify_compiler_inputs(area, files):
         raise ValueError('Missing shipping worker test or compiler inputs')
     for exe, project, log in ((CLOCK, 'ifw-persistence', 'product-build.log'),
                               (MAPPINGS, 'ifw-persistence', 'product-build.log'),
+                              (READS, 'ifw-persistence', 'product-build.log'),
                               (STARTUP, 'immich-folder-watch', 'app-storage-build.log'),
                               (INITIALIZER, 'ifw-persistence', 'product-build.log'),
                               (WORKER_BACKUP, 'ifw-persistence', 'product-build.log'),
@@ -223,6 +230,7 @@ def run(archive, expected, output, dotnet, worker_sdk):
                               str(dotnet), env, 'windows', 'x64')
         clocks = run_clock(output / 'product-clock', area / CLOCK, area / DLL, str(dotnet), env, 'windows', 'x64')
         mappings = run_mappings(output / 'product-mappings', area / MAPPINGS, area / DLL, str(dotnet), env, 'windows', 'x64')
+        reads = run_source_reads(output / 'product-source-reads', area / READS, area / DLL, str(dotnet), env, 'windows', 'x64')
         activities = worker_restarts(output, area, revision, worker_sdk, env)
     rust, csharp = native_results(databases, inputs)
     verify_fixture(fixtures, 'windows')
@@ -230,7 +238,7 @@ def run(archive, expected, output, dotnet, worker_sdk):
                'archiveSha256': expected, 'dotnetSha256': DOTNET, 'host': platform.node(), 'os': platform.platform(),
                'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'productRepairs': repairs,
                'productBackup': backups, 'productInitialization': initialization, 'productRecovery': recovery,
-               'productClock': clocks, 'productMappings': mappings, 'productStartup': startup,
+               'productClock': clocks, 'productMappings': mappings, 'productSourceReads': reads, 'productStartup': startup,
                'workerActivity': activities,
                'files': {p.relative_to(output).as_posix(): sha256(p)
                                                         for p in sorted(output.rglob('*')) if p.is_file()}})

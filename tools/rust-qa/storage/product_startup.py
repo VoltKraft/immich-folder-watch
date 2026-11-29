@@ -80,6 +80,8 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
         source = profile / "sync-state.db"
         reference = area / "reference.db"
         seed(source, sql, other, mode == "sensitive")
+        if command([*csharp, "--product-startup", area, "1", "seed-source"], env, area / "seed-source.json") != {"inserted": 2}:
+            raise ValueError("Expected two scoped mappings for the configuration's first source")
         shutil.copyfile(standalone(source), reference)
         external_id = hashlib.sha256(f"synthetic-startup/{os_name}/{journal}".encode()).hexdigest()
         approved = command([*csharp, "--check-migration-config", area, "profile/config.yaml"], env, area / "approval.json")
@@ -127,7 +129,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             expired = 2 if phase == 1 else 1
             shipping_fields = {**identity, "account": account, "restored": restored, "expired": expired,
                                "activeClock": COMPLETED_TICKS, "otherClock": 638_447_798_451_234_567,
-                               "activeAlbum": None, "otherAlbum": "album-other"}
+                               "activeAlbum": None, "otherAlbum": "album-other", "configuredSourceRead": True}
             if any(ref[k] != v for k, v in shipping_fields.items()) or observed != {**ref, "restored": None, "expired": None}:
                 raise ValueError("The shipping store reopened different clocks, ownership or mappings")
             remaining = {"other-account.jpg", "removed-next.jpg"} if phase == 1 else {"other-account.jpg"}
@@ -135,7 +137,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
                 raise ValueError("The future tombstone was not retained through its own expiry")
             startup_fields = {"history": [None, ref["restored"]], "expired": ref["expired"], "revoked": int(phase == 1),
                               "failedWrites": 0, "stopped": True, "clockAfterRestore": True,
-                              "contendedAtClock": True, "competingProcess": True}
+                              "contendedAtClock": True, "competingProcess": True, "configuredSourceRead": ref["configuredSourceRead"]}
             if any(started[k] != v for k, v in startup_fields.items()):
                 raise ValueError("The application startup and shipping worker sequence disagree")
             if any(comparable(state(file)) != comparable(expected) for file in (source, copy, reference)):

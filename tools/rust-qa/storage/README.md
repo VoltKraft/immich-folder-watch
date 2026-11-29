@@ -205,6 +205,35 @@ It also compares the complete schema, journal, album and account history
 with the original fixture. The two phase databases, requests, readbacks and
 native program hashes are in `product-mappings/`.
 
+### Reading a source and individual files
+
+Run `--product-mappings` to compare the Rust worker's source lists and
+point reads with `GetSourceEntriesAsync` and `GetAsync` from the shipping
+.NET store. Each native job creates a UTF-8, UTF-16LE and UTF-16BE database
+in each of the native, explicit sensitive and explicit insensitive path
+modes. The original .NET process supplies its invariant-uppercase table
+digest. The Rust worker selects the matching qualified table. Both readers
+check the eleven shipping fields and SQLite byte order against the marked
+fixture. The Rust checks also compare the signed ROWID and both stored keys. The cases cover distinct accounts at the same path, null and empty
+assets, 64-bit sizes, past and future tombstones, malformed selected clocks
+and a valid neighbor on the same connection.
+
+The shipping queries also establish the reference outcome when a Rust
+read budget is too small or the original casing cannot be established.
+The Rust receipt must contain the corresponding error and a later ordinary
+read must succeed. The runner checks the Rust database byte for byte and
+reopens the shipping copy to compare its complete catalog, rows and ROWIDs.
+`product-source-reads/` retains the inputs, programs and separate
+ordinal outcomes. The Windows x64 compiler stages `source_reads.exe`;
+the local guest returns `productSourceReads` in its receipt.
+
+With `--product-initialization`, each application startup separately queries
+the first source from the approved YAML using both operations. Its configured
+path has surrounding whitespace and a relative parent component. The fixture
+puts the same relative file under a second account with a different size.
+Both shipping readers and the running Rust session check the selected row
+after startup expiration in the rollback and WAL profiles.
+
 ### Restore after a synthetic download
 
 `--worker-activity` adds the shipping worker to the same native SQLite

@@ -1,7 +1,9 @@
 //! Start the application storage session on a marked private interoperability profile.
 use ifw_persistence::{
-    config_file::ConfigFileError, config_yaml::LegacyTextProfile, initialization::SourceJournal,
-    worker::SubmitError,
+    config_file::ConfigFileError,
+    config_yaml::LegacyTextProfile,
+    initialization::SourceJournal,
+    worker::{MappingReadBudget, SubmitError},
 };
 use immich_folder_watch::storage_session::{
     StartupProfile, StorageSession, StorageStartError, UtcTicks,
@@ -140,6 +142,30 @@ fn main() -> Result<(), Box<dyn Error>> {
     {
         return Err("running worker and restored status disagree".into());
     }
+    // The approved YAML spells its first source this way. Its path is relative
+    // to the configuration directory and the second account owns the same key.
+    let source = session.mapping_source(" media/../Média ")?;
+    let budget = MappingReadBudget {
+        max_rows: 2,
+        max_bytes: 32 * 1024,
+    };
+    let listed = handle
+        .try_get_source_entries(source.clone(), budget)?
+        .wait()?;
+    let point = handle
+        .try_get_mapping(source.file("scoped-read.jpg")?, budget)?
+        .wait()?;
+    let ([listed], Some(point)) = (listed.as_slice(), point) else {
+        return Err("unexpected number of configured fixture rows".into());
+    };
+    if listed.rowid != point.rowid
+        || point.account_scope != *account
+        || point.file_size != 77
+        || point.asset_id.as_deref() != Some("configured-fixture")
+        || point.relative_path != "scoped-read.jpg"
+    {
+        return Err("unexpected configured fixture mapping".into());
+    }
     if sequence == 1 {
         handle
             .try_record_successful_sync(
@@ -164,7 +190,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "{{\"backup\":\"{generation}\",\"version\":{fixture_version},\"accounts\":true,\"albums\":true,\
           \"repairs\":true,\"history\":[null,{restored}],\"clockAfterRestore\":true,\
           \"contendedAtClock\":true,\"competingProcess\":true,\"revoked\":{revoked},\"expired\":{expired},\
-          \"failedWrites\":{failed},\"stopped\":true}}"
+          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true}}"
     );
     Ok(())
 }

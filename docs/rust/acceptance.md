@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates file mappings](#rw-03-ordinary-file-mapping-writes). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates mappings](#rw-03-ordinary-file-mapping-writes) and [reads a source or a single file](#rw-03-source-and-file-mapping-reads). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -1423,6 +1423,19 @@ is `65707665a8c75eade8e995138c097e7d203dd1353be32382cc14d4d6cf6e6ec0`.
 [Windows x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271665426) ·
 [Windows x64 storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46271665596).
 
+At `66f3f59` the revised synthetic observer checked all four startups on
+each native target. Ubuntu x64 and ARM64 each passed 211 workspace tests
+and Windows ARM64 passed 197. Each of these three original storage archives
+bound 398 source files, four callback and four separate-process lock
+refusals, and four shipping worker restarts. On the local x64 VM the
+returned storage archive contained 1,325 verified files and all four
+original recovery generations. Its SHA-256 was
+`a1a03071140a1a05077152b282bd0ed2a34acce0a53ae3ff71d2c98fb5b070f9`.
+The three hosted archive readbacks are bound in
+`artifacts/rust/rw03-app-storage-hosted/66f3f59e0f1e/verified.json` (SHA-256
+`073ca1d3a8c46797d8f28acd9678776e1b87d32b06f6de32dde9e733f99cd26e`).
+[Native workspace and storage run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46273856517).
+
 At `18ef06a`, the signed 3.0.4 worker supplied 76 storage observations across
 eleven private startup profiles on Fedora x64. Seven runs reached their first
 watch-source query after a watcher I/O diagnostic. For both WAL and rollback
@@ -1515,12 +1528,22 @@ and database-native ordering. All 138 persistence tests passed. In three
 16,384-entry trials the median of 120 mixed hit and miss lookups following
 a complete list fell from 312 ms to 0.236 ms. The initial list took
 0.96–1.14 s. A commit on another connection caused one fresh scan before
-subsequent indexed lookups. The local comparison receipt is
-`artifacts/rust/rw03-source-read-replay/warm-read-01/report.json` (SHA-256
-`d817a6ab4725ca80d727192342df2bf5265264c012ece6a6490c2f5c412062fd`).
+subsequent indexed lookups. The independent replay rebuilt the reader from the clean
+`95e6c19` checkout and verified its input files against the Git objects.
+Its receipt is `artifacts/rust/rw03-source-read-replay/exact-95e6c19/report.json`
+(SHA-256 `dd09bcd9d595197013e5af34a01649dd5f7a01147f4285162a531418863c82f0`).
 The source and timing receipt is
 `artifacts/rust/rw03-source-read-implementation/verified.json` (SHA-256
 `59d4465190382c043fdd4b9b10d74fc181ec73ff9527319b4e86057a2c620205`).
+
+The permanent Fedora fixture also exercised the native default path mode.
+Both libraries ran 411 queries over nine profiles. Rust checked every
+returned column, physical key and row ID. The four application starts
+resolved a relative source with surrounding whitespace against the approved
+configuration and selected the right account when both contained the same
+filename. Both observers rejected an intentionally incorrect expected file
+size before reporting success.
+[Native comparison and commands](../../tools/rust-qa/storage/README.md#reading-a-source-and-individual-files).
 
 ### RW-03 ordinary file mapping writes
 

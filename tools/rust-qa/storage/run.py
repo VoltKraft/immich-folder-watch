@@ -27,6 +27,7 @@ from product_initialization import run as compare_initialization
 from product_mappings import run as compare_mappings
 from product_recovery import run as compare_recovery
 from product_repairs import observation as repair_observation
+from product_source_reads import run as compare_source_reads
 from product_startup import run as compare_startup
 
 
@@ -130,7 +131,7 @@ def main() -> int:
     parser.add_argument("--product-clock", action="store_true",
                         help="Exchange account transfer completions with the shipping store across restarts")
     parser.add_argument("--product-mappings", action="store_true",
-                        help="Exchange ordinary mapping writes with the shipping store and verify all four tables across restarts")
+                        help="Compare ordinary mapping writes, bounded source and point reads with the shipping store")
     parser.add_argument("--product-initialization", action="store_true",
                         help="Compare legacy initialization and the application's storage startup with the shipping store")
     parser.add_argument("--repair-codec", action="store_true",
@@ -367,7 +368,7 @@ def main() -> int:
             if product_clock:
                 examples.append("account_history")
             if product_mappings:
-                examples.append("mapping_operations")
+                examples.extend(["mapping_operations", "source_reads"])
             if product_initialization:
                 examples.append("initialize_profile")
             if worker_handoff:
@@ -408,6 +409,9 @@ def main() -> int:
         if product_mappings and not args.compile_for_local_vm:
             result["productMappings"] = compare_mappings(output / "product-mappings", binaries["mapping_operations"],
                                                           assembly, dotnet, env, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+            result["productSourceReads"] = compare_source_reads(
+                output / "product-source-reads", binaries["source_reads"], assembly, dotnet, env,
+                native_os, env["IFW_ORACLE_EXPECT_ARCH"])
             write_json(output / "result.json", result)
         if product_initialization and not args.compile_for_local_vm:
             result["productInitialization"] = compare_initialization(

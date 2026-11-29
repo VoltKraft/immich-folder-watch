@@ -13,7 +13,7 @@ internal static class ProductStartup
     internal static async Task RunAsync(string directory, string phase, string operation)
     {
         var root = CasingCases.ArtifactDirectory(directory);
-        if (phase is not ("1" or "2") || operation is not ("reference" or "read") ||
+        if (phase is not ("1" or "2") || operation is not ("reference" or "read" or "seed-source") ||
             await File.ReadAllTextAsync(Path.Combine(root, "qa.marker")) != "ifw-recovery-profile-v1")
             throw new ArgumentException("Expected a marked synthetic startup profile.");
         var (os, arch) = CasingCases.NativeTarget();
@@ -27,6 +27,34 @@ internal static class ProductStartup
         var source = fixture.RootElement.GetProperty("Source").GetString()!;
         if (account != fixture.RootElement.GetProperty("Account").GetString())
             throw new InvalidDataException("Approved configuration and storage fixture refer to different accounts.");
+        var configured = config.Watch.Sources[0].Path;
+        if (operation == "seed-source")
+        {
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder {
+                DataSource = Path.Combine(profile, "sync-state.db"), Mode = SqliteOpenMode.ReadWrite, Pooling = false }.ToString());
+            await connection.OpenAsync();
+            using var tx = connection.BeginTransaction();
+            foreach (var (scope, size) in new[] { (account, 77), (other, 88) })
+            {
+                using var insert = connection.CreateCommand();
+                insert.Transaction = tx;
+                insert.CommandText = """
+                    INSERT INTO sync_entries SELECT $scope,$source,$sourceKey,'scoped-read.jpg',$relativeKey,
+                    'configured-fixture','Fixture album',$size,last_write_time_utc,direction,status,last_synchronized_at_utc,
+                    tombstone_expires_at_utc FROM sync_entries WHERE account_scope=$active AND relative_path='download.bin'
+                    """;
+                insert.Parameters.AddWithValue("$scope", scope);
+                insert.Parameters.AddWithValue("$source", configured);
+                insert.Parameters.AddWithValue("$sourceKey", OperatingSystem.IsWindows() ? configured.ToUpperInvariant() : configured);
+                insert.Parameters.AddWithValue("$relativeKey", OperatingSystem.IsWindows() ? "SCOPED-READ.JPG" : "scoped-read.jpg");
+                insert.Parameters.AddWithValue("$size", size);
+                insert.Parameters.AddWithValue("$active", account);
+                if (await insert.ExecuteNonQueryAsync() != 1) throw new InvalidDataException("Missing source fixture donor.");
+            }
+            tx.Commit();
+            Console.WriteLine("""{"inserted":2}""");
+            return;
+        }
         var db = Path.Combine(root, operation == "reference" ? "reference.db" : $"readback-{phase}.db");
         if (!File.Exists(db)) throw new FileNotFoundException("Expected an existing startup database.");
         var store = new SqliteSyncStateStore(db);
@@ -48,10 +76,16 @@ internal static class ProductStartup
         var otherAlbum = await store.GetOwnedAlbumAsync(other, source, "Other", default);
         var entries = await store.GetSourceEntriesAsync(account, source);
         var otherEntries = await store.GetSourceEntriesAsync(other, source);
+        var configuredRows = await store.GetSourceEntriesAsync(account, configured);
+        var configuredPoint = await store.GetAsync(account, configured, "scoped-read.jpg");
+        var foreignPoint = await store.GetAsync(other, configured, "scoped-read.jpg");
+        if (configuredRows.Count != 1 || configuredPoint is not { FileSize: 77 } ||
+            configuredPoint != configuredRows[0] || foreignPoint is not { FileSize: 88 })
+            throw new InvalidDataException("Unexpected scoped source read in the shipping startup fixture.");
         SqliteConnection.ClearAllPools();
         static string Hash(string file) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file)));
         Console.WriteLine(JsonSerializer.Serialize(new { os, arch, runtime = Environment.Version.ToString(),
             assembly = Hash(typeof(ProductStartup).Assembly.Location), core = Hash(typeof(SqliteSyncStateStore).Assembly.Location),
-            account, restored, expired, activeClock, otherClock, activeAlbum, otherAlbum, entries, otherEntries }));
+            account, restored, expired, activeClock, otherClock, activeAlbum, otherAlbum, entries, otherEntries, configuredSourceRead = true }));
     }
 }
