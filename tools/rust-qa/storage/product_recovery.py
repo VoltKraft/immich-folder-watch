@@ -198,6 +198,29 @@ def runtime_path_forms(output, writer, csharp, env, identity):
             **compare_runtime(profile, candidate, raw, editing, normalized, writer, csharp, env, identity)}
 
 
+def compare_local_settings(profile, settings, diagnostics, option, writer, csharp, env, identity):
+    profile = marked(profile)
+    (profile / "Média").mkdir(mode=0o700)
+    regular = profile / "ordinary-file"
+    regular.write_bytes(b"synthetic regular file")
+    config = profile / "config.yaml"
+    raw = json.dumps(settings, ensure_ascii=False).encode("utf-8")
+    config.write_bytes(raw)
+    expected = [message.format_map({n: str(profile / n) for n in ("ordinary-file", "missing")})
+                for message in diagnostics]
+    native = command([writer, option, profile], env, profile / "rust.json")
+    shipping = command([*csharp, option, profile], env, profile / "shipping.json")
+    digest = hashlib.sha256(raw).digest()
+    if (native != {"originalSha256": list(digest), "messages": expected}
+            or shipping != {**identity, "sha256": digest.hex(), "messages": expected}
+            or config.read_bytes() != raw or (profile / "qa.marker").read_bytes() != MARKER
+            or regular.read_bytes() != b"synthetic regular file" or any((profile / "Média").iterdir())
+            or (profile / "missing").exists()):
+        raise ValueError("Local settings validation differs for " + profile.name)
+    return {"yaml": digest.hex(), "rust": sha256(profile / "rust.json"),
+            "shipping": sha256(profile / "shipping.json"), "messages": len(expected)}
+
+
 def watch_source_validation(output, writer, csharp, env, identity):
     area = output / "watch-source-validation"
     area.mkdir(mode=0o700)
@@ -215,25 +238,64 @@ def watch_source_validation(output, writer, csharp, env, identity):
     }
     records = {}
     for name, (watch, diagnostics) in cases.items():
-        profile = marked(area / name)
-        (profile / "Média").mkdir()
-        (profile / "ordinary-file").write_bytes(b"synthetic regular file")
-        config = profile / "config.yaml"
-        raw = json.dumps({"immich": {"serverApiUrl": "https://example.invalid/api", "apiKey": "synthetic"},
-                          "watch": watch}, ensure_ascii=False).encode("utf-8")
-        config.write_bytes(raw)
-        expected = [message.format_map({n: str(profile / n) for n in ("ordinary-file", "missing")})
-                    for message in diagnostics]
-        native = command([writer, "--check-watch-sources", profile], env, profile / "rust.json")
-        shipping = command([*csharp, "--check-watch-sources", profile], env, profile / "shipping.json")
-        digest = hashlib.sha256(raw).digest()
-        if (native != {"originalSha256": list(digest), "messages": expected}
-                or shipping != {**identity, "sha256": digest.hex(), "messages": expected}
-                or config.read_bytes() != raw):
-            raise ValueError("Watch source validation differs for " + name)
-        records[name] = {"yaml": digest.hex(), "rust": sha256(profile / "rust.json"),
-                         "shipping": sha256(profile / "shipping.json"), "messages": len(expected)}
+        settings = {"immich": {"serverApiUrl": "https://example.invalid/api", "apiKey": "synthetic"}, "watch": watch}
+        records[name] = compare_local_settings(area / name, settings, diagnostics, "--check-watch-sources",
+                                               writer, csharp, env, identity)
     return records
+
+
+def local_settings_validation(output, writer, csharp, env, identity):
+    area = output / "local-settings-validation"
+    area.mkdir(mode=0o700)
+    scheme = "immich.serverApiUrl must use HTTPS (or explicitly permitted HTTP)."
+    http = ("immich.serverApiUrl must use HTTPS. To explicitly accept unencrypted API keys and media, "
+            "set immich.allowInsecureHttp: true in config.yaml.")
+    components = "immich.serverApiUrl must not contain user credentials, a query, or a fragment."
+    api = "immich.serverApiUrl must include '/api' at the end of the path."
+    log = "logging.level is required."
+
+    def settings(url, key="synthetic", insecure=False, **sections):
+        return {"immich": {"serverApiUrl": url, "apiKey": key, "allowInsecureHttp": insecure},
+                "watch": {"extensions": ["JPG"], "sources": [{"path": "Média"}]}, **sections}
+
+    cases = {
+        "valid-https": (settings(" https://example.invalid/api ", "replace_with_immich_api_key"), []),
+        "http-opted-in": (settings("HTTP://example.invalid:8080/prefix/API///", "  synthetic clé  ", True), []),
+        "missing-url": (settings("  "), ["immich.serverApiUrl is required."]),
+        "relative-url": (settings("example.invalid/api"), ["immich.serverApiUrl must be a valid absolute URL."]),
+        "ftp": (settings("ftp://example.invalid/api", insecure=True), [scheme]),
+        "http-before-components": (settings("http://fixture@example.invalid/other?marker"), [http]),
+        "permitted-http-query": (settings("http://example.invalid/api?marker", insecure=True), [components]),
+        "credentials": (settings("https://fixture@example.invalid/api"), [components]),
+        "fragment": (settings("https://example.invalid/api#marker"), [components]),
+        "wrong-api-path": (settings("https://example.invalid/api/media"), [api]),
+        "escaped-api": (settings("https://[2001:db8::1]:443/files/../%61pi/", "synthetic-key-02"), []),
+        "path-and-blank-key": (settings("https://example.invalid/other", "\u00a0", watch={"sources": [{"path": "missing"}]},
+                                        retry={"maxAttempts": 0}, logging={"target": "file", "level": " "}),
+                               [api, "immich.apiKey is required.", "watch.sources[0].path does not exist: {missing}",
+                                "watch.sources[0].extensions must contain at least one file extension.",
+                                "retry.maxAttempts must be greater than zero.", log]),
+        "ordered-errors": (settings("http://example.invalid/api", " REPLACE_WITH_IMMICH_API_KEY ",
+                                    watch={"sources": [None, {"path": " "}, {"path": "ordinary-file"},
+                                                       {"path": "missing", "extensions": [".png"]}],
+                                           "batchIntervalSeconds": 0, "maxBatchSize": -3, "fileReadyTimeoutSeconds": 0},
+                                    retry={"maxAttempts": -1, "baseDelayMilliseconds": 0}, logging={"level": " "}),
+                           [http, "immich.apiKey must be replaced with a real Immich API key.",
+                            "watch.sources[0].path is required.",
+                            "watch.sources[0].extensions must contain at least one file extension.",
+                            "watch.sources[1].path does not exist: {ordinary-file}",
+                            "watch.sources[1].extensions must contain at least one file extension.",
+                            "watch.sources[2].path does not exist: {missing}",
+                            "watch.batchIntervalSeconds must be greater than zero.",
+                            "watch.maxBatchSize must be greater than zero.",
+                            "watch.fileReadyTimeoutSeconds must be greater than zero.",
+                            "retry.maxAttempts must be greater than zero.",
+                            "retry.baseDelayMilliseconds must be greater than zero.", log]),
+        "news-uri": (settings("news:synthetic-group"), [scheme]),
+    }
+    return {name: compare_local_settings(area / name, config, messages, "--check-local-settings",
+                                         writer, csharp, env, identity)
+            for name, (config, messages) in cases.items()}
 
 
 def check_approval(area, seq, yaml, encoding, signature, writer, args, csharp, env, identity):
@@ -426,9 +488,11 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
                         "invalidConfigs": {k: sha256(area / f"invalid-{k}.json") for k in ("parse", "validation")}}
     path_forms = runtime_path_forms(output, writer, csharp, env, identity)
     sources = watch_source_validation(output, writer, csharp, env, identity)
+    settings = local_settings_validation(output, writer, csharp, env, identity)
     result = {**identity, "writer": sha256(writer), "profiles": report, "runtimePathForms": path_forms,
-              "watchSourceValidation": sources}
+              "watchSourceValidation": sources, "localSettingsValidation": settings}
     write_json(output / "result.json", result)
     return {"writer": result["writer"], "assembly": identity["assembly"], "core": identity["core"],
             "generations": 4, "refusals": 14, "staleApprovals": 4, "invalidConfigs": 4, "nativeConfigReads": 12, "preparedConfigSaves": 4, "runtimeConfigSaves": 4,
-            "runtimePathForms": path_forms["count"], "watchSourceCases": len(sources), "receipt": sha256(output / "result.json")}
+            "runtimePathForms": path_forms["count"], "watchSourceCases": len(sources), "localSettingsCases": len(settings),
+            "receipt": sha256(output / "result.json")}

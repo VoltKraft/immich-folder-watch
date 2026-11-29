@@ -31,7 +31,7 @@ internal static class ProductRecovery
         return source;
     }
 
-    internal static void CheckWatchSources(string directory)
+    internal static void CheckLocalSettings(string directory)
     {
         var root = CasingCases.ArtifactDirectory(directory);
         var source = MarkedConfigFile(root);

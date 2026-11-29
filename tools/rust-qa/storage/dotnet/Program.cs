@@ -29,9 +29,9 @@ internal static class Program
             ProductRecovery.ReadPreparedConfig(preparedRoot);
             return;
         }
-        if (args is ["--check-watch-sources", var watchRoot])
+        if (args is ["--check-local-settings" or "--check-watch-sources", var settingsRoot])
         {
-            ProductRecovery.CheckWatchSources(watchRoot);
+            ProductRecovery.CheckLocalSettings(settingsRoot);
             return;
         }
         if (args is ["--read-config-paths", var pathsRoot])

@@ -4,10 +4,14 @@ use sha2::{Digest, Sha256};
 use yaml_codec::model::{Config, Immich, Localization, Logging, Retry, Watch};
 use yaml_codec::{codec, encoding};
 
+mod local;
 mod profiles;
+mod server_uri;
 mod settings;
 mod sources;
+pub use local::{LocalConfigError, ServerUrlError};
 pub use profiles::{LegacyTextProfile, decode_with_profile};
+pub use server_uri::UnresolvedServerUri;
 pub use settings::{ApiKeyError, LoggingError};
 pub use sources::WatchSourceError;
 

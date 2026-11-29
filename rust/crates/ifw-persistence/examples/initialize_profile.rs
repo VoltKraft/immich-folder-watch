@@ -103,7 +103,7 @@ fn paths(view: ConfigView<'_>) -> serde_json::Value {
     })
 }
 
-fn check_watch_sources(profile: &Path) -> Result<(), Box<dyn Error>> {
+fn check_settings(profile: &Path, all_fields: bool) -> Result<(), Box<dyn Error>> {
     let directory = safe_fs::Directory::open_root(profile)?;
     let (_, document) = ActiveConfigFile::open(&directory, LegacyTextProfile::IcuUnicode15_1)?;
     let draft = document.into_editable()?;
@@ -116,15 +116,25 @@ fn check_watch_sources(profile: &Path) -> Result<(), Box<dyn Error>> {
         }
     }
     let runtime = draft.runtime_settings(profile)?;
-    let messages: Vec<_> = runtime
-        .watch_source_errors(Path::is_dir)
-        .iter()
-        .map(ToString::to_string)
-        .collect();
-    println!(
-        "{}",
-        json!({"originalSha256": draft.document().original_sha256(), "messages": messages})
-    );
+    let mut report = json!({"originalSha256": draft.document().original_sha256()});
+    if all_fields {
+        match runtime.local_errors(Path::is_dir) {
+            Ok(errors) => {
+                report["messages"] =
+                    json!(errors.iter().map(ToString::to_string).collect::<Vec<_>>())
+            }
+            Err(_) => report["unresolvedUri"] = json!(true),
+        }
+    } else {
+        report["messages"] = json!(
+            runtime
+                .watch_source_errors(Path::is_dir)
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+        );
+    }
+    println!("{report}");
     Ok(())
 }
 
@@ -171,8 +181,11 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
         [op] if op == "--check-scheduling" => check_scheduling()?,
-        [op, dir] if op == "--check-watch-sources" => {
-            check_watch_sources(&marked_root(dir, b"ifw-recovery-profile-v1")?)?;
+        [op, dir] if op == "--check-watch-sources" || op == "--check-local-settings" => {
+            check_settings(
+                &marked_root(dir, b"ifw-recovery-profile-v1")?,
+                op == "--check-local-settings",
+            )?;
         }
         [op, attempts] if op == "--prepare-config-save" => prepare_config_save(attempts, None)?,
         [op, dir, attempts] if op == "--prepare-runtime-save" => {

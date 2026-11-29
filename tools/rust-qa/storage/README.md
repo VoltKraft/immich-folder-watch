@@ -124,6 +124,13 @@ override. Both readers record the original digest and the ordered messages.
 The test fixture supplies native directory existence to the Rust validator.
 Opening source files during synchronization requires a separate directory grant.
 
+The same recovery run checks the full local Save and Apply validator with
+`--check-local-settings` on both readers. Each case compares the original
+configuration digest, ordered error messages and the state of the synthetic
+source directory and file. Cases cover HTTP opt-in, credentials, the example
+key, query and fragment delimiters, an escaped API path and errors across
+multiple sections in one draft. This comparison requires no Immich service.
+
 The Rust initializer seals the exact configuration bytes and the standalone
 SQLite snapshot. The product verifier reopens the generation with its expected
 profile identity and sequence. The Rust restore operation writes both files
