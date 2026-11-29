@@ -47,9 +47,12 @@ python3 -B tools/rust-qa/combined-profile/ordinary/windows/source_index.py --ori
 
 The generator verifies the supplied receipt digest and every x64 file before printing the index.
 Review source, graph and notice differences against the previous selection before committing an
-updated index. The native compiler always reads the checked-in index. For the original selection,
-running this command with receipt SHA-256
-`cbf7518754093124c4dfb10fb440f0f3158c23a649601f34623f5d4840b1e637` reproduces the checked-in file.
+updated index. The native compiler always reads the checked-in index. For the
+selection at `41f4c91` both Windows indexes derive from receipt SHA-256
+`bfc1f9d134f99c06d84b0d7995008246902e1460c2feaa949091f3fb062c44c7`.
+The two Windows inventories and the Linux inventory each changed three
+first-party entries under `rust/crates/safe-fs/src/`. All four graphs, their
+locks, source archives and original notices matched the preceding selection.
 
 ## Native Windows ARM64 editor and combined storage trial
 
