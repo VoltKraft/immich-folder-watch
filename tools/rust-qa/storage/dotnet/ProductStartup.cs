@@ -67,8 +67,15 @@ internal static class ProductStartup
             restored = (await store.GetLastSuccessfulSyncAsync(account))?.UtcTicks;
             var cutoff = DateTimeOffset.Parse("2024-02-29T03:06:05.1234567+00:00", CultureInfo.InvariantCulture);
             expired = await store.DeleteExpiredTombstonesAsync(phase == "1" ? cutoff : cutoff.AddTicks(1));
+            if (await store.GetOwnedAlbumAsync(account, configured, "ſ:moved", default) is not null)
+                throw new InvalidDataException("Startup retained a previous album binding.");
             if (phase == "1")
+            {
+                await store.SaveOwnedAlbumAsync(account, configured, "ſ:trip", "Album-A", default);
+                await store.RemoveOwnedAlbumAsync(account, configured, "ſ:trip", "album-a", default);
+                await store.MoveOwnedAlbumAsync(account, configured, "ſ:trip", "ſ:moved", "Album-A", default);
                 await store.RecordSuccessfulSyncAsync(account, DateTimeOffset.Parse("2029-01-02T03:04:05.9999999+00:00", CultureInfo.InvariantCulture));
+            }
         }
         var activeClock = (await store.GetLastSuccessfulSyncAsync(account))?.UtcTicks;
         var otherClock = (await store.GetLastSuccessfulSyncAsync(other))?.UtcTicks;
@@ -76,6 +83,9 @@ internal static class ProductStartup
         var otherAlbum = await store.GetOwnedAlbumAsync(other, source, "Other", default);
         var entries = await store.GetSourceEntriesAsync(account, source);
         var otherEntries = await store.GetSourceEntriesAsync(other, source);
+        var configuredAlbum = await store.GetOwnedAlbumAsync(account, configured, "ſ:moved", default);
+        if (await store.GetOwnedAlbumAsync(account, configured, "ſ:trip", default) is not null)
+            throw new InvalidDataException("A moved album kept its original directory.");
         var configuredRows = await store.GetSourceEntriesAsync(account, configured);
         var configuredPoint = await store.GetAsync(account, configured, "scoped-read.jpg");
         var foreignPoint = await store.GetAsync(other, configured, "scoped-read.jpg");
@@ -86,6 +96,6 @@ internal static class ProductStartup
         static string Hash(string file) => Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(file)));
         Console.WriteLine(JsonSerializer.Serialize(new { os, arch, runtime = Environment.Version.ToString(),
             assembly = Hash(typeof(ProductStartup).Assembly.Location), core = Hash(typeof(SqliteSyncStateStore).Assembly.Location),
-            account, restored, expired, activeClock, otherClock, activeAlbum, otherAlbum, entries, otherEntries, configuredSourceRead = true }));
+            account, restored, expired, activeClock, otherClock, activeAlbum, otherAlbum, entries, otherEntries, configuredAlbum, configuredSourceRead = true }));
     }
 }

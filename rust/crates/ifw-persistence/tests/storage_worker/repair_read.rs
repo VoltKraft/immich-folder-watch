@@ -1,4 +1,4 @@
-use super::{Database, journal_cwd as cwd, state_rows};
+use super::{Database, logical_cwd as cwd, state_rows};
 use ifw_persistence::{
     account_history::HistoryError,
     config_yaml::LegacyTextProfile,

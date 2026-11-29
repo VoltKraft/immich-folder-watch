@@ -29,9 +29,9 @@ pub struct MappingReadBudget {
 /// profile. These strings identify SQLite rows and grant no filesystem access.
 #[derive(Clone, PartialEq, Eq)]
 pub struct MappingSource {
-    account: String,
+    pub(super) account: String,
     pub(super) path: String,
-    profile: LegacyTextProfile,
+    pub(super) profile: LegacyTextProfile,
 }
 
 impl MappingSource {
@@ -131,11 +131,7 @@ impl Keys {
             MappingPathMode::Sensitive => vec![PathMode::Sensitive],
             MappingPathMode::Insensitive => {
                 let maps = UPPERCASE.each_ref().map(PathMode::Insensitive);
-                let preferred = match profile {
-                    LegacyTextProfile::IcuUnicode15_1 => 0,
-                    LegacyTextProfile::ManagedInvariant10_0_12 => 1,
-                    LegacyTextProfile::IcuUnicode17_0 => 2,
-                };
+                let preferred = crate::mapping::casing_index(profile);
                 let mut modes = maps.to_vec();
                 modes.swap(0, preferred);
                 modes

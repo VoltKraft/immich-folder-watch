@@ -1,4 +1,4 @@
-use super::{Database, journal_cwd, state_rows};
+use super::{Database, logical_cwd, state_rows};
 use ifw_persistence::{
     account_history::HistoryError,
     config_yaml::LegacyTextProfile,
@@ -35,9 +35,9 @@ fn scope(repair: &ValidatedRepair, cwd: &Path) -> MappingSource {
 fn queued_save_repeat_and_clear_preserve_the_original_mapping_and_standalone_journal() {
     let fixture = Database::new();
     let db = fixture.open();
-    let repair = original(&db, journal_cwd());
+    let repair = original(&db, logical_cwd());
     let entry = repair.original_entry();
-    let scope = || scope(&repair, journal_cwd());
+    let scope = || scope(&repair, logical_cwd());
     let worker =
         StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Sensitive).unwrap();
     let handle = worker.handle();
@@ -103,10 +103,10 @@ fn queued_save_repeat_and_clear_preserve_the_original_mapping_and_standalone_jou
 fn external_update_and_busy_commit_preserve_the_entire_pending_transaction() {
     let fixture = Database::new();
     let db = fixture.open();
-    let repair = original(&db, journal_cwd());
+    let repair = original(&db, logical_cwd());
     let entry = repair.original_entry();
     let updated = entry.with_last_write_time_utc(repair.last_write_time_utc());
-    let scope = || scope(&repair, journal_cwd());
+    let scope = || scope(&repair, logical_cwd());
     let writer = fixture.open();
     writer.busy_timeout(Duration::ZERO).unwrap();
     let worker = StorageWorker::start_with_path_mode(writer, MappingPathMode::Sensitive).unwrap();
@@ -169,7 +169,7 @@ fn external_update_and_busy_commit_preserve_the_entire_pending_transaction() {
 fn writes_require_the_same_scoped_source_and_filename_under_the_active_reader() {
     let fixture = Database::new();
     let db = fixture.open();
-    let donor = original(&db, journal_cwd());
+    let donor = original(&db, logical_cwd());
     db.execute_batch("DELETE FROM sync_timestamp_repairs; DELETE FROM sync_entries")
         .unwrap();
     let mut raw = decode_repair(&donor.encode_json(), |_| None).unwrap();
@@ -178,9 +178,9 @@ fn writes_require_the_same_scoped_source_and_filename_under_the_active_reader() 
     let entry = raw.original_entry.as_mut().unwrap();
     entry.source_path = Some(path.to_owned());
     entry.relative_path = Some("ƛ".to_owned());
-    let stored = ValidatedRepair::from_raw(raw.clone(), journal_cwd()).unwrap();
+    let stored = ValidatedRepair::from_raw(raw.clone(), logical_cwd()).unwrap();
     raw.original_entry.as_mut().unwrap().relative_path = Some("Ƛ".to_owned());
-    let alias = ValidatedRepair::from_raw(raw.clone(), journal_cwd()).unwrap();
+    let alias = ValidatedRepair::from_raw(raw.clone(), logical_cwd()).unwrap();
     let account = stored.original_entry().account_scope();
     db.execute(
         "INSERT INTO sync_timestamp_repairs VALUES(?1,?2,?3,?4)",
@@ -195,7 +195,7 @@ fn writes_require_the_same_scoped_source_and_filename_under_the_active_reader() 
     let worker =
         StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Insensitive).unwrap();
     let handle = worker.handle();
-    let source = |profile| MappingSource::new(account, path, journal_cwd(), profile).unwrap();
+    let source = |profile| MappingSource::new(account, path, logical_cwd(), profile).unwrap();
     let clear = |repair: &ValidatedRepair, selected| {
         handle
             .try_complete_timestamp_repair(selected, repair.clone(), None, None, |_| None)
@@ -214,7 +214,7 @@ fn writes_require_the_same_scoped_source_and_filename_under_the_active_reader() 
             .wait()
             .is_err()
     );
-    let wrong = MappingSource::new(account, "other-source", journal_cwd(), NEW).unwrap();
+    let wrong = MappingSource::new(account, "other-source", logical_cwd(), NEW).unwrap();
     assert_eq!(
         clear(&alias, wrong),
         Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
@@ -248,7 +248,7 @@ fn writes_require_the_same_scoped_source_and_filename_under_the_active_reader() 
 fn historical_writer_must_agree_on_the_callers_original_source_spelling() {
     let fixture = Database::new();
     let db = fixture.open();
-    let mut raw = decode_repair(&original(&db, journal_cwd()).encode_json(), |_| None).unwrap();
+    let mut raw = decode_repair(&original(&db, logical_cwd()).encode_json(), |_| None).unwrap();
     let root = Path::new(if cfg!(windows) { r"C:\IFW" } else { "/IFW" });
     let selected = root.join("ƛ");
     let physical = root.join("Ƛ");
@@ -313,10 +313,10 @@ fn historical_writer_must_agree_on_the_callers_original_source_spelling() {
 fn journal_context_and_bounded_values_are_checked_before_any_write() {
     let fixture = Database::new();
     let db = fixture.open();
-    let donor = original(&db, journal_cwd());
+    let donor = original(&db, logical_cwd());
     let mut raw = decode_repair(&donor.encode_json(), |_| None).unwrap();
     raw.original_entry.as_mut().unwrap().source_path = Some("offline".into());
-    let repair = ValidatedRepair::from_raw(raw.clone(), journal_cwd()).unwrap();
+    let repair = ValidatedRepair::from_raw(raw.clone(), logical_cwd()).unwrap();
     let account = repair.original_entry().account_scope();
     let mut json = serde_json::from_str::<serde_json::Value>(&repair.encode_json()).unwrap();
     json["OriginalEntry"]["SourcePath"] = "offline".into();
@@ -338,7 +338,7 @@ fn journal_context_and_bounded_values_are_checked_before_any_write() {
     let clear = |cwd| {
         handle
             .try_complete_timestamp_repair(
-                scope(&repair, journal_cwd()),
+                scope(&repair, logical_cwd()),
                 repair.clone(),
                 None,
                 cwd,
@@ -352,13 +352,13 @@ fn journal_context_and_bounded_values_are_checked_before_any_write() {
         Err(ReceiptError::History(HistoryError::RepairModel(_)))
     ));
     assert_eq!(state_rows(&db, "sync_timestamp_repairs"), rows);
-    clear(Some(journal_cwd().to_owned())).wait().unwrap();
+    clear(Some(logical_cwd().to_owned())).wait().unwrap();
     assert!(state_rows(&db, "sync_timestamp_repairs").is_empty());
     raw.original_entry.as_mut().unwrap().album_name = Some(" ".repeat(2 * 1024 * 1024 + 1) + "A");
-    let large = ValidatedRepair::from_raw(raw, journal_cwd()).unwrap();
+    let large = ValidatedRepair::from_raw(raw, logical_cwd()).unwrap();
     let rejected = || {
         handle
-            .try_save_timestamp_repair(scope(&large, journal_cwd()), large.clone(), None, |_| None)
+            .try_save_timestamp_repair(scope(&large, logical_cwd()), large.clone(), None, |_| None)
             .unwrap()
     };
     assert_eq!(
@@ -374,14 +374,14 @@ fn journal_context_and_bounded_values_are_checked_before_any_write() {
 fn disjoint_physical_journals_are_skipped_before_their_payloads_are_read() {
     let fixture = Database::new();
     let db = fixture.open();
-    let repair = original(&db, journal_cwd());
+    let repair = original(&db, logical_cwd());
     let entry = repair.original_entry();
     let source = entry.source_path();
     let relative = entry.relative_path();
     let account = entry.account_scope();
     db.execute("DELETE FROM sync_timestamp_repairs", [])
         .unwrap();
-    let other_source = journal_cwd().join("different");
+    let other_source = logical_cwd().join("different");
     let mut local = serde_json::from_str::<serde_json::Value>(&repair.encode_json()).unwrap();
     local["CreationTimeUtc"] = "2024-02-29T12:00:00".into();
     for (s, r, json) in [
@@ -401,7 +401,7 @@ fn disjoint_physical_journals_are_skipped_before_their_payloads_are_read() {
     let handle = worker.handle();
     let save = || {
         handle
-            .try_save_timestamp_repair(scope(&repair, journal_cwd()), repair.clone(), None, |_| {
+            .try_save_timestamp_repair(scope(&repair, logical_cwd()), repair.clone(), None, |_| {
                 panic!("unrelated offset callback")
             })
             .unwrap()
@@ -410,7 +410,7 @@ fn disjoint_physical_journals_are_skipped_before_their_payloads_are_read() {
     let clear = || {
         handle
             .try_complete_timestamp_repair(
-                scope(&repair, journal_cwd()),
+                scope(&repair, logical_cwd()),
                 repair.clone(),
                 None,
                 None,
@@ -447,21 +447,21 @@ fn disjoint_physical_journals_are_skipped_before_their_payloads_are_read() {
 fn absent_repair_accepts_the_active_file_identity_and_keeps_other_mappings() {
     let fixture = Database::new();
     let db = fixture.open();
-    let mut raw = decode_repair(&original(&db, journal_cwd()).encode_json(), |_| None).unwrap();
+    let mut raw = decode_repair(&original(&db, logical_cwd()).encode_json(), |_| None).unwrap();
     db.execute("DELETE FROM sync_timestamp_repairs", [])
         .unwrap();
     raw.original_entry.as_mut().unwrap().relative_path = Some("ƛ".into());
-    let repair = ValidatedRepair::from_raw(raw.clone(), journal_cwd()).unwrap();
+    let repair = ValidatedRepair::from_raw(raw.clone(), logical_cwd()).unwrap();
     let worker =
         StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Insensitive).unwrap();
     let handle = worker.handle();
     let finish = |name: &str| {
         let mut update = raw.clone();
         update.original_entry.as_mut().unwrap().relative_path = Some(name.into());
-        let updated = ValidatedRepair::from_raw(update, journal_cwd()).unwrap();
+        let updated = ValidatedRepair::from_raw(update, logical_cwd()).unwrap();
         handle
             .try_complete_timestamp_repair(
-                scope(&repair, journal_cwd()),
+                scope(&repair, logical_cwd()),
                 repair.clone(),
                 Some(updated.original_entry().clone()),
                 None,
@@ -492,11 +492,11 @@ fn absent_repair_accepts_the_active_file_identity_and_keeps_other_mappings() {
 fn conflicting_journal_precedes_mapping_payload_and_write_index_budgets() {
     let fixture = Database::new();
     let db = fixture.open();
-    let repair = original(&db, journal_cwd());
+    let repair = original(&db, logical_cwd());
     let entry = repair.original_entry();
     let mut raw = decode_repair(&repair.encode_json(), |_| None).unwrap();
     raw.content_sha256 = Some("5A".repeat(32));
-    let conflict = ValidatedRepair::from_raw(raw, journal_cwd()).unwrap();
+    let conflict = ValidatedRepair::from_raw(raw, logical_cwd()).unwrap();
     db.execute(
         "UPDATE sync_entries SET album_name=CAST(zeroblob(4194304) AS TEXT)
                 WHERE account_scope=?1 AND source_path=?2 AND relative_path=?3",
@@ -514,7 +514,7 @@ fn conflicting_journal_precedes_mapping_payload_and_write_index_budgets() {
     let handle = worker.handle();
     let complete = |r: &ValidatedRepair, update| {
         handle
-            .try_complete_timestamp_repair(scope(r, journal_cwd()), r.clone(), update, None, |_| {
+            .try_complete_timestamp_repair(scope(r, logical_cwd()), r.clone(), update, None, |_| {
                 None
             })
             .unwrap()
@@ -530,7 +530,7 @@ fn conflicting_journal_precedes_mapping_payload_and_write_index_budgets() {
     }
     let mut big = decode_repair(&repair.encode_json(), |_| None).unwrap();
     big.original_entry.as_mut().unwrap().album_name = Some("x".repeat(2 * 1_048_576 + 1));
-    let update = ValidatedRepair::from_raw(big, journal_cwd()).unwrap();
+    let update = ValidatedRepair::from_raw(big, logical_cwd()).unwrap();
     assert_eq!(
         complete(&conflict, Some(update.original_entry().clone())),
         Err(ReceiptError::History(HistoryError::RepairWrite(

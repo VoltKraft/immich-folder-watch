@@ -167,6 +167,11 @@ start. It checks account-specific album revocation, preservation of the other
 account's history and album, global tombstone expiry at a 100 ns boundary,
 and the contents of both recovery generations. `product-startup/` retains
 the native programs, original inputs, readbacks and per-start receipts.
+On the first start the worker binds a configured directory, tries to remove
+it with a different ID and moves the original binding. The C# store opens
+the moved binding on a copy. The second backup retains it, while the second
+startup revokes it. The separate C# control runs the same operations and
+both stores preserve the other account's album and its row ID.
 
 ### Recording successful transfers
 

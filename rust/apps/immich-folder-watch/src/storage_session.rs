@@ -8,8 +8,8 @@ use ifw_persistence::{
         Initialization, InitializationError, SourceJournal, initialize_profile_writer,
     },
     worker::{
-        MappingSource, Receipt, ReceiptError, ShutdownError, StorageHandle, StorageWorker,
-        SubmitError,
+        AlbumSession, MappingSource, Receipt, ReceiptError, ShutdownError, StorageHandle,
+        StorageWorker, SubmitError,
     },
 };
 use std::{
@@ -110,7 +110,7 @@ pub struct StorageSession {
     account_scope: String,
     text_profile: LegacyTextProfile,
     initialization: Initialization,
-    revoked_albums: usize,
+    albums: AlbumSession,
     expired_tombstones: usize,
 }
 
@@ -164,24 +164,25 @@ impl StorageSession {
                 )
             })?;
             let handle = worker.handle();
-            let revoked = receive(handle.try_revoke_album_ownership(account.clone()))
-                .map_err(|e| (StartupStage::RevokeAlbums, e))?;
+            let albums =
+                receive(handle.try_begin_album_session(account.clone(), profile.text_profile))
+                    .map_err(|e| (StartupStage::RevokeAlbums, e))?;
             let last_sync = receive(handle.try_get_last_successful_sync(account.clone()))
                 .map_err(|e| (StartupStage::ReadAccountHistory, e))?;
             report_last_sync(last_sync);
             let expired = receive(handle.try_delete_expired_tombstones(now()))
                 .map_err(|e| (StartupStage::ExpireTombstones, e))?;
-            Ok((worker, revoked, expired))
+            Ok((worker, albums, expired))
         };
         match startup() {
-            Ok((worker, revoked_albums, expired_tombstones)) => Ok(Self {
+            Ok((worker, albums, expired_tombstones)) => Ok(Self {
                 worker,
                 _profile: lease,
                 directory: profile.directory.to_owned(),
                 account_scope: account,
                 text_profile: profile.text_profile,
                 initialization,
-                revoked_albums,
+                albums,
                 expired_tombstones,
             }),
             Err((stage, cause)) => Err(StorageStartError::AfterCommit {
@@ -197,7 +198,12 @@ impl StorageSession {
     }
 
     pub fn revoked_albums(&self) -> usize {
-        self.revoked_albums
+        self.albums.revoked()
+    }
+
+    /// The ownership session created by the committed startup revocation.
+    pub fn albums(&self) -> &AlbumSession {
+        &self.albums
     }
 
     pub fn expired_tombstones(&self) -> usize {

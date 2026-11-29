@@ -30,10 +30,14 @@ def seed(path, sql, other, sensitive):
         db.commit()
 
 
-def expected_after(before, account, cutoff, phase):
+def expected_after(before, account, cutoff, phase, sensitive):
     _, catalog, tables = before
     entries = [r for r in tables["sync_entries"] if r[11] != 1 or r[13] > cutoff]
     albums = [r for r in tables["owned_albums"] if r[1] != account]
+    if phase == 1:
+        configured_key, = (r[3] for r in entries if r[1] == account and r[4] == "scoped-read.jpg")
+        next_id = max(row[0] for row in albums) + 1
+        albums.append((next_id, account, configured_key, "ſ:moved" if sensitive else "S:MOVED", "Album-A"))
     history = [(r[0], r[1], COMPLETED) if phase == 1 and r[1] == account else r for r in tables["sync_account_status"]]
     return 1, catalog, {**tables, "sync_entries": entries, "owned_albums": albums, "sync_account_status": history}
 
@@ -115,7 +119,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
                 started = command([app, area, journal, str(phase), external_id, approved["sha256"], account],
                                   env, area / f"start-{phase}.json")
             generation = inspect_generation(area, phase, external_id, verifier, env, started, baseline, raw)
-            expected = expected_after(baseline, account, cutoff, phase)
+            expected = expected_after(baseline, account, cutoff, phase, mode == "sensitive")
             copy = area / f"readback-{phase}.db"
             shutil.copyfile(standalone(source), copy)
             if state(copy) != expected:
@@ -129,13 +133,15 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             expired = 2 if phase == 1 else 1
             shipping_fields = {**identity, "account": account, "restored": restored, "expired": expired,
                                "activeClock": COMPLETED_TICKS, "otherClock": 638_447_798_451_234_567,
-                               "activeAlbum": None, "otherAlbum": "album-other", "configuredSourceRead": True}
+                               "activeAlbum": None, "otherAlbum": "album-other",
+                               "configuredAlbum": "Album-A" if phase == 1 else None, "configuredSourceRead": True}
             if any(ref[k] != v for k, v in shipping_fields.items()) or observed != {**ref, "restored": None, "expired": None}:
                 raise ValueError("The shipping store reopened different clocks, ownership or mappings")
             remaining = {"other-account.jpg", "removed-next.jpg"} if phase == 1 else {"other-account.jpg"}
             if {entry["RelativePath"] for entry in observed["otherEntries"]} != remaining:
                 raise ValueError("The future tombstone was not retained through its own expiry")
-            startup_fields = {"history": [None, ref["restored"]], "expired": ref["expired"], "revoked": int(phase == 1),
+            startup_fields = {"history": [None, ref["restored"]], "expired": ref["expired"], "revoked": 1,
+                              "configuredAlbumPresent": ref["configuredAlbum"] is not None,
                               "failedWrites": 0, "stopped": True, "clockAfterRestore": True,
                               "contendedAtClock": True, "competingProcess": True, "configuredSourceRead": ref["configuredSourceRead"]}
             if any(started[k] != v for k, v in startup_fields.items()):

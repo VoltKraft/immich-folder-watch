@@ -8,6 +8,8 @@ use std::fmt;
 #[derive(Debug, PartialEq, Eq)]
 pub enum HistoryError {
     InvalidAccount,
+    Album(crate::album_store::AlbumError),
+    AlbumSession,
     Source(SnapshotError),
     InvalidTimestamp,
     RepairDecode(crate::repair_json::DecodeError),
@@ -26,6 +28,10 @@ pub enum HistoryError {
 impl fmt::Display for HistoryError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::Album(error) => error.fmt(out),
+            Self::AlbumSession => {
+                out.write_str("album request requires its current ownership session")
+            }
             Self::InvalidAccount => out.write_str("expected a nonblank account scope"),
             Self::Source(error) => error.fmt(out),
             Self::InvalidTimestamp => out.write_str("invalid stored account completion time"),

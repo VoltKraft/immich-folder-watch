@@ -10,10 +10,19 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The Rust storage worker now manages album bindings for the configured
+account. On Fedora all 222 database generations matched the signed .NET
+release. Four application starts verified the moved binding, its backup
+and its revocation after restart. All 165 Fedora persistence tests
+passed, including 51 storage-worker tests.
+[Ownership and interoperability](rust/acceptance.md#rw-03-album-ownership-on-the-active-storage-worker).
+
 At `280c62d` Fedora passed 238 workspace tests and all 18 validation
 steps. Signed .NET 3.0.4 reopened all 114 Rust repair generations and
-returned the expected results for 228 reads. The native Windows ARM64
-workspace found two tests that used the host temporary directory as a
+returned the expected results for 228 reads. Both Ubuntu workspaces passed 238 tests each and the local Windows x64
+guest passed 223 plus both TLS trials. All four native storage runs verified
+29 queued repairs, 29 direct controls and 87 archived database generations.
+The native Windows ARM64 workspace found two tests that used the host temporary directory as a
 logical media path. The fixtures now supply an explicit historical working
 directory. CodeQL checked 102 source files and ran 40 queries in each
 configuration. Linux reported both open HTTP Digest findings, Windows zero.

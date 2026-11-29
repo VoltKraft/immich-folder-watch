@@ -153,7 +153,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .try_get_source_entries(source.clone(), budget)?
         .wait()?;
     let point = handle
-        .try_get_mapping(source.file("scoped-read.jpg")?, budget)?
+        .try_get_mapping(source.clone().file("scoped-read.jpg")?, budget)?
         .wait()?;
     let ([listed], Some(point)) = (listed.as_slice(), point) else {
         return Err("unexpected number of configured fixture rows".into());
@@ -166,7 +166,44 @@ fn main() -> Result<(), Box<dyn Error>> {
     {
         return Err("unexpected configured fixture mapping".into());
     }
+    let album_session = session.albums();
+    let album =
+        |name: &str| handle.try_get_owned_album(album_session, source.clone(), name.to_owned());
+    if album("ſ:moved")?.wait()?.is_some() {
+        return Err("startup retained ownership from a previous run".into());
+    }
     if sequence == 1 {
+        handle
+            .try_save_owned_album(
+                album_session,
+                source.clone(),
+                "ſ:trip".into(),
+                "Album-A".into(),
+            )?
+            .wait()?;
+        let removed = handle
+            .try_remove_owned_album(
+                album_session,
+                source.clone(),
+                "ſ:trip".into(),
+                "album-a".into(),
+            )?
+            .wait()?;
+        if removed || album("ſ:trip")?.wait()?.as_deref() != Some("Album-A") {
+            return Err("mismatched album ID changed the live binding".into());
+        }
+        handle
+            .try_move_owned_album(
+                album_session,
+                source.clone(),
+                "ſ:trip".into(),
+                "ſ:moved".into(),
+                "Album-A".into(),
+            )?
+            .wait()?;
+        if album("ſ:trip")?.wait()?.is_some() {
+            return Err("album move retained its original directory".into());
+        }
         handle
             .try_record_successful_sync(
                 account.clone(),
@@ -174,6 +211,11 @@ fn main() -> Result<(), Box<dyn Error>> {
             )?
             .wait()?;
     }
+    let configured_album = album("ſ:moved")?.wait()?;
+    if configured_album.as_deref() != (sequence == 1).then_some("Album-A") {
+        return Err("unexpected album ownership on the configured source".into());
+    }
+    let configured_album_present = configured_album.is_some();
     let revoked = session.revoked_albums();
     let expired = session.expired_tombstones();
     let failed = session.shutdown()?;
@@ -190,7 +232,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         "{{\"backup\":\"{generation}\",\"version\":{fixture_version},\"accounts\":true,\"albums\":true,\
           \"repairs\":true,\"history\":[null,{restored}],\"clockAfterRestore\":true,\
           \"contendedAtClock\":true,\"competingProcess\":true,\"revoked\":{revoked},\"expired\":{expired},\
-          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true}}"
+          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true,\"configuredAlbumPresent\":{configured_album_present}}}"
     );
     Ok(())
 }

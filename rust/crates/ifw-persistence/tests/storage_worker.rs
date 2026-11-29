@@ -38,7 +38,7 @@ macro_rules! native_fixture {
 }
 
 // Logical media labels may outlive the native test database directory.
-fn journal_cwd() -> &'static Path {
+fn logical_cwd() -> &'static Path {
     if cfg!(windows) {
         Path::new(r"C:\ifw-journal")
     } else {
@@ -912,3 +912,6 @@ mod repair_read;
 
 #[path = "storage_worker/repair_write.rs"]
 mod repair_write;
+
+#[path = "storage_worker/albums.rs"]
+mod albums;

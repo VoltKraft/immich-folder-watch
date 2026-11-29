@@ -252,6 +252,8 @@ to reconcile project decisions, defaults, and recorded state.
   against the signed worker backups when changing the v1 reader. Check both the
   shipping store's readback and the Rust reader's returned rows when changing
   [album ownership operations](docs/rust/acceptance.md#rw-03-album-ownership-and-repair-records).
+  Exercise the [application ownership session](docs/rust/acceptance.md#rw-03-album-ownership-on-the-active-storage-worker)
+  on the configured source across startup revocation, an ID-checked move and restart.
   Compare timestamp and duplicate-field handling against the [shipping repair
   journal reader](tools/rust-qa/storage/repair-codec/README.md) when changing its Rust codec.
   Exercise [repair saves and completion](tools/rust-qa/storage/README.md#product-timestamp-repair-transactions)

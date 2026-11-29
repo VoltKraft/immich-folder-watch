@@ -1,9 +1,10 @@
 //! A bounded SQLite worker for sync history on an already admitted profile.
+mod albums;
 mod repair_write;
+pub use albums::AlbumSession;
 
 use crate::SyncEntry;
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
-use crate::album_store::{AlbumError, AlbumStore};
 pub use crate::mapping::MappingPathMode;
 pub use crate::mapping_read::{MappingFile, MappingReadBudget, MappingSource};
 use crate::repair_model::{ValidatedEntry, ValidatedRepair};
@@ -109,6 +110,7 @@ enum Job {
     Record(String, UtcTicks, Reply<()>),
     ExpireTombstones(UtcTicks, Reply<usize>),
     RevokeAlbums(String, Reply<usize>),
+    Albums(Box<albums::Job>),
     UpsertMapping(ValidatedEntry, Reply<()>),
     DeleteMapping(MappingFile, Reply<bool>),
     WriteRepair(Box<repair_write::Write>, Reply<()>),
@@ -330,6 +332,7 @@ impl StorageWorker {
                 let mut failed_writes = 0_u64;
                 let mut proof = None;
                 let mut read_proof = None;
+                let mut albums = albums::State::default();
                 for job in jobs {
                     // A connection does not increment its own SQLite data_version.
                     if matches!(
@@ -385,8 +388,13 @@ impl StorageWorker {
                         }
                         Job::RevokeAlbums(scope, reply) => {
                             proof = None;
-                            write_result(reply, revoke_album_ownership(&mut db, &scope))
+                            albums = albums::State::default();
+                            write_result(
+                                reply,
+                                albums::revoke(&mut db, &scope).map(|result| result.removed),
+                            )
                         }
+                        Job::Albums(request) => albums.run(*request, &mut db, mode),
                         Job::ExpireTombstones(now, reply) => {
                             proof = None;
                             write_result(
@@ -459,22 +467,6 @@ impl StorageWorker {
             .take();
         Some(thread.join().map_err(|_| ShutdownError::ThreadPanicked))
     }
-}
-
-fn revoke_album_ownership(db: &mut Connection, account_scope: &str) -> Result<usize, HistoryError> {
-    if account_scope.trim().is_empty() {
-        return Err(HistoryError::InvalidAccount);
-    }
-    let mut tx = crate::mapping::begin_write(db)?;
-    let removed = AlbumStore::new(&mut tx)
-        .and_then(|store| store.revoke(account_scope))
-        .map_err(|error| match error {
-            AlbumError::Busy => HistoryError::Busy,
-            AlbumError::Schema(source) => HistoryError::Source(source),
-            _ => HistoryError::Database,
-        })?;
-    tx.commit()?;
-    Ok(removed)
 }
 
 fn write_result<T>(reply: Reply<T>, result: Result<T, HistoryError>) -> bool {

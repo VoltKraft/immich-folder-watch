@@ -69,9 +69,16 @@ impl From<rusqlite::Error> for AlbumError {
     }
 }
 
+#[derive(Clone, Copy)]
+enum DirectoryForm {
+    Supplied,
+    Projected,
+}
+
 /// Holds an exclusive borrow of the admitted writer's transaction.
 pub struct AlbumStore<'a> {
     db: &'a Connection,
+    directory_form: DirectoryForm,
 }
 
 impl<'a> AlbumStore<'a> {
@@ -79,7 +86,10 @@ impl<'a> AlbumStore<'a> {
     /// must keep the schema stable, own the connection and never end or replace
     /// the transaction through another handle while this borrow is active.
     pub fn new(transaction: &'a mut Transaction<'_>) -> Result<Self, AlbumError> {
-        let store = Self { db: transaction };
+        let store = Self {
+            db: transaction,
+            directory_form: DirectoryForm::Supplied,
+        };
         store.require_transaction()?;
         schema::check_sqlite_build(transaction).map_err(AlbumError::Schema)?;
         let version: i64 = transaction.query_one("PRAGMA main.user_version", [], |r| r.get(0))?;
@@ -96,6 +106,13 @@ impl<'a> AlbumStore<'a> {
         Ok(store)
     }
 
+    /// The queue has validated the supplied directory names before applying
+    /// the active case table. A projected key is an opaque SQLite label.
+    pub(crate) fn projected_keys(mut self) -> Self {
+        self.directory_form = DirectoryForm::Projected;
+        self
+    }
+
     // SQLite can roll back a transaction after a failed statement while its
     // Rust Transaction object is still alive. Never continue in autocommit mode.
     fn require_transaction(&self) -> Result<(), AlbumError> {
@@ -108,7 +125,7 @@ impl<'a> AlbumStore<'a> {
     /// Look up the identifier already bound to this exact account and directory.
     pub fn get(&self, key: AlbumKey<'_>) -> Result<Option<String>, AlbumError> {
         self.require_transaction()?;
-        validate_key(key)?;
+        validate_key(key, self.directory_form)?;
         Ok(self.db.query_row(
             "SELECT album_id FROM main.owned_albums
              WHERE account_scope=?1 COLLATE BINARY AND source_key=?2 COLLATE BINARY AND directory_key=?3 COLLATE BINARY",
@@ -120,10 +137,8 @@ impl<'a> AlbumStore<'a> {
     /// this account and source produce a conflict, including an identical retry.
     pub fn save(&self, key: AlbumKey<'_>, album_id: &str) -> Result<(), AlbumError> {
         self.require_transaction()?;
-        validate_key(key)?;
-        if album_id.trim().is_empty() {
-            return Err(AlbumError::InvalidValue("ID"));
-        }
+        validate_key(key, self.directory_form)?;
+        validate_id(album_id)?;
         self.db.execute(
             "INSERT OR ABORT INTO main.owned_albums (account_scope,source_key,directory_key,album_id)
              VALUES (?1,?2,?3,?4)",
@@ -135,7 +150,7 @@ impl<'a> AlbumStore<'a> {
     /// An absent binding or mismatched ID leaves the database untouched.
     pub fn remove(&self, key: AlbumKey<'_>, album_id: &str) -> Result<bool, AlbumError> {
         self.require_transaction()?;
-        validate_key(key)?;
+        validate_key(key, self.directory_form)?;
         let rows = self.db.execute(
             "DELETE FROM main.owned_albums
              WHERE account_scope=?1 COLLATE BINARY AND source_key=?2 COLLATE BINARY
@@ -158,8 +173,8 @@ impl<'a> AlbumStore<'a> {
         album_id: &str,
     ) -> Result<(), AlbumError> {
         self.require_transaction()?;
-        validate_key(old)?;
-        validate_directory(new_directory_key)?;
+        validate_key(old, self.directory_form)?;
+        self.directory_form.validate(new_directory_key)?;
         let rows = self.db.execute(
             "UPDATE OR ABORT main.owned_albums SET directory_key=?5
              WHERE account_scope=?1 COLLATE BINARY AND source_key=?2 COLLATE BINARY
@@ -191,28 +206,42 @@ impl<'a> AlbumStore<'a> {
     }
 }
 
-fn validate_key(key: AlbumKey<'_>) -> Result<(), AlbumError> {
+fn validate_key(key: AlbumKey<'_>, form: DirectoryForm) -> Result<(), AlbumError> {
     if key.account_scope.trim().is_empty() {
         return Err(AlbumError::InvalidValue("account scope"));
     }
     if key.source_key.trim().is_empty() {
         return Err(AlbumError::InvalidValue("source key"));
     }
-    validate_directory(key.directory_key)
+    form.validate(key.directory_key)
 }
 
-fn validate_directory(key: &str) -> Result<(), AlbumError> {
-    if key.trim().is_empty()
-        || matches!(key, "." | "..")
-        || key.contains(['/', '\\'])
-        || matches!(
-            Path::new(key).components().next(),
-            Some(Component::Prefix(_))
-        )
-    {
-        return Err(AlbumError::InvalidValue("directory key"));
+pub(crate) fn validate_id(album_id: &str) -> Result<(), AlbumError> {
+    if album_id.trim().is_empty() {
+        return Err(AlbumError::InvalidValue("ID"));
     }
     Ok(())
+}
+
+pub(crate) fn validate_directory(key: &str) -> Result<(), AlbumError> {
+    DirectoryForm::Supplied.validate(key)
+}
+
+impl DirectoryForm {
+    fn validate(self, key: &str) -> Result<(), AlbumError> {
+        if key.trim().is_empty()
+            || matches!(key, "." | "..")
+            || key.contains(['/', '\\'])
+            || matches!(self, Self::Supplied)
+                && matches!(
+                    Path::new(key).components().next(),
+                    Some(Component::Prefix(_))
+                )
+        {
+            return Err(AlbumError::InvalidValue("directory key"));
+        }
+        Ok(())
+    }
 }
 
 fn has_ownership_constraints(db: &Connection) -> rusqlite::Result<bool> {

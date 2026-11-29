@@ -2,6 +2,7 @@
 use crate::{
     SnapshotError,
     account_history::{HistoryError, begin_history, require_durable_journal},
+    config_yaml::LegacyTextProfile,
     pre_migration::inspect_catalog,
     repair_identity::{FileKey, MAX_IDENTITY_BYTES, lookup_mapping},
     repair_model::{PathMode, ValidatedEntry},
@@ -30,6 +31,14 @@ pub(super) static UPPERCASE: LazyLock<[ReferenceCaseMap; 3]> = LazyLock::new(|| 
             .expect("invalid embedded shipping uppercase table")
     })
 });
+
+pub(super) fn casing_index(profile: LegacyTextProfile) -> usize {
+    match profile {
+        LegacyTextProfile::IcuUnicode15_1 => 0,
+        LegacyTextProfile::ManagedInvariant10_0_12 => 1,
+        LegacyTextProfile::IcuUnicode17_0 => 2,
+    }
+}
 
 pub(super) fn begin_write(db: &mut Connection) -> Result<Transaction<'_>, HistoryError> {
     let tx = begin_history(db, TransactionBehavior::Immediate)?;

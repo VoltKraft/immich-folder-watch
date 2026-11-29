@@ -1576,6 +1576,58 @@ All worker connections reported zero writes. The per-case rows and native
 program hashes are in `artifacts/rust/rw03-source-read-replay/inflight/native-02/result.json`
 (SHA-256 `5366ea86a996e184de18d05464fa6c16ce93725f331d1472a99c880b6d8a2126`).
 
+### RW-03 album ownership on the active storage worker
+
+The application starts its album session by revoking the configured account's
+previous ownership and committing that change. The returned session binds
+subsequent requests to the worker, account and selected legacy casing table.
+Each request checks the database generation inside its SQLite transaction.
+An external commit invalidates the session. A rename requires the exact ID
+and preserves the original row ID. A mismatched removal leaves the binding
+in place. [Album worker](../../rust/crates/ifw-persistence/src/worker/albums.rs) ·
+[Application startup](../../rust/apps/immich-folder-watch/src/storage_session.rs).
+
+On Fedora, the worker exercised the signed 3.0.4 store's 37 operations under
+both path modes and all three SQLite encodings. All 222 database generations
+matched, including schema, row IDs, transfer history and pending repairs.
+The two programs returned equivalent outcomes on 216 calls. The other six
+attempted reads from another account. The released store found no match,
+and Rust rejected the request because the token belonged to the active account.
+All six database states were unchanged. The signed result in
+`artifacts/rust/rw03-album-queue-signed/signed-01/verified.json` has SHA-256
+`c718624ba3e9d8f9516f8505fffe99ccbd146dc6246b8987002b9457bb526270`.
+The Rust replay in `artifacts/rust/rw03-album-queue-signed/reviewed-03/verified.json`
+has SHA-256 `9ce486148787e63114ae9a58c503d25dda45cd051552200f9e8d7b0473ddf34c`.
+
+Four Fedora application starts exercised rollback and WAL profiles. The
+first process bound a directory from the approved configuration, preserved
+its ID through a mismatched removal and moved the binding. The shipping
+store reopened that ID. On restart the backup contained the moved row and
+the active store revoked it. The other account's original row survived.
+All four tables and row IDs agreed with a separate C# control after each
+start. The result in
+`artifacts/rust/rw03-album-queue-signed/product-startup/reviewed-04/result.json`
+has SHA-256 `9ceed62a3060c5ff1b224ccb0e0b095dddb8d3da1bf68ab9b70954019aca2911`.
+[Native startup comparison](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+The independent review also compared invalid arguments during writer
+contention. Rust now rejects an invalid ID or directory before reserving
+the database. A valid call still reports a busy database. The signed store
+confirmed that the supplied `ſ:moved` can produce the stored key `S:MOVED`.
+The worker validates the supplied name before applying the casing table.
+Its native Windows test also checks that a caller cannot supply a literal
+drive-relative name. Fedora passed 165 persistence tests and Clippy on
+the application and persistence crates. The reviewed build still requires
+native Windows runtime results for this change.
+
+The worker limits identity fields to 128 KiB per supported encoding.
+If an oversized index entry belongs to another account, a session whose
+account is provably empty can still report missing bindings. Operations
+that require updating such an index return a resource-limit error before
+changing ownership. The native tests also cover a failed commit, incorrect
+session and independently changed database. Album reconciliation with
+the remote Immich API remains a separate work package.
+
 ### RW-03 queued timestamp repair writes
 
 The initialized Rust storage worker accepts journal saves and completions on
@@ -1639,6 +1691,17 @@ the direct adapter. All 87 closed database generations matched.
 The complete verified receipt in
 `artifacts/rust/rw03-source-read-replay/280c62d-local-storage.json`
 has SHA-256 `e67808bc4ab60e49fd5532d76f6109b2eda881e27c8af00d8f7cd20540199a9c`.
+
+Both Ubuntu workspaces passed all 238 tests. The local Windows x64 guest
+passed 223 workspace tests and both TLS trials. Each of the four native
+storage runs passed its 29 queued repair cases and 29 direct controls.
+Independent readback checked all 87 archived database generations per
+target. The local result in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-queued-repairs-280c62d/verified.json`
+has SHA-256 `0bbaa430c1502ff8ce2b50f2bdee9288f5eeeb79cb6057589233bc4b5bc3a0d1`.
+The hosted result in
+`artifacts/rust/rw03-source-reads-hosted/280c62daeadb/final-observation.json`
+has SHA-256 `3ebf4ee7816e3ce57727aaa1d9b6e722bb9edb2a0ab02701b2e9e0a60b224034`.
 
 Two Windows ARM64 workspace tests at this revision failed during fixture
 setup. One passed a real temporary directory as a media source and the
