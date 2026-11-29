@@ -543,6 +543,12 @@ The loopback HTTPS peer requires TLS 1.2 or higher. A client trusting its
 temporary test CA negotiated TLS 1.2 and TLS 1.3 and received the expected
 synthetic permission-check response on both connections. This Fedora trial
 used the host's loopback bind and the original peer's TLS configuration.
+On the local Windows Server 2025 x64 guest at `a7615fa`, the original peer
+negotiated both versions with certificate and hostname verification. Each
+request to `/api/server/ping` returned HTTP 200 and the expected pong. The
+offline VM shut down after the run. The receipt under
+`artifacts/rust/local-windows-server-2025-x64/20261129/apply-msi-tls/verified.json`
+has SHA-256 `750bd9529bfcfab787fab3adc09907a6d987ec8349714ed88f135b5d0d5c5c3a`.
 
 On November 28, 2026, a local Windows Server 2025 x64 guest ran the
 original 3.0.4 MSI application and the archived Rust config holder. Both
