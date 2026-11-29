@@ -9,9 +9,9 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import tomllib
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[2]
 sys.path.insert(0, str(HERE.parent / "yaml"))
 from prepare import file_digest, graph
 
@@ -55,6 +55,10 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="new directory for the synthetic cases")
     args = parser.parse_args()
     review = json.loads((HERE.parent / "yaml/inputs.json").read_bytes())
+    locked = tomllib.loads((HERE / "Cargo.lock").read_text(encoding="utf-8"))["package"]
+    archives = {(p["name"], p["version"], p["checksum"]) for p in locked if "source" in p}
+    if archives != {(p["name"], p["version"], p["archive_sha256"]) for p in review["packages"]}:
+        raise ValueError("The consumer's external archives differ from the reviewed YAML inputs")
     bundle = args.filtered_sources.resolve()
     casing = args.reference.resolve() / "casing.json"
     reference = json.loads((casing.parent / "reference.json").read_bytes())
