@@ -221,27 +221,28 @@ fn extend_schema(tx: &Transaction<'_>, layout: ExistingLayout) -> rusqlite::Resu
             "SELECT instr(sql, char(13)||char(10)) <> 0 FROM main.sqlite_schema WHERE name='sync_entries'",
             [], |r| r.get(0),
         )?;
-        for (present, ddl) in [
-            (layout.has_owned_albums, v1_catalog::OWNED_ALBUMS),
-            (layout.has_timestamp_repairs, v1_catalog::TIMESTAMP_REPAIRS),
-            (layout.has_account_status, v1_catalog::ACCOUNT_STATUS),
-        ] {
-            if !present {
-                if crlf {
-                    tx.execute_batch(&ddl.replace('\n', "\r\n"))?;
-                } else {
-                    tx.execute_batch(ddl)?;
-                }
+        let create_table = |definition: &'static str| {
+            if crlf {
+                tx.execute_batch(&definition.replace('\n', "\r\n"))
+            } else {
+                tx.execute_batch(definition)
             }
+        };
+        if !layout.has_owned_albums {
+            create_table(v1_catalog::OWNED_ALBUMS)?;
         }
-    }
-    if !layout.has_account_status {
-        tx.execute(
-            "INSERT INTO main.sync_account_status(account_scope, last_successful_sync_utc)
-             SELECT account_scope, MAX(last_synchronized_at_utc)
-             FROM main.sync_entries WHERE status = 0 GROUP BY account_scope",
-            [],
-        )?;
+        if !layout.has_timestamp_repairs {
+            create_table(v1_catalog::TIMESTAMP_REPAIRS)?;
+        }
+        if !layout.has_account_status {
+            create_table(v1_catalog::ACCOUNT_STATUS)?;
+            tx.execute(
+                "INSERT INTO main.sync_account_status(account_scope, last_successful_sync_utc)
+                 SELECT account_scope, MAX(last_synchronized_at_utc)
+                 FROM main.sync_entries WHERE status = 0 GROUP BY account_scope",
+                [],
+            )?;
+        }
     }
     if layout.user_version == 0 {
         tx.pragma_update(Some("main"), "user_version", 1)?;
