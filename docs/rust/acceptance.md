@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. Product WAL backup/recovery, writer exclusion, independent safe-fs review and adversarial native tests remain open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [pre-initialization backup](#rw-03-backup-before-initializing-an-older-profile) preserves known legacy layouts. Application-level recovery, writer exclusion, independent safe-fs review and adversarial native tests remain open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -88,6 +88,10 @@ private input desktop. On the ordinary hosted desktop each sampled point on
 the WPF client hit a different process's foreground window. The observer
 stopped before the tray Quit. This repeat still needs an unobstructed desktop.
 [Both observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46193732826).
+At `9390302` the installed WPF worker trial passed again on the private
+ARM64 input desktop. On the ordinary desktop the sampled foreground window
+belonged to Windows CloudExperienceHost, and the WPF observation stopped.
+[Original job pair](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219708183).
 
 ### RW-03 transfer history reader
 
@@ -302,6 +306,43 @@ The independent readback is in
 The native suite also covers a concurrent WAL schema change, 16 refusals and
 C# catalog text with Windows line endings.
 
+On Fedora x64 the shipping C# store initialized separate copies of each
+original and Rust backup in all 64 corpus cases. The resulting schema,
+four tables and row IDs matched after initialization. A second C# process
+reopened the copies after a synthetic change to a mapping's last-sync time.
+Account history stayed at its original initialized value. All 128 original
+inputs retained their hashes. The paired `csharp-reopen/verified.json`
+under the pilot evidence directory has SHA-256
+`d0404e125461f293411c549b22e0a1c3e86b3e7c456f0e159c031bf5fdfa4b9e`.
+
+At `e7eb65e` the local Windows Server 2025 x64 guest passed all four new tests
+among 82 workspace tests. It also repeated all four worker restarts against
+the product backup. The verified guest receipt has SHA-256
+`884bc8855933dc5ffc2c386abe2362fe2b0c0f8f0ac3cf7f891b98551df9a577`.
+[Workspace compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219580001/artifacts/15292823902) ·
+[Storage compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219579977/artifacts/15293930323).
+
+The four pre-migration tests at the same revision also ran on the native
+Windows ARM64 runner and on Ubuntu x64 and ARM64. Each Windows workspace
+passed 82 tests and each Linux workspace passed 89. The ARM64 worker restart
+phase in that run stopped at the separate Windows path assertion. The
+independent hosted archive record under `artifacts/rust/rw03-worker-hosted/e7eb65e/verified.json`
+has SHA-256 `b8372ba365cca1f9aa4388f8ac2065a040703042f6cf69bf6344b100f9f1ca47`.
+[Original native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219579981).
+
+A separate Fedora x64 trial used a Python SQLite writer on disposable copies
+to hold `BEGIN IMMEDIATE` across the Rust backup and example schema changes.
+In rollback-journal and WAL modes, all five Rust backups completed. A third
+process received `SQLITE_BUSY` in all 15 attempts made before, during and after
+the backup while the reservation was held. Two constraint failures and a
+commit blocked by a reader rolled back the full original state. The original
+backups remained available. The receipt in
+`artifacts/rust/rw03-pre-migration-pilot/writer-reservation-9390302/verified.json`
+has SHA-256 `1c1c6e962ee9eec80205375d9f1352dd5d5d85c666a7915fab64292b595847d1`.
+The Rust initializer still needs to own the writer reservation, validate
+the authorized database identity and keep it stable through commit. Platform
+ownership and legacy worker handover have independent gates.
+
 ### RW-03 product WAL backup
 
 The product backup reader pins a v1 SQLite read transaction before copying
@@ -354,8 +395,39 @@ every column and rowid in the four tables. The per-scenario receipts and
 worker TRX files are retained beside the repair result. The four-case
 `four-restarts.zip` archive has 428 verified members and SHA-256
 `601b7112061dd72b5652aaa3fbce6943b630306b59352b587dcc781bb81eccf4`.
-This handoff still
-needs native Windows and Linux ARM64 coverage.
+At `6270de9` the checked-in product handoff also passed all four cases on
+Fedora x64 and on native Ubuntu x64 and ARM64. The independent Ubuntu replay
+verified the Actions digests, compiled executable identities, C# test results
+and physical rows in the donor, product backup and returned file. The
+Windows ARM64 job stopped in a Python test that compared the expanded
+executable path against its Windows short name. That job produced no worker
+restart results. The test now compares the resolved paths.
+[Original native run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46218659467) ·
+[Windows path correction](https://github.com/VoltKraft/immich-folder-watch/commit/939030284990f2298fddca3d4abae954d51a7ca6).
+
+The local Server 2025 x64 guest passed all four worker restarts with the
+complete storage compiler archive at `2eea43a`. The earlier archive omitted
+a hidden file listed by its own manifest and was rejected before boot. NTFS
+confirmed the returned file and the product snapshot were the same file
+before each handoff. The offline guest also passed all 78 workspace tests at
+`6270de9` and shut down after the run. Its verified receipt has SHA-256
+`54e2c56b9d45869cfc866848b0e7c32748134514c8d65ad6bd8acb126d3717ed`.
+[Local storage procedure](../../tools/rust-qa/windows-local/storage.md) ·
+[Windows x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219189389/artifacts/15293079136).
+
+At `9390302` all twelve worker restarts passed on native Ubuntu x64, Ubuntu
+ARM64 and Windows ARM64. Each of the three original storage archives binds
+304 tracked sources, both native executables and the C# assembly. Independent
+replay checked each stale-donor refusal, the catalog and row IDs in every
+table, the product file and the exact bytes consumed by the restarted worker.
+The corresponding native workspaces passed 89, 89 and 82 tests. Windows x64
+passed the same four scenarios at `e7eb65e`; the only change from that commit
+to `9390302` was the Python test for equivalent executable paths. The
+independent hosted receipt `artifacts/rust/rw03-worker-hosted/9390302/verified.json`
+has SHA-256 `a185e8b78b19313a36f10c276e7c74926804706ce678a24c942a35d107bec624`.
+The CodeQL analyses retained all 43 tracked Rust sources. Each executed 40
+queries with zero findings. [Native worker restarts](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219708187) ·
+[Linux and Windows CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46219712125).
 
 The corrected directory reservation at `b87dcf5` passed Clippy and all 78
 native Windows ARM64 workspace tests. Ubuntu x64 and ARM64 and Fedora x64

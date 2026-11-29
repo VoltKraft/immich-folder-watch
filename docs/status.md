@@ -43,15 +43,21 @@ both path case modes. At `b87dcf5` both Windows architectures passed 78
 workspace tests after the Clippy correction and the Linux hosts each passed
 85. The Windows combined-profile
 selections also include the legacy timestamp sources introduced at `9186965`.
-On Fedora x64 the shipping worker restarted from actual product backups
-after a synthetic download, upload, deletion and interrupted timestamp repair.
-The native worker harness now builds the product backup example and hands its
-sealed file to the shipping worker. Each case retains the executable hashes,
-the earlier donor refusal, and the restarted worker's xUnit result. The
-four-scenario run on Windows and Linux ARM64 is pending.
-The product also preserves the original v0 or v1 layout before initialization.
-Its Fedora replay matched 79 synthetic databases, including six saved after
-the installed shipping worker quit. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
+The shipping C# worker restarted from Rust product backups after a download,
+upload, deletion and interrupted timestamp repair on all four target platforms.
+Each run checked the stale donor refusal and the exact backup consumed by the
+second worker. The native hosted runs passed at `9390302`; the local Windows
+x64 guest passed at `e7eb65e` with the same Rust product sources.
+
+The new pre-migration backup preserves known v0/v1 layouts, including missing
+optional tables. All four native platforms passed the 64 corpus configurations
+and the refusal and WAL tests. Windows passed 82 workspace tests per target
+and Linux passed 89. The local Windows guest shut down after its run with
+3072 MiB. On Fedora the C# store also initialized and reopened all 64 backup
+copies with the expected account history. The next storage step is atomic Rust
+initialization on an admitted private database with its backup and writer
+reservation held across the transition. Windows ARM64 desktop observations
+remain required. [Pre-migration backup](rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile) ·
 [Product WAL backup evidence](rust/acceptance.md#rw-03-product-wal-backup) ·
 [Repair transaction evidence](rust/acceptance.md#rw-03-timestamp-repair-transactions) ·
 [Timestamp observations](rust/acceptance.md#rw-03-timestamp-repair-decoding) ·
