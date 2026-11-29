@@ -97,6 +97,13 @@ the approved bytes allowed all four generations to complete.
 Rust now validates the five watch and retry integers. The ordinary migration
 caller still needs to apply all configuration rules to the original bytes
 and establish exclusive ownership across old and new writers.
+At `58de610` Ubuntu x64 and ARM64 passed 118 workspace tests each.
+Windows ARM64 and the local Windows x64 guest passed 110 each. Each target
+also refused all four stale approvals before SQLite opened, recovered four
+valid profiles and rejected fourteen damaged or mismatched recovery sets.
+The local 3 GiB guest shut down. On the hosted ARM64 default desktop a
+full-screen WWAHost window covered the installed WPF Quit target. The
+private-desktop upload, backup and restore passed.
 [Paired recovery protocol](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
 At `84d31f7` the ordinary ARM64 editor reopened the same HWND, and the
 local x64 guest ran the ordinary editor and its wgpu control. Both Windows

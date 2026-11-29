@@ -38,6 +38,13 @@ retains the programs' independent logs, their JSON output, the physical
 databases and the SHA-256 of every output. The [storage assessment](../../../docs/rust/rw02-storage-inputs.md)
 describes the quiescent WAL and finalized rollback-journal cases.
 
+For paired recovery, the guest asks the shipping configuration loader and
+validator to approve the original raw bytes. It exercises a same-length
+save before initialization in both journal modes. A stale approval must
+preserve the database, any sidecars and every prior recovery generation.
+The preserved original verdicts and file hashes are in `product-recovery/`.
+[Native comparison](../storage/README.md#restoring-the-configuration-and-database-together).
+
 For existing profiles, the guest runs `initialize_profile.exe` and the shipping
 C# store against separate copies of the same historical database. The 32 cases
 cover both path case modes and reopening the initialized profile. Keep the

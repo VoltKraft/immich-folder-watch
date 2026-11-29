@@ -393,6 +393,25 @@ This is environment-bound observation, not a universal Unicode policy. The
 [earlier casing divergence](rw02-legacy.md#casing-source-and-license-audit) still
 requires an explicit compatibility policy before production adoption.
 
+A Fedora x64 trial at `34bd4ad` reconstructed three observed YAML text
+profiles from checksum-pinned Unicode data. The Windows and Ubuntu x64 and
+ARM64 archives at `0bb39bf` used .NET 10.0.15 and agreed on all scalars.
+Those exports contained 1,432 lowercase mappings and 1,470 ordinal
+representatives. Enabling managed invariant globalization in .NET 10.0.12
+on Fedora produced 1,459 and 1,475 respectively. All three profiles agreed
+on the 25 trim scalars. The derived inputs matched the corresponding native
+scalar observations and preserved the distinction between lowercase and
+ordinal comparison.
+
+Using the generated tables, the assessed Rust reader completed 475
+assertions on 110 synthetic YAML inputs in each of Fedora's two measured
+runtime modes. C# performed 268 readbacks per mode. The combined report
+at `artifacts/rust/yaml-assessment/runtime-text-34bd4ad/verified.json`
+has SHA-256 `7dcf81cf50508301cc4e50703f7aab03d029c4e72680074fc6e8a2febd0f02c5`.
+Selecting the profile that produced a user's settings remains part of
+migration admission. [Four archived native comparisons](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45874234228) ·
+[Audited Unicode sources and notices](rw02-legacy.md#casing-source-and-license-audit).
+
 The Rust assessment adds its own conservative limits; it does not attribute
 these limits to the C# baseline or send amplification attacks to that baseline:
 

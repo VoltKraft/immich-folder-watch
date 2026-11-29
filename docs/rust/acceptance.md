@@ -403,6 +403,40 @@ parsing. The remaining 36 reached the numeric checks. The comparison in
 `a7ffd6be0f12eb5490332cc994832d1d0c5e9800833f65fd90c1676c610f435a`.
 Source directory admission, server settings and logging have separate rules.
 
+At `58de610` the native workspace passed 118 tests on each Ubuntu target
+and 110 on each Windows target. Each host checked four original approvals
+and four same-length replacements. Database, WAL, SHM and prior backup
+hashes matched across every refusal where those files existed. The two
+case modes produced four valid pairs, four parse or runtime rejections,
+and fourteen invalid donors, each refused by verification and restore.
+The independent replay checked the compiler archives, source hashes,
+C# verdicts, embedded manifest fields, SQLite row IDs and committed WAL
+state. The three hosted results in
+`artifacts/rust/rw03-config-approval-hosted/58de610/verified.json`
+have SHA-256 `cc52ed7372e3806be09e7b4e639111cce8bed2635adc38667fd292cc9a99688c`.
+The local x64 guest result in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-migration-config/verified.json`
+has SHA-256 `1a62187c804647881668c409d0509d8fecb314e5eb76d2592865891542798ecc`.
+The 3 GiB guest shut down and released its slot.
+[Three native jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46234121623) ·
+[Windows x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46234121631/artifacts/15299615593) ·
+[Windows x64 storage compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46234121734/artifacts/15299302901).
+
+On Fedora x64 at `34bd4ad` the signed 3.0.4 Flatpak assemblies agreed
+with all twelve source-built configuration verdicts. They reopened the
+four resulting profiles and read the expected language, account history
+and all four SQLite tables, including row IDs. The four worker restart
+scenarios passed at the same revision. An earlier run on this checkout
+compiled the worker at a later Git revision than its recorded start and
+the verifier rejected those assembly identities. An interrupted retry
+produced a partial result. The completed run in
+`artifacts/rust/storage-native/config-34bd4ad-recovery/result.json`
+has SHA-256 `c5ae915962ce2918f1fedb12d6283c0ffdac40119bb49c7083a1f2d7d74cd0e3`.
+Its signed readback at
+`artifacts/rust/rw03-config-approval-signed/native-34bd4ad-01/verified.json`
+has SHA-256 `6a81932f2ff0eeb24f69d293ec7237878f30eface4cd41388275625b64eb1c3f`.
+The local workspace passed 118 tests at this clean revision.
+
 At `41f4c91` the native Fedora x64 workspace passed 115 tests. Nine cover
 the paired recovery API. The Linux-only case uses a second SQLite process
 to verify that refusing a configuration hard link to an already reserved
