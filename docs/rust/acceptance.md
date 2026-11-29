@@ -1110,6 +1110,15 @@ SARIF summary in `artifacts/rust/rw03-platform-http-hosted/0c8a6b9/verified-code
 has SHA-256 `72c33f1a4957189c6e411c069b03f2a450f80a63cb12751abe85b04217a7bab5`.
 [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46286224064).
 
+At `9797c78` both scans covered the two new access-check modules and all
+104 previously tracked Rust files. All 40 queries ran without extraction
+errors on each configuration. Windows reported zero findings. The two
+Linux findings still point to the same MD5 and SHA-256 branches. The
+verified SARIF summary in
+`artifacts/rust/rw03-platform-http-hosted/9797c78/verified-codeql.json` has
+SHA-256 `0c078306fffda0161bcdde9fe3cdd88feb13cfe9106eb6d5ed8eff0220839f84`.
+[CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46288342020).
+
 #### Editing connection settings before Apply
 
 The product editing model accepts new URL and API key text from the editor.
@@ -1308,12 +1317,51 @@ The result in `artifacts/rust/rw03-permission-requests/tls-01/result.json`
 has SHA-256 `32c16e3042ed2d550c8fe396862d4d0695862eedd9e86150ad4083e0906e545d`.
 [Repeat the application TLS test](../../tools/rust-qa/config-validation/apply-connection/README.md).
 
+The same fifteen requests reached the private TLS application peer on both
+Ubuntu architectures and on the local Windows Server 2025 x64 VM at
+`9797c78`. Only `DELETE /second/api/assets` received HTTP 403. All three
+peers verified the edited key, body bytes and four album candidates. The
+UTF-16 file retained the original URL and key. Fedora and each Ubuntu
+workspace passed 248 tests. The x64 guest passed 234 workspace tests and
+all three separately invoked TLS tests, including the untrusted issuer.
+It removed the temporary CA and shut down. The local report in
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-permissions-9797c78/verified.json`
+has SHA-256 `5c2eadc82eda9b7c3a562f77559b8d1ae9edcc63994c64f1af04695182d45db4`.
+[Native workspace results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46288335056).
+
+On Windows ARM64 the original workspace archive contains 235 passing tests,
+including all four new permission tests. With native default trust, the
+application refused the private issuer before issuing an HTTP request.
+The verified workspace readback at
+`artifacts/rust/rw03-apply-permissions-hosted/9797c786940f/checked-workspace-aarch64-pc-windows-msvc.json`
+has SHA-256 `0b7412be5ddbb9b1f3a7ab6f65a92c12407b9e982a5e32f9756b74e714f1e683`.
+
+The connection and transport suites passed on Ubuntu x64, Ubuntu ARM64 and
+Windows ARM64. Each peer observed 32 requests across 17 access cases.
+Both Ubuntu targets passed 76 Realtime scenarios and Windows ARM64 passed
+53. The original archives and their 88 source hashes are recorded in
+`artifacts/rust/rw03-permissions-implementation/hosted-9797c78/collection.json`
+(SHA-256 `b95b50ee14baf6bba49bc6543f3a1a5ab43bd8665d34ce197bd6c341691fd963`).
+[Native transport results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46288335037).
+
 On Fedora, two independent synthetic proxies challenged the complete
 sequence with Digest `auth-int`. Both the MD5 and the SHA-256 proxy verified
 all fifteen authenticated retries, including the five request methods and
 original body bytes. Neither trial contacted the direct origin.
 The report in `artifacts/rust/rw03-permissions-implementation/proxy-replay.json`
 has SHA-256 `f32442c029f0f8bbc90c487de1800cdd6173ec5c69069fcfffc5c81eb46474dc`.
+
+The signed 3.0.4 Linux apply service also ran seventeen synthetic save
+and restart sequences. A denied optional permission and a warning on a
+required permission both allowed saving. A denied required permission
+preserved the original bytes and skipped restart. Cancellation during
+the saving callback preserved the original file. An exception or
+cancellation during restart left the newly saved file readable. In all
+five cases that reached restart, the callback received the same normalized
+configuration object as the access checker. These results describe the
+shipping reference for the pending Rust write and restart operation.
+`artifacts/rust/rw03-checked-apply-sequence/signed-03/verified.json`
+has SHA-256 `79d867da433e33c09d3629fcfafbee08a9b151219e32d2cb0bfb61ac50d33a63`.
 
 The signed desktop view model also supplied the indicator state for 708
 completed permission reports. In 91 cases the checker passed the required

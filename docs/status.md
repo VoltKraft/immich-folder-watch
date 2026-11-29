@@ -10,6 +10,18 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+At `9797c78` Fedora and both Ubuntu architectures passed 248 workspace
+tests each. Windows x64 passed 234 in the local guest. On these Linux hosts
+and the x64 guest the private TLS peer verified the complete edited draft,
+including its four album routes and its single required permission denial.
+The local VM removed its public test CA and shut down. Windows ARM64 passed
+235 workspace tests and rejected the untrusted issuer before any HTTP request.
+[Application and native results](rust/acceptance.md#individual-immich-permissions).
+CodeQL ran 40 queries against 106 tracked Rust files in each configuration.
+Windows reported zero findings. On Linux only the two Digest findings remain.
+They block candidate acceptance, and the independent Rust work continues.
+[Original CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46288342020).
+
 Save and Apply now resolves an inconclusive album-list response using the
 shipping client's empty multipart request. All 72 key decisions matched
 the signed .NET release. On Fedora the native HTTP and TLS peers verified
