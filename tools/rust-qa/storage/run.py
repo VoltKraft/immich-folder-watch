@@ -177,6 +177,8 @@ def main() -> int:
         crate = workspace / "crates/ifw-persistence"
         extra_inputs.extend([workspace / ".cargo/config.toml", workspace / "Cargo.lock",
                              HERE.parent / "workspace_sources.py", *workspace.glob("crates/*/Cargo.toml"),
+                             workspace / "apps/immich-folder-watch/Cargo.toml",
+                             workspace / "apps/immich-folder-watch/src/lib.rs",
                              *crate.rglob("*.rs"), *(workspace / "crates/safe-fs/src").rglob("*.rs"),
                              *(crate / "tests").glob("*.tsv"),
                              *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.sql"),

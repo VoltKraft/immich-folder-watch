@@ -4,12 +4,12 @@
     "Cargo.lock": "59d5c03f7cda9a52ce16c6ac65f6af312abcda1edbd4e51ea75fd1c6c4b92c3f",
     "Cargo.toml": "af9f4035f57e9b05213d78b3d6607b8bbcb1f1f4d24d32e5771ddea6c522bc50",
     "additional-notices.zip": "ef50978f97f0f125d96274376a3114ccc8325f836481aacf029e1e565750b64c",
-    "cpu-source.zip": "6c3db19acdbf169777c8c26a12efd890a826faffa628112c1d862647232b8267",
+    "cpu-source.zip": "305f7173fe18429b4b667c963e1065249fb820f06831401540ff4ab22233410c",
     "integrated-sources.json": "92afc903f5fd1c0816956d64e464a7ec0d577c7791dff69e15d26588abdf5fda",
-    "project-sources.json": "7fac9cb019b9da6cc66dc4c2e2cb06a4c72f59a0a79c2d311aa3418cbefafd12",
+    "project-sources.json": "31b31db65b3893b3d899c79ecd7742a7344d15689aa220f967a6cb2db868174f",
     "x86_64-pc-windows-msvc.json": "d105b63baaa9d554c91d68be4d83d10351a04fe4812ce52771e9fe1db727e7ff"
   },
-  "selectionReceiptSha256": "bc98eb440514135caad8bf44a27107487bba49a2541a9beee66736841b6cbbf9",
-  "selectionSource": "36a59dc2ba7fffe4ac2156acc8b78140bb456b5d",
+  "selectionReceiptSha256": "17783b174d629acc161a9c52c5eabefde7dda016d5b342e74a4ed8c529f8b6e8",
+  "selectionSource": "0b5bdc713df86c1f2a4b3f0e5f4b70868e1d96c7",
   "target": "x86_64-pc-windows-msvc"
 }

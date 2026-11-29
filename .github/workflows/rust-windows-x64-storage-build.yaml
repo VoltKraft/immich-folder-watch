@@ -23,6 +23,8 @@ on:
       - 'rust/crates/ifw-persistence/**'
       - 'rust/crates/safe-fs/**'
       - 'rust/crates/*/Cargo.toml'
+      - 'rust/apps/immich-folder-watch/Cargo.toml'
+      - 'rust/apps/immich-folder-watch/src/lib.rs'
       - 'rust/tests/fixtures/legacy/windows/**'
       - 'rust/tests/fixtures/legacy/linux/sqlite/*.sql'
       - 'rust/tests/fixtures/legacy/linux/sqlite/*.legacy-schema-cases.json'

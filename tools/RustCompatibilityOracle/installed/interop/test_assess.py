@@ -269,10 +269,13 @@ class IdentityTests(unittest.TestCase):
 
     def test_current_worker_uses_only_its_reviewed_fedora_host_and_input_manifest(self):
         manifest = b'qualified test source inventory'
-        with patch('assess.FEDORA_45_WORKER_SOURCES', hashlib.sha256(manifest).hexdigest()), \
+        earlier = b'earlier qualified source inventory'
+        qualified = {hashlib.sha256(item).hexdigest() for item in (manifest, earlier)}
+        with patch('assess.FEDORA_45_WORKER_SOURCES', qualified), \
                 patch('assess.platform.system', return_value='Linux'), \
                 patch('assess.platform.freedesktop_os_release', return_value={'ID': 'fedora', 'VERSION_ID': '45'}) as host:
             self.assertEqual(worker_digest(manifest, 'x86_64', False), FEDORA_45_WORKER)
+            self.assertEqual(worker_digest(earlier, 'x86_64', False), FEDORA_45_WORKER)
             self.assertEqual(worker_digest(manifest + b' ', 'x86_64', False), EXPECTED_WORKER)
             for arch in HOSTED_WORKERS:
                 self.assertEqual(worker_digest(manifest, arch, True), HOSTED_WORKERS[arch])

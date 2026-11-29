@@ -1,5 +1,5 @@
 {
-  "rust/Cargo.toml": "7f4c1489640d1351a8d0fdeaea2df72fc17ad98ae3df5946fca34fa643e4e96a",
+  "rust/Cargo.toml": "73213eabb256603ef2871e2557d05de5c9813dc9549a53748d6f3e2ee2b27d27",
   "rust/crates/safe-fs/Cargo.toml": "43d4b45c895966202490d387dcc9a2e1d720c6afc52db67c2bb6d253bd67eb86",
   "rust/crates/safe-fs/src/legacy_config_path.rs": "b2fdc498364ad29808cee71b38bb7b0ecbd1c7c43b3f10812c4689e7de4f4683",
   "rust/crates/safe-fs/src/lib.rs": "83295ae88ad6809533151ea52dcaeafeccf1032b7da7d8a5fa6250d3472da876",

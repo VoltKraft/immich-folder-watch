@@ -31,7 +31,10 @@ HERE = Path(__file__).resolve().parent
 PROBE = 'org.example.IfwInteropProbe'
 EXPECTED_PROBE = '941d9567ad6c827e1b3b668aef6933d93133421b1de25c87c73f7fad75cb341b'
 EXPECTED_WORKER = '1df5522e13556332eb87523337eb4178f28765e4caa67d5945c3a4b38d94f5b0'
-FEDORA_45_WORKER_SOURCES = '272b655cf3040790c2e89456de23ced39598004ff6a0bcfa05bd6a8ebfeda422'
+FEDORA_45_WORKER_SOURCES = {
+    '272b655cf3040790c2e89456de23ced39598004ff6a0bcfa05bd6a8ebfeda422',
+    '0f76098b7aca7ba46cd27679ab6ddb39ce5659a9014d176ae1174913bf13935d',
+}
 FEDORA_45_WORKER = '942448297284a54eb6d4c97288a8689ef63c342c14595582f513ffaff6623034'
 HOSTED_WORKERS = {
     'x86_64': 'b6dca5baf73e334819c5aa7984b163b5ced423f0be8f43927e3622982caf0650',
@@ -107,7 +110,7 @@ def worker_digest(manifest, arch, hosted):
     """Select a measured native executable for the Git-archived worker profile."""
     if hosted:
         return HOSTED_WORKERS[arch]
-    if hashlib.sha256(manifest).hexdigest() == FEDORA_45_WORKER_SOURCES:
+    if hashlib.sha256(manifest).hexdigest() in FEDORA_45_WORKER_SOURCES:
         release = platform.freedesktop_os_release()
         require((platform.system(), arch, release.get('ID'), release.get('VERSION_ID')) == ('Linux', 'x86_64', 'fedora', '45'),
                 'This inventory worker was qualified on Fedora 45 x64')
