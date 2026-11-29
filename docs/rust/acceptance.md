@@ -1484,6 +1484,15 @@ The application at `94515f9` passed all 266 Fedora workspace tests and all
 `artifacts/rust/rw03-startup-oracle-local/reserved-settings-94515f9/product-startup/result.json`
 (SHA-256 `4a21d09bd5bf9dc23cb93b1de5f3f30918260eb9a4fb7a172f44b8aaa8e582b6`).
 
+At `982a756` the same eight traced refusals and four C# readbacks passed
+with the lease held by the storage object. One parallel Fedora test saw
+the lock still busy on immediate reacquisition after refusing a foreign
+file. The same test executable then passed 35 isolated and 35 full-suite
+runs. The lock-lifetime assertion now runs in a dedicated test process
+so sibling tests cannot inherit its file descriptors while spawning.
+The trace receipt is in `artifacts/rust/rw03-reservation-native-982a756/trace-receipt.json`
+(SHA-256 `0cd83ac150bd5e3cd031df21c8769af8ebce8b17fba428596088da28ed7cfe6c`).
+
 #### Linux configuration replacement after process termination
 
 A separate Fedora x64 experiment applied the proposed replacement to private
