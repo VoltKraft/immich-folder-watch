@@ -2,6 +2,7 @@
 use crate::{
     SnapshotError,
     backup::{self, BackupError, PinnedBackup},
+    config_file::ActiveConfigFile,
     pre_migration::{ExistingLayout, PreMigrationBackup, inspect_catalog, v1_catalog},
     recovery::{
         self, AdmittedConfig, CheckpointError, RecoveryDestination, RecoveryError,
@@ -89,6 +90,12 @@ impl ProfileStorage<StorageWorker> {
 impl ProfileStorage<StorageShutdown> {
     pub fn failed_writes(&self) -> u64 {
         self.storage.failed_writes
+    }
+
+    /// Match the two held file identities and the exact bytes approved when each
+    /// was opened. The caller also rechecks the current directory and both names.
+    pub fn matches_editor(&self, editor: &ActiveConfigFile) -> bool {
+        self.config.matches_editor(editor)
     }
 
     /// Save to a new sequence under the original private root. The profile

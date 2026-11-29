@@ -23,6 +23,7 @@ pub enum ConfigFileError {
     EntryChanged,
     ContentsChanged,
     DifferentOriginal,
+    DifferentProfile,
     PrivateProfile(RecoveryError),
     DirectoryChanged,
     WriterLockChanged,
@@ -40,6 +41,9 @@ impl fmt::Display for ConfigFileError {
             Self::ContentsChanged => f.write_str("the configuration contents have changed"),
             Self::DifferentOriginal => {
                 f.write_str("the draft was prepared from different configuration bytes")
+            }
+            Self::DifferentProfile => {
+                f.write_str("the editor and storage worker hold different profile objects")
             }
             Self::PrivateProfile(error) => error.fmt(f),
             Self::DirectoryChanged => f.write_str("the selected profile directory has changed"),
@@ -143,6 +147,10 @@ impl ActiveConfigFile {
             },
             document,
         ))
+    }
+
+    pub(super) fn matches_original(&self, other: &VerifiedFile, sha256: [u8; 32]) -> bool {
+        self.file.identity() == other.identity() && self.original_sha256 == sha256
     }
 
     /// Recheck the original entry and its exact bytes for a prepared save. Call

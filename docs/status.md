@@ -10,6 +10,14 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+On Fedora a checked edit now takes its backup from the same drained storage
+worker. Four starts rejected editors holding another profile or a substituted
+file with identical bytes. The original editor subsequently captured the
+same sequence and the shipping C# store reopened all four resulting snapshots.
+[Profile identity checks](rust/acceptance.md#recovery-after-draining-the-application-worker).
+At `6c2c0bb` the Fedora workspace passed 259 tests and all 18 validation
+steps, including both trusted fifteen-request TLS permission trials.
+
 The Linux application now shares its launch socket implementation with the
 installed Rust GUI. On Fedora the signed 3.0.4 coordinator and the original signed GUI
 each ran in both launch orders with Rust. The same configuration could

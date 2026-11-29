@@ -57,6 +57,21 @@ digest relative to `f8cf167`. The offline selection receipt under
 has SHA-256 `58086af30b23bb2d92eb11153c892c5be2f7c0847596059bce3fd4a090b6862a`.
 The socket path and symlink tests also run on native Ubuntu ARM64.
 
+On the corrected sources the Fedora x64 signed-coordinator comparison
+passed again. During a separate same-ID installed trial the signed worker
+uploaded a 69-byte synthetic file. Rust refused to start between the
+loopback peer receiving the request and returning its response. The signed
+store committed one SQLite entry. After a normal tray Quit the original
+worker's shutdown log, process exit, socket removal and release of the bus
+names were observed. The private install was empty at the end. This trial
+also exercised the inventory worker while Rust owned the launch endpoint.
+Under `artifacts/rust/rw03-linux-legacy-endpoint/`, the original
+`a0b06d0-signed/result.json` has SHA-256
+`eeab6fcdae530323ca27e9e4aabb74c9def21384a7b2611bec54080ef2a2641a`.
+The installed trial at
+`nofollow/artifacts/rust/shipping-flatpak-interop/same-id-tzvu_b6m/result.json`
+has SHA-256 `f6bd66c24d08b38e13ca4cc67129e3dea95b509dbb88056f88ae1996e1cde796`.
+
 Build the Rust observer from the pinned workspace, then run the private
 comparison from the repository root. Supply a fresh output directory and
 the locally retained signed Flatpak, reference signing key and native SDK.

@@ -1,11 +1,12 @@
 //! Keep an admitted desktop configuration and its original file together across checks.
-use crate::DraftAccess;
+use crate::{DraftAccess, storage_session::QuiescedStorage};
 use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError},
     config_yaml::{
         DecodedConfig, EditableConfig, Failure, LegacyTextProfile, LossyDecoding,
         PreparedConfigSave, RuntimeConfig,
     },
+    recovery::{CheckpointError, VerifiedGeneration},
 };
 use std::{fmt, ptr, sync::Arc};
 
@@ -54,13 +55,37 @@ pub struct PreparedSettingsApply<'a> {
     save: PreparedConfigSave,
 }
 
-impl PreparedSettingsApply<'_> {
+impl<'editor> PreparedSettingsApply<'editor> {
     pub fn original_sha256(&self) -> [u8; 32] {
         self.save.original_sha256()
     }
 
     pub fn yaml_byte_length(&self) -> usize {
         self.save.yaml().len()
+    }
+
+    /// Seal a rollback generation for this edit on the stopped worker's profile.
+    /// The returned value holds both the editor and the drained writer until drop.
+    /// After a failure, inspect any reserved generation. A later attempt
+    /// rechecks the edit and uses a fresh sequence.
+    pub fn back_up<'worker>(
+        self,
+        storage: &'worker mut QuiescedStorage,
+        sequence: u64,
+    ) -> Result<BackedUpSettingsApply<'editor, 'worker>, CheckpointError> {
+        let prepared = self.recheck_source().map_err(CheckpointError::Profile)?;
+        storage
+            .check_editor(&prepared.session.profile, &prepared.session.source)
+            .map_err(CheckpointError::Profile)?;
+        let generation = storage.backup(sequence)?;
+        let prepared = prepared
+            .recheck_source()
+            .map_err(CheckpointError::Profile)?;
+        Ok(BackedUpSettingsApply {
+            prepared,
+            storage,
+            generation,
+        })
     }
 
     /// Recheck the selected directory, the original entry and its exact bytes.
@@ -75,6 +100,29 @@ impl PreparedSettingsApply<'_> {
             return Err(ConfigFileError::DirectoryChanged);
         }
         Ok(self)
+    }
+}
+
+/// A specific verified generation kept with the checked edit and its original
+/// drained worker. Dropping this value leaves the recovery generation intact.
+#[must_use]
+pub struct BackedUpSettingsApply<'editor, 'worker> {
+    prepared: PreparedSettingsApply<'editor>,
+    storage: &'worker mut QuiescedStorage,
+    generation: VerifiedGeneration,
+}
+
+impl BackedUpSettingsApply<'_, '_> {
+    pub fn generation(&self) -> &VerifiedGeneration {
+        &self.generation
+    }
+
+    pub fn failed_writes(&self) -> u64 {
+        self.storage.failed_writes()
+    }
+
+    pub fn yaml_byte_length(&self) -> usize {
+        self.prepared.yaml_byte_length()
     }
 }
 

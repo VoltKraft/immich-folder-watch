@@ -1583,6 +1583,17 @@ pre-start and post-activity generations across restart. The readback is
 (SHA-256 `cc0ae14e51107fe191ae40fa449892ae7917b372ef559ede3061f00707b6b050`).
 [Native comparison](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
 
+A prepared settings edit can now request the recovery generation from its
+drained worker. The application compares both held directories, both
+original file identities and the digests approved by the editor and worker.
+The returned value borrows the editor and writer together. On four Fedora
+starts, both a same-directory substitution and a second profile with
+byte-identical YAML were rejected. The correct editor then used the same
+unoccupied backup sequence. All four shipping post-activity reads and
+eight original generations passed again. The local result at
+`artifacts/rust/rw03-startup-oracle-local/candidate-04-editor/product-startup/result.json`
+has SHA-256 `c79bcf152e227cb12f4305a13a33c14049963faefad426c77c5ca86bb498ab43`.
+
 #### Earlier startup observations
 
 | Native host at `18ef06a` | Workspace tests | Storage startup and restart |

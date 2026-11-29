@@ -180,6 +180,13 @@ allows a new generation on the same drained connection. On the second start
 the last queued operation uses a blank account and the worker reports one
 failed write. The readback includes the committed state of all four tables.
 
+The final capture goes through a prepared settings edit. After draining,
+the fixture tries the editor from a second profile containing the same YAML
+and an editor opened on a same-directory replacement with the same bytes.
+Both attempts are refused before reserving the generation. The editor of
+the original profile checks its own draft and takes the backup on the same
+sequence. The native receipt records the refused foreign editor and the number of failed writes.
+
 ### Recording successful transfers
 
 Use `--product-clock` on a native Linux or Windows ARM64 host, or run the

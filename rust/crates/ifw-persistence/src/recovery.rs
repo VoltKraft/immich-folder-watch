@@ -1,7 +1,7 @@
 //! Seal the original shipping config and standalone SQLite backup as one recovery generation.
 use crate::{
     backup::{BackupError, PinnedBackup, generation_name, ordinary_path},
-    config_file::ConfigFileError,
+    config_file::{ActiveConfigFile, ConfigFileError},
     pre_migration::{ExistingLayout, PreMigrationBackup},
     validate_input,
     worker::StorageShutdown,
@@ -282,6 +282,12 @@ fn single_link(file: &VerifiedFile) -> Result<(), RecoveryError> {
 pub(super) struct AdmittedConfig {
     file: VerifiedFile,
     original: RecoveryFile,
+}
+
+impl AdmittedConfig {
+    pub(super) fn matches_editor(&self, editor: &ActiveConfigFile) -> bool {
+        editor.matches_original(&self.file, self.original.sha256)
+    }
 }
 
 pub(super) fn admit_config(

@@ -2,14 +2,15 @@
 use ifw_persistence::{
     account_history::HistoryError,
     backup::BackupError,
-    config_file::ConfigFileError,
+    config_file::{ConfigDirectory, ConfigFileError},
     config_yaml::LegacyTextProfile,
     initialization::SourceJournal,
     recovery::{CheckpointError, RecoveryError},
     worker::{MappingReadBudget, ReceiptError, SubmitError},
 };
+use immich_folder_watch::settings_session::{PreparedSettingsApply, SettingsSession};
 use immich_folder_watch::storage_session::{
-    StartupProfile, StorageSession, StorageStartError, UtcTicks,
+    QuiescedStorage, StartupProfile, StorageSession, StorageStartError, UtcTicks,
 };
 use std::{cell::Cell, error::Error, fs, io::ErrorKind, path::Path, process::Command};
 
@@ -40,6 +41,60 @@ fn writer_busy(profile: StartupProfile<'_>, cutoff: UtcTicks) -> bool {
             ErrorKind::WouldBlock
         )))
     ) && !called.get()
+}
+
+fn open_editor(path: &Path) -> Result<SettingsSession, Box<dyn Error>> {
+    Ok(SettingsSession::open(
+        ConfigDirectory::open(path)?,
+        LegacyTextProfile::IcuUnicode15_1,
+    )?)
+}
+
+fn require_foreign_editor_refusal(
+    path: &Path,
+    drained: &mut QuiescedStorage,
+    sequence: u64,
+) -> Result<(), Box<dyn Error>> {
+    let mut editor = open_editor(path)?;
+    if !matches!(
+        prepare_editor(&mut editor)?.back_up(drained, sequence),
+        Err(CheckpointError::Profile(ConfigFileError::DifferentProfile))
+    ) {
+        return Err("expected an editor holding a different original to be refused".into());
+    }
+    Ok(())
+}
+
+fn prepare_editor(
+    session: &mut SettingsSession,
+) -> Result<PreparedSettingsApply<'_>, Box<dyn Error>> {
+    use ifw_immich::access::connection::{
+        AccessFailure, AccessRequest, AccessResponse, AccessTarget, AccessTransport,
+    };
+    struct Approved;
+    impl AccessTransport for Approved {
+        async fn send(
+            &mut self,
+            _: AccessTarget<'_>,
+            _: AccessRequest,
+        ) -> Result<AccessResponse, AccessFailure> {
+            Ok(AccessResponse {
+                status: 200,
+                body: String::new(),
+            })
+        }
+    }
+    session.set_immich_connection("https://edited.example.invalid/api", "synthetic-edited-key")?;
+    let draft = session.begin_apply()?;
+    let rt = tokio::runtime::Builder::new_current_thread().build()?;
+    let check = rt
+        .block_on(immich_folder_watch::check_apply_access(
+            &draft,
+            Path::is_dir,
+            &mut Approved,
+        ))
+        .map_err(|_| "synthetic editor access check failed")?;
+    Ok(session.prepare_apply(check)?)
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -259,6 +314,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let original = profile.join("original.yaml");
     fs::rename(&config, &original)?;
     fs::copy(&original, &config)?;
+    require_foreign_editor_refusal(&profile, &mut drained, after_seq)?;
     let refused = drained.backup(after_seq);
     fs::remove_file(&config)?;
     fs::rename(&original, &config)?;
@@ -268,7 +324,21 @@ fn main() -> Result<(), Box<dyn Error>> {
     ) {
         return Err("expected the substituted YAML to be refused before backup".into());
     }
-    let after = drained.backup(after_seq)?;
+    let foreign = area.join(format!("other-editor-{sequence}"));
+    fs::create_dir(&foreign)?;
+    fs::copy(&config, foreign.join("config.yaml"))?;
+    for name in ["Média", "second"] {
+        fs::create_dir(foreign.join(name))?;
+    }
+    require_foreign_editor_refusal(&foreign, &mut drained, after_seq)?;
+    let mut editor = open_editor(&profile)?;
+    let checked = prepare_editor(&mut editor)?;
+    let expected_length = checked.yaml_byte_length();
+    let backed = checked.back_up(&mut drained, after_seq)?;
+    if backed.failed_writes() != failed || backed.yaml_byte_length() != expected_length {
+        return Err("the backup was paired with a different editor or worker".into());
+    }
+    let after = backed.generation();
     if after.sequence != after_seq
         || after.profile_id != profile_id
         || after.config.sha256 != approved_config_sha256
@@ -280,13 +350,14 @@ fn main() -> Result<(), Box<dyn Error>> {
         return Err("unexpected recovery generation after draining the worker".into());
     }
     let post_backup = format!("backups/ifw-backup-{after_seq:016x}/snapshot.db");
+    drop(backed);
     drop(drained);
     let restored = restored.ticks();
     println!(
         "{{\"backup\":\"{generation}\",\"version\":{fixture_version},\"accounts\":true,\"albums\":true,\
           \"repairs\":true,\"history\":[null,{restored}],\"clockAfterRestore\":true,\
           \"contendedAtClock\":true,\"competingProcess\":true,\"revoked\":{revoked},\"expired\":{expired},\
-          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true,\"configuredAlbumPresent\":{configured_album_present},\"drainedWriterBusy\":true,\"postBackup\":\"{post_backup}\"}}"
+          \"failedWrites\":{failed},\"stopped\":true,\"configuredSourceRead\":true,\"configuredAlbumPresent\":{configured_album_present},\"foreignEditorRefused\":true,\"drainedWriterBusy\":true,\"postBackup\":\"{post_backup}\"}}"
     );
     Ok(())
 }

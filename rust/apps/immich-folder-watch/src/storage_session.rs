@@ -2,7 +2,7 @@
 pub use ifw_persistence::worker::UtcTicks;
 use ifw_persistence::{
     account_history::HistoryError,
-    config_file::{ActiveConfigFile, ConfigFileError, PrivateProfileWriter},
+    config_file::{ActiveConfigFile, ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::{AccountScopeError, LegacyTextProfile},
     initialization::{
         Initialization, InitializationError, ProfileStorage, SourceJournal,
@@ -130,6 +130,24 @@ pub struct QuiescedStorage {
 impl QuiescedStorage {
     pub fn failed_writes(&self) -> u64 {
         self.worker.failed_writes()
+    }
+
+    pub(super) fn check_editor(
+        &self,
+        directory: &ConfigDirectory,
+        config: &ActiveConfigFile,
+    ) -> Result<(), ConfigFileError> {
+        self.profile
+            .writer
+            .check_directory(&self.profile.directory)?;
+        if !directory
+            .directory()
+            .same_directory(self.profile.writer.directory())?
+            || !self.worker.matches_editor(config)
+        {
+            return Err(ConfigFileError::DifferentProfile);
+        }
+        Ok(())
     }
 
     /// Back up the committed database and original YAML under the worker's

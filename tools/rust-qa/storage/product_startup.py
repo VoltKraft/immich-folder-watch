@@ -146,7 +146,7 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
             startup_fields = {"history": [None, ref["restored"]], "expired": ref["expired"], "revoked": 1,
                               "configuredAlbumPresent": ref["configuredAlbum"] is not None,
                               "failedWrites": int(phase == 2), "stopped": True, "clockAfterRestore": True,
-                              "contendedAtClock": True, "competingProcess": True, "drainedWriterBusy": True, "configuredSourceRead": ref["configuredSourceRead"]}
+                              "contendedAtClock": True, "competingProcess": True, "drainedWriterBusy": True, "foreignEditorRefused": True, "configuredSourceRead": ref["configuredSourceRead"]}
             if any(started[k] != v for k, v in startup_fields.items()):
                 raise ValueError("The application startup and shipping worker sequence disagree")
             if any(comparable(state(file)) != comparable(expected) for file in (source, copy, reference)):
