@@ -397,6 +397,12 @@ individual lookup can report a missing file. Use a separately opened watch
 root for any subsequent filesystem access.
 [Source and file evidence](rust/acceptance.md#rw-03-source-and-file-mapping-reads).
 
+When a worker transition calls for removing a saved mapping, pass its
+`MappingFile` to `try_delete_mapping`. The receipt reports whether the
+transaction removed a row. Wait for it before continuing a rename or updating
+the worker's in-memory state. Completing a pending timestamp repair has its
+own operation. [Single-mapping deletion](rust/acceptance.md#rw-03-removing-one-file-mapping).
+
 For an existing, privately controlled profile, start `StorageSession` off the UI
 thread after the caller has approved the on-disk configuration and excluded
 legacy writers. Supply the original YAML SHA-256, qualified text profile, journal

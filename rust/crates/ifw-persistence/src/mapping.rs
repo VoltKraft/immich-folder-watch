@@ -153,6 +153,27 @@ pub(super) fn upsert(
     Ok(())
 }
 
+/// Delete a single mapping without reading its transfer metadata. The original
+/// mapping and the writer's proof remain unpublished until commit succeeds.
+pub(super) fn delete(
+    db: &mut Connection,
+    file: &crate::mapping_read::MappingFile,
+    mode: MappingPathMode,
+    proof: &mut Option<crate::mapping_read::ReadProof>,
+) -> Result<bool, HistoryError> {
+    let previous = proof.take();
+    let tx = begin_write(db)?;
+    let selected = crate::mapping_read::select_delete(&tx, file, mode, previous)?;
+    if let Some(id) = selected.rowid
+        && tx.execute("DELETE FROM main.sync_entries WHERE _rowid_=?1", [id])? != 1
+    {
+        return Err(HistoryError::Database);
+    }
+    tx.commit()?;
+    *proof = selected.proof;
+    Ok(selected.rowid.is_some())
+}
+
 pub(super) enum RowWrite {
     Insert,
     Update,

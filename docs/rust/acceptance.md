@@ -1545,6 +1545,31 @@ filename. Both observers rejected an intentionally incorrect expected file
 size before reporting success.
 [Native comparison and commands](../../tools/rust-qa/storage/README.md#reading-a-source-and-individual-files).
 
+### RW-03 removing one file mapping
+
+The shipping worker calls `DeleteAsync` during a rename or after successful
+local upload cleanup. The corresponding Rust operation removes the mapping
+identified by its account, source and relative file key. It resolves the key
+and mutates the row in a single IMMEDIATE transaction. The receipt returns
+true after a committed removal, and false after a committed lookup with no
+matching row. A historical alias or a failed commit returns an error. The
+operation changes only `sync_entries`. A pending timestamp repair can
+therefore outlive its mapping, as it can in the shipping store.
+[Shipping implementation](../../src/ImmichFolderWatch.Core/Services/SqliteSyncStateStore.cs) ·
+[Rust implementation](../../rust/crates/ifw-persistence/src/mapping.rs) ·
+[Transaction and row-preservation tests](../../rust/crates/ifw-persistence/tests/storage_worker/mapping_delete.rs).
+
+On Fedora x64 the signed 3.0.4 store and Rust agreed on 84 database states.
+The four sequences contained 28 removals, 32 misses, 20 rejected inputs and
+four initial states. The original store opened each Rust database after the
+worker closed it. It made 1,008 individual reads, 252 source queries, 252
+repair queries, 168 album queries and 168 transfer-time queries. All four
+tables, their row IDs and the catalog matched throughout. Rust preserved
+the original rollback or WAL journal family. The shipping store selected
+WAL on open in both cases.
+`artifacts/rust/rw03-delete-signed/differential-final/result.json` has SHA-256
+`4ab3a8f5aba2d6f44e172415e76ca62a13db76a1f41d3b0459140c6bbb08142d`.
+
 ### RW-03 ordinary file mapping writes
 
 The shipping worker uses `SqliteSyncStateStore.UpsertAsync` to insert a

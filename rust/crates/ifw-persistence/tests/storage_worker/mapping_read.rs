@@ -364,3 +364,6 @@ fn sqlite_orders_complete_results_in_the_original_database_encoding() {
         assert_eq!(storage.shutdown().unwrap().failed_writes, 0);
     }
 }
+
+#[path = "mapping_delete.rs"]
+mod delete;

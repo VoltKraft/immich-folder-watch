@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Remove a single saved file mapping through the Rust storage worker. Repeating the operation reports that it was already absent. A pending timestamp repair keeps its original record.
 - Read a watch source's saved file mappings in their original SQLite order and look up individual files through the Rust storage worker. An incomplete or ambiguous result returns an error.
 - Start the Rust storage worker on the same SQLite connection that backed up and initialized the private profile. Startup revokes the configured account's album ownership, restores its last sync time and removes expired tombstones.
 - Save new and updated file mappings through the Rust storage worker. Updating a mapping preserves its SQLite row ID, pending timestamp repair and account transfer history.

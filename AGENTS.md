@@ -204,6 +204,9 @@ to reconcile project decisions, defaults, and recorded state.
   For [source and individual file reads](docs/rust/acceptance.md#rw-03-source-and-file-mapping-reads),
   compare the original SQLite key order, all eleven shipping fields and complete
   failure of a source query with a malformed selected row.
+  For [single-mapping deletion](docs/rust/acceptance.md#rw-03-removing-one-file-mapping),
+  check repeat deletion, surviving pending repairs and the physical row IDs
+  in other accounts and sources against the released store.
   For [application storage startup](tools/rust-qa/storage/README.md#starting-and-restarting-application-storage),
   use the approved on-disk configuration and a private profile with legacy writers excluded.
   Check the first and second process, backup contents, status order and lock release.

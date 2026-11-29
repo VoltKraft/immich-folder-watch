@@ -222,20 +222,24 @@ const ROW_WIDTH: &str="SELECT
 pub(super) struct ReadProof {
     source: MappingSource,
     version: i64,
+    // Only needed when a deletion removes an entry from the partial asset index.
+    asset_index_bounded: bool,
 }
 
 // A lookup may encounter a neighboring B-tree record while seeking to the
 // requested key. Only use the primary index if all of its keys are bounded,
 // including those in other accounts. A wide key disables this optimization.
-fn primary_index_fits(db: &Connection) -> Result<bool, HistoryError> {
-    Ok(db.query_one(
-        "SELECT NOT EXISTS(SELECT 1 FROM main.sync_entries NOT INDEXED
-        WHERE typeof(account_scope)<>'text' OR octet_length(account_scope)>?1
-        OR typeof(source_key)<>'text' OR octet_length(source_key)>?1
-        OR typeof(relative_path_key)<>'text' OR octet_length(relative_path_key)>?1)",
-        [SQL_IDENTITY_BYTES],
-        |r| r.get(0),
-    )?)
+const PRIMARY_WIDTH: &str = "typeof(account_scope)<>'text' OR octet_length(account_scope)>?1
+    OR typeof(source_key)<>'text' OR octet_length(source_key)>?1
+    OR typeof(relative_path_key)<>'text' OR octet_length(relative_path_key)>?1";
+const ASSET_WIDTH: &str = "typeof(asset_id) NOT IN ('text','null') OR octet_length(asset_id)>?1";
+
+fn indexes_fit(db: &Connection, conditions: &[&str]) -> Result<bool, HistoryError> {
+    let sql = format!(
+        "SELECT NOT EXISTS(SELECT 1 {TABLE} WHERE {})",
+        conditions.join(" OR ")
+    );
+    Ok(db.query_one(&sql, [SQL_IDENTITY_BYTES], |r| r.get(0))?)
 }
 
 fn charge(
@@ -277,6 +281,151 @@ fn payload(stmt: &mut Statement<'_>, id: i64) -> Result<SyncEntry, HistoryError>
     read_entry(rows.next()?.ok_or(HistoryError::Database)?).map_err(HistoryError::Source)
 }
 
+fn source_scope() -> String {
+    format!("CASE WHEN {ACCOUNT} THEN source_key=?3 COLLATE BINARY ELSE 0 END")
+}
+
+/// Check source membership and historical file identity in this same committed
+/// view or write reservation. Only matched ROWIDs reach the private visitor.
+fn visit_matching(
+    db: &Connection,
+    source: &MappingSource,
+    keys: &Keys,
+    relative: Option<&Keys>,
+    mut visit: impl FnMut(i64) -> Result<(), HistoryError>,
+) -> Result<bool, HistoryError> {
+    if !verify_source(db, source, keys)? {
+        return Ok(true);
+    }
+    let scope = source_scope();
+    require_identity_widths(
+        db,
+        &scope,
+        ["relative_path", "relative_path_key"],
+        source,
+        Some(&keys.requested[0]),
+    )?;
+    let mut concordant = true;
+    let mut stmt = db.prepare(&format!(
+        "SELECT _rowid_,relative_path,relative_path_key {TABLE} WHERE {scope}"
+    ))?;
+    let mut rows = stmt.query(params![
+        source.account,
+        SQL_IDENTITY_BYTES,
+        keys.requested[0]
+    ])?;
+    while let Some(row) = rows.next()? {
+        let display = row
+            .get_ref(1)?
+            .as_str()
+            .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        let physical = row
+            .get_ref(2)?
+            .as_str()
+            .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        let display =
+            normalized_relative(display).map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        concordant &= keys.modes.iter().all(|mode| mode.key(&display) == physical);
+        if let Some(query) = relative {
+            if !query.matches(&display, physical)? {
+                continue;
+            }
+        } else if keys.modes[0].key(&display) != physical {
+            return Err(HistoryError::UnresolvedMappingKey);
+        }
+        let rowid = row.get::<_, i64>(0)?;
+        visit(rowid)?;
+    }
+    Ok(concordant)
+}
+
+fn can_seek(proof: Option<&ReadProof>, source: &MappingSource, version: i64, query: &Keys) -> bool {
+    proof.is_some_and(|p| p.source == *source && p.version == version)
+        && query.requested.iter().all(|k| k == &query.requested[0])
+}
+
+fn seek_file(
+    db: &Connection,
+    source: &MappingSource,
+    keys: &Keys,
+    query: &Keys,
+) -> Result<Option<i64>, HistoryError> {
+    Ok(db
+        .query_row(
+            "SELECT _rowid_ FROM main.sync_entries WHERE account_scope=?1 COLLATE BINARY
+        AND source_key=?2 COLLATE BINARY AND relative_path_key=?3 COLLATE BINARY",
+            params![source.account, keys.requested[0], query.requested[0]],
+            |r| r.get(0),
+        )
+        .optional()?)
+}
+
+pub(super) struct DeleteSelection {
+    pub rowid: Option<i64>,
+    pub proof: Option<ReadProof>,
+}
+
+/// The caller owns an IMMEDIATE reservation through identity selection, index
+/// maintenance and commit. A successful delete cannot introduce a new alias.
+pub(super) fn select_delete(
+    db: &rusqlite::Transaction<'_>,
+    file: &MappingFile,
+    mode: MappingPathMode,
+    previous: Option<ReadProof>,
+) -> Result<DeleteSelection, HistoryError> {
+    let source = &file.source;
+    let keys = Keys::new(&source.path, mode, source.profile);
+    let relative = Keys::new(&file.relative, mode, source.profile);
+    let version = db.query_one("PRAGMA main.data_version", [], |r| r.get(0))?;
+    let cached = can_seek(previous.as_ref(), source, version, &relative);
+    let (rowid, mut proof) = if cached {
+        (seek_file(db, source, &keys, &relative)?, previous)
+    } else {
+        let mut found = None;
+        let concordant = visit_matching(db, source, &keys, Some(&relative), |id| {
+            if found.replace(id).is_some() {
+                return Err(HistoryError::UnresolvedMappingKey);
+            }
+            Ok(())
+        })?;
+        let candidate = concordant.then(|| ReadProof {
+            source: source.clone(),
+            version,
+            asset_index_bounded: false,
+        });
+        (found, candidate)
+    };
+    // The partial asset index changes only for a non-NULL asset. Its neighbours
+    // also need to fit if this view has not already certified their keys.
+    let check_asset = if let Some(id) = rowid
+        && !proof.as_ref().is_some_and(|p| p.asset_index_bounded)
+    {
+        db.query_one(
+            "SELECT typeof(asset_id)<>'null' FROM main.sync_entries WHERE _rowid_=?1",
+            [id],
+            |r| r.get::<_, bool>(0),
+        )?
+    } else {
+        false
+    };
+    let required: &[&str] = match (cached, check_asset) {
+        (false, true) => &[PRIMARY_WIDTH, ASSET_WIDTH],
+        (false, false) => &[PRIMARY_WIDTH],
+        (true, true) => &[ASSET_WIDTH],
+        (true, false) => &[],
+    };
+    if !required.is_empty() && !indexes_fit(db, required)? {
+        if rowid.is_some() {
+            return Err(HistoryError::MappingReadLimit);
+        }
+        // A complete table walk proved absence without seeking the wide index.
+        proof = None;
+    } else if check_asset && let Some(p) = &mut proof {
+        p.asset_index_bounded = true;
+    }
+    Ok(DeleteSelection { rowid, proof })
+}
+
 pub(super) fn source(
     db: &mut Connection,
     source: &MappingSource,
@@ -312,19 +461,9 @@ fn read(
         .starts_with("UTF-16");
     let version: i64 = tx.query_one("PRAGMA main.data_version", [], |r| r.get(0))?;
     if let Some(query) = &relative
-        && proof
-            .as_ref()
-            .is_some_and(|p| p.source == *source && p.version == version)
-        && query.requested.iter().all(|k| k == &query.requested[0])
+        && can_seek(proof.as_ref(), source, version, query)
     {
-        let id: Option<i64> = tx
-            .query_row(
-                "SELECT _rowid_ FROM main.sync_entries WHERE account_scope=?1 COLLATE BINARY
-             AND source_key=?2 COLLATE BINARY AND relative_path_key=?3 COLLATE BINARY",
-                params![source.account, keys.requested[0], query.requested[0]],
-                |r| r.get(0),
-            )
-            .optional()?;
+        let id = seek_file(&tx, source, &keys, query)?;
         let mut result = Vec::new();
         if let Some(id) = id {
             charge(&mut budget, &mut tx.prepare(ROW_WIDTH)?, id, utf16)?;
@@ -342,63 +481,17 @@ fn read(
     if !layout.has_account_status || !layout.has_timestamp_repairs || !layout.has_owned_albums {
         return Err(HistoryError::Source(SnapshotError::UnsupportedSchema));
     }
-    if !verify_source(&tx, source, &keys)? {
-        let certify = primary_index_fits(&tx)?;
-        tx.commit()?;
-        if certify {
-            *proof = Some(ReadProof {
-                source: source.clone(),
-                version,
-            });
-        }
-        return Ok(Vec::new());
-    }
-    let scope = format!("CASE WHEN {ACCOUNT} THEN source_key=?3 COLLATE BINARY ELSE 0 END");
-    require_identity_widths(
-        &tx,
-        &scope,
-        ["relative_path", "relative_path_key"],
-        source,
-        Some(&keys.requested[0]),
-    )?;
-    let mut concordant = true;
     let mut count = 0usize;
     let mut last = None;
-    {
+    let concordant = {
         let mut width = tx.prepare(ROW_WIDTH)?;
-        let mut stmt = tx.prepare(&format!(
-            "SELECT _rowid_,relative_path,relative_path_key {TABLE} WHERE {scope}"
-        ))?;
-        let mut rows = stmt.query(params![
-            source.account,
-            SQL_IDENTITY_BYTES,
-            keys.requested[0]
-        ])?;
-        while let Some(row) = rows.next()? {
-            let display = row
-                .get_ref(1)?
-                .as_str()
-                .map_err(|_| HistoryError::UnresolvedMappingKey)?;
-            let physical = row
-                .get_ref(2)?
-                .as_str()
-                .map_err(|_| HistoryError::UnresolvedMappingKey)?;
-            let display =
-                normalized_relative(display).map_err(|_| HistoryError::UnresolvedMappingKey)?;
-            concordant &= keys.modes.iter().all(|mode| mode.key(&display) == physical);
-            if let Some(query) = &relative {
-                if !query.matches(&display, physical)? {
-                    continue;
-                }
-            } else if keys.modes[0].key(&display) != physical {
-                return Err(HistoryError::UnresolvedMappingKey);
-            }
-            let rowid = row.get::<_, i64>(0)?;
-            charge(&mut budget, &mut width, rowid, utf16)?;
+        visit_matching(&tx, source, &keys, relative.as_ref(), |id| {
+            charge(&mut budget, &mut width, id, utf16)?;
             count += 1;
-            last = Some(rowid);
-        }
-    }
+            last = Some(id);
+            Ok(())
+        })?
+    };
     let mut result = Vec::new();
     result
         .try_reserve_exact(count)
@@ -412,6 +505,7 @@ fn read(
         } else if count != 0 {
             // SQLite orders the bounded keys using the database's original UTF-8,
             // UTF-16LE or UTF-16BE encoding. The sorter carries only rowid and key.
+            let scope = source_scope();
             let mut stmt = tx.prepare(&format!(
                 "SELECT _rowid_ {TABLE} WHERE {scope} ORDER BY relative_path_key COLLATE BINARY"
             ))?;
@@ -428,12 +522,13 @@ fn read(
     if result.len() != count {
         return Err(HistoryError::UnresolvedMappingKey);
     }
-    let certify = concordant && primary_index_fits(&tx)?;
+    let certify = concordant && indexes_fit(&tx, &[PRIMARY_WIDTH])?;
     tx.commit()?;
     if certify {
         *proof = Some(ReadProof {
             source: source.clone(),
             version,
+            asset_index_bounded: false,
         });
     }
     Ok(result)

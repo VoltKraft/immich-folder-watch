@@ -20,6 +20,12 @@ test CA after the sandbox refused to open its loopback socket. The independent W
 ARM64 desktop observations and the two Linux Digest findings remain open.
 [Source and file mapping reads](rust/acceptance.md#rw-03-source-and-file-mapping-reads).
 
+The Rust worker can now remove an individual mapping and report whether the
+transaction removed a row. On Fedora x64, 84 intermediate and final database
+states matched the signed store, including repeat requests and a pending
+repair for a removed mapping. All 142 persistence tests passed.
+[Single-mapping deletion](rust/acceptance.md#rw-03-removing-one-file-mapping).
+
 The Rust runtime now checks normalized server settings, API keys, watch
 sources, scheduling and logging together before Save and Apply. An unresolved
 URI stops this check before directory lookup. At

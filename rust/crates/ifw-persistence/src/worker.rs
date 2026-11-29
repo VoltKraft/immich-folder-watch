@@ -97,6 +97,7 @@ enum Job {
     ExpireTombstones(UtcTicks, Reply<usize>),
     RevokeAlbums(String, Reply<usize>),
     UpsertMapping(ValidatedEntry, Reply<()>),
+    DeleteMapping(MappingFile, Reply<bool>),
 }
 
 /// A cloneable submission handle. All handles share the same admission state.
@@ -147,6 +148,12 @@ impl StorageHandle {
     /// metadata change or tombstone preserves the account's completion clock.
     pub fn try_upsert_mapping(&self, entry: ValidatedEntry) -> Result<Receipt<()>, SubmitError> {
         self.try_submit(|reply| Job::UpsertMapping(entry, reply))
+    }
+
+    /// Delete the selected database mapping, returning whether it existed.
+    /// Success follows its commit and grants no authority over the media file.
+    pub fn try_delete_mapping(&self, file: MappingFile) -> Result<Receipt<bool>, SubmitError> {
+        self.try_submit(|reply| Job::DeleteMapping(file, reply))
     }
 
     /// Submit a complete, ordered snapshot of this watch source, including tombstones.
@@ -285,6 +292,13 @@ impl StorageWorker {
                             write_result(
                                 reply,
                                 crate::tombstones::delete_expired_tombstones(&mut db, now),
+                            )
+                        }
+                        Job::DeleteMapping(file, reply) => {
+                            proof = None;
+                            write_result(
+                                reply,
+                                crate::mapping::delete(&mut db, &file, mode, &mut read_proof),
                             )
                         }
                         Job::UpsertMapping(entry, reply) => write_result(
