@@ -38,7 +38,8 @@ retained by Flatpak packaging. These updates do not change the Windows WPF host.
 
 ## Rust legacy YAML text profiles
 
-The qualified text profiles derive from the Unicode Character Database 15.1.0,
+The YAML reader’s text profiles and the SQLite writer’s path-key uppercase
+tables derive from the Unicode Character Database 15.1.0,
 16.0.0 and 17.0.0, © 1991–2026 Unicode, Inc., under the Unicode License v3.
 Include the complete original notice with distributions containing these data.
 [Unicode License v3](rust/crates/ifw-persistence/src/config_yaml/profiles/Unicode-LICENSE.txt).

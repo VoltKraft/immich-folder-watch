@@ -65,6 +65,12 @@ both engines' busy results under the held write lock and the values after retry.
 Keep the binaries, databases and native observations under `product-clock/`
 with the `productClock` summary in `guest.json`.
 
+For ordinary mapping writes the guest checks `mapping_operations.exe`
+against its Cargo compiler record, then exchanges writes with the shipping
+store on sensitive and insensitive profiles. Keep the `productMappings`
+summary in `guest.json` and the closed phase databases and C# readbacks
+under `product-mappings/`. [Mapping exchange](../storage/README.md#exchanging-ordinary-mapped-entries)
+
 The same guest restarts the shipping C# worker after a download, upload,
 deletion and interrupted timestamp repair. Each restart consumes the backup
 returned by the product `worker_snapshot.exe`. The guest replays all four

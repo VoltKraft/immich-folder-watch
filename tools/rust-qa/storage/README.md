@@ -165,6 +165,24 @@ account must retain the later time. The Rust process submits the later time
 on one fixture and the C# process submits it on the other. `product-clock/` retains the marked test
 profiles, requests, responses, physical snapshots and original executables.
 
+### Exchanging ordinary mapped entries
+
+Pass `--product-mappings` to the native storage runner. On Windows x64 the
+compiler stages `mapping_operations.exe` for the local guest. The Rust
+storage worker and the shipping .NET 10.0.12 store take turns writing two
+copies of each signed sensitive and insensitive fixture. A fresh shipping
+process reads back all submitted fields after each phase.
+
+The trial replaces the mapping of a file with a pending timestamp repair,
+adds separate mappings with a shared asset ID and exercises both account
+scopes. The second write clears a tombstone and updates a previously
+inserted mapping using the path spelling for that case mode. The SQL
+comparison reopens each closed database and checks every rowid, normalized
+path and key, nullable or empty asset ID, 64-bit file size and UTC tick.
+It also compares the complete schema, journal, album and account history
+with the original fixture. The two phase databases, requests, readbacks and
+native program hashes are in `product-mappings/`.
+
 ### Restore after a synthetic download
 
 `--worker-activity` adds the shipping worker to the same native SQLite

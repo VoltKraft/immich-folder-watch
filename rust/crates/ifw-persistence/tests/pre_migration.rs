@@ -304,6 +304,31 @@ fn wal_only_version_and_later_ddl_do_not_change_a_pinned_backup() {
 }
 
 #[test]
+fn checks_catalog_field_sizes_in_the_database_encoding() {
+    for encoding in ["UTF-8", "UTF-16le", "UTF-16be"] {
+        let private = Private::new();
+        let db = private.initialize(&format!("PRAGMA encoding='{encoding}'"));
+        db.execute_batch(&CORPORA[0].1.replace('\n', "\r\n"))
+            .unwrap();
+        assert!(PreMigrationBackup::open_rollback(&private.path()).is_ok());
+        db.execute_batch(&format!(
+            "DROP INDEX ix_sync_entries_asset_id;
+             CREATE INDEX ix_sync_entries_asset_id ON sync_entries
+             (account_scope, asset_id /* {} */) WHERE asset_id IS NOT NULL",
+            "x".repeat(8192),
+        ))
+        .unwrap();
+        drop(db);
+        let original = fs::read(private.path()).unwrap();
+        assert!(matches!(
+            PreMigrationBackup::open_rollback(&private.path()),
+            Err(BackupError::Source(SnapshotError::UnsupportedSchema))
+        ));
+        assert_eq!(fs::read(private.path()).unwrap(), original);
+    }
+}
+
+#[test]
 fn admits_csharp_crlf_definitions_and_preserves_the_original_catalog_text() {
     let private = Private::new();
     let sql = CORPORA[2].1.replace("\r\n", "\n").replace('\n', "\r\n");

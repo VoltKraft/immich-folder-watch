@@ -1,5 +1,7 @@
 //! A bounded SQLite worker for sync history on an already admitted profile.
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
+pub use crate::mapping::MappingPathMode;
+use crate::repair_model::ValidatedEntry;
 use ifw_legacy::timestamp::UtcTicks;
 use rusqlite::Connection;
 use std::{
@@ -88,6 +90,7 @@ enum Job {
     Get(String, Reply<Option<UtcTicks>>),
     Record(String, UtcTicks, Reply<()>),
     ExpireTombstones(UtcTicks, Reply<usize>),
+    UpsertMapping(ValidatedEntry, Reply<()>),
 }
 
 /// A cloneable submission handle. All handles share the same admission state.
@@ -123,6 +126,12 @@ impl StorageHandle {
         now: UtcTicks,
     ) -> Result<Receipt<usize>, SubmitError> {
         self.try_submit(|reply| Job::ExpireTombstones(now, reply))
+    }
+
+    /// Insert or update one validated synchronization mapping. Every transfer,
+    /// metadata change or tombstone preserves the account's completion clock.
+    pub fn try_upsert_mapping(&self, entry: ValidatedEntry) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| Job::UpsertMapping(entry, reply))
     }
 
     fn try_submit<T>(&self, job: impl FnOnce(Reply<T>) -> Job) -> Result<Receipt<T>, SubmitError> {
@@ -170,12 +179,23 @@ impl StorageWorker {
     /// Transfer one idle, already admitted connection to a dedicated thread.
     /// SQLite's configured lock waits still apply to accepted jobs and drain.
     /// Failure to start the thread closes the supplied connection.
-    pub fn start(mut db: Connection) -> io::Result<Self> {
+    pub fn start(db: Connection) -> io::Result<Self> {
+        let mode = if cfg!(windows) {
+            MappingPathMode::Insensitive
+        } else {
+            MappingPathMode::Sensitive
+        };
+        Self::start_with_path_mode(db, mode)
+    }
+
+    /// Use the path comparison selected for this profile for every mapping write.
+    pub fn start_with_path_mode(mut db: Connection, mode: MappingPathMode) -> io::Result<Self> {
         let (sender, jobs) = mpsc::sync_channel(QUEUE_CAPACITY);
         let thread = thread::Builder::new()
             .name("ifw-sqlite".into())
             .spawn(move || {
                 let mut failed_writes = 0_u64;
+                let mut proof = None;
                 for job in jobs {
                     let failed_write = match job {
                         Job::Get(scope, reply) => {
@@ -183,11 +203,23 @@ impl StorageWorker {
                             false
                         }
                         Job::Record(scope, completed, reply) => {
-                            write_result(reply, record_successful_sync(&mut db, &scope, completed))
+                            // The shipping account clock has no triggers or foreign keys.
+                            let result = record_successful_sync(&mut db, &scope, completed);
+                            if result.is_err() {
+                                proof = None;
+                            }
+                            write_result(reply, result)
                         }
-                        Job::ExpireTombstones(now, reply) => write_result(
+                        Job::ExpireTombstones(now, reply) => {
+                            proof = None;
+                            write_result(
+                                reply,
+                                crate::tombstones::delete_expired_tombstones(&mut db, now),
+                            )
+                        }
+                        Job::UpsertMapping(entry, reply) => write_result(
                             reply,
-                            crate::tombstones::delete_expired_tombstones(&mut db, now),
+                            crate::mapping::upsert(&mut db, &entry, mode, &mut proof),
                         ),
                     };
                     if failed_write {

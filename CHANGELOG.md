@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Save new and updated file mappings through the Rust storage worker. Updating a mapping preserves its SQLite row ID, pending timestamp repair and account transfer history.
 - Apply edits to the server URL and API key to the Rust configuration draft. Connection checks and YAML serialization use the edited values and preserve the HTTP policy loaded from the file.
 - Load the system log target supported by the current desktop when constructing a Rust settings draft. Existing file logging keeps its directory.
 - Keep the selected profile directory and original configuration open across Rust application connection checks. Each check uses its own snapshot, and profiles with decoding errors remain available for inspection.

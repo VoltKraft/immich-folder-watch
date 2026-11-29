@@ -1,34 +1,13 @@
-use crate::{
-    SnapshotError,
-    account_history::{HistoryError, begin_history, require_durable_journal},
-    pre_migration::inspect_catalog,
-};
+use crate::{SnapshotError, account_history::HistoryError, mapping::begin_write};
 use ifw_legacy::timestamp::UtcTicks;
+use rusqlite::Connection;
 use rusqlite::types::ValueRef;
-use rusqlite::{Connection, TransactionBehavior};
 
 pub(super) fn delete_expired_tombstones(
     db: &mut Connection,
     now: UtcTicks,
 ) -> Result<usize, HistoryError> {
-    let tx = begin_history(db, TransactionBehavior::Immediate)?;
-    require_durable_journal(&tx)?;
-    // An unexpected trigger or foreign key can make a DELETE affect other tables.
-    // Recheck the initialized shipping catalog under the same write reservation.
-    let layout = inspect_catalog(&tx, 1).map_err(HistoryError::Source)?;
-    let temp_trigger: bool = tx.query_one(
-        "SELECT EXISTS(SELECT 1 FROM temp.sqlite_schema
-                       WHERE type='trigger' AND tbl_name='sync_entries' COLLATE NOCASE)",
-        [],
-        |row| row.get(0),
-    )?;
-    if !layout.has_owned_albums
-        || !layout.has_account_status
-        || !layout.has_timestamp_repairs
-        || temp_trigger
-    {
-        return Err(HistoryError::Source(SnapshotError::UnsupportedSchema));
-    }
+    let tx = begin_write(db)?;
     // SQLite compares timestamps as text. Reject an unreadable expiry before
     // it could sort ahead of the cutoff and permanently remove its mapping.
     // A canonical expiry occupies 33 UTF-8 or 66 UTF-16 bytes. SQLite can

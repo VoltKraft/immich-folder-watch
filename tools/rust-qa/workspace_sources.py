@@ -11,6 +11,7 @@ import tempfile
 import tomllib
 
 import workspace_http as http
+from legacy.casing_profiles import LICENSE_SHA256, PROFILES
 
 
 QA = Path(__file__).resolve().parent
@@ -48,6 +49,22 @@ def yaml_inputs():
 
 def yaml_hashes():
     return {p.relative_to(ROOT).as_posix(): sha256(p) for p in yaml_inputs()}
+
+
+def mapping_inputs():
+    crate = ROOT / "rust/crates/ifw-persistence/src"
+    tables = crate / "mapping"
+    pins = {tables / profile.table.name: profile.table_sha256 for profile in PROFILES}
+    pins[tables / "managed-invariant-10.0.12.tsv"] = "51e3c6f44c782e8e99c355b504f32900da56c9e4a500da83a15a2f807b95b6e4"
+    pins[crate / "config_yaml/profiles/Unicode-LICENSE.txt"] = LICENSE_SHA256
+    for path, expected in pins.items():
+        if sha256(path) != expected:
+            raise ValueError("Unexpected embedded mapping input: " + path.name)
+    return list(pins)
+
+
+def mapping_hashes():
+    return {p.relative_to(ROOT).as_posix(): sha256(p) for p in mapping_inputs()}
 
 
 def union_packages(storage, yaml):
@@ -154,10 +171,10 @@ def verify(workspace, target, env, fetch, archive_home=None):
         for relative in ("tools/rust-qa/yaml", "rust/crates/ifw-http"):
             if compiler_hashes(workspace.parent / relative) != compiler_hashes(ROOT / relative):
                 raise ValueError("Staged compiler sources differ from the reviewed originals: " + relative)
-        for path in yaml_inputs():
+        for path in [*yaml_inputs(), *mapping_inputs()]:
             if path.is_relative_to(ROOT / "rust"):
                 if sha256(workspace / path.relative_to(ROOT / "rust")) != sha256(path):
-                    raise ValueError("Staged YAML profile data or provenance differs: " + path.name)
+                    raise ValueError("Staged Unicode profile data or provenance differs: " + path.name)
     workspace_inputs(workspace, packages, storage["sqlite"]["flags"])
     archive_home = archive_home or Path(env["CARGO_HOME"])
     hyper = http.hyper(workspace, archive_home, fetch)
@@ -189,7 +206,8 @@ def verify(workspace, target, env, fetch, archive_home=None):
     prior = union_graph(storage, yaml, target)
     graphs = http.check_graphs(cargo, target, packages, review, prior)
     return {"target": target, "lockSha256": sha256(workspace / "Cargo.lock"), "reviewSha256": sha256(STORAGE),
-            "yamlInputs": yaml_hashes(), "yamlReviewSha256": sha256(YAML), "filteredSourceManifestSha256": MANIFEST_SHA256,
+            "mappingInputs": mapping_hashes(), "yamlInputs": yaml_hashes(),
+            "yamlReviewSha256": sha256(YAML), "filteredSourceManifestSha256": MANIFEST_SHA256,
             "httpInputs": {p.relative_to(ROOT).as_posix(): sha256(p) for p in http.sources()},
             "graph": graphs["ordinary"]["metadata"], "normalBuildGraph": graphs["ordinary"]["normalBuild"],
             "realtimeGraph": graphs["realtime"], "persistenceNormalBuildGraph": prior, "hyperUtil": hyper,

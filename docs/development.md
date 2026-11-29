@@ -377,6 +377,15 @@ Run `cargo test --frozen -p ifw-persistence --test storage_worker` from
 `rust/` to check the shipping expiry boundary, writer contention and retry.
 [Tombstone expiry evidence](rust/acceptance.md#rw-03-expiration-of-stored-tombstones).
 
+For a single file mapping, validate its eleven shipping fields with
+`ValidatedEntry::from_raw` and submit it with `StorageHandle::try_upsert_mapping`.
+Wait for the commit receipt before recording a successful transfer.
+The storage worker takes the native path comparison mode by default. An
+already identified profile can select its mode when the worker starts.
+The [native storage comparison](../tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries)
+exchanges writes between Rust and .NET in both modes and checks the reopened
+records, pending repairs, album ownership and transfer history.
+
 The same product library decodes a bounded slice of original YAML bytes.
 It returns the original digest and encoding together with the normalized
 settings. A decoding error permits inspection and prevents conversion to

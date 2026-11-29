@@ -131,6 +131,13 @@ permission checks, live save and the ordinary daemon startup hook remain
 open in the candidate.
 [Application settings session](rust/acceptance.md#holding-the-profile-through-an-application-check).
 
+The Rust storage worker now inserts and updates ordinary file mappings on
+an initialized v1 profile. The mixed Rust/.NET trial on Fedora verified all
+four tables after reopen in both writer orders and both path modes. The
+shipping reference also supplied 66 individual comparison states. The
+ordinary sync worker still needs to submit these writes during transfers.
+[Mapping implementation and native trials](rust/acceptance.md#rw-03-ordinary-file-mapping-writes).
+
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed
 reference reads using three explicit text profiles. The shared parser also

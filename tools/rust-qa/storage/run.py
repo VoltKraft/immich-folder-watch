@@ -24,6 +24,7 @@ from product_albums import observation as album_observation
 from product_backup import observation as backup_observation
 from product_clock import run as compare_clocks
 from product_initialization import run as compare_initialization
+from product_mappings import run as compare_mappings
 from product_recovery import run as compare_recovery
 from product_repairs import observation as repair_observation
 
@@ -127,6 +128,8 @@ def main() -> int:
                         help="Compare two pinned product snapshots across concurrent shipping WAL commits")
     parser.add_argument("--product-clock", action="store_true",
                         help="Exchange account transfer completions with the shipping store across restarts")
+    parser.add_argument("--product-mappings", action="store_true",
+                        help="Exchange ordinary mapping writes with the shipping store and verify all four tables across restarts")
     parser.add_argument("--product-initialization", action="store_true",
                         help="Initialize legacy databases with Rust and compare both starts with the shipping store")
     parser.add_argument("--repair-codec", action="store_true",
@@ -168,12 +171,15 @@ def main() -> int:
     worker_handoff = args.worker_activity or args.compile_for_local_vm
     product_initialization = args.product_initialization or args.compile_for_local_vm
     product_clock = args.product_clock or args.compile_for_local_vm
-    build_product = any((product_albums, product_repairs, product_backup, worker_handoff, product_initialization, product_clock))
+    product_mappings = args.product_mappings or args.compile_for_local_vm
+    build_product = any((product_albums, product_repairs, product_backup, worker_handoff, product_initialization,
+                         product_clock, product_mappings))
     if build_product or args.repair_codec:
         sys.path.insert(0, str(HERE.parent))
-        from workspace_sources import yaml_inputs
+        from workspace_sources import mapping_inputs, yaml_inputs
         from workspace_http import sources as http_review_inputs
         extra_inputs.extend(yaml_inputs())
+        extra_inputs.extend(mapping_inputs())
         extra_inputs.extend(http_review_inputs())
         workspace = ROOT / "rust"
         crate = workspace / "crates/ifw-persistence"
@@ -354,6 +360,8 @@ def main() -> int:
                 examples.append("wal_snapshot")
             if product_clock:
                 examples.append("account_history")
+            if product_mappings:
+                examples.append("mapping_operations")
             if product_initialization:
                 examples.append("initialize_profile")
             if worker_handoff:
@@ -385,6 +393,10 @@ def main() -> int:
         if product_clock and not args.compile_for_local_vm:
             result["productClock"] = compare_clocks(output / "product-clock", binaries["account_history"], assembly,
                                                     dotnet, env, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
+            write_json(output / "result.json", result)
+        if product_mappings and not args.compile_for_local_vm:
+            result["productMappings"] = compare_mappings(output / "product-mappings", binaries["mapping_operations"],
+                                                          assembly, dotnet, env, native_os, env["IFW_ORACLE_EXPECT_ARCH"])
             write_json(output / "result.json", result)
         if product_initialization and not args.compile_for_local_vm:
             result["productInitialization"] = compare_initialization(

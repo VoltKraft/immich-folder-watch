@@ -199,6 +199,8 @@ to reconcile project decisions, defaults, and recorded state.
   both native stores writing the same profile and with simultaneous completions.
   Check [tombstone expiry](docs/rust/acceptance.md#rw-03-expiration-of-stored-tombstones)
   at the 100 ns boundary in both path modes against the host's shipping fixtures.
+  For [ordinary mapping writes](tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries),
+  run both writer orders and verify row IDs, the pending repair and account history after reopen.
   The [RW-02 stack decision](docs/rust/rw02-stack-decision.md) records the
   qualified components, native resource limits and remaining desktop checks.
   Follow the [Windows import-library reconstruction](docs/rust/rw02-windows-imports.md)

@@ -1,0 +1,198 @@
+//! Single-mapping writes on an admitted, initialized shipping profile.
+use crate::{
+    SnapshotError,
+    account_history::{HistoryError, begin_history, require_durable_journal},
+    pre_migration::inspect_catalog,
+    repair_identity::{FileKey, MAX_IDENTITY_BYTES, lookup_mapping},
+    repair_model::{PathMode, ValidatedEntry},
+    repair_store::RepairError,
+};
+use ifw_legacy::casing::ReferenceCaseMap;
+use rusqlite::{Connection, Transaction, TransactionBehavior, params};
+use std::sync::LazyLock;
+
+/// Native shipping defaults are sensitive on Linux and insensitive on Windows.
+/// An explicitly selected profile keeps the same policy for the worker's lifetime.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MappingPathMode {
+    Sensitive,
+    Insensitive,
+}
+
+static UPPERCASE: LazyLock<[ReferenceCaseMap; 3]> = LazyLock::new(|| {
+    [
+        include_str!("mapping/unicode-15.1.0.tsv"),
+        include_str!("mapping/managed-invariant-10.0.12.tsv"),
+        include_str!("mapping/unicode-17.0.0.tsv"),
+    ]
+    .map(|tsv| {
+        ReferenceCaseMap::from_reference_tsv(tsv)
+            .expect("invalid embedded shipping uppercase table")
+    })
+});
+
+pub(super) fn begin_write(db: &mut Connection) -> Result<Transaction<'_>, HistoryError> {
+    let tx = begin_history(db, TransactionBehavior::Immediate)?;
+    require_durable_journal(&tx)?;
+    // An unexpected trigger or foreign key can change additional rows or tables.
+    // Recheck the initialized shipping catalog under the same write reservation.
+    let layout = inspect_catalog(&tx, 1).map_err(HistoryError::Source)?;
+    let temp_trigger: bool = tx.query_one(
+        "SELECT EXISTS(SELECT 1 FROM temp.sqlite_schema
+                       WHERE type='trigger' AND tbl_name='sync_entries' COLLATE NOCASE)",
+        [],
+        |row| row.get(0),
+    )?;
+    if !layout.has_owned_albums
+        || !layout.has_account_status
+        || !layout.has_timestamp_repairs
+        || temp_trigger
+    {
+        return Err(HistoryError::Source(SnapshotError::UnsupportedSchema));
+    }
+    Ok(tx)
+}
+
+/// Only the dedicated worker owns this proof. Other connections' commits are
+/// detected under the next write reservation. The worker invalidates it on
+/// its own identity mutations and can retain it across isolated clock writes.
+pub(super) struct AccountProof {
+    account: String,
+    version: i64,
+}
+
+fn identity_fits(text: &str) -> bool {
+    text.len() <= MAX_IDENTITY_BYTES && text.encode_utf16().count() <= MAX_IDENTITY_BYTES / 2
+}
+
+pub(super) fn upsert(
+    db: &mut Connection,
+    entry: &ValidatedEntry,
+    path_mode: MappingPathMode,
+    proof: &mut Option<AccountProof>,
+) -> Result<(), HistoryError> {
+    // Re-publish only after the write has committed. A failed or uncertain
+    // operation leaves no reusable proof for a later request.
+    let previous = proof.take();
+    if ![
+        entry.account_scope(),
+        entry.source_path(),
+        entry.relative_path(),
+    ]
+    .into_iter()
+    .all(identity_fits)
+    {
+        return Err(HistoryError::UnresolvedMappingKey);
+    }
+    let insensitive;
+    let modes: &[PathMode<'_>] = match path_mode {
+        MappingPathMode::Sensitive => &[PathMode::Sensitive],
+        MappingPathMode::Insensitive => {
+            insensitive = UPPERCASE.each_ref().map(PathMode::Insensitive);
+            &insensitive
+        }
+    };
+    let key = entry.path_keys(modes[0]);
+    let concordant = modes[1..].iter().all(|mode| entry.path_keys(*mode) == key);
+    let tx = begin_write(db)?;
+    let version = tx.query_one("PRAGMA main.data_version", [], |r| r.get::<_, i64>(0))?;
+    let certified = previous
+        .as_ref()
+        .is_some_and(|p| p.account == entry.account_scope() && p.version == version && concordant);
+    let (key, write, certify) = if certified {
+        let exists: bool = tx.query_one(
+            "SELECT EXISTS (SELECT 1 FROM main.sync_entries
+            WHERE account_scope=?1 AND source_key=?2 AND relative_path_key=?3)",
+            params![entry.account_scope(), key.0, key.1],
+            |r| r.get(0),
+        )?;
+        (
+            key,
+            if exists {
+                RowWrite::Update
+            } else {
+                RowWrite::Insert
+            },
+            true,
+        )
+    } else {
+        let found = lookup_mapping(&tx, entry, modes).map_err(|error| match error {
+            RepairError::Busy => HistoryError::Busy,
+            RepairError::Database => HistoryError::Database,
+            RepairError::Schema(error) => HistoryError::Source(error),
+            _ => HistoryError::UnresolvedMappingKey,
+        })?;
+        if found.has_mapping {
+            (
+                found.key.ok_or(HistoryError::UnresolvedMappingKey)?,
+                RowWrite::Update,
+                found.all_concordant && concordant,
+            )
+        } else {
+            // A journal can explain a repair key, but a new mapping has to be
+            // reproducible by every qualified rollback writer.
+            if !concordant || found.key.is_some_and(|stored| stored != key) {
+                return Err(HistoryError::UnresolvedMappingKey);
+            }
+            (key, RowWrite::Insert, found.all_concordant)
+        }
+    };
+    if !identity_fits(&key.0) || !identity_fits(&key.1) {
+        return Err(HistoryError::UnresolvedMappingKey);
+    }
+    if write_row(&tx, entry, &key, write)? != 1 {
+        return Err(HistoryError::Database);
+    }
+    tx.commit()?;
+    if certify {
+        *proof = Some(AccountProof {
+            account: entry.account_scope().to_owned(),
+            version,
+        });
+    }
+    Ok(())
+}
+
+pub(super) enum RowWrite {
+    Insert,
+    Update,
+}
+
+pub(super) fn write_row(
+    tx: &Transaction<'_>,
+    entry: &ValidatedEntry,
+    key: &FileKey,
+    write: RowWrite,
+) -> rusqlite::Result<usize> {
+    let sql = match write {
+        RowWrite::Insert => "INSERT OR ABORT INTO main.sync_entries (
+            account_scope,source_key,relative_path_key,source_path,relative_path,asset_id,album_name,
+            file_size,last_write_time_utc,direction,status,last_synchronized_at_utc,tombstone_expires_at_utc)
+            VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+        RowWrite::Update => "UPDATE OR ABORT main.sync_entries SET source_path=?4,relative_path=?5,asset_id=?6,
+         album_name=?7,file_size=?8,last_write_time_utc=?9,direction=?10,status=?11,
+         last_synchronized_at_utc=?12,tombstone_expires_at_utc=?13
+         WHERE account_scope=?1 COLLATE BINARY AND source_key=?2 COLLATE BINARY
+           AND relative_path_key=?3 COLLATE BINARY",
+    };
+    tx.execute(
+        sql,
+        params![
+            entry.account_scope(),
+            key.0,
+            key.1,
+            entry.source_path(),
+            entry.relative_path(),
+            entry.asset_id(),
+            entry.album_name(),
+            entry.file_size(),
+            entry.last_write_time_utc().format_sql(),
+            entry.direction() as i64,
+            entry.status() as i64,
+            entry.last_synchronized_at_utc().format_sql(),
+            entry
+                .tombstone_expires_at_utc()
+                .map(|date| date.format_sql())
+        ],
+    )
+}

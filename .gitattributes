@@ -92,5 +92,6 @@ rust/assets/fonts/* -text
 
 # Preserve the three generated Unicode text tables and their original notice.
 rust/crates/ifw-persistence/src/config_yaml/profiles/* -text
+rust/crates/ifw-persistence/src/mapping/*.tsv -text
 rust/audit/yaml-text-profiles.json text eol=lf
 tools/rust-qa/legacy-invariant/managed-invariant-10.0.12.tsv text eol=lf

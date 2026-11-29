@@ -22,9 +22,11 @@ from product_albums import observation as album_observation
 from product_backup import observation as backup_observation
 from product_clock import run as run_clock
 from product_initialization import run as run_initialization
+from product_mappings import run as run_mappings
 from product_recovery import run as run_recovery
 from product_repairs import observation as repair_observation
 from realtime.guest import verify_host, verify_sources
+from workspace_sources import mapping_hashes
 
 TARGET = 'x86_64-pc-windows-msvc'
 EXE = 'ifw-sqlite-assessment.exe'
@@ -34,9 +36,10 @@ REPAIRS = 'repair_operations.exe'
 BACKUP = 'wal_snapshot.exe'
 INITIALIZER = 'initialize_profile.exe'
 CLOCK = 'account_history.exe'
+MAPPINGS = 'mapping_operations.exe'
 WORKER_BACKUP = 'worker_snapshot.exe'
 WORKER_VALIDATOR = 'worker_activity_backup.exe'
-PROGRAMS = {EXE, WRITER, READER, REPAIRS, BACKUP, INITIALIZER, CLOCK, WORKER_BACKUP, WORKER_VALIDATOR}
+PROGRAMS = {EXE, WRITER, READER, REPAIRS, BACKUP, INITIALIZER, CLOCK, MAPPINGS, WORKER_BACKUP, WORKER_VALIDATOR}
 WORKER_TESTS = 'worker-tests/ImmichFolderWatch.Tests.Core.dll'
 DLL = 'dotnet/StorageReadback.dll'
 DOTNET = '21a46f1e5235cf4e844b9de5429f0e198b9c97a41f0503a66442f1d639ca3ee6'
@@ -71,7 +74,10 @@ def unpack(archive, expected, revision, fixtures, scratch):
                     shutil.copyfileobj(src, dest)
                 if sha256(path) != checksum:
                     raise ValueError('Compiler member digest mismatch: ' + name)
-            verify_sources(ROOT, json.loads(kit.read('compiler/first-party-source-hashes.json')))
+            sources = json.loads(kit.read('compiler/first-party-source-hashes.json'))
+            verify_sources(ROOT, sources)
+            if not mapping_hashes().items() <= sources.items():
+                raise ValueError('Missing reviewed mapping tables or Unicode notice in the compiler input record')
             if json.loads(kit.read('compiler/native-graph.json')) != inputs['target_graphs'][TARGET]:
                 raise ValueError('The Windows compiler graph differs from the selected profile')
     return index, inputs
@@ -87,6 +93,7 @@ def verify_compiler_inputs(area, files):
     if not worker_files.issubset(files):
         raise ValueError('Missing shipping worker test or compiler inputs')
     for exe, project, log in ((CLOCK, 'ifw-persistence', 'product-build.log'),
+                              (MAPPINGS, 'ifw-persistence', 'product-build.log'),
                               (INITIALIZER, 'ifw-persistence', 'product-build.log'),
                               (WORKER_BACKUP, 'ifw-persistence', 'product-build.log'),
                               (WORKER_VALIDATOR, 'storage', 'worker-backup-build.log')):
@@ -205,6 +212,7 @@ def run(archive, expected, output, dotnet, worker_sdk):
         recovery = run_recovery(output / 'product-recovery', area / INITIALIZER, area / DLL,
                                 str(dotnet), env, 'windows', 'x64')
         clocks = run_clock(output / 'product-clock', area / CLOCK, area / DLL, str(dotnet), env, 'windows', 'x64')
+        mappings = run_mappings(output / 'product-mappings', area / MAPPINGS, area / DLL, str(dotnet), env, 'windows', 'x64')
         activities = worker_restarts(output, area, revision, worker_sdk, env)
     rust, csharp = native_results(databases, inputs)
     verify_fixture(fixtures, 'windows')
@@ -212,7 +220,7 @@ def run(archive, expected, output, dotnet, worker_sdk):
                'archiveSha256': expected, 'dotnetSha256': DOTNET, 'host': platform.node(), 'os': platform.platform(),
                'rust': rust, 'csharp': csharp, 'productAlbums': albums, 'productRepairs': repairs,
                'productBackup': backups, 'productInitialization': initialization, 'productRecovery': recovery,
-               'productClock': clocks,
+               'productClock': clocks, 'productMappings': mappings,
                'workerActivity': activities,
                'files': {p.relative_to(output).as_posix(): sha256(p)
                                                         for p in sorted(output.rglob('*')) if p.is_file()}})

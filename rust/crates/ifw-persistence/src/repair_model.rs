@@ -78,12 +78,8 @@ impl ValidatedEntry {
     /// against the explicit native working directory without opening them.
     pub fn from_raw(raw: RawEntry, cwd: &Path) -> Result<Self, ModelError> {
         let account_scope = nonblank(raw.account_scope, "AccountScope")?;
-        let source = raw
-            .source_path
-            .ok_or(ModelError::InvalidField("SourcePath"))?;
-        let relative = raw
-            .relative_path
-            .ok_or(ModelError::InvalidField("RelativePath"))?;
+        let source = nonblank(raw.source_path, "SourcePath")?;
+        let relative = nonblank(raw.relative_path, "RelativePath")?;
         let album_name = raw
             .album_name
             .ok_or(ModelError::InvalidField("AlbumName"))?;

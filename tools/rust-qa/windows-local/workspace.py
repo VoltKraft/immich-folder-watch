@@ -130,13 +130,13 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
                "suite": suite, "lockSha256": digest(LOCKS[suite]), "compilerSha256": digest(compiler),
                "binaries": binaries}
     if suite == "workspace":
-        from workspace_sources import yaml_hashes
+        from workspace_sources import mapping_hashes, yaml_hashes
         import workspace_http
         sources = output / "workspace-sources.json"
         review = json.loads(sources.read_bytes())
-        if (review["yamlInputs"] != yaml_hashes() or review["httpInputs"] !=
+        if (review["mappingInputs"] != mapping_hashes() or review["yamlInputs"] != yaml_hashes() or review["httpInputs"] !=
                 {p.relative_to(ROOT).as_posix(): digest(p) for p in workspace_http.sources()}):
-            raise ValueError("The HTTP or YAML source inputs changed during compilation")
+            raise ValueError("The mapping, YAML or HTTP source inputs changed during compilation")
         receipt["workspaceSourcesSha256"] = digest(sources)
         receipt["applyPeer"] = {"program": apply_program(compiler.read_bytes()), "sources": apply_sources()}
         reader_stream = output / "snapshot-compiler.jsonl"
@@ -194,13 +194,14 @@ def run(archive, expected, output, suite="workspace", disposable_windows_user=Fa
         rows = harnesses(stream)
         extra = []
         if suite == "workspace":
-            from workspace_sources import MANIFEST_SHA256, yaml_hashes
+            from workspace_sources import MANIFEST_SHA256, mapping_hashes, yaml_hashes
             import workspace_http
             source_receipt = kit.read("workspace-sources.json")
             review = json.loads(source_receipt)
             if (hashlib.sha256(source_receipt).hexdigest() != manifest["workspaceSourcesSha256"]
                     or review["lockSha256"] != digest(LOCKS[suite]) or review["target"] != TARGET
                     or review["filteredSourceManifestSha256"] != MANIFEST_SHA256 or review["yamlInputs"] != yaml_hashes()
+                    or review["mappingInputs"] != mapping_hashes()
                     or review["httpInputs"] != {p.relative_to(ROOT).as_posix(): digest(p) for p in workspace_http.sources()}):
                 raise ValueError("The compiler source receipt differs from this guest checkout")
             extra.extend(["workspace-sources.json", "snapshot-compiler.jsonl", "snapshot_rows.exe"])

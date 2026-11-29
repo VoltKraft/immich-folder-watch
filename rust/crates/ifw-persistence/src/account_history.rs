@@ -10,6 +10,7 @@ pub enum HistoryError {
     InvalidAccount,
     Source(SnapshotError),
     InvalidTimestamp,
+    UnresolvedMappingKey,
     Busy,
     UnsafeJournal,
     UnsafeIsolation,
@@ -24,6 +25,9 @@ impl fmt::Display for HistoryError {
             Self::InvalidAccount => out.write_str("expected a nonblank account scope"),
             Self::Source(error) => error.fmt(out),
             Self::InvalidTimestamp => out.write_str("invalid stored account completion time"),
+            Self::UnresolvedMappingKey => {
+                out.write_str("could not establish the original file key")
+            }
             Self::Busy => out.write_str("the SQLite database is busy"),
             Self::UnsafeJournal => out.write_str("sync history requires a durable file journal"),
             Self::UnsafeIsolation => out.write_str("sync history requires committed reads"),

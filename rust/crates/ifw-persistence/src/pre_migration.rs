@@ -7,6 +7,7 @@ use crate::{
 use rusqlite::Connection;
 pub(crate) mod v1_catalog;
 use std::path::{Path, PathBuf};
+use std::sync::OnceLock;
 
 /// Original metadata from the same read transaction that supplies the backup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -66,15 +67,24 @@ struct CatalogObject {
 }
 
 fn catalog(db: &Connection, limit: usize) -> Result<Vec<CatalogObject>, SnapshotError> {
-    let mut statement = db.prepare(
-        "SELECT type,name,tbl_name,sql FROM main.sqlite_schema ORDER BY name COLLATE BINARY",
+    // All shipping definitions fit in 4 KiB, including CRLF in a UTF-16 database.
+    // Check record lengths before fetching SQL text or sorting catalog names.
+    let fits: bool = db.query_one(
+        "SELECT count(*) <= ?1 AND coalesce(max(width) <= 4096, 1) FROM (
+             SELECT max(octet_length(type), octet_length(name), octet_length(tbl_name),
+                        coalesce(octet_length(sql), 0)) AS width
+             FROM main.sqlite_schema LIMIT (?1 + 1)
+         )",
+        [limit as i64],
+        |row| row.get(0),
     )?;
+    if !fits {
+        return Err(SnapshotError::UnsupportedSchema);
+    }
+    let mut statement = db.prepare("SELECT type,name,tbl_name,sql FROM main.sqlite_schema")?;
     let mut rows = statement.query([])?;
     let mut objects = Vec::new();
     while let Some(row) = rows.next()? {
-        if objects.len() >= limit {
-            return Err(SnapshotError::UnsupportedSchema);
-        }
         objects.push(CatalogObject {
             kind: row.get(0)?,
             name: row.get(1)?,
@@ -85,7 +95,23 @@ fn catalog(db: &Connection, limit: usize) -> Result<Vec<CatalogObject>, Snapshot
                 .map(|sql| sql.replace("\r\n", "\n")),
         });
     }
+    objects.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(objects)
+}
+
+// Only the reference is shared. The caller's actual catalog is checked under
+// its current transaction on each admission, including after another writer's DDL.
+fn shipping_catalog() -> Result<&'static [CatalogObject], SnapshotError> {
+    static CATALOG: OnceLock<Vec<CatalogObject>> = OnceLock::new();
+    if let Some(objects) = CATALOG.get() {
+        return Ok(objects);
+    }
+    let reference = Connection::open_in_memory()?;
+    for statement in v1_catalog::SHIPPING_DDL {
+        reference.execute_batch(statement)?;
+    }
+    let objects = catalog(&reference, 16)?;
+    Ok(CATALOG.get_or_init(|| objects))
 }
 
 pub(crate) fn inspect_catalog(
@@ -100,24 +126,23 @@ pub(crate) fn inspect_catalog(
     if db.query_one("PRAGMA main.application_id", [], |row| row.get::<_, i64>(0))? != 0 {
         return Err(SnapshotError::UnsupportedSchema);
     }
+    let expected = shipping_catalog()?;
+    let actual = catalog(db, expected.len())?;
     let layout = ExistingLayout {
         user_version: version,
         has_account_status: schema::check_history_tables(db)?,
         has_owned_albums: schema::check_owned_albums(db)?,
         has_timestamp_repairs: schema::check_timestamp_repairs(db)?,
     };
-    let reference = Connection::open_in_memory()?;
-    for statement in v1_catalog::SHIPPING_DDL {
-        reference.execute_batch(statement)?;
-    }
-    let mut expected = catalog(&reference, usize::MAX)?;
-    expected.retain(|object| match object.table.as_str() {
-        "sync_account_status" => layout.has_account_status,
-        "owned_albums" => layout.has_owned_albums,
-        "sync_timestamp_repairs" => layout.has_timestamp_repairs,
-        _ => true,
-    });
-    if catalog(db, expected.len())? != expected {
+    let required = expected
+        .iter()
+        .filter(|object| match object.table.as_str() {
+            "sync_account_status" => layout.has_account_status,
+            "owned_albums" => layout.has_owned_albums,
+            "sync_timestamp_repairs" => layout.has_timestamp_repairs,
+            _ => true,
+        });
+    if !actual.iter().eq(required) {
         return Err(SnapshotError::UnsupportedSchema);
     }
     Ok(layout)

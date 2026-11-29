@@ -1,0 +1,500 @@
+use super::{Database, HistoryError, ReceiptError, StorageWorker, Value, state_rows, tick};
+use ifw_persistence::{
+    SnapshotError,
+    repair_json::RawEntry,
+    repair_model::{ModelError, ValidatedEntry},
+    worker::MappingPathMode,
+};
+use rusqlite::{Connection, params};
+use std::{path::Path, time::Duration};
+
+fn base() -> &'static Path {
+    if cfg!(windows) {
+        Path::new(r"C:\ifw-synthetic")
+    } else {
+        Path::new("/ifw-synthetic")
+    }
+}
+
+fn mapping(account: &str, relative: &str) -> RawEntry {
+    RawEntry {
+        account_scope: Some(account.into()),
+        source_path: Some("tmp/../Média/".into()),
+        relative_path: Some(relative.into()),
+        asset_id: Some("asset replacement".into()),
+        album_name: Some("  ß  ".into()),
+        file_size: i64::MAX,
+        last_write_time_utc: tick(1),
+        direction: 0,
+        status: 0,
+        last_synchronized_at_utc: tick(2),
+        tombstone_expires_at_utc: None,
+    }
+}
+
+fn encode(raw: RawEntry) -> ValidatedEntry {
+    ValidatedEntry::from_raw(raw, base()).unwrap()
+}
+
+fn controls(db: &Connection) -> [Vec<Vec<Value>>; 3] {
+    [
+        "sync_account_status",
+        "owned_albums",
+        "sync_timestamp_repairs",
+    ]
+    .map(|t| state_rows(db, t))
+}
+
+#[test]
+fn upserts_preserve_physical_identity_and_keep_transfer_clocks_and_pending_journals() {
+    for (mode, schema) in [
+        (MappingPathMode::Sensitive, native_fixture!("sensitive.sql")),
+        (
+            MappingPathMode::Insensitive,
+            native_fixture!("insensitive.sql"),
+        ),
+    ] {
+        let profile = Database::with_sql(schema);
+        let db = profile.open();
+        let original = state_rows(&db, "sync_entries");
+        let others = controls(&db);
+        let (rowid, account, spelling): (i64, String, String) = db.query_one(
+            "SELECT rowid,account_scope,relative_path FROM sync_entries WHERE asset_id='asset-upload'",
+            [], |r| Ok((r.get(0)?,r.get(1)?,r.get(2)?))).unwrap();
+        let untouched: Vec<_> = original
+            .into_iter()
+            .filter(|r| r[0] != Value::Integer(rowid))
+            .collect();
+        let worker = StorageWorker::start_with_path_mode(profile.open(), mode).unwrap();
+        let client = worker.handle();
+        let spelling = if mode == MappingPathMode::Insensitive {
+            spelling.replace("Straße", "sTraße")
+        } else {
+            spelling
+        };
+        let mut edit = mapping(&account, &spelling);
+        for (status, asset, expiry) in [
+            (1, None, Some(tick(3))),
+            (0, Some(""), None),
+            (0, Some(""), None),
+        ] {
+            edit.status = status;
+            edit.asset_id = asset.map(str::to_owned);
+            edit.tombstone_expires_at_utc = expiry;
+            assert_eq!(
+                client
+                    .try_upsert_mapping(encode(edit.clone()))
+                    .unwrap()
+                    .wait(),
+                Ok(())
+            );
+            let result = state_rows(&db, "sync_entries");
+            assert_eq!(
+                result
+                    .iter()
+                    .filter(|r| r[0] != Value::Integer(rowid))
+                    .cloned()
+                    .collect::<Vec<_>>(),
+                untouched
+            );
+            let row = result
+                .iter()
+                .find(|r| r[0] == Value::Integer(rowid))
+                .unwrap();
+            assert_eq!(
+                row[2],
+                Value::Text(base().join("Média").to_str().unwrap().into())
+            );
+            assert_eq!(row[4], Value::Text(spelling.clone()));
+            assert_eq!(row[6], asset.map_or(Value::Null, |s| Value::Text(s.into())));
+            assert_eq!(row[7], Value::Text("  ß  ".into()));
+            assert_eq!(row[8], Value::Integer(i64::MAX));
+            assert_eq!(row[9], Value::Text(tick(1).format_sql()));
+            assert_eq!(row[10], Value::Integer(0));
+            assert_eq!(row[11], Value::Integer(i64::from(status)));
+            assert_eq!(row[12], Value::Text(tick(2).format_sql()));
+            assert_eq!(
+                row[13],
+                expiry.map_or(Value::Null, |d| Value::Text(d.format_sql()))
+            );
+            assert_eq!(controls(&db), others);
+        }
+        // A new scoped identity keeps the relative interior dot segments and NUL.
+        let other = " Account ";
+        let display = "Nested/../A\0ß.png";
+        let fresh = encode(mapping(other, display));
+        let expected = fresh.relative_path().to_string();
+        assert_eq!(
+            client.try_upsert_mapping(fresh.clone()).unwrap().wait(),
+            Ok(())
+        );
+        let once = state_rows(&db, "sync_entries");
+        assert_eq!(client.try_upsert_mapping(fresh).unwrap().wait(), Ok(()));
+        assert_eq!(state_rows(&db, "sync_entries"), once);
+        let (relative, relative_key): (String, String) = db
+            .query_one(
+                "SELECT relative_path,relative_path_key FROM sync_entries WHERE account_scope=?",
+                [other],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(relative, expected);
+        assert_eq!(
+            relative_key,
+            if mode == MappingPathMode::Insensitive {
+                expected.to_ascii_uppercase()
+            } else {
+                expected
+            }
+        );
+        assert_eq!(controls(&db), others);
+        assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
+    }
+}
+
+#[test]
+fn a_new_mapping_requires_concordance_even_when_a_standalone_journal_matches() {
+    let profile = Database::with_sql(native_fixture!("insensitive.sql"));
+    let db = profile.open();
+    let (scope, source, mut journal): (String, String, serde_json::Value) = {
+        let (scope, source, raw): (String, String, String) = db
+            .query_one(
+                "SELECT account_scope,source_key,repair_json FROM sync_timestamp_repairs",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
+            .unwrap();
+        (scope, source, serde_json::from_str(&raw).unwrap())
+    };
+    journal["OriginalEntry"]["RelativePath"] = "ƛ.png".into();
+    db.execute(
+        "UPDATE sync_timestamp_repairs SET relative_path_key=?1,repair_json=?2",
+        params!["ƛ.PNG", journal.to_string()],
+    )
+    .unwrap();
+    let worker =
+        StorageWorker::start_with_path_mode(profile.open(), MappingPathMode::Insensitive).unwrap();
+    let handle = worker.handle();
+    let new_name = |file| {
+        handle
+            .try_upsert_mapping(encode(mapping("concordant", file)))
+            .unwrap()
+            .wait()
+    };
+    assert_eq!(new_name("new.png"), Ok(()));
+    assert_eq!(new_name("NEW.png"), Ok(()));
+    assert_eq!(
+        new_name("ƛ.png"),
+        Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+    );
+    let before = state_rows(&db, "sync_entries");
+    let pending = controls(&db);
+    let submit = |s: &str| {
+        handle
+            .try_upsert_mapping(encode(mapping(&scope, s)))
+            .unwrap()
+            .wait()
+    };
+    for name in ["ƛ.png", "ꟓ-new.png"] {
+        assert_eq!(
+            submit(name),
+            Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+        );
+        assert_eq!(state_rows(&db, "sync_entries"), before);
+        assert_eq!(controls(&db), pending);
+    }
+    // Only the older uppercase table can explain this original mapping.
+    db.execute("INSERT INTO sync_entries SELECT account_scope,source_path,source_key,'ƛ.png','ƛ.PNG',
+        asset_id,album_name,file_size,last_write_time_utc,direction,status,last_synchronized_at_utc,
+        tombstone_expires_at_utc FROM sync_entries WHERE account_scope=? AND source_key=? AND relative_path='download.bin'",
+        params![scope,source]).unwrap();
+    let physical: i64 = db
+        .query_one(
+            "SELECT rowid FROM sync_entries WHERE relative_path='ƛ.png'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(submit("ƛ.png"), Ok(()));
+    assert_eq!(db.query_one("SELECT rowid FROM sync_entries WHERE asset_id='asset replacement' AND relative_path_key='ƛ.PNG'",[],|r|r.get::<_,i64>(0)).unwrap(),physical);
+    assert_eq!(controls(&db), pending);
+    db.execute("INSERT INTO sync_entries SELECT account_scope,source_path,source_key,relative_path,'Ƛ.PNG',
+        asset_id,album_name,file_size,last_write_time_utc,direction,status,last_synchronized_at_utc,
+        tombstone_expires_at_utc FROM sync_entries WHERE rowid=?",[physical]).unwrap();
+    let ambiguous = state_rows(&db, "sync_entries");
+    assert_eq!(
+        submit("ƛ.png"),
+        Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+    );
+    assert_eq!(state_rows(&db, "sync_entries"), ambiguous);
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 4);
+}
+
+#[test]
+fn busy_mapping_commit_rolls_back_and_nonshipping_schema_prevents_retry() {
+    let profile = Database::new();
+    let db = profile.open();
+    db.busy_timeout(Duration::ZERO).unwrap();
+    let observer = profile.open();
+    observer
+        .execute_batch("PRAGMA journal_mode=DELETE; BEGIN")
+        .unwrap();
+    let initial = state_rows(&observer, "sync_entries");
+    let worker = StorageWorker::start_with_path_mode(db, MappingPathMode::Sensitive).unwrap();
+    let handle = worker.handle();
+    let change = encode(mapping("worker", "photo.jpeg"));
+    let write = || handle.try_upsert_mapping(change.clone()).unwrap().wait();
+    assert_eq!(write(), Err(ReceiptError::History(HistoryError::Busy)));
+    observer.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(state_rows(&observer, "sync_entries"), initial);
+    observer
+        .execute_batch(
+            "CREATE TRIGGER extra AFTER INSERT ON sync_entries BEGIN DELETE FROM owned_albums; END",
+        )
+        .unwrap();
+    assert_eq!(
+        write(),
+        Err(ReceiptError::History(HistoryError::Source(
+            SnapshotError::UnsupportedSchema
+        )))
+    );
+    assert_eq!(state_rows(&observer, "sync_entries"), initial);
+    observer.execute_batch("DROP TRIGGER extra").unwrap();
+    assert_eq!(write(), Ok(()));
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 2);
+}
+
+#[test]
+fn malformed_input_cannot_be_submitted_as_a_validated_mapping() {
+    let mut raw = mapping(" ", "file");
+    raw.status = 10;
+    assert_eq!(
+        ValidatedEntry::from_raw(raw, base()).err(),
+        Some(ModelError::InvalidField("AccountScope"))
+    );
+    let mut raw = mapping("worker", " ");
+    raw.album_name = None;
+    assert_eq!(
+        ValidatedEntry::from_raw(raw.clone(), base()).err(),
+        Some(ModelError::InvalidField("RelativePath"))
+    );
+    raw.source_path = Some(" ".into());
+    assert_eq!(
+        ValidatedEntry::from_raw(raw, base()).err(),
+        Some(ModelError::InvalidField("SourcePath"))
+    );
+    let mut raw = mapping("worker", "file");
+    raw.status = 1;
+    assert_eq!(
+        ValidatedEntry::from_raw(raw, base()).err(),
+        Some(ModelError::InvalidField("TombstoneExpiresAtUtc"))
+    );
+    assert_eq!(
+        ValidatedEntry::from_raw(mapping("worker", "/rooted"), base()).err(),
+        Some(ModelError::InvalidField("RelativePath"))
+    );
+}
+
+#[test]
+fn external_commits_invalidate_the_account_proof_before_an_indexed_upsert() {
+    for (mode, schema) in [
+        (MappingPathMode::Sensitive, native_fixture!("sensitive.sql")),
+        (
+            MappingPathMode::Insensitive,
+            native_fixture!("insensitive.sql"),
+        ),
+    ] {
+        for journal in ["WAL", "DELETE"] {
+            let profile = Database::with_sql(schema);
+            let observer = profile.open();
+            observer
+                .pragma_update(None, "journal_mode", journal)
+                .unwrap();
+            let worker = StorageWorker::start_with_path_mode(profile.open(), mode).unwrap();
+            let client = worker.handle();
+            let submit = |scope: &str, file: &str| {
+                client
+                    .try_upsert_mapping(encode(mapping(scope, file)))
+                    .unwrap()
+                    .wait()
+            };
+            assert_eq!(submit("Account A", "first.png"), Ok(()));
+            assert_eq!(
+                client
+                    .try_record_successful_sync("Account A".into(), tick(4))
+                    .unwrap()
+                    .wait(),
+                Ok(())
+            );
+            assert_eq!(submit("Account A", "second.png"), Ok(()));
+            let original = state_rows(&observer, "sync_entries");
+            observer
+                .execute_batch(
+                    "BEGIN IMMEDIATE; UPDATE sync_entries SET relative_path_key='unexplained'
+                WHERE account_scope='Account A' AND relative_path='first.png'; ROLLBACK",
+                )
+                .unwrap();
+            assert_eq!(submit("Account A", "second.png"), Ok(()));
+            assert_eq!(state_rows(&observer, "sync_entries"), original);
+
+            observer
+                .execute(
+                    "UPDATE sync_entries SET relative_path_key='unexplained'
+                WHERE account_scope='Account A' AND relative_path='first.png'",
+                    [],
+                )
+                .unwrap();
+            let damaged = state_rows(&observer, "sync_entries");
+            assert_eq!(
+                submit("Account A", "third.png"),
+                Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+            );
+            assert_eq!(state_rows(&observer, "sync_entries"), damaged);
+            assert_eq!(submit("Account B", "third.png"), Ok(()));
+            assert_eq!(
+                submit("Account A", "third.png"),
+                Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+            );
+            observer
+                .execute(
+                    "UPDATE sync_entries SET relative_path_key=? WHERE account_scope='Account A'
+                AND relative_path='first.png'",
+                    [if mode == MappingPathMode::Sensitive {
+                        "first.png"
+                    } else {
+                        "FIRST.PNG"
+                    }],
+                )
+                .unwrap();
+            assert_eq!(submit("Account A", "third.png"), Ok(()));
+            assert_eq!(worker.shutdown().unwrap().failed_writes, 2);
+        }
+    }
+}
+
+#[test]
+fn oversized_mapping_and_journal_values_are_refused_before_sqlite_materializes_them() {
+    const CHILD: &str = "IFW_MAPPING_HEAP_TEST_CHILD";
+    if std::env::var_os(CHILD).is_none() {
+        let result = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "mapping::oversized_mapping_and_journal_values_are_refused_before_sqlite_materializes_them",
+                "--nocapture"]).env(CHILD, "1").output().unwrap();
+        assert!(
+            result.status.success(),
+            "{}",
+            String::from_utf8_lossy(&result.stderr)
+        );
+        assert!(
+            String::from_utf8_lossy(&result.stdout).contains("bounded identity and journal reads")
+        );
+        return;
+    }
+    let mut cases = Vec::new();
+    for (table, fields) in [
+        (
+            "sync_entries",
+            &[
+                "source_path",
+                "relative_path",
+                "source_key",
+                "relative_path_key",
+            ][..],
+        ),
+        (
+            "sync_timestamp_repairs",
+            &["source_key", "relative_path_key", "repair_json"][..],
+        ),
+    ] {
+        for field in fields {
+            let profile = Database::with_sql(native_fixture!("sensitive.sql"));
+            let db = profile.open();
+            let (id, scope): (i64, String) = db
+                .query_one(
+                    &format!("SELECT rowid,account_scope FROM {table} LIMIT 1"),
+                    [],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )
+                .unwrap();
+            // Includes index keys and a repair unrelated to the mapping requested below.
+            db.execute(
+                &format!(
+                    "UPDATE {table} SET {field}=CAST(zeroblob(4194304) AS TEXT) WHERE rowid=?"
+                ),
+                [id],
+            )
+            .unwrap();
+            drop(db);
+            cases.push((profile, table, *field, id, scope));
+        }
+    }
+    for (profile, table, field, id, scope) in cases {
+        let db = profile.open();
+        let limit: i64 = db
+            .query_one("PRAGMA hard_heap_limit=2097152", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(limit, 2 * 1024 * 1024);
+        let direct = db
+            .query_one(
+                &format!("SELECT {field} FROM {table} WHERE rowid=?"),
+                [id],
+                |r| r.get::<_, Value>(0),
+            )
+            .unwrap_err();
+        assert_eq!(
+            direct.sqlite_error_code(),
+            Some(rusqlite::ErrorCode::OutOfMemory)
+        );
+        let state = profile.0.join("state.db");
+        let before = std::fs::read(&state).unwrap();
+        let worker = StorageWorker::start_with_path_mode(db, MappingPathMode::Sensitive).unwrap();
+        let result = worker
+            .handle()
+            .try_upsert_mapping(encode(mapping(&scope, "fresh.jpg")))
+            .unwrap()
+            .wait();
+        assert_eq!(
+            result,
+            Err(ReceiptError::History(HistoryError::UnresolvedMappingKey)),
+            "{table}.{field}"
+        );
+        let outcome = worker.shutdown().unwrap();
+        assert_eq!(outcome.failed_writes, 1);
+        assert_eq!(outcome.connection.total_changes(), 0);
+        assert!(outcome.connection.is_autocommit());
+        assert!(std::fs::read(state).unwrap() == before);
+    }
+    println!("bounded identity and journal reads");
+}
+
+#[test]
+fn utf16_profile_keys_include_the_canonical_byte_boundary_and_refuse_larger_input() {
+    for encoding in ["UTF-8", "UTF-16le", "UTF-16be"] {
+        let profile = Database::with_sql(&format!(
+            "PRAGMA encoding='{encoding}';\n{}",
+            native_fixture!("sensitive.sql")
+        ));
+        let worker =
+            StorageWorker::start_with_path_mode(profile.open(), MappingPathMode::Sensitive)
+                .unwrap();
+        let handle = worker.handle();
+        let scope = "limits";
+        let exact = "é".repeat(65_536);
+        let submit = |path: &str| {
+            handle
+                .try_upsert_mapping(encode(mapping(scope, path)))
+                .unwrap()
+                .wait()
+        };
+        assert_eq!(submit(&exact), Ok(()));
+        assert_eq!(
+            submit(&(exact.clone() + "a")),
+            Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+        );
+        // Re-admit from the actual UTF-8/UTF-16 database after discarding the first proof.
+        assert_eq!(submit(&exact), Ok(()));
+        let outcome = worker.shutdown().unwrap();
+        assert_eq!(outcome.failed_writes, 1);
+        assert_eq!(outcome.connection.query_one("SELECT count(*),octet_length(relative_path) FROM sync_entries WHERE account_scope=?",
+            [scope],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,i64>(1)?))).unwrap(),(1,131072));
+    }
+}

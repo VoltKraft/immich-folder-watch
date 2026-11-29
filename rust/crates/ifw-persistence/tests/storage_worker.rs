@@ -23,12 +23,14 @@ macro_rules! native_fixture {
     ($file:literal) => {{
         #[cfg(unix)]
         const DATA: &str = include_str!(concat!(
-            "../../../tests/fixtures/legacy/linux/sqlite/",
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/legacy/linux/sqlite/",
             $file
         ));
         #[cfg(windows)]
         const DATA: &str = include_str!(concat!(
-            "../../../tests/fixtures/legacy/windows/sqlite/",
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../tests/fixtures/legacy/windows/sqlite/",
             $file
         ));
         DATA
@@ -741,3 +743,6 @@ fn shutdown_reports_each_failed_write_including_an_abandoned_receipt_and_success
         "0001-01-01T00:00:00.0000003+00:00"
     );
 }
+
+#[path = "storage_worker/mapping.rs"]
+mod mapping;

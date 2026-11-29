@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product now [inserts and updates file mappings](#rw-03-ordinary-file-mapping-writes) on initialized v1 profiles. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -1376,6 +1376,49 @@ with a canonical UTC string. The Fedora reference receipt at
 `artifacts/rust/rw03-account-clock-a93ba03/verified.json` has SHA-256
 `7d91877410561cb979217efcdef7cc39809952234e219a77943e346936787146`.
 [Shipping store tests](../../src/ImmichFolderWatch.Tests.Core/Services/SqliteSyncStateStoreTests.cs).
+
+### RW-03 ordinary file mapping writes
+
+The shipping worker uses `SqliteSyncStateStore.UpsertAsync` to insert a
+mapping or replace its file metadata. A separate call records a successful
+transfer. The Rust storage worker accepts the same eleven typed fields on an
+initialized v1 profile. The physical identity consists of the account scope,
+source key and relative path key. The writer preserves the row ID when
+updating a mapping and returns its receipt after committing. A new key
+in case-insensitive mode requires agreement among all three qualified
+uppercase tables. An ambiguous historical identity prevents the write.
+[Shipping store](../../src/ImmichFolderWatch.Core/Services/SqliteSyncStateStore.cs) ·
+[Product implementation](../../rust/crates/ifw-persistence/src/mapping.rs) ·
+[Native exchange](../../tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries).
+
+The tables for ICU Unicode 15.1, ICU Unicode 17.0 and managed .NET 10.0.12
+reproduced the reviewed uppercase data from the pinned Unicode releases. The
+managed comparison also decoded the original CoreLib casing table. Native
+build receipts bind the three runtime inputs and the original Unicode
+notice to their SHA-256 hashes.
+[ICU derivation](../../tools/rust-qa/legacy/casing_profiles.py) ·
+[Managed profile and provenance](../../tools/rust-qa/legacy-invariant/README.md) ·
+[Original notice](../../rust/crates/ifw-persistence/src/config_yaml/profiles/Unicode-LICENSE.txt).
+
+On Fedora x64 the signed .NET 3.0.4 assemblies supplied 66 reference states
+across both path modes, including 44 successful writes and 22 refusals.
+The reader checked case variants, distinct accounts, sorted source listings,
+null and empty asset IDs, UTC offsets and the transition from active to
+tombstoned to active. The reference retained the negative row ID of a mapped
+file with an outstanding timestamp repair. The reference receipt is
+`artifacts/rust/rw03-mapping-upsert-reference/signed-01/verified.json`
+(SHA-256 `ae795175ed82609b7ec1c127731830b94e31011bed1973c058a0ff7690610948`).
+
+On its first write to an account the worker checks the stored spellings and
+keys of its mappings and repair journals. When every key agrees across the
+selected profiles, the next ordinary write on that account can use the
+primary key index. The worker checks the SQLite data version under its write
+reservation. A commit from another connection requires a fresh inspection.
+Accounts with mixed historical casing continue to use the full comparison.
+Identity fields are limited to 128 KiB and stored repair JSON to 2 MiB. The
+worker checks field lengths before materializing those values. Unresolved
+historical paths, including unsupported Windows source spellings, and
+out-of-budget records still require migration work.
 
 ### RW-03 expiration of stored tombstones
 

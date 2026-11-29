@@ -238,31 +238,7 @@ fn update_mapping(
     entry: &ValidatedEntry,
     key: &FileKey,
 ) -> Result<(), RepairError> {
-    if tx.execute(
-        "UPDATE OR ABORT main.sync_entries SET source_path=?4,relative_path=?5,asset_id=?6,
-         album_name=?7,file_size=?8,last_write_time_utc=?9,direction=?10,status=?11,
-         last_synchronized_at_utc=?12,tombstone_expires_at_utc=?13
-         WHERE account_scope=?1 COLLATE BINARY AND source_key=?2 COLLATE BINARY
-           AND relative_path_key=?3 COLLATE BINARY",
-        params![
-            entry.account_scope(),
-            key.0,
-            key.1,
-            entry.source_path(),
-            entry.relative_path(),
-            entry.asset_id(),
-            entry.album_name(),
-            entry.file_size(),
-            entry.last_write_time_utc().format_sql(),
-            entry.direction() as i64,
-            entry.status() as i64,
-            entry.last_synchronized_at_utc().format_sql(),
-            entry
-                .tombstone_expires_at_utc()
-                .map(|date| date.format_sql())
-        ],
-    )? != 1
-    {
+    if crate::mapping::write_row(tx, entry, key, crate::mapping::RowWrite::Update)? != 1 {
         return Err(RepairError::MappingChanged);
     }
     Ok(())
