@@ -6,7 +6,7 @@ Milestone `M-RUST-IMPLEMENTATION-20261114` is selected on `rewrite/rust` in chat
 `01a1db8f-b8ef-7903-8dfc-932f9b39c743`. RW-01 is accepted. On November 28
 the user authorized independent Rust implementation while the remaining
 Windows ARM64 desktop tests await a suitable system. RW-02 continues desktop
-qualification and RW-03 has started on storage.
+qualification. RW-03 is implementing persistence and the settings checks that precede migration.
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
@@ -50,6 +50,12 @@ passed 159 and the local Windows x64 VM passed 158. Each target passed all
 exchange and released its 3072 MiB after shutdown.
 At `0945fc4` all four native targets repeated the transport suite with a
 TLS 1.2 minimum on the test servers. The Python CodeQL finding cleared.
+The ordinary Cargo application now uses the native HTTP adapter for Save and
+Apply connection checks. On Fedora two YAML drafts reached their own TLS
+servers with two and four GETs. A locally invalid third draft opened no TCP
+connection and all three files retained their original bytes. The native
+configuration and workspace tests for this change are tracked in the
+[acceptance record](rust/acceptance.md#ordinary-http-adapter-for-save-and-apply).
 The next connection work is the key fallback and individual permission
 checks before the editor can replace the configuration and restart the worker.
 [Connection decisions and test evidence](rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft).

@@ -10,6 +10,8 @@ import sys
 import tempfile
 import tomllib
 
+import workspace_http as http
+
 
 QA = Path(__file__).resolve().parent
 ROOT = QA.parents[1]
@@ -17,7 +19,7 @@ STORAGE = QA / "storage/inputs.json"
 YAML = QA / "yaml/inputs.json"
 
 CRATES_IO = "registry+https://github.com/rust-lang/crates.io-index"
-MANIFEST_SHA256 = "eb2fc39e7d7b7adc518f7353e6408d21187166fd7dd0c16545a1a76e9d4b829d"
+MANIFEST_SHA256 = "2d2eb97bb14d33334b074d64e538a037a5d8cf4df3048263bf63945bd599f1e4"
 DIRECTORY = Path("..", "artifacts", "rust", "workspace-sources", MANIFEST_SHA256, "vendor")
 
 
@@ -71,6 +73,8 @@ def workspace_inputs(workspace, packages, sqlite_flags):
                "reviewed-workspace": {"directory": DIRECTORY.as_posix()}}
     if config.get("source") != sources or config.get("registries") != {"ifw-reviewed": {"index": "https://github.com/rust-lang/crates.io-index"}}:
         raise ValueError("Missing mandatory reviewed Cargo directory source")
+    if config.get("patch") != {"crates-io": {"hyper-util": {"path": http.HYPER_PATH.as_posix()}}}:
+        raise ValueError("Missing original reconstructed hyper-util source")
     locked = {(p["source"], p["name"], p["version"], p["checksum"])
               for p in tomllib.loads((workspace / "Cargo.lock").read_text(encoding="utf-8"))["package"] if "source" in p}
     if locked != {(CRATES_IO, p["name"], p["version"], p["archive_sha256"]) for p in packages}:
@@ -93,7 +97,8 @@ def read_vendor(root, packages):
         if (row["original_archive_sha256"] != pin["archive_sha256"]
                 or any(row["files"].get(item["path"]) != item["sha256"]
                        for item in [*pin["notices"], *pin.get("native_sources", [])])
-                or ("source_filter" in pin and row["changes"] != pin["source_filter"])):
+                or ("source_filter" in pin and row["changes"] != pin["source_filter"])
+                or ("resolution" in pin and row["files"] != pin["resolution"])):
             raise ValueError("The original native sources, filter or notices changed for " + row["name"])
         folder = vendor / row["name"]
         expected = row["files"]
@@ -109,22 +114,15 @@ def read_vendor(root, packages):
     return manifest
 
 
-def materialize(workspace, packages, env, archive_home, fetch):
+def materialize(workspace, packages, archive_home, fetch):
     root = (workspace / DIRECTORY).resolve().parent
     if not root.exists():
-        sys.path.insert(0, str(YAML.parent))
-        import prepare as yaml_sources
-        if fetch:
-            # Fetch original archives only. These standalone manifests do not run build scripts.
-            acquisition = dict(env, CARGO_HOME=str(archive_home))
-            for manifest in (STORAGE.parent / "Cargo.toml", YAML.parent / "Cargo.toml"):
-                subprocess.run(["cargo", "fetch", "--locked", "--manifest-path", str(manifest)],
-                               cwd=manifest.parent, env=acquisition, check=True)
         root.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="preparing-", dir=root.parent) as tmp:
             staged = Path(tmp) / "checked"
-            manifest = yaml_sources.prepare(archive_home, staged / "vendor", {"packages": packages})
-            yaml_sources.write_json(staged / "source-manifest.json", manifest)
+            staged.mkdir()
+            manifest = http.prepare(packages, archive_home, staged / "vendor", fetch)
+            http.yaml_source.write_json(staged / "source-manifest.json", manifest)
             if sha256(staged / "source-manifest.json") != MANIFEST_SHA256:
                 raise ValueError("Original crate files did not reproduce the qualified product directory source")
             try:
@@ -143,32 +141,38 @@ def union_graph(storage, yaml, target):
 
 
 def verify(workspace, target, env, fetch, archive_home=None):
-    from storage.evidence import target_graph
     storage, yaml = (json.loads(p.read_bytes()) for p in (STORAGE, YAML))
-    packages = union_packages(storage, yaml)
+    review = json.loads(http.REVIEW.read_bytes())
+    packages = http.package_reviews(union_packages(storage, yaml), json.loads(http.REALTIME.read_bytes()), review)
+    notices = http.supplemental_notices(packages)
     if workspace != ROOT / "rust":
         # Compare the actual compiler input bytes even when another workspace has the same path declarations.
         def compiler_hashes(folder):
             return {p.relative_to(folder).as_posix(): sha256(p)
                     for p in [folder / "Cargo.toml", *(folder / "src").rglob("*.rs")]}
 
-        if compiler_hashes(workspace.parent / "tools/rust-qa/yaml") != compiler_hashes(YAML.parent):
-            raise ValueError("The staged first-party YAML compiler inputs differ from the reviewed originals")
+        for relative in ("tools/rust-qa/yaml", "rust/crates/ifw-http"):
+            if compiler_hashes(workspace.parent / relative) != compiler_hashes(ROOT / relative):
+                raise ValueError("Staged compiler sources differ from the reviewed originals: " + relative)
         for path in yaml_inputs():
             if path.is_relative_to(ROOT / "rust"):
                 if sha256(workspace / path.relative_to(ROOT / "rust")) != sha256(path):
                     raise ValueError("Staged YAML profile data or provenance differs: " + path.name)
     workspace_inputs(workspace, packages, storage["sqlite"]["flags"])
-    manifest = materialize(workspace, packages, env, archive_home or Path(env["CARGO_HOME"]), fetch)
+    archive_home = archive_home or Path(env["CARGO_HOME"])
+    hyper = http.hyper(workspace, archive_home, fetch)
+    manifest = materialize(workspace, packages, archive_home, fetch)
     vendor = (workspace / DIRECTORY).resolve()
+    http.retain_notices(vendor.parent, notices)
 
     def cargo(*args):
         return subprocess.check_output(["cargo", *args], cwd=workspace, env=env, encoding="utf-8")
 
-    all_packages = json.loads(cargo("metadata", "--frozen", "--format-version", "1"))["packages"]
-    canonical = [p for p in all_packages if p["name"] == "ifw-yaml-assessment"]
-    if len(canonical) != 1 or Path(canonical[0]["manifest_path"]).resolve() != workspace.parent / "tools/rust-qa/yaml/Cargo.toml":
-        raise ValueError("Cargo did not select the canonical first-party YAML library")
+    all_packages = json.loads(cargo("metadata", "--frozen", "--all-features", "--format-version", "1"))["packages"]
+    for name, relative in (("ifw-yaml-assessment", "tools/rust-qa/yaml"), ("ifw-http", "rust/crates/ifw-http")):
+        canonical = [p for p in all_packages if p["name"] == name]
+        if len(canonical) != 1 or Path(canonical[0]["manifest_path"]).resolve() != workspace.parent / relative / "Cargo.toml":
+            raise ValueError("Cargo did not select the canonical first-party library " + name)
     directories = set()
     for p in all_packages:
         if p["source"]:
@@ -178,24 +182,19 @@ def verify(workspace, target, env, fetch, archive_home=None):
             directories.add(folder.name)
     if directories != {p["name"] for p in manifest["packages"]}:
         raise ValueError("Cargo did not resolve all original reviewed package identities")
-    expected = union_graph(storage, yaml, target)
-    metadata = json.loads(cargo("metadata", "--frozen", "--format-version", "1", "--filter-platform", target))
-    if target_graph(metadata) != expected:
-        raise ValueError("Product target metadata differs from the union of the reviewed graphs")
-    # The normal/build union is measured independently from metadata. It includes serde derive;
-    # serde_core/result is inactive in the SQLite-only tree but active with the YAML consumer.
-    tree = cargo("tree", "--frozen", "--workspace", "--target", target, "--edges", "normal,build",
-                 "--prefix", "none", "--no-dedupe", "--format", "{p}|{f}")
-    external = {f"{p['name']} v{p['version']}" for p in packages}
-    rows = [(package.removesuffix(" (proc-macro)"), features)
-            for package, _, features in (line.partition("|") for line in tree.splitlines())]
-    actual = {f"{package}|{features}" for package, features in rows if package in external}
-    wanted = {f"{p['name']} v{p['version']}|{','.join(p['features'])}" for p in expected}
-    if actual != wanted:
-        raise ValueError(f"Normal/build features differ for {target}: extra={actual-wanted}, missing={wanted-actual}")
+    patched = [p for p in all_packages if p["name"] == "hyper-util"]
+    if (len(patched) != 1 or patched[0]["source"] is not None
+            or Path(patched[0]["manifest_path"]).resolve().parent != (workspace / http.HYPER_PATH).resolve()):
+        raise ValueError("The compiler did not select the reviewed hyper-util reconstruction")
+    prior = union_graph(storage, yaml, target)
+    graphs = http.check_graphs(cargo, target, packages, review, prior)
     return {"target": target, "lockSha256": sha256(workspace / "Cargo.lock"), "reviewSha256": sha256(STORAGE),
             "yamlInputs": yaml_hashes(), "yamlReviewSha256": sha256(YAML), "filteredSourceManifestSha256": MANIFEST_SHA256,
-            "graph": expected, "normalBuildGraph": expected, "originalNotices": sum(len(p["notices"]) for p in packages),
+            "httpInputs": {p.relative_to(ROOT).as_posix(): sha256(p) for p in http.sources()},
+            "graph": graphs["ordinary"]["metadata"], "normalBuildGraph": graphs["ordinary"]["normalBuild"],
+            "realtimeGraph": graphs["realtime"], "persistenceNormalBuildGraph": prior, "hyperUtil": hyper,
+            "resolutionOnlyPackages": sum("resolution" in p for p in packages),
+            "supplementalNotices": notices, "originalNotices": sum(len(p["notices"]) for p in packages),
             "verifiedSourceFiles": {p["name"]: len(p["files"]) for p in manifest["packages"]}}
 
 
@@ -205,9 +204,13 @@ if __name__ == "__main__":
     parser.add_argument("--workspace", type=Path, default=ROOT / "rust")
     parser.add_argument("--archive-home", type=Path, help="Cargo cache containing the original reviewed .crate files")
     parser.add_argument("--fetch", action="store_true", help="Fetch missing originals for the private source preparation")
+    parser.add_argument("--output", type=Path, help="Write the JSON receipt separately from compiler diagnostics")
     args = parser.parse_args()
     env = os.environ.copy()
     env.setdefault("CARGO_HOME", str(ROOT / "artifacts/rust/cargo-home"))
     env["CARGO_HOME"] = str(Path(env["CARGO_HOME"]).resolve())
-    print(json.dumps(verify(args.workspace.resolve(), args.target, env, args.fetch,
-                            args.archive_home.resolve() if args.archive_home else None), indent=2))
+    result = json.dumps(verify(args.workspace.resolve(), args.target, env, args.fetch,
+                               args.archive_home.resolve() if args.archive_home else None), indent=2)
+    if args.output:
+        args.output.write_text(result + "\n", encoding="utf-8", newline="\n")
+    print(result)

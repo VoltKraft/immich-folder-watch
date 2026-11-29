@@ -1,15 +1,9 @@
 //! Loopback-only RW-02 harness for the actual Rust network adapter.
 #![forbid(unsafe_code)]
 
-mod access_body;
-#[cfg(target_os = "linux")]
-mod digest_proxy;
-mod plaintext_proxy;
 mod protocol;
 mod session;
-mod transport;
-#[cfg(any(windows, test))]
-mod windows_proxy;
+use ifw_http::{Error, transport};
 
 use reqwest::{Certificate, Url};
 use std::{
@@ -24,29 +18,6 @@ use tokio::time::{self, Instant, MissedTickBehavior};
 use transport::Transport;
 
 const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(2);
-
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Error {
-    Origin,
-    Transport,
-    Status(u16),
-    Protocol,
-    Limit,
-    Timeout,
-    #[cfg(any(windows, test))]
-    SystemProxy,
-    #[cfg(windows)]
-    AutomaticProxy,
-    Disconnected,
-    NamespaceRejected,
-    PeerClosed,
-}
-
-impl From<time::error::Elapsed> for Error {
-    fn from(_: time::error::Elapsed) -> Self {
-        Self::Timeout
-    }
-}
 
 #[derive(Clone, Copy, Debug)]
 enum Observation {
@@ -198,7 +169,7 @@ fn fixture_proxy(
     #[cfg(windows)]
     let proxy = match transport::SelectedProxy::windows(api, read) {
         Some(selection) => selection,
-        None if include_system => windows_proxy::current_user(api)?,
+        None if include_system => ifw_http::current_user_proxy(api)?,
         None => return Err(Error::SystemProxy),
     };
     #[cfg(not(windows))]
@@ -317,10 +288,7 @@ async fn probe(args: &[String]) -> Result<(), Error> {
 
 #[tokio::main(flavor = "current_thread")]
 async fn main() -> ExitCode {
-    if rustls::crypto::ring::default_provider()
-        .install_default()
-        .is_err()
-    {
+    if ifw_http::install_tls_provider().is_err() {
         eprintln!("The selected TLS provider could not be installed.");
         return ExitCode::FAILURE;
     }

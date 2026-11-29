@@ -1,19 +1,19 @@
 # Apply connection on a private TLS peer
 
-This Linux x64 trial runs the application's `check_apply_connection` with the reqwest `AccessHttp` adapter in one native process. It opens three synthetic configurations using the product's held-file reader and normalizes each draft before applying local settings. Three TLS listeners bind to different ports on `127.0.0.1` and use a private test CA.
+The ordinary Cargo integration test for `immich-folder-watch` calls `check_apply_connection_http` on three drafts loaded through the held-file YAML reader. The production HTTP library selects its TLS provider and the operating system's trust configuration. The peer listens on three ephemeral ports at `127.0.0.1`. The test requires an explicit invocation so ordinary unit runs can finish without a peer.
 
-Supply the pinned Rust toolchain and the offline inputs from the [workspace source check](../../../../docs/development.md#rust-feasibility-workspace) and the [realtime transport assessment](../../realtime/README.md). From the repository root, use fresh output directories:
+With the [native toolchain and reviewed workspace sources](../../../../docs/development.md#rust-feasibility-workspace) prepared, run these commands from the repository root on the native target. Use fresh output directories.
 
 ```sh
 python3 -B tools/rust-qa/config-validation/apply-connection/build.py \
-  --product-cargo-home artifacts/rust/cargo-home \
-  --transport-cargo-home artifacts/rust/realtime-assessment/cargo-home \
   --output artifacts/rust/apply-connection-build
 python3 -B tools/rust-qa/config-validation/apply-connection/check.py \
   --build artifacts/rust/apply-connection-build \
   --output artifacts/rust/apply-connection-run
 ```
 
-The native build uses the two existing release manifests and lockfiles. Its test harness adds one module to a private copy of the realtime crate root. The app and HTTP adapter link against the exact same `ifw-immich` library from the product compiler. A private Rust crate metadata tag distinguishes third-party artifacts that Cargo builds from different source directories. The build receipt records the executable, original sources, compiler streams, selected libraries and link command. The optional `--product-target` and `--transport-target` arguments reuse native Cargo build caches.
+The build uses the normal workspace lock, Cargo home and target cache. The optional `--source-receipt` accepts the verification result from the same native workspace run. The compiler stream, first-party hashes, source review and executable digest are retained with the build. The executable stays in the Cargo target directory. To run a native compiler archive on a different machine, use `--binary PATH --sha256 DIGEST` in place of `--build`. The digest must come from the verified compiler archive. In archive mode the output can be a new absolute directory under the disposable guest’s results directory.
 
-The peer records method, authority, path, User-Agent, digest of the synthetic API-key header and TLS version. The first UTF-8 draft reaches the server on its first ping. The UTF-16 draft uses a different API base and key and falls back to the second ping endpoint. Both key checks return an intermediate result requiring permission checks. A third file fails local retry validation before opening a connection. The harness verifies that the earlier result still references its original draft and that all three files retain their original bytes. `peer.json` holds the observations. `result.json` binds them to the actual binary and public certificate. The fixture removes its temporary certificate keys when the run exits.
+On Linux the test process uses a private CA file and an empty certificate directory. On Windows run the observer only on a disposable CI or VM account and append `--disposable-windows-user`. The observer generates a one-day CA, deletes its private key immediately after leaf issuance, imports only the public certificate into `CurrentUser/Root`, verifies its exact DER bytes, and removes it in a cleanup block. It reopens the store to verify removal. A forced host shutdown can interrupt cleanup. The public DER and its SHA-256 identify the entry in that disposable account. The test child uses an explicit loopback proxy bypass.
+
+The UTF-8 draft sends two authenticated GETs. The UTF-16 draft uses a different base URL and API key and sends four GETs through both ping fallbacks and the album check. The third draft fails local validation before opening a connection. Checks cover the request method, path, authority, synthetic API-key digest, User-Agent and TLS 1.2 or newer. Both successful checks retain their own draft and still require permission checks. The observer verifies the original bytes of all three profiles after the run. `result.json` binds the program digest, `peer.json`, the Rust test log and the public certificates. Windows also records the successful store cleanup in `windows-trust.json`.

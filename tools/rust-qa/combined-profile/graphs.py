@@ -117,6 +117,10 @@ def resolve(vendor, env, output, toolchain):
     packages = {(p["name"], p["version"]): p for p in combined_meta["packages"]}
     checksums = {(name, version, REGISTRY): value for (name, version), value in combined.items()}
     members = {p.resolve(): p.relative_to(ROOT).as_posix() for p in (ROOT / "rust/crates" / n / "Cargo.toml" for n in FIRST_PARTY)}
+    # The standalone transport consumes this library. The combined benchmark
+    # links its own HTTP client and keeps its original first-party graph.
+    http = ROOT / "rust/crates/ifw-http/Cargo.toml"
+    members[http] = http.relative_to(ROOT).as_posix()
 
     @cache
     def external(key):

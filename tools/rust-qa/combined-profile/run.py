@@ -48,7 +48,7 @@ def source_witness():
     files += [QA / d / "inputs.json" for d in ("storage", "yaml", "realtime")]
     for name in ("gui", "yaml"):
         files.extend(p for p in (QA / name / "src").rglob("*") if p.is_file())
-    for name in FIRST_PARTY:
+    for name in (*FIRST_PARTY, "ifw-http"):
         crate = ROOT / "rust/crates" / name
         files += [crate / "Cargo.toml", *(crate / "src").rglob("*.rs")]
     files += list((ROOT / "rust/assets/fonts").glob("*"))

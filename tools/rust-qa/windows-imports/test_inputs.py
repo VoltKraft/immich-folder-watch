@@ -7,7 +7,7 @@ from pathlib import Path
 
 from formats import AMD64, ARM64, import_headers
 from inputs import upstream
-from relink import check_link_response, compare_lock
+from relink import REGISTRY, check_access, check_link_response, compare_lock, graph_signature
 
 
 def import_archive(flags, machine=ARM64):
@@ -61,6 +61,34 @@ class InputBoundaries(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "tar identity"):
                 upstream(dest, False, archive)
             self.assertFalse(dest.exists())
+
+    def test_arm64_graph_preserves_features_and_rejects_foreign_path_sources(self):
+        with tempfile.TemporaryDirectory() as folder:
+            home = Path(folder).resolve()
+            origin = home / "registry/src/index/example-1.0/Cargo.toml"
+            package = {"id": "registry#example", "name": "example", "version": "1.0",
+                       "source": REGISTRY, "manifest_path": str(origin)}
+            node = {"id": package["id"], "deps": [], "features": ["first"]}
+            metadata = {"packages": [package], "resolve": {"nodes": [node]}}
+            expected = graph_signature(metadata, {}, home)
+            source = home / "imports"
+            package.update(id="path#example", source=None, manifest_path=str(source / "Cargo.toml"))
+            node["id"] = package["id"]
+            self.assertEqual(expected, graph_signature(metadata, {"example": source}, home))
+            with self.assertRaisesRegex(ValueError, "Unexpected local Cargo source"):
+                graph_signature(metadata, {"example": home / "sibling"}, home)
+            node["features"].append("second")
+            self.assertNotEqual(expected, graph_signature(metadata, {"example": source}, home))
+
+    def test_relinked_get_approval_must_match_the_original_outcome(self):
+        cases = {str(i): {"requests": [], "result": {"next": "KeyRejected"}, "redirectConnected": False}
+                 for i in range(14)}
+        original = {"probeSha256": "first", "cases": cases}
+        rebuilt = {"probeSha256": "second", "cases": dict(cases)}
+        check_access(original, rebuilt, "second")
+        rebuilt["cases"]["1"] = {**cases["1"], "result": {"next": "PermissionChecksRequired"}}
+        with self.assertRaisesRegex(ValueError, "GET behavior changed"):
+            check_access(original, rebuilt, "second")
 
     def test_variant_may_only_replace_the_one_registry_artifact(self):
         before = {"package": [{"name": "windows_aarch64_msvc", "version": "0.52.6",

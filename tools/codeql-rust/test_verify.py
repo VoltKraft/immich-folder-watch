@@ -11,8 +11,9 @@ WINDOWS_ONLY = {
     WINDOWS_PATH,
     "rust/crates/safe-fs/src/windows.rs",
     "rust/crates/desktop-platform-log/src/windows.rs",
+    "rust/crates/ifw-http/src/windows_settings.rs",
 }
-LINUX_ONLY = {"rust/crates/safe-fs/src/linux.rs"}
+LINUX_ONLY = {"rust/crates/safe-fs/src/linux.rs", "rust/crates/ifw-http/src/digest_proxy.rs"}
 TRACKED = WINDOWS_ONLY | LINUX_ONLY | {SHARED_PATH}
 
 

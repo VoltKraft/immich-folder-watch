@@ -1,15 +1,10 @@
 //! Run the normal apply check and the original transport together.
-use crate::transport::AccessHttp;
-use ifw_immich::access::{
-    PermissionRequirements,
-    connection::{AccessTarget, ConnectionStep},
-};
+use ifw_immich::access::{PermissionRequirements, connection::ConnectionStep};
 use ifw_persistence::{
     config_file::ActiveConfigFile,
     config_yaml::{LegacyTextProfile, RuntimeConfig},
 };
-use immich_folder_watch::{ApplyCheckError, check_apply_connection};
-use reqwest::Certificate;
+use immich_folder_watch::{ApplyCheckError, check_apply_connection_http};
 use safe_fs::Directory;
 use std::{
     fs,
@@ -19,12 +14,16 @@ use std::{
 const MARKER: &[u8] = b"ifw-apply-connection-qa-v1";
 
 fn private_root() -> PathBuf {
-    let base = Path::new(env!("IFW_QA_ARTIFACT_ROOT"))
-        .canonicalize()
-        .unwrap();
-    let root = PathBuf::from(std::env::var_os("IFW_APPLY_FIXTURE").unwrap());
-    assert!(root.is_absolute() && root.starts_with(&base) && root != base);
-    assert_eq!(fs::canonicalize(&root).unwrap(), root);
+    // A compiler archive can run in a different checkout on the disposable guest.
+    let fixture = PathBuf::from(std::env::var_os("IFW_APPLY_FIXTURE").unwrap());
+    assert!(fixture.is_absolute());
+    let root = fs::canonicalize(&fixture).unwrap();
+    assert_eq!(
+        root,
+        fs::canonicalize(std::env::current_dir().unwrap()).unwrap()
+    );
+    let parent = fs::canonicalize(fixture.parent().unwrap()).unwrap();
+    assert_eq!(root, parent.join(fixture.file_name().unwrap()));
     let marker = root.join("qa.marker");
     let stat = fs::symlink_metadata(&marker).unwrap();
     assert!(stat.is_file() && stat.len() == MARKER.len() as u64);
@@ -55,18 +54,8 @@ fn load(root: &Path, name: &str, port: u16, key: &str) -> RuntimeConfig {
     runtime
 }
 
-fn http<'a>(draft: &'a RuntimeConfig, certificate: &[u8]) -> AccessHttp<'a> {
-    let immich = draft.settings().immich;
-    let target = AccessTarget::new(
-        immich.server_api_url(),
-        immich.expose_api_key(),
-        immich.allow_insecure_http(),
-    );
-    let root = Certificate::from_pem(certificate).unwrap();
-    AccessHttp::new(target, "3.0.4", Some(vec![root]), None).unwrap()
-}
-
 #[tokio::test(flavor = "current_thread")]
+#[ignore = "requires the private TLS peer and disposable profiles"]
 async fn two_checked_drafts_and_a_local_refusal() {
     let root = private_root();
     let ports: Vec<u16> = std::env::var("IFW_APPLY_PORTS")
@@ -78,27 +67,16 @@ async fn two_checked_drafts_and_a_local_refusal() {
         panic!("three local peers are required")
     };
     assert!(one != two && two != unused && one != unused && !ports.contains(&0));
-    let certificate = root.join("ca.crt");
-    let stat = fs::symlink_metadata(&certificate).unwrap();
-    assert!(stat.is_file() && (1..=16384).contains(&stat.len()));
-    let certificate = fs::read(certificate).unwrap();
-    assert!(
-        rustls::crypto::ring::default_provider()
-            .install_default()
-            .is_ok()
-    );
-
     let first = load(&root, "first", one, "synthetic-first");
     let second = load(&root, "second", two, "synthetic-second");
     let invalid = load(&root, "invalid", unused, "synthetic-invalid");
-    let prior = check_apply_connection(&first, Path::is_dir, &mut http(&first, &certificate))
+    let prior = check_apply_connection_http(&first, Path::is_dir, "3.0.4")
         .await
         .unwrap();
-    let latest = check_apply_connection(&second, Path::is_dir, &mut http(&second, &certificate))
+    let latest = check_apply_connection_http(&second, Path::is_dir, "3.0.4")
         .await
         .unwrap();
-    let refused =
-        check_apply_connection(&invalid, Path::is_dir, &mut http(&invalid, &certificate)).await;
+    let refused = check_apply_connection_http(&invalid, Path::is_dir, "3.0.4").await;
     let Err(ApplyCheckError::LocalSettings(errors)) = refused else {
         panic!("expected a local rejection")
     };
@@ -111,7 +89,7 @@ async fn two_checked_drafts_and_a_local_refusal() {
     assert!(std::ptr::eq(latest.draft(), &second));
     for (checked, album, sync, via) in [
         (&prior, false, false, "server/ping"),
-        (&latest, true, true, "server-info/ping"),
+        (&latest, true, true, "server-info"),
     ] {
         assert_eq!(
             checked.requirements(),

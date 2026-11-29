@@ -3,10 +3,14 @@ use std::{
     time::Duration,
 };
 
+#[cfg(feature = "realtime")]
 use futures_util::{SinkExt, StreamExt};
+#[cfg(feature = "realtime")]
 use ifw_immich::realtime::{IncomingMessage, MAX_MESSAGE_BYTES};
 use reqwest::{Certificate, Client, Method, RequestBuilder, Response, StatusCode, Url, header};
+#[cfg(feature = "realtime")]
 use tokio_tungstenite::WebSocketStream;
+#[cfg(feature = "realtime")]
 use tokio_tungstenite::tungstenite::{
     self, Message,
     handshake::{client::generate_key, derive_accept_key},
@@ -17,28 +21,32 @@ use crate::Error;
 
 #[path = "access_http.rs"]
 mod access_http;
-pub(crate) use access_http::AccessHttp;
+pub use access_http::AccessHttp;
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 
-pub(crate) const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
-pub(crate) type Socket = WebSocketStream<reqwest::Upgraded>;
+pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
+#[cfg(feature = "realtime")]
+pub type Socket = WebSocketStream<reqwest::Upgraded>;
 
-pub(crate) struct Transport {
+pub struct Transport {
     api: Url,
+    #[cfg(feature = "realtime")]
     endpoint: Url,
     client: Client,
     tls_proxy: Option<TunnelProxy>,
+    #[cfg(feature = "realtime")]
     plaintext_proxy: Option<Url>,
     plaintext_credentials: Option<crate::plaintext_proxy::Credentials>,
     header: header::HeaderValue,
+    #[cfg(feature = "realtime")]
     pub namespace: String,
 }
 
 /// Select the proxy for one HTTP(S) origin with the platform-specific System.Net precedence.
 /// The endpoint is kept separate so the loopback harness can check its
 /// ownership even when the destination is on the bypass list.
-pub(crate) struct SelectedProxy {
+pub struct SelectedProxy {
     pub endpoint: Option<Url>,
     pub(crate) bypass: bool,
 }
@@ -307,11 +315,13 @@ impl Transport {
         // SocketIOClient uses the URL path (minus terminal "api") as its
         // namespace; Engine.IO always uses the distinct default transport path.
         api.set_path(&shipping_path(api.path()));
+        #[cfg(feature = "realtime")]
         let segments: Vec<_> = api
             .path_segments()
             .ok_or(Error::Origin)?
             .filter(|s| !s.is_empty())
             .collect();
+        #[cfg(feature = "realtime")]
         let prefix = if segments
             .last()
             .is_some_and(|s| s.eq_ignore_ascii_case("api"))
@@ -320,12 +330,15 @@ impl Transport {
         } else {
             &segments[..]
         };
+        #[cfg(feature = "realtime")]
         let namespace = format!("/{}", prefix.join("/"));
+        #[cfg(feature = "realtime")]
         let endpoint = api.join("/socket.io/").map_err(|_| Error::Origin)?;
         let mut header = header::HeaderValue::from_str(api_key).map_err(|_| Error::Origin)?;
         header.set_sensitive(true);
         let mut primary = http_client(allow_http, roots.as_deref());
         let mut tls_proxy = None;
+        #[cfg(feature = "realtime")]
         let mut plaintext_proxy = None;
         let mut credentials = None;
         if let Some(mut proxy) = proxy {
@@ -360,7 +373,10 @@ impl Transport {
             }
             if api.scheme() == "http" {
                 primary = primary.proxy(reqwest::Proxy::http(proxy.clone())?);
-                plaintext_proxy = Some(proxy);
+                #[cfg(feature = "realtime")]
+                {
+                    plaintext_proxy = Some(proxy);
+                }
             } else {
                 primary = primary.proxy(reqwest::Proxy::https(proxy)?);
             }
@@ -387,16 +403,20 @@ impl Transport {
             .transpose()?;
         Ok(Self {
             api,
+            #[cfg(feature = "realtime")]
             endpoint,
+            #[cfg(feature = "realtime")]
             namespace,
             header,
             client,
             tls_proxy,
             plaintext_credentials,
+            #[cfg(feature = "realtime")]
             plaintext_proxy,
         })
     }
 
+    #[cfg(feature = "realtime")]
     fn uri(&self, transport: &str, sid: Option<&str>) -> Url {
         let mut url = self.endpoint.clone();
         {
@@ -424,6 +444,7 @@ impl Transport {
             .header("x-api-key", &self.header))
     }
 
+    #[cfg(feature = "realtime")]
     async fn send(&self, request: RequestBuilder) -> Result<Response, Error> {
         self.send_with_body_budget(request, Duration::ZERO).await
     }
@@ -494,12 +515,14 @@ impl Transport {
         Ok(self.client.execute(retry).await?)
     }
 
+    #[cfg(feature = "realtime")]
     pub async fn poll(&self, sid: Option<&str>) -> Result<Vec<u8>, Error> {
         let request = self.request(Method::GET, self.uri("polling", sid))?;
         let resp = self.send(request).await?;
         bounded_ok_body(resp).await
     }
 
+    #[cfg(feature = "realtime")]
     pub async fn post(&self, sid: &str, packet: String, max_payload: usize) -> Result<(), Error> {
         if packet.len() > max_payload.min(MAX_MESSAGE_BYTES) {
             return Err(Error::Limit);
@@ -515,6 +538,7 @@ impl Transport {
         Ok(())
     }
 
+    #[cfg(feature = "realtime")]
     pub async fn websocket(&self, sid: Option<&str>) -> Result<Socket, Error> {
         // Keep the exact origin, headers, TLS verifier and no-redirect policy of
         // polling. Only switch the I/O stream after the RFC 6455 response.
@@ -536,6 +560,7 @@ impl Transport {
         Ok(Socket::from_raw_socket(stream, Role::Client, Some(config)).await)
     }
 
+    #[cfg(feature = "realtime")]
     async fn upgrade(
         &self,
         request: RequestBuilder,
@@ -558,6 +583,7 @@ impl Transport {
         Ok(response.upgrade().await?)
     }
 
+    #[cfg(feature = "realtime")]
     pub async fn probe(&self, sid: &str) -> Result<Socket, Error> {
         let mut ws = self.websocket(Some(sid)).await?;
         ws.send(Message::text("2probe")).await?;
@@ -577,6 +603,7 @@ impl Transport {
 
     /// The feasibility consumer demonstrates a real bounded HTTP inventory
     /// request after a refresh. Its fixture supplies only an empty album list.
+    #[cfg(feature = "realtime")]
     pub async fn fixture_inventory(&self) -> Result<(), Error> {
         let mut url = self.api.clone();
         url.set_query(None);
@@ -594,6 +621,7 @@ impl Transport {
     }
 }
 
+#[cfg(feature = "realtime")]
 pub(crate) fn validate_upgrade(
     status: StatusCode,
     headers: &header::HeaderMap,
@@ -627,6 +655,7 @@ pub(crate) fn validate_upgrade(
     Ok(())
 }
 
+#[cfg(feature = "realtime")]
 async fn bounded_ok_body(mut response: Response) -> Result<Vec<u8>, Error> {
     if response.status() != StatusCode::OK {
         return Err(Error::Status(response.status().as_u16()));
@@ -671,6 +700,7 @@ impl From<reqwest::Error> for Error {
     }
 }
 
+#[cfg(feature = "realtime")]
 impl From<tungstenite::Error> for Error {
     fn from(value: tungstenite::Error) -> Self {
         match value {
@@ -919,6 +949,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "realtime")]
     fn authenticated_requests_require_the_configured_scheme_host_port_and_no_user_info() {
         let _ = rustls::crypto::ring::default_provider().install_default();
         let api = Url::parse("https://127.0.0.1:4443/collection/api").unwrap();

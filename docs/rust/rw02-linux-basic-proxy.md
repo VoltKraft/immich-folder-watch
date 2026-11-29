@@ -21,7 +21,7 @@ point required exact equality with a credential-free fixture endpoint.
 Its separate plaintext WebSocket adapter also rejected all proxy URLs
 containing user information. Only the first rejection was reached in the
 archived Rust process. [Harness](../../tools/rust-qa/realtime/src/main.rs) ·
-[Adapter](../../tools/rust-qa/realtime/src/plaintext_proxy.rs).
+[Adapter](../../rust/crates/ifw-http/src/plaintext_proxy.rs).
 
 The original report is
 `artifacts/rust/realtime-assessment/linux-basic-proxy-observations-01.json`,

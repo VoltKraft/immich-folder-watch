@@ -186,8 +186,13 @@ rebuilds the umbrella archive. A native Rust observer checks
 and ring's exact ID against the actual system API. The full transport uses
 the LLVM reconstruction in a fresh offline build. The checks require the
 absolute input path in MSVC's link response, the original PE imports and all
-loopback cases from the same revision's native build. Each result distinguishes
-original library bytes, linked image bytes and native execution. [Driver](../../tools/rust-qa/windows-imports/run.py),
+loopback cases from the same revision's native build. The offline preparation copies the ordinary `ifw-http` and
+`ifw-immich` sources and verifies the reconstructed `hyper-util` tree against
+its pinned archive. Cargo resolves the ARM64 features and dependency edges
+before and after the import archive replacement. The native run compares all
+53 Windows sessions and the 14 authenticated GET cases with the original
+probe, including each GET route and its reported outcome. Each result
+distinguishes original library bytes, linked image bytes and native execution. [Driver](../../tools/rust-qa/windows-imports/run.py),
 [isolated full transport relink](../../tools/rust-qa/windows-imports/relink.py)
 and [MSVC response file](https://learn.microsoft.com/en-us/cpp/build/reference/link-repro-full-path-rsp?view=msvc-170).
 

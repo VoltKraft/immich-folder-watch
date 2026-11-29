@@ -13,18 +13,21 @@ def configure(source):
     if path.read_bytes() != original:
         raise ValueError("Staged workspace Cargo configuration differs from the selected checkout")
     text = original.decode()
-    relative = tomllib.loads(text)["source"]["reviewed-workspace"]["directory"]
-    absolute = (ROOT / "rust" / relative).resolve(strict=True)
-    if absolute.is_relative_to(source.resolve()):
-        raise ValueError("Keep the third-party crate directory outside the first-party extraction")
-    location = "directory = " + json.dumps(relative)
-    if text.count(location) != 1:
-        raise ValueError("Cannot relocate the reviewed Cargo directory source")
-    config = text.replace(location, "directory = " + json.dumps(absolute.as_posix()))
+    inputs = tomllib.loads(text)
+    # Both third-party sources have already been authenticated by workspace_sources.py.
+    for field, relative in (("directory", inputs["source"]["reviewed-workspace"]["directory"]),
+                            ("path", inputs["patch"]["crates-io"]["hyper-util"]["path"])):
+        absolute = (ROOT / "rust" / relative).resolve(strict=True)
+        if absolute.is_relative_to(source.resolve()):
+            raise ValueError("Keep third-party compiler sources outside the first-party extraction")
+        location = field + " = " + json.dumps(relative)
+        if text.count(location) != 1:
+            raise ValueError("Cannot relocate reviewed compiler source: " + relative)
+        text = text.replace(location, field + " = " + json.dumps(absolute.as_posix()))
     # The extractor starts at the repository root and discovers both independent manifests.
     for output in (path, source / ".cargo/config.toml"):
         output.parent.mkdir(exist_ok=True)
-        output.write_text(config, encoding="utf-8", newline="\n")
+        output.write_text(text, encoding="utf-8", newline="\n")
 
 
 if __name__ == "__main__":

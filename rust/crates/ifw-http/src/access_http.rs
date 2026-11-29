@@ -6,14 +6,14 @@ use ifw_immich::access::connection::{
 use reqwest::{Certificate, Method, Url, header};
 use std::time::Duration;
 
-pub(crate) struct AccessHttp<'a> {
+pub struct AccessHttp<'a> {
     target: AccessTarget<'a>,
     transport: Transport,
     user_agent: header::HeaderValue,
 }
 
 impl<'a> AccessHttp<'a> {
-    pub(crate) fn new(
+    pub(crate) fn with_options(
         target: AccessTarget<'a>,
         product_version: &str,
         roots: Option<Vec<Certificate>>,
@@ -54,6 +54,17 @@ impl<'a> AccessHttp<'a> {
             transport,
             user_agent,
         })
+    }
+
+    /// Construct the same adapter for a host-controlled transport fixture.
+    #[cfg(feature = "realtime")]
+    pub fn new(
+        target: AccessTarget<'a>,
+        product_version: &str,
+        roots: Option<Vec<Certificate>>,
+        proxy: Option<Url>,
+    ) -> Result<Self, Error> {
+        Self::with_options(target, product_version, roots, proxy)
     }
 
     async fn response(&self, route: GetRoute) -> Result<reqwest::Response, Error> {

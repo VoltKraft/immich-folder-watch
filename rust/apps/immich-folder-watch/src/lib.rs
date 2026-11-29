@@ -16,6 +16,7 @@ pub enum ApplyCheckError<'a> {
     LocalSettings(Vec<LocalConfigError<'a>>),
     UnresolvedServer(UnresolvedServerUri),
     Cancelled(Cancelled),
+    TransportSetup(ifw_http::Error),
 }
 
 /// The original immutable draft and its observed connection result are kept together
@@ -63,6 +64,27 @@ pub async fn check_apply_connection<'a>(
     directory_exists: impl FnMut(&Path) -> bool,
     transport: &mut impl GetTransport,
 ) -> Result<DraftConnection<'a>, ApplyCheckError<'a>> {
+    let (requirements, target) = validate_connection(draft, directory_exists)?;
+    check_validated_connection(draft, requirements, target, transport).await
+}
+
+/// Use the native HTTP adapter and the desktop user's TLS trust and proxy settings.
+/// A successful result may still require further key or permission checks.
+pub async fn check_apply_connection_http<'a>(
+    draft: &'a RuntimeConfig,
+    directory_exists: impl FnMut(&Path) -> bool,
+    product_version: &str,
+) -> Result<DraftConnection<'a>, ApplyCheckError<'a>> {
+    let (requirements, target) = validate_connection(draft, directory_exists)?;
+    let mut transport = ifw_http::AccessHttp::for_system(target, product_version)
+        .map_err(ApplyCheckError::TransportSetup)?;
+    check_validated_connection(draft, requirements, target, &mut transport).await
+}
+
+fn validate_connection<'a>(
+    draft: &'a RuntimeConfig,
+    directory_exists: impl FnMut(&Path) -> bool,
+) -> Result<(PermissionRequirements, AccessTarget<'a>), ApplyCheckError<'a>> {
     let errors = draft
         .local_errors(directory_exists)
         .map_err(ApplyCheckError::UnresolvedServer)?;
@@ -80,6 +102,15 @@ pub async fn check_apply_connection<'a>(
         model.immich.expose_api_key(),
         model.immich.allow_insecure_http(),
     );
+    Ok((requirements, target))
+}
+
+async fn check_validated_connection<'a>(
+    draft: &'a RuntimeConfig,
+    requirements: PermissionRequirements,
+    target: AccessTarget<'a>,
+    transport: &mut impl GetTransport,
+) -> Result<DraftConnection<'a>, ApplyCheckError<'a>> {
     let connection = check_connection(target, transport)
         .await
         .map_err(ApplyCheckError::Cancelled)?;

@@ -25,7 +25,7 @@ header. It disables redirects, automatic retries and proxies. HTTPS is the
 default, with an explicit HTTP exception. TLS verifies chain and hostname.
 The shared fixture supplies private roots. The Linux platform-verifier
 cases run with a private certificate bundle and directory.
-[HTTP and TLS transport](../../tools/rust-qa/realtime/src/transport.rs).
+[HTTP and TLS transport](../../rust/crates/ifw-http/src/transport.rs).
 
 For an advertised WebSocket upgrade, the client checks the HTTP 101 response,
 the Connection and Upgrade fields, and the RFC 6455 challenge. Unrequested
@@ -61,7 +61,7 @@ Rust copied the original percent escapes into the namespace. For
 no event. The signed client sent `40/collection,` and received the event on its
 first connection. The same mismatch affected `/collection/%61pi` and `/%61pi`.
 [Shipping namespace construction](../../src/ImmichFolderWatch.Immich/ImmichRealtimeClient.cs) ·
-[Rust endpoint construction](../../tools/rust-qa/realtime/src/transport.rs).
+[Rust endpoint construction](../../rust/crates/ifw-http/src/transport.rs).
 
 The paired Fedora x64 check ran the Rust executable and the signed 3.0.4
 Linux x64 Flatpak's original realtime and album clients on ten synthetic
@@ -513,7 +513,7 @@ x64 and ARM64 `sessions.json` digests are
 `029c825cf9b46fef8e92f017e427098048db4dbc7a676d15d19c927178810ad9`.
 [Native assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/45067343500)
 · [Wire fixture](../../tools/rust-qa/realtime/verify.py)
-· [Client transport policy](../../tools/rust-qa/realtime/src/transport.rs).
+· [Client transport policy](../../rust/crates/ifw-http/src/transport.rs).
 
 ### Linux platform trust with private certificates
 
@@ -569,7 +569,7 @@ The shipping REST and realtime handlers use the .NET proxy policy.
 The earlier Rust assessment explicitly disabled proxy selection in reqwest.
 [Shipping REST setup](../../src/ImmichFolderWatch.App.Linux/Hosting/AppHost.cs) ·
 [Shipping realtime setup](../../src/ImmichFolderWatch.Immich/ImmichRealtimeTransport.cs) ·
-[Rust transport](../../tools/rust-qa/realtime/src/transport.rs).
+[Rust transport](../../rust/crates/ifw-http/src/transport.rs).
 
 The Linux HTTPS assessment now selects the configured proxy for the
 specific origin. It checks `https_proxy`, `HTTPS_PROXY`, `all_proxy` and

@@ -1,8 +1,10 @@
 # Native realtime assessment
 
 This standalone RW-02 workspace exercises a Rust Engine.IO v4 and Socket.IO v5 client
-over real loopback connections. The client imports the application's bounded framing
-crate. Python supplies synthetic peers and receives the observations. The assessment
+over real loopback connections. It uses the application's bounded framing and
+`ifw-http` crates with the optional `realtime` feature. Cargo runs the unit
+tests of the shared library and the standalone executable separately. The x64
+Windows compiler archives both test executables for the local guest. Python supplies synthetic peers and receives the observations. The assessment
 build has no profile loader, file operations or production Immich endpoint.
 
 ## Settings connection check

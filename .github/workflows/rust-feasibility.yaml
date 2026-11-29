@@ -92,7 +92,7 @@ jobs:
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture arm64
           $env:CARGO_HOME = "$env:GITHUB_WORKSPACE/artifacts/rust/cargo-home"
-          python -B tools/rust-qa/test-native.py $env:NATIVE_TARGET --fetch-sources
+          python -B tools/rust-qa/test-native.py $env:NATIVE_TARGET --fetch-sources --disposable-windows-user
           exit $LASTEXITCODE
 
       - name: Build and exercise the writer for standard-user Windows desktops

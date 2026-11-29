@@ -182,6 +182,8 @@ to reconcile project decisions, defaults, and recorded state.
   on synthetic profiles against the shipping validator for the same host.
   Check [server reachability and the first API key request](docs/rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft)
   against the same normalized draft and observe the real requests on the private loopback peers.
+  Run the [ordinary application TLS test](tools/rust-qa/config-validation/apply-connection/README.md)
+  with the reviewed workspace sources and synthetic YAML on the native target.
   Compare [watch and retry settings](tools/rust-qa/config-validation/README.md) after typed YAML loading when changing their validation.
   Check watch-source diagnostics on the [native paired recovery profiles](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
   including the order of path and extension errors after normalization.

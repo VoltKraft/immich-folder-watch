@@ -14,10 +14,11 @@ ROOT = Path(__file__).resolve().parents[2]
 CFG_SKIPPED = {
     "x86_64-unknown-linux-gnu": {
         "crates/desktop-platform-log/src/windows.rs",
+        "crates/ifw-http/src/windows_settings.rs",
         "crates/safe-fs/src/legacy_config_path.rs",
         "crates/safe-fs/src/windows.rs",
     },
-    "x86_64-pc-windows-msvc": {"crates/safe-fs/src/linux.rs"},
+    "x86_64-pc-windows-msvc": {"crates/safe-fs/src/linux.rs", "crates/ifw-http/src/digest_proxy.rs"},
 }
 # The bundle's resolved security-extended suite. Hash its sorted 20 alert IDs followed
 # by the sorted 40 relative BQRS names, each with a trailing LF.

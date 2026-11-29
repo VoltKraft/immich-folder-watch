@@ -23,10 +23,15 @@ rust/crates/ifw-persistence/tests/repair_clr_depth.tsv text eol=lf
 rust/**/*.rs text eol=lf
 rust/**/*.toml text eol=lf
 rust/Cargo.lock text eol=lf
+rust/toolchain-inputs.json text eol=lf
 tools/rust-qa/*.sh text eol=lf
 tools/rust-qa/legacy/licenses/* -text
 tools/rust-qa/legacy/InvariantUppercaseProfile.cs text eol=lf
 tools/rust-qa/legacy/casing_profiles.py text eol=lf
+tools/rust-qa/workspace_http.py text eol=lf
+tools/rust-qa/workspace_sources.py text eol=lf
+tools/rust-qa/config-validation/apply-connection/*.py text eol=lf
+tools/rust-qa/config-validation/apply-connection/*.ps1 text eol=lf
 tools/rust-qa/storage/** text eol=lf
 tools/rust-qa/storage-faults/** text eol=lf
 tools/rust-qa/appearance/** text eol=lf

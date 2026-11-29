@@ -13,9 +13,14 @@ import sys
 HERE = Path(__file__).resolve().parent
 QA = HERE.parent
 ROOT = QA.parents[1]
+WORKSPACE = ROOT / "rust"
+sys.path.insert(0, str(QA))
 sys.path.insert(0, str(QA / "storage"))
 from evidence import sha256, verify_archive
+import workspace_http
+import workspace_sources
 import hyper_util_source
+from guest import UNIT_TARGETS, compiler_test
 
 
 def canonical_digest(value):
@@ -70,7 +75,7 @@ def main():
     parser.add_argument("--cargo-home", type=Path, default=ROOT / "artifacts/rust/realtime-cargo")
     parser.add_argument("--offline", action="store_true", help="use the already-populated isolated Cargo cache")
     parser.add_argument("--build-only", action="store_true",
-                        help="compile the Windows x64 subject and unit executable for a separate native test guest")
+                        help="compile the Windows x64 subject and native test executables for the local guest")
     args = parser.parse_args()
     if args.build_only and args.target != "x86_64-pc-windows-msvc":
         parser.error("--build-only requires the Windows x64 compiler host")
@@ -89,11 +94,18 @@ def main():
               "sourceFiles": {}, "workflowRun": os.getenv("GITHUB_RUN_ID")}
     if args.build_only:
         record["mode"] = "build-only"
-    for file in sorted([p for p in HERE.glob("*") if p.is_file()] + list((HERE / "src").glob("*.rs"))
-                       + list((ROOT / "rust/crates/ifw-immich/src").rglob("*.rs"))
-                       + [ROOT / "rust/Cargo.toml", ROOT / "rust/.cargo/config.toml", ROOT / "rust/crates/ifw-immich/Cargo.toml",
-                          ROOT / "rust/toolchain-inputs.json", QA / "audit-graph.py", QA / "check-toolchain.py",
-                          QA / "storage/evidence.py"]):
+    files = [p for p in HERE.iterdir() if p.is_file()] + list((HERE / "src").rglob("*.rs"))
+    for crate in ("ifw-http", "ifw-immich"):
+        files.extend((WORKSPACE / "crates" / crate / "src").rglob("*.rs"))
+    files.extend(WORKSPACE.glob("crates/*/Cargo.toml"))
+    files.extend(WORKSPACE.glob("apps/*/Cargo.toml"))
+    files.extend(workspace_sources.yaml_inputs())
+    files.extend(workspace_http.sources())
+    files.extend([WORKSPACE / "Cargo.toml", WORKSPACE / "Cargo.lock", WORKSPACE / ".cargo/config.toml",
+                  WORKSPACE / "toolchain-inputs.json", QA / "workspace_sources.py", QA / "audit-graph.py",
+                  QA / "check-toolchain.py", QA / "storage/evidence.py", QA / "storage/inputs.json",
+                  QA / "storage/Cargo.toml", QA / "storage/Cargo.lock"])
+    for file in sorted(set(files)):
         record["sourceFiles"][file.relative_to(ROOT).as_posix()] = sha256(file)
     revision = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True)
     record["head"] = revision.stdout.strip() if revision.returncode == 0 else None
@@ -126,22 +138,27 @@ def main():
             ["cargo", "metadata", "--frozen", "--format-version", "1", "--manifest-path", manifest], cwd=HERE, env=env))
         graph = json.loads((output / "graph.json").read_text(encoding="utf-8"))
         record["inputs"] = verify_graph(graph, inputs, metadata, cargo_home)
+        source_args = ["--archive-home", cargo_home, "--output", output / "http-unit-sources.json"]
+        if not args.offline:
+            source_args.append("--fetch")
+        step("http-unit-sources", [sys.executable, "-B", QA / "workspace_sources.py", args.target, *source_args],
+             cwd=WORKSPACE)
+        http_test = ["cargo", "test", "--frozen", "-p", "ifw-http", "--features", "realtime", "--lib"]
         if args.build_only:
-            step("unit-build", ["cargo", "test", "--frozen", "--no-run", "--message-format=json"])
-            messages = (output / "unit-build.txt").read_text(encoding="utf-8").splitlines()
-            units = [message["executable"] for line in messages if line.startswith("{")
-                     and (message := json.loads(line)).get("reason") == "compiler-artifact"
-                     and message["profile"]["test"] and message["target"]["name"] == "ifw-realtime-probe"
-                     and message["executable"]]
-            if len(units) != 1:
-                raise ValueError("Expected one compiled realtime unit test executable")
-            shutil.copy2(units[0], output / "ifw-realtime-unit.exe")
+            for name, command, cwd in (("unit", ["cargo", "test", "--frozen"], HERE), ("http-unit", http_test, WORKSPACE)):
+                stage = name + "-build"
+                step(stage, [*command, "--no-run", "--message-format=json"], cwd=cwd)
+                executable = compiler_test((output / (stage + ".txt")).read_bytes(), name)
+                shutil.copy2(executable, output / UNIT_TARGETS[name][-1])
         else:
             # rustfmt also visits the product workspace that owns the transport's path dependency.
             step("format", ["cargo", "fmt", "--manifest-path", manifest, "--all", "--check"],
                  cwd=ROOT / "rust")
             step("unit", ["cargo", "test", "--frozen"])
+            step("http-unit", http_test, cwd=WORKSPACE)
             step("clippy", ["cargo", "clippy", "--frozen", "--all-targets", "--", "-D", "warnings"])
+            step("http-clippy", ["cargo", "clippy", "--frozen", "-p", "ifw-http", "--features", "realtime",
+                                 "--all-targets", "--", "-D", "warnings"], cwd=WORKSPACE)
         step("build", ["cargo", "build", "--frozen", "--release"])
         binary = target_dir / "release" / ("ifw-realtime-probe.exe" if os.name == "nt" else "ifw-realtime-probe")
         if os.name == "nt":

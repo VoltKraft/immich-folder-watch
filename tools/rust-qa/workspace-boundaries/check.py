@@ -23,6 +23,7 @@ ROLES = {
     "desktop-platform-log": "generic native log adapter",
     "safe-fs": "generic native filesystem adapter",
     "immich-folder-watch": "product desktop composition root",
+    "ifw-http": "product native HTTP adapter",
     "ifw-immich": "product transport adapter",
     "ifw-legacy": "product legacy codec",
     "ifw-persistence": "product SQLite persistence adapter",

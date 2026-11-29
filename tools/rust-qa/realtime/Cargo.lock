@@ -433,11 +433,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "ifw-immich"
-version = "0.0.0"
-
-[[package]]
-name = "ifw-realtime-probe"
+name = "ifw-http"
 version = "0.0.0"
 dependencies = [
  "futures-util",
@@ -448,9 +444,27 @@ dependencies = [
  "percent-encoding",
  "reqwest",
  "rustls",
+ "sha2",
+ "tokio",
+ "tokio-tungstenite",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "ifw-immich"
+version = "0.0.0"
+
+[[package]]
+name = "ifw-realtime-probe"
+version = "0.0.0"
+dependencies = [
+ "futures-util",
+ "ifw-http",
+ "ifw-immich",
+ "reqwest",
+ "rustls",
  "serde",
  "serde_json",
- "sha2",
  "tokio",
  "tokio-tungstenite",
  "windows-sys 0.61.2",

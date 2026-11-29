@@ -69,6 +69,30 @@ def snapshot_executable(stream):
     return message["executable"]
 
 
+def apply_program(stream):
+    messages = (json.loads(line) for line in stream.splitlines())
+    programs = [m for m in messages if m.get("reason") == "compiler-artifact"
+                and m.get("executable") and m["target"]["name"] == "native_http"]
+    if len(programs) != 1:
+        raise ValueError("Expected the ordinary application TLS test executable")
+    program, = programs
+    package = PureWindowsPath(program["manifest_path"]).parent
+    if (package.parts[-3:] != ("rust", "apps", "immich-folder-watch")
+            or program["target"]["kind"] != ["test"] or not program["profile"]["test"]
+            or PureWindowsPath(program["target"]["src_path"]) != package / "tests/native_http.rs"):
+        raise ValueError("The TLS test must come from the application workspace member")
+    return PureWindowsPath(program["executable"]).name
+
+
+def apply_sources():
+    peer = ROOT / "tools/rust-qa/config-validation/apply-connection"
+    sources = runpy.run_path(str(peer / "build.py"))["checked_sources"]()
+    for path in (peer / "build.py", peer / "check.py", peer / "windows-trust.ps1",
+                 ROOT / "tools/rust-qa/realtime/verify.py"):
+        sources[path.relative_to(ROOT).as_posix()] = digest(path)
+    return sources
+
+
 def check_gui_targets(rows):
     actual = {(row["target"], tuple(row["kind"])) for row in rows.values()}
     expected = {("native_gui_assessment", ("lib",)), ("native-gui-assessment", ("bin",))}
@@ -88,9 +112,8 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
     output.mkdir(parents=True, exist_ok=False)
     originals = gui_test_sources() if suite == "gui" else None
     if suite == "workspace":
-        with (output / "workspace-sources.json").open("xb") as source_receipt:
-            subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/workspace_sources.py", TARGET, "--fetch"],
-                           env=env, check=True, stdout=source_receipt)
+        subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/workspace_sources.py", TARGET, "--fetch",
+                        "--output", output / "workspace-sources.json"], env=env, check=True, stdout=subprocess.DEVNULL)
     compiler = output / "compiler.jsonl"
     with compiler.open("xb") as log:
         subprocess.run([*command, "--no-run", "--message-format=json-render-diagnostics"],
@@ -108,10 +131,14 @@ def build_harnesses(output, suite, command, env=None, *, graph=None, directory=N
                "binaries": binaries}
     if suite == "workspace":
         from workspace_sources import yaml_hashes
+        import workspace_http
         sources = output / "workspace-sources.json"
-        if json.loads(sources.read_bytes())["yamlInputs"] != yaml_hashes():
-            raise ValueError("The YAML reader sources changed during compilation")
+        review = json.loads(sources.read_bytes())
+        if (review["yamlInputs"] != yaml_hashes() or review["httpInputs"] !=
+                {p.relative_to(ROOT).as_posix(): digest(p) for p in workspace_http.sources()}):
+            raise ValueError("The HTTP or YAML source inputs changed during compilation")
         receipt["workspaceSourcesSha256"] = digest(sources)
+        receipt["applyPeer"] = {"program": apply_program(compiler.read_bytes()), "sources": apply_sources()}
         reader_stream = output / "snapshot-compiler.jsonl"
         with reader_stream.open("xb") as log:
             subprocess.run(["cargo", "build", "--frozen", "--release", "-p", "ifw-persistence",
@@ -152,7 +179,7 @@ def build(output):
     build_harnesses(output, "workspace", ["cargo", "test", "--workspace", "--all-targets", "--frozen"], env)
 
 
-def run(archive, expected, output, suite="workspace"):
+def run(archive, expected, output, suite="workspace", disposable_windows_user=False):
     native_architecture = runpy.run_path(str(ROOT / "tools/rust-qa/check-toolchain.py"))["native_architecture"]
     if os.environ.get("GITHUB_ACTIONS") or sys.platform != "win32" or native_architecture() != "x86_64":
         raise ValueError("Run the harnesses on the local Windows x64 VM")
@@ -168,11 +195,13 @@ def run(archive, expected, output, suite="workspace"):
         extra = []
         if suite == "workspace":
             from workspace_sources import MANIFEST_SHA256, yaml_hashes
+            import workspace_http
             source_receipt = kit.read("workspace-sources.json")
             review = json.loads(source_receipt)
             if (hashlib.sha256(source_receipt).hexdigest() != manifest["workspaceSourcesSha256"]
                     or review["lockSha256"] != digest(LOCKS[suite]) or review["target"] != TARGET
-                    or review["filteredSourceManifestSha256"] != MANIFEST_SHA256 or review["yamlInputs"] != yaml_hashes()):
+                    or review["filteredSourceManifestSha256"] != MANIFEST_SHA256 or review["yamlInputs"] != yaml_hashes()
+                    or review["httpInputs"] != {p.relative_to(ROOT).as_posix(): digest(p) for p in workspace_http.sources()}):
                 raise ValueError("The compiler source receipt differs from this guest checkout")
             extra.extend(["workspace-sources.json", "snapshot-compiler.jsonl", "snapshot_rows.exe"])
             reader_stream = kit.read("snapshot-compiler.jsonl")
@@ -229,9 +258,9 @@ def run(archive, expected, output, suite="workspace"):
         for name in rows:
             log = output / (name + ".log")
             handles = suite == "workspace" and rows[name]["target"] == "handles" and rows[name]["kind"] == ["test"]
-            with log.open("xb") as stream:
+            with log.open("xb") as test_log:
                 try:
-                    rc = subprocess.run([root / name, *(["--show-output"] if handles else [])], cwd=root, env=env, stdout=stream,
+                    rc = subprocess.run([root / name, *(["--show-output"] if handles else [])], cwd=root, env=env, stdout=test_log,
                                         stderr=subprocess.STDOUT, timeout=300).returncode
                 except subprocess.TimeoutExpired:
                     rc = 124
@@ -250,10 +279,10 @@ def run(archive, expected, output, suite="workspace"):
             passed = passed and short_names[0]["verified"]
             report = output / "product-snapshot.json"
             log = output / "product-snapshot.log"
-            with log.open("xb") as stream:
+            with log.open("xb") as snapshot_log:
                 try:
                     rc = subprocess.run([sys.executable, "-B", ROOT / "tools/rust-qa/storage/product_snapshot.py",
-                                         "--reader", reader, "--output", report], env=env, stdout=stream,
+                                         "--reader", reader, "--output", report], env=env, stdout=snapshot_log,
                                         stderr=subprocess.STDOUT, timeout=300).returncode
                 except subprocess.TimeoutExpired:
                     rc = 124
@@ -261,6 +290,23 @@ def run(archive, expected, output, suite="workspace"):
             if rc == 0:
                 result["productSnapshot"]["reportSha256"] = digest(report)
             passed = passed and rc == 0
+            if "applyPeer" in manifest or any(row["target"] == "native_http" for row in rows.values()):
+                program = apply_program(stream)
+                if manifest.get("applyPeer") != {"program": program, "sources": apply_sources()}:
+                    raise ValueError("Application TLS sources differ from the native compiler checkout")
+                if disposable_windows_user:
+                    peer = ROOT / "tools/rust-qa/config-validation/apply-connection"
+                    report_dir = output / "apply-http"
+                    with (output / "apply-http.log").open("xb") as log:
+                        rc = subprocess.run([sys.executable, "-B", peer / "check.py", "--binary", root / program,
+                                             "--sha256", manifest["binaries"][program]["sha256"], "--output", report_dir,
+                                             "--disposable-windows-user"], env=env, stdout=log, stderr=subprocess.STDOUT).returncode
+                    result["applyHttp"] = {"exit": rc}
+                    if rc == 0:
+                        result["applyHttp"]["reportSha256"] = digest(report_dir / "result.json")
+                    passed = passed and rc == 0
+                else:
+                    result["applyHttp"] = "Deferred until a disposable Windows user profile is selected."
             result["passed"] = passed
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return 0 if passed else 1
@@ -275,8 +321,10 @@ if __name__ == "__main__":
     guest.add_argument("sha256")
     guest.add_argument("output", type=Path)
     guest.add_argument("--suite", choices=LOCKS, default="workspace")
+    guest.add_argument("--disposable-windows-user", action="store_true",
+                       help="Exercise the application TLS peer with temporary trust in this disposable user profile")
     args = parser.parse_args()
     if args.mode == "build":
         build(args.output.resolve())
     else:
-        sys.exit(run(args.archive, args.sha256, args.output.resolve(), args.suite))
+        sys.exit(run(args.archive, args.sha256, args.output.resolve(), args.suite, args.disposable_windows_user))

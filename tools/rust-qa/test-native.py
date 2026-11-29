@@ -25,6 +25,8 @@ def main():
     parser.add_argument("target", choices=sorted(inputs["targets"]))
     parser.add_argument("--output", type=Path, help="Fresh receipt directory below artifacts/rust/feasibility")
     parser.add_argument("--fetch-sources", action="store_true", help="Fetch missing reviewed workspace dependencies")
+    parser.add_argument("--disposable-windows-user", action="store_true",
+                        help="Run the application TLS peer with temporary trust in this disposable user profile")
     args = parser.parse_args()
     area = ROOT / "artifacts/rust/feasibility"
     evidence = args.output.resolve() if args.output else area / args.target
@@ -64,6 +66,7 @@ def main():
     commands = {
         "compiler": [sys.executable, str(QA / "check-toolchain.py"), args.target],
         "workspace-sources": [sys.executable, "-B", str(QA / "workspace_sources.py"), args.target,
+                              "--output", str(evidence / "workspace-sources.json"),
                               *(["--fetch"] if args.fetch_sources else [])],
         "workspace-boundaries": [
             sys.executable, "-B", str(QA / "workspace-boundaries/check.py"), args.target,
@@ -98,6 +101,20 @@ def main():
                                      "--managed-invariant", "--paired-default", str(ordinary),
                                      "--output", str(evidence / "managed-legacy.json")],
     }
+    if os.name != "nt" or args.disposable_windows_user:
+        peer = QA / "config-validation/apply-connection"
+        peer_build = evidence / "apply-http-build"
+        commands["apply-http-build"] = [
+            sys.executable, "-B", str(peer / "build.py"), "--output", str(peer_build),
+            "--source-receipt", str(evidence / "workspace-sources.json"),
+        ]
+        commands["apply-http"] = [
+            sys.executable, "-B", str(peer / "check.py"), "--build", str(peer_build),
+            "--output", str(evidence / "apply-http"),
+            *(["--disposable-windows-user"] if os.name == "nt" else []),
+        ]
+    else:
+        result["applyHttp"] = "Deferred until a disposable Windows user profile is selected."
     for name, command in commands.items():
         log = evidence / f"{name}.log"
         print(f"Running {name}", flush=True)

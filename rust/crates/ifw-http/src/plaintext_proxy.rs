@@ -1,15 +1,25 @@
 //! A plaintext WebSocket uses CONNECT to the configured
 //! proxy, followed by the normal authenticated HTTP upgrade inside the tunnel.
 
-use hyper::{HeaderMap, Request, StatusCode, Uri, client::conn::http1};
+use hyper::HeaderMap;
+#[cfg(any(target_os = "linux", feature = "realtime"))]
+use hyper::Uri;
+#[cfg(feature = "realtime")]
+use hyper::{Request, StatusCode, client::conn::http1};
+#[cfg(feature = "realtime")]
 use hyper_util::rt::TokioIo;
-use reqwest::{Body, Upgraded, Url, header, header::HeaderValue};
+#[cfg(feature = "realtime")]
+use reqwest::{Body, Upgraded};
+use reqwest::{Url, header, header::HeaderValue};
+#[cfg(feature = "realtime")]
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::TcpStream,
 };
 
-use crate::{Error, transport::validate_upgrade};
+use crate::Error;
+#[cfg(feature = "realtime")]
+use crate::transport::validate_upgrade;
 
 /// Credentials belong to the selected plaintext relay. Each request first
 /// reaches it without proxy authorization, including WebSocket CONNECT.
@@ -45,6 +55,7 @@ impl Credentials {
     }
 }
 
+#[cfg(feature = "realtime")]
 fn relay_address(proxy: &Url) -> Result<(&str, u16), Error> {
     // URL serialization brackets IPv6 literals; Tokio expects the host by
     // itself when resolving a (host, port) pair.
@@ -68,6 +79,7 @@ fn relay_address(proxy: &Url) -> Result<(&str, u16), Error> {
     Ok((host, port))
 }
 
+#[cfg(any(target_os = "linux", feature = "realtime"))]
 pub(crate) fn connect_authority(url: &Url) -> Result<Uri, Error> {
     let host = url.host_str().ok_or(Error::Origin)?;
     // CONNECT uses authority-form, including the port even for the default 80.
@@ -81,6 +93,7 @@ pub(crate) fn connect_authority(url: &Url) -> Result<Uri, Error> {
         .map_err(|_| Error::Origin)
 }
 
+#[cfg(feature = "realtime")]
 fn requests(request: reqwest::Request) -> Result<(Uri, Request<Body>), Error> {
     let url = request.url();
     if url.scheme() != "http" || !url.username().is_empty() || url.password().is_some() {
@@ -107,6 +120,7 @@ fn requests(request: reqwest::Request) -> Result<(Uri, Request<Body>), Error> {
 
 /// Poll the HTTP driver together with its single request. Cancellation drops
 /// both futures and the socket; Hyper retains bytes read past the response.
+#[cfg(feature = "realtime")]
 async fn upgrade(
     stream: impl AsyncRead + AsyncWrite + Unpin + Send + 'static,
     request: Request<Body>,
@@ -172,6 +186,7 @@ pub(crate) fn offers_basic(headers: &HeaderMap) -> bool {
         })
 }
 
+#[cfg(feature = "realtime")]
 fn connect_request(
     authority: &Uri,
     authorization: Option<&HeaderValue>,
@@ -186,6 +201,7 @@ fn connect_request(
     request.body(Body::default()).map_err(|_| Error::Origin)
 }
 
+#[cfg(feature = "realtime")]
 async fn open_tunnel(
     address: (&str, u16),
     authority: &Uri,
@@ -209,6 +225,7 @@ async fn open_tunnel(
     .await
 }
 
+#[cfg(feature = "realtime")]
 pub(crate) async fn websocket(
     relay: &Url,
     credentials: Option<&Credentials>,
@@ -238,6 +255,7 @@ pub(crate) async fn websocket(
     .await
 }
 
+#[cfg(feature = "realtime")]
 #[cfg(test)]
 mod tests {
     use super::*;

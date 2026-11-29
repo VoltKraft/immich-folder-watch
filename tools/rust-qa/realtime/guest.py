@@ -6,13 +6,41 @@ import hashlib
 import importlib.util
 import json
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 import platform
 import re
 import subprocess
 import sys
 import tempfile
 import zipfile
+
+
+# The compiler and the guest select the same Cargo test targets from the original streams.
+UNIT_TARGETS = {
+    "unit": ("tools/rust-qa/realtime", "bin", "ifw-realtime-probe", "src/main.rs", "ifw-realtime-unit.exe"),
+    "http-unit": ("rust/crates/ifw-http", "lib", "ifw_http", "src/lib.rs", "ifw-http-unit.exe"),
+}
+
+
+def compiler_test(stream, target):
+    project, kind, name, entry, _ = UNIT_TARGETS[target]
+    messages = [json.loads(line) for line in stream.splitlines() if line.startswith(b"{")]
+    if not messages or messages[-1] != {"reason": "build-finished", "success": True}:
+        raise ValueError(f"Incomplete Cargo test compiler stream for {name}")
+    matches = []
+    for message in messages:
+        if (message["reason"] != "compiler-artifact" or not message["profile"]["test"]
+                or not message["executable"] or message["target"]["name"] != name):
+            continue
+        manifest = PureWindowsPath(message["manifest_path"])
+        if (not manifest.is_absolute() or not manifest.match(project + "/Cargo.toml")
+                or message["target"]["kind"] != [kind]
+                or PureWindowsPath(message["target"]["src_path"]) != manifest.parent / entry):
+            raise ValueError(f"Unexpected compiler input for {name}")
+        matches.append(message["executable"])
+    if len(matches) != 1:
+        raise ValueError(f"Expected one compiled test executable for {name}")
+    return matches[0]
 
 
 def digest(path):
@@ -39,6 +67,36 @@ def unpack_subject(archive, name, directory, expected):
     if digest(output) != expected:
         raise ValueError(f"Compiler output hash differs for {name}")
     return output
+
+
+def unpack_tests(archive, compiled, directory, split_tests):
+    steps = compiled["steps"]
+    if (steps.get("unit-build") != 0
+            or {"format", "clippy", "http-clippy", "sessions", "access-check", "unit", "http-unit"}.intersection(steps)):
+        raise ValueError("Expected compiler-only output before executing guest tests")
+    if split_tests and (steps.get("http-unit-build") != 0 or steps.get("http-unit-sources") != 0
+                        or "rust/crates/ifw-http/Cargo.toml" not in compiled["sourceFiles"]):
+        raise ValueError("Missing product HTTP test compiler or audited workspace inputs")
+    if split_tests:
+        source_data = archive.read("http-unit-sources.json")
+        source_review = json.loads(source_data)
+        if (hashlib.sha256(source_data).hexdigest() != compiled["outputs"]["http-unit-sources.json"]
+                or source_review["lockSha256"] != compiled["sourceFiles"]["rust/Cargo.lock"]
+                or source_review["target"] != compiled["target"] or not source_review["realtimeGraph"]["normalBuild"]
+                or any(compiled["sourceFiles"].get(name) != value for key in ("httpInputs", "yamlInputs")
+                       for name, value in source_review[key].items())):
+            raise ValueError("Product test inputs differ from the original workspace graph")
+    units = {}
+    for target in UNIT_TARGETS if split_tests else ("unit",):
+        output = UNIT_TARGETS[target][-1]
+        if split_tests:
+            stream = target + "-build.txt"
+            data = archive.read(stream)
+            if hashlib.sha256(data).hexdigest() != compiled["outputs"][stream]:
+                raise ValueError(f"Cargo compiler stream hash differs for {target}")
+            compiler_test(data, target)
+        units[target] = unpack_subject(archive, output, directory, compiled["outputs"][output])
+    return units
 
 
 def verify_host():
@@ -110,14 +168,12 @@ def main():
             subject = unpack_subject(archive, "ifw-realtime-probe.exe", native,
                                      compiled["outputs"]["ifw-realtime-probe.exe"])
             result["probeSha256"] = digest(subject)
+            split_tests = (source / "rust/crates/ifw-http/Cargo.toml").exists()
             if compiled.get("mode") == "build-only":
-                if (compiled["steps"].get("unit-build") != 0
-                        or {"format", "clippy", "sessions", "access-check", "unit"}.intersection(compiled["steps"])):
-                    raise ValueError("Expected compiler-only output before executing guest tests")
-                unit = unpack_subject(archive, "ifw-realtime-unit.exe", native, compiled["outputs"]["ifw-realtime-unit.exe"])
-                result["unitSha256"] = digest(unit)
-                step("unit", [unit], 60)
-            elif "unit" in compiled["steps"] and "sessions" in compiled["steps"]:
+                for name, unit in unpack_tests(archive, compiled, native, split_tests).items():
+                    result["unitSha256" if name == "unit" else "httpUnitSha256"] = digest(unit)
+                    step(name, [unit], 60)
+            elif not split_tests and "unit" in compiled["steps"] and "sessions" in compiled["steps"]:
                 # Early compiler archives contain only the release executable.
                 result["unitAvailability"] = "compiler archive did not include a unit executable"
             else:

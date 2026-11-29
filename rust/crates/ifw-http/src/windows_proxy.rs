@@ -6,8 +6,8 @@ use std::net::IpAddr;
 use crate::{Error, transport::SelectedProxy};
 
 #[cfg(windows)]
-pub(crate) fn current_user(api: &Url) -> Result<SelectedProxy, Error> {
-    let settings = ifw_windows_proxy_settings::current_user().map_err(|_| Error::SystemProxy)?;
+pub fn current_user(api: &Url) -> Result<SelectedProxy, Error> {
+    let settings = crate::windows_settings::current_user().map_err(|_| Error::SystemProxy)?;
     if settings.automatic {
         return Err(Error::AutomaticProxy);
     }
@@ -15,7 +15,7 @@ pub(crate) fn current_user(api: &Url) -> Result<SelectedProxy, Error> {
         api,
         settings.proxies.as_deref(),
         settings.bypass.as_deref(),
-        |ip| ifw_windows_proxy_settings::has_local_address(ip).map_err(|_| Error::SystemProxy),
+        |ip| crate::windows_settings::has_local_address(ip).map_err(|_| Error::SystemProxy),
     )
 }
 
@@ -197,7 +197,7 @@ mod tests {
     #[test]
     fn windows_unicast_table_contains_the_native_loopback_interface() {
         assert!(
-            ifw_windows_proxy_settings::has_local_address(std::net::Ipv4Addr::LOCALHOST.into())
+            crate::windows_settings::has_local_address(std::net::Ipv4Addr::LOCALHOST.into())
                 .unwrap()
         );
     }

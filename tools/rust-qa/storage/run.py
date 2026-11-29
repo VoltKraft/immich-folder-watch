@@ -172,13 +172,16 @@ def main() -> int:
     if build_product or args.repair_codec:
         sys.path.insert(0, str(HERE.parent))
         from workspace_sources import yaml_inputs
+        from workspace_http import sources as http_review_inputs
         extra_inputs.extend(yaml_inputs())
+        extra_inputs.extend(http_review_inputs())
         workspace = ROOT / "rust"
         crate = workspace / "crates/ifw-persistence"
         extra_inputs.extend([workspace / ".cargo/config.toml", workspace / "Cargo.lock",
                              HERE.parent / "workspace_sources.py", *workspace.glob("crates/*/Cargo.toml"),
                              workspace / "apps/immich-folder-watch/Cargo.toml",
                              workspace / "apps/immich-folder-watch/src/lib.rs",
+                             workspace / "crates/ifw-http/src/lib.rs",
                              *crate.rglob("*.rs"), *(workspace / "crates/safe-fs/src").rglob("*.rs"),
                              *(crate / "tests").glob("*.tsv"),
                              *(workspace / "tests/fixtures/legacy").glob("*/sqlite/*.sql"),

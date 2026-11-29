@@ -1,0 +1,3 @@
+review.json text eol=lf
+notices/* -text
+notices/jni-sys-macros-LICENSE-APACHE whitespace=-blank-at-eof

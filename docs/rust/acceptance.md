@@ -949,6 +949,34 @@ shut down and released its memory. Its receipt is
 The key fallback, individual permission requests, wiring the result to the
 ordinary editor, live configuration replacement and worker restart remain open.
 
+### Ordinary HTTP adapter for Save and Apply
+
+The normal Cargo application exports `check_apply_connection_http`. It checks
+the draft locally, builds a client using that draft's URL, API key, scheme and
+the OS trust settings, and returns the connection result bound to the same
+immutable draft. The default build uses HTTP. The separate Realtime probe
+uses the same library with its WebSocket feature enabled.
+[Application entry point](../../rust/apps/immich-folder-watch/src/lib.rs) ·
+[Native adapter](../../rust/crates/ifw-http/src/lib.rs).
+
+On Fedora the ordinary integration executable read a UTF-8 and a UTF-16 YAML
+draft. The private peers observed two and four authenticated GETs respectively.
+An invalid retry setting on a third draft produced zero TCP connections.
+The test compared the original bytes of each YAML after the check. Both
+reachable drafts still required permission checks. The archived executable
+also passed under an isolated Python observer. Its result SHA-256 was
+`9ca7f660ecf8f384ecb19ce6b05a60218fe6bc1f9a18e28907ef25986853ed33`.
+The Fedora Realtime probe passed its original 30 unit tests, 14 access cases
+and 76 transport cases after the move. The workspace source check resolved
+the ordinary and optional feature sets for all four targets and compiled
+the application offline from a fresh directory on Fedora. All 18 steps of the
+native Fedora workspace driver passed, including 183 Cargo tests and the
+explicit TLS run. CodeQL extraction accounted for all 87 tracked Rust files
+in both the Linux and Windows configurations. The combined desktop compiler
+inputs matched all 20 original files when regenerated with this adapter.
+[Native peer procedure](../../tools/rust-qa/config-validation/apply-connection/README.md) ·
+[Locked source and notice review](../../tools/rust-qa/workspace-http/review.json).
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)

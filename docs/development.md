@@ -278,6 +278,17 @@ and the original profile's casing information. The cross-language test records t
 rows that Rust and the shipping store read from each other's databases.
 [Timestamp repair transactions](../tools/rust-qa/storage/README.md#product-timestamp-repair-transactions).
 
+The application uses `ifw-http` for the settings connection check. The default
+build uses the platform TLS verifier. The transport probe enables the optional
+`realtime` feature to exercise WebSocket traffic. Source preparation verifies
+both graphs against the reviewed crates, applies the pinned hyper-util patch
+and retains the original package notices. The native test runs the ordinary
+application call on two synthetic YAML drafts and checks that a third draft
+opens no connection. Use `--disposable-windows-user` with the Windows native
+driver to run the peer with a temporary public CA in the test user's root store.
+[Application TLS test](../tools/rust-qa/config-validation/apply-connection/README.md) ·
+[Source inventory](../tools/rust-qa/workspace-http/review.json).
+
 From the repository root on Linux x64, install the pinned distribution into
 the ignored build directory and run the same probes as the native workflow:
 

@@ -26,6 +26,20 @@ class WorkspaceTransferTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             RUNNER["harnesses"](stream + "\n" + json.dumps(artifact))
 
+    def test_apply_peer_requires_the_application_integration_test(self):
+        crate = r"D:\checkout\rust\apps\immich-folder-watch"
+        target = {"name": "native_http", "kind": ["test"], "src_path": crate + r"\tests\native_http.rs"}
+        artifact = {"reason": "compiler-artifact", "manifest_path": crate + r"\Cargo.toml",
+                    "profile": {"test": True}, "target": target, "executable": r"D:\build\native_http-ab.exe"}
+        read = RUNNER["apply_program"]
+        self.assertEqual(read(json.dumps(artifact).encode()), "native_http-ab.exe")
+        for change in ({"target": dict(target, src_path=crate + r"\src\main.rs")},
+                       {"manifest_path": r"D:\other\Cargo.toml"}, {"profile": {"test": False}}):
+            with self.assertRaises(ValueError):
+                read(json.dumps(dict(artifact, **change)).encode())
+        with self.assertRaises(ValueError):
+            read("\n".join([json.dumps(artifact)] * 2).encode())
+
     def test_guest_requires_an_actual_libtest_summary(self):
         line = b"test result: ok. 11 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.1s\r\n"
         self.assertEqual(RUNNER["test_counts"](line), {"passed": 11, "failed": 0, "ignored": 1, "measured": 0, "filtered": 0})

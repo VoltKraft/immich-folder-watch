@@ -7,8 +7,13 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+ifw-http = { path = "../../crates/ifw-http" }
 ifw-immich = { path = "../../crates/ifw-immich" }
 ifw-persistence = { path = "../../crates/ifw-persistence" }
+
+[dev-dependencies]
+safe-fs = { path = "../../crates/safe-fs" }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt","macros"] }
 
 [lints]
 workspace = true

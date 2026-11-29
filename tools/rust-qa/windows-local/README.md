@@ -55,7 +55,7 @@ produces the following inputs. Run these commands inside the guest.
 
 | Artifact prefix | Guest command |
 | --- | --- |
-| `rust-workspace-windows-x64-` | `python -B tools/rust-qa/windows-local/workspace.py run C:\QA\workspace.zip $digest C:\QA\results\workspace` |
+| `rust-workspace-windows-x64-` | `python -B tools/rust-qa/windows-local/workspace.py run C:\QA\workspace.zip $digest C:\QA\results\workspace --disposable-windows-user` |
 | `rust-realtime-build-x86_64-pc-windows-msvc-` | `python -B tools/rust-qa/realtime/guest.py --archive C:\QA\realtime.zip --archive-sha256 $digest --head $revision --source-root . --output C:\QA\results\realtime` |
 | `rust-msi-session-endpoint-x86_64-pc-windows-msvc-` | Use the [installed MSI session fixture](../instance/cross-session/msi_sessions.py) in two active logons of the same synthetic standard user. |
 
@@ -65,6 +65,11 @@ output. The workspace archive also includes the ordinary release build of
 `snapshot_rows.exe` and its own Cargo compiler messages. The local guest
 verifies the executable and runs the [snapshot comparison](../storage/README.md#rw-03-product-snapshot-reader).
 Keep `product-snapshot.json` and its log with the workspace result.
+The workspace runner also selects the normal application's TLS test from the
+same compiler stream. On the disposable account it verifies a temporary
+public root certificate before and after use. Keep `apply-http/result.json`,
+`peer.json` and `windows-trust.json` with the local result.
+[Native HTTP procedure](../config-validation/apply-connection/README.md).
 The network fixture uses private loopback endpoints. A compiler
 receipt and a guest result identify different events.
 
