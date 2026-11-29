@@ -87,6 +87,18 @@ Fedora. Independent review identified a Windows difference for existing
 any missing suffix. The Windows run must observe a distinct alias on the
 test volume. [Configuration and recovery evidence](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
 
+At `e933eb4` Fedora x64 and both Ubuntu architectures each passed 135 workspace
+tests. The Ubuntu runners also passed the held-file runtime saves and the
+worker restart trials. On Windows ARM64 the compiler, formatting and Clippy
+steps passed. A workspace test expected the short TEMP spelling after expansion.
+Its expectation now uses a synthetic profile under the volume root.
+The Rust runtime model also checks watch directories and per-source
+extensions. Six synthetic profiles matched all eight diagnostics from the
+signed 3.0.4 validator on Fedora x64. The Fedora desktop passed a fresh real
+tray restart and returned to the installed shipping GUI.
+[Native comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46241041976) ·
+[Fedora tray handover](rust/rw02-instance.md#restart-and-quit-from-the-installed-rust-tray-with-live-inventory).
+
 The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader
 matched every field in four C# fixtures and six backups taken after the signed

@@ -17,9 +17,8 @@ internal static class ProductRecovery
         return Convert.ToHexStringLower(SHA256.HashData(file));
     }
 
-    internal static void ReadPreparedConfig(string directory, bool includePaths = false, int? editAttempts = null)
+    private static string MarkedConfigFile(string root)
     {
-        var root = CasingCases.ArtifactDirectory(directory);
         var marker = Path.Combine(root, "qa.marker");
         var source = Path.Combine(root, "config.yaml");
         foreach (var file in new[] { marker, source })
@@ -29,7 +28,28 @@ internal static class ProductRecovery
         }
         if (!File.ReadAllBytes(marker).AsSpan().SequenceEqual("ifw-recovery-profile-v1"u8))
             throw new InvalidDataException("Expected a marked recovery trial.");
+        return source;
+    }
 
+    internal static void CheckWatchSources(string directory)
+    {
+        var root = CasingCases.ArtifactDirectory(directory);
+        var source = MarkedConfigFile(root);
+        var editing = new AppConfigLoader().LoadForEditing(source);
+        if (editing.Watch.Sources.Any(s => s.Path is not ("" or "Média" or "ordinary-file" or "missing")))
+            throw new InvalidDataException("Unexpected path in synthetic watch source trial.");
+        var config = AppConfigLoader.NormalizeForRuntime(editing, root);
+        var messages = AppConfigValidator.Validate(config);
+        var (os, arch) = CasingCases.NativeTarget();
+        Console.WriteLine(JsonSerializer.Serialize(new { os, arch, runtime = Environment.Version.ToString(),
+            assembly = Hash(typeof(ProductRecovery).Assembly.Location), core = Hash(typeof(AppConfigLoader).Assembly.Location),
+            sha256 = Hash(source), messages }));
+    }
+
+    internal static void ReadPreparedConfig(string directory, bool includePaths = false, int? editAttempts = null)
+    {
+        var root = CasingCases.ArtifactDirectory(directory);
+        var source = MarkedConfigFile(root);
         var identity = Hash(source);
         var editing = new AppConfigLoader().LoadForEditing(source);
         if (editAttempts.HasValue)

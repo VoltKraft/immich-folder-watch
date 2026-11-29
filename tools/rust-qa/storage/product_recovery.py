@@ -198,6 +198,44 @@ def runtime_path_forms(output, writer, csharp, env, identity):
             **compare_runtime(profile, candidate, raw, editing, normalized, writer, csharp, env, identity)}
 
 
+def watch_source_validation(output, writer, csharp, env, identity):
+    area = output / "watch-source-validation"
+    area.mkdir(mode=0o700)
+    required = "watch.sources must contain at least one source."
+    cases = {
+        "empty": ({}, [required]),
+        "only-null": ({"sources": [None]}, [required]),
+        "inherit": ({"extensions": ["JPG"], "sources": [None, {"path": "Média", "extensions": [" "]}]}, []),
+        "override": ({"sources": [{"path": "Média", "extensions": [".png"]}]}, []),
+        "no-extensions": ({"sources": [{"path": "Média"}]}, ["watch.sources[0].extensions must contain at least one file extension."]),
+        "mixed": ({"sources": [None, {"path": "  "}, {"path": "ordinary-file"}, {"path": "missing", "extensions": ["png"]}]},
+                  ["watch.sources[0].path is required.", "watch.sources[0].extensions must contain at least one file extension.",
+                   "watch.sources[1].path does not exist: {ordinary-file}", "watch.sources[1].extensions must contain at least one file extension.",
+                   "watch.sources[2].path does not exist: {missing}"]),
+    }
+    records = {}
+    for name, (watch, diagnostics) in cases.items():
+        profile = marked(area / name)
+        (profile / "Média").mkdir()
+        (profile / "ordinary-file").write_bytes(b"synthetic regular file")
+        config = profile / "config.yaml"
+        raw = json.dumps({"immich": {"serverApiUrl": "https://example.invalid/api", "apiKey": "synthetic"},
+                          "watch": watch}, ensure_ascii=False).encode("utf-8")
+        config.write_bytes(raw)
+        expected = [message.format_map({n: str(profile / n) for n in ("ordinary-file", "missing")})
+                    for message in diagnostics]
+        native = command([writer, "--check-watch-sources", profile], env, profile / "rust.json")
+        shipping = command([*csharp, "--check-watch-sources", profile], env, profile / "shipping.json")
+        digest = hashlib.sha256(raw).digest()
+        if (native != {"originalSha256": list(digest), "messages": expected}
+                or shipping != {**identity, "sha256": digest.hex(), "messages": expected}
+                or config.read_bytes() != raw):
+            raise ValueError("Watch source validation differs for " + name)
+        records[name] = {"yaml": digest.hex(), "rust": sha256(profile / "rust.json"),
+                         "shipping": sha256(profile / "shipping.json"), "messages": len(expected)}
+    return records
+
+
 def check_approval(area, seq, yaml, encoding, signature, writer, args, csharp, env, identity):
     config = area / "profile/config.yaml"
     original = config.read_bytes()
@@ -387,8 +425,10 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
                         "nativeConfig": {name: sha256(area / f"native-{name}.json") for name in native_names},
                         "invalidConfigs": {k: sha256(area / f"invalid-{k}.json") for k in ("parse", "validation")}}
     path_forms = runtime_path_forms(output, writer, csharp, env, identity)
-    result = {**identity, "writer": sha256(writer), "profiles": report, "runtimePathForms": path_forms}
+    sources = watch_source_validation(output, writer, csharp, env, identity)
+    result = {**identity, "writer": sha256(writer), "profiles": report, "runtimePathForms": path_forms,
+              "watchSourceValidation": sources}
     write_json(output / "result.json", result)
     return {"writer": result["writer"], "assembly": identity["assembly"], "core": identity["core"],
             "generations": 4, "refusals": 14, "staleApprovals": 4, "invalidConfigs": 4, "nativeConfigReads": 12, "preparedConfigSaves": 4, "runtimeConfigSaves": 4,
-            "runtimePathForms": path_forms["count"], "receipt": sha256(output / "result.json")}
+            "runtimePathForms": path_forms["count"], "watchSourceCases": len(sources), "receipt": sha256(output / "result.json")}

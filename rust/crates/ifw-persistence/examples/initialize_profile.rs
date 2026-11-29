@@ -103,6 +103,31 @@ fn paths(view: ConfigView<'_>) -> serde_json::Value {
     })
 }
 
+fn check_watch_sources(profile: &Path) -> Result<(), Box<dyn Error>> {
+    let directory = safe_fs::Directory::open_root(profile)?;
+    let (_, document) = ActiveConfigFile::open(&directory, LegacyTextProfile::IcuUnicode15_1)?;
+    let draft = document.into_editable()?;
+    for source in &draft.document().settings().watch.sources {
+        if !matches!(
+            source.path.as_str(),
+            "" | "Média" | "ordinary-file" | "missing"
+        ) {
+            return Err("unexpected path in synthetic watch source trial".into());
+        }
+    }
+    let runtime = draft.runtime_settings(profile)?;
+    let messages: Vec<_> = runtime
+        .watch_source_errors(Path::is_dir)
+        .iter()
+        .map(ToString::to_string)
+        .collect();
+    println!(
+        "{}",
+        json!({"originalSha256": draft.document().original_sha256(), "messages": messages})
+    );
+    Ok(())
+}
+
 fn prepare_config_save(attempts: &OsStr, profile: Option<PathBuf>) -> Result<(), Box<dyn Error>> {
     let attempts = attempts.to_str().ok_or("invalid retry value")?.parse()?;
     let text = LegacyTextProfile::IcuUnicode15_1;
@@ -146,6 +171,9 @@ fn main() -> Result<ExitCode, Box<dyn Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
     match args.as_slice() {
         [op] if op == "--check-scheduling" => check_scheduling()?,
+        [op, dir] if op == "--check-watch-sources" => {
+            check_watch_sources(&marked_root(dir, b"ifw-recovery-profile-v1")?)?;
+        }
         [op, attempts] if op == "--prepare-config-save" => prepare_config_save(attempts, None)?,
         [op, dir, attempts] if op == "--prepare-runtime-save" => {
             let root = marked_root(dir, b"ifw-recovery-profile-v1")?;

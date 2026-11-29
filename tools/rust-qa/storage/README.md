@@ -116,6 +116,14 @@ Windows for its short spelling. When the volume supplies a distinct alias,
 the C# and Rust readers compare that alias and a missing descendant against
 the long name. The result records whether the volume supplied an alias.
 
+The same run compares the Rust runtime model's watch-source diagnostics with
+the full shipping validator on six private profiles. It creates a real directory
+and a regular file beside each configuration. The cases include a missing
+folder, a blank path, a null list entry, inherited extensions and an explicit
+override. Both readers record the original digest and the ordered messages.
+The test fixture supplies native directory existence to the Rust validator.
+Opening source files during synchronization requires a separate directory grant.
+
 The Rust initializer seals the exact configuration bytes and the standalone
 SQLite snapshot. The product verifier reopens the generation with its expected
 profile identity and sequence. The Rust restore operation writes both files

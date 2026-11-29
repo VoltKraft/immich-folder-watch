@@ -5,7 +5,9 @@ use yaml_codec::model::{Config, Immich, Localization, Logging, Retry, Watch};
 use yaml_codec::{codec, encoding};
 
 mod profiles;
+mod sources;
 pub use profiles::{LegacyTextProfile, decode_with_profile};
+pub use sources::WatchSourceError;
 
 pub use yaml_codec::codec::{Failure, MAX_FILE_BYTES};
 pub use yaml_codec::encoding::Encoding;
@@ -231,7 +233,13 @@ mod tests {
             .into_editable()
             .unwrap();
         draft.set_retry_max_attempts(11);
-        let base = std::env::temp_dir().join("ifw-runtime-config-synthetic");
+        // A Windows TEMP directory can itself use an 8.3 alias. Use the volume
+        // root for this lexical trial. The NTFS fixture checks real aliases.
+        let base = std::env::temp_dir()
+            .ancestors()
+            .last()
+            .unwrap()
+            .join("ifw-runtime-config-synthetic");
         let runtime = draft.runtime_settings(&base).unwrap();
         let save = runtime.prepare_save().unwrap();
         assert_eq!(save.original_sha256(), draft.document().original_sha256());

@@ -529,6 +529,27 @@ native queries per path. The native test records the actual short name
 issued by the provisioned volume. [Shipping path normalizer](https://github.com/dotnet/runtime/blob/v10.0.12/src/libraries/System.Private.CoreLib/src/System/IO/PathHelper.Windows.cs) ·
 [Win32 metadata lookup](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getlongpathnamew).
 
+At `e933eb4` the clean Fedora workspace passed all 135 tests and all 16
+validation steps. On Ubuntu x64 and ARM64, each workspace also passed 135 tests.
+Both Ubuntu storage runs verified the original held files, four normalized
+runtime saves, five further path spellings and four real C# worker restarts.
+The Windows ARM64 workspace encountered a different spelling of its temporary
+directory. The product expanded the existing short name and the unit test
+expected the original alias. The lexical test now uses a synthetic directory
+under the volume root. [Native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46241041976).
+
+The product runtime model also checks that watch sources are present and
+reports each missing path, unavailable directory and empty extension list
+in shipping order. The host supplies directory existence. Runtime validation
+uses the per-source extensions after inheritance and normalization.
+All six Fedora x64 fixtures matched the complete signed 3.0.4 validator,
+including eight ordered messages and two accepted profiles. The six original
+configurations retained their digests. The signed comparison in
+`artifacts/rust/rw03-watch-source-validation/signed/verified.json` has SHA-256
+`41183bf52ab848d7e44cb6deb9b864f56f98ccf467c72c12e382b7240dcdd4aa`.
+Source grants for synchronization, server and logging validation, checking
+Immich permissions and publishing the configuration still require integration.
+
 At `58de610` the native workspace passed 118 tests on each Ubuntu target
 and 110 on each Windows target. Each host checked four original approvals
 and four same-length replacements. Database, WAL, SHM and prior backup
