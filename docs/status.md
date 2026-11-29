@@ -15,7 +15,7 @@ original encoding and digest. The Fedora x64 product API matched 39 signed
 reference reads using three explicit text profiles. The shared parser also
 matched all 4,146 indentation cases on the signed reference in each of two
 globalization modes. Runtime validation of paths, server settings and logging,
-product saving and source profile selection remain open.
+live file replacement and source profile selection remain open.
 [Configuration and recovery evidence](rust/acceptance.md#rw-03-paired-configuration-and-database-recovery).
 
 At `a957181` the native Fedora workspace passed 125 tests and all 16 validation
@@ -44,6 +44,15 @@ installed-WPF trial. The corresponding private-desktop trial passed.
 [Native feasibility](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594956) ·
 [Transport run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594970) ·
 [Installed WPF comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46237594949).
+
+The Rust editing API also prepares normalized UTF-8 save bytes in memory.
+On Fedora x64 the signed 3.0.4 loader passed 296 editing/runtime readbacks on
+148 product outputs and a further 72 Unicode readbacks. The isolated comparison
+passed 129 workspace tests. On the previous reader revision `8c795b9`,
+the four Fedora worker restarts passed with local loopback enabled. The signed
+reader confirmed twelve config verdicts and reopened four recovered pairs.
+The signed replay in `artifacts/rust/rw03-product-yaml-signed/paired-8c795b9-final/verified.json`
+has SHA-256 `65721336f54312302e7c1fca06b2eb1399b6ac69caa8afefcaecfe5353904a7c`.
 
 The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader

@@ -1,5 +1,7 @@
 //! Legacy editing defaults and normalization, independent of filesystem authority.
 
+pub(crate) mod writable;
+
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;

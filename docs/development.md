@@ -359,6 +359,14 @@ On Linux, `--repair-codec` in the native storage assessment also runs the
 shipping journal reader on synthetic databases and compares its timestamp
 results with Rust. [Journal fixture and standalone commands](../tools/rust-qa/storage/repair-codec/README.md).
 
+Use `EditableConfig::prepare_save` to prepare a normalized configuration in
+memory after a lossless decode. The result pairs UTF-8 YAML with the SHA-256
+of the original file. The writer expands inherited extensions into each
+source and checks the output against the reader's budgets. Keep the original
+bytes for recovery of unknown properties, comments and encoding. Applying the
+settings requires runtime validation, exclusive access and a digest check on
+the original file.
+
 Use `--product-backup` in the same native storage driver to compare two
 Rust backups across live C# WAL commits. The receipt binds the compiled
 writer, the shipping store and the original WAL files.

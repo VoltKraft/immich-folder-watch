@@ -45,6 +45,24 @@ impl ConfigView<'_> {
 /// Settings whose original bytes decoded without replacements.
 pub struct EditableConfig(DecodedConfig);
 
+/// Normalized bytes for an explicit save and the identity of the file they were edited from.
+pub struct PreparedConfigSave {
+    original_sha256: [u8; 32],
+    yaml: Vec<u8>,
+}
+
+impl PreparedConfigSave {
+    /// SHA-256 of the original file, including its original encoding and byte-order mark.
+    pub fn original_sha256(&self) -> [u8; 32] {
+        self.original_sha256
+    }
+
+    /// Bounded UTF-8 YAML with normalized per-source extensions and the current editing values.
+    pub fn yaml(&self) -> &[u8] {
+        &self.yaml
+    }
+}
+
 /// The original byte sequence contained an encoding error and must be preserved.
 #[derive(Debug, PartialEq, Eq)]
 pub struct LossyDecoding;
@@ -106,6 +124,24 @@ impl EditableConfig {
     pub fn set_retry_max_attempts(&mut self, attempts: i32) {
         self.0.settings.retry.max_attempts = attempts;
     }
+
+    /// Prepare normalized editing values using the shipping writer's field selection.
+    /// The output contains the recognized fields and must fit the reader's
+    /// document budgets. Preserve the original bytes in the recovery backup for
+    /// comments, unknown properties and encoding. Applying or publishing the
+    /// result requires separate runtime validation, exclusive ownership and a
+    /// check of the original digest.
+    pub fn prepare_save(&self) -> Result<PreparedConfigSave, Failure> {
+        let yaml = codec::write(&self.0.settings)?;
+        // Writing expands inherited lists and aliases. Even a file within the
+        // output byte limit must also fit the reader's node and scalar limits.
+        let text = std::str::from_utf8(&yaml).map_err(|_| Failure::InvalidDocument)?;
+        codec::parse(text, codec::options(), codec::MAX_TEXT_BYTES)?;
+        Ok(PreparedConfigSave {
+            original_sha256: self.0.original_sha256,
+            yaml,
+        })
+    }
 }
 
 /// Apply shipping decoding, typed assignment order and editing normalization to these bytes.
@@ -127,6 +163,81 @@ pub fn decode(bytes: &[u8], rules: &TextRules) -> Result<DecodedConfig, Failure>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prepares_normalized_utf8_and_keeps_the_original_file_identity() {
+        let source = "# original\nwatch:\n  extensions: [JPG]\n  sources:\n  - &first {path: Pictures, albumName: '�', futureNested: old}\n  - *first\nfutureRoot: v2\n";
+        let mut original = vec![0xff, 0xfe];
+        original.extend(source.encode_utf16().flat_map(u16::to_le_bytes));
+        let profile = LegacyTextProfile::IcuUnicode15_1;
+        let mut editing = decode_with_profile(&original, profile)
+            .unwrap()
+            .into_editable()
+            .unwrap();
+        editing.set_retry_max_attempts(7);
+        let save = editing.prepare_save().unwrap();
+        assert_eq!(
+            save.original_sha256(),
+            <[u8; 32]>::from(Sha256::digest(&original))
+        );
+        let text = std::str::from_utf8(save.yaml()).unwrap();
+        assert!(
+            !text.contains("futureNested")
+                && !text.contains("futureRoot")
+                && !text.contains("# original")
+        );
+        assert!(!text.starts_with('\u{feff}'));
+        assert_eq!(text.matches("albumName: '�'").count(), 2);
+        assert_eq!(text.matches("extensions:").count(), 2);
+        let reopened = decode_with_profile(save.yaml(), profile).unwrap();
+        assert_eq!(reopened.settings().retry.max_attempts, 7);
+        for source in &reopened.settings().watch.sources {
+            assert_eq!(source.path, "Pictures");
+            assert_eq!(source.extensions(), &[".jpg"]);
+        }
+        let identical = reopened.into_editable().unwrap().prepare_save().unwrap();
+        assert_eq!(identical.yaml(), save.yaml());
+        assert_ne!(identical.original_sha256(), save.original_sha256());
+    }
+
+    #[test]
+    fn equivalent_saves_retain_different_digests_for_a_same_length_comment_edit() {
+        let save = |input: &[u8]| {
+            decode_with_profile(input, LegacyTextProfile::IcuUnicode15_1)
+                .unwrap()
+                .into_editable()
+                .unwrap()
+                .prepare_save()
+                .unwrap()
+        };
+        let before = save(b"{} # A");
+        let after = save(b"{} # B");
+        assert_eq!(before.yaml(), after.yaml());
+        assert_ne!(before.original_sha256(), after.original_sha256());
+    }
+
+    #[test]
+    fn refuses_an_expanded_save_that_would_exceed_the_reader_or_writer_limits() {
+        let extensions = (0..12)
+            .map(|i| format!("\"{}{}\"", "x".repeat(160), i))
+            .collect::<Vec<_>>()
+            .join(",");
+        for (sources, expected) in [(78, Failure::Budget), (160, Failure::OutputBytes)] {
+            let folders = (0..sources)
+                .map(|i| format!("    - path: folder-{i}\n"))
+                .collect::<String>();
+            let input = format!("watch:\n  extensions: [{extensions}]\n  sources:\n{folders}");
+            let editing = decode_with_profile(input.as_bytes(), LegacyTextProfile::IcuUnicode15_1)
+                .unwrap()
+                .into_editable()
+                .unwrap();
+            assert_eq!(editing.prepare_save().err(), Some(expected));
+            assert_eq!(
+                editing.document().original_sha256(),
+                <[u8; 32]>::from(Sha256::digest(input.as_bytes()))
+            );
+        }
+    }
 
     // These numeric/encoding cases do not use a locale-sensitive mapping.
     fn rules() -> TextRules {

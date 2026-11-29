@@ -427,7 +427,7 @@ The comparison in
 `artifacts/rust/yaml-assessment/physical-break-indent-34bd4ad/verified.json`
 has SHA-256 `e19f7929f692297c3e67cc5a44fb350a9735d5a4888c623e897b37d0f188f773`.
 Selecting the appropriate rules for an unknown installation, full runtime
-validation and writing edited product configuration remain open.
+validation and replacing the original configuration remain open.
 
 Twelve of the indentation cases now run in the standard native exchange.
 Five must fail typed loading and seven check the resulting text. On Fedora
@@ -439,6 +439,25 @@ reader now shares one immutable list and keeps source-specific overrides
 separate. The same signed exchange passed with the revised model.
 `artifacts/rust/yaml-assessment/shared-extensions-a957181/verified.json`
 has SHA-256 `ab6978d58d44d98af8cdac6276fac4423d58e06b76c7f5c8cc188c6e95199719`.
+
+The product can prepare a normalized UTF-8 save from a losslessly decoded
+editing model. It returns the original file's SHA-256 with the new bytes.
+The writer traverses borrowed fields into a bounded buffer and checks that
+the resulting document also fits the reader's limits. The explicit save
+expands the original global extensions into per-source lists, as the
+shipping writer does. The sealed recovery pair retains the original spelling,
+unknown properties, comments and encoding. Applying the settings and replacing
+the live file still require complete validation and exclusive ownership.
+
+On Fedora x64 the product emitted 148 original and edited variants from
+74 writable configurations. The signed 3.0.4 assemblies read every
+variant in editing and runtime modes (296 comparisons) and passed another
+72 Unicode and control-character comparisons. Ten documents with decoding
+errors and 38 rejected inputs produced no output. The 148 output files also
+matched the earlier assessment writer byte for byte. The isolated source,
+compiler, signed reader and tests in
+`artifacts/rust/rw03-yaml-save-649b970/verified.json` have receipt SHA-256
+`a002b06de4342f5503765f6d40313ac18f249db6b95f30c4b6511ea3ea2a1092`.
 
 At `58de610` the native workspace passed 118 tests on each Ubuntu target
 and 110 on each Windows target. Each host checked four original approvals

@@ -115,7 +115,7 @@ def main():
     path.unlink()
     report = {"signedCommit": REVISION, "signedAssemblies": ASSEMBLIES, "binarySha256": sha(rust[0]),
               "sources": {p.relative_to(ROOT).as_posix(): sha(p) for p in [HERE / "Reference.cs", Path(__file__),
-                          HERE.parent / "examples/linux_startup_language.rs", *sorted((HERE.parent / "src").glob("*.rs"))]},
+                          HERE.parent / "examples/linux_startup_language.rs", *sorted((HERE.parent / "src").rglob("*.rs"))]},
               "cases": records, "fifo": fifo}
     (work / "result.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"{len(records)} signed startup comparisons and the FIFO fallback passed")

@@ -1,7 +1,7 @@
 //! Real serde-saphyr parsing with explicit bounded input, work and output.
 
 use crate::model::{Config, RawConfig};
-use serde_json::Value;
+use serde::Serialize;
 use serde_saphyr::{DuplicateKeyPolicy, MergeKeyPolicy, Options};
 use std::io::Write;
 
@@ -79,15 +79,13 @@ pub fn parse(input: &str, mut options: Options, max_bytes: usize) -> Result<RawC
 }
 
 pub fn write(config: &Config) -> Result<Vec<u8>, Failure> {
-    let mut value = serde_json::to_value(config).map_err(|_| Failure::InvalidDocument)?;
-    value["watch"]
-        .as_object_mut()
-        .ok_or(Failure::InvalidDocument)?
-        .remove("extensions");
-    write_value(&value, MAX_TEXT_BYTES)
+    write_value(
+        &crate::model::writable::WritableConfig(config),
+        MAX_TEXT_BYTES,
+    )
 }
 
-fn write_value(value: &Value, limit: usize) -> Result<Vec<u8>, Failure> {
+fn write_value(value: &impl Serialize, limit: usize) -> Result<Vec<u8>, Failure> {
     struct LimitedWriter {
         bytes: Vec<u8>,
         limit: usize,
