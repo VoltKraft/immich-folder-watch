@@ -1093,6 +1093,19 @@ results with the same coverage. The two Linux findings keep the overall gate red
 [Follow-up scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256796331) ·
 [Scan at fdd1daa](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257901561).
 
+#### Editing connection settings before Apply
+
+The product editing model accepts new URL and API key text from the editor.
+Both shipping configuration builders trim these two fields and copy the HTTP
+opt-in from the loaded profile. Rust preserves the opt-in, the source digest
+and earlier runtime snapshots when a later draft changes either value.
+The updated TLS fixture starts with an earlier path and key in the UTF-16
+file. On Fedora the second peer observed four GETs on the edited path using
+the edited key. The Rust reader reopened the serialized edit with the same
+values, and the original file retained its bytes.
+[Shipping view model](../../src/ImmichFolderWatch.App.Shared/ViewModels/MainWindowViewModel.cs) ·
+[Native test procedure](../../tools/rust-qa/config-validation/apply-connection/README.md).
+
 #### Shipping API key fallback
 
 An in-process HTTP handler exercised the public access checker from the signed

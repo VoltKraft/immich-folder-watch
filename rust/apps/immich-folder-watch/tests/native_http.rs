@@ -2,7 +2,7 @@
 use ifw_immich::access::{PermissionRequirements, connection::ConnectionStep};
 use ifw_persistence::{
     config_file::ActiveConfigFile,
-    config_yaml::{LegacyTextProfile, RuntimeConfig},
+    config_yaml::{LegacyTextProfile, RuntimeConfig, decode_with_profile},
 };
 use immich_folder_watch::{ApplyCheckError, check_apply_connection_http};
 use safe_fs::Directory;
@@ -39,18 +39,29 @@ fn load(root: &Path, name: &str, port: u16, key: &str) -> RuntimeConfig {
     assert!(stat.is_file() && stat.len() == MARKER.len() as u64);
     assert!(fs::read(marker).unwrap() == MARKER);
     let dir = Directory::open_root(&folder).unwrap();
-    let (_, document) = ActiveConfigFile::open(&dir, LegacyTextProfile::IcuUnicode15_1).unwrap();
-    let runtime = document
-        .into_editable()
-        .unwrap()
-        .runtime_settings(&folder)
-        .unwrap();
+    let profile = LegacyTextProfile::IcuUnicode15_1;
+    let (mut source, document) = ActiveConfigFile::open(&dir, profile).unwrap();
+    let mut draft = document.into_editable().unwrap();
+    if name == "second" {
+        let stored = draft.document().settings().immich;
+        assert!(stored.server_api_url().ends_with("/previous/api"));
+        assert!(stored.expose_api_key() == "synthetic-previous");
+        draft.set_immich_connection(
+            &format!("  https://127.0.0.1:{port}/{name}/api\u{3000}"),
+            &format!("\u{0085}{key}  "),
+        );
+    }
+    let runtime = draft.runtime_settings(&folder).unwrap();
     let view = runtime.settings();
     assert_eq!(view.watch.sources.len(), 1);
     assert_eq!(Path::new(&view.watch.sources[0].path), folder.join("Média"));
     assert!(view.immich.server_api_url() == format!("https://127.0.0.1:{port}/{name}/api"));
     assert!(view.immich.expose_api_key() == key);
     assert_eq!(view.immich.allow_insecure_http(), name == "second");
+    let save = runtime.prepare_save().unwrap();
+    source.verify_source(&save).unwrap();
+    let reopened = decode_with_profile(save.yaml(), profile).unwrap();
+    assert_eq!(reopened.settings().immich, view.immich);
     runtime
 }
 

@@ -65,8 +65,10 @@ def profile(folder, name, port):
     named_album = "'  Travel  '" if name == "second" else "''"
     mode = "' SYNC '" if name == "second" else "'unknown'"
     insecure = "true" if name == "second" else "false"
-    text = (f"immich:\n  serverApiUrl: ' https://127.0.0.1:{port}/{name}/api '\n"
-            f"  apiKey: ' synthetic-{name} '\n  allowInsecureHttp: {insecure}\n"
+    # The second profile gets a new URL and key in the editor before Apply.
+    stored = "previous" if name == "second" else name
+    text = (f"immich:\n  serverApiUrl: ' https://127.0.0.1:{port}/{stored}/api '\n"
+            f"  apiKey: ' synthetic-{stored} '\n  allowInsecureHttp: {insecure}\n"
             f"watch:\n  extensions: [JPG]\n  sources: [{{path: 'Média', albumName: {named_album}, syncMode: {mode}}}]\n"
             f"retry: {{maxAttempts: {0 if name == 'invalid' else 3}}}\n")
     raw = (b"\xff\xfe" + text.encode("utf-16-le")) if name == "second" else b"\xef\xbb\xbf" + text.encode("utf-8")

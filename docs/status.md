@@ -70,6 +70,10 @@ TLS trials and all 16 system-proxy cases on the same commit. The wildcard
 discrepancy from the earlier `9a96660` run is recorded with its original
 and repeat observations.
 [Native evidence](rust/acceptance.md#ordinary-http-adapter-for-save-and-apply).
+The product now accepts edits to the Immich URL and key before Apply.
+The Fedora TLS peer received the edited values, and reopening the serialized
+draft preserved the loaded HTTP policy.
+[Edited connection](rust/acceptance.md#editing-connection-settings-before-apply).
 The signed application now provides a [72-case reference for the API key
 fallback](rust/acceptance.md#shipping-api-key-fallback). Next, implement the
 fallback and individual permission checks before the editor can replace

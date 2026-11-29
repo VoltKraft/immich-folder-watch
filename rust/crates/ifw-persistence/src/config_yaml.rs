@@ -165,6 +165,16 @@ impl EditableConfig {
         &self.0
     }
 
+    /// Copy the editor's URL and API key into the draft used for both the
+    /// connection check and serialization. The loaded plaintext policy and
+    /// original file digest stay bound to this draft.
+    pub fn set_immich_connection(&mut self, server_api_url: &str, api_key: &str) {
+        self.0
+            .settings
+            .immich
+            .set_connection_text(server_api_url, api_key);
+    }
+
     /// Update the editing value. Runtime validation checks its permitted range when applying settings.
     pub fn set_retry_max_attempts(&mut self, attempts: i32) {
         self.0.settings.retry.max_attempts = attempts;
@@ -229,6 +239,43 @@ pub fn decode(bytes: &[u8], rules: &TextRules) -> Result<DecodedConfig, Failure>
 mod tests {
     use super::*;
     use std::path::Path;
+
+    #[test]
+    fn connection_edits_keep_the_original_digest_policy_and_prior_runtime_snapshot() {
+        let profile = LegacyTextProfile::IcuUnicode15_1;
+        let base = std::env::temp_dir();
+        for insecure in [true, false] {
+            let input = format!(
+                "immich: {{serverApiUrl: 'https://old.invalid/api', apiKey: old, allowInsecureHttp: {insecure}}}\nretry: {{maxAttempts: 17}}"
+            );
+            let original = decode_with_profile(input.as_bytes(), profile).unwrap();
+            let digest = original.original_sha256();
+            let mut draft = original.into_editable().unwrap();
+            let before = draft.runtime_settings(&base).unwrap();
+            draft.set_immich_connection("　https://new.invalid/api/\t", " \u{85}X # Y\0Z　");
+            let after = draft.runtime_settings(&base).unwrap();
+            let saved = after.prepare_save().unwrap();
+            let reopened = decode_with_profile(saved.yaml(), profile).unwrap();
+            assert_eq!(
+                before.settings().immich.server_api_url(),
+                "https://old.invalid/api"
+            );
+            assert!(before.settings().immich.expose_api_key() == "old");
+            assert_eq!(saved.original_sha256(), digest);
+            for view in [after.settings(), reopened.settings()] {
+                assert_eq!(view.immich.server_api_url(), "https://new.invalid/api/");
+                assert!(view.immich.expose_api_key() == "X # Y\0Z");
+                assert_eq!(view.immich.allow_insecure_http(), insecure);
+                assert_eq!(view.retry.max_attempts, 17);
+            }
+            // Clearing either field must reach the ordinary local validator.
+            draft.set_immich_connection(" ", "\n");
+            let cleared = draft.runtime_settings(&base).unwrap();
+            assert_eq!(cleared.api_key_error(), Some(ApiKeyError::Required));
+            assert_eq!(cleared.settings().immich.server_api_url(), "");
+            assert!(after.settings().immich.expose_api_key() == "X # Y\0Z");
+        }
+    }
 
     #[test]
     fn runtime_save_uses_resolved_paths_and_keeps_the_draft_and_original_identity() {

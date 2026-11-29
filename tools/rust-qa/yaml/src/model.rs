@@ -360,6 +360,13 @@ pub struct Immich {
 }
 
 impl Immich {
+    /// Apply the two text fields from the desktop connection editor. The HTTP
+    /// opt-in comes from the loaded configuration and is preserved.
+    pub fn set_connection_text(&mut self, server_api_url: &str, api_key: &str) {
+        self.server_api_url = server_api_url.trim().to_owned();
+        self.api_key = api_key.trim().to_owned();
+    }
+
     /// The normalized server URL as configured, before endpoint validation.
     pub fn server_api_url(&self) -> &str {
         &self.server_api_url
