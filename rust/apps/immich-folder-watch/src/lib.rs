@@ -1,6 +1,8 @@
 //! Configuration checks shared by the product's desktop hosts.
 #![forbid(unsafe_code)]
 
+pub mod settings_session;
+
 use ifw_immich::access::{
     AccessCheckResult, PermissionRequirements,
     connection::{

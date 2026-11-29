@@ -2,6 +2,12 @@
 
 The ordinary Cargo integration test for `immich-folder-watch` calls `check_apply_connection_http` on three drafts loaded through the held-file YAML reader. The production HTTP library selects its TLS provider and the operating system's trust configuration. The peer listens on three ephemeral ports at `127.0.0.1`. The test requires an explicit invocation so ordinary unit runs can finish without a peer.
 
+Each desktop session opens the configuration relative to the same directory
+handle on which the fixture checked its marker. The second connection check
+starts on its own snapshot before the session receives another URL and key.
+Inspect the peer requests and the original YAML. The test checks the held
+file again after the asynchronous result arrives.
+
 With the [native toolchain and reviewed workspace sources](../../../../docs/development.md#rust-feasibility-workspace) prepared, run these commands from the repository root on the native target. Use fresh output directories.
 
 ```sh

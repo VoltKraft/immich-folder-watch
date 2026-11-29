@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Apply edits to the server URL and API key to the Rust configuration draft. Connection checks and YAML serialization use the edited values and preserve the HTTP policy loaded from the file.
 - Load the system log target supported by the current desktop when constructing a Rust settings draft. Existing file logging keeps its directory.
+- Keep the selected profile directory and original configuration open across Rust application connection checks. Each check uses its own snapshot, and profiles with decoding errors remain available for inspection.
 - Expire stored tombstones across accounts and watch sources in the Rust SQLite worker. A mapping expires at its exact UTC deadline and the operation reports its removal count after commit.
 - Read transfer mappings, tombstones and account sync times from detached .NET 3.0.4 SQLite snapshots in the Rust persistence adapter.
 - Persist the last successful transfer per account in the Rust SQLite adapter. Concurrent and retried completions retain the newest timestamp at the original 100-nanosecond precision.

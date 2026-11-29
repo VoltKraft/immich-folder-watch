@@ -1093,6 +1093,10 @@ results with the same coverage. The two Linux findings keep the overall gate red
 [Follow-up scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256796331) ·
 [Scan at fdd1daa](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46257901561).
 
+At `2923ac6` both configurations extracted all 88 tracked Rust files and
+ran all 40 queries. Windows reported zero findings. Linux reported the
+same two protocol hashes at lines 28 and 29. [Original scans](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261503003).
+
 #### Editing connection settings before Apply
 
 The product editing model accepts new URL and API key text from the editor.
@@ -1132,6 +1136,27 @@ Two independent offline selections of the final GUI profile reproduced
 all 21 files, including the Windows source archives. Both source indices
 and the four target reports passed their checks. The final profile receipt
 has SHA-256 `63b05863c6bc694c6a1eb83d7a0cb5d2d3c11230927d3fed7c78550e24cb11ae`.
+
+#### Holding the profile through an application check
+
+The Rust application's `SettingsSession` opens the file relative to the
+directory handle already checked by its host. It keeps that directory
+and the original file open while a check uses its own runtime snapshot.
+A profile with decoding errors remains inspectable. The session refuses
+to edit it or produce a runtime snapshot. The logical base path is used
+for normalization. Platform selection and admission of the user's private
+profile still belong to the desktop host.
+[Application session](../../rust/apps/immich-folder-watch/src/settings_session.rs) ·
+[Profile and file handles](../../rust/crates/ifw-persistence/src/config_file.rs).
+
+On Fedora x64 the original held directory continued to supply its own
+configuration after a different directory replaced it at the selected
+name. A fresh selection read the replacement. Replacing just the file
+with identical bytes also failed the original session's identity check.
+The TLS fixture polled the second check until it was pending, changed
+the session's URL and key, and observed four GETs for the earlier snapshot.
+All sessions verified their original files after the checks.
+[Native application fixture](../../tools/rust-qa/config-validation/apply-connection/README.md).
 
 #### Shipping API key fallback
 
@@ -1336,6 +1361,18 @@ in that column the worker reported the invalid status and preserved the
 original file. The 24 signed comparisons also passed with the final
 projection (`compare-04/verified.json`, SHA-256
 `f79e9b349aab2d5bc9c2cbb7844d89a6b87232e6781af0b7693c71c5adb8f7b7`).
+
+At `2923ac6` a Fedora reader held a shared lock during an actual worker
+commit on each of two synthetic databases in rollback-journal mode. The
+kernel reported the worker's pending and reserved locks, and a new reader
+reported busy. The journal held the original entry and index pages. After
+terminating the worker at that point, reopening both databases preserved
+all four tables and their row IDs. The next ordinary worker call removed
+one expired row per database. A second call removed zero. This trial
+observed the commit before the first write to the main database. Its
+original process and journal observations are in
+`artifacts/rust/rw03-tombstone-interruption-2923ac6/trial-01/verified.json`
+(SHA-256 `f352ede4cd6329b0fc565bdc4f85be788bea47a174e9383590fba947e80d5666`).
 
 ### RW-03 recording successful transfers
 

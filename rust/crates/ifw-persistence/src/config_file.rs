@@ -10,6 +10,7 @@ use std::{
     ffi::OsStr,
     fmt,
     io::{self, Read, Seek},
+    path::{Path, PathBuf},
 };
 
 /// Errors omit paths, YAML and configuration values.
@@ -45,6 +46,31 @@ impl std::error::Error for ConfigFileError {}
 impl From<io::Error> for ConfigFileError {
     fn from(error: io::Error) -> Self {
         Self::Io(error.kind())
+    }
+}
+
+/// A selected profile directory and the absolute spelling used for relative settings.
+pub struct ConfigDirectory {
+    directory: Directory,
+    logical_path: PathBuf,
+}
+
+impl ConfigDirectory {
+    /// Pin the directory once. The host checks this handle before passing the
+    /// selection to the editor. The logical path grants no filesystem access.
+    pub fn open(path: &Path) -> Result<Self, ConfigFileError> {
+        Ok(Self {
+            directory: Directory::open_root(path)?,
+            logical_path: path.to_owned(),
+        })
+    }
+
+    pub fn directory(&self) -> &Directory {
+        &self.directory
+    }
+
+    pub fn logical_path(&self) -> &Path {
+        &self.logical_path
     }
 }
 
@@ -84,6 +110,11 @@ impl ActiveConfigFile {
         if save.original_sha256() != self.original_sha256 {
             return Err(ConfigFileError::DifferentOriginal);
         }
+        self.recheck_original()
+    }
+
+    /// Re-read the original single-link entry and compare its exact bytes at this point in time.
+    pub fn recheck_original(&mut self) -> Result<(), ConfigFileError> {
         let mut hash = Sha256::new();
         read_current(&mut self.file, |part| hash.update(part))?;
         if <[u8; 32]>::from(hash.finalize()) != self.original_sha256 {

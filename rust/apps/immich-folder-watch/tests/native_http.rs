@@ -1,11 +1,9 @@
 //! Run the normal apply check and the original transport together.
 use ifw_immich::access::{PermissionRequirements, connection::ConnectionStep};
-use ifw_persistence::{
-    config_file::ActiveConfigFile,
-    config_yaml::{LegacyTextProfile, RuntimeConfig, decode_with_profile},
-};
+use ifw_persistence::config_file::ConfigDirectory;
+use ifw_persistence::config_yaml::{LegacyTextProfile, RuntimeConfig, decode_with_profile};
+use immich_folder_watch::settings_session::SettingsSession;
 use immich_folder_watch::{ApplyCheckError, check_apply_connection_http};
-use safe_fs::Directory;
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -31,27 +29,36 @@ fn private_root() -> PathBuf {
     root
 }
 
-fn load(root: &Path, name: &str, port: u16, key: &str) -> RuntimeConfig {
+fn select_profile(path: &Path) -> ConfigDirectory {
+    use std::{ffi::OsStr, io::Read};
+    let selected = ConfigDirectory::open(path).unwrap();
+    let mut marker = selected
+        .directory()
+        .open_single_link_file(OsStr::new("qa.marker"))
+        .unwrap();
+    assert_eq!(marker.metadata().unwrap().len(), MARKER.len() as u64);
+    let mut bytes = [0; MARKER.len()];
+    marker.read_exact(&mut bytes).unwrap();
+    assert_eq!(bytes, MARKER);
+    selected
+}
+
+fn load(root: &Path, name: &str, port: u16, key: &str) -> (SettingsSession, RuntimeConfig) {
     let folder = root.join(name);
-    assert_eq!(fs::canonicalize(&folder).unwrap(), folder);
-    let marker = folder.join("qa.marker");
-    let stat = fs::symlink_metadata(&marker).unwrap();
-    assert!(stat.is_file() && stat.len() == MARKER.len() as u64);
-    assert!(fs::read(marker).unwrap() == MARKER);
-    let dir = Directory::open_root(&folder).unwrap();
     let profile = LegacyTextProfile::IcuUnicode15_1;
-    let (mut source, document) = ActiveConfigFile::open(&dir, profile).unwrap();
-    let mut draft = document.into_desktop_draft().unwrap();
+    let mut session = SettingsSession::open(select_profile(&folder), profile).unwrap();
     if name == "second" {
-        let stored = draft.document().settings().immich;
+        let stored = session.document().settings().immich;
         assert!(stored.server_api_url().ends_with("/previous/api"));
         assert!(stored.expose_api_key() == "synthetic-previous");
-        draft.set_immich_connection(
-            &format!("  https://127.0.0.1:{port}/{name}/api\u{3000}"),
-            &format!("\u{0085}{key}  "),
-        );
+        session
+            .set_immich_connection(
+                &format!("  https://127.0.0.1:{port}/{name}/api\u{3000}"),
+                &format!("\u{0085}{key}  "),
+            )
+            .unwrap();
     }
-    let runtime = draft.runtime_settings(&folder).unwrap();
+    let runtime = session.runtime_settings().unwrap();
     let view = runtime.settings();
     assert_eq!(view.watch.sources.len(), 1);
     assert_eq!(Path::new(&view.watch.sources[0].path), folder.join("Média"));
@@ -59,7 +66,7 @@ fn load(root: &Path, name: &str, port: u16, key: &str) -> RuntimeConfig {
     assert!(view.immich.expose_api_key() == key);
     assert_eq!(view.immich.allow_insecure_http(), name == "second");
     let save = runtime.prepare_save().unwrap();
-    source.verify_source(&save).unwrap();
+    assert_eq!(save.original_sha256(), session.document().original_sha256());
     let reopened = decode_with_profile(save.yaml(), profile).unwrap();
     assert_eq!(reopened.settings().immich, view.immich);
     assert_eq!(
@@ -70,7 +77,7 @@ fn load(root: &Path, name: &str, port: u16, key: &str) -> RuntimeConfig {
             "journald"
         }
     );
-    runtime
+    (session, runtime)
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -86,16 +93,38 @@ async fn two_checked_drafts_and_a_local_refusal() {
         panic!("three local peers are required")
     };
     assert!(one != two && two != unused && one != unused && !ports.contains(&0));
-    let first = load(&root, "first", one, "synthetic-first");
-    let second = load(&root, "second", two, "synthetic-second");
-    let invalid = load(&root, "invalid", unused, "synthetic-invalid");
+    let (mut first_session, first) = load(&root, "first", one, "synthetic-first");
+    let (mut second_session, second) = load(&root, "second", two, "synthetic-second");
+    let (mut invalid_session, invalid) = load(&root, "invalid", unused, "synthetic-invalid");
+    let mut second_check =
+        std::pin::pin!(check_apply_connection_http(&second, Path::is_dir, "3.0.4"));
+    // Start the actual check before changing the editor again. The private
+    // TLS peer requires an asynchronous exchange before it can return a result.
+    std::future::poll_fn(|cx| {
+        assert!(second_check.as_mut().poll(cx).is_pending());
+        std::task::Poll::Ready(())
+    })
+    .await;
+    let next_url = format!("https://127.0.0.1:{unused}/next/api");
+    second_session
+        .set_immich_connection(&next_url, "synthetic-next")
+        .unwrap();
     let prior = check_apply_connection_http(&first, Path::is_dir, "3.0.4")
         .await
         .unwrap();
-    let latest = check_apply_connection_http(&second, Path::is_dir, "3.0.4")
-        .await
-        .unwrap();
+    let latest = second_check.await.unwrap();
     let refused = check_apply_connection_http(&invalid, Path::is_dir, "3.0.4").await;
+    for session in [
+        &mut first_session,
+        &mut second_session,
+        &mut invalid_session,
+    ] {
+        session.recheck_original().unwrap();
+    }
+    assert_eq!(
+        second_session.document().settings().immich.server_api_url(),
+        next_url
+    );
     let Err(ApplyCheckError::LocalSettings(errors)) = refused else {
         panic!("expected a local rejection")
     };
@@ -133,10 +162,11 @@ async fn ordinary_apply_rejects_an_untrusted_tls_peer() {
     let root = private_root();
     let port: u16 = std::env::var("IFW_APPLY_PORTS").unwrap().parse().unwrap();
     assert_ne!(port, 0);
-    let draft = load(&root, "untrusted", port, "synthetic-untrusted");
+    let (mut session, draft) = load(&root, "untrusted", port, "synthetic-untrusted");
     let check = check_apply_connection_http(&draft, Path::is_dir, "3.0.4")
         .await
         .unwrap();
+    session.recheck_original().unwrap();
     let connection = check.connection();
     assert!(std::ptr::eq(check.draft(), &draft));
     assert_eq!(connection.next(), ConnectionStep::UrlFailed);
@@ -151,5 +181,179 @@ async fn ordinary_apply_rejects_an_untrusted_tls_peer() {
     assert_eq!(
         connection.api_key().state,
         ifw_immich::access::CheckState::NotChecked
+    );
+}
+
+/// A private directory for the file-handle checks which run without a server.
+struct FileFixture(PathBuf);
+
+impl FileFixture {
+    fn new() -> Self {
+        use std::io::ErrorKind;
+        use std::sync::atomic::{AtomicU64, Ordering};
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        loop {
+            let root = std::env::temp_dir().join(format!(
+                "ifw-settings-session-{}-{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            match builder.create(&root) {
+                Ok(()) => return Self(root),
+                Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!("cannot reserve a synthetic settings directory: {error}"),
+            }
+        }
+    }
+
+    fn create_profile(&self, name: &str, bytes: &[u8]) -> PathBuf {
+        let path = self.0.join(name);
+        fs::create_dir(&path).unwrap();
+        fs::write(path.join("config.yaml"), bytes).unwrap();
+        fs::write(path.join("qa.marker"), MARKER).unwrap();
+        path
+    }
+}
+
+impl Drop for FileFixture {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+#[test]
+fn lossy_profile_stays_inspectable_and_refuses_edits_and_runtime_checks() {
+    use ifw_persistence::config_yaml::LossyDecoding;
+    use immich_folder_watch::settings_session::SettingsError;
+
+    let original = b"# \xff\nretry: {maxAttempts: 0}\n";
+    let fixture = FileFixture::new();
+    let profile = fixture.create_profile("profile", original);
+    let mut session = SettingsSession::open(
+        select_profile(&profile),
+        LegacyTextProfile::ManagedInvariant10_0_12,
+    )
+    .unwrap();
+    let document = session.document();
+    assert!(document.had_decoding_errors());
+    assert_eq!(document.settings().retry.max_attempts, 0);
+    assert_eq!(
+        session.set_immich_connection("https://fixture.invalid/api", "synthetic"),
+        Err(LossyDecoding)
+    );
+    assert!(matches!(
+        session.runtime_settings(),
+        Err(SettingsError::ReadOnly(_))
+    ));
+    session.recheck_original().unwrap();
+    assert_eq!(fs::read(profile.join("config.yaml")).unwrap(), original);
+}
+
+#[test]
+fn session_rejects_rebinding_to_an_identical_replacement() {
+    use ifw_persistence::config_file::{ActiveConfigFile, ConfigFileError};
+
+    let original = b"logging: {target: journald}\nwatch: {sources: [{path: media}]}\n";
+    let fixture = FileFixture::new();
+    let profile = fixture.create_profile("profile", original);
+    let text = LegacyTextProfile::IcuUnicode17_0;
+    {
+        // Recovery continues to see the stored logging selection on both platforms.
+        let root = safe_fs::Directory::open_root(&profile).unwrap();
+        let (_, document) = ActiveConfigFile::open(&root, text).unwrap();
+        assert_eq!(
+            document
+                .into_editable()
+                .unwrap()
+                .document()
+                .settings()
+                .logging
+                .target(),
+            "journald"
+        );
+    }
+    let mut session = SettingsSession::open(select_profile(&profile), text).unwrap();
+    let snapshot = session.runtime_settings().unwrap();
+    assert_eq!(
+        Path::new(&snapshot.settings().watch.sources[0].path),
+        profile.join("media")
+    );
+    assert_eq!(
+        snapshot.settings().logging.target(),
+        if cfg!(windows) {
+            "eventLog"
+        } else {
+            "journald"
+        }
+    );
+    session.recheck_original().unwrap();
+    let config = profile.join("config.yaml");
+    fs::rename(&config, profile.join("prior.yaml")).unwrap();
+    fs::write(&config, original).unwrap();
+    assert_eq!(
+        session.recheck_original(),
+        Err(ConfigFileError::EntryChanged)
+    );
+    let mut replacement = SettingsSession::open(select_profile(&profile), text).unwrap();
+    replacement.recheck_original().unwrap();
+    assert_eq!(
+        replacement.document().original_sha256(),
+        session.document().original_sha256()
+    );
+    fs::write(
+        &config,
+        b"logging: {target: eventLog}\nwatch: {sources: [{path: media}]}\n",
+    )
+    .unwrap();
+    assert_eq!(
+        replacement.recheck_original(),
+        Err(ConfigFileError::ContentsChanged)
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn session_opens_the_selected_directory_after_its_name_is_replaced() {
+    use ifw_persistence::config_file::ConfigFileError;
+
+    let fixture = FileFixture::new();
+    let original = b"immich: {serverApiUrl: 'https://original.invalid/api'}\nwatch: {sources: [{path: media}]}\n";
+    let foreign = b"immich: {serverApiUrl: 'https://replacement.invalid/api'}\n";
+    let path = fixture.create_profile("profile", original);
+    let selected = select_profile(&path);
+    let moved = fixture.0.join("original");
+    fs::rename(&path, &moved).unwrap();
+    assert_eq!(fixture.create_profile("profile", foreign), path);
+
+    let text = LegacyTextProfile::IcuUnicode17_0;
+    let mut session = SettingsSession::open(selected, text).unwrap();
+    let snapshot = session.runtime_settings().unwrap();
+    assert_eq!(
+        snapshot.settings().immich.server_api_url(),
+        "https://original.invalid/api"
+    );
+    assert_eq!(
+        Path::new(&snapshot.settings().watch.sources[0].path),
+        path.join("media")
+    );
+    session.recheck_original().unwrap();
+
+    let replacement = SettingsSession::open(select_profile(&path), text).unwrap();
+    assert_eq!(
+        replacement.document().settings().immich.server_api_url(),
+        "https://replacement.invalid/api"
+    );
+    fs::write(path.join("config.yaml"), b"{}").unwrap();
+    session.recheck_original().unwrap();
+    fs::write(moved.join("config.yaml"), b"{}").unwrap();
+    assert_eq!(
+        session.recheck_original(),
+        Err(ConfigFileError::ContentsChanged)
     );
 }

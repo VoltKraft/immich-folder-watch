@@ -185,6 +185,8 @@ to reconcile project decisions, defaults, and recorded state.
   Run the [ordinary application TLS test](tools/rust-qa/config-validation/apply-connection/README.md)
   with the reviewed workspace sources and synthetic YAML on the native target.
   Verify the edited URL and key at the peer and when reopening the serialized draft.
+  Pass the checked profile directory to the [desktop settings session](rust/apps/immich-folder-watch/src/settings_session.rs)
+  and verify the original file again after the asynchronous check.
   On unattended Windows observe the TLS refusal with the default system trust.
   Use the disposable desktop for the successful test with its temporary public CA.
   Compare [watch and retry settings](tools/rust-qa/config-validation/README.md) after typed YAML loading when changing their validation.

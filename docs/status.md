@@ -92,6 +92,25 @@ tables matched the signed 3.0.4 store after each of 24 paired calls.
 The ordinary daemon startup hook remains open.
 [Tombstone expiry](rust/acceptance.md#rw-03-expiration-of-stored-tombstones).
 
+At `2923ac6` Fedora x64 passed all 18 native validation steps and 192
+workspace tests. The TLS peer saw four requests using the edited URL and
+key, two using the original first profile and none from the invalid draft.
+Two interrupted SQLite commits preserved all four tables. Each ordinary
+retry expired one entry and the second retry expired zero.
+Both Ubuntu architectures passed the same 192 workspace tests. Windows
+ARM64 passed 180, and all three targets passed the transport suite.
+CodeQL checked 88 Rust sources in both configurations. Linux has the two
+open Digest findings and Windows has zero.
+[Native runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497687) ·
+[Transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261497607) ·
+[CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46261503003).
+
+The Rust application now holds its original config file and admitted profile
+directory across an asynchronous check. On Fedora the TLS peer received
+the selected snapshot after a later edit, and a session on a renamed
+directory kept reading its original configuration.
+[Application settings session](rust/acceptance.md#holding-the-profile-through-an-application-check).
+
 The ordinary Rust persistence crate now reads legacy YAML and exposes its
 original encoding and digest. The Fedora x64 product API matched 39 signed
 reference reads using three explicit text profiles. The shared parser also
