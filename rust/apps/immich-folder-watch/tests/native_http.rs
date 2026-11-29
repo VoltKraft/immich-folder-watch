@@ -107,3 +107,30 @@ async fn two_checked_drafts_and_a_local_refusal() {
     assert!(prior.connection().target().expose_api_key() == "synthetic-first");
     assert!(latest.connection().target().expose_api_key() == "synthetic-second");
 }
+
+#[tokio::test(flavor = "current_thread")]
+#[ignore = "requires a private TLS peer with an untrusted issuer"]
+async fn ordinary_apply_rejects_an_untrusted_tls_peer() {
+    let root = private_root();
+    let port: u16 = std::env::var("IFW_APPLY_PORTS").unwrap().parse().unwrap();
+    assert_ne!(port, 0);
+    let draft = load(&root, "untrusted", port, "synthetic-untrusted");
+    let check = check_apply_connection_http(&draft, Path::is_dir, "3.0.4")
+        .await
+        .unwrap();
+    let connection = check.connection();
+    assert!(std::ptr::eq(check.draft(), &draft));
+    assert_eq!(connection.next(), ConnectionStep::UrlFailed);
+    assert_eq!(
+        connection.url().state,
+        ifw_immich::access::CheckState::Failed
+    );
+    assert_eq!(
+        connection.url().message,
+        "URL check failed. URL check failed for 'server-info': The request to the configured Immich server failed."
+    );
+    assert_eq!(
+        connection.api_key().state,
+        ifw_immich::access::CheckState::NotChecked
+    );
+}

@@ -91,8 +91,21 @@ jobs:
           IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME: '1'
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture arm64
+          $rustc = Join-Path $env:GITHUB_WORKSPACE 'artifacts\rust\toolchain\bin\rustc.exe'
+          if (-not (Test-Path -LiteralPath $rustc -PathType Leaf)) {
+            $git = (Get-Command git.exe -CommandType Application | Select-Object -First 1).Source
+            $bash = Join-Path (Split-Path (Split-Path $git -Parent) -Parent) 'bin\bash.exe'
+            $retryLog = Join-Path $env:GITHUB_WORKSPACE "artifacts\rust\feasibility\$env:NATIVE_TARGET\install-retry.log"
+            Write-Host "Missing checkout compiler at $rustc. Retrying the pinned installer with $bash."
+            & $bash tools/rust-qa/install-toolchain.sh $env:NATIVE_TARGET 2>&1 | Tee-Object -FilePath $retryLog
+            if ($LASTEXITCODE -ne 0) { throw "Pinned Rust installer retry exited $LASTEXITCODE." }
+          }
+          if (-not (Test-Path -LiteralPath $rustc -PathType Leaf)) { throw "Missing pinned compiler: $rustc" }
+          $selected = (Get-Command rustc.exe -CommandType Application | Select-Object -First 1).Source
+          Write-Host "Selected native compiler: $selected"
+          if ($selected -ine $rustc) { throw "Expected the checkout compiler at $rustc." }
           $env:CARGO_HOME = "$env:GITHUB_WORKSPACE/artifacts/rust/cargo-home"
-          python -B tools/rust-qa/test-native.py $env:NATIVE_TARGET --fetch-sources --disposable-windows-user
+          python -B tools/rust-qa/test-native.py $env:NATIVE_TARGET --fetch-sources
           exit $LASTEXITCODE
 
       - name: Build and exercise the writer for standard-user Windows desktops

@@ -66,9 +66,12 @@ output. The workspace archive also includes the ordinary release build of
 verifies the executable and runs the [snapshot comparison](../storage/README.md#rw-03-product-snapshot-reader).
 Keep `product-snapshot.json` and its log with the workspace result.
 The workspace runner also selects the normal application's TLS test from the
-same compiler stream. On the disposable account it verifies a temporary
-public root certificate before and after use. Keep `apply-http/result.json`,
-`peer.json` and `windows-trust.json` with the local result.
+same compiler stream. Its first TLS test uses the Windows verifier with an
+untrusted signer on the private loopback peer. The authenticated connection test
+also requires a disposable account where the user can confirm the temporary
+public CA in the native Windows dialog when prompted. The observer verifies
+removal afterwards. Keep both results, the peer observations and
+`windows-trust.json` with the workspace archive.
 [Native HTTP procedure](../config-validation/apply-connection/README.md).
 The network fixture uses private loopback endpoints. A compiler
 receipt and a guest result identify different events.

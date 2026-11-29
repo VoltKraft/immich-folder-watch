@@ -6,12 +6,14 @@
 use std::{
     io,
     net::{IpAddr, Ipv4Addr, Ipv6Addr},
-    ptr, slice,
+    ptr::{self, NonNull},
+    slice,
 };
 use windows_sys::Win32::{
     Foundation::{ERROR_SUCCESS, GlobalFree},
     NetworkManagement::IpHelper::{
-        FreeMibTable, GetUnicastIpAddressTable, MIB_UNICASTIPADDRESS_TABLE,
+        FreeMibTable, GetUnicastIpAddressTable, MIB_UNICASTIPADDRESS_ROW,
+        MIB_UNICASTIPADDRESS_TABLE,
     },
     Networking::{
         WinHttp::{WINHTTP_CURRENT_USER_IE_PROXY_CONFIG, WinHttpGetIEProxyConfigForCurrentUser},
@@ -82,35 +84,49 @@ pub fn current_user() -> io::Result<Settings> {
     })
 }
 
-struct UnicastTable(*mut MIB_UNICASTIPADDRESS_TABLE);
+struct UnicastTable(NonNull<MIB_UNICASTIPADDRESS_TABLE>);
+
+impl UnicastTable {
+    fn current() -> io::Result<Self> {
+        let mut out = ptr::null_mut();
+        // IP Helper transfers the allocation only on success.
+        let error = unsafe { GetUnicastIpAddressTable(AF_UNSPEC, &mut out) };
+        if error != ERROR_SUCCESS {
+            return Err(io::Error::from_raw_os_error(error as i32));
+        }
+        NonNull::new(out)
+            .map(Self)
+            .ok_or_else(|| io::ErrorKind::InvalidData.into())
+    }
+
+    fn rows(&self) -> io::Result<&[MIB_UNICASTIPADDRESS_ROW]> {
+        let table = self.0.as_ptr();
+        // The successful query initialized NumEntries and that many rows.
+        let count = unsafe { (*table).NumEntries } as usize;
+        if count == 0 {
+            return Ok(&[]);
+        }
+        if count > isize::MAX as usize / size_of::<MIB_UNICASTIPADDRESS_ROW>() {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        // Follow the C field offset (including native padding) without borrowing
+        // its one-element placeholder. The returned slice borrows the allocation owner.
+        let start = unsafe { ptr::addr_of!((*table).Table).cast::<MIB_UNICASTIPADDRESS_ROW>() };
+        Ok(unsafe { slice::from_raw_parts(start, count) })
+    }
+}
 
 impl Drop for UnicastTable {
     fn drop(&mut self) {
-        // Construction occurs only after a successful IP Helper allocation.
-        unsafe { FreeMibTable(self.0.cast()) };
+        // No row borrow survives this release of the original IP Helper allocation.
+        unsafe { FreeMibTable(self.0.as_ptr().cast()) };
     }
 }
 
 /// The Windows manual bypass token `<local>` includes interface unicast addresses.
 pub fn has_local_address(needle: IpAddr) -> io::Result<bool> {
-    let mut raw = ptr::null_mut();
-    // IP Helper allocates the variable-length result and reports its row count.
-    let error = unsafe { GetUnicastIpAddressTable(AF_UNSPEC, &mut raw) };
-    if error != ERROR_SUCCESS {
-        return Err(io::Error::from_raw_os_error(error as i32));
-    }
-    if raw.is_null() {
-        return Err(io::ErrorKind::InvalidData.into());
-    }
-    let table = UnicastTable(raw);
-    // The FFI table has a C flexible-array tail. Use the address of the raw
-    // field without creating an array reference with the declared length one.
-    let rows = unsafe {
-        let start = ptr::addr_of!((*table.0).Table).cast();
-        slice::from_raw_parts::<
-            windows_sys::Win32::NetworkManagement::IpHelper::MIB_UNICASTIPADDRESS_ROW,
-        >(start, (*table.0).NumEntries as usize)
-    };
+    let table = UnicastTable::current()?;
+    let rows = table.rows()?;
     Ok(rows.iter().any(|row| {
         // The common address-family field identifies the initialized union
         // member. The table remains owned until iteration is complete.

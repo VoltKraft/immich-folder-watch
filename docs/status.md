@@ -54,8 +54,13 @@ The ordinary Cargo application now uses the native HTTP adapter for Save and
 Apply connection checks. On Fedora two YAML drafts reached their own TLS
 servers with two and four GETs. A locally invalid third draft opened no TCP
 connection and all three files retained their original bytes. The native
-configuration and workspace tests for this change are tracked in the
-[acceptance record](rust/acceptance.md#ordinary-http-adapter-for-save-and-apply).
+tests at `6789414` passed on both Ubuntu architectures. The Windows ARM64
+transport suite also passed. Its separate workspace run stopped before the TLS
+test when the checkout compiler was missing. CodeQL reported four findings
+on Windows and eight on Linux, including the two protocol hashes used to
+authenticate to a Linux Digest proxy. The follow-up Windows test can observe
+an untrusted peer with the default verifier using a read-only root-store check.
+[Native evidence](rust/acceptance.md#ordinary-http-adapter-for-save-and-apply).
 The next connection work is the key fallback and individual permission
 checks before the editor can replace the configuration and restart the worker.
 [Connection decisions and test evidence](rust/acceptance.md#reachability-and-first-key-check-on-the-apply-draft).

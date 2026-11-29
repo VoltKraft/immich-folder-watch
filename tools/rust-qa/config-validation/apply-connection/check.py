@@ -2,7 +2,7 @@
 import argparse
 from contextlib import ExitStack, contextmanager
 import hashlib
-from http.server import BaseHTTPRequestHandler
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
 from pathlib import Path
@@ -10,6 +10,7 @@ import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 
 # Embedded Windows Python uses an isolated search path.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -44,7 +45,7 @@ class Observer(BaseHTTPRequestHandler):
                "tls": self.connection.version()}
         index = len(origin.observed)
         origin.observed.append(row)
-        plan = SCENARIOS[origin.scenario]
+        plan = SCENARIOS.get(origin.scenario, ())
         status = 500
         if index < len(plan) and self.command == "GET" and self.path == f"/{origin.scenario}/api/{plan[index][0]}":
             status = plan[index][1]
@@ -133,25 +134,86 @@ def checked_binary(build, binary, expected):
     return binary, origin
 
 
-def trial(build, binary, expected, destination, disposable_windows_user):
-    binary, build_hash = checked_binary(build, binary, expected)
-    if os.name == "nt" and not disposable_windows_user:
-        raise ValueError("Run the Windows trial only on a disposable account with --disposable-windows-user")
-    # The archived guest executable writes only into a new child of the caller's
-    # disposable QA results directory. Create it once, without touching siblings.
-    if build is None and destination.absolute().is_relative_to(ARTIFACTS):
-        destination = destination.absolute()
-    out = fresh(destination, external=build is None)
-    (out / "qa.marker").write_bytes(b"ifw-apply-connection-qa-v1")
+class UntrustedPeer(HTTPServer):
+    """Record the TLS alert before HTTPServer discards an unsuccessful accept."""
+
+    def __init__(self, context):
+        super().__init__(("127.0.0.1", 0), Observer)
+        self.context = context
+        self.scenario = "untrusted"
+        self.observed = []
+        self.client_hellos = 0
+        self.accepted_tls = 0
+        self.alerts = []
+        self.context.set_servername_callback(self.hello)
+
+    def hello(self, *_):
+        self.client_hellos += 1
+
+    def get_request(self):
+        sock, address = super().get_request()
+        try:
+            sock.settimeout(5)
+            connection = self.context.wrap_socket(sock, server_side=True)
+        except OSError as error:
+            sock.close()
+            self.alerts.append(getattr(error, "reason", None))
+            raise
+        self.accepted_tls += 1
+        return connection, address
+
+
+def run_test(binary, out, test, ports, trust_env):
+    # An explicit bypassed loopback proxy keeps Windows out of system proxy discovery.
+    env = {**proxy_environment(out), **trust_env, "HTTPS_PROXY": f"http://127.0.0.1:{ports[0]}",
+           "NO_PROXY": "127.0.0.1", "IFW_APPLY_FIXTURE": str(out), "IFW_APPLY_PORTS": ",".join(ports)}
+    with (out / "process.log").open("xb") as log:
+        result = subprocess.run([binary, "--exact", test, "--ignored", "--test-threads=1"], cwd=out, env=env,
+                                timeout=75, stdout=log, stderr=subprocess.STDOUT)
+    return result.returncode == 0 and f"test {test} ... ok" in (out / "process.log").read_text()
+
+
+def require_absent_root(der):
+    if any(encoded == "x509_asn" and certificate == der for certificate, encoded, _ in ssl.enum_certificates("ROOT")):
+        raise ValueError("The fresh fixture root is already trusted on Windows")
+
+
+def untrusted_trial(binary, out, temp, der):
+    trust = {"scope": "system-default", "caDerSha256": hashlib.sha256(der).hexdigest()}
+    if os.name == "nt":
+        require_absent_root(der)
+        trust.update(store="ROOT", absentBefore=True)
+    # Present a complete, correctly named server chain, including its untrusted issuer.
+    leaf = (temp / "peer-3.crt").read_bytes()
+    (out / "leaf.crt").write_bytes(leaf)
+    chain = temp / "chain.pem"
+    chain.write_bytes(leaf + (out / "ca.crt").read_bytes())
+    test = "ordinary_apply_rejects_an_untrusted_tls_peer"
+    with UntrustedPeer(server_context(chain, temp / "peer.key")) as server:
+        port = server.server_port
+        config = profile(out, "untrusted", port)
+        thread = threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True)
+        thread.start()
+        try:
+            passed = run_test(binary, out, test, [str(port)], {})
+        finally:
+            server.shutdown()
+            thread.join()
+        case = {"port": port, "clientHellos": server.client_hellos, "acceptedTls": server.accepted_tls,
+                "tlsAlerts": server.alerts, "requests": server.observed, "configSha256": config}
+    if os.name == "nt":
+        require_absent_root(der)
+        trust.update(absentAfter=True)
+    (out / "peer.json").write_text(json.dumps({"untrusted": case}, indent=2) + "\n")
+    if (not passed or case["clientHellos"] != 3 or case["tlsAlerts"] != ["TLSV1_ALERT_UNKNOWN_CA"] * 3
+            or case["acceptedTls"] or case["requests"] or digest(out / "untrusted/config.yaml") != config):
+        raise ValueError("Expected three unknown-CA alerts and zero completed TLS or HTTP requests; see peer.json")
+    return test, trust, {"untrusted": case}
+
+
+def trusted_trial(binary, out, temp, ca_der, disposable_windows_user):
     checks = {}
-    with tempfile.TemporaryDirectory(dir=out) as temporary, ExitStack() as stack:
-        temp = Path(temporary)
-        _, leaves = make_trust(temp)
-        # No CA private key survives into the trust-store phase.
-        (temp / "ca.key").unlink()
-        (temp / "other.key").unlink()
-        (out / "ca.crt").write_bytes((temp / "ca.crt").read_bytes())
-        ca_der = ssl.PEM_cert_to_DER_cert((out / "ca.crt").read_text("ascii"))
+    with ExitStack() as stack:
         trust_env, trust = stack.enter_context(platform_trust(out, ca_der, disposable_windows_user))
         peers = {}
         ports = []
@@ -165,17 +227,12 @@ def trial(build, binary, expected, destination, disposable_windows_user):
             ports.append(str(port))
             checks[name] = {"port": port, "configSha256": profile(out, name, port)}
 
-        # An explicit, bypassed proxy keeps the Windows child out of system proxy discovery.
-        env = {**proxy_environment(out), **trust_env, "HTTPS_PROXY": f"http://127.0.0.1:{ports[0]}",
-               "NO_PROXY": "127.0.0.1", "IFW_APPLY_FIXTURE": str(out), "IFW_APPLY_PORTS": ",".join(ports)}
         test = "two_checked_drafts_and_a_local_refusal"
-        with (out / "process.log").open("xb") as log:
-            result = subprocess.run([binary, "--exact", test, "--ignored", "--test-threads=1"], cwd=out, env=env,
-                                    timeout=75, stdout=log, stderr=subprocess.STDOUT)
+        passed = run_test(binary, out, test, ports, trust_env)
         for name, origin in peers.items():
             checks[name].update(tcp=origin.accepted_connections, tlsHello=origin.tls_client_hello.is_set(), requests=origin.observed)
         (out / "peer.json").write_text(json.dumps(checks, indent=2) + "\n")
-        if result.returncode or f"test {test} ... ok" not in (out / "process.log").read_text():
+        if not passed:
             raise RuntimeError("The apply/transport subject failed; see process.log and peer.json")
 
         for name, calls in SCENARIOS.items():
@@ -190,6 +247,31 @@ def trial(build, binary, expected, destination, disposable_windows_user):
                         or row["hasAuthorization"] or row["requestBytes"] != "0" or row["tls"] not in ("TLSv1.2", "TLSv1.3")
                         or row["userAgent"] != "immich-folder-watch-gui/3.0.4"):
                     raise ValueError("Unexpected observed HTTP request for " + name)
+    return test, trust, checks
+
+
+def trial(build, binary, expected, destination, disposable_windows_user, system_untrusted=False):
+    binary, build_hash = checked_binary(build, binary, expected)
+    if os.name == "nt" and not (disposable_windows_user or system_untrusted):
+        raise ValueError("Run the Windows trial only on a disposable account with --disposable-windows-user")
+    # The archived guest executable writes only into a new child of the caller's
+    # disposable QA results directory. Create it once, without touching siblings.
+    if build is None and destination.absolute().is_relative_to(ARTIFACTS):
+        destination = destination.absolute()
+    out = fresh(destination, external=build is None)
+    (out / "qa.marker").write_bytes(b"ifw-apply-connection-qa-v1")
+    with tempfile.TemporaryDirectory(dir=out) as temporary:
+        temp = Path(temporary)
+        _, leaves = make_trust(temp)
+        # No CA private key survives into the trust-store phase.
+        (temp / "ca.key").unlink()
+        (temp / "other.key").unlink()
+        (out / "ca.crt").write_bytes((temp / "ca.crt").read_bytes())
+        ca_der = ssl.PEM_cert_to_DER_cert((out / "ca.crt").read_text("ascii"))
+        if system_untrusted:
+            test, trust, checks = untrusted_trial(binary, out, temp, ca_der)
+        else:
+            test, trust, checks = trusted_trial(binary, out, temp, ca_der, disposable_windows_user)
     report = {"build": build_hash, "trust": trust, "program": digest(binary), "peer": digest(out / "peer.json"),
               "testLog": digest(out / "process.log"), "caPem": digest(out / "ca.crt"), "serverCertificateDer": leaves["127.0.0.1"],
               "observer": digest(Path(__file__)), "loopbackFixture": digest(QA / "realtime/verify.py"),
@@ -205,10 +287,12 @@ if __name__ == "__main__":
     source.add_argument("--build", type=Path, help="Directory containing the normal Cargo build receipt")
     source.add_argument("--binary", type=Path, help="Native Cargo test from a verified compiler archive")
     parser.add_argument("--sha256", help="Expected SHA-256, required with --binary")
-    parser.add_argument("--disposable-windows-user", action="store_true",
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--system-untrusted", action="store_true", help="Observe certificate refusal with the normal OS verifier")
+    mode.add_argument("--disposable-windows-user", action="store_true",
                         help="Temporarily trust the generated public CA in the disposable account")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if bool(args.binary) != bool(args.sha256):
         parser.error("Supply --sha256 only and always with --binary")
-    trial(args.build, args.binary, args.sha256, args.output, args.disposable_windows_user)
+    trial(args.build, args.binary, args.sha256, args.output, args.disposable_windows_user, args.system_untrusted)

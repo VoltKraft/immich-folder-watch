@@ -977,6 +977,31 @@ inputs matched all 20 original files when regenerated with this adapter.
 [Native peer procedure](../../tools/rust-qa/config-validation/apply-connection/README.md) ·
 [Locked source and notice review](../../tools/rust-qa/workspace-http/review.json).
 
+The clean Fedora run at `6789414` passed all 18 steps and 183 workspace tests.
+Both native Ubuntu architectures also passed the ordinary TLS test with 2/4/0
+authenticated GETs across the three drafts. The three hosted transport programs
+matched all 14 GET scenarios. Each Ubuntu target passed 30 transport unit tests
+and 76 wire scenarios. Windows ARM64 passed 24 and 53 respectively.
+[Native workspace runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254986730) ·
+[Native transport runs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254986659).
+
+The first Windows ARM64 workspace at that commit resolved its sources. Its
+dependency check could not start the checkout's `rustc.exe`. The run stopped
+before the application TLS test. The original Windows CodeQL report identified
+two fixed test passwords and two dereferences of the output pointer from
+the IP Helper API. The Linux scan also reported fixed test nonces and the
+MD5 and SHA-256 calculations for the negotiated HTTP Digest response.
+The adapter reads credentials from the selected proxy URL and calculates
+the response in memory. When a proxy offers both algorithms the adapter
+prefers SHA-256. Captured challenges and responses on an unencrypted proxy hop
+can expose weak passwords to offline guessing. The signed 3.0.4 comparisons
+include proxies offering either algorithm independently.
+[Native proxy comparisons](rw02-linux-basic-proxy.md#digest-for-explicitly-enabled-http-origins) ·
+[HTTP Digest protocol](https://www.rfc-editor.org/rfc/rfc7616.html#section-5.7).
+
+[Windows workspace and compiler logs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254986730) ·
+[CodeQL report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254990259).
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)

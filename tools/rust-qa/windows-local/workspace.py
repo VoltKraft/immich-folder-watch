@@ -294,19 +294,24 @@ def run(archive, expected, output, suite="workspace", disposable_windows_user=Fa
                 program = apply_program(stream)
                 if manifest.get("applyPeer") != {"program": program, "sources": apply_sources()}:
                     raise ValueError("Application TLS sources differ from the native compiler checkout")
+                trials = [("applyHttpUntrusted", "apply-http-untrusted", "--system-untrusted")]
                 if disposable_windows_user:
-                    peer = ROOT / "tools/rust-qa/config-validation/apply-connection"
-                    report_dir = output / "apply-http"
-                    with (output / "apply-http.log").open("xb") as log:
-                        rc = subprocess.run([sys.executable, "-B", peer / "check.py", "--binary", root / program,
-                                             "--sha256", manifest["binaries"][program]["sha256"], "--output", report_dir,
-                                             "--disposable-windows-user"], env=env, stdout=log, stderr=subprocess.STDOUT).returncode
-                    result["applyHttp"] = {"exit": rc}
-                    if rc == 0:
-                        result["applyHttp"]["reportSha256"] = digest(report_dir / "result.json")
-                    passed = passed and rc == 0
+                    trials.append(("applyHttp", "apply-http", "--disposable-windows-user"))
                 else:
-                    result["applyHttp"] = "Deferred until a disposable Windows user profile is selected."
+                    result["applyHttp"] = "Deferred until the disposable Windows user can confirm trust."
+                peer = ROOT / "tools/rust-qa/config-validation/apply-connection/check.py"
+                for key, name, mode in trials:
+                    report_dir = output / name
+                    log_path = output / (name + ".log")
+                    with log_path.open("xb") as log:
+                        rc = subprocess.run([sys.executable, "-B", peer, "--binary", root / program,
+                                             "--sha256", manifest["binaries"][program]["sha256"],
+                                             "--output", report_dir, mode], env=env, stdout=log,
+                                            stderr=subprocess.STDOUT).returncode
+                    result[key] = {"exit": rc, "logSha256": digest(log_path)}
+                    if rc == 0:
+                        result[key]["reportSha256"] = digest(report_dir / "result.json")
+                    passed = passed and rc == 0
             result["passed"] = passed
         (output / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return 0 if passed else 1

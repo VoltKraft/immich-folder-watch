@@ -101,20 +101,20 @@ def main():
                                      "--managed-invariant", "--paired-default", str(ordinary),
                                      "--output", str(evidence / "managed-legacy.json")],
     }
-    if os.name != "nt" or args.disposable_windows_user:
-        peer = QA / "config-validation/apply-connection"
-        peer_build = evidence / "apply-http-build"
-        commands["apply-http-build"] = [
-            sys.executable, "-B", str(peer / "build.py"), "--output", str(peer_build),
-            "--source-receipt", str(evidence / "workspace-sources.json"),
-        ]
-        commands["apply-http"] = [
-            sys.executable, "-B", str(peer / "check.py"), "--build", str(peer_build),
-            "--output", str(evidence / "apply-http"),
-            *(["--disposable-windows-user"] if os.name == "nt" else []),
-        ]
-    else:
-        result["applyHttp"] = "Deferred until a disposable Windows user profile is selected."
+    peer_mode = []
+    if os.name == "nt":
+        peer_mode = ["--disposable-windows-user" if args.disposable_windows_user else "--system-untrusted"]
+    peer = QA / "config-validation/apply-connection"
+    peer_build = evidence / "apply-http-build"
+    commands["apply-http-build"] = [
+        sys.executable, "-B", str(peer / "build.py"), "--output", str(peer_build),
+        "--source-receipt", str(evidence / "workspace-sources.json"),
+    ]
+    commands["apply-http"] = [
+        sys.executable, "-B", str(peer / "check.py"), "--build", str(peer_build),
+        "--output", str(evidence / "apply-http"),
+        *peer_mode,
+    ]
     for name, command in commands.items():
         log = evidence / f"{name}.log"
         print(f"Running {name}", flush=True)

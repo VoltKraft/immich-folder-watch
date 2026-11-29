@@ -335,28 +335,84 @@ pub(super) fn authorization(
 mod tests {
     use super::*;
 
-    fn answer(raw: &[u8]) -> Option<header::HeaderValue> {
+    fn random_token() -> String {
+        let mut bytes = [0_u8; 16];
+        rustls::crypto::ring::default_provider()
+            .secure_random
+            .fill(&mut bytes)
+            .unwrap();
+        format!("{:032x}", u128::from_be_bytes(bytes))
+    }
+
+    fn fixture_proxy() -> Url {
+        Url::parse("http://fixture@proxy.example/").unwrap()
+    }
+
+    fn response(
+        raw: &[u8],
+        proxy: &Url,
+        request: &DigestRequest<'_>,
+        server_nonce: &str,
+    ) -> Option<header::HeaderValue> {
         let mut headers = header::HeaderMap::new();
         headers.insert(
             header::PROXY_AUTHENTICATE,
             header::HeaderValue::from_bytes(raw).unwrap(),
         );
-        let proxy = Url::parse("http://fixture:kit-password@proxy.example/").unwrap();
-        let request = DigestRequest {
-            method: &reqwest::Method::CONNECT,
-            target: "example.test:80",
-            entity: &[],
-        };
-        authorization(&headers, &proxy, &request, &DigestState::default()).unwrap()
+        // Fix only the public nonce and count for reproducible wire responses.
+        let state = DigestState::default();
+        state.recent.lock().unwrap().push_back(NonceUse {
+            server: Sha256::digest(server_nonce).into(),
+            client: 1,
+            count: 0,
+        });
+        authorization(&headers, proxy, request, &state).unwrap()
+    }
+
+    fn answer(raw: &[u8]) -> Option<header::HeaderValue> {
+        response(
+            raw,
+            &fixture_proxy(),
+            &DigestRequest {
+                method: &reqwest::Method::CONNECT,
+                target: "example.test:80",
+                entity: &[],
+            },
+            "n",
+        )
     }
 
     #[test]
     fn utf8_realm_is_hashed_and_echoed_with_its_original_bytes() {
         let challenge =
             b"Digest realm=\"M\xc3\xbcnchen\", charset=UTF-8, nonce=n, algorithm=SHA-256";
-        let response = answer(challenge).unwrap();
-        assert!(response.is_sensitive());
-        assert_eq!(response.as_bytes(), b"Digest username=\"fixture\", realm=\"M\xc3\xbcnchen\", nonce=\"n\", uri=\"example.test:80\", response=\"c48d66d8e12f56b9344be86fbb3a8b05fe9a849499c22e614bb522ebdc939616\", algorithm=SHA-256");
+        let value = answer(challenge).unwrap();
+        assert!(value.is_sensitive());
+        assert_eq!(value.as_bytes(), b"Digest username=\"fixture\", realm=\"M\xc3\xbcnchen\", nonce=\"n\", uri=\"example.test:80\", response=\"2b7bffb2816197f475522f1ffc8f0fe77df4c454d16f1664f18d38a265126b2a\", algorithm=SHA-256");
+
+        // Use a fresh nonempty password too. The expected HA2 is the SHA-256
+        // of "CONNECT:example.test:80", independently of the challenge parser.
+        let password = random_token();
+        let mut proxy = fixture_proxy();
+        proxy.set_password(Some(&password)).unwrap();
+        let request = DigestRequest {
+            method: &reqwest::Method::CONNECT,
+            target: "example.test:80",
+            entity: &[],
+        };
+        let received = response(challenge, &proxy, &request, "n").unwrap();
+        let ha1 = Algorithm::Sha256.hash(format!("fixture:München:{password}").as_bytes());
+        let expected = Algorithm::Sha256.hash(
+            format!("{ha1}:n:864b91f452b816de7e181bed73c674fc8cbcc5c5b4913b6a83f5e52d76d4e89e")
+                .as_bytes(),
+        );
+        let expected = format!("response=\"{expected}\"");
+        assert!(
+            received
+                .as_bytes()
+                .windows(expected.len())
+                .any(|w| w == expected.as_bytes())
+        );
     }
 
     #[test]
@@ -384,29 +440,26 @@ mod tests {
     #[test]
     fn digest_binds_the_connect_authority_and_uses_known_response_hashes() {
         for (algorithm, expected) in [
-            ("MD5", "76e28345485621fdae6efb630e0c70d9"),
+            ("MD5", "6284f65b2611a91a8dd3b0ab457cc37e"),
             (
                 "SHA-256",
-                "bd35717705180f575ae9eb5a6708c1aee71664c018a6b64bc84478bc529b8d9c",
+                "6134798628c5c2e6b4fa82ad256d67ad00e8e5e8aeb9d862eac028b0f1817421",
             ),
         ] {
             let text = format!(
                 "Digest realm=\"synthetic proxy\", nonce=fixture-nonce, qop=\"auth,auth-int\", algorithm={algorithm}"
             );
-            let c = challenges(text.as_bytes()).pop().unwrap();
-            let value = c
-                .header(
-                    "fixture",
-                    "kit-password",
-                    &DigestRequest {
-                        method: &reqwest::Method::CONNECT,
-                        target: "127.0.0.1:28431",
-                        entity: &[],
-                    },
-                    "fixture-cnonce",
-                    1,
-                )
-                .unwrap();
+            let value = response(
+                text.as_bytes(),
+                &fixture_proxy(),
+                &DigestRequest {
+                    method: &reqwest::Method::CONNECT,
+                    target: "127.0.0.1:28431",
+                    entity: &[],
+                },
+                "fixture-nonce",
+            )
+            .unwrap();
             let text = value.to_str().unwrap();
             assert!(value.is_sensitive());
             assert!(text.contains(&format!("response=\"{expected}\"")));
@@ -424,7 +477,7 @@ mod tests {
                 &[][..],
                 "MD5",
                 "auth",
-                "3dbf3a68e683e9cf7a81b067042e4eef",
+                "5c7b9af04864505180e123ad53b09528",
             ),
             (
                 reqwest::Method::POST,
@@ -432,7 +485,7 @@ mod tests {
                 &b"\x0040/collection,\xff"[..],
                 "SHA-256",
                 "auth-int",
-                "710528f880dad3bc8fe9763b1b6dc3222c3af0853d76adc0fdfc873818132b34",
+                "9f9d1bb52d05e6486a019f872ba2697f6a1eefa4c62e5c34e78850510b39916c",
             ),
             (
                 reqwest::Method::POST,
@@ -440,19 +493,16 @@ mod tests {
                 &[][..],
                 "SHA-256",
                 "auth-int",
-                "2359f2c934f82c95ffbcf326f1b0023aa8947a45326c8a3fd4831d400354fcb6",
+                "a043296cfce42f604e1c457a1b7eabdbece3ddc03c7d6a5d0a9f66d3341a6fc7",
             ),
         ] {
             let challenge = format!("Digest realm=r, nonce=n, algorithm={algorithm}, qop={qop}");
-            let parsed = challenges(challenge.as_bytes()).pop().unwrap();
             let request = DigestRequest {
                 method: &method,
                 target,
                 entity: body,
             };
-            let value = parsed
-                .header("fixture", "kit-password", &request, "seat", 1)
-                .unwrap();
+            let value = response(challenge.as_bytes(), &fixture_proxy(), &request, "n").unwrap();
             assert!(value.is_sensitive());
             let text = value.to_str().unwrap();
             assert!(text.contains(&format!("response=\"{expected}\"")));
@@ -463,9 +513,12 @@ mod tests {
     #[test]
     fn parallel_requests_use_distinct_counts_and_a_rotated_nonce_starts_at_one() {
         let state = DigestState::default();
+        let first = random_token();
+        let second = random_token();
+        assert_ne!(first, second);
         let results = std::thread::scope(|scope| {
             let readers: Vec<_> = (0..8)
-                .map(|_| scope.spawn(|| state.next("first").unwrap()))
+                .map(|_| scope.spawn(|| state.next(&first).unwrap()))
                 .collect();
             readers
                 .into_iter()
@@ -476,10 +529,10 @@ mod tests {
         counts.sort_unstable();
         assert_eq!(counts, (1..=8).collect::<Vec<_>>());
         assert!(results.iter().all(|(client, _)| client == &results[0].0));
-        let rotated = state.next("second").unwrap();
+        let rotated = state.next(&second).unwrap();
         assert_eq!(rotated.1, 1);
         assert_ne!(rotated.0, results[0].0);
-        assert_eq!(state.next("first").unwrap(), (results[0].0.clone(), 9));
+        assert_eq!(state.next(&first).unwrap(), (results[0].0.clone(), 9));
     }
 
     #[test]
