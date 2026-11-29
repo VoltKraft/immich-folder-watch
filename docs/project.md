@@ -81,6 +81,12 @@ components with verified prerequisites. Run the outstanding ARM64 observations
 on the candidate when a suitable system becomes available. They remain required
 for candidate acceptance. [Deferred tests and execution conditions](rust/acceptance.md#deferred-windows-arm64-tests).
 
+On November 29 the user selected continued compatibility with Linux HTTP
+Digest proxies offering MD5 or SHA-256. Both CodeQL password-hashing
+findings for the protocol response remain open for candidate acceptance.
+The Rust CodeQL gate continues to fail on reported findings.
+[Decision and evidence](rust/acceptance.md#linux-digest-proxy-findings).
+
 The following acceptance criteria are fixed for this run. Their evidence is
 conjunctive: a missing required platform/test/artifact remains open.
 

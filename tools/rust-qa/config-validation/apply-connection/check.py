@@ -93,9 +93,12 @@ def platform_trust(out, der, disposable_windows_user):
     shell = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
 
     def store(operation):
+        # The disposable account can need time to inspect the public certificate
+        # in the Windows confirmation dialog for a store change.
+        timeout = 120 if operation in ("add", "remove") else 30
         subprocess.run([str(shell), "-NoLogo", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
                         "-File", HERE / "windows-trust.ps1", operation, certificate, fingerprint],
-                       check=True, timeout=30, stdin=subprocess.DEVNULL)
+                       check=True, timeout=timeout, stdin=subprocess.DEVNULL)
 
     store("absent")
     receipt = {"scope": "CurrentUser/Root", "caDerSha256": fingerprint, "absentBefore": True,

@@ -1002,6 +1002,65 @@ include proxies offering either algorithm independently.
 [Windows workspace and compiler logs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254986730) ·
 [CodeQL report](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254990259).
 
+The local Windows Server 2025 x64 guest at `6789414` passed 170 tests across
+32 workspace executables, 14 access cases, 53 transport cases, 16 system
+proxy cases, and the 122-file YAML exchange. The storage readback verified
+1,204 files. The interactive import of the temporary public CA timed out in
+two trials. Both trials verified its absence afterwards. The guest shut down
+and released its 3072 MiB. The local receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261129/rw03-http-apply/verified.json`
+(SHA-256 `e652651258ba7fdc35c8fc46800b83b6118f1c370f2dce28eab607bbbdae1fbd`).
+
+At `9a96660` Fedora and Ubuntu x64 and ARM64 each passed 183 workspace
+tests and all 18 native steps, including the same 2/4/0 application trial.
+Each Ubuntu transport program passed 30 unit tests and 76 wire cases. Windows
+ARM64 passed 24 unit tests and 53 wire cases. Each of the three transport
+programs passed all 14 API access scenarios. The Windows ARM64 workspace
+start succeeded with its pinned compiler. Clippy then stopped on an unused
+URL import in the ordinary Windows build before the test for an untrusted
+issuer. The import is needed by the Linux and Realtime configurations.
+Limiting the import to those two configurations cleared the original Clippy
+diagnostic for both Windows target architectures in the isolated module check.
+The four ordinary target selections and both Windows source indices
+reproduced the previously archived inputs.
+[Native workspace](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256791324) ·
+[Transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256791349).
+
+#### Linux Digest proxy findings
+
+On November 29 the user retained compatibility with existing HTTP Digest
+proxies and left both `rust/weak-sensitive-data-hashing` findings open.
+They block acceptance. Independent review traced both Linux findings from
+the configured proxy password to the digest used in the proxy response.
+Only that response is sent. The nonce cache holds a hash of the server nonce,
+a random client nonce and a counter. The process computes the protocol hash
+in memory. A party that observes an exchange on an unencrypted proxy hop can
+still try candidate passwords offline. SHA-256 is preferred when offered
+alongside MD5. The original client also supports a proxy offering either
+algorithm alone. The Linux report at `9a96660` contains exactly these two
+findings at lines 28 and 29 of `digest_proxy.rs`. The previous six other
+Linux findings cleared. The Windows report has zero findings. Both scans
+covered all 87 tracked files and completed 40 queries without extraction
+errors. The two Linux findings keep the overall gate red.
+[Protocol definition](https://www.rfc-editor.org/rfc/rfc7616.html#section-3.4.2) ·
+[CodeQL rule](https://codeql.github.com/codeql-query-help/rust/rust-weak-sensitive-data-hashing/) ·
+[Original Linux scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46254990259) ·
+[Follow-up scan](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46256796331).
+
+#### Shipping API key fallback
+
+An in-process HTTP handler exercised the public access checker from the signed
+3.0.4 Linux x64 package. Across 72 response sequences the checker accepted
+39 keys, reported five rejections and returned its inconclusive diagnostic in
+28 cases. For all 68 sequences with an inconclusive album GET it sent a POST
+to `assets` under the original API base. The multipart body contained no
+media or fields. Its opening and closing delimiters surrounded one CRLF and
+used the same fresh boundary as the quoted Content-Type parameter. The
+original requests, bodies, responses and CLR provenance check are recorded in
+`artifacts/rust/rw03-key-fallback-reference/original-01/`. Receipt SHA-256
+`42f6d64e370bed3bbea49e7978d92203685162c60af1e0debb2e17ccca370b49`.
+The current ordinary Rust check exposes this continuation to its caller.
+
 ### RW-03 initialization of existing databases
 
 The [initializer](../../rust/crates/ifw-persistence/src/initialization.rs)

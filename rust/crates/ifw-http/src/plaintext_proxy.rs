@@ -8,9 +8,11 @@ use hyper::Uri;
 use hyper::{Request, StatusCode, client::conn::http1};
 #[cfg(feature = "realtime")]
 use hyper_util::rt::TokioIo;
+#[cfg(any(target_os = "linux", feature = "realtime"))]
+use reqwest::Url;
 #[cfg(feature = "realtime")]
 use reqwest::{Body, Upgraded};
-use reqwest::{Url, header, header::HeaderValue};
+use reqwest::{header, header::HeaderValue};
 #[cfg(feature = "realtime")]
 use tokio::{
     io::{AsyncRead, AsyncWrite},
