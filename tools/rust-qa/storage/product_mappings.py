@@ -9,6 +9,7 @@ import subprocess
 
 from evidence import sha256, write_json
 from product_initialization import ROOT, RUNTIME_VERSION, standalone, state
+from product_recovery import command
 
 
 MARKER = b"ifw-mapping-operations-v1"
@@ -61,6 +62,73 @@ def expected_state(previous, entries, fixture, mode):
     return version, catalog, {**tables, "sync_entries": sorted(rows.values())}
 
 
+def delete_exchange(profile, fixture, mode, first_writer, writer, oracle, identity, env):
+    area = profile / "deletions"
+    area.mkdir(mode=0o700)
+    seed = area / "seed.db"
+    shutil.copyfile(standalone(profile / "second.db"), seed)
+    version, catalog, original = state(seed)
+    account = fixture["Account"]
+    repaired = fixture["Repairs"][0]["OriginalEntry"]["RelativePath"]
+    active, = [r for r in original["sync_entries"] if r[1] == account and r[4] == repaired]
+    tombstone, = [r for r in original["sync_entries"] if r[1] == account and r[11] == 1]
+    if active[11] != 0 or not any(j[1:4] == (account, active[3], active[5]) for j in original["sync_timestamp_repairs"]):
+        raise ValueError("Expected an active mapping with its pending timestamp repair")
+
+    # Keep the exact file name in a second source and in the signed fixture's second account.
+    sibling = fixture["Source"] + "-Sibling"
+    suffix = "-SIBLING" if mode == "insensitive" else "-Sibling"
+    controls = []
+    for row in (active, tombstone):
+        controls.append((-(2 * row[0]), fixture["OtherAccount"], *row[2:]))
+        controls.append((-(2 * row[0] + 1), account, sibling, row[3] + suffix, *row[4:]))
+    with closing(sqlite3.connect(seed)) as db:
+        db.executemany("INSERT INTO sync_entries(rowid,account_scope,source_path,source_key,relative_path,"
+                       "relative_path_key,asset_id,album_name,file_size,last_write_time_utc,direction,status,"
+                       "last_synchronized_at_utc,tombstone_expires_at_utc) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)", controls)
+        db.commit()
+    expected = {**original, "sync_entries": sorted(original["sync_entries"] + controls)}
+    if state(seed) != (version, catalog, expected):
+        raise ValueError("Incorrect source or account control before deletion")
+    previous = seed
+    previous_hash = sha256(seed)
+    result = {"seed": previous_hash, "steps": []}
+    other_writer = "csharp" if first_writer == "rust" else "rust"
+    for name, row, engine, removed in (("remove-active", active, first_writer, True),
+            ("repeat-active", active, other_writer, False), ("remove-tombstone", tombstone, other_writer, True),
+            ("repeat-tombstone", tombstone, first_writer, False)):
+        step = area / name
+        step.mkdir(mode=0o700)
+        database = step / "state.db"
+        shutil.copyfile(standalone(previous), database)
+        if sha256(database) != previous_hash:
+            raise ValueError("Deletion did not start on the previous closed generation")
+        (step / "qa.marker").write_bytes(MARKER)
+        write_json(step / "delete.json", dict(AccountScope=row[1], SourcePath=row[2], RelativePath=row[4],
+                                              ExpectedRemoved=removed))
+        shipping = [*oracle, step, mode, "delete"]
+        if engine == "rust":
+            receipt = command([writer, step, mode, "delete"], env, step / "write.json")
+            wanted = {"removed": removed, "failedWrites": 0}
+        else:
+            receipt = command([*shipping, "write"], env, step / "write.json")
+            wanted = {**identity, "operation": "write", "absent": True, "removed": removed}
+        if receipt != wanted:
+            raise ValueError("Unexpected committed mapping deletion receipt")
+        if removed:
+            expected["sync_entries"].remove(row)
+        if state(database) != (version, catalog, expected):
+            raise ValueError("The mapping deletion changed unexpected rows or schema")
+        readback = command([*shipping, "read"], env, step / "reopen.json")
+        if (readback != {**identity, "operation": "read", "absent": True, "removed": None}
+                or state(database) != (version, catalog, expected) or sha256(previous) != previous_hash):
+            raise ValueError("The shipping reopen or original generation differs")
+        previous, previous_hash = database, sha256(database)
+        result["steps"].append(dict(name=name, writer=engine, removed=removed, database=previous_hash,
+                                    rowid=row[0], remaining=len(expected["sync_entries"])))
+    return result
+
+
 def run(output, writer, assembly, dotnet, env, os_name, arch):
     output = output.resolve()
     if not output.is_relative_to(ROOT / "artifacts/rust"):
@@ -76,6 +144,8 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
     binaries = {name: sha256(file) for name, file in (("writer", writer), ("assembly", assembly), ("core", core))}
     oracle = [dotnet, "exec", "--fx-version", RUNTIME_VERSION, "--roll-forward", "Disable", assembly, "--product-mappings"]
     result = {"os": os_name, "arch": arch, **binaries, "runtime": RUNTIME_VERSION, "modes": {}}
+    identity = {"os": os_name, "arch": arch, "runtime": RUNTIME_VERSION, "assembly": binaries["assembly"], "core": binaries["core"]}
+    result["deletions"] = {}
     for mode in ("sensitive", "insensitive"):
         directory = output / mode
         directory.mkdir()
@@ -124,6 +194,8 @@ def run(output, writer, assembly, dotnet, env, os_name, arch):
             result["modes"].setdefault(mode, {})[profile.name] = {
                 "events": events, "donor": before, "first": sha256(profile / "first.db"),
                 "second": sha256(profile / "second.db"), "finalEntryRows": len(expected[2]["sync_entries"])}
+            result["deletions"].setdefault(mode, {})[profile.name] = delete_exchange(
+                profile, fixture, mode, first_writer, writer, oracle, identity, env)
         if sha256(donor) != before:
             raise ValueError("The original synthetic mapping fixture changed")
     write_json(output / "result.json", result)

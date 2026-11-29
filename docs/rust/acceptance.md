@@ -1565,6 +1565,17 @@ corrected source and both example identities. The before-and-after receipt is
 `artifacts/rust/rw03-source-read-replay/paired-negative-02/result.json` (SHA-256
 `41752acc8283a362418fa006f8ec3482a3bb055ebf1ca22159c7f72e826b49bf`).
 
+At `e1416ec`, eight Fedora trials paused the real worker inside a pinned
+SQLite read transaction. The peer changed three rows on a second
+connection. Its WAL commit completed while the original source listing
+or indexed file lookup was paused. That lookup returned the old values.
+The next request saw the committed rows or refused a newly unexplained
+file key. With a rollback journal the peer's commit returned SQLITE_BUSY.
+After the peer rolled back, both requests returned the original state.
+All worker connections reported zero writes. The per-case rows and native
+program hashes are in `artifacts/rust/rw03-source-read-replay/inflight/native-02/result.json`
+(SHA-256 `5366ea86a996e184de18d05464fa6c16ce93725f331d1472a99c880b6d8a2126`).
+
 ### RW-03 removing one file mapping
 
 The shipping worker calls `DeleteAsync` during a rename or after successful
@@ -1589,6 +1600,19 @@ the original rollback or WAL journal family. The shipping store selected
 WAL on open in both cases.
 `artifacts/rust/rw03-delete-signed/differential-final/result.json` has SHA-256
 `4ab3a8f5aba2d6f44e172415e76ca62a13db76a1f41d3b0459140c6bbb08142d`.
+The same 84 states matched on the reviewed product sources at `e1416ec`.
+The signed comparison and the 65 source and manifest hashes are bound in
+`artifacts/rust/rw03-delete-signed/bound-e1416ec.json` (SHA-256
+`5fc9ad55faae5fbae775318e03071760bc5eba9dad5f400e3d0fef5143c765d2`).
+
+The permanent native comparison extends both writer orders with a repaired
+active mapping, a tombstone and their repeated deletions. Each of its 16
+closed databases was reopened by the shipping store on Fedora. Eight first
+deletions removed a row and eight repeats reported absence. Matching files
+in the other account and source, plus the original repair, survived every
+operation. An independent SQLite reader compared their physical row IDs,
+columns and catalog with the prior generation.
+[Native procedure](../../tools/rust-qa/storage/README.md#exchanging-ordinary-mapped-entries).
 
 The directory-rename path in the shipping worker alternates a removal and
 an upsert for each moved file. At `10fe134` each operation discarded the

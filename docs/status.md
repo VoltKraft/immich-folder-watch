@@ -41,6 +41,16 @@ file. With 16,384 stored files, each following pair took a median of
 applicable identity checks. The previous medians were 823 ms and 945 ms.
 [Mapping consistency review](rust/acceptance.md#rw-03-source-and-file-mapping-reads).
 
+At `e1416ec` Fedora passed 224 workspace tests and all 18 native validation
+steps. Both the 294 signed source and file requests and the 84 signed
+deletion states agreed with the revised worker. Eight more trials paused a
+source or file read during a concurrent write. WAL readers retained their
+original snapshot, and the rollback journal prevented the competing commit.
+The permanent two-writer deletion fixture now reopens all 16 closed
+generations with .NET on Fedora.
+[Read isolation](rust/acceptance.md#rw-03-source-and-file-mapping-reads) ·
+[Deletion and rename comparisons](rust/acceptance.md#rw-03-removing-one-file-mapping).
+
 The Rust runtime now checks normalized server settings, API keys, watch
 sources, scheduling and logging together before Save and Apply. An unresolved
 URI stops this check before directory lookup. At

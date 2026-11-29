@@ -205,6 +205,15 @@ It also compares the complete schema, journal, album and account history
 with the original fixture. The two phase databases, requests, readbacks and
 native program hashes are in `product-mappings/`.
 
+Each writer order continues on a fresh copy of its second database. The
+Rust worker and shipping store take turns deleting the repaired active mapping
+and a tombstone, then repeating each deletion. One row disappears on the
+first call. The second call reports that the row is absent. A fresh shipping
+process reads each resulting database. The fixture checks the entire schema
+and all four tables, including the orphaned repair and same-name rows in a
+different account and source. Under each writer order, `deletions/` holds
+the seed, four closed generations, requests and separate reopen results.
+
 ### Reading a source and individual files
 
 The fixture includes a source label and filename whose uppercase spellings
