@@ -483,6 +483,15 @@ Flatpak runtime and assemblies. Its receipt in
 `artifacts/rust/rw03-prepare-save-readback/signed-readback/verified.json`
 has SHA-256 `7ad92791c92de47c908516bffbfbc476898483bd0dc07a4f699f79b2b2fbc3e2`.
 
+The [shipping apply service](../../src/ImmichFolderWatch.App.Shared/Services/ConfigApplyService.cs)
+validates and serializes a runtime copy with resolved paths. The Rust
+`EditableConfig::runtime_settings` operation retains the draft spellings,
+resolves the source and log paths relative to the explicit profile directory,
+and preserves the original file identity on serialization. The runtime model
+bounds the total size of the resolved paths. These operations perform no
+directory admission or network access. Live publication and restart require
+the remaining local, access and writer-ownership checks.
+
 At `58de610` the native workspace passed 118 tests on each Ubuntu target
 and 110 on each Windows target. Each host checked four original approvals
 and four same-length replacements. Database, WAL, SHM and prior backup

@@ -66,6 +66,13 @@ reader confirmed twelve config verdicts and reopened four recovered pairs.
 The signed replay in `artifacts/rust/rw03-product-yaml-signed/paired-8c795b9-final/verified.json`
 has SHA-256 `65721336f54312302e7c1fca06b2eb1399b6ac69caa8afefcaecfe5353904a7c`.
 
+The Rust persistence crate can now prepare the runtime configuration that
+Save and Apply inspects. It resolves source and log paths on a copy of the
+draft and serializes that copy with the original file digest. Its 14 library
+tests and Clippy passed on Fedora x64. Local validation, Immich permission
+checks, exclusive file replacement and worker restart are the remaining
+steps in the shipping apply sequence.
+
 The first RW-03 product adapter reads transfer mappings, tombstones and the
 account sync times from detached SQLite v1 backups. On Fedora x64 the reader
 matched every field in four C# fixtures and six backups taken after the signed

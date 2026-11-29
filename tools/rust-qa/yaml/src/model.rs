@@ -609,12 +609,34 @@ impl RawConfig {
 }
 
 impl Config {
-    pub fn runtime(&self, profile: &Path) -> Result<Self, &'static str> {
-        let mut result = self.clone();
-        for source in &mut result.watch.sources {
-            source.path = normalize_path(&source.path, profile)?;
+    /// Resolve the draft's paths for the native host without opening the configured directories.
+    pub fn runtime(&self, profile: &Path) -> Result<Self, crate::codec::Failure> {
+        use crate::codec::{Failure, MAX_TEXT_BYTES};
+        let base = profile.to_str().ok_or(Failure::InvalidPath)?;
+        if !profile.is_absolute() || base.contains('\0') {
+            return Err(Failure::InvalidPath);
         }
-        result.logging.log_directory = normalize_path(&result.logging.log_directory, profile)?;
+        if base.len() > MAX_TEXT_BYTES {
+            return Err(Failure::Budget);
+        }
+        // The shipping loader takes GetFullPath(configDirectory) once, before
+        // processing the individual fields. Collapse redundant base components here too.
+        let base = full_path(profile)?;
+        let profile = Path::new(&base);
+        let mut result = self.clone();
+        let paths = result
+            .watch
+            .sources
+            .iter_mut()
+            .map(|source| &mut source.path);
+        let mut remaining = MAX_TEXT_BYTES;
+        for path in paths.chain(std::iter::once(&mut result.logging.log_directory)) {
+            let resolved = normalize_path(path, profile)?;
+            remaining = remaining
+                .checked_sub(resolved.len())
+                .ok_or(Failure::Budget)?;
+            *path = resolved;
+        }
         Ok(result)
     }
 
@@ -634,19 +656,44 @@ impl Config {
     }
 }
 
-fn normalize_path(value: &str, profile: &Path) -> Result<String, &'static str> {
+fn normalize_path(value: &str, profile: &Path) -> Result<String, crate::codec::Failure> {
+    use crate::codec::Failure;
     if value.is_empty() {
         return Ok(String::new());
     }
-    if value.contains('\0') || !profile.is_absolute() {
-        return Err("unsupported configuration path");
-    }
-    let path = profile.join(value);
-    if !path.is_absolute() {
-        return Err("drive-relative configuration path is not qualified");
+    if value.contains('\0') {
+        return Err(Failure::InvalidPath);
     }
     #[cfg(windows)]
-    let result = std::path::absolute(&path).map_err(|_| "native configuration path failed")?;
+    {
+        // .NET resolves a rooted or drive-relative spelling against the process's
+        // native drive context. Only an unrooted spelling uses the config directory.
+        let path = Path::new(value);
+        if path.has_root()
+            || matches!(
+                path.components().next(),
+                Some(std::path::Component::Prefix(_))
+            )
+        {
+            return full_path(path);
+        }
+        // PathBuf::push rewrites dot segments on a verbatim base. Path.Combine
+        // only inserts the separator before GetFullPath.
+        let mut combined = profile.as_os_str().to_owned();
+        if !matches!(combined.as_encoded_bytes().last(), Some(b'/' | b'\\')) {
+            combined.push("\\");
+        }
+        combined.push(value);
+        full_path(Path::new(&combined))
+    }
+    #[cfg(not(windows))]
+    full_path(&profile.join(value))
+}
+
+fn full_path(path: &Path) -> Result<String, crate::codec::Failure> {
+    use crate::codec::Failure;
+    #[cfg(windows)]
+    let result = std::path::absolute(path).map_err(|_| Failure::InvalidPath)?;
     #[cfg(not(windows))]
     let result = {
         let mut result = PathBuf::from("/");
@@ -657,7 +704,7 @@ fn normalize_path(value: &str, profile: &Path) -> Result<String, &'static str> {
                     result.pop();
                 }
                 Component::RootDir | Component::CurDir => {}
-                Component::Prefix(_) => return Err("unsupported configuration path"),
+                Component::Prefix(_) => return Err(Failure::InvalidPath),
             }
         }
         result
@@ -665,10 +712,10 @@ fn normalize_path(value: &str, profile: &Path) -> Result<String, &'static str> {
     let mut result = result
         .into_os_string()
         .into_string()
-        .map_err(|_| "non-Unicode configuration path")?;
-    if (value.ends_with('/') || cfg!(windows) && value.ends_with('\\'))
-        && !result.ends_with(std::path::MAIN_SEPARATOR)
-    {
+        .map_err(|_| Failure::InvalidPath)?;
+    let separator = |c| c == '/' || (cfg!(windows) && c == '\\');
+    let input = path.to_str().ok_or(Failure::InvalidPath)?;
+    if input.ends_with(separator) && !result.ends_with(separator) {
         result.push(std::path::MAIN_SEPARATOR);
     }
     Ok(result)

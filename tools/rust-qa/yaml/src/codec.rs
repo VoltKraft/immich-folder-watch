@@ -17,6 +17,7 @@ pub enum Failure {
     Budget,
     InvalidYaml,
     InvalidDocument,
+    InvalidPath,
     OutputBytes,
 }
 

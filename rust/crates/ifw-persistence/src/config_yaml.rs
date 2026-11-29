@@ -42,8 +42,39 @@ impl ConfigView<'_> {
     }
 }
 
+impl<'a> From<&'a Config> for ConfigView<'a> {
+    fn from(config: &'a Config) -> Self {
+        Self {
+            immich: &config.immich,
+            watch: &config.watch,
+            retry: &config.retry,
+            logging: &config.logging,
+            localization: &config.localization,
+        }
+    }
+}
+
 /// Settings whose original bytes decoded without replacements.
 pub struct EditableConfig(DecodedConfig);
+
+/// A normalized copy of an editable draft with source and log paths resolved for this host.
+/// Resolving path strings neither opens them nor grants access to them.
+pub struct RuntimeConfig {
+    settings: Config,
+    original_sha256: [u8; 32],
+}
+
+impl RuntimeConfig {
+    pub fn settings(&self) -> ConfigView<'_> {
+        (&self.settings).into()
+    }
+
+    /// Serialize exactly the runtime settings that the caller inspects for Save and Apply.
+    /// Local settings validation, the Immich access check and writer ownership are separate.
+    pub fn prepare_save(&self) -> Result<PreparedConfigSave, Failure> {
+        PreparedConfigSave::from_config(&self.settings, self.original_sha256)
+    }
+}
 
 /// Normalized bytes for an explicit save and the identity of the file they were edited from.
 pub struct PreparedConfigSave {
@@ -52,6 +83,18 @@ pub struct PreparedConfigSave {
 }
 
 impl PreparedConfigSave {
+    fn from_config(config: &Config, original_sha256: [u8; 32]) -> Result<Self, Failure> {
+        let yaml = codec::write(config)?;
+        // Writing expands inherited lists and aliases. Even a file within the
+        // output byte limit must also fit the reader's node and scalar limits.
+        let text = std::str::from_utf8(&yaml).map_err(|_| Failure::InvalidDocument)?;
+        codec::parse(text, codec::options(), codec::MAX_TEXT_BYTES)?;
+        Ok(Self {
+            original_sha256,
+            yaml,
+        })
+    }
+
     /// SHA-256 of the original file, including its original encoding and byte-order mark.
     pub fn original_sha256(&self) -> [u8; 32] {
         self.original_sha256
@@ -85,13 +128,7 @@ impl DecodedConfig {
     /// }
     /// ```
     pub fn settings(&self) -> ConfigView<'_> {
-        ConfigView {
-            immich: &self.settings.immich,
-            watch: &self.settings.watch,
-            retry: &self.settings.retry,
-            logging: &self.settings.logging,
-            localization: &self.settings.localization,
-        }
+        (&self.settings).into()
     }
 
     /// SHA-256 of the complete original file, including its byte-order mark.
@@ -125,6 +162,18 @@ impl EditableConfig {
         self.0.settings.retry.max_attempts = attempts;
     }
 
+    /// Normalize the current draft against the absolute directory containing config.yaml.
+    /// The returned model owns the resolved paths. The draft keeps its editing spellings.
+    pub fn runtime_settings(
+        &self,
+        profile_directory: &std::path::Path,
+    ) -> Result<RuntimeConfig, Failure> {
+        Ok(RuntimeConfig {
+            settings: self.0.settings.runtime(profile_directory)?,
+            original_sha256: self.0.original_sha256,
+        })
+    }
+
     /// Prepare normalized editing values using the shipping writer's field selection.
     /// The output contains the recognized fields and must fit the reader's
     /// document budgets. Preserve the original bytes in the recovery backup for
@@ -132,15 +181,7 @@ impl EditableConfig {
     /// result requires separate runtime validation, exclusive ownership and a
     /// check of the original digest.
     pub fn prepare_save(&self) -> Result<PreparedConfigSave, Failure> {
-        let yaml = codec::write(&self.0.settings)?;
-        // Writing expands inherited lists and aliases. Even a file within the
-        // output byte limit must also fit the reader's node and scalar limits.
-        let text = std::str::from_utf8(&yaml).map_err(|_| Failure::InvalidDocument)?;
-        codec::parse(text, codec::options(), codec::MAX_TEXT_BYTES)?;
-        Ok(PreparedConfigSave {
-            original_sha256: self.0.original_sha256,
-            yaml,
-        })
+        PreparedConfigSave::from_config(&self.0.settings, self.0.original_sha256)
     }
 }
 
@@ -163,6 +204,64 @@ pub fn decode(bytes: &[u8], rules: &TextRules) -> Result<DecodedConfig, Failure>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn runtime_save_uses_resolved_paths_and_keeps_the_draft_and_original_identity() {
+        let original = b"watch: {sources: [{path: 'unused/../Pictures/'}, {path: ''}]}\nlogging: {logDirectory: 'logs/../Logs'}";
+        let profile = LegacyTextProfile::IcuUnicode15_1;
+        let mut draft = decode_with_profile(original, profile)
+            .unwrap()
+            .into_editable()
+            .unwrap();
+        draft.set_retry_max_attempts(11);
+        let base = std::env::temp_dir().join("ifw-runtime-config-synthetic");
+        let runtime = draft.runtime_settings(&base).unwrap();
+        let save = runtime.prepare_save().unwrap();
+        assert_eq!(save.original_sha256(), draft.document().original_sha256());
+        let decoded = decode_with_profile(save.yaml(), profile).unwrap();
+        for view in [decoded.settings(), runtime.settings()] {
+            let directory =
+                base.join("Pictures").display().to_string() + std::path::MAIN_SEPARATOR_STR;
+            assert_eq!(view.watch.sources[0].path, directory);
+            assert_eq!(view.watch.sources[1].path, "");
+            assert_eq!(
+                view.logging.log_directory,
+                base.join("Logs").to_str().unwrap()
+            );
+            assert_eq!(view.retry.max_attempts, 11);
+        }
+        assert_eq!(
+            draft.document().settings().watch.sources[0].path,
+            "unused/../Pictures/"
+        );
+        assert_eq!(
+            draft.document().settings().logging.log_directory,
+            "logs/../Logs"
+        );
+    }
+
+    #[test]
+    fn runtime_refuses_a_relative_profile_and_bounds_the_total_resolved_paths() {
+        let yaml = format!("watch:\n  sources:\n{}", "    - path: Photos\n".repeat(300));
+        let draft = decode_with_profile(yaml.as_bytes(), LegacyTextProfile::IcuUnicode15_1)
+            .unwrap()
+            .into_editable()
+            .unwrap();
+        assert_eq!(
+            draft.runtime_settings(Path::new("relative")).err(),
+            Some(Failure::InvalidPath)
+        );
+        let mut deep = std::env::temp_dir();
+        for _ in 0..10 {
+            deep.push("a".repeat(120));
+        }
+        assert_eq!(draft.runtime_settings(&deep).err(), Some(Failure::Budget));
+        assert_eq!(
+            draft.document().settings().watch.sources[299].path,
+            "Photos"
+        );
+    }
 
     #[test]
     fn prepares_normalized_utf8_and_keeps_the_original_file_identity() {
