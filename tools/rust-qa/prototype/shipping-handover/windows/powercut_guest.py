@@ -47,6 +47,11 @@ def run():
     checked_seed(seed)
     emit(dict(context, event='ready', platform=native))
     active = DEST / 'active'
+    if stage == 'open-logs':
+        observer = runpy.run_path(str(Path(__file__).with_name('open_logs.py')))
+        result = observer['trial'](seed)
+        emit(dict(context,event='opened',**result))
+        return
     if stage in ('cut-import','cut-accepted'):
         assert not DEST.exists() and not SECOND.exists()
         package = TRIAL['unpack_package']()

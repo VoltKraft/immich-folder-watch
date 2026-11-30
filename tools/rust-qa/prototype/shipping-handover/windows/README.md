@@ -265,3 +265,64 @@ down normally and released the VM slot. The tested ZIP has SHA-256
 The host replay at
 `artifacts/rust/local-windows-server-2025-x64/20261201/accepted-before-mapping-03/verified.json`
 has SHA-256 `61006129323b7f3f7cfd233831322de1bc7f0f27a1f3e7dd786c952bb1365727`.
+
+The repeat with the `11351e8` Windows ZIP cut the disconnected guest
+32.86 ms after acceptance. The host committed one asset from two full
+upload bodies, returned its original ID on recovery and saw zero later
+uploads. The original account clock and WPF mapping survived the cut.
+Both album checks passed again. One recovery attempt encountered an
+occupied loopback port before sending a request. A fresh overlay from
+the same cut passed with the identical recovery DVD. The replay at
+`artifacts/rust/local-windows-server-2025-x64/20261201/accepted-before-mapping-11351e8/verified.json`
+has SHA-256 `74f5ac8a6ef4f378f27b1d1511b5347bb24cf84aa8386f3c216e7bd67fc12a8b`.
+
+### Open the saved log destination on Windows
+
+Run the `open-logs` DVD on a fresh stopped copy of the retired WPF donor.
+Use the same matching compiler archives, portable ZIP and 2048 MiB Windows
+x64 console as the upload recovery trial.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+python3 -B "$tests/import_disc.py" open-logs "$out/open-logs" "${pair[@]}" --package "$portable_zip"
+python3 -B "$tests/powercut_host.py" "$out/open-logs" "$retired_overlay_control"
+```
+
+Sign in on the disposable standard account and run `D:\run.cmd`. The
+ordinary worker imports the shipping profile, uploads one synthetic photo
+and quits. The retired MSI's Event Log source must be absent. The
+[editor observer](open_logs.ps1) physically clicks **Open logs** from the
+connection page in the next process and compares the visible row with the
+prior worker's timestamped transfer. Closing the log must remove that row
+from the connection page.
+
+The observer then tests the stored relative path `logs` on both profiles.
+On the imported copy, Explorer must show `logs` under the original WPF
+configuration directory. On an ordinary portable profile, it must show
+`active\logs` inside that profile. The observer reads the timestamped
+settings-save entry from the new `immich-folder-watch-rust-YYYYMMDD.log`.
+It verifies the original WPF day's log by NTFS file ID, size and digest.
+When replaying on another date, it also places an exact copy of that old
+log under the current shipping day’s filename in the disposable guest.
+Each check records the visible Explorer
+window handle and actual Shell folder, monitors the original worker
+process and quits through the editor. The original WPF YAML, database
+bytes and NTFS identities are checked after all three runs. Replay the
+native result, package and shipping seed with [verify_logs.py](verify_logs.py)
+after recording the clean shutdown and shared-slot release.
+
+On the retired MSI donor, `11351e8` encountered the original WPF daily
+log with a different header and fell back to the private activity history.
+An offline NTFS read of that failed trial recorded the exact diagnostic in
+`artifacts/rust/local-windows-server-2025-x64/20261201/open-logs-01/collision.json`.
+The Windows ZIP at `5586e83` passed the three editor sessions on the same
+donor. It read the earlier upload after restart and opened both relative
+directories in Explorer. The same-day WPF file retained all 2232 bytes and
+its original file ID. A separate Rust daily file received the settings-save
+entry and subsequent worker events. All three editor processes preserved
+their watcher and exited through Quit. An earlier host-terminated attempt
+with the same final DVD ended before its UI result. The successful repeat
+completed with ACPI shutdown and released the shared 2048 MiB slot. Its
+replay at
+`artifacts/rust/local-windows-server-2025-x64/20261201/open-logs-5586e83/verified.json`
+has SHA-256 `ca0ee28e9a7b75a36185b2432b1883daa93b0eb1a394047ffe5933c1c97ceaa7`.

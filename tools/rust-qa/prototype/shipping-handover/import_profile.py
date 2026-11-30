@@ -181,7 +181,7 @@ def trial(root, profile, launch, ref, pins):
             lines = rust_day.read_text()
             assert 'Worker: Scan finished. Uploaded 1,' in lines and 'Worker: Folder monitoring stopped.' in lines
             assert fixture['KEY'] not in lines and not (active / 'logs').exists()
-            log_check.update(rustName=rust_day.name, rustInode=rust_day.stat().st_ino, rustSha256=sha(rust_day),
+            log_check.update(rustName=rust_day.name, rustInode=rust_day.stat().st_ino, rustSha256AfterGui=sha(rust_day),
                              directory=report['viewer']['directory'], originalUnchanged=True)
         assert peer.uploads == [original.read_bytes(), added.read_bytes()]
         after = rows(active / state.name, immutable=not (active / 'sync-state.db-wal').exists())
@@ -203,6 +203,10 @@ def trial(root, profile, launch, ref, pins):
         assert copy.parent == destination and sha(copy / config.name) == initial[config.name][1]
         assert sha(copy / state.name) == recovery['databaseSha256'] and rows(copy / state.name, immutable=True) == after
         assert retained_source() == initial
+        if log_check:
+            assert day.stat().st_ino == log_check['shippingInode'] and sha(day) == log_check['shippingSha256']
+            assert rust_day.stat().st_ino == log_check['rustInode']
+            log_check['rustSha256'] = sha(rust_day)
         # Installer operations and both writers are stopped in this private desktop.
         # Prepare both exported files before replacing the entire retired directory.
         prior = profile.with_name('before-rust-import')

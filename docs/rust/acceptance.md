@@ -74,6 +74,28 @@ response. The account clock and mapping are subsequently written in separate
 transactions.
 [Source revisions, native evidence and package hashes](../status.md#recovering-an-upload-accepted-before-its-local-mapping).
 
+### Reading logs from the saved profile
+
+The `11351e8` native GNOME Wayland editor read a timestamped worker entry
+from its previous session while the current watcher was running. The saved
+YAML and an unsaved URL edit survived the action. GNOME Files subsequently
+opened the exact directory resolved from a relative saved file-logging path.
+The Windows .NET profile retained `eventLog` in its settings after the
+shipping MSI removed the associated event source.
+[Native application and file manager observations](../status.md#opening-the-saved-log-destination).
+
+On GNOME at `5586e83`, the released .NET 3.0.4 client wrote its real daily
+file before the switch. Two Rust GUI launches and a checkpoint wrote a
+separate Rust daily file beside it. The SHA-256 and inode of the .NET
+file matched the pre-import values. On return, .NET opened both transfer
+mappings from the Rust checkpoint. The same product revision on the local
+Windows x64 VM displayed the previous upload after MSI removal. Its two
+Explorer windows showed the correct saved relative directories for an
+imported and a fresh profile. The WPF daily file retained its NTFS file
+ID and digest beside the day's Rust file. All three native editors quit
+normally.
+[Native package and daily log receipts](../status.md#keeping-the-net-and-rust-daily-logs-in-the-same-folder).
+
 ## Baseline and provenance
 
 The retained ordinary x64 editor at `4176ed7` passed all eleven WPF limits on

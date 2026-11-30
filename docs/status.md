@@ -2,6 +2,119 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Keeping the .NET and Rust daily logs in the same folder
+
+The `5586e83` prototype writes external file logs as
+`immich-folder-watch-rust-YYYYMMDD.log`. The released .NET desktop can
+already have written `immich-folder-watch-YYYYMMDD.log` that day. Both
+sets of files remain visible in the selected directory. The private Rust
+activity history retains its existing names and format.
+
+On the preceding `11351e8` Windows build, the imported editor showed the
+history after MSI removal. Switching the same profile to relative file
+logging then fell back to the private history because that day's .NET file
+already existed. The offline NTFS observation is
+`artifacts/rust/local-windows-server-2025-x64/20261201/open-logs-01/collision.json`
+(SHA-256 `4420163c1c2fadc2f8ceddb6222cdd918429fc2d84f01a20b033469ff6bba928`).
+The signed .NET Flatpak reproduced the same collision under GNOME in
+`artifacts/rust/prototype/11351e8/gnome-import-file-logs-baseline/result.json`
+(SHA-256 `7f60942087cdae957b1ab491a8c601ad62504317847a1d8d87ec84906dcb4fdc`).
+
+The Linux package is
+`artifacts/rust/prototype/5586e83/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `910294cf4d7c65846bf31aadb4cff5794fa653173adc07acf5908cfd563057c8`).
+The signed .NET 3.0.4 Flatpak wrote a 2,602-byte daily log in its configured
+relative folder. The Rust GUI opened the imported profile twice, uploaded
+one new photo and kept both mappings. Its new daily log was 774 bytes after
+the checkpoint. The original .NET file retained its inode and SHA-256.
+The reinstalled .NET desktop read the returned checkpoint. The final hashes
+of both files also matched the preserved copy of the retired donor.
+[GNOME switch procedure](../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net).
+The receipt is `artifacts/rust/prototype/5586e83/gnome-import-file-logs-02/result.json`
+(SHA-256 `6d052800758812ae83137ddbd8da4ac3efdd035963bd3bb6f58b533829326833`).
+The GNOME Wayland history and GNOME Files tests passed with this package
+(`artifacts/rust/prototype/5586e83/gnome-logs/result.json`, SHA-256
+`95cc1fdcd1e92b28e5513b710ace2ed98f428cacf5005a6d1569868a9e36eb4c`).
+The packaged worker recovered the existing asset and album in all five
+real Immich 3.4.2 cases
+(`artifacts/rust/prototype/5586e83/accepted-upload-real-immich/result.json`,
+SHA-256 `2d638170d76dfb5f6d1fe45989fa662675d19e0f4d66ca4065be91d939b119a3`).
+The workspace passed 379 tests, including preservation of a foreign file
+and a hard link occupying the new Rust log name. All four opt-in HTTPS
+tests passed separately.
+
+The matching Windows package is
+`artifacts/rust/prototype/5586e83/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `027f8e29bd41277be3fd82c5bff050681283bfd2de5bcdde39ce5937f107dfc1`).
+On the local 2048 MiB Windows Server 2025 x64 VM, the imported profile
+showed the previous upload entry after removal of the MSI event source.
+Explorer opened the original .NET configuration's `logs` directory for
+the imported profile and `active\logs` for a separate portable profile.
+The three editor processes kept their watchers during each action and
+quit normally. The actual 2,232-byte WPF daily file kept its NTFS file ID
+and SHA-256. A distinct Rust file contained the new entries. The first
+host supervisor exited on SIGTERM before it produced a complete result.
+The same test DVD passed on a fresh overlay, including ACPI shutdown and
+release of the guest slot. The independently replayed Windows result is
+`artifacts/rust/local-windows-server-2025-x64/20261201/open-logs-5586e83/verified.json`
+(SHA-256 `ca0ee28e9a7b75a36185b2432b1883daa93b0eb1a394047ffe5933c1c97ceaa7`).
+[Windows test procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#open-the-saved-log-destination-on-windows).
+
+Both archives support a manual switch from a retired .NET installation.
+Installer-driven profile migration and the release-candidate platform
+matrix remain open.
+
+### Opening the saved log destination
+
+The `11351e8` prototype reads the saved logging target when the user
+chooses **Open logs**. Relative file logging paths resolve against the same
+configuration directory used by the worker. Journal logging on GNOME and
+an unavailable Windows event source show saved worker activity together
+with current desktop messages. The private history contains up to 120
+complete lines and 256 KiB. No database or writer lock is needed to read it.
+[Operator guide](rust/prototype.md).
+
+On GNOME Shell 51.1 Wayland, a first editor uploaded a synthetic photo and
+quit. The reopened editor displayed the exact timestamped upload entry from
+the prior process. An edited, unsaved API URL, the saved YAML and the running
+watcher all survived the click. A third launch opened a saved relative log
+directory in GNOME Files. Its D-Bus service reported the expected directory
+URI. The preceding `7599ce2` GUI had failed the same history assertion.
+The native GUI result is `artifacts/rust/prototype/11351e8/gnome-logs/result.json`
+(SHA-256 `3b97cdb96195f6e52daab17287a027e2b4aea554f1b9bf9f3a23815ba14acaf4`).
+The tested Linux archive is
+`artifacts/rust/prototype/11351e8/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `4dc76f3e6627b165e21f420746a23572c595e98abfb7139492219027d58cb176`).
+
+The same Linux package passed the signed .NET 3.0.4 Flatpak switch, two
+GNOME launches and return to .NET. It also repeated all five accepted-upload
+cases against Immich 3.4.2. The receipts are
+`artifacts/rust/prototype/11351e8/gnome-import/result.json`
+(SHA-256 `27ed3055bccf11d4e3c7e2f7057b23318b51d3a253438fc3315e3d95d57cf548`)
+and `artifacts/rust/prototype/11351e8/accepted-upload-real-immich/result.json`
+(SHA-256 `0296b71079f00877f1406962c9e8421cc713c6d86e8e07fa6510899f7a51cf1b`).
+The Ubuntu x64 VM also passed the server-accepted upload cold-boot trial
+with this archive. Its receipt is
+`artifacts/rust/prototype/11351e8/linux-x64/import-powercut-5ms8ul28/result.json`
+(SHA-256 `947f0fc8f29cebb21677b497aa3e02c89d3685715a59d9659db5e5ba70fa7768`).
+The local Windows x64 VM passed the matching two-boot trial with the
+`11351e8` ZIP (SHA-256 `9cad8b17c75a93af8bb61215d8378a967c6858d9fa991c3e559faca30d25d565`).
+The repeated upload matched the host's first asset. The next two scans sent
+zero originals. An earlier attempt to bind the synthetic peer's port on
+reboot failed before a request. The successful replay used the same frozen
+disk and recovery DVD in a fresh guest overlay. Its receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261201/accepted-before-mapping-11351e8/verified.json`
+(SHA-256 `74f5ac8a6ef4f378f27b1d1511b5347bb24cf84aa8386f3c216e7bd67fc12a8b`).
+The native workspace passed 377 tests. The four opt-in HTTPS tests and
+eight desktop tests passed separately. Clippy passed for the worker and GUI.
+The ordinary GNOME editor also passed live settings changes, failed apply
+and recovery, upload and download progress, background watching, restart,
+notifications and German localization. The first run recorded all checks
+before its outer process received SIGTERM during cleanup. The repeat exited
+successfully. Its result is
+`artifacts/rust/prototype/11351e8/gnome-sync-regression-02/result.json`
+(SHA-256 `e0418d289e3009a61aaa957a79cd933f0d3aa8b5d94b829a6ab706d7f3f24ce1`).
+
 ### Recovering an upload accepted before its local mapping
 
 The resumed `M-RUST-IMPLEMENTATION-20261114` goal continues from the two
