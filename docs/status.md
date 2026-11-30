@@ -11,6 +11,12 @@ The original YAML retained its inode and bytes, and a private sibling
 started normally for each layout.
 [Ordinary startup trial](../tools/rust-qa/prototype/linux_profile_location.py).
 
+Review found two other ways of reaching these directories on Linux.
+The regression trial reproduced creation through an alternate case spelling on
+a casefold-enabled tmpfs and through the original location of a subtree mounted
+inside the protected directory. The corrected worker checks directory identities
+and mount origins before creating the first missing component.
+
 The worker now accepts an explicitly selected .NET test directory with
 `inspect-legacy DIRECTORY`. It reads the bounded YAML through the original
 file handle and reports the number of configured folders and occupied

@@ -7,7 +7,10 @@ use std::{
     io::Read,
     os::{
         fd::AsRawFd,
-        unix::{ffi::OsStringExt, fs::OpenOptionsExt},
+        unix::{
+            ffi::OsStringExt,
+            fs::{MetadataExt, OpenOptionsExt},
+        },
     },
     path::{Path, PathBuf},
 };
@@ -81,6 +84,8 @@ struct Location<'a> {
     device: &'a [u8],
     within_volume: PathBuf,
     visible: PathBuf,
+    existing: PathBuf,
+    directory: fs::File,
 }
 
 impl<'a> Location<'a> {
@@ -105,7 +110,11 @@ impl<'a> Location<'a> {
             .iter()
             .find(|m| m.id == id)
             .ok_or("Linux mount changed during recovery selection")?;
-        let visible = current.join(suffix);
+        // Use the kernel's spelling of the held directory. realpath can keep
+        // the supplied casing on a casefold mount, while mountinfo names the
+        // stored directory entry.
+        let existing = fs::read_link(format!("/proc/self/fd/{}", file.as_raw_fd()))?;
+        let visible = existing.join(suffix);
         let within_volume = mount
             .root
             .as_ref()
@@ -115,7 +124,32 @@ impl<'a> Location<'a> {
             device: &mount.device,
             within_volume,
             visible,
+            existing,
+            directory: file,
         })
+    }
+
+    fn contains_by_identity(&self, selected: &Self) -> Result<bool> {
+        let protected = self.directory.metadata()?;
+        let required = self.visible.strip_prefix(&self.existing)?;
+        for parent in selected.existing.ancestors() {
+            // Until the reserved name exists we cannot ask for its inode.
+            // Under the same pinned parent, reserve its ASCII case variants
+            // too, without relying on a probe that would write into it.
+            let mut relative = selected.visible.strip_prefix(parent)?.iter();
+            if required.iter().all(|name| {
+                relative.next().is_some_and(|part| {
+                    name.as_encoded_bytes()
+                        .eq_ignore_ascii_case(part.as_encoded_bytes())
+                })
+            }) {
+                let ancestor = fs::metadata(parent)?;
+                if ancestor.dev() == protected.dev() && ancestor.ino() == protected.ino() {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
     }
 
     fn overlaps(&self, device: &[u8], other: &Path) -> bool {
@@ -131,9 +165,20 @@ pub(crate) fn inside_shipping(selected: &Path, roots: &[PathBuf]) -> Result<bool
     let selected = Location::select(selected, &mounts)?;
     for root in roots {
         let protected = Location::select(root, &mounts)?;
+        // A subtree mounted inside the installed profile also exposes the
+        // original location used as the source of that mount.
+        let nested_mount = mounts.iter().any(|m| {
+            m.device == selected.device
+                && m.point.starts_with(&protected.visible)
+                && m.root
+                    .as_ref()
+                    .is_some_and(|r| selected.within_volume.starts_with(r))
+        });
         if selected.visible.starts_with(&protected.visible)
             || (selected.device == protected.device
                 && selected.within_volume.starts_with(&protected.within_volume))
+            || nested_mount
+            || protected.contains_by_identity(&selected)?
         {
             return Ok(true);
         }
