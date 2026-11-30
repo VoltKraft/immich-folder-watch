@@ -8,6 +8,8 @@ The third uses the same refusal, then replaces one file, rewrites another with
 the same length and modification time, deletes a third and adds a file while
 the watcher is stopped. Only the surviving queued original and a new arrival
 after restart should reach the peer.
+The last scenario finishes writing the four files during the running
+watch. Their new bytes must remain eligible through Stop and restart.
 
 From the repository root, select a commit containing the Rust worker and
 desktop and build both executables in Cargo release mode.

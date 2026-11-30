@@ -20,6 +20,7 @@ const SIGNATURE: &[u8] = b"Immich Folder Watch private Rust prototype profile v1
 pub const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
 
 pub struct Profile {
+    pub root_directory: Directory,
     pub live: PathBuf,
     pub backups: PathBuf,
     pub backup_directory: Directory,
@@ -169,6 +170,7 @@ impl Profile {
         id[..24].copy_from_slice(&active.directory().directory_identity()?.to_bytes());
         id[24..].copy_from_slice(b"IFW-PV01");
         Ok(Self {
+            root_directory: dir.clone(),
             live,
             backups,
             backup_directory,

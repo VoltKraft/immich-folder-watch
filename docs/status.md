@@ -42,6 +42,18 @@ and removals. Beyond that limit some changes can leave a server copy in
 place. Update checks are manual. Installed upgrades and remaining native
 targets follow this portable prototype.
 
+The subsequent Rust worker keeps observed `uploadNew` candidates in the
+original private profile. In native Fedora tests, four files observed at
+batch size one reached the peer exactly once across Quit and restart.
+Four pending originals also resumed after a temporary HTTP 503. When
+three of those files were replaced, rewritten or removed during downtime,
+only the unchanged queued original resumed. When their contents changed
+while the first watcher was running, it sent the four updated originals.
+In every case the pre-existing file stayed local and later arrivals
+uploaded normally. The independent review checked profile, account,
+source, file identity and inventory boundaries. The separate export of
+YAML and SQLite does not carry the private queue.
+
 ## Earlier portable x64 prototype with verified inbox cleanup
 
 The earlier `0184a23` [Rust desktop prototype](rust/prototype.md) also

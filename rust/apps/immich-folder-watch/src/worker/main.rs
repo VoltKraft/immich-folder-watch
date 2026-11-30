@@ -230,15 +230,25 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         || utc,
     )?;
     let mut worker = UploadWorker::new(&draft, session.account_scope(), &session)?;
+    worker.resume_uploads(
+        profile.root_directory.clone(),
+        profile
+            .live
+            .parent()
+            .ok_or("missing private profile root")?,
+        &profile.id,
+    )?;
     let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
     if verb == "watch" {
         record(profile, settings, activity::Event::WatchStarted);
+        let stop_requested = worker.stop_signal();
         std::thread::spawn(move || {
             for line in io::stdin().lock().lines() {
                 if !matches!(line, Ok(ref command) if command.trim() != "stop") {
                     break;
                 }
             }
+            stop_requested.store(true, std::sync::atomic::Ordering::Release);
             let _ = stop.send(());
         });
     }

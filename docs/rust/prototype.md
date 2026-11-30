@@ -32,6 +32,14 @@ database in `active` and its backups in the sibling `backups` directory.
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.
 
+The worker keeps a private queue for `uploadNew` files it has already observed.
+If you quit with transfers pending, open the same prototype profile with the same
+account and folder settings to resume. This also applies after a temporary upload
+failure. A photo added while the worker is stopped counts as an existing file
+when it next starts. A file replaced during downtime does not inherit the previous file's
+queued upload. The local queue stays with the profile when you export a
+YAML and SQLite recovery copy.
+
 Opening a configured profile starts monitoring. A fresh profile stays idle.
 To change folders or the connection while monitoring, edit the draft and select
 Save and apply. The existing watcher continues during the initial access check.

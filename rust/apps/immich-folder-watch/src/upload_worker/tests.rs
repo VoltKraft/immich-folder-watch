@@ -182,6 +182,78 @@ fn advance(worker: &mut UploadWorker) {
     }
 }
 
+#[test]
+fn upload_queue_recovers_latest_complete_generation_and_checks_its_contents() {
+    let fixture = Fixture::new();
+    let home = fixture.0.join("profile");
+    let directory = Directory::open_root(&home).unwrap();
+    let profile = [37; 32];
+    let first_scope = [1; 32];
+    let other_scope = [2; 32];
+    let media = Directory::open_root(&fixture.0.join("media"))
+        .unwrap()
+        .directory_identity()
+        .unwrap();
+    let absent_media = directory.directory_identity().unwrap();
+    let key = |s, r, p| pending::key(s, r, Path::new(p));
+    let current = key(&first_scope, media, "first.jpg");
+    let removed = key(&first_scope, media, "removed.jpg");
+    let elsewhere = key(&first_scope, absent_media, "first.jpg");
+    let ignored = key(&other_scope, media, "other.jpg");
+    let open = || pending::Journal::open(directory.clone(), &home, &profile, "first-account");
+    let mut queue = open().unwrap();
+    for k in [current, removed, elsewhere, ignored] {
+        queue.remember(k, [11; 32]).unwrap();
+    }
+    queue.save().unwrap();
+    assert!(
+        pending::Journal::open(directory.clone(), &home, &profile, "different-account")
+            .unwrap()
+            .entries
+            .is_empty()
+    );
+    assert!(
+        pending::Journal::open(directory.clone(), &home, &[55; 32], "first-account")
+            .unwrap()
+            .entries
+            .is_empty()
+    );
+    let mut queue = open().unwrap();
+    queue.retain_sources(&HashSet::from([first_scope]));
+    queue.retain_inventory(&first_scope, media, [Path::new("first.jpg")].into_iter());
+    queue.save().unwrap();
+    assert_eq!(
+        open()
+            .unwrap()
+            .entries
+            .keys()
+            .copied()
+            .collect::<HashSet<_>>(),
+        HashSet::from([current, elsewhere])
+    );
+    queue.forget(&current);
+    queue.save().unwrap();
+    assert_eq!(
+        open().unwrap().entries.keys().copied().collect::<Vec<_>>(),
+        vec![elsewhere]
+    );
+    let newest = fs::read_dir(&home)
+        .unwrap()
+        .map(|e| e.unwrap().path())
+        .find(|p| {
+            p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .ends_with("-1.pending")
+        })
+        .unwrap();
+    let mut corrupt = fs::read(&newest).unwrap();
+    corrupt[48] ^= 1;
+    fs::write(&newest, &corrupt).unwrap();
+    assert!(matches!(open(), Err(e) if e.kind() == io::ErrorKind::InvalidData));
+    assert_eq!(fs::read(newest).unwrap(), corrupt);
+}
+
 #[tokio::test]
 async fn cleanup_requires_a_fresh_id_and_matching_original_after_each_restart() {
     let fixture = Fixture::new();

@@ -480,6 +480,38 @@ pub(super) fn observe_child_file(parent: &File, name: &OsStr) -> io::Result<File
     Ok(file)
 }
 
+pub(super) fn change_stamp(file: &File) -> io::Result<[u8; 16]> {
+    #[derive(Default)]
+    #[repr(C)]
+    struct BasicInfo {
+        created: i64,
+        accessed: i64,
+        written: i64,
+        changed: i64,
+        attributes: u32,
+    }
+    let mut info = BasicInfo::default();
+    // SAFETY: FileBasicInfo (0) fills this FILE_BASIC_INFO while its handle is held.
+    if unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            0,
+            (&mut info as *mut BasicInfo).cast(),
+            size_of::<BasicInfo>() as u32,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    if info.changed == 0 {
+        return Err(denied("filesystem did not provide a file change time"));
+    }
+    let mut stamp = [0; 16];
+    stamp[..8].copy_from_slice(&info.created.to_be_bytes());
+    stamp[8..].copy_from_slice(&info.changed.to_be_bytes());
+    Ok(stamp)
+}
+
 pub(super) fn is_unlinked(file: &File) -> io::Result<bool> {
     #[derive(Default)]
     #[repr(C)]

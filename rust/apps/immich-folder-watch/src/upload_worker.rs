@@ -15,12 +15,16 @@ use std::{
     ffi::OsStr,
     io,
     path::{Component, Path, PathBuf},
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant, SystemTime},
 };
 
 mod albums;
 mod moves;
+mod pending;
 mod reconcile;
 mod repairs;
 mod watch;
@@ -168,6 +172,7 @@ enum State {
 struct Observation {
     fingerprint: Fingerprint,
     state: State,
+    from_previous_session: bool,
 }
 
 struct Unreadable {
@@ -198,6 +203,7 @@ fn media_read_error(path: &Path, error: &io::Error) -> String {
 }
 
 struct Source {
+    resume_scope: pending::Token,
     path: PathBuf,
     mapping: MappingSource,
     root: Option<Directory>,
@@ -307,9 +313,13 @@ struct Candidate {
     fingerprint: Fingerprint,
     attempts: u32,
     baseline_only: bool,
+    pending_stamp: Option<(pending::Key, pending::Token)>,
+    from_previous_session: bool,
 }
 
 pub struct UploadWorker {
+    stop_requested: Arc<AtomicBool>,
+    pending_uploads: Option<pending::Journal>,
     storage: StorageHandle,
     account: String,
     sources: Vec<Source>,
@@ -348,6 +358,10 @@ impl UploadWorker {
                 .mapping_source(&source.path)
                 .map_err(io::Error::other)?;
             sources.push(Source {
+                resume_scope: {
+                    use sha2::{Digest, Sha256};
+                    Sha256::digest(serde_json::to_vec(source)?).into()
+                },
                 root_path: path.clone(),
                 path,
                 mapping,
@@ -389,6 +403,8 @@ impl UploadWorker {
             });
         }
         Ok(Self {
+            stop_requested: Arc::new(AtomicBool::new(false)),
+            pending_uploads: None,
             storage: storage.handle(),
             account: account.to_owned(),
             sources,
@@ -407,6 +423,32 @@ impl UploadWorker {
     /// files and handles one batch after debounce, rechecking the same open file.
     pub async fn scan(&mut self, http: &AccessHttp<'_>) -> io::Result<ScanReport> {
         self.scan_with_progress(http, &|_| {}).await
+    }
+
+    /// Finish an in-flight upload and leave the remaining observed files for the next start.
+    pub fn stop_signal(&self) -> Arc<AtomicBool> {
+        self.stop_requested.clone()
+    }
+
+    /// The ordinary prototype calls this only after admitting its private profile and
+    /// acquiring its single writer. An installed .NET profile cannot grant this access.
+    pub fn resume_uploads(
+        &mut self,
+        directory: Directory,
+        path: &Path,
+        profile_id: &[u8; 32],
+    ) -> io::Result<()> {
+        let mut journal = pending::Journal::open(directory, path, profile_id, &self.account)?;
+        journal.retain_sources(
+            &self
+                .sources
+                .iter()
+                .filter(|s| s.upload_new)
+                .map(|s| s.resume_scope)
+                .collect(),
+        );
+        self.pending_uploads = Some(journal);
+        Ok(())
     }
 
     /// Observe live requests independently of the durable result of the scan.
@@ -461,9 +503,18 @@ impl UploadWorker {
                 );
                 continue;
             }
-            if let Err(error) = source.collect(&self.storage, index, &mut ready, &mut report) {
+            if let Err(error) = source.collect(
+                &self.storage,
+                index,
+                &mut ready,
+                &mut report,
+                self.pending_uploads.as_mut(),
+            ) {
                 report.error(&source.path, &error.to_string());
             }
+        }
+        if let Some(journal) = &mut self.pending_uploads {
+            journal.save()?;
         }
         if let Some(error) = report.sync_error.take() {
             self.last_error = Some((TransferDirection::Upload, error));
@@ -499,6 +550,10 @@ impl UploadWorker {
         };
         let mut deferred = false;
         for (index, candidate) in ready.into_iter().enumerate() {
+            if self.stop_requested.load(Ordering::Acquire) {
+                report.pending += candidates - index;
+                break;
+            }
             if transfers >= self.batch {
                 deferred = true;
                 report.pending += 1;
@@ -520,6 +575,13 @@ impl UploadWorker {
                 &progress,
             )
             .await;
+            if !candidate.baseline_only
+                && let Some((key, _)) = &candidate.pending_stamp
+                && matches!(&result, Ok(Outcome::Uploaded | Outcome::Unchanged))
+                && let Some(journal) = &mut self.pending_uploads
+            {
+                journal.forget(key);
+            }
             operation.processed = operation.processed.saturating_add(1);
             // A pass containing only already synchronized mappings is idle.
             show_upload |= !matches!(&result, Ok(Outcome::Unchanged));
@@ -576,6 +638,9 @@ impl UploadWorker {
         if deferred {
             self.continued_upload = Some((operation.processed, error_message));
         }
+        if let Some(journal) = &mut self.pending_uploads {
+            journal.save()?;
+        }
         report.operation = self.last_operation;
         report.sync_error = self.last_error.as_ref().map(|(_, e)| e.clone());
         Ok(report)
@@ -589,6 +654,7 @@ impl Source {
         index: usize,
         ready: &mut Vec<Candidate>,
         report: &mut ScanReport,
+        journal: Option<&mut pending::Journal>,
     ) -> io::Result<()> {
         let root = self.held_root()?;
         let mut inventory = HashMap::new();
@@ -610,11 +676,37 @@ impl Source {
         self.files.retain(|path, _| inventory.contains_key(path));
         self.unreadable
             .retain(|path, _| inventory.contains_key(path));
+        let mut journal = journal.filter(|_| self.upload_new);
+        let root_id = journal
+            .as_ref()
+            .map(|_| root.directory_identity())
+            .transpose()?;
+        if let (Some(journal), Some(root_id)) = (journal.as_deref_mut(), root_id) {
+            journal.retain_inventory(
+                &self.resume_scope,
+                root_id,
+                inventory.keys().map(PathBuf::as_path),
+            );
+        }
         for (relative, fingerprint) in inventory {
             let initial = !self.baseline && self.upload_new;
+            let key = root_id.map(|id| pending::key(&self.resume_scope, id, &relative));
             let fingerprint = match fingerprint {
                 Ok(value) => value,
                 Err(error) => {
+                    if !initial
+                        && !self.unreadable.contains_key(&relative)
+                        && !self.files.contains_key(&relative)
+                        && let (Some(journal), Some(key)) = (journal.as_deref_mut(), key)
+                    {
+                        match self.pending_stamp(&root, &relative) {
+                            Ok(stamp) => journal.remember(key, stamp)?,
+                            Err(e) => report.error(
+                                &self.path.join(&relative),
+                                &format!("could not preserve pending upload for restart: {e}"),
+                            ),
+                        }
+                    }
                     let wait = self
                         .unreadable
                         .entry(relative.clone())
@@ -639,7 +731,7 @@ impl Source {
                     continue;
                 }
             };
-            let baseline_only = if let Some(wait) = self.unreadable.remove(&relative) {
+            let mut baseline_only = if let Some(wait) = self.unreadable.remove(&relative) {
                 report.wait_until(now + DEBOUNCE);
                 wait.baseline_only
             } else {
@@ -648,11 +740,59 @@ impl Source {
             if self.blocked.contains(&self.path_key(&relative)) {
                 continue;
             }
+            let previous = self.files.get(&relative);
+            let changed = previous.is_some_and(|old| old.fingerprint != fingerprint);
+            let waiting = previous.is_some_and(|o| {
+                !o.from_previous_session
+                    && matches!(
+                        o.state,
+                        State::Waiting {
+                            baseline_only: false,
+                            ..
+                        }
+                    )
+            });
+            let mut from_previous_session = false;
+            if (previous.is_none() || changed || waiting)
+                && let (Some(journal), Some(key)) = (journal.as_deref_mut(), key)
+            {
+                let saved = journal.entries.get(&key).copied();
+                if !baseline_only || saved.is_some() {
+                    match self.pending_stamp(&root, &relative) {
+                        Ok(current) if baseline_only => {
+                            if saved == Some(current) {
+                                baseline_only = false;
+                                from_previous_session = true;
+                            } else {
+                                journal.forget(&key);
+                            }
+                        }
+                        Ok(current) => journal.remember(key, current)?,
+                        Err(e) => {
+                            report.error(
+                                &self.path.join(&relative),
+                                &format!("could not verify pending upload for restart: {e}"),
+                            );
+                            if baseline_only && saved.is_some() {
+                                self.unreadable.insert(
+                                    relative,
+                                    Unreadable {
+                                        since: now,
+                                        baseline_only: true,
+                                    },
+                                );
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
             let observed = self
                 .files
                 .entry(relative.clone())
                 .or_insert_with(|| Observation {
                     fingerprint,
+                    from_previous_session,
                     state: State::Waiting {
                         due: now + DEBOUNCE,
                         attempts: 0,
@@ -661,6 +801,7 @@ impl Source {
                 });
             if observed.fingerprint != fingerprint {
                 observed.fingerprint = fingerprint;
+                observed.from_previous_session = false;
                 observed.state = State::Waiting {
                     due: now + DEBOUNCE,
                     attempts: 0,
@@ -679,6 +820,9 @@ impl Source {
                         fingerprint,
                         attempts: *attempts,
                         baseline_only: *baseline_only,
+                        pending_stamp: key
+                            .and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
+                        from_previous_session: observed.from_previous_session,
                     });
                 }
                 State::Waiting { .. } => report.pending += 1,
@@ -688,6 +832,23 @@ impl Source {
         }
         self.baseline = true;
         Ok(())
+    }
+
+    fn pending_stamp(&self, root: &Directory, relative: &Path) -> io::Result<pending::Token> {
+        let parent = self.parent(relative)?;
+        let name = relative
+            .file_name()
+            .ok_or_else(|| io::Error::other("invalid upload filename"))?;
+        let root = root.directory_identity()?;
+        if let Ok(observed) = parent.observe_child_file(name) {
+            return Ok(pending::stamp(
+                root,
+                observed.identity(),
+                observed.change_stamp()?,
+            ));
+        }
+        let file = parent.open_file(name)?;
+        Ok(pending::stamp(root, file.identity(), file.change_stamp()?))
     }
 
     fn held_root(&mut self) -> io::Result<Directory> {
@@ -1021,6 +1182,25 @@ async fn process(
         .and_then(OsStr::to_str)
         .ok_or_else(|| io::Error::other("invalid media filename"))?;
     let selected = parent.open_file(OsStr::new(name))?;
+    if let Some((_, expected)) = item.pending_stamp {
+        let root = source
+            .root
+            .as_ref()
+            .ok_or_else(|| io::Error::other("watch root is closed"))?;
+        if pending::stamp(
+            root.directory_identity()?,
+            selected.identity(),
+            selected.change_stamp()?,
+        ) != expected
+        {
+            // The object acknowledged by the private journal is no longer present.
+            return Ok(if item.from_previous_session {
+                Outcome::Unchanged
+            } else {
+                Outcome::Changed
+            });
+        }
+    }
     if Fingerprint::read(&selected)? != item.fingerprint || !selected.is_current_entry()? {
         return Ok(Outcome::Changed);
     }

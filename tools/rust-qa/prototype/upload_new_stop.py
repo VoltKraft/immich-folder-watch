@@ -84,13 +84,14 @@ def stop(process):
     return process.wait(timeout=25)
 
 
-def scenario(worker, root, peer, unavailable, replace_while_stopped=False):
+def scenario(worker, root, peer, unavailable, replace_while_stopped=False, edit_while_running=False):
     media = root / "selected"
     media.mkdir(parents=True)
     (media / "existing.jpg").write_bytes(BASELINE)
     incoming = root / "staging"
     incoming.mkdir()
-    for index, data in enumerate(NEW):
+    fresh = list(NEW)
+    for index, data in enumerate(fresh):
         (incoming / f"{index}.jpg").write_bytes(data)
     argv = [str(worker), "--profile", str(root / "profile")]
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
@@ -115,16 +116,25 @@ def scenario(worker, root, peer, unavailable, replace_while_stopped=False):
             peer.reject.set()
         # Publish one directory, so all four files are visible in the same inventory.
         incoming.rename(media / "arrivals")
-        observed = wait_report(reports, lambda r: r["pending"] == len(NEW))
+        observed = wait_report(reports, lambda r: r["pending"] == len(fresh))
+        if edit_while_running:
+            # A program finishes writing a new file while the original watcher
+            # still has it in its debounce queue. Its latest contents are eligible.
+            for index, data in enumerate(fresh):
+                path = media / "arrivals" / f"{index}.jpg"
+                saved_times = path.stat()
+                fresh[index] = bytes([65 + index]) * len(data)
+                path.write_bytes(fresh[index])
+                os.utime(path, ns=(saved_times.st_atime_ns, saved_times.st_mtime_ns))
         first = wait_report(reports, lambda r: r["failed"] > 0 if unavailable else r["uploaded"] == 1)
-        assert first["pending"] >= len(NEW) - 1, first
+        assert first["pending"] >= len(fresh) - 1, first
         attempted = list(peer.receipts[start:])
-        assert attempted and all(status == (503 if unavailable else 201) and body in NEW for status, body in attempted)
+        assert attempted and all(status == (503 if unavailable else 201) and body in fresh for status, body in attempted)
         first_exit = stop(process)
         first_stderr = process.stderr.read()
     after_stop = len(peer.receipts)
-    expected = list(NEW)
-    remaining = dict(enumerate(NEW))
+    expected = list(fresh)
+    remaining = dict(enumerate(fresh))
     offline = media / "present-only-at-restart.jpg"
     if replace_while_stopped:
         assert unavailable and not any(code == 201 for code, _ in peer.receipts[start:])
@@ -187,11 +197,14 @@ def main():
                        for name, fail in (("batch", False), ("temporarilyUnavailable", True))}
             results["replacementsWhileStopped"] = scenario(
                 args.worker.resolve(strict=True), Path(temp) / "replaced", peer, True, replace_while_stopped=True)
+            results["editedWhileRunning"] = scenario(
+                args.worker.resolve(strict=True), Path(temp) / "live-edit", peer, False, edit_while_running=True)
         finally:
             peer.shutdown()
             thread.join()
     print(json.dumps(results, indent=2))
     assert results["batch"]["firstExit"] == 0, "The ordinary batch did not stop cleanly"
+    assert results["editedWhileRunning"]["firstExit"] == 0, "The edited batch did not stop cleanly"
     for name in ("temporarilyUnavailable", "replacementsWhileStopped"):
         unavailable = results[name]
         assert unavailable["firstExit"] == 0 or (unavailable["firstExit"] == 1 and unavailable["firstStderr"]), (

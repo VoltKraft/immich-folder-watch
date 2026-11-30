@@ -59,6 +59,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Resume pending `uploadNew` files after stopping and reopening the Rust prototype. Files first seen while the watcher is stopped retain the normal startup behavior.
+
 - Preserve the local upload inbox file when Immich acknowledges an upload but the Rust worker cannot verify the returned asset ID, active status and complete original bytes.
 - Reopen a normally closed SQLite WAL profile in the Rust worker, preserve the original database and configuration before writing, and show the saved transfer time when the editor reopens.
 

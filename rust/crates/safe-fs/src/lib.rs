@@ -106,6 +106,11 @@ pub struct FileObservation {
 }
 
 impl FileObservation {
+    /// Change timestamp of this held object, including edits that restore its mtime.
+    pub fn change_stamp(&self) -> io::Result<[u8; 16]> {
+        native::change_stamp(&self.file)
+    }
+
     /// Borrow the original bytes of an observation made from a verified reader.
     /// A metadata-only observation has no guaranteed read access.
     pub fn reader(&self) -> impl Read + Seek + '_ {
@@ -583,6 +588,11 @@ impl FileLock {
 }
 
 impl VerifiedFile {
+    /// Recheck a queued observation against the actual opened upload object.
+    pub fn change_stamp(&self) -> io::Result<[u8; 16]> {
+        native::change_stamp(&self.file)
+    }
+
     /// Publish a single-link file at a distinct generated name in its original
     /// private parent. The caller controls the source name, directory and file
     /// contents until verification and flushes file data before publication.

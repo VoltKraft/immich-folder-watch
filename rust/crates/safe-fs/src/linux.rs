@@ -334,6 +334,15 @@ pub(super) fn rename_link(
     rename_noreplace(parent, &from, parent, &to).map_err(PublishError::RenameOutcomeUnknown)
 }
 
+pub(super) fn change_stamp(file: &File) -> io::Result<[u8; 16]> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = file.metadata()?;
+    let mut stamp = [0; 16];
+    stamp[..8].copy_from_slice(&metadata.ctime().to_be_bytes());
+    stamp[8..].copy_from_slice(&metadata.ctime_nsec().to_be_bytes());
+    Ok(stamp)
+}
+
 impl Directory {
     /// Flush this held directory after publishing private profile entries.
     pub fn sync_entries(&self) -> io::Result<()> {
