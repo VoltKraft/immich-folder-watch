@@ -66,6 +66,27 @@ The table tracks formal release-candidate gates. The portable x64 prototype
 already exercises uploads, bidirectional sync and both desktop interfaces
 while their full stage evaluations are pending. RW-08 is outside this goal.
 
+### Pending uploadNew files after a normal Stop
+
+The x64 prototype at `245af6b` retains observed uploads across a regular
+Stop or Quit in the same private profile. On native Linux x64 and the
+local Windows x64 VM, the wire peer received the three remaining files
+after the first of four had uploaded and all four after a temporary 503.
+A file replaced or rewritten during Stop kept its new bytes locally.
+The original watcher's four in-place edits were all sent with their new
+bytes. Every session exited normally and the original startup file
+generated zero upload requests. The result covers a running watcher
+that had already observed the arrivals.
+[Peer and restart cases](../../tools/rust-qa/prototype/upload_new_stop.py) ·
+[Qualified builds and native receipts](../status.md#local-windows-x64-and-gnome-x64-prototype).
+
+The private upload queue is bound to the profile, account, source and
+original file observation. The two SQLite/YAML files in an exported
+recovery copy remain readable by the shipping application. The queue
+stays in the original Rust profile. The review included a temporarily
+unreadable file at startup, pruning only after a complete source inventory,
+and changing a pending file during the original watch session.
+
 ### Opening the original database after a clean WAL shutdown
 
 The shipping .NET store requests SQLite WAL mode. After an orderly last

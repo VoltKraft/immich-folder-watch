@@ -2,7 +2,57 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
-The current portable desktop packages contain the GUI and worker from
+Extract the whole archive and start the desktop as your normal user.
+For the first test use an isolated Immich account and a folder of synthetic
+photos. The desktop creates a separate private profile.
+
+| Desktop | Local archive under `artifacts/rust/prototype/245af6b/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `75afa791ac56c5dd98a0210ce674e843f4d865d5b2ef7b3d1169af49762212a8` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `89df412c9e90055a7389970ed3fd3f40c8c6e8e09d3606f8950b91fcda06090a` |
+
+At `245af6b` both native x64 workers resumed pending `uploadNew` files
+after normal Stop and after a temporary HTTP 503. With the batch size
+set to one, the server received all four observed arrivals exactly once.
+Replacements made while the watcher was stopped stayed local. Files
+finished during the running watch kept their updated contents through
+restart. The original startup file stayed local in all four trials.
+[User guide](rust/prototype.md) · [Test and exact peer checks](../tools/rust-qa/prototype/upload_new_stop.py).
+
+On GNOME Shell 51.1 with Wayland, the user picked a media folder in the
+native dialog and saved the connection to an isolated Immich 3.4.2 server.
+The server returned the same single 378-byte original after the desktop
+quit and restarted. A separate private desktop verified bidirectional
+sync, tray activity, XDG autostart, scan notification and German after
+restart. Eleven packaged worker scenarios, the separate real-server
+worker run, 356 regular workspace checks and four private TLS tests
+passed. The signed 3.0.4 Flatpak also reopened its original database
+after the Rust transfer and read both asset IDs. See
+`artifacts/rust/prototype/245af6b/linux-verification.json` (SHA-256
+`5f9e5aa019cb1a51fd41cc2a029fce79409433e9d45f342f55e86a8b7b2e3b5b`).
+
+On the local Windows Server 2025 Desktop Experience VM, a standard
+account exercised the queued upload cases on NTFS. The guest had no
+network adapter. Its local HTTP peer observed the expected bytes and
+zero uploads of the original startup file. The same worker passed the
+ordinary sync, file move, album, settings, native watcher and transfer
+progress scenarios. The guest verified the extracted ZIP contents,
+opened the ordinary editor and reopened its default profile with the
+packaged worker. The GUI quit with exit code zero and the VM released
+its 3072 MiB slot. The test receipts and compiler artifact digests are in
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-245af6b/verified.json`
+(SHA-256 `bb9bd67ea061931c79434548c88f0b9de19c170339e18198806c9cd977e810d2`).
+
+Updates are checked manually. In a large two-way source, the worker can
+follow local renames and deletions for up to 256 mapped files at a time.
+An unconfirmed local change can leave a copy on the server. Use a private
+test profile for this portable build. Installed upgrades, the remaining
+native platforms and the final integration review belong to the release
+candidate.
+
+## Earlier x64 packages at `4807f00`
+
+These earlier portable desktop packages contain the GUI and worker from
 `4807f00`. Extract the whole archive, open the desktop as your normal
 user and use a synthetic media folder and an isolated Immich account.
 [First launch and the three sync modes](rust/prototype.md).
