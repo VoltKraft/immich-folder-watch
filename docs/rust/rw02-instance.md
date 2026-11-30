@@ -1491,6 +1491,39 @@ activation on that desktop.
 [Private WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46157898792/artifacts/15268084667) ·
 [Default WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46157898792/artifacts/15268717808).
 
+### Formatting the retained project for installed Windows activation
+
+When the GUI wrapper imports the application's Linux endpoint by relative
+path, the pinned rustfmt follows that module on a Windows host. Preserve
+the original `rust/apps/immich-folder-watch/src/linux_legacy.rs` bytes in
+the projected source tree. The Windows build receipt lists the formatter
+input digest in `rustfmtSources`. Earlier standalone wrappers take their
+formatter input from their own source. The three installed activation jobs
+at `e5978bf` stopped at this missing file before either GUI ran. The local
+reproduction passed with the canonical module staged.
+[Retained builder](../../tools/rust-qa/windows-warm-window/build.py) ·
+[Original compiler diagnostics](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143400) ·
+[Corrected native build and activation](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46324877900).
+
+At `6df95bd` all three native retained GUI builds passed. On the private
+input desktop the Rust secondary reopened the installed WPF window, the
+tray Quit succeeded and the observer restored Default. On the ordinary
+desktop Rust also exited successfully after activating WPF. All 16
+samples for Quit then hit one foreign foreground window. The observer
+stopped before moving the pointer and its Quit helper exited with code 1.
+The ordinary trial identified the foreground program by process ID,
+thread ID and window handle. Its executable name remains unknown.
+[Private WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46324877900/job/141541242817) ·
+[Ordinary WPF primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46324877900/job/141541242619).
+
+With Rust as the ordinary primary, the installed WPF secondary exited
+successfully. The original Rust HWND 197266 reopened, worker 6900
+remained active, and keyboard Quit stopped the program. All three jobs
+removed the package. The native archive replay in
+`artifacts/rust/rw03-windows-activation-6df95bd/verified.json` has
+SHA-256 `fb500f2cb7e4242bb2d6b2284cbd7acb30d181e860f92949a9c3daebbb132856`.
+[Ordinary Rust primary](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46324877900/job/141541242864).
+
 ### Ordinary Flatpak starts while the signed apphost is held
 
 The original 3.0.4 apphost in a disposable Fedora x64 installation on tmpfs

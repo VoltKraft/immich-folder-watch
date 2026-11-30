@@ -14,18 +14,31 @@ RW-03 now creates the second NTFS name of a staged proposal through its
 held file and directory. At `e5978bf` the local Windows x64 VM passed all
 258 regular tests, including a successful link, an occupied witness and
 a source path rebound to a different file with identical bytes. All four
-separate TLS and permission checks passed. Fedora and both Ubuntu targets
-passed 291 regular tests each. Both Ubuntu compiler archives reproduced the
-previous native GUI and worker binaries from the new source inventory.
+separate TLS and permission checks passed. Windows ARM64 passed 260 tests,
+including the same two NTFS tests. Fedora and both Ubuntu targets passed
+291 regular tests each. On both Windows architectures and both Ubuntu
+targets the shipping reader reopened four staged configurations and four
+SQLite snapshots. Explorer Open, Restart and Quit passed on the local x64
+VM, which shut down and released its 3072 MiB.
 [Stage and native checks](rust/acceptance.md#private-copy-of-a-checked-settings-change).
 
 At `e5978bf` the native Ubuntu and Windows ARM64 combined editors passed.
 All three installed Windows activation jobs stopped while formatting the
 retained GUI source tree. That fixture now copies the Linux endpoint module
 which rustfmt follows on Windows and checks its bytes against the selected
-checkout. The same pinned formatter reproduced the failure and then passed.
-[Original ARM64 activation run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143400) ·
+checkout. At `6df95bd` all three native builds passed. The installed WPF
+primary reopened on both desktops. Its tray Quit passed on the private
+desktop. On the ordinary desktop all 16 Quit positions hit a foreign window.
+The opposite launch order passed through reopening the original Rust window
+and quitting it.
+[ARM64 activation evidence](rust/rw02-instance.md#formatting-the-retained-project-for-installed-windows-activation) ·
 [ARM64 editor and transport](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143333).
+
+The ARM64 display observer verified the filename edit on a private desktop
+for both the canonical and retained GUI. On the ordinary desktop the field
+center failed the window-ownership check in both trials. Mixed DPI and a
+connected RDP session still require a suitable ARM64 desktop.
+[Original source-frame observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46324877998/artifacts/15336422175).
 
 Two Ubuntu x64 guests at `3c89efc` recovered an acknowledged settings save
 after abrupt termination, one in each SQLite journal mode. The next boot
@@ -42,10 +55,11 @@ TLS cases. The original Ubuntu Plasma archives also qualified the two new
 inventory workers. On Fedora the installed tray restarted the worker and
 returned to the signed 3.0.4 GUI. [Native evidence](rust/acceptance.md#applying-checked-settings-on-a-private-linux-profile).
 
-At `3c89efc` CodeQL confirmed the synthetic editor's account comparison
-no longer logs the derived identifier. Both analyses ran 40 queries across
-116 Rust sources. Windows reported zero findings. Linux reported the
-two original Digest protocol findings, which remain open for acceptance.
+The account-logging finding cleared at `3c89efc`. At `6df95bd` both
+CodeQL configurations again ran all 40 queries across 116 Rust sources.
+Windows reported zero findings. The two Linux Digest results matched the
+original fingerprints and still block acceptance. MD5 and SHA-256 proxy
+compatibility remain enabled.
 [CodeQL evidence](rust/acceptance.md#linux-digest-proxy-findings).
 
 At `fc86f79` the Windows combined builds detected two changed Rust source

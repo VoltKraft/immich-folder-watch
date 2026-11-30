@@ -1092,6 +1092,9 @@ for MD5 and SHA-256. Windows reported zero findings. The gate remains open.
 [Analysis before the NTFS change](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46322307244) ·
 [Analysis with the NTFS change](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323150207).
 
+The repeat at `6df95bd` matched both Linux fingerprints and the empty
+Windows result with the same query coverage. [CodeQL reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46324882981).
+
 At `3c89efc` both analyses ran all 40 queries on 116 Rust sources with
 zero analysis errors. Windows passed with zero findings. Linux reported
 only the two original Digest findings at lines 28 and 29 of
@@ -1690,6 +1693,42 @@ sources. The original x64 and ARM64 archives and separate compiler-stream
 checks are recorded in `artifacts/rust/rw03-nt-proposal-workers-e5978bf/verified.json`
 (SHA-256 `27002702412d24638638833e92156967908bc7dfb770a802489d273738d49c8f`).
 [Ubuntu native builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143303).
+
+The native Windows x64 workspace at `e5978bf` passed 258 tests and four
+separate TLS and permission cases. Both new NTFS tests passed. A fresh
+local 3072 MiB guest ran the archived Rust storage executable through
+four product stages. Across DELETE and WAL, 28 fresh verifier processes
+checked the staged files and their identities. The shipping C# loader
+read four staged configurations and reopened all four continuation backups.
+The workspace and storage reports in
+`artifacts/rust/local-windows-server-2025-x64/20261130/rw03-witness-e5978bf-{workspace,storage}/verified.json`
+have SHA-256 `5fc5668202de3eb0c35a2f2db4eeffe6c7c35aba7725cc24d9c1500e3a727c66`
+and `710d5caeb30c7b5f8791aa6e42fedb1aa2bc4d678dd90862b804f49eec6ac59e`.
+[Native Windows x64 storage procedure](../../tools/rust-qa/windows-local/storage.md).
+
+The same x64 compiler revision passed SQLite, WebSocket and five upload
+retries on the held files. The ordinary CPU editor and its wgpu control
+changed 209 and 177 filename pixels respectively. Explorer opened the
+editor, stopped worker 3480 on Restart and stopped its replacement 3808
+on Quit. The offline guest returned to Default and released its slot
+after shutdown. Its original 49-member ZIP has SHA-256
+`8aae19b286a79d9a91fe2774fc262353fed2e6b60be6f145f223b5d7de2366cf`.
+The host replay in
+`artifacts/rust/local-windows-server-2025-x64/20261130/ordinary-dual-e5978bf/verified.json`
+has SHA-256 `ee21c52935ac45f2c3bb583035343ce29b7f1c452ab734081bef11a0d0f136fa`.
+[Local VM procedure](../../tools/rust-qa/windows-local/README.md#ordinary-editor-and-transportstorage-from-one-windows-x64-build).
+
+The three hosted native jobs at `e5978bf` passed. Windows ARM64 ran both
+new NTFS tests among its 260 passing workspace tests. Each Ubuntu target
+passed 291. On each host the shipping reader reopened four staged YAML
+files and four SQLite snapshots in DELETE and WAL modes. The verifier
+reopened the proposal 28 times per host and the four worker continuations
+preserved the SQLite row IDs. The two Ubuntu hosts also passed the private
+Linux publication and restart in each journal mode. The six original native
+archives matched their Actions digests. Their combined verification in
+`artifacts/rust/rw03-windows-stage-witness-hosted-e5978bf/native-summary.json`
+has SHA-256 `83fddf5d0d54654d04dfdc08c125ca0758cc8bb6e8993262419fe8d09b6ee071`.
+[Native workspace and shipping reader comparisons](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46323143626).
 
 On Fedora x64 four stages passed 28 fresh-process checks. C# reopened four
 copies of the proposed YAML and four corresponding database snapshots.
