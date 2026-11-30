@@ -47,6 +47,46 @@ fn private_file_creation_uses_the_held_parent_and_never_replaces_an_occupied_nam
 }
 
 #[cfg(windows)]
+#[test]
+fn private_ntfs_flush_uses_the_held_file_and_directory_and_honors_write_sharing() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let name = OsStr::new("config.yaml");
+    let path = fixture.0.join(name);
+    fs::write(&path, b"original").unwrap();
+    let original = root.open_single_link_file(name).unwrap();
+    if support::smb_fixture_name().is_some() {
+        assert!(root.sync_local_ntfs_at(&fixture.0).is_err());
+        assert!(original.sync_private_ntfs().is_err());
+        return;
+    }
+    let deny_write = File::options()
+        .read(true)
+        .share_mode(5)
+        .open(&path)
+        .unwrap();
+    assert_eq!(
+        original.sync_private_ntfs().unwrap_err().raw_os_error(),
+        Some(32)
+    );
+    drop(deny_write);
+    original.sync_private_ntfs().unwrap();
+    let other = fixture.0.join("other");
+    fs::create_dir(&other).unwrap();
+    assert!(root.sync_local_ntfs_at(&other).is_err());
+    assert!(
+        root.sync_local_ntfs_at(fixture.0.ancestors().last().unwrap())
+            .is_err()
+    );
+    root.sync_local_ntfs_at(&fixture.0).unwrap();
+    fs::rename(&path, fixture.0.join("prior")).unwrap();
+    fs::write(&path, b"replacement").unwrap();
+    assert!(original.sync_private_ntfs().is_err());
+    assert_eq!(fs::read(path).unwrap(), b"replacement");
+}
+
+#[cfg(windows)]
 mod witnessed_replacement {
     use super::*;
     use std::os::windows::fs::OpenOptionsExt;

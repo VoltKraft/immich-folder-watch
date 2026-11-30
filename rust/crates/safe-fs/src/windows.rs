@@ -561,6 +561,21 @@ impl RenameName {
     }
 }
 
+impl VerifiedFile {
+    /// Flush the existing bytes of a caller-owned private NTFS settings file.
+    /// Reopen the pinned file for flushing without writing through its pathname.
+    pub fn sync_private_ntfs(&self) -> io::Result<()> {
+        self.parent.require_local_ntfs()?;
+        let writable = write_pinned(&self.file)?;
+        let selected = info(&writable)?;
+        selected.require(EntryKind::File)?;
+        if selected.identity != self.identity || !self.is_current_entry()? {
+            return Err(denied("private settings file changed before flush"));
+        }
+        writable.sync_all()
+    }
+}
+
 pub(super) fn rename_link(
     parent: &File,
     source: &OsStr,
@@ -611,16 +626,60 @@ impl Directory {
     /// Require a local NTFS volume GUID and filesystem name. A network share,
     /// unsupported filesystem or failed query returns an error without mutation.
     pub fn require_local_ntfs(&self) -> io::Result<()> {
+        if self.is_local_ntfs()? {
+            return Ok(());
+        }
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "private settings transactions require a local NTFS volume",
+        ))
+    }
+
+    /// Report whether NTFS directory flushing applies to this pinned directory.
+    pub fn is_local_ntfs(&self) -> io::Result<bool> {
         // VOLUME_NAME_GUID is unavailable for network shares, including mapped
         // drives. Query the held directory; never resolve the returned name.
-        let name = final_name(&self.0.file, 1)?;
-        if !name.as_encoded_bytes().starts_with(br"\\?\Volume{")
-            || !filesystem_name(&self.0.file)?.eq_ignore_ascii_case("NTFS")
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::Unsupported,
-                "private settings transactions require a local NTFS volume",
-            ));
+        let name = match final_name(&self.0.file, 1) {
+            Ok(name) => name,
+            Err(error) if error.raw_os_error() == Some(3) => return Ok(false),
+            Err(error) => return Err(error),
+        };
+        Ok(name.as_encoded_bytes().starts_with(br"\\?\Volume{")
+            && filesystem_name(&self.0.file)?.eq_ignore_ascii_case("NTFS"))
+    }
+
+    /// Flush this selected private directory at its host-maintained absolute path.
+    /// Open its last component under a pinned parent and compare its original ID.
+    /// MS-FSA 2.1.5.7 product note 80 limits this behavior to NTFS.
+    pub fn sync_local_ntfs_at(&self, path: &Path) -> io::Result<()> {
+        self.require_local_ntfs()?;
+        let name = path
+            .file_name()
+            .ok_or_else(|| denied("expected a private directory below a volume root"))?;
+        super::validate_child(name)?;
+        let parent = Directory::open_root(
+            path.parent()
+                .ok_or_else(|| denied("expected a directory parent"))?,
+        )?;
+        parent.require_local_ntfs()?;
+        // ReOpenFile on the original directory fails even with backup semantics.
+        // Only the named child receives write access; the parent remains read-only.
+        let writable = public_handle(open_relative(
+            &parent.0.file,
+            name,
+            0x40000000 | READ_ATTRIBUTES,
+            SHARE_READ_WRITE,
+            FILE_OPEN,
+            FILE_DIRECTORY_FILE,
+        )?)?;
+        let selected = info(&writable)?;
+        selected.require(EntryKind::Directory)?;
+        if selected.identity != self.directory_identity()? {
+            return Err(denied("private directory changed before flush"));
+        }
+        writable.sync_all()?;
+        if info(&writable)?.identity != self.directory_identity()? {
+            return Err(denied("private directory changed during flush"));
         }
         Ok(())
     }
