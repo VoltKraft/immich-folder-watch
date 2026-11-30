@@ -1,12 +1,43 @@
 # Project Status
 
-## Portable x64 prototype with verified inbox cleanup
+## Local Windows x64 and GNOME x64 prototype
 
-Use `0184a23` for the [Rust desktop prototype](rust/prototype.md). Open a
-private profile, enter a test API key, add a synthetic media folder and
-choose **Save and apply**. The packaged worker handles the three sync
-modes. The desktop can run in the background and keeps the last successful
-transfer time across restarts.
+The current portable desktop packages contain the GUI and worker from
+`4807f00`. Extract the whole archive, open the desktop as your normal
+user and use a synthetic media folder and an isolated Immich account.
+[First launch and the three sync modes](rust/prototype.md).
+
+| Desktop | Local archive under `artifacts/rust/prototype/4807f00/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `f1cd09f90f1ef539b0d85dfe1d362c8e3d2406d81955b36a382462c7c40e28aa` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `0728d27db060068932812872ae5619bb1aff833b29286ef1a9c800d81270047c` |
+
+The GNOME Wayland test selected a folder in the native dialog and applied
+the connection to a real isolated Immich 3.4.2 server. After Quit and a
+fresh desktop start, the server returned the same single 378-byte original.
+Ten additional scenarios exercised the packaged Ubuntu worker, including
+upload, two-way sync, file moves, album membership, the native watcher
+and settings changes. See `gnome-qualification/real-server-native/result.json`
+and `packaged-worker-tests/results.json` beside the Linux package directory.
+On Windows Server 2025 Desktop Experience, a standard account verified the
+files inside the ZIP, opened the desktop, reopened its default profile
+and quit. The local VM exercised upload and sync, rejected duplicates on
+a WAL restart and passed all five stopped-WAL integration tests. Its
+receipts are in `artifacts/rust/local-windows-server-2025-x64/20261130/stopped-wal-4807f00/verified.json`.
+
+For `uploadNew` in this build, wait for uploads to finish before stopping
+or quitting. A file already pending at shutdown can be treated as an
+existing file on the next start. In large two-way folders the worker
+retains observations for up to 256 files per source for local renames
+and removals. Beyond that limit some changes can leave a server copy in
+place. Update checks are manual. Installed upgrades and remaining native
+targets follow this portable prototype.
+
+## Earlier portable x64 prototype with verified inbox cleanup
+
+The earlier `0184a23` [Rust desktop prototype](rust/prototype.md) also
+supported all three sync modes. Its desktop could run in the background
+and kept the last successful transfer time across restarts.
 
 The Linux x64 archive at
 `artifacts/rust/prototype/0184a23/linux-x64/immich-folder-watch-linux-x64.tar.gz`
@@ -88,8 +119,8 @@ The ordinary worker now recognizes a cleanly closed SQLite WAL profile
 and an existing WAL with committed transactions. It preserves the original
 YAML and database before opening a closed WAL for writing. The editor
 reads the saved clock without creating sidecars, including after saving
-settings under its existing writer lock. The portable packages above
-identify the earlier delivery. [WAL startup and evidence](rust/acceptance.md#opening-the-original-database-after-a-clean-wal-shutdown).
+settings under its existing writer lock. Both `4807f00` portable packages
+include this change. [WAL startup and evidence](rust/acceptance.md#opening-the-original-database-after-a-clean-wal-shutdown).
 
 On Fedora x64 the native workspace passed 355 regular tests. The worker
 opened a profile whose name contains Unicode, a percent sign and a number
