@@ -123,5 +123,31 @@ ordinary Rust importer must preserve the initial settings, all four SQLite
 tables and the account clock. The worker scans before and after a new upload,
 restarts, retries the import, and exports its later checkpoint. For the return
 trial, WPF opens that later pair after reinstall. Both originals stay in the
-watched folder. The preserved .NET profile predating the Rust transfer can be
+watched folder. One additional test file must upload through the returning
+WPF process while the old and new Rust-era mappings retain their identities. The preserved .NET profile predating the Rust transfer can be
 compared independently with the final .NET and Rust databases.
+
+### Native Windows x64 result for b559a55
+
+On the local Server 2025 x64 guest, WPF 3.0.4 created the source database,
+uploaded the first file and quit through its tray. The importer refused the
+installed MSI. After its ordinary uninstall, the packaged Rust pair preserved
+the original YAML and NTFS identities. The first scan reused the WPF
+mapping. The next scan uploaded one new original, and the third scan
+recognized both files after restart. A second import into the same directory
+returned the existing claim. Both another destination and a copied working
+profile were refused. The packaged Rust editor opened and exited normally.
+
+The reinstalled MSI blocked the Rust worker. WPF opened exported sequence
+`639316694772980066` and uploaded a third distinct test file. Its database
+retained both earlier mapping rows verbatim. The original source profile
+retained its witnessed files and IDs. MSI removal and reinstallation both
+returned 0. Both 2048 MiB VM sessions shut down and released the guest slot.
+
+The user-facing ZIP has SHA-256
+`1dc47565c1412368123b627f8587f950a00b15bdbbf27b1e8275217f1c0ba542`.
+The six DVD and guest receipts were replayed on the host. The complete result
+is `artifacts/rust/local-windows-server-2025-x64/20261130/installed-profile-import-02/verified.json`
+(SHA-256 `2921ce3dc8daa3763391180e203a2c93764a7123aedd45c281bc0017b98acb83`).
+The initial .NET upload is in `installed-profile-import-01/seed/guest.json`
+under the same date.

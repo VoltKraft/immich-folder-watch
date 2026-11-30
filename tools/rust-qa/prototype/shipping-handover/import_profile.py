@@ -31,11 +31,13 @@ def trial(root, profile, launch, ref, pins):
     active = destination / 'active'
     refused = {}
 
-    def reject(stage):
-        process = subprocess.run([*rust, 'import-legacy', profile], text=True, capture_output=True, timeout=15)
-        assert process.returncode != 0 and not destination.exists(), (stage, process.returncode)
+    def reject(stage, target=destination):
+        process = subprocess.run(['/worker', '--profile', target, 'import-legacy', profile],
+                                 text=True, capture_output=True, timeout=15)
+        assert process.returncode != 0 and not target.exists(), (stage, process.returncode)
         assert fixture['KEY'] not in process.stdout + process.stderr
         refused[stage] = json.loads(process.stderr)['error']
+        return refused[stage]
 
     def retained_source(where=profile):
         return {p.name: (p.stat().st_ino, sha(p)) for p in (where / config.name, where / state.name)}
@@ -77,6 +79,28 @@ def trial(root, profile, launch, ref, pins):
         setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])
         assert not output(['flatpak', '--user', 'list', '--app', '--columns=ref'])
         assert retained_source() == initial
+
+        # A configured watcher must retain its old transfer rows. Neither missing
+        # nor quarantined state can be admitted as a fresh empty database.
+        held_db = profile.parent / 'database-held-by-test'
+        quarantined = profile / 'sync-state.db.corrupt-20261130'
+        state.rename(held_db)
+        assert 'no synchronization database' in reject('configuredWithoutDatabase')
+        assert not state.exists() and sha(held_db) == initial[state.name][1]
+        held_db.rename(quarantined)
+        assert 'quarantined' in reject('quarantinedDatabase')
+        assert not state.exists() and sha(quarantined) == initial[state.name][1]
+        quarantined.rename(state)
+        unsafe = root / 'group-writable'
+        private = unsafe / 'private'
+        private.mkdir(mode=0o700, parents=True)
+        unsafe.chmod(0o770)
+        error = reject('writableAncestor', private / 'destination')
+        assert 'trusted directory ancestors' in error and str(unsafe) in error
+        assert not list(private.iterdir()) and not list(root.glob('ifw-import-*'))
+        assert not (Path.home() / '.local/share/immich-folder-watch-imports/installed-profile-v1.json').exists()
+        assert retained_source() == initial and rows(state, immutable=True) == initial_rows
+
         receipt, = worker(rust, 'import-legacy', profile)
         # Reconstruct the durable-reservation point immediately before the final
         # rename. Only the identity named in that reservation may be published.
@@ -104,6 +128,21 @@ def trial(root, profile, launch, ref, pins):
         assert imported['hasApiKey'] and imported['revision'] == initial[config.name][1]
         assert imported['sources'] == [dict(saved['sources'][0], path=relative)]
         assert imported['lastSuccessfulSync'] == clock['last_successful_sync_utc']
+        # The editor resolves relative YAML paths against the original installed
+        # settings directory even though it writes the independent working copy.
+        inside = profile / 'held-private-folder'
+        inside.mkdir(mode=0o700)
+        protected = {}
+        for spelling in (str(inside), '.'):
+            draft = dict(imported, sources=[dict(imported['sources'][0], path=spelling)])
+            bad_save = subprocess.run([*rust, 'save'], input=json.dumps(draft), text=True, capture_output=True, timeout=15)
+            assert bad_save.returncode != 0 and not bad_save.stdout
+            diagnostic = json.loads(bad_save.stderr)['error']
+            assert 'separate directories' in diagnostic, diagnostic
+            assert sha(active / 'config.yaml') == imported['revision'] and retained_source() == initial
+            assert rows(active / state.name, immutable=not (active / 'sync-state.db-wal').exists()) == initial_rows
+            assert not list(inside.iterdir()) and peer.uploads == [original.read_bytes()]
+            protected[spelling] = diagnostic
         repeat, = worker(rust, 'import-legacy', profile)
         assert not receipt['alreadyImported'] and repeat['alreadyImported'] and repeat['importedProfile'] == receipt['importedProfile']
         other = root / 'second portable profile'
@@ -175,7 +214,8 @@ def trial(root, profile, launch, ref, pins):
         assert peer.uploads == [original.read_bytes(), added.read_bytes()]
         stale = subprocess.run([*rust, 'scan'], text=True, capture_output=True, timeout=15)
         assert stale.returncode != 0 and 'changed since handover' in json.loads(stale.stderr)['error']
-    return dict(importReceipt=receipt, rejections=refused, identicalRepeat=True, refusedSecondCopy=True,
+    return dict(importReceipt=receipt, rejections=refused, refusedSavedSourceInDonor=protected,
+                identicalRepeat=True, refusedSecondCopy=True,
                 refusedScanAfterReinstall=True, refusedOtherRuntimeAfterUninstall=True, before=initial_rows, importedAfterRestart=after,
                 sourceAfterRustExit=initial, interruptedRenameRecovered=True, occupiedDestinationPreserved=True,
                 refusedAfterDonorChanged=True, shippingReopenedPostTransferRows=True, gnome=gui,

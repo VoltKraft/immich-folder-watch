@@ -246,15 +246,23 @@ def rollback(state):
     original = AREA / 'original-shipping-profile'
     SOURCE.rename(original)
     copy.rename(SOURCE)
-    with peer(state['port'], 'unexpected') as server:
-        def unchanged():
-            return rows(SOURCE, stopped=False) == private
-        session = wpf_visit(server, [], unchanged)
-    assert rows(SOURCE, stopped=True) == private and rows(DEST / 'active', stopped=True) == private
+    # A third, distinguishable original proves that the returning WPF worker
+    # really reconciled the folder. Both previously mapped files stay in place.
+    witness = b'third original uploaded only by the reinstalled .NET worker\n'
+    (MEDIA / 'after-return.jpg').write_bytes(witness)
+    with peer(state['port'], 'after-return-id') as server:
+        def reconciled():
+            entries = rows(SOURCE, stopped=False)['sync_entries']
+            return len(entries) == 3 and entries[:2] == private['sync_entries'] and entries[2]['asset_id'] == 'after-return-id'
+        session = wpf_visit(server, [witness], reconciled)
+    returned = rows(SOURCE, stopped=True)
+    assert returned['sync_entries'][:2] == private['sync_entries'] and returned['sync_entries'][2]['relative_path'] == 'after-return.jpg'
+    assert returned['sync_account_status'][0]['last_successful_sync_utc'] > private['sync_account_status'][0]['last_successful_sync_utc']
+    assert rows(DEST / 'active', stopped=True) == private
     assert rows(original, stopped=True) == state['before']
     for name, metadata in state['files'].items():
         assert [(original / name).stat().st_ino, digest(original / name)] == metadata
-    return dict(wpf=session, shippingRows=private, portableRowsPreserved=True, originalPreserved=True, reinstalledRustRefusal=refusal, repeatedUploads=0)
+    return dict(wpf=session, shippingRows=returned, originalAndImportedMappingsPreserved=True, newShippingUpload=1, portableRowsPreserved=True, originalPreserved=True, reinstalledRustRefusal=refusal, repeatedUploads=0)
 
 
 def main():

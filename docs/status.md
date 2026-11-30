@@ -23,8 +23,30 @@ passed separately with the compiled native HTTP test binary. The ordinary
 private-profile regression trials recorded one upload and one download with
 zero repeats after restart. Independent review of `b559a55` found no remaining
 blocker for the manual x64 switch while the previous package stays uninstalled.
-The local Windows x64 WPF installation created its synthetic source profile.
-The paired Windows Rust trial is in progress.
+The packaged Linux worker refused a configured profile with a missing or
+quarantined database, an unsafe destination ancestor, and a later attempt to
+watch its retained settings directory. The negative-suite receipt is
+`artifacts/rust/prototype/b559a55/installed-profile-gnome-guard-tests/verified.json`
+(SHA-256 `f8cb0f192e9a192c336d3aa980e8a9c469b3e36169ae0e5d8e07c3b4d97cb21f`).
+
+The Windows x64 ZIP is
+`artifacts/rust/prototype/b559a55/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `1dc47565c1412368123b627f8587f950a00b15bdbbf27b1e8275217f1c0ba542`).
+The installed WPF 3.0.4 application on the local Windows Server 2025 x64 VM
+created its own state and uploaded one original. Rust refused admission
+until MSI removal. The packaged Rust worker uploaded zero, one and zero
+photos in its three scans. The ordinary packaged editor opened and quit
+under the standard user. The original source bytes and NTFS identities
+survived. The original MSI reinstalled successfully. WPF opened the current
+checkpoint, retained both mappings and uploaded one additional test photo
+with zero duplicate transfers. The VM shut down and released its 2048 MiB.
+The native receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261130/installed-profile-import-02/verified.json`
+(SHA-256 `2921ce3dc8daa3763391180e203a2c93764a7123aedd45c281bc0017b98acb83`).
+
+Both archives include the instructions from `e080a3d`. The manual prototype
+switch on these two platforms is verified. Automatic installed-package
+upgrade, repair and the remaining native release-candidate checks stay open.
 [Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
 
 ### Portable profile protection at `16f8c53`

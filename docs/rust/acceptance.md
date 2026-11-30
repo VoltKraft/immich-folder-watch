@@ -13,6 +13,28 @@ identify the remaining GitHub targets and the x64 compiler archives.
 
 The ordinary Windows x64 editor at `f997ee8` selected the CPU painter on the local Server 2025 WARP adapter. It produced 146 complete GDI frames and showed the filename edit on its original window. The separately compiled wgpu control rendered its edit on the same host. Both GUI processes and their workers exited through the visible Quit button. Five native test executables passed 32 tests. The ordinary editor also showed edited pixels at 96 and 192 DPI on the same window in a connected RDP session. [Native GUI inputs and guest records](../../tools/rust-qa/windows-local/cpu-painter.md#local-windows-server-2025-result-at-f997ee8) · [Native RDP and mixed DPI](rw02-windows-display.md#ordinary-x64-editor-on-two-rdp-displays-at-f997ee8).
 
+## Manual x64 handover from the installed .NET desktop
+
+The portable `b559a55` binaries implement a switch from the current user's
+retired 3.0.4 MSI or Flatpak installation into one private writable Rust
+profile. The original source remains in place. The packaged GNOME desktop
+and the Windows Server 2025 x64 guest both used data produced by the shipping
+desktop. The first Rust scan recognized its original transfer and a subsequent
+new photo uploaded once. Restart retained both mappings and the account clock.
+Linux additionally exercised a relative watch path and recovery
+after an interrupted directory rename. The negative trials preserved the donor
+database, settings and unrelated destination entries. The reinstalled Flatpak
+and WPF applications both read the current Rust checkpoint. On Windows, WPF
+then uploaded one further original with zero repeats.
+
+This manual cutover requires the previous application to stay uninstalled
+while Rust monitors. The original directory and the imported directory must
+remain at their recorded locations. Keep the latest checkpoint when returning
+to .NET after Rust transfers. Automatic installer migration, abrupt system
+loss across every cutover step and the wider release-candidate platform matrix
+remain open. [Operator instructions](prototype.md#switch-from-the-installed-net-application) ·
+[Native receipts and package hashes](../status.md#installed-profile-switch-on-x64).
+
 ## Baseline and provenance
 
 The retained ordinary x64 editor at `4176ed7` passed all eleven WPF limits on
