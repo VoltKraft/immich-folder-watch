@@ -79,6 +79,7 @@ def main():
     parser.add_argument("--live-apply", action="store_true", help="Observe a normally opened watcher across refused and accepted source edits")
     parser.add_argument("--connection-tools", action="store_true", help="Extend the live editor test with draft checks, permissions and opening file logs")
     parser.add_argument("--native-worker", action="store_true", help="Exercise native file notifications, reachability and remote album unassignment")
+    parser.add_argument("--watch-timing", action="store_true", help="Exercise idle album polling and uploadNew arrivals before Stop or EOF")
     parser.add_argument("--system-proxy", action="store_true", help="Check Windows default discovery and the diagnostic for a configured PAC")
     parser.add_argument("--file-moves", action="store_true", help="Exercise local and remote moves on revisions with identity-based reconciliation")
     parser.add_argument("--large-folder-moves", action="store_true", help="Exercise 257-photo renames and restart of the pending upload queue")
@@ -95,7 +96,7 @@ def main():
             or a.system_proxy and (a.direct_proxy or a.preflight) or a.desktop_only and not a.gui
             or a.connection_tools and not a.live_apply or a.native_worker and (a.preflight or a.desktop_only)
             or a.desktop_services and not a.tray or a.menu_only and not (a.tray and a.desktop_only)
-            or a.large_folder_moves and (a.preflight or a.desktop_only)):
+            or (a.large_folder_moves or a.watch_timing) and (a.preflight or a.desktop_only)):
         parser.error("Choose preflight or supply a worker revision, archive and digest; the GUI archive/digest are optional")
     a.output.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(dir=a.output, prefix="disc-") as temporary:
@@ -105,7 +106,8 @@ def main():
                   "desktopOnly": a.desktop_only, "settingsRaces": a.settings_races, "desktopServices": a.desktop_services,
                   "downloadOrder": a.download_order, "liveApply": a.live_apply,
                   "connectionTools": a.connection_tools, "nativeWorker": a.native_worker,
-                  "largeFolderMoves": a.large_folder_moves, "menuOnly": a.menu_only}
+                  "largeFolderMoves": a.large_folder_moves, "menuOnly": a.menu_only,
+                  "watchTiming": a.watch_timing}
         if not a.preflight:
             pairs = [(a.worker, a.worker_sha256, False)]
             if a.gui:
@@ -120,8 +122,11 @@ def main():
                        *(["windows_live_apply.py", "windows_live_apply.ps1"] if a.live_apply else []),
                        *(["file_moves.py"] if a.file_moves else []), *(["settings_races.py"] if a.settings_races else []),
                        *(["download_order.py", "overlap_delete.py"] if a.download_order else []),
-                       *(["large_folder_moves.py", "upload_new_stop.py"] if a.large_folder_moves else []),
-                       *(["connection_status.py", "album_unassign.py", "native_watch.py", "operation_progress.py"] if a.native_worker else [])]:
+                       *(["large_folder_moves.py"] if a.large_folder_moves else []),
+                       *(["upload_new_stop.py"] if a.large_folder_moves or a.watch_timing else []),
+                       *(["native_watch.py"] if a.native_worker or a.watch_timing else []),
+                       *(["connection_status.py", "album_unassign.py", "operation_progress.py"] if a.native_worker else []),
+                       *(["remote_poll.py", "upload_new_final_inventory.py"] if a.watch_timing else [])]:
             shutil.copyfile(HERE / script, disc / script)
             record["files"][script] = digest(disc / script)
         if a.direct_proxy or a.system_proxy:

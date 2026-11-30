@@ -1,9 +1,10 @@
 //! Preserve observed uploadNew work through a normal Stop without waiting for the network.
 //! Digests select candidates from a fresh, filtered inventory. They never open a media path.
+use super::{Fingerprint, SCAN_LIMIT, ScanReport, Source, State, UploadWorker};
 use safe_fs::{Directory, FileIdentity, VerifiedFile};
 use sha2::{Digest, Sha256};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     ffi::OsStr,
     io::{self, Read, Write},
     path::Path,
@@ -38,6 +39,129 @@ fn corrupt() -> io::Error {
         io::ErrorKind::InvalidData,
         "the pending upload journal is damaged; original files were retained",
     )
+}
+
+impl UploadWorker {
+    /// Observe uploadNew arrivals once more before releasing the profile writer.
+    /// This operation cannot contact Immich or change media or database mappings.
+    pub fn preserve_uploads_on_stop(&mut self) -> io::Result<()> {
+        let Some(journal) = &mut self.pending_uploads else {
+            return Err(io::Error::other("pending upload journal was not opened"));
+        };
+        let mut report = ScanReport::default();
+        for source in self.sources.iter_mut().filter(|s| s.upload_new) {
+            if let Err(error) = source.capture_stopping_uploads(journal, &mut report) {
+                report.error(&source.path, &error.to_string());
+            }
+        }
+        journal.save()?;
+        if let Some(first) = report.errors.first() {
+            return Err(io::Error::other(format!(
+                "Could not preserve all pending uploads before stopping ({} errors): {first}",
+                report.failed
+            )));
+        }
+        Ok(())
+    }
+}
+
+impl Source {
+    fn capture_stopping_uploads(
+        &mut self,
+        journal: &mut Journal,
+        report: &mut ScanReport,
+    ) -> io::Result<()> {
+        let root = self.held_root()?;
+        if !self.baseline {
+            return Err(io::Error::other(
+                "no completed local inventory to distinguish new files",
+            ));
+        }
+        let root_id = root.directory_identity()?;
+        let mut inventory = HashMap::new();
+        let mut remaining = SCAN_LIMIT;
+        if let Err(error) = self.inventory(
+            &root,
+            Path::new(""),
+            0,
+            &mut remaining,
+            &mut inventory,
+            report,
+        ) {
+            report.error(&self.path, &error.to_string());
+        }
+        let mut admissions = Vec::new();
+        for (relative, fingerprint) in inventory {
+            match self.stopping_stamp(&root, &relative, fingerprint) {
+                Ok(Some(stamp)) => {
+                    admissions.push((key(&self.resume_scope, root_id, &relative), stamp))
+                }
+                Ok(None) => {}
+                Err(error) => report.error(&self.path.join(relative), &error.to_string()),
+            }
+        }
+        if !self.check_root(&root)? {
+            return Err(io::Error::other(
+                "configured watch root changed during final inventory",
+            ));
+        }
+        for (key, stamp) in admissions {
+            journal.remember(key, stamp)?;
+        }
+        Ok(())
+    }
+
+    fn stopping_stamp(
+        &self,
+        root: &Directory,
+        relative: &Path,
+        fingerprint: io::Result<Fingerprint>,
+    ) -> io::Result<Option<Token>> {
+        if self
+            .unreadable
+            .get(relative)
+            .is_some_and(|wait| wait.baseline_only)
+        {
+            return fingerprint.map(|_| None);
+        }
+        if let Some(previous) = self.files.get(relative) {
+            let waiting = !previous.from_previous_session
+                && matches!(
+                    previous.state,
+                    State::Waiting {
+                        baseline_only: false,
+                        ..
+                    }
+                );
+            if !waiting {
+                let fingerprint = fingerprint?;
+                if previous.fingerprint == fingerprint {
+                    return Ok(None);
+                }
+                // Bind a change to the same still-named version whose metadata distinguishes
+                // it from the baseline. A concurrent replacement must earn its own observation.
+                let name = relative
+                    .file_name()
+                    .ok_or_else(|| io::Error::other("invalid upload filename"))?;
+                let file = self.parent(relative)?.open_file(name)?;
+                let change = file.change_stamp()?;
+                if Fingerprint::read(&file)? != fingerprint
+                    || file.change_stamp()? != change
+                    || !file.is_current_entry()?
+                {
+                    return Err(io::Error::other("file changed during final inventory"));
+                }
+                return Ok(Some(stamp(
+                    root.directory_identity()?,
+                    file.identity(),
+                    change,
+                )));
+            }
+        }
+        // A newly arrived or already pending file can be busy. Its non-mutating identity
+        // observation is sufficient for the normal, independent check after restart.
+        self.pending_stamp(root, relative).map(Some)
+    }
 }
 
 pub(super) struct Journal {

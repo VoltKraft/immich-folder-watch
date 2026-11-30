@@ -26,6 +26,14 @@ changes the key while the desktop is waiting for its permission result.
 Run [settings_races.py](settings_races.py) with the matching worker executable
 to verify that a stale saved revision makes zero TCP connections.
 
+Use the [final uploadNew inventory trial](upload_new_final_inventory.py) to
+exercise an arrival after the last regular scan. A 120-second batch keeps the
+17th source idle up to Stop or end of input. The fixture checks the exact
+upload after restart, then checks another restart for duplicates. On Linux it
+also detaches one source before Stop and checks a healthy source in the same
+profile. For the two timing trials on the local Windows x64 VM, include
+`--watch-timing` when making the offline DVD with `windows_media.py`.
+
 Run the [large-folder rename test](large_folder_moves.py) with the extracted
 worker and `--guards`. The loopback server serves 257 originals. Inspect
 the original row ID after rename, the requests from the ordinary worker,

@@ -43,6 +43,18 @@ purged remote asset returning HTTP 404 keeps its local original and mapping.
 Migration of an installed profile and full release-candidate qualification
 remain open. [Prototype limits](rust/prototype.md#prototype-limitations).
 
+On this revision a new `uploadNew` photo can miss the next restart if the
+worker stops before it first inventories the file. On the 17th source with a
+120-second interval, the Linux package left the local file intact but
+uploaded it zero times after either an explicit Stop or end of input. A
+control photo added while the restarted watcher was running uploaded once.
+When testing this build, wait until the overview shows the transfer before
+quitting. A subsequent Linux development worker performed a final local
+inventory and sent the surviving file exactly once across two restarts.
+Changing an original during downtime excluded it. Detaching one of two
+periodic sources produced a path-specific Stop error and preserved the
+healthy source's new file. [Shutdown fixture](../tools/rust-qa/prototype/upload_new_final_inventory.py).
+
 ### Native packages at `660cb1d`
 
 Extract the entire archive and launch the desktop executable as a normal user.

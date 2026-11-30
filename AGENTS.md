@@ -47,6 +47,7 @@ inherited NTFS permissions on the local x64 VM. For a
 [checkpoint after a local deletion](tools/rust-qa/prototype/checkpoint_deletion.py),
 verify the recoverable Immich trash request and read both generations with
 the shipping mapping and account-clock readers. Run the [uploadNew stop and restart test](tools/rust-qa/prototype/upload_new_stop.py)
+and the [final inventory of new arrivals](tools/rust-qa/prototype/upload_new_final_inventory.py)
 with the packaged worker after a change to pending uploads. For a
 [writable restart of the shipping desktop](tools/rust-qa/prototype/shipping-handover/README.md),
 select the later checkpoint after a remote date correction and observe the

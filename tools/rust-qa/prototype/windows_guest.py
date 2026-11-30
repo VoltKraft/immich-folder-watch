@@ -172,6 +172,9 @@ def exercise(report, inputs):
                             ("native_watch.py", "nativeWatch"), ("operation_progress.py", "operationProgress")])
         if inputs.get("largeFolderMoves"):
             scripts.extend([("large_folder_moves.py", "largeFolderMoves"), ("upload_new_stop.py", "uploadNewStop")])
+        if inputs.get("watchTiming"):
+            scripts.extend([("remote_poll.py", "remotePoll"),
+                            ("upload_new_final_inventory.py", "uploadNewFinalInventory")])
         for script, name in scripts:
             try:
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []

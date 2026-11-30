@@ -37,6 +37,11 @@ database in `active` and its backups in the sibling `backups` directory.
    transfer time come from the saved settings and account history.
 
 The worker keeps a private queue for `uploadNew` files it has already observed.
+When you stop watching or quit normally, it checks those folders once more
+and saves files that arrived since the last scan. Leave the folders accessible
+until the watcher stops. If a folder is unavailable, the worker reports its
+path and saves the verified work from the other folders. A process killed
+before the final check can miss a recent arrival.
 If you quit with transfers pending, open the same prototype profile with the same
 account and folder settings to resume. This also applies after a temporary upload
 failure. A photo added while the worker is stopped counts as an existing file

@@ -182,6 +182,80 @@ fn advance(worker: &mut UploadWorker) {
     }
 }
 
+#[tokio::test]
+async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
+    let fixture = Fixture::new();
+    fixture.write("unchanged.jpg", b"already there");
+    fixture.write("changed.jpg", b"old version");
+    let server = Server::default();
+    let profile = fixture.0.join("profile");
+    let open = |worker: &mut UploadWorker| {
+        worker
+            .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[51; 32])
+            .unwrap();
+    };
+    let (mut worker, storage) = fixture.start("uploadNew", 1);
+    open(&mut worker);
+    worker.scan_with(&server).await.unwrap();
+    fixture.write("holidays/late.jpg", b"late arrival");
+    fixture.write("changed.jpg", b"new version before stop");
+    fixture.write("replaced.jpg", b"original");
+    fixture.write("temp-1.jpg", b"excluded filename");
+    fixture.write("holidays/cache/excluded.jpg", b"excluded directory");
+    assert!(server.uploads.borrow().is_empty());
+    worker.preserve_uploads_on_stop().unwrap();
+    assert_eq!(worker.pending_uploads.as_ref().unwrap().entries.len(), 3);
+    assert!(fixture.mapping(&storage, "holidays/late.jpg").is_none());
+    drop(worker);
+    storage.shutdown().unwrap();
+
+    fs::rename(
+        fixture.0.join("media/replaced.jpg"),
+        fixture.0.join("media/replaced.bak"),
+    )
+    .unwrap();
+    fixture.write("replaced.jpg", b"replaced");
+    fixture.write("offline.jpg", b"arrived after stop");
+    let (mut worker, storage) = fixture.start("uploadNew", 2);
+    open(&mut worker);
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let report = worker.scan_with(&server).await.unwrap();
+    assert_eq!((report.uploaded, report.failed), (2, 0));
+    let mut bytes = server.uploads.take();
+    bytes.sort();
+    assert_eq!(
+        bytes,
+        [
+            b"late arrival".to_vec(),
+            b"new version before stop".to_vec()
+        ]
+    );
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn final_inventory_refuses_an_unavailable_source_or_missing_baseline() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start("uploadNew", 1);
+    let profile = fixture.0.join("profile");
+    worker
+        .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &[51; 32])
+        .unwrap();
+    assert!(
+        worker
+            .preserve_uploads_on_stop()
+            .unwrap_err()
+            .to_string()
+            .contains("no completed local inventory")
+    );
+    worker.scan_with(&Server::default()).await.unwrap();
+    worker.sources[0].path = fixture.0.join("unavailable");
+    let message = worker.preserve_uploads_on_stop().unwrap_err().to_string();
+    assert!(message.contains("unavailable"), "{message}");
+    storage.shutdown().unwrap();
+}
+
 #[test]
 fn upload_queue_recovers_latest_complete_generation_and_checks_its_contents() {
     let fixture = Fixture::new();

@@ -439,6 +439,14 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 tokio::time::sleep(delay).await;
             }
         }
+        if verb == "watch" {
+            worker.preserve_uploads_on_stop().map_err(|error| {
+                let detail =
+                    activity::diagnostic(&error.to_string(), settings.immich.expose_api_key());
+                record(profile, settings, activity::Event::FileFailed(detail.clone()));
+                detail
+            })?;
+        }
         Ok::<_, Box<dyn Error>>(one_shot_failure)
     };
     let (result, (), ()) = tokio::join!(scans, subscription, monitor);
