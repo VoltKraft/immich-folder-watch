@@ -77,6 +77,12 @@ automatic cleanup. Across sync folders the
 selected transfer order and download batch size apply to the combined list.
 Review failures in the activity log.
 
+When you rename or remove local files in a large two-way folder, check the
+results in Immich. The current prototype holds file observations for up to
+256 mapped files per source. For a file outside that set the worker can
+leave the old copy on the server. This also applies when the worker first
+sees that a file disappeared while it was stopped.
+
 While the same watcher is running, removing an asset from its named Immich
 album takes the matching local copy out of the watched file list when the
 watcher can still verify the album ID, file identity and original contents.

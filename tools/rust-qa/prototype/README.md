@@ -4,6 +4,10 @@ To check pending `uploadNew` work, run the [normal stop and restart trial](uploa
 with the extracted worker path. It observes four new files in a running watch,
 requests Stop after the first attempted transfer and counts the original bytes
 at the peer through restart. The second scenario temporarily refuses uploads.
+The third uses the same refusal, then replaces one file, rewrites another with
+the same length and modification time, deletes a third and adds a file while
+the watcher is stopped. Only the surviving queued original and a new arrival
+after restart should reach the peer.
 
 From the repository root, select a commit containing the Rust worker and
 desktop and build both executables in Cargo release mode.

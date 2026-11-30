@@ -84,7 +84,7 @@ def stop(process):
     return process.wait(timeout=25)
 
 
-def scenario(worker, root, peer, unavailable):
+def scenario(worker, root, peer, unavailable, replace_while_stopped=False):
     media = root / "selected"
     media.mkdir(parents=True)
     (media / "existing.jpg").write_bytes(BASELINE)
@@ -123,6 +123,29 @@ def scenario(worker, root, peer, unavailable):
         first_exit = stop(process)
         first_stderr = process.stderr.read()
     after_stop = len(peer.receipts)
+    expected = list(NEW)
+    remaining = dict(enumerate(NEW))
+    offline = media / "present-only-at-restart.jpg"
+    if replace_while_stopped:
+        assert unavailable and not any(code == 201 for code, _ in peer.receipts[start:])
+        # These changes have no watcher. Preserve length and timestamps to
+        # distinguish genuine queued originals from a path or metadata match.
+        for index in (0, 1):
+            original = media / "arrivals" / f"{index}.jpg"
+            saved = original.stat()
+            remaining[index] = b"x" * len(NEW[index])
+            if index == 0:
+                replacement = root / "replacement.jpg"
+                replacement.write_bytes(remaining[index])
+                assert not replacement.samefile(original)
+                replacement.replace(original)
+            else:
+                original.write_bytes(remaining[index])
+            os.utime(original, ns=(saved.st_atime_ns, saved.st_mtime_ns))
+        (media / "arrivals" / "2.jpg").unlink()
+        del remaining[2]
+        offline.write_bytes(b"first seen at restart")
+        expected = [NEW[3]]
     peer.reject.clear()
     with monitoring(argv, env) as (process, reports):
         settled = wait_report(reports, lambda r: r["pending"] == 0 and r["failed"] == 0)
@@ -132,7 +155,10 @@ def scenario(worker, root, peer, unavailable):
     assert not following["failed"] and second_exit == 0
     receipts = peer.receipts[start:]
     successful = [body for status, body in receipts if status == 201]
-    assert all((media / "arrivals" / f"{i}.jpg").read_bytes() == b for i, b in enumerate(NEW))
+    assert all((media / "arrivals" / f"{i}.jpg").read_bytes() == b for i, b in remaining.items())
+    if replace_while_stopped:
+        assert not (media / "arrivals" / "2.jpg").exists()
+        assert offline.read_bytes() == b"first seen at restart"
     assert (media / "existing.jpg").read_bytes() == BASELINE and (media / "later.jpg").read_bytes() == LATER
     assert BASELINE not in [body for _, body in receipts]
     keys = ("uploaded", "unchanged", "pending", "failed")
@@ -142,7 +168,7 @@ def scenario(worker, root, peer, unavailable):
         "afterRestart": {k: settled[k] for k in keys}, "secondExit": second_exit,
         "beforeStopReturned": [[code, b.decode()] for code, b in peer.receipts[start:after_stop]],
         "afterRestartRequests": [[code, b.decode()] for code, b in peer.receipts[after_stop:]],
-        "allNewBytesReceivedOnce": Counter(successful) == Counter([*NEW, LATER]),
+        "allExpectedBytesReceivedOnce": Counter(successful) == Counter([*expected, LATER]),
         "baselineRequests": 0, "laterUploadObserved": True,
     }
 
@@ -159,15 +185,18 @@ def main():
         try:
             results = {name: scenario(args.worker.resolve(strict=True), Path(temp) / name, peer, fail)
                        for name, fail in (("batch", False), ("temporarilyUnavailable", True))}
+            results["replacementsWhileStopped"] = scenario(
+                args.worker.resolve(strict=True), Path(temp) / "replaced", peer, True, replace_while_stopped=True)
         finally:
             peer.shutdown()
             thread.join()
     print(json.dumps(results, indent=2))
     assert results["batch"]["firstExit"] == 0, "The ordinary batch did not stop cleanly"
-    unavailable = results["temporarilyUnavailable"]
-    assert unavailable["firstExit"] == 0 or (unavailable["firstExit"] == 1 and unavailable["firstStderr"]), (
-        "The unavailable peer produced an unexplained process exit", unavailable["firstExit"])
-    missing = [name for name, case in results.items() if not case["allNewBytesReceivedOnce"]]
+    for name in ("temporarilyUnavailable", "replacementsWhileStopped"):
+        unavailable = results[name]
+        assert unavailable["firstExit"] == 0 or (unavailable["firstExit"] == 1 and unavailable["firstStderr"]), (
+            "The unavailable peer produced an unexplained process exit", name, unavailable["firstExit"])
+    missing = [name for name, case in results.items() if not case["allExpectedBytesReceivedOnce"]]
     assert not missing, f"Successful upload receipts differ from the observed files in {', '.join(missing)}"
 
 
