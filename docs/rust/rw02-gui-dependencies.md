@@ -591,3 +591,20 @@ Both Windows hosts stopped before completing all mixed-direction cases.
 
 The source review informs RW-02. The [acceptance record](acceptance.md) tracks
 resolved build inputs, actual GUI tests and the stack decision.
+
+## Desktop dependency reports for the ordinal filename comparison
+
+The desktop audit at `534aedd` uses the YAML reader's original source tree
+plus its prototype setting accessors and a getter for the existing ordinal
+table. The Windows x64 report covers 155 packages and Linux x64 covers 251.
+The ARM64 metadata reports cover 154 and 250 respectively. These counts come
+from frozen dependency resolution on the Linux build host.
+
+Each full report was regenerated with the reviewed registry and
+`audit-graph.py --verify-unpacked --startup-vendor`. Replacing the reader
+revision and source digest in its package row with the original values from
+`faf3255` reproduced all four previous complete report hashes. This checks
+the feature sets, package rows, source and license inventory, shaders and
+fonts against the previously accepted evidence. The current digests are in
+the [GUI profile](../../rust/audit/gui-profile.json). Historical checkouts
+retain their matching report hashes.
