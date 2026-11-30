@@ -41,9 +41,19 @@ pub struct ScanReport {
     pub pending: usize,
     pub failed: usize,
     pub errors: Vec<String>,
+    /// The latest deadline of an individual file first seen busy, including
+    /// the stability check after its read handle becomes available.
+    pub readiness_deadline: Option<Instant>,
 }
 
 impl ScanReport {
+    fn wait_until(&mut self, deadline: Instant) {
+        self.readiness_deadline = Some(
+            self.readiness_deadline
+                .map_or(deadline, |old| old.max(deadline)),
+        );
+    }
+
     fn error(&mut self, path: &Path, error: &str) {
         self.failed += 1;
         if self.errors.len() < 100 {
@@ -470,6 +480,7 @@ impl Source {
                         && now.duration_since(wait.since) < self.ready_timeout
                     {
                         report.pending += 1;
+                        report.wait_until(wait.since + self.ready_timeout);
                     } else if readiness_error(&error) {
                         report.error(
                             &self.path.join(relative),
@@ -481,10 +492,12 @@ impl Source {
                     continue;
                 }
             };
-            let baseline_only = self
-                .unreadable
-                .remove(&relative)
-                .map_or(initial, |w| w.baseline_only);
+            let baseline_only = if let Some(wait) = self.unreadable.remove(&relative) {
+                report.wait_until(now + DEBOUNCE);
+                wait.baseline_only
+            } else {
+                initial
+            };
             if self.blocked.contains(&reconcile::key(&relative)) {
                 continue;
             }

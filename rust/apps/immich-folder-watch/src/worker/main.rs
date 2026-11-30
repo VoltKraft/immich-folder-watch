@@ -206,6 +206,9 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
         let mut deadline = tokio::time::Instant::now() + ready_timeout;
         loop {
             let report = worker.scan(&http).await?;
+            if let Some(file_deadline) = report.readiness_deadline {
+                deadline = deadline.max(tokio::time::Instant::from_std(file_deadline));
+            }
             if report.uploaded + report.downloaded + report.failed > 0
                 || verb == "scan" && report.pending == 0
             {
@@ -224,7 +227,7 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
             uploaded += report.uploaded;
             downloaded += report.downloaded;
             if report.uploaded + report.downloaded > 0 {
-                deadline = tokio::time::Instant::now() + ready_timeout;
+                deadline = deadline.max(tokio::time::Instant::now() + ready_timeout);
                 last = session
                     .handle()
                     .try_get_last_successful_sync(session.account_scope().to_owned())?

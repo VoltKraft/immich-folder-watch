@@ -161,7 +161,7 @@ def trial(worker, folder, peer):
 
 def readiness_trial(worker, folder, peer):
     """Hold one synthetic file across real scans and observe the upload peer."""
-    from contextlib import contextmanager
+    from contextlib import ExitStack, contextmanager
     if os.name != "nt" and os.geteuid() == 0:
         return {"observed": False, "reason": "root bypasses POSIX read permissions"}
     folder.mkdir()
@@ -174,7 +174,7 @@ def readiness_trial(worker, folder, peer):
     env["NO_PROXY"] = "127.0.0.1"
 
     @contextmanager
-    def busy():
+    def busy(path=photo):
         if os.name == "nt":
             import ctypes
             from ctypes import wintypes
@@ -184,7 +184,7 @@ def readiness_trial(worker, folder, peer):
                                wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
             create.restype = wintypes.HANDLE
             kernel.CloseHandle.argtypes = [wintypes.HANDLE]
-            handle = create(str(photo), 0x80000000, 0, None, 3, 0x80, None)
+            handle = create(str(path), 0x80000000, 0, None, 3, 0x80, None)
             if handle == wintypes.HANDLE(-1).value:
                 raise ctypes.WinError(ctypes.get_last_error())
             try:
@@ -192,12 +192,12 @@ def readiness_trial(worker, folder, peer):
             finally:
                 assert kernel.CloseHandle(handle)
         else:
-            mode = photo.stat().st_mode & 0o777
-            photo.chmod(0)
+            mode = path.stat().st_mode & 0o777
+            path.chmod(0)
             try:
                 yield
             finally:
-                photo.chmod(mode)
+                path.chmod(mode)
 
     def configure(mode):
         get = subprocess.run([*argv, "describe"], capture_output=True, text=True, env=env, check=True)
@@ -241,7 +241,28 @@ def readiness_trial(worker, folder, peer):
     completed = scan(release=True)
     assert completed["uploaded"] == 1 and completed["failed"] == 0, completed
     assert peer.uploads[uploads:] == [PHOTO]
-    return {"observed": True, "uploadNewBaselinePreserved": True, "timeoutReported": True, "uploadedAfterRelease": True}
+    # The second lock appears while an already mapped file is waiting. Its
+    # own four-second budget extends past the scan's original global deadline.
+    later = media / "later.jpg"
+    with ExitStack() as first:
+        first.enter_context(busy())
+        run = subprocess.Popen([*argv, "scan"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+        try:
+            time.sleep(2)
+            later.write_bytes(PHOTO + b"-later")
+            with busy(later):
+                first.close()
+                time.sleep(3)
+                assert run.poll() is None, "late file lost its readiness budget"
+            stdout, stderr = run.communicate(timeout=12)
+        finally:
+            if run.poll() is None:
+                run.kill()
+                run.communicate()
+    assert run.returncode == 0 and json.loads(stdout)["uploaded"] == 1, (stdout, stderr)
+    assert peer.uploads[uploads:] == [PHOTO, PHOTO + b"-later"]
+    return {"observed": True, "uploadNewBaselinePreserved": True, "timeoutReported": True,
+            "uploadedAfterRelease": True, "lateFileReceivedOwnTimeout": True}
 
 
 def main():
