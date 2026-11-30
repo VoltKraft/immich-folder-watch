@@ -24,10 +24,14 @@ def main():
     subprocess.run([sys.executable, str(gui.parent / 'check-toolchain.py'), target], check=True)
     if not vendor.locked(package).items() <= vendor.locked(gui).items():
         raise ValueError('Desktop dependencies do not match the reviewed GUI source inventory')
-    source_profile.prepare(fetch=False, registry=cargo_home / 'registry')
+    source_profile.prepare(fetch=True, registry=cargo_home / 'registry')
     source_profile.validate()
+    acquire = {**os.environ, 'CARGO_HOME': str(cargo_home)}
+    source_profile.fetch_replay_registry(acquire)
+    subprocess.run(['cargo', 'fetch', '--locked', '--manifest-path', str(gui / 'Cargo.toml')],
+                   cwd=ROOT, env=acquire, check=True)
     with tempfile.TemporaryDirectory(prefix='ifwp-') as tmp:
-        _, env = windows_build.prepare(Path(tmp), {**os.environ, 'CARGO_HOME': str(cargo_home)}, gui / 'Cargo.toml')
+        _, env = windows_build.prepare(Path(tmp), acquire, gui / 'Cargo.toml')
         # Launch from repository root to select only the verified directory source in the private Cargo home.
         subprocess.run(['cargo', 'build', '--frozen', '--release', '--target', target, '--manifest-path',
                         str(package / 'Cargo.toml')], cwd=ROOT, env=env, check=True)

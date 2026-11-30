@@ -19,6 +19,8 @@ CANONICAL_LINUX_SOCKET = "1fa267d76eed18854fcee7f84a00855ef1151c7da9328f1c1a81bd
 CANONICAL_YAML_REVISION = "faf3255bfb219590aa5e5e97a2f0c106fec0923b"
 CANONICAL_YAML_MANIFEST = "4883440424c47e136f2bea8cfd02383c741d2b1349709d69eaf922bf156f087b"
 CANONICAL_YAML = "d54ce3a09584837fc6edc94815054c62cd739b6b96da3cd9a1851fcf3ec6663d"
+PROTOTYPE_YAML_REVISION = "5565d16fbe7ee2744d469b3ae0962622e8934d6e"
+PROTOTYPE_YAML = "c792286fbe84687f26ecd87c59422c00ea27184b0ed8344a0fbe8c5c355202e2"
 ORDINARY_LOCK = "6716b1cc5835c1fbec9c9485773bdacfd63c4f5d01568a9aa94a8839c2e81d25"
 ORDINARY_GUI = ("tools/rust-qa/gui", "aa1d480aebc839c4c5a742be3a547af19273739bcd6634c36afd556a353139ed",
                 "04a43e887aa4440b29a87b9d36e545e51dbc39f36c388a4bc24b3544ba2d6205")
@@ -75,7 +77,10 @@ class StartupAudit:
                 count, digest = native["packages"], native["nativeFeatureSetsSha256"]
             path, manifest_sha, _ = LOCAL["ifw-yaml-assessment"]
             actual = source_profile.tree_info(self.project / path / "src")["sha256"]
-            if canonical:
+            if canonical and actual == PROTOTYPE_YAML:
+                self.yaml_revision = PROTOTYPE_YAML_REVISION
+                allowed["ifw-yaml-assessment"] = (path, CANONICAL_YAML_MANIFEST, PROTOTYPE_YAML)
+            elif canonical:
                 self.yaml_revision = CANONICAL_YAML_REVISION
                 allowed["ifw-yaml-assessment"] = (path, CANONICAL_YAML_MANIFEST, CANONICAL_YAML)
             elif actual == UPDATED_YAML:
