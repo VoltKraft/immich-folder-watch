@@ -4,12 +4,28 @@
 
 ### Installed-profile switch on x64
 
-The prototype worker has an explicit import from the retired installed package.
-A development build exercised the signed Flatpak 3.0.4 handover and the
-ordinary GNOME desktop with a second upload and restart. All 52 persistence
-library tests passed, including refusal of a damaged WAL commit, an unsupported
-schema and an invalid repair. Packaged Linux and native Windows verification
-are in progress. [Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
+The Linux x64 package at `b559a55` is
+`artifacts/rust/prototype/b559a55/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `df09c4baea75b4e391c9fcdfecef38b98f4fbc7393fa2ebfac804e506f5dbdbd`).
+The signed .NET 3.0.4 Flatpak created the test database and uploaded the first
+photo. After normal Quit and uninstall, the packaged GNOME Wayland application
+used the byte-identical YAML, its relative media path, the existing mapping
+and the account clock. It uploaded the second photo once. A second GUI launch
+and the return of the post-transfer checkpoint to the reinstalled Flatpak
+produced zero duplicate uploads. Both asset IDs and the advanced clock survived.
+The observer also exercised an interrupted publication, a changed donor and
+an old GUI running under a different Flatpak runtime. Its package receipt is
+`artifacts/rust/prototype/b559a55/installed-profile-gnome/verified.json`
+(SHA-256 `7ae7d3f079ce23e4696256e23566f0024f75c0f091d77abb2af5995f45f1df2a`).
+
+The native Linux workspace passed 371 tests. The four opt-in HTTPS tests
+passed separately with the compiled native HTTP test binary. The ordinary
+private-profile regression trials recorded one upload and one download with
+zero repeats after restart. Independent review of `b559a55` found no remaining
+blocker for the manual x64 switch while the previous package stays uninstalled.
+The local Windows x64 WPF installation created its synthetic source profile.
+The paired Windows Rust trial is in progress.
+[Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
 
 ### Portable profile protection at `16f8c53`
 

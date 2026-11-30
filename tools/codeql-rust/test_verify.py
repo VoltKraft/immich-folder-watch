@@ -8,6 +8,7 @@ from verify import read_coverage
 WINDOWS_PATH = "rust/crates/safe-fs/src/legacy_config_path.rs"
 SHARED_PATH = "rust/crates/ifw-persistence/src/config_yaml/sources.rs"
 WINDOWS_ONLY = {
+    "rust/apps/immich-folder-watch/src/worker/legacy_import/windows.rs",
     "rust/desktop/src/platform_windows.rs",
     "rust/desktop/src/platform_windows/instance.rs",
     "rust/desktop/src/platform_windows/tray.rs",
@@ -31,6 +32,7 @@ LINUX_ONLY = {
     "rust/desktop/src/platform_linux/menu.rs",
     "rust/desktop/src/platform_linux/watcher.rs",
     "rust/apps/immich-folder-watch/src/linux_launch_path.rs",
+    "rust/apps/immich-folder-watch/src/worker/legacy_import/linux.rs",
     "rust/apps/immich-folder-watch/src/linux_legacy.rs",
     "rust/apps/immich-folder-watch/src/worker/recovery/mounts.rs",
     "rust/crates/ifw-http/src/digest_proxy.rs",
