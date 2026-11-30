@@ -33,7 +33,11 @@ the completed scan totals. A failed download stays pending for the next scan.
 
 Choose a media folder outside the prototype profile. The worker refuses a
 source containing the profile or located inside it. Saving retains the
-original settings in the private backup directory. If another editor replaces
+original settings in the private backup directory. An interrupted Save records the
+identities and checksums of the original, replacement and private backup.
+On restart the worker can keep the original or confirm the completed write.
+A foreign file or an older interruption without a matching receipt requires
+inspection before further edits. If another editor replaces
 the settings while the connection is being checked, reload the draft.
 
 For two-way sync, choose `sync` and enter an album name to synchronize a flat

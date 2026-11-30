@@ -20,6 +20,17 @@ the identical PNG, produced no duplicate after restart, received a WebSocket
 event within one second with a 120-second scan interval, and removed only the
 matching local copy after remote trash. Immich retained its recoverable bytes.
 
+The later worker corrects two cases found while qualifying the prototype.
+It uses the shipping ordinal filename rules for Windows. An isolated Linux
+transfer kept separate database rows and original bytes for `Straße.jpg` and
+`Strasse.jpg`. All 23 Linux application tests passed. The ordinary Save now
+records the original and proposed files, their digests, the writer and the
+backup before replacement. On Linux x64 an interrupted process reopened the
+correct settings on both sides of the actual file exchange. Two successive
+restarts kept the resulting state. Matching bytes in a different file
+did not authorize recovery. Native Windows validation of these changes is
+pending. The packaged pair above remains the earlier tested revision.
+
 The [release candidate requirements](project.md#m-rust-implementation-20261114)
 remain open. The older GUI qualification graph still pins a previous revision
 of the first-party YAML reader. Replacing only its revision and source digest

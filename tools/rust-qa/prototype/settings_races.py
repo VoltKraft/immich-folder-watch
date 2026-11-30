@@ -5,7 +5,10 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shlex
+import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -91,9 +94,109 @@ def trial(worker, root, peer):
     return {"foreignFilePreserved": True, "foreignDirectoryPreserved": True, "overlapRefused": True}
 
 
+def transaction_trial(worker, root, linux_interrupt):
+    profile = root / "restart-profile"
+    command = [worker, "--profile", profile]
+
+    def action(verb, data=None, ok=True):
+        result = subprocess.run([*command, verb], text=True, capture_output=True, timeout=30,
+                                input=json.dumps(data) if data is not None else "")
+        assert (result.returncode == 0) == ok, (verb, result.stdout, result.stderr)
+        return json.loads(result.stdout if ok else result.stderr)
+
+    draft = action("describe")
+    draft.update(serverUrl="https://settings.invalid/api", maxBatchSize=23)
+    active = profile / "active"
+    config = active / "config.yaml"
+    marker = active / "settings-save.receipt"
+    staged = active / "settings-save-next.yaml"
+    prior = active / "settings-save-prior.yaml"
+    original = config.read_bytes()
+    for name in ("settings-next-123-456.yaml", "SeTTings-Save-unknown.yaml"):
+        foreign = active / name
+        foreign.write_bytes(b"foreign")
+        action("describe", ok=False)
+        action("save", draft, ok=False)
+        assert config.read_bytes() == original and foreign.read_bytes() == b"foreign"
+        foreign.unlink()
+    evidence = {"unownedSettingsPreserved": True}
+
+    def observed(applied):
+        target = draft["maxBatchSize"] if applied else initial_batch
+        assert action("describe")["maxBatchSize"] == target
+        assert action("describe")["maxBatchSize"] == target
+        assert all(not path.exists() for path in (marker, prior, staged))
+
+    def check_substitution():
+        # Keep the genuine object live while replacing its name with an exact copy.
+        # Equal receipt bytes, equal YAML bytes and an empty writer lock are not identity.
+        for item in (marker, staged, active / "writer.lock"):
+            held = active / "held-test-object"
+            item.rename(held)
+            contents = held.read_bytes()
+            item.write_bytes(contents)
+            before = config.read_bytes()
+            action("describe", ok=False)
+            assert item.read_bytes() == contents and config.read_bytes() == before
+            assert marker.exists() and staged.exists()
+            item.unlink()
+            held.rename(item)
+
+    initial_batch = action("describe")["maxBatchSize"]
+    if linux_interrupt:
+        assert sys.platform.startswith("linux") and os.uname().machine == "x86_64"
+        gdb = shutil.which("gdb")
+        if gdb is None:
+            raise RuntimeError("The Linux x64 process interruption check requires gdb")
+        edit = root / "edit.json"
+        edit.write_text(json.dumps(draft))
+        for applied in (False, True):
+            # Stop the unmodified worker at the entry or successful return of the
+            # real RENAME_EXCHANGE syscall, then terminate it without cleanup.
+            args = [gdb, "--nx", "--batch", "-iex", "set debuginfod enabled off", "-ex", "set confirm off",
+                    "-ex", "catch syscall renameat2", "-ex", "condition 1 $r8 == 2",
+                    "-ex", f"run --profile {shlex.quote(str(profile))} save < {shlex.quote(str(edit))}"]
+            if applied:
+                args.extend(["-ex", "continue"])
+            args.extend(["-ex", "kill", "--args", *map(str, command), "save"])
+            result = subprocess.run(args, capture_output=True, text=True, timeout=30)
+            assert result.returncode == 0 and marker.is_file() and staged.is_file(), (result.stdout, result.stderr)
+            assert (config.read_bytes() != original) == applied
+            check_substitution()
+            observed(applied)
+        evidence["linuxProcessKilledBeforeAndAfterExchange"] = True
+    elif os.name == "nt":
+        import ctypes
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                                       wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+        kernel.CreateFileW.restype = wintypes.HANDLE
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        for applied in (False, True):
+            # Deny only delete sharing. NTFS retains the actual receipt, candidate
+            # and original witness when the worker's POSIX replacement is refused.
+            handle = kernel.CreateFileW(str(config), 0x80000000, 3, None, 3, 0, None)
+            assert handle != wintypes.HANDLE(-1).value, ctypes.get_last_error()
+            try:
+                action("save", draft, ok=False)
+            finally:
+                assert kernel.CloseHandle(handle)
+            assert marker.is_file() and staged.is_file() and os.path.samefile(config, prior)
+            if applied:
+                os.replace(staged, config)
+            else:
+                check_substitution()
+            observed(applied)
+        evidence["ntfsWitnessedAndReplacedRecovered"] = True
+    return evidence
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
+    parser.add_argument("--interrupt-linux-save", action="store_true",
+                        help="Kill an ordinary Linux x64 worker at both sides of the atomic settings exchange")
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", 0), DelayedPeer) as server, tempfile.TemporaryDirectory() as tmp:
         server.entered, server.resume, server.hold = threading.Event(), threading.Event(), False
@@ -101,7 +204,10 @@ def main():
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            print(json.dumps(trial(args.worker.resolve(), Path(tmp), server)))
+            worker = args.worker.resolve()
+            result = transaction_trial(worker, Path(tmp), args.interrupt_linux_save)
+            result.update(trial(worker, Path(tmp), server))
+            print(json.dumps(result))
         finally:
             server.shutdown()
             thread.join()

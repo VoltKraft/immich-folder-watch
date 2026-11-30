@@ -162,9 +162,12 @@ impl Profile {
     }
 
     pub fn configuration(&self) -> Result<(ActiveConfigFile, DecodedConfig)> {
-        Ok(ActiveConfigFile::open(
-            ConfigDirectory::open(&self.live)?.directory(),
-            TEXT,
-        )?)
+        let directory = ConfigDirectory::open(&self.live)?;
+        if super::editor::transaction::pending(directory.directory())? {
+            let writer = PrivateProfileWriter::acquire_selected(&directory)?;
+            super::editor::transaction::recover(self, &writer)?;
+            return Ok(ActiveConfigFile::open(writer.directory(), TEXT)?);
+        }
+        Ok(ActiveConfigFile::open(directory.directory(), TEXT)?)
     }
 }

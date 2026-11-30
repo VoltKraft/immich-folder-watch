@@ -1,7 +1,9 @@
 //! Local editor protocol. The key is accepted on stdin and never echoed.
+pub(super) mod transaction;
+
 use super::{
     Result,
-    profile::{Profile, TEXT, publish_new, sync_directory},
+    profile::{Profile, TEXT, publish_new},
 };
 use ifw_persistence::{
     config_file::{ConfigDirectory, PrivateProfileWriter},
@@ -166,8 +168,8 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
         return Err("settings exceed the size limit".into());
     }
     let edit: Value = serde_json::from_slice(&input).map_err(|_| "invalid editor JSON")?;
-    let lock = PrivateProfileWriter::acquire(&profile.live)?;
-    profile.check_writer(&lock)?;
+    let lock = PrivateProfileWriter::acquire_selected(&ConfigDirectory::open(&profile.live)?)?;
+    transaction::recover(profile, &lock)?;
     let config_name = OsStr::new("config.yaml");
     let mut original = lock.directory().open_single_link_file(config_name)?;
     let original_data = read_held(&mut original)?;
@@ -196,69 +198,12 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
         return Err("configuration changed before saving".into());
     }
     if original_data != proposed {
-        keep_exact(
-            &profile.backup_directory,
-            &format!("settings-{}.yaml", hex(doc.original_sha256())),
-            &original_data,
-        )?;
-        sync_directory(&profile.backups, &profile.backup_directory)?;
-        let digest = decode_with_profile(&proposed, TEXT)?.original_sha256();
-        let sequence = super::now()?.ticks();
-        let next = format!("settings-next-{sequence}-{}.yaml", std::process::id());
-        publish_new(lock.directory(), &next, &proposed)?;
-        let mut staged = lock.directory().open_single_link_file(OsStr::new(&next))?;
-        profile.check_writer(&lock)?;
-        if read_held(&mut original)? != original_data || read_held(&mut staged)? != proposed {
-            return Err("settings changed before publication; both files were retained".into());
-        }
-        #[cfg(target_os = "linux")]
-        let rollback_name = {
-            original.sync_contents()?;
-            staged.sync_contents()?;
-            original.exchange_private_entry(&staged)?;
-            next
-        };
-        #[cfg(windows)]
-        let rollback_name = {
-            let dir = lock.directory();
-            let rollback = format!("settings-prior-{sequence}-{}.yaml", std::process::id());
-            original.sync_private_ntfs()?;
-            staged.sync_private_ntfs()?;
-            dir.link_verified_file_noreplace(&original, config_name, OsStr::new(&rollback), 32768)?;
-            sync_directory(&profile.live, dir)?;
-            dir.replace_witnessed_original(
-                OsStr::new(&next),
-                config_name,
-                OsStr::new(&rollback),
-                32768,
-                staged.identity().to_bytes(),
-                original.identity().to_bytes(),
-            )?;
-            rollback
-        };
-        sync_directory(&profile.live, lock.directory())?;
-        profile.check_writer(&lock)?;
-        let mut previous = lock
-            .directory()
-            .open_single_link_file(OsStr::new(&rollback_name))?;
-        let mut published = lock.directory().open_single_link_file(config_name)?;
-        if previous.identity() != original.identity()
-            || published.identity() != staged.identity()
-            || read_held(&mut previous)? != original_data
-            || read_held(&mut published)? != proposed
-        {
-            return Err(
-                "settings publication requires inspection; both files were retained".into(),
-            );
-        }
+        transaction::publish(profile, &lock, original, &original_data, &proposed)?;
         let (_, reopened) =
             ifw_persistence::config_file::ActiveConfigFile::open(lock.directory(), TEXT)?;
-        if reopened.original_sha256() != digest {
+        if reopened.original_sha256() != decode_with_profile(&proposed, TEXT)?.original_sha256() {
             return Err("saved configuration could not be verified".into());
         }
-        previous.delete_current()?;
-        drop(previous);
-        sync_directory(&profile.live, lock.directory())?;
         super::record(
             profile,
             checked.settings(),
