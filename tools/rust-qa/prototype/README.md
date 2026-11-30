@@ -83,6 +83,25 @@ Add `--native-worker` to the DVD to exercise the native file watcher, online
 and offline status changes, removal of an asset from a single album and
 operation progress across three batches.
 
+## GNOME Documents portal folder labels
+
+Run the ordinary desktop with a private D-Bus session and FUSE mount.
+Use the current user ID so the native GNOME chooser can select the synthetic
+folder. Supply a fresh directory for the screenshots and test report.
+
+```sh
+unshare --user --map-current-user --keep-caps --mount --pid --fork --mount-proc \
+  python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe /path/to/immich-folder-watch \
+  --output /private/new-directory --check-grant-label
+```
+
+The test reads the saved grant, reopens the editor and checks the folder
+label. It also probes a shared lock on the synthetic file. If the stock
+Documents service lacks locking, select the original folder explicitly and
+verify the upload. To exercise upload through a locking-capable grant,
+supply `--patched-documents` with the qualified private Documents service
+from the [portal comparison](../../../docs/rust/rw02-portal-upstream.md).
+
 ## Read both sides of a recoverable deletion
 
 Use the worker extracted from the portable archive, the .NET runtime and
@@ -99,6 +118,19 @@ The observer moves the uploaded file out of the watched folder, retains
 a separate copy of its bytes, and removes the original. It compares the
 exact trash request, tombstone lifetime, account clock and unchanged control
 file across the two exports.
+
+## Named album mirrors with an independent source
+
+The album removal fixture exercises an active upload inbox and a separate
+folder mapping subdirectories to albums. The comparison with Immich 3.4.2
+also uploads an original through an independent inbox while two named
+mirrors follow the same asset. Removing one membership must retain its
+local recovery file, the other mirror and the inbox's independent original.
+
+For Linux alias cases use a disposable mount namespace with loopback enabled.
+The file and directory bind tests introduce the alias while the worker is
+checking the removed membership. A permanent ambiguous source must retain
+the file without fetching the full original repeatedly.
 
 ## Native filesystem wakeups in the ordinary worker
 

@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import runpy
 import sqlite3
+import subprocess
 import tempfile
 import threading
 
@@ -16,6 +17,9 @@ watching, source = helpers["watching"], helpers["source"]
 KEY = helpers["KEY"]
 ORIGINAL = b"Original published in two private albums."
 RECOVERY = ".ifw-internal-album-removals"
+MOVED = {"stable", "held-writer", "separate-inbox", "album-folders"}
+BIND_CASES = {"directory-bind", "file-bind", "flat-file-bind"}
+VOLUME_CASES = {"other-volume", "other-volume-file"}
 
 
 def open_shared_writer(path):
@@ -62,6 +66,8 @@ class Peer(helpers["Peer"]):
         query = json.loads(self.body())
         if self.headers.get("x-api-key") != KEY:
             return self.reply(401, {})
+        if query.get("isNotInAlbum"):
+            return self.reply(200, {"assets": {"items": [], "nextPage": None}})
         peer = self.server
         album, = query["albumIds"]
         if album not in peer.albums:
@@ -85,14 +91,57 @@ def statuses(root):
     return {Path(path).name.lower(): status for path, status in rows}
 
 
+def late_mount(case, root, third, local, other, resources):
+    target = third / "nested" / "alias"
+    original = local.parent
+    if case == "flat-file-bind":
+        target, original = other, local
+    elif case == "directory-bind" or case == "other-volume":
+        target.mkdir()
+    else:
+        target = target.with_suffix(".jpg")
+        target.touch()
+        original = local
+
+    def mount(*args):
+        subprocess.run(["mount", *args], check=True)
+        resources.callback(subprocess.run, ["umount", args[-1]], check=True)
+
+    def expose():
+        if case == "other-volume":
+            mount("-t", "tmpfs", "-o", "size=1m", "tmpfs", str(target))
+        elif case == "other-volume-file":
+            alternate = root / "foreign"
+            alternate.mkdir()
+            mount("-t", "tmpfs", "-o", "size=1m", "tmpfs", str(alternate))
+            witness = alternate / "control.jpg"
+            witness.write_bytes(b"Different volume.")
+            mount("--bind", str(witness), str(target))
+        else:
+            mount("--bind", str(original), str(target))
+    return target, expose
+
+
 def run_case(worker, case, root, peer):
     first, second = root / "first", root / "second"
     sources = [source(first, "sync", "One"), source(second, "sync", "Two")]
+    third = root / "third"
+    inbox = case in ("separate-inbox", "directory-bind", "file-bind", "deep-inbox", "unsafe-peer-link") or case in VOLUME_CASES
+    if inbox:
+        sources.append(source(third, "uploadNew"))
+        (third / "nested").mkdir()
+        (third / "nested" / "control.jpg").write_bytes(b"Unrelated inbox baseline.")
+        if case == "separate-inbox":
+            os.link(third / "nested" / "control.jpg", root / "other-link.jpg")
+    elif case == "album-folders":
+        sources.append(dict(source(third, "sync"), excludeDirectories=["One"]))
     local, other = first / "photo.jpg", second / "photo.jpg"
     row = peer.assets["photo"]
     with ExitStack() as resources:
         observe = resources.enter_context(watching(worker, root, peer, sources))
-        observe(lambda _: local.exists() and other.exists() and len(statuses(root)) == 2, "both private copies")
+        observe(lambda _: local.exists() and other.exists() and
+                statuses(root) == ({"first": 0, "second": 0, "third": 0} if case == "album-folders"
+                                    else {"first": 0, "second": 0}), "private copies")
         assert local.read_bytes() == other.read_bytes() == ORIGINAL
         if case == "cold":
             pass
@@ -129,6 +178,32 @@ def run_case(worker, case, root, peer):
                 peer.on_original = arm_after_download
             elif case == "occupied-recovery":
                 (first / RECOVERY).write_bytes(b"Keep the occupied recovery name.")
+            elif case == "deep-inbox":
+                def grow_tree():
+                    branch = third
+                    for _ in range(129):
+                        branch = branch / "d"
+                        branch.mkdir()
+                peer.on_original = grow_tree
+            elif case == "unsafe-peer-link":
+                outside = root / "unwatched"
+                outside.mkdir()
+                (outside / "original.jpg").write_bytes(b"Private unrelated original.")
+                alias = third / "nested" / "redirection"
+                def add_untrusted_alias():
+                    if os.name == "nt":
+                        subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", r"third\nested\redirection", "unwatched"],
+                                       cwd=root, check=True, capture_output=True)
+                    else:
+                        alias.symlink_to(outside / "original.jpg")
+                peer.on_original = add_untrusted_alias
+            elif case in BIND_CASES | VOLUME_CASES:
+                # The caller owns a disposable user/mount namespace. Insert
+                # the alias after hashing, during the final membership check.
+                target, bind_alias = late_mount(case, root, third, local, other, resources)
+                def arm_mount():
+                    peer.after_comparison = bind_alias
+                peer.on_original = arm_mount
             elif case == "edit":
                 def edit():
                     before = local.stat()
@@ -136,10 +211,30 @@ def run_case(worker, case, root, peer):
                         editing.write(b"E" * len(ORIGINAL))
                     os.utime(local, ns=(before.st_atime_ns, before.st_mtime_ns))
                 peer.on_original = edit
+            original_calls = len(peer.originals)
             row["albums"] = {"two"}
-            observe(lambda r: peer.details and (r["failed"] or not local.exists()), "membership decision")
-            if case in ("stable", "held-writer"):
+            report = observe(lambda r: peer.details and
+                             (not local.exists() or any(e.startswith(f"{local}: ") for e in r["errors"])),
+                             "membership decision")
+            if case in MOVED:
                 assert not local.exists(), "confirmed membership loss left the first file in place"
+            if case in BIND_CASES:
+                alias = target / "photo.jpg" if case == "directory-bind" else target
+                assert alias.samefile(local) and alias.read_bytes() == ORIGINAL
+                assert any("another source can address this album mirror" in error for error in report["errors"]), report
+            if case in VOLUME_CASES:
+                assert local.stat().st_dev != target.stat().st_dev
+                assert any("another filesystem may expose this album mirror" in error for error in report["errors"]), report
+            if case == "deep-inbox":
+                assert any(str(local) in error and "exceeds 128 levels" in error for error in report["errors"]), report
+            if case == "unsafe-peer-link":
+                assert alias.exists() and (outside / "original.jpg").read_bytes() == b"Private unrelated original."
+                assert any(str(local) in error and "outside the watch grant" in error for error in report["errors"]), report
+                assert len(peer.originals) == original_calls + 1
+                for _ in range(2):
+                    observe(lambda r: any(e.startswith(f"{local}: ") and "outside the watch grant" in e
+                                          for e in r["errors"]), "original body skipped on a later unsafe scan")
+                    assert len(peer.originals) == original_calls + 1
             elif case in ("edit", "restore-membership", "occupied-name"):
                 assert peer.on_original is None, "the worker never requested the original before deciding"
             if case in ("restore-membership", "restore-after-hash"):
@@ -162,8 +257,16 @@ def run_case(worker, case, root, peer):
         row["albums"] = {"two"}
         with watching(worker, root, peer, sources) as observe:
             observe(lambda r: r["failed"] and peer.details, "cold start without historical album ID")
-    expected = int(case in ("stable", "held-writer"))
-    assert statuses(root) == {"first": expected, "second": 0}, statuses(root)
+    expected = int(case in MOVED)
+    rows = {"first": expected, "second": 0}
+    if case == "album-folders":
+        rows["third"] = 0
+        assert (third / "Two" / "photo.jpg").read_bytes() == ORIGINAL
+    if inbox:
+        assert (third / "nested" / "control.jpg").read_bytes() == b"Unrelated inbox baseline."
+    if case == "separate-inbox":
+        assert (root / "other-link.jpg").samefile(third / "nested" / "control.jpg")
+    assert statuses(root) == rows, statuses(root)
     if expected == 0:
         assert local.read_bytes() == (b"E" * len(ORIGINAL) if case == "edit" else ORIGINAL)
     else:
@@ -173,8 +276,11 @@ def run_case(worker, case, root, peer):
         assert stored.read_bytes() == (b"W" * len(ORIGINAL) if case == "held-writer" else ORIGINAL)
     assert not peer.mutations, peer.mutations
     assert other.read_bytes() == row["bytes"] == ORIGINAL and not row["trashed"]
-    return {"firstLocalCopy": "moved to recovery" if expected else "preserved", "otherCopyIntact": True,
-            "remoteOriginalIntact": True, "serverMutations": peer.mutations}
+    result = {"firstLocalCopy": "moved to recovery" if expected else "preserved", "otherCopyIntact": True,
+              "remoteOriginalIntact": True, "serverMutations": peer.mutations}
+    if case == "unsafe-peer-link":
+        result["additionalOriginalRequestsAcrossTwoRefusedScans"] = len(peer.originals) - original_calls - 1
+    return result
 
 
 def execute(worker, case):
@@ -195,10 +301,12 @@ def execute(worker, case):
 
 def main():
     cases = ["stable", "replaced-album", "restore-membership", "restore-after-hash", "held-writer",
-             "edit", "occupied-name", "occupied-recovery", "wrong-id", "cold", "unreadable-peer"]
+             "edit", "occupied-name", "occupied-recovery", "wrong-id", "cold", "unreadable-peer",
+             "separate-inbox", "album-folders", "unsafe-peer-link"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
-    parser.add_argument("--case", choices=cases)
+    parser.add_argument("--case", choices=[*cases, *sorted(BIND_CASES | VOLUME_CASES), "deep-inbox"],
+                        help="Run bind cases inside a disposable Linux mount namespace")
     args = parser.parse_args()
     worker = args.worker.resolve(strict=True)
     with worker.open("rb") as binary:

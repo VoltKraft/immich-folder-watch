@@ -16,6 +16,8 @@ from http.server import ThreadingHTTPServer
 import sync_flow
 from worker_flow import KEY, PHOTO, Peer
 
+PATCHED_DOCUMENTS_SHA256 = 'd58417869c6961c5ea318744b563ec728fa6101af9e228a83dd332ac371f90b6'
+
 
 class DesktopPeer(Peer):
     def log_request(self, code='-', size='-'):
@@ -66,7 +68,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -289,7 +291,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
             assert all(token not in json.dumps(result) for token in (KEY, sync_flow.KEY))
             reports[name] = result
             (output / 'screens.json').write_text(json.dumps(reports, indent=2), encoding='utf-8')
-        def choose_folder():
+        def choose_folder(selected=media, display_path=media):
             def chooser():
                 ctx = GLib.MainContext.default()
                 while ctx.pending():
@@ -315,7 +317,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
             tap(ord('l'))
             key(0xffe3, False)
             time.sleep(.3)
-            for char in str(media):
+            for char in str(selected):
                 tap(ord(char))
                 time.sleep(.03)
             tap(0xff0d)
@@ -330,9 +332,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
                             assert Atspi.Action.do_action(node, 0)
                             break
                     queue.extend(filter(None, (node.get_child_at_index(i) for i in range(node.get_child_count()))))
-            wait_for(lambda: Atspi.Text.get_text(control('Local folder', ('entry', 'text')), 0, -1) == str(media),
+            wait_for(lambda: Atspi.Text.get_text(control('Local folder', ('entry', 'text')), 0, -1) == str(display_path),
                      'selected directory returned by the native chooser')
-            return {'chooserProcess': pid, 'selectedDirectory': media.name, 'editorMatched': True}
+            return {'chooserProcess': pid, 'selectedDirectory': selected.name, 'editorMatched': True}
 
         def worker_pid():
             for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
@@ -358,6 +360,110 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
         snapshot('folders')
+        if check_grant_label:
+            documents = 'org.freedesktop.portal.Documents'
+            obj = '/org/freedesktop/portal/documents'
+            raw_mount, = call(documents, obj, documents, 'GetMountPoint')
+            mount = Path(os.fsdecode(bytes(raw_mount).removesuffix(b'\0')))
+            assert mount == Path(os.environ['XDG_RUNTIME_DIR']) / 'doc'
+            daemon_pid, = call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                               'GetConnectionUnixProcessID', GLib.Variant('(s)', (documents,)))
+            daemon_hash = hashlib.sha256(Path(f'/proc/{daemon_pid}/exe').read_bytes()).hexdigest()
+            if patched_documents:
+                assert daemon_hash == PATCHED_DOCUMENTS_SHA256
+            fd = os.open(media, os.O_PATH | os.O_DIRECTORY | os.O_CLOEXEC)
+            try:
+                handles = Gio.UnixFDList.new()
+                index = handles.append(fd)
+            finally:
+                os.close(fd)
+            reply, _ = bus.call_with_unix_fd_list_sync(
+                documents, obj, documents, 'AddFull',
+                GLib.Variant('(ahusas)', ([index], 8, 'org.example.IfwPrototype', ['read', 'write'])), None,
+                Gio.DBusCallFlags.NONE, 5000, handles, None)
+            (token,), _ = reply.unpack()
+            assert token and Path(token).name == token and token not in ('.', '..', 'by-app'), reply
+            stack.callback(call, documents, obj, documents, 'Delete', GLib.Variant('(s)', (token,)))
+            nested = media / 'Winter 2026'
+            nested.mkdir()
+            grant = mount / token / media.name / nested.name
+            assert grant.is_dir()
+            chosen = choose_folder(grant, nested)
+            snapshot('grantedFolder')
+            select('Synchronization mode', 'Upload all files')
+            click('Connection')
+            type_field('Immich API URL', url)
+            type_field('API key', KEY)
+            click('Allow an unencrypted HTTP connection')
+            click('Save changes')
+            control('Configuration saved', ('label',), prefix=True)
+            worker = exe.with_name('immich-folder-watch-worker')
+            def saved_path(expected):
+                state = json.loads(subprocess.check_output([worker, '--profile', profile, 'describe']))
+                assert state['sources'][0]['path'] == str(expected), state['sources']
+            saved_path(grant)
+            click('Quit')
+            assert app.wait(timeout=10) == 0
+            app = run([str(exe), '--profile', str(profile)], 'desktop-grant-reopened.log')
+            control('Stop watching', ('button',))
+            click('Folders')
+            wait_for(lambda: Atspi.Text.get_text(control('Local folder', ('entry', 'text')), 0, -1) == str(nested),
+                     'reopened grant with original host label')
+            snapshot('reopenedGrantedFolder')
+            saved_path(grant)
+            click('Overview')
+            control('0 uploaded', ('label',), prefix=True)
+            click('Stop watching')
+            control('Watching stopped', ('label',))
+            (nested / 'granted.jpg').write_bytes(PHOTO)
+            import errno
+            import fcntl
+            # Compare the exact cooperative lease through the backing and FUSE views.
+            def lock_error(file):
+                with file.open('rb') as stream:
+                    try:
+                        fcntl.flock(stream.fileno(), fcntl.LOCK_SH | fcntl.LOCK_NB)
+                    except OSError as error:
+                        return error.errno
+            assert lock_error(nested / 'granted.jpg') is None
+            unsupported = lock_error(grant / 'granted.jpg')
+            if patched_documents:
+                assert unsupported is None, unsupported
+            click('Scan once')
+            activity = None
+            if unsupported is None:
+                wait_for(lambda: peer.uploads == [PHOTO], 'worker upload through the stored Documents grant', 40)
+            else:
+                assert unsupported in (errno.ENOSYS, errno.EOPNOTSUPP), unsupported
+                def refusal():
+                    for log in (profile / 'active/activity').glob('*.log'):
+                        for line in log.read_text().splitlines():
+                            if str(grant / 'granted.jpg') in line and '[Error]' in line:
+                                return line
+                activity = wait_for(refusal, 'worker refusal on a grant without flock')
+                assert 'shared file locks' in activity and f'os error {unsupported}' in activity, activity
+                assert not peer.uploads and (nested / 'granted.jpg').read_bytes() == PHOTO
+                saved_path(grant)
+                # The user must select the direct host folder explicitly.
+                click('Folders')
+                choose_folder(nested, nested)
+                click('Save changes')
+                control('Configuration saved', ('label',), prefix=True)
+                saved_path(nested)
+                click('Overview')
+                click('Scan once')
+                wait_for(lambda: peer.uploads == [PHOTO], 'upload from the explicitly selected host folder', 40)
+            click('Quit')
+            assert app.wait(timeout=15) == 0
+            result = {'desktopSha256': hashlib.sha256(exe.read_bytes()).hexdigest(),
+                      'workerSha256': hashlib.sha256(worker.read_bytes()).hexdigest(), 'folderChooser': chosen,
+                      'savedGrant': str(grant), 'displayedHostPath': str(nested), 'reopenedHostPath': True,
+                      'documentsSha256': daemon_hash, 'grantFlockErrno': unsupported, 'workerRefusal': activity,
+                      'directFolderExplicitlySelected': unsupported is not None,
+                      'uploadedSha256': hashlib.sha256(peer.uploads[0]).hexdigest()}
+            (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+            print(json.dumps(result))
+            return
         chooser_result = choose_folder() if check_chooser else None
         if not check_chooser:
             type_field('Local folder', str(media))
@@ -613,10 +719,16 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--check-autostart', action='store_true', help='exercise the unpacked GNOME login entry')
     parser.add_argument('--check-chooser', action='store_true', help='select a directory through the real GNOME portal')
+    parser.add_argument('--check-grant-label', action='store_true', help='exercise a real Documents grant, then reopen its display path')
+    parser.add_argument('--patched-documents', type=Path,
+                        help='start the qualified private flock-enabled Documents executable in the disposable bus')
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.private_session:
-        return private_trial(args.exe, args.output, args.private_session, args.check_autostart, args.check_chooser)
+        return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
+                             args.check_chooser, args.check_grant_label, args.patched_documents)
+    if args.patched_documents and not args.check_grant_label:
+        parser.error('--patched-documents requires --check-grant-label')
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='ifw-prototype-gnome-') as tmp:
         work = Path(tmp)
@@ -633,6 +745,19 @@ def main():
             cmd.append('--check-autostart')
         if args.check_chooser:
             cmd.append('--check-chooser')
+        if args.check_grant_label:
+            cmd.append('--check-grant-label')
+        if args.patched_documents:
+            binary = args.patched_documents.resolve(strict=True)
+            assert hashlib.sha256(binary.read_bytes()).hexdigest() == PATCHED_DOCUMENTS_SHA256
+            # The private bus reads only this test user's override. A short symlink
+            # gives Exec a path independent of quoting in the checkout location.
+            launcher = work / 'test-documents'
+            launcher.symlink_to(binary)
+            service = Path(env['XDG_DATA_HOME']) / 'dbus-1/services/org.freedesktop.portal.Documents.service'
+            service.parent.mkdir(parents=True)
+            service.write_text(f'[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec={launcher}\n')
+            cmd.extend(['--patched-documents', str(binary)])
         with (args.output / 'private-session.log').open('w') as log:
             subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
 

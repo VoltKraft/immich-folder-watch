@@ -24,6 +24,7 @@ WINDOWS_ONLY = {
     "rust/crates/ifw-persistence/tests/recovery_set/settings_original_windows.rs",
 }
 LINUX_ONLY = {
+    "rust/desktop/src/picker/document_labels.rs",
     "rust/desktop/src/platform_linux.rs",
     "rust/desktop/src/platform_linux/appearance.rs",
     "rust/desktop/src/platform_linux/appearance_style.rs",

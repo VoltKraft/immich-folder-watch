@@ -1370,11 +1370,13 @@ name = "immich-folder-watch-desktop"
 version = "0.0.0"
 dependencies = [
  "async-io",
+ "blocking",
  "desktop-lifecycle",
  "eframe",
  "futures-lite",
  "percent-encoding",
  "raw-window-handle",
+ "safe-fs",
  "serde_json",
  "wgpu",
  "windows",
@@ -2499,6 +2501,10 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "safe-fs"
+version = "0.0.0"
 
 [[package]]
 name = "same-file"

@@ -29,6 +29,7 @@ CFG_SKIPPED = {
         "crates/safe-fs/src/watch_windows_overflow_test.rs",
     },
     "x86_64-pc-windows-msvc": {
+        "desktop/src/picker/document_labels.rs",
         "desktop/src/platform_linux.rs",
         "desktop/src/platform_linux/appearance.rs",
         "desktop/src/platform_linux/appearance_style.rs",

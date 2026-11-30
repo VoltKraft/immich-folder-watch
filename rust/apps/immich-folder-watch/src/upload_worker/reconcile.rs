@@ -20,23 +20,26 @@ pub(super) struct OtherSources<'a> {
 }
 
 impl OtherSources<'_> {
-    fn check_flat_roots(self, root: &Directory) -> Result<(), Failure> {
+    fn check_album_mirror(
+        self,
+        parent: &Directory,
+        file: &VerifiedFile,
+        remaining: &mut usize,
+    ) -> io::Result<()> {
+        let parent_id = parent.directory_identity()?;
         for peer in self.before.iter().chain(self.after) {
-            let Some(held) = peer.root.as_ref() else {
-                return Err(problem(
-                    "another source is unavailable; local copy retained",
-                ));
-            };
-            // Distinct flat roots cannot address the same single-link file. A recursive
-            // or upload source could address it through a bind mount or another spelling.
-            if !peer.sync
-                || peer.album.is_empty()
-                || !peer.sync_inventory_complete
+            let held = peer
+                .root
+                .as_ref()
+                .ok_or_else(|| io::Error::other("another watch root is unavailable"))?;
+            // Separate root names can still reach this directory or the same
+            // single-link file through a mounted entry under another name.
+            if (peer.sync && !peer.sync_inventory_complete)
+                || peer.contains_album_mirror(held, Path::new(""), parent_id, file, remaining)?
                 || !peer.check_root(held)?
-                || root.same_directory(held)?
             {
-                return Err(problem(
-                    "other watch sources make album removal ambiguous; local copy retained",
+                return Err(io::Error::other(
+                    "another source can address this album mirror",
                 ));
             }
         }
@@ -183,6 +186,11 @@ struct DeleteCheck {
     asset_id: Option<String>,
     synchronized_at: UtcTicks,
     kind: DeleteKind,
+}
+
+struct AlbumCheckBudget {
+    before_download: usize,
+    before_rename: usize,
 }
 
 #[derive(Default)]
@@ -484,6 +492,10 @@ impl UploadWorker {
         http: &AccessHttp<'_>,
         report: &mut ScanReport,
     ) {
+        let mut album_budget = AlbumCheckBudget {
+            before_download: SCAN_LIMIT,
+            before_rename: SCAN_LIMIT,
+        };
         for item in deletes {
             let (before, rest) = self.sources.split_at_mut(item.source);
             let (source, after) = rest.split_first_mut().expect("inventoried source");
@@ -521,6 +533,7 @@ impl UploadWorker {
                             &root,
                             &row,
                             OtherSources { before, after },
+                            &mut album_budget,
                         )
                         .await
                         .map(|_| true),
@@ -1327,6 +1340,61 @@ impl Source {
         Ok(())
     }
 
+    fn contains_album_mirror(
+        &self,
+        directory: &Directory,
+        relative: &Path,
+        mirror_parent: safe_fs::FileIdentity,
+        mirror: &VerifiedFile,
+        remaining: &mut usize,
+    ) -> io::Result<bool> {
+        let compatible_volume = |id| {
+            if mirror.identity().same_volume(id) {
+                Ok(())
+            } else {
+                Err(io::Error::other(
+                    "another filesystem may expose this album mirror",
+                ))
+            }
+        };
+        let directory_id = directory.directory_identity()?;
+        compatible_volume(directory_id)?;
+        compatible_volume(mirror_parent)?;
+        if directory_id == mirror_parent {
+            return Ok(true);
+        }
+        if relative.components().count() > 128 {
+            return Err(io::Error::other("watch tree exceeds 128 levels"));
+        }
+        // Charge every visited root as well, including empty directories.
+        *remaining = remaining
+            .checked_sub(1)
+            .ok_or_else(|| io::Error::other("peer source check exceeded its entry budget"))?;
+        for child in directory.entries_with_budget(remaining)? {
+            let path = relative.join(&child.name);
+            let shared = match child.kind {
+                EntryKind::File if self.filter.file(&path) => {
+                    let identity = directory.file_identity(&child.name)?;
+                    compatible_volume(identity)?;
+                    identity == mirror.identity()
+                }
+                EntryKind::Directory if self.recursive && self.filter.directory(&path) => self
+                    .contains_album_mirror(
+                        &directory.open_directory(&child.name)?,
+                        &path,
+                        mirror_parent,
+                        mirror,
+                        remaining,
+                    )?,
+                _ => false,
+            };
+            if shared {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     async fn confirm_remote_delete(
         &mut self,
         http: &AccessHttp<'_>,
@@ -1334,6 +1402,7 @@ impl Source {
         root: &Directory,
         row: &SyncEntry,
         others: OtherSources<'_>,
+        budget: &mut AlbumCheckBudget,
     ) -> Result<(), Failure> {
         let relative = Path::new(&row.relative_path);
         let id = row
@@ -1380,7 +1449,10 @@ impl Source {
                     "original file and album membership were not observed together; local file retained",
                 ));
             }
-            others.check_flat_roots(root)?;
+            // A known alias, unavailable directory or exhausted peer budget
+            // must not trigger another download of a potentially large original.
+            budget.before_download = budget.before_download.min(budget.before_rename);
+            others.check_album_mirror(&parent, &held, &mut budget.before_download)?;
             self.confirm_album_absence(http, album, id, relative)
                 .await?;
             Some(album)
@@ -1402,7 +1474,7 @@ impl Source {
             // destination occupancy after that read before retiring the name.
             self.confirm_album_absence(http, album, id, relative)
                 .await?;
-            others.check_flat_roots(root)?;
+            others.check_album_mirror(&parent, &held, &mut budget.before_rename)?;
         }
         if Fingerprint::read(&held)? != first
             || !held.is_current_single_link()?

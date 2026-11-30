@@ -80,10 +80,12 @@ can enter its path in the address bar. To recover a photo, copy it to a
 folder outside the watch sources. Restoring it directly inside a watched
 folder can schedule another upload. The asset and its other album memberships
 remain in Immich. A file edited since download or an album first seen after
-restart needs a fresh observation. If an upload-only source or a source that
-maps subfolders to albums is also configured, the worker keeps the local file
-in place when its album membership changes. This includes a separate upload
-inbox on the same account.
+restart needs a fresh observation. A separate upload inbox or a source
+mapping subfolders to albums can participate in the same profile. The worker
+checks whether those folders can reach the same local file. If another
+source can reach it, or a source crosses an unverified volume, the local
+copy stays in place. The same applies when a folder is inaccessible or the
+combined check of other sources exceeds 100,000 entries.
 
 The Settings page controls the application language, log settings, startup and
 manual update check. Enabling startup registers the extracted desktop and
@@ -216,10 +218,13 @@ technical log messages appear in English with the German interface selected.
 
 Use a separate test profile throughout. Migration of an installed .NET
 profile and recovery after abrupt machine loss are still under qualification.
-On GNOME the folder editor displays the path returned by the chooser,
-including a Documents portal path when the chooser supplies a grant. On
-Windows the portable editor uses its ordinary palette in high-contrast
-mode. Start at login is available under Settings and is initially off.
+When GNOME supplies a Documents portal grant, the folder editor displays
+the original folder path if the portal can identify it. The settings keep
+the grant for future access. Some Documents portal versions lack shared
+file locks. If the worker reports this error, select the original folder
+directly in the unpacked desktop. On Windows the portable editor uses its
+ordinary palette in high-contrast mode. Start at login is available under
+Settings and is initially off.
 
 The repository [status record](../status.md) tracks the observed desktop results,
 remaining features and platform checks. The prototype does not select a stable

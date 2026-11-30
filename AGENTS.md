@@ -37,6 +37,11 @@ inherited NTFS permissions on the local x64 VM. For a
 [checkpoint after a local deletion](tools/rust-qa/prototype/checkpoint_deletion.py),
 verify the recoverable Immich trash request and read both generations with
 the shipping mapping and account-clock readers.
+For album membership changes with other sources configured, check the
+separate upload inbox against the isolated Immich server and the alias cases
+in the album removal fixture. For GNOME chooser grants, exercise the
+[ordinary desktop](tools/rust-qa/prototype/gnome_desktop.py) with a private
+Documents portal and compare the displayed host path with the saved grant.
 RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
 Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
 `main` retains the shipping .NET baseline until a separately selected integration.

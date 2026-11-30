@@ -124,6 +124,11 @@ impl FileObservation {
 }
 
 impl FileIdentity {
+    /// Compare native volume identifiers while the original object is held.
+    pub fn same_volume(self, other: Self) -> bool {
+        self.volume == other.volume
+    }
+
     /// Identify a regular file through the caller's already open handle.
     pub fn from_file(file: &File) -> io::Result<Self> {
         let selected = native::info(file)?;
@@ -291,6 +296,16 @@ impl Directory {
         let file = native::observe_child_directory(&self.0.file, name)?;
         native::info(&file)?.require(EntryKind::Directory)?;
         Ok(file)
+    }
+
+    /// Read the identity of a named ordinary file relative to this held
+    /// directory, without following a link or opening a data handle. A file
+    /// with several hard links can be compared to an already pinned object.
+    pub fn file_identity(&self, name: &OsStr) -> io::Result<FileIdentity> {
+        validate_child(name)?;
+        let object = native::entry_info(&self.0.file, name)?;
+        object.require(EntryKind::File)?;
+        Ok(object.identity)
     }
 
     /// Pin the enumerated ordinary filename with metadata-only access. Reject
@@ -507,7 +522,13 @@ impl Directory {
     /// Enumerate immediate children under this same directory handle. A link,
     /// denied or disappearing entry, malformed result, or exceeded limit fails
     /// the entire call. The limit includes reserved names encountered on disk.
-    pub fn entries(&self, limit: usize) -> io::Result<Vec<Entry>> {
+    pub fn entries(&self, mut limit: usize) -> io::Result<Vec<Entry>> {
+        self.entries_with_budget(&mut limit)
+    }
+
+    /// Charge names to the caller's shared walk budget, including reserved
+    /// entries and entries visited before an error.
+    pub fn entries_with_budget(&self, remaining: &mut usize) -> io::Result<Vec<Entry>> {
         #[cfg(windows)]
         let _scan = self
             .0
@@ -515,12 +536,11 @@ impl Directory {
             .lock()
             .map_err(|_| io::Error::other("directory enumeration interrupted"))?;
         let mut entries = Vec::new();
-        let mut remaining = limit;
         native::enumerate(&self.0.file, |name| {
             if name == "." || name == ".." {
                 return Ok(());
             }
-            remaining = remaining
+            *remaining = remaining
                 .checked_sub(1)
                 .ok_or_else(|| io::Error::other("directory enumeration limit reached"))?;
             if internal_name(&name) {
@@ -709,6 +729,25 @@ impl TimeRepairFile {
 #[cfg(test)]
 mod identity_tests {
     use super::*;
+
+    #[test]
+    fn a_shared_walk_budget_counts_hidden_names_and_compares_linked_files() {
+        let fixture = test_support::Synthetic::new();
+        let root = fixture.root();
+        let a = fixture.0.join("first.jpg");
+        std::fs::write(&a, b"synthetic album control").unwrap();
+        std::fs::hard_link(&a, fixture.0.join("other.jpg")).unwrap();
+        std::fs::create_dir(fixture.0.join(".ifw-internal-album-removals")).unwrap();
+        let mut remaining = 3;
+        assert_eq!(root.entries_with_budget(&mut remaining).unwrap().len(), 2);
+        assert_eq!(remaining, 0);
+        assert!(root.entries_with_budget(&mut remaining).is_err());
+        assert_eq!(
+            root.file_identity(OsStr::new("first.jpg")).unwrap(),
+            root.file_identity(OsStr::new("other.jpg")).unwrap()
+        );
+        assert!(root.single_link_identity(OsStr::new("first.jpg")).is_err());
+    }
 
     #[test]
     fn private_file_publication_preserves_collisions_and_follows_the_verified_file() {

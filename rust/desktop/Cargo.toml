@@ -22,8 +22,10 @@ wgpu = { version = "=30.0.0", default-features = false, features = ["std", "park
 
 [target.'cfg(target_os = "linux")'.dependencies]
 async-io = "=2.6.0"
+blocking = "=1.7.0"
 futures-lite = "=2.6.1"
 percent-encoding = "=2.3.2"
+safe-fs = { path = "../crates/safe-fs" }
 zbus = { version = "=5.19.0", default-features = false, features = ["async-io"] }
 eframe = { version = "=0.37.0", default-features = false, features = ["wayland", "x11"] }
 wgpu = { version = "=30.0.0", default-features = false, features = ["vulkan"] }

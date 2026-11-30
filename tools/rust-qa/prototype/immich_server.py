@@ -76,8 +76,14 @@ def album_unassignment(worker, root, peer, run, env, headers, asset, content):
         joined, = peer.call("PUT", "/albums/" + album["id"] + "/assets", {"ids": [asset["id"]]}, headers)
         assert joined["id"] == asset["id"] and joined["success"], joined
         sources.append({"mode": "sync", "path": str(folder), "albumName": folder.name, "extensions": [".png"]})
+    inbox = root / "independent-album-inbox"
+    inbox.mkdir()
+    original = inbox / "independent-upload.png"
+    inbox_bytes = png()
+    original.write_bytes(inbox_bytes)
+    sources.append({"mode": "uploadAll", "path": str(inbox), "albumName": inbox.name, "extensions": [".png"]})
     draft = dict(run(profile, "describe"), serverUrl=peer.url, allowInsecureHttp=True, apiKey=headers["x-api-key"],
-                 batchIntervalSeconds=1, sources=sources)
+                 batchIntervalSeconds=1, fileReadyTimeoutSeconds=2, sources=sources)
     run(profile, "apply", draft)
     copies = [folder / asset["originalFileName"] for folder in mirrors]
     with subprocess.Popen([worker, "--profile", profile, "watch"], text=True, env=env, stdin=subprocess.PIPE,
@@ -92,8 +98,14 @@ def album_unassignment(worker, root, peer, run, env, headers, asset, content):
         reader = threading.Thread(target=read, daemon=True)
         reader.start()
         try:
-            report = reports.get(timeout=30)
-            assert report and report["downloaded"] == 2 and report["failed"] == 0, report
+            downloaded = uploaded = 0
+            deadline = time.monotonic() + 30
+            while (downloaded, uploaded) != (2, 1):
+                report = reports.get(timeout=max(.01, deadline - time.monotonic()))
+                assert report and not report["failed"] and time.monotonic() < deadline, report
+                downloaded += report["downloaded"]
+                uploaded += report["uploaded"]
+                assert downloaded <= 2 and uploaded <= 1, report
             assert all(file.read_bytes() == content for file in copies)
             removed, = peer.call("DELETE", "/albums/" + albums[0] + "/assets", {"ids": [asset["id"]]}, headers)
             assert removed["id"] == asset["id"] and removed["success"], removed
@@ -119,6 +131,13 @@ def album_unassignment(worker, root, peer, run, env, headers, asset, content):
     info = peer.call("GET", "/assets/" + asset["id"], headers=headers)
     assert info["id"] == asset["id"] and not info["isTrashed"]
     assert peer.call("GET", "/assets/" + asset["id"] + "/original", headers=headers, raw=True) == content
+    restored, = mirrors[0].glob(".ifw-internal-album-removals/*/" + asset["originalFileName"])
+    assert restored.read_bytes() == content and original.read_bytes() == inbox_bytes
+    inbox_album, = (album for album in peer.call("GET", "/albums", headers=headers) if album["albumName"] == inbox.name)
+    contents = peer.call("POST", "/search/metadata", {"albumIds": [inbox_album["id"]], "page": 1}, headers)
+    uploaded, = contents["assets"]["items"]
+    assert uploaded["id"] != asset["id"] and uploaded["originalFileName"] == original.name
+    assert peer.call("GET", "/assets/" + uploaded["id"] + "/original", headers=headers, raw=True) == inbox_bytes
 
 
 def trial(worker, root, peer):
@@ -248,6 +267,7 @@ def trial(worker, root, peer):
             "permissionChecks": 10, "sameBytesAtServerAndReceiver": True, "duplicateAfterRestart": False,
             "watchScanIntervalSeconds": 120, "realtimeDeliverySeconds": round(elapsed, 3),
             "albumUnassignmentKeptActiveAssetAndOtherMirror": True,
+            "independentUploadInboxAndItsServerAssetPreserved": True,
             "remoteTrashRemovedOnlyItsLocalCopy": True, "originalRecoverableFromTrash": True,
             "inboxKeptUntilAlbumConfirmed": True, "inboxServerOriginalUnchangedAfterRestart": True}
 

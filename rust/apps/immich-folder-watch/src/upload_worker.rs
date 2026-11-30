@@ -183,6 +183,20 @@ fn readiness_error(error: &io::Error) -> bool {
         || (cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)))
 }
 
+fn media_read_error(path: &Path, error: &io::Error) -> String {
+    if cfg!(target_os = "linux")
+        && matches!(error.raw_os_error(), Some(38 | 95))
+        && std::env::var_os("XDG_RUNTIME_DIR")
+            .is_some_and(|dir| path.starts_with(Path::new(&dir).join("doc")))
+    {
+        return format!(
+            "{error}. This Documents portal could not provide a protected media read. \
+             The worker needs shared file locks. In the unpacked desktop, select the original folder directly."
+        );
+    }
+    error.to_string()
+}
+
 struct Source {
     path: PathBuf,
     mapping: MappingSource,
@@ -619,7 +633,8 @@ impl Source {
                             &format!("file readiness timed out: {error}"),
                         );
                     } else {
-                        report.error(&self.path.join(relative), &error.to_string());
+                        let path = self.path.join(relative);
+                        report.error(&path, &media_read_error(&path, &error));
                     }
                     continue;
                 }

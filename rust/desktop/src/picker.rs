@@ -2,6 +2,9 @@
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::sync::mpsc::{self, Receiver};
 
+#[cfg(target_os = "linux")]
+pub(crate) mod document_labels;
+
 pub type Selection = Result<Option<String>, String>;
 
 pub fn start(frame: &eframe::Frame, ctx: eframe::egui::Context) -> Receiver<Selection> {

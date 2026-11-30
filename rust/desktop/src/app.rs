@@ -45,6 +45,8 @@ pub struct App {
     dirty: bool,
     selected: Option<usize>,
     picker: Option<(usize, std::sync::mpsc::Receiver<crate::picker::Selection>)>,
+    #[cfg(target_os = "linux")]
+    folder_labels: crate::picker::document_labels::FolderLabels,
     running: Option<Running>,
     inspection: Option<Running>,
     stopping: bool,
@@ -89,6 +91,8 @@ impl App {
             dirty: false,
             selected: None,
             picker: None,
+            #[cfg(target_os = "linux")]
+            folder_labels: Default::default(),
             running: None,
             inspection: None,
             desktop,
@@ -306,6 +310,10 @@ impl App {
                                 .and_then(|draft| draft.sources_mut().get_mut(index))
                             {
                                 source["path"] = json!(path);
+                                #[cfg(target_os = "linux")]
+                                {
+                                    self.folder_labels = Default::default();
+                                }
                                 self.dirty = true;
                             }
                         }
@@ -472,6 +480,10 @@ impl App {
                         self.apply_note = None;
                     }
                     self.draft = Some(draft);
+                    #[cfg(target_os = "linux")]
+                    {
+                        self.folder_labels = Default::default();
+                    }
                     self.show_key = false;
                     self.last_access = None;
                     self.saved_url_check = (action == Action::Apply).then_some(true);
@@ -800,8 +812,18 @@ impl App {
             return;
         }
         ui.add_space(6.0);
+        #[cfg(target_os = "linux")]
+        self.folder_labels.update(
+            draft
+                .sources()
+                .iter()
+                .filter_map(|source| source["path"].as_str()),
+            ui.ctx(),
+        );
         for (index, source) in draft.sources().iter().enumerate() {
             let path = source["path"].as_str().unwrap_or_default();
+            #[cfg(target_os = "linux")]
+            let path = self.folder_labels.display(path).unwrap_or(path);
             let label = if path.is_empty() { "New folder" } else { path };
             ui.selectable_value(&mut self.selected, Some(index), tr(ui, label));
         }
@@ -817,7 +839,24 @@ impl App {
         };
         ui.separator();
         ui.push_id(index, |ui| {
-            self.dirty |= text_field(ui, source, "path", "Local folder", "Full path to a folder");
+            #[cfg(target_os = "linux")]
+            let portal_label = source["path"]
+                .as_str()
+                .and_then(|p| self.folder_labels.display(p));
+            #[cfg(windows)]
+            let portal_label: Option<&str> = None;
+            if let Some(mut label) = portal_label {
+                let title = ui.label(tr(ui, "Local folder"));
+                ui.add(
+                    egui::TextEdit::singleline(&mut label)
+                        .id_salt("path")
+                        .desired_width(f32::INFINITY),
+                )
+                .labelled_by(title.id);
+            } else {
+                self.dirty |=
+                    text_field(ui, source, "path", "Local folder", "Full path to a folder");
+            }
             if ui.button(tr(ui, "Choose folder…")).clicked() {
                 self.picker = Some((index, crate::picker::start(frame, ui.ctx().clone())));
             }
