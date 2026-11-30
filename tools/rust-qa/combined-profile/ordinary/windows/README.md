@@ -2,9 +2,8 @@
 
 The native x64 developer prompt builds `ifw-combined-assessment.exe` and the ordinary WARP
 editor `native-gui-assessment.exe` in one offline Cargo invocation. The input is the x64 row of
-the ordinary four-target selection. Its original Fedora x64 resolver receipt was captured at
-`74424e01c198fe238e333c39c61ab7f1cd684310`. The seven original file digests and receipt
-digest are in [source-index.json](source-index.json).
+the ordinary four-target selection. The seven selected files, source revision and Fedora x64
+resolver receipt digest are in [source-index.json](source-index.json).
 
 The x64 and ARM64 indices previously used the Fedora selection at `8c795b9`.
 Its receipt has SHA-256 `160fc80626a72fac84d01c8d7d55e2c522cf6a9c8259cea7acea7a415838a5df`.
@@ -55,6 +54,29 @@ The archive contains the following evidence.
   observations require the original archive on the local Windows VM.
 
 ## Reproduce or update the source index
+
+Two Fedora x64 offline resolutions at `d09bab4` qualified the desktop and worker
+sources from `3770011`. One used the retained registry directory and the other
+reconstructed the registry from reviewed archives. All 20 selected files matched.
+The receipt SHA-256 was `df3bc538b80630e7ba25047914dc8ada3061a3a4dbdff0090706a60ddb027c8e`.
+Both resolutions reproduced both Windows indexes. Compared with `c135d0d`, each
+project inventory changed six Git source hashes: the four `safe-fs/src/{lib,linux,staging,windows}.rs`
+files, `ifw-immich/src/realtime.rs` and `tools/rust-qa/yaml/src/model.rs`.
+All four ordinary package and feature graphs, Cargo manifests, lockfiles and
+third-party notices matched the previous selection.
+
+The two renderer archives include the revised first-party YAML model. A recursive
+member comparison traced every changed byte payload to that file or its digest.
+The combined baseline also reproduced all 473 registry source trees. Against the
+baseline at `fdd1daa`, the separately resolved realtime program now uses
+`ifw-legacy` on all four targets and `sha2 0.11.1` on Windows. Both packages
+were already in the combined selection.
+
+The local originals and comparisons are under
+`artifacts/rust/combined-profile/desktop-3770011-requalification/`. Its
+`inventory-worker/` directory retains the earlier `53a02c1` source list and the
+Fedora x64 worker rebuilt from `3770011`. Native Windows compiler output,
+runtime observations and resource measurements require their own runs.
 
 The private NTFS replacement and held-file creation at `c135d0d` produced
 the same 20 files in two independent offline four-target resolutions.
