@@ -607,7 +607,10 @@ impl Directory {
         Ok(object.identity)
     }
 
-    fn require_local_ntfs(&self) -> io::Result<()> {
+    /// Check the held directory's volume before creating private settings files.
+    /// Require a local NTFS volume GUID and filesystem name. A network share,
+    /// unsupported filesystem or failed query returns an error without mutation.
+    pub fn require_local_ntfs(&self) -> io::Result<()> {
         // VOLUME_NAME_GUID is unavailable for network shares, including mapped
         // drives. Query the held directory; never resolve the returned name.
         let name = final_name(&self.0.file, 1)?;
