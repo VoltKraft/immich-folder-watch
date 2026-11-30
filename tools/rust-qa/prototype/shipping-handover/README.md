@@ -17,6 +17,21 @@ The launcher installs the original Flatpak inside a new user installation with p
 
 This is a loopback Immich API fixture. The separate [Immich server trial](../immich_server.py) exercises an actual server deployment. The Linux handover uses X11 to identify and quit the original Avalonia editor. The [GNOME test](../gnome_desktop.py) exercises the Rust desktop under Wayland.
 
+### Import into a writable GNOME profile and return to .NET
+
+Use the Linux x64 desktop and worker from one extracted Rust package and a fresh output directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
+  --import-profile "$desktop" --output "$out"
+```
+
+In the private installation the signed 3.0.4 desktop receives synthetic settings and uploads the first photo. The Rust worker must refuse the import while the Flatpak runs and after Quit while it remains installed. The fixture then uninstalls the Flatpak with its data retained. The ordinary `import-legacy` command copies the settings and database into one fresh destination. The observer compares the YAML bytes, all four SQLite tables and the saved transfer time. Repeating the command must reopen the same destination. A second destination must be refused.
+
+The ordinary Rust desktop opens the imported profile under GNOME Wayland, automatically starts its watcher, uploads a second photo and quits through the visible editor. A second launch checks that both files are already synchronized. A later import request must preserve the new rows. With both desktops closed, the fixture exports the post-transfer checkpoint, retains the original .NET profile separately and places the exported pair at the installed application's usual location. It reinstalls the signed Flatpak, checks that the imported Rust worker refuses a scan and reopens the checkpoint in .NET. Both media files remain present. The peer must have received exactly one upload per photo across the complete switch and return.
+
+`inputs.json` identifies both Rust executables, the signed release and the test sources. `result.json` records the installed apphost, both GNOME processes and their watchers, the database rows and the recovery receipt. The protected original and the returned shipping generation are under `run/retired-source` and `run/resumed-profile`.
+
 ### Switching a running Flatpak deployment
 
 To follow the shipping-created database through both the update and the return to 3.0.4, use the [same-profile procedure](same-profile.md). It checks the second transfer in the returned WAL.

@@ -218,6 +218,56 @@ API key and folder paths. It can also inspect a directory returned by
 `restore-copy`. Starting a writer on an installed profile still requires an
 exclusive handover and a consistent backup.
 
+## Switch from the installed .NET application
+
+Use a disposable local account and test media. Start with the profile created by
+the shipping MSI on Windows x64 or the shipping Flatpak on Linux x64 GNOME.
+Choose a new destination below an existing private directory on a local disk.
+The destination must be separate from the watched folders.
+
+1. Choose **Quit** in the .NET application, including any other login sessions.
+   Closing its window leaves the watcher running.
+2. On Windows, remove **Immich Folder Watch** from Installed apps. On GNOME,
+   uninstall the Flatpak and keep its application data. For a per-user
+   installation, run `flatpak uninstall --user io.github.voltkraft.immich-folder-watch`.
+   Keep the Flatpak command-line tools installed for the Rust startup check.
+3. From the extracted Rust package run the appropriate pair of commands below.
+   Import finishes before the desktop starts monitoring. Repeating the import
+   for the same destination returns its existing receipt.
+
+Windows PowerShell:
+
+```powershell
+$old = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Immich Folder Watch'
+$new = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Immich Folder Watch Rust'
+.\immich-folder-watch-worker.exe --profile "$new" import-legacy "$old"
+if ($LASTEXITCODE -eq 0) { .\immich-folder-watch.exe --profile "$new" }
+```
+
+Linux GNOME:
+
+```sh
+old="$HOME/.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
+new="$HOME/Immich Folder Watch Rust"
+./immich-folder-watch-worker --profile "$new" import-legacy "$old" &&
+    ./immich-folder-watch --profile "$new"
+```
+
+The importer copies the original YAML bytes and validates the database schema,
+rows and committed WAL state in a private directory. Relative folder names
+keep their original configuration directory as their base. A configured
+profile with a missing database or an uncertain transaction requires recovery
+before import. Keep the new directory in its selected location. The importer
+records one writable destination per user. Use the same `--profile` value on
+later desktop launches.
+
+Keep the .NET application uninstalled while monitoring with Rust. Its original
+settings and database represent the moment of handover. To return to .NET
+after new transfers, stop the Rust watcher and create and verify a recovery
+copy of its latest committed state before reinstalling .NET. Reusing the
+pre-import database can repeat transfers or apply obsolete album mappings.
+[Export the current settings and database](#recover-a-saved-state-after-transfers).
+
 ## Native checks
 
 Run the ordinary worker process, its settings editor protocol and a temporary
@@ -292,8 +342,8 @@ native filesystem wakeups. Every configured folder participates in periodic
 scans. Downloads reserve 1 GiB of free space. Some scan totals and
 technical log messages appear in English with the German interface selected.
 
-Use a separate test profile throughout. Migration of an installed .NET
-profile and recovery after abrupt machine loss are still under qualification.
+Use a separate test profile throughout. Recovery after abrupt machine loss is
+still under qualification.
 When GNOME supplies a Documents portal grant, the folder editor displays
 the original folder path if the portal can identify it. The settings keep
 the grant for future access. Some Documents portal versions lack shared
@@ -303,5 +353,4 @@ ordinary palette in high-contrast mode. Start at login is available under
 Settings and is initially off.
 
 The repository [status record](../status.md) tracks the observed desktop results,
-remaining features and platform checks. The prototype does not select a stable
-release or import the installed application's profile.
+remaining features and platform checks. Use the explicit switch procedure above to import the installed profile.

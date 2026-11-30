@@ -1,7 +1,8 @@
 //! Local process entry point shared by the native desktop and terminal.
-#![forbid(unsafe_code)]
+#![deny(unsafe_code)]
 mod activity;
 mod editor;
+mod legacy_import;
 mod legacy_inspection;
 mod profile;
 mod recovery;
@@ -27,7 +28,7 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
@@ -208,7 +209,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         }
         .into());
     }
-    let draft = doc.into_editable()?.runtime_settings(&profile.live)?;
+    let draft = doc
+        .into_editable()?
+        .runtime_settings(&profile.config_base)?;
     profile.check_sources(&draft)?;
     let rejected = draft
         .local_errors(exists)
@@ -554,6 +557,13 @@ async fn run() -> Result<()> {
         .next()
         .and_then(|v| v.into_string().ok())
         .ok_or(USAGE)?;
+    if verb == "import-legacy" {
+        let source = PathBuf::from(args.next().filter(|s| !s.is_empty()).ok_or(USAGE)?);
+        if args.next().is_some() {
+            return Err(USAGE.into());
+        }
+        return emit(legacy_import::import(&source, &profile)?);
+    }
     if verb == "restore-copy" {
         return emit(recovery::restore_copy(&profile, restore_sequence(args)?)?);
     }

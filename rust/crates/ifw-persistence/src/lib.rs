@@ -10,6 +10,7 @@ pub mod config_file;
 pub mod config_validation;
 pub mod config_yaml;
 pub mod initialization;
+pub mod legacy_import;
 mod mapping;
 mod mapping_read;
 pub mod pre_migration;

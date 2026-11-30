@@ -80,3 +80,47 @@ file, the outstanding tombstone, and the earlier Rust generations.
 The host replayed the original guest ZIP under
 `artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-0184a23/handover/`.
 Its SHA-256 is `f1b7122229b5972bbc0fb62c2284ffafde9e2dc28cd75d68a502a2a55860970f`.
+
+## Import an installed Windows profile into the portable application
+
+Use a new offline overlay of the same installed 3.0.4 fixture. The test spans
+an ordinary Windows Installer uninstall and reinstall. It uses the real
+`LocalAppData` directory of the disposable standard account. Keep the same
+overlay and account across the six phases. The installer preserves this
+application data. The original source, its post-transfer recovery copy and
+the private Rust profile are all retained in the overlay.
+
+Build each stage into a new directory with [import_disc.py](import_disc.py).
+Supply original compiler artifact ZIPs and their Actions digests. The seed
+can use an earlier package that supports `describe` and `save`. The subsequent
+standard-user stages take the worker containing `import-legacy`. Supply its
+matching ordinary GUI ZIP for the `switch` stage to test opening the editor.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py seed "$out/seed" \
+  --revision "$seed_revision" --worker "$seed_zip" --worker-sha256 "$seed_sha" --powershell "$pwsh_zip"
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py installed "$out/installed" \
+  --revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha"
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py remove "$out/remove" --msi "$shipping_msi"
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py switch "$out/switch" \
+  --revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha" --gui "$gui_zip" --gui-sha256 "$gui_sha"
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py reinstall "$out/reinstall" --msi "$shipping_msi"
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py rollback "$out/rollback" \
+  --revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha"
+```
+
+Run `run.cmd` from the original read-only DVD for each stage. The standard
+user runs `seed`, `installed`, `switch` and `rollback`. For `remove` and
+`reinstall` use the guest administrator after the standard account has signed
+out. The test verifies the MSI and executable digests in the disconnected
+fixture. Keep the serial JSON result with the phase's manifest and archive.
+
+The initial fixture supplies a synthetic YAML draft and an empty database
+location to WPF. The original WPF process initializes SQLite, uploads one
+file, commits its mapping and exits through its tray. After uninstall the
+ordinary Rust importer must preserve the initial settings, all four SQLite
+tables and the account clock. The worker scans before and after a new upload,
+restarts, retries the import, and exports its later checkpoint. For the return
+trial, WPF opens that later pair after reinstall. Both originals stay in the
+watched folder. The preserved .NET profile predating the Rust transfer can be
+compared independently with the final .NET and Rust databases.

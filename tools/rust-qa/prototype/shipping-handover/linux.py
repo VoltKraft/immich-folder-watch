@@ -34,7 +34,7 @@ def run(args):
     reader_mounts = []
     reader_pins = {}
     deployment_test = args.deployment_switch or args.same_profile
-    if not deployment_test and not args.album_poll:
+    if not deployment_test and not args.album_poll and not args.import_profile:
         dotnet, reader = (p.resolve(strict=True) for p in (args.dotnet, args.reader))
         reader_pins = dict(readerSha256=sha(reader), dotnetSha256=sha(dotnet))
         reader_mounts = [(reader.parent, '/reader'), (dotnet, '/runtime/dotnet'),
@@ -46,6 +46,13 @@ def run(args):
         test_sources.append(HERE / 'same_profile.py')
     if args.album_poll:
         test_sources.append(HERE / 'album_poll.py')
+    if args.import_profile:
+        desktop = args.import_profile.resolve(strict=True)
+        reader_pins['desktopSha256'] = sha(desktop)
+        reader_mounts += [(desktop, '/portable/immich-folder-watch'), (worker, '/portable/immich-folder-watch-worker'),
+                          (QA / 'gui', '/gui-qa')]
+        test_sources += [HERE / name for name in ('import_profile.py', 'import_desktop.py', 'same_profile.py', 'deployment_switch.py')]
+        test_sources += [HERE.parent / 'worker_flow.py', QA / 'gui/desktop_input.py', QA / 'gui/native.py']
     test_sources += [HERE.parent / name for name in ('checkpoint.py', 'checkpoint_dates.py', 'checkpoint_deletion.py', 'sync_flow.py')]
     test_sources += [QA / 'instance/flatpak-apphost' / name for name in ('check.py', 'observe_apphost.py')]
     test_sources += [HOST['LAUNCH'] / name for name in ('run.py', 'observe.py', 'graphics.py')]
@@ -64,7 +71,7 @@ def run(args):
                   workerSha256=sha(worker), **reader_pins,
                   outerNamespaces=HOST['namespaces'](), sourceArchiveSha256=sha(area / 'source.zip'),
                   publicRootsSha256=sha(public_roots), deploymentSwitch=args.deployment_switch,
-                  sameProfile=args.same_profile, albumPoll=args.album_poll)
+                  sameProfile=args.same_profile, albumPoll=args.album_poll, importProfile=bool(args.import_profile))
     HOST['save'](area / 'inputs.json', inputs)
     cmd = HOST['namespace'](area, HOST['LAUNCH'], None)
     (area / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
@@ -98,11 +105,13 @@ if __name__ == '__main__':
     operation.add_argument('--deployment-switch', action='store_true', help='observe competing deployment locks during a private same-ID Flatpak update')
     operation.add_argument('--same-profile', action='store_true', help='resume and return an original shipping database across a private Flatpak update')
     operation.add_argument('--album-poll', action='store_true', help='time a remote album download with the original shipping desktop')
+    operation.add_argument('--import-profile', type=Path, metavar='DESKTOP',
+                           help='import a retired 3.0.4 profile and start the supplied Rust desktop twice under GNOME')
     parser.add_argument('worker', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--dotnet', type=Path)
     parser.add_argument('--reader', type=Path)
     args = parser.parse_args()
-    if not (args.deployment_switch or args.same_profile or args.album_poll) and not (args.dotnet and args.reader):
+    if not (args.deployment_switch or args.same_profile or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
         parser.error('The writable shipping handover requires --dotnet and --reader')
     run(args)

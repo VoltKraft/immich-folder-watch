@@ -211,10 +211,10 @@ fn require_access(result: &Value) -> Result<()> {
 pub async fn check_draft(profile: &Profile, connection_only: bool) -> Result<()> {
     let edit = read_edit()?;
     let (_, doc) = profile.configuration()?;
-    let proposed = candidate(&doc, &edit, &profile.live)?;
+    let proposed = candidate(&doc, &edit, &profile.config_base)?;
     let checked = decode_with_profile(&proposed, TEXT)?
         .into_editable()?
-        .runtime_settings(&profile.live)?;
+        .runtime_settings(&profile.config_base)?;
     let report = if connection_only {
         let result =
             immich_folder_watch::inspect_connection_http(&checked, env!("CARGO_PKG_VERSION"))
@@ -241,10 +241,10 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
     if doc.had_decoding_errors() {
         return Err("settings contain invalid text and require recovery".into());
     }
-    let proposed = candidate(&doc, &edit, &profile.live)?;
+    let proposed = candidate(&doc, &edit, &profile.config_base)?;
     let checked = decode_with_profile(&proposed, TEXT)?
         .into_editable()?
-        .runtime_settings(&profile.live)?;
+        .runtime_settings(&profile.config_base)?;
     profile.check_sources(&checked)?;
     if verify_access {
         require_access(&access_report(&checked).await?)?;

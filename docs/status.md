@@ -2,6 +2,15 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Installed-profile switch on x64
+
+The prototype worker has an explicit import from the retired installed package.
+A development build exercised the signed Flatpak 3.0.4 handover and the
+ordinary GNOME desktop with a second upload and restart. All 52 persistence
+library tests passed, including refusal of a damaged WAL commit, an unsupported
+schema and an invalid repair. Packaged Linux and native Windows verification
+are in progress. [Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
+
 ### Portable profile protection at `16f8c53`
 
 The Windows x64 package is

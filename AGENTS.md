@@ -56,6 +56,8 @@ For an [in-place Flatpak handover](tools/rust-qa/prototype/shipping-handover/sam
 verify that the returning desktop reads the Rust transfer committed in the WAL.
 For [read-only profile inspection](docs/rust/prototype.md#inspect-a-net-test-profile),
 exercise the ordinary worker beside a [synthetic active SQLite writer](tools/rust-qa/prototype/inspect_legacy.py).
+For the [x64 installed-profile switch](docs/rust/prototype.md#switch-from-the-installed-net-application),
+verify retirement of the original package, the first Rust scan and a second launch with the same imported state.
 During Windows MSI handover, use the [installed WPF image trial](tools/rust-qa/instance/cross-session/transaction/image-sharing.md)
 to verify exclusion through rollback and commit on the local x64 guest.
 For album membership changes with other sources configured, check the

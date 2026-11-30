@@ -90,7 +90,9 @@ pub(super) fn restore_copy(path: &Path, sequence: u64) -> Result<Value> {
 }
 
 fn check_destinations(profile: &Profile, document: DecodedConfig) -> Result<()> {
-    let draft = document.into_editable()?.runtime_settings(&profile.live)?;
+    let draft = document
+        .into_editable()?
+        .runtime_settings(&profile.config_base)?;
     profile.check_sources(&draft)?;
     #[cfg(target_os = "linux")]
     {

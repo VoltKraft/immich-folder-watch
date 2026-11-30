@@ -7,15 +7,37 @@ use std::path::{Component, Path, PathBuf};
 const REFUSAL: &str =
     "This folder belongs to the installed application. Choose a separate prototype profile.";
 
-pub(super) fn open_separate(selected: &Path) -> Result<ConfigDirectory> {
+pub(crate) fn open_separate(selected: &Path) -> Result<ConfigDirectory> {
     open_outside(selected, &platform::shipping_roots()?)
 }
 
-pub(super) fn require_separate_shipping(selected: &Path) -> Result<()> {
+pub(crate) fn require_separate_shipping(selected: &Path) -> Result<()> {
     let roots = platform::shipping_roots()?;
     check_spelling(selected, &roots)?;
     if platform::inside_shipping(selected, &roots)? {
         return Err(REFUSAL.into());
+    }
+    Ok(())
+}
+
+/// The supported shipping packages use the Flatpak app directory or the MSI known folder.
+pub(crate) fn installed_package_profile() -> Result<PathBuf> {
+    platform::shipping_roots()?
+        .pop()
+        .ok_or_else(|| "could not locate the installed profile".into())
+}
+
+/// Check both containment directions, including aliases into a selected tree.
+pub(crate) fn require_disjoint(left: &Path, right: &Path) -> Result<()> {
+    for (selected, protected) in [(left, right), (right, left)] {
+        let roots = [protected.to_path_buf()];
+        if platform::starts_with(selected, protected)?
+            || platform::inside_shipping(selected, &roots)?
+        {
+            return Err(
+                "Choose separate directories for the installed profile, import, and media.".into(),
+            );
+        }
     }
     Ok(())
 }

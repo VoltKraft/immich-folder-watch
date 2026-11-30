@@ -83,13 +83,17 @@ def main():
                 elif pins.get('albumPoll'):
                     from album_poll import trial as album_poll
                     report['albumPoll'] = album_poll(root, profile, launch)
+                elif pins.get('importProfile'):
+                    from import_profile import trial as import_profile
+                    report['importProfile'] = import_profile(root, profile, launch, ref, pins)
                 else:
                     with serving_peer() as peer:
                         report['handover'] = trial(Path('/worker'), Path('/runtime/dotnet'), Path('/reader/StorageReadback.dll'),
                                                    root, peer, launch, shipping_profile=profile)
                 shutil.copytree(profile, root / 'resumed-profile')
             finally:
-                setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])
+                if output(['flatpak', '--user', 'list', '--app', '--columns=ref']):
+                    setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])
                 assert not output(['flatpak', '--user', 'list', '--app', '--columns=ref'])
         report['completed'] = True
     except Exception as error:

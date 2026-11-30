@@ -1,6 +1,6 @@
 //! A separate, user-selected prototype profile. Only an empty private directory
 //! can become a new profile. A missing file in an existing profile is an error.
-mod shipping;
+pub(super) mod shipping;
 
 use super::Result;
 use ifw_persistence::{
@@ -17,13 +17,14 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const MARKER: &str = "prototype-v1";
+pub(super) const MARKER: &str = "prototype-v1";
 const SIGNATURE: &[u8] = b"Immich Folder Watch private Rust prototype profile v1\n";
 pub const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
 
 pub struct Profile {
     pub root_directory: Directory,
     pub live: PathBuf,
+    pub config_base: PathBuf,
     pub backups: PathBuf,
     pub backup_directory: Directory,
     pub id: [u8; 32],
@@ -158,9 +159,13 @@ impl Profile {
         dir.open_single_link_file(OsStr::new(MARKER))?
             .take(SIGNATURE.len() as u64 + 1)
             .read_to_end(&mut signature)?;
-        if signature != SIGNATURE {
+        let config_base = if signature == SIGNATURE {
+            live.clone()
+        } else if signature == super::legacy_import::SIGNATURE {
+            super::legacy_import::check_imported(root)?
+        } else {
             return Err("unrecognized prototype profile".into());
-        }
+        };
         let active = ConfigDirectory::open(&live)?;
         let backup_directory = ConfigDirectory::open(&backups)?.directory().clone();
         if !dir
@@ -177,6 +182,7 @@ impl Profile {
         id[24..].copy_from_slice(b"IFW-PV01");
         Ok(Self {
             root_directory: dir.clone(),
+            config_base,
             live,
             backups,
             backup_directory,
@@ -193,6 +199,16 @@ impl Profile {
         for source in &draft.settings().watch.sources {
             if source.path.is_empty() {
                 continue;
+            }
+            if self.config_base != self.live {
+                let folder = Path::new(&source.path);
+                for reserved in [
+                    &self.config_base,
+                    &private,
+                    &super::legacy_import::registry()?,
+                ] {
+                    shipping::require_disjoint(reserved, folder)?;
+                }
             }
             let (ancestor, suffix) = resolve_source(Path::new(&source.path))?;
             let selected = ancestor.join(suffix);

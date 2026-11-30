@@ -10,7 +10,7 @@
   [Directory.Build.props](../Directory.Build.props), delivers the verified MSI
   protection and WinGet metadata correction. Deployed installations remain
   separate evidence.
-- Brief revision: `IFW-BRIEF-20261130-28`.
+- Brief revision: `IFW-BRIEF-20261130-29`.
 - Rust rewrite branch: `rewrite/rust`, selected by the user on 2026-11-14 for
   all subsequent rewrite work. Planning commit `c123ce9` is preserved there;
   local `main` retains the preceding shipping baseline `19dcbaf`.
@@ -59,6 +59,13 @@ retries and authorized deletions. The overview, folder editor, connection,
 settings, logs and background controls must operate the actual worker.
 The [product parity requirements](rust-rewrite-plan.md) define the rest of
 the feature scope.
+
+The next selected prototype task is to take over an existing .NET profile on
+Windows x64 and Linux x64 GNOME. Exercise the installed MSI and Flatpak with
+disposable data. Preserve the old settings and complete synchronization state,
+then open the writable copy in the ordinary Rust application and verify that
+the first scan and subsequent restart do not repeat the prior transfer.
+[Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
 
 Known cosmetic defects and platform-specific refinements can accompany the
 prototype. Errors that lose user data, delete the wrong asset or silently

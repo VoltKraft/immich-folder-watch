@@ -1,0 +1,68 @@
+"""Build phase-specific test DVDs for switching a real installed WPF profile to Rust."""
+import argparse
+import json
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+
+
+HERE = Path(__file__).resolve().parent
+PROTO = HERE.parents[1]
+REPO = PROTO.parents[2]
+MEDIA = runpy.run_path(str(PROTO / 'windows_media.py'))
+sha = MEDIA['digest']
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('stage', choices=['seed', 'installed', 'remove', 'switch', 'reinstall', 'rollback'])
+    parser.add_argument('output', type=Path)
+    parser.add_argument('--revision')
+    parser.add_argument('--worker', type=Path)
+    parser.add_argument('--worker-sha256')
+    parser.add_argument('--gui', type=Path)
+    parser.add_argument('--gui-sha256')
+    parser.add_argument('--powershell', type=Path)
+    parser.add_argument('--msi', type=Path)
+    args = parser.parse_args()
+    args.output.mkdir()
+    with tempfile.TemporaryDirectory(dir=args.output) as tmp:
+        dvd = Path(tmp)
+        if args.stage in ('remove','reinstall'):
+            if not args.msi or sha(args.msi) != '419938c3fec0c113bf0f33dbf1a9bd4a6748df1e7930acb20fec5fc3f265a187':
+                parser.error('Supply the original 3.0.4 Windows x64 MSI')
+            shutil.copyfile(args.msi, dvd / 'shipping.msi')
+            shutil.copyfile(HERE / 'import_msi.ps1', dvd / 'run.ps1')
+        else:
+            if not args.revision or not args.worker or not args.worker_sha256:
+                parser.error('Supply the worker compiler ZIP, its original digest and revision')
+            MEDIA['extract'](args.worker, args.worker_sha256, args.revision, dvd, False)
+            if args.gui:
+                MEDIA['extract'](args.gui, args.gui_sha256, args.revision, dvd, True)
+            sources = [HERE / 'import_trial.py', PROTO / 'worker_flow.py', PROTO / 'windows_guest.py']
+            if args.stage == 'seed':
+                if not args.powershell or sha(args.powershell) != '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f':
+                    parser.error('Supply the original Windows x64 PowerShell 7.7.0 ZIP')
+                shutil.copyfile(args.powershell, dvd / 'powershell.zip')
+                sources += [HERE / 'quit.ps1', PROTO.parent / 'windows-msi-interop/reverse/quit-source.ps1',
+                            REPO / 'packaging/windows/Test-InstalledUpgrade.ps1']
+            for source in sources:
+                target = dvd / source.relative_to(REPO)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(source, target)
+            entry = str((HERE / 'import_trial.py').relative_to(REPO)).replace('/', '\\')
+            (dvd / 'run.ps1').write_text(MEDIA['BOOTSTRAP'].replace('windows_guest.py', entry), encoding='ascii')
+        (dvd / 'run.cmd').write_bytes(b'@powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0run.ps1"\r\n')
+        manifest = dict(stage=args.stage, revision=args.revision,
+                        files={p.relative_to(dvd).as_posix():sha(p) for p in sorted(dvd.rglob('*')) if p.is_file()})
+        (dvd / 'manifest.json').write_text(json.dumps(manifest), encoding='utf-8')
+        iso = args.output / 'inputs.iso'
+        subprocess.run(['xorriso','-as','mkisofs','-quiet','-iso-level','3','-J','-R','-V','IFWIMPORT','-o',iso.resolve(),dvd], check=True)
+        (args.output / 'inputs.json').write_text(json.dumps({**manifest,'dvdSha256':sha(iso),
+              'manifestSha256':sha(dvd / 'manifest.json')}, indent=2)+'\n', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()
