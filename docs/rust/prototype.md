@@ -70,7 +70,10 @@ python3 -B tools/rust-qa/prototype/worker_flow.py /absolute/path/to/immich-folde
 ```
 
 The two-way fixture also exercises incomplete inventory, album moves,
-timestamp repair and recoverable deletions in disposable storage.
+timestamp repair and recoverable deletions in disposable storage. It also
+checks that `Straße.jpg` and `Strasse.jpg` retain separate originals and
+mappings after restart. The Windows worker compares native path components
+with the selected .NET ordinal case rules.
 
 ```sh
 python3 -B tools/rust-qa/prototype/sync_flow.py /absolute/path/to/immich-folder-watch-worker

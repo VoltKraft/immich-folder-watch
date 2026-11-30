@@ -293,7 +293,7 @@ fn stored_sync_paths_follow_every_selected_directory_and_the_current_album() {
     source.album.clear();
     source
         .album_names
-        .insert(reconcile::key(Path::new("Family")), "Family".into());
+        .insert(source.path_key(Path::new("Family")), "Family".into());
     assert!(!source.selects_sync_mapping(nested, "Family"));
     assert!(source.selects_sync_mapping(selected, "Family"));
     assert!(!source.selects_sync_mapping(selected, "Previous album"));
@@ -301,4 +301,17 @@ fn stored_sync_paths_follow_every_selected_directory_and_the_current_album() {
     source.album_names.clear();
     assert!(!source.selects_sync_mapping(selected, "Family"));
     storage.shutdown().unwrap();
+}
+
+#[test]
+fn windows_sync_path_keys_follow_the_shipping_ordinal_comparer() {
+    let rules = TEXT.rules();
+    let key = |s: &str| reconcile::ordinal_units(s.encode_utf16(), rules);
+    assert_ne!(key("Straße.jpg"), key("Strasse.jpg"));
+    assert_ne!(key("ışık.jpg"), key("IŞIK.jpg"));
+    assert_eq!(key("München/Äpfel.jpg"), key("MÜNCHEN/äpfel.JPG"));
+    assert_eq!(key("𐐨.jpg"), key("𐐀.jpg"));
+    let invalid = reconcile::ordinal_units([0xd800, 0x61].into_iter(), rules);
+    assert_eq!(invalid, [0xd800, 0x41]);
+    assert_ne!(invalid, key("�a"));
 }

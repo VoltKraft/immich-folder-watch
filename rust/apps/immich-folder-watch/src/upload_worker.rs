@@ -498,7 +498,7 @@ impl Source {
             } else {
                 initial
             };
-            if self.blocked.contains(&reconcile::key(&relative)) {
+            if self.blocked.contains(&self.path_key(&relative)) {
                 continue;
             }
             let observed = self
@@ -564,7 +564,7 @@ impl Source {
             let key = Path::new(name.as_os_str());
             return self
                 .album_names
-                .get(&reconcile::key(key))
+                .get(&self.path_key(key))
                 .cloned()
                 .unwrap_or_else(|| key.to_string_lossy().into_owned());
         }

@@ -206,6 +206,9 @@ def trial(worker, directory, server):
                      for k in ("unique", "extension", "shared", "cross", "unverified", "nested", "dual")}
     server.assets["shared"]["members"].add("elsewhere")
     server.assets["dual"]["members"].add("b")
+    for asset, name in [("sharp", "Straße.jpg"), ("double-s", "Strasse.jpg")]:
+        server.assets[asset] = {"name": name, "bytes": asset.encode(),
+                                "members": {"a"}, "trashed": False}
     server.allowed_trash = {"unique", "extension"}
     server.deletes.clear()
 
@@ -218,7 +221,12 @@ def trial(worker, directory, server):
             for path, title in paths]))
 
     select()
-    assert call("scan")["downloaded"] == 7
+    assert call("scan")["downloaded"] == 9
+    for asset in ("sharp", "double-s"):
+        name = server.assets[asset]["name"]
+        assert (left / name).read_bytes() == server.assets[asset]["bytes"]
+        assert mappings()[Path(name)][0] == asset
+    assert call("scan")["downloaded"] == 0
     with watching() as observe:
         (left / "shared.jpg").rename(left / "shared.txt")
         observe(lambda r: any("other sources or albums make deletion ambiguous" in e for e in r["errors"]))
@@ -286,7 +294,8 @@ def trial(worker, directory, server):
             "unconfiguredSecondMembershipRetained": True, "singleFlatSecondMembershipRetained": True,
             "failedMembershipInventoryRetained": True,
             "otherSourceMappingRetained": True,
-            "crossSourceMoveRetained": True, "overlappingSourceRetained": True}
+            "crossSourceMoveRetained": True, "overlappingSourceRetained": True,
+            "distinctOrdinalFilenamesRetained": True}
 
 
 def main():

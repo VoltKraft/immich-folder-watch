@@ -560,10 +560,15 @@ impl TextRules {
         self.trim(value.0.as_deref().unwrap_or(default)).to_owned()
     }
 
+    /// Representative of this scalar in the selected .NET OrdinalIgnoreCase table.
+    pub fn ordinal_scalar(&self, value: char) -> char {
+        self.ordinal.get(&value).copied().unwrap_or(value)
+    }
+
     fn key(&self, value: &str) -> String {
         value
             .chars()
-            .map(|value| self.ordinal.get(&value).copied().unwrap_or(value))
+            .map(|value| self.ordinal_scalar(value))
             .collect()
     }
 

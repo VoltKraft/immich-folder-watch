@@ -67,6 +67,11 @@ impl MappingSource {
         })
     }
 
+    /// Reference text rules selected for this source when opening the storage session.
+    pub fn text_profile(&self) -> LegacyTextProfile {
+        self.profile
+    }
+
     pub(super) fn repair_modes(
         &self,
         mode: MappingPathMode,

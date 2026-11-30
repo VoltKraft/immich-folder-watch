@@ -1,5 +1,5 @@
 //! Follow local sync renames using observations of the original files.
-use super::reconcile::{key, problem, tombstone};
+use super::reconcile::{problem, tombstone};
 use super::*;
 use ifw_persistence::SyncEntry;
 use safe_fs::{FileIdentity, FileObservation};
@@ -80,7 +80,7 @@ impl Source {
         identity: FileIdentity,
         restored_file: Option<VerifiedFile>,
     ) {
-        let canonical = key(path);
+        let canonical = self.path_key(path);
         if let Some(prior) = self.confirmed.get_mut(&canonical) {
             if prior.asset == asset && prior.fingerprint == fingerprint {
                 // Another object with the same length and timestamp does not
@@ -192,7 +192,7 @@ impl Source {
         self.find_renamed_files(root, Path::new(""), 0, &mut remaining, &missing, &mut found)?;
         if let Some((dest, row)) = found.into_iter().next() {
             let old = Path::new(&row.relative_path);
-            let canonical = key(old);
+            let canonical = self.path_key(old);
             let prior = &self.confirmed[&canonical];
             let name = dest
                 .file_name()
@@ -262,7 +262,7 @@ impl Source {
                     .remove(&canonical)
                     .expect("held move observation");
                 moved.parent = parent_pin;
-                self.confirmed.insert(key(&dest), moved);
+                self.confirmed.insert(self.path_key(&dest), moved);
             } else {
                 let count = mappings
                     .values()

@@ -40,13 +40,13 @@ impl OtherSources<'_> {
         if source.album.is_empty() && !(self.before.is_empty() && self.after.is_empty()) {
             return Err(ambiguous());
         }
-        let selected = key(&std::fs::canonicalize(&source.path)?);
+        let selected = source.path_key(&std::fs::canonicalize(&source.path)?);
         let volume = root.directory_identity()?.to_bytes();
         for peer in self.before.iter().chain(self.after) {
             let Some(held) = &peer.root else {
                 return Err(ambiguous());
             };
-            let other = key(&std::fs::canonicalize(&peer.path)?);
+            let other = peer.path_key(&std::fs::canonicalize(&peer.path)?);
             if !peer.sync
                 || peer.album.is_empty()
                 || peer.album == source.album
@@ -66,10 +66,7 @@ impl OtherSources<'_> {
             {
                 return Err(ambiguous());
             }
-            let rows = rows
-                .into_iter()
-                .map(|row| (key(Path::new(&row.relative_path)), row))
-                .collect();
+            let rows = peer.index_mappings(rows)?;
             if !peer.local_changes_settled(held, &rows)? {
                 return Err(ambiguous());
             }
@@ -157,15 +154,22 @@ fn media_name(name: &str) -> bool {
         && !name.to_ascii_lowercase().starts_with(".ifw-internal-")
 }
 
-pub(super) fn key(path: &Path) -> PathBuf {
-    #[cfg(windows)]
-    {
-        PathBuf::from(path.to_string_lossy().to_uppercase())
+// The shipping worker compares Windows paths with StringComparer.OrdinalIgnoreCase.
+#[cfg(any(windows, test))]
+pub(super) fn ordinal_units(
+    input: impl Iterator<Item = u16>,
+    rules: &ifw_persistence::config_yaml::TextRules,
+) -> Vec<u16> {
+    let mut result = Vec::with_capacity(input.size_hint().0);
+    for unit in char::decode_utf16(input) {
+        match unit {
+            Ok(value) => {
+                result.extend_from_slice(rules.ordinal_scalar(value).encode_utf16(&mut [0; 2]))
+            }
+            Err(error) => result.push(error.unpaired_surrogate()),
+        }
     }
-    #[cfg(not(windows))]
-    {
-        path.to_owned()
-    }
+    result
 }
 
 pub(super) fn checked_dir_name(name: &str) -> Result<PathBuf, Failure> {
@@ -213,6 +217,42 @@ fn append_album(
 }
 
 impl Source {
+    pub(super) fn path_key(&self, path: &Path) -> PathBuf {
+        #[cfg(windows)]
+        {
+            use std::{
+                ffi::OsString,
+                os::windows::ffi::{OsStrExt, OsStringExt},
+            };
+            let units = ordinal_units(
+                path.as_os_str().encode_wide(),
+                self.mapping.text_profile().rules(),
+            );
+            PathBuf::from(OsString::from_wide(&units))
+        }
+        #[cfg(not(windows))]
+        {
+            path.to_owned()
+        }
+    }
+
+    pub(super) fn index_mappings(
+        &self,
+        rows: Vec<SyncEntry>,
+    ) -> io::Result<HashMap<PathBuf, SyncEntry>> {
+        let mut mappings = HashMap::with_capacity(rows.len());
+        for row in rows {
+            let key = self.path_key(Path::new(&row.relative_path));
+            if mappings.insert(key, row).is_some() {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "multiple stored mappings select the same local path",
+                ));
+            }
+        }
+        Ok(mappings)
+    }
+
     pub(super) fn selects_sync_file(&self, path: &Path) -> bool {
         (self.recursive || path.components().count() == 1)
             && path
@@ -238,7 +278,7 @@ impl Source {
         {
             return self
                 .album_names
-                .get(&key(Path::new(folder.as_os_str())))
+                .get(&self.path_key(Path::new(folder.as_os_str())))
                 .is_some_and(|name| name == album);
         }
         self.album == album
@@ -277,7 +317,7 @@ impl Source {
         for (id, name) in &albums {
             let folder = if self.album.is_empty() {
                 let folder = checked_dir_name(name)?;
-                if paths.insert(key(&folder), name.clone()).is_some() {
+                if paths.insert(self.path_key(&folder), name.clone()).is_some() {
                     return Err(problem(
                         "multiple Immich albums select the same local directory",
                     ));
@@ -333,10 +373,7 @@ impl Source {
             .filter(|row| row.tombstone_expires_at_utc.is_some_and(|end| end > now))
             .filter_map(|row| row.asset_id.clone())
             .collect();
-        let mappings: HashMap<_, _> = rows
-            .into_iter()
-            .map(|row| (key(Path::new(&row.relative_path)), row))
-            .collect();
+        let mappings = self.index_mappings(rows)?;
         self.confirmed.retain(|path, prior| {
             mappings.get(path).is_some_and(|r| {
                 r.status == EntryStatus::Synchronized && r.asset_id.as_ref() == Some(&prior.asset)
@@ -379,7 +416,7 @@ impl Source {
         }
         let mut names = HashMap::<PathBuf, usize>::new();
         for remote in &files {
-            *names.entry(key(&remote.path)).or_default() += 1;
+            *names.entry(self.path_key(&remote.path)).or_default() += 1;
         }
         files.sort_by(|a, b| {
             let dates = a
@@ -402,7 +439,7 @@ impl Source {
             .retain(|path, _| self.confirmed.contains_key(path));
         let mut stable_local = None;
         for remote in files {
-            let canonical = key(&remote.path);
+            let canonical = self.path_key(&remote.path);
             let row = mappings.get(&canonical);
             if !self.selects_sync_mapping(&remote.path, &remote.album) {
                 continue;
@@ -420,7 +457,7 @@ impl Source {
             if tombstones.contains(&remote.asset.id)
                 || row.is_some_and(|r| r.tombstone_expires_at_utc.is_some_and(|end| end > now))
             {
-                self.blocked.insert(key(&remote.path));
+                self.blocked.insert(self.path_key(&remote.path));
                 continue;
             }
             if names[&canonical] > 1 {
@@ -429,7 +466,7 @@ impl Source {
                         continue;
                     }
                 } else {
-                    self.blocked.insert(key(&remote.path));
+                    self.blocked.insert(self.path_key(&remote.path));
                     report.error(
                         &self.path.join(&remote.path),
                         "multiple remote assets select this filename; kept all originals",
@@ -467,7 +504,7 @@ impl Source {
             self.missing_since.remove(&canonical);
             if report.downloaded >= batch && row.is_none() {
                 report.pending += 1;
-                self.blocked.insert(key(&remote.path));
+                self.blocked.insert(self.path_key(&remote.path));
                 continue;
             }
             match self
@@ -477,7 +514,7 @@ impl Source {
                 Ok(true) => report.downloaded += 1,
                 Ok(false) => (),
                 Err(error) => {
-                    self.blocked.insert(key(&remote.path));
+                    self.blocked.insert(self.path_key(&remote.path));
                     report.error(&self.path.join(&remote.path), &error.message);
                 }
             }
@@ -488,7 +525,7 @@ impl Source {
         {
             let relative = Path::new(&row.relative_path);
             if !self.selects_sync_mapping(relative, &row.album_name) {
-                self.blocked.insert(key(relative));
+                self.blocked.insert(self.path_key(relative));
                 continue;
             }
             if row.asset_id.as_ref().is_some_and(|id| !ids.contains(id)) {
@@ -503,7 +540,7 @@ impl Source {
                         "configured album is missing; mapping retained",
                     );
                 }
-                self.blocked.insert(key(relative));
+                self.blocked.insert(self.path_key(relative));
             }
         }
         Ok(true)
@@ -665,7 +702,7 @@ impl Source {
         Ok(report.failed == 0
             && files.iter().all(|(p, f)| {
                 let Ok(fingerprint) = f else { return false };
-                mappings.get(&key(p)).is_some_and(|r| {
+                mappings.get(&self.path_key(p)).is_some_and(|r| {
                     r.status == EntryStatus::Synchronized
                         && r.file_size == fingerprint.size
                         && r.last_write_time_utc == fingerprint.modified
@@ -683,7 +720,7 @@ impl Source {
         others: OtherSources<'_>,
     ) -> Result<bool, Failure> {
         let relative = Path::new(&row.relative_path);
-        let canonical = key(relative);
+        let canonical = self.path_key(relative);
         let Some(witness) = self.confirmed.get(&canonical) else {
             return Err(problem(
                 "local absence was not observed in this session; remote original retained",
@@ -806,7 +843,7 @@ impl Source {
             committed(storage.try_upsert_mapping(previous))?;
             return Err(error.into());
         }
-        self.confirmed.remove(&key(relative));
+        self.confirmed.remove(&self.path_key(relative));
         Ok(())
     }
 

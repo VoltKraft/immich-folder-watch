@@ -1,5 +1,5 @@
 //! A folder name alone never grants permission to rename or remove an Immich album.
-use super::reconcile::{checked_dir_name, key, problem};
+use super::reconcile::{checked_dir_name, problem};
 use super::*;
 use ifw_persistence::SyncEntry;
 use std::fs::File;
@@ -215,7 +215,8 @@ impl Source {
                 continue;
             }
             if remote.iter().any(|(other, n)| {
-                other != id && checked_dir_name(n).is_ok_and(|p| key(&p) == key(&dest))
+                other != id
+                    && checked_dir_name(n).is_ok_and(|p| self.path_key(&p) == self.path_key(&dest))
             }) {
                 return Err(problem("remote album rename has an ambiguous destination"));
             }
@@ -251,7 +252,7 @@ impl Source {
             // NTFS may refuse to rename a directory while handles to its
             // descendants remain open. Only the directory witness authorizes
             // this rename. Observe its files again at their new paths.
-            let prefix = key(prior);
+            let prefix = self.path_key(prior);
             self.confirmed.retain(|path, _| !path.starts_with(&prefix));
             self.missing_since
                 .retain(|path, _| !path.starts_with(&prefix));
@@ -296,18 +297,14 @@ impl Source {
         root: &Directory,
         prior: &Path,
     ) -> io::Result<bool> {
-        let rows: HashMap<_, _> = self
-            .album_rows(storage)?
-            .into_iter()
-            .map(|r| (key(Path::new(&r.relative_path)), r))
-            .collect();
+        let rows = self.index_mappings(self.album_rows(storage)?)?;
         let child = root.open_directory(prior.as_os_str())?;
         for entry in child.entries(SCAN_LIMIT)? {
             if entry.kind != EntryKind::File {
                 return Ok(false);
             }
             let relative = prior.join(&entry.name);
-            let Some(row) = rows.get(&key(&relative)) else {
+            let Some(row) = rows.get(&self.path_key(&relative)) else {
                 return Ok(false);
             };
             if !self.selects_sync_mapping(&relative, &row.album_name) {
