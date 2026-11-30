@@ -8,6 +8,20 @@ native evidence, package checks and test inputs. GitHub compiles x64 inputs for 
 VM and tests Windows ARM64, Linux x64 and Linux ARM64 on their native runners.
 This routing also applies to the shipping-reference tests on the rewrite PR.
 
+### Encrypted SMB without an external network
+
+Select the original `safe-fs` integration test executable from the
+workspace compiler receipt. Run it on NTFS and over a private SMB share
+under the same disposable standard account. On Server 2025 with no QEMU
+network device, the guest needs its signed Microsoft KM-TEST loopback
+adapter for the SMB listener. The guest administrator creates the adapter
+and share for the trial. Match the client's encrypted SMB 3.1.1 connection
+to the server's open marker from `::1`. Verify both refusal markers in the
+UNC log and removal of the share, backing directory and adapter. The
+qualified x64 bundle contains the supervisor, standard-user driver,
+compiler receipt and both original logs.
+[Results and bundle digest](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile).
+
 ## Rust rewrite reference corpus
 
 The selected RW-01 through RW-07 goal and its gates live in the

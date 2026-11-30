@@ -1085,12 +1085,13 @@ original report is
 
 #### Linux Digest proxy findings
 
-At `25249dd` and `5304299` each configuration covered all 118 Rust source
+At `25249dd`, `5304299` and `a1e11e5` each configuration covered all 118 Rust source
 files and executed 40 queries. Both original Linux findings retained their
 SARIF fingerprints. Windows reported zero findings. The November 29 decision
 keeps both Digest algorithms supported and both findings open for acceptance.
 [First analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46329730259) ·
-[Corrected test revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331633675).
+[Selected-name sharing tests](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331633675) ·
+[Native SMB test revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46334860898).
 
 At `3d82948` and `e5978bf` both configurations again covered 116 Rust
 sources and executed all 40 queries without an analysis error. Both Linux
@@ -2187,6 +2188,23 @@ storage checks passed. The SMB fixture now checks that an intact single
 file stays single on refusal and that both names of a pre-existing pair
 survive a refused withdrawal. It requires an observation for each case.
 The host removes its private share and backing directory after testing.
+
+At `a1e11e5` the local Windows x64 guest and hosted Windows ARM64 each
+passed all 18 file-handle tests on an encrypted SMB 3.1.1 share. Each
+log recorded one reservation refusal and one withdrawal refusal. The tests
+checked the surviving names, native identities and bytes. On x64
+the same executable also passed the 18 cases on local NTFS. It ran as
+a standard user. The client's private share and the server's open marker
+matched over `::1`. The guest removed the share, its backing directory
+and its temporary Microsoft loopback adapter before shutdown. The x64
+archive `artifacts/rust/local-windows-server-2025-x64/20261130/smb-handles-a1e11e5/qualified-inputs-and-evidence.zip`
+has SHA-256 `7090f4f149d56e11183631b2b37e0475e052cda70482fb21e81288ff031539a4`.
+On ARM64 the native workspace passed 264 tests. Its separate UNC run
+passed five unit and 18 integration tests and confirmed share and directory
+removal. The original ARM64 archive has SHA-256
+`cf4f1dd5317018e31b586e0b95a98c27015c3a5c8504be746406376b10c548a6`.
+[Windows x64 compiler archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46334852795/artifacts/15339638514) ·
+[Windows ARM64 native results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46334852881/artifacts/15340041931).
 
 The Windows ARM64 storage job at `25249dd` also passed. The original
 archive matched all 435 selected source files. Independent readback

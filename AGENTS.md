@@ -371,6 +371,8 @@ to reconcile project decisions, defaults, and recorded state.
   VM](tools/rust-qa/windows-local/README.md). Use the shared
   [QEMU launch helper](tools/rust-qa/windows-local/guest_slot.py) for one
   guest at a time with at most 3072 MiB of RAM. The x64 Actions jobs compile inputs.
+  For the [local SMB trial](docs/development.md#encrypted-smb-without-an-external-network),
+  match the guest's encrypted connection to its server-side open file.
   Run the [combined Windows x64 profile](tools/rust-qa/windows-local/README.md#combined-native-profile)
   from its original compiler archive in that guest.
   Use the [GUI compiler and guest harnesses](tools/rust-qa/windows-local/README.md#ordinary-gui-and-native-gui-test-executables)

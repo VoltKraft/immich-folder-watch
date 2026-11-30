@@ -22,14 +22,18 @@ A separate local NTFS trial replaced the active name through its held
 directory and preserved the rollback ID after every reader closed. The
 next product step binds the new active file to the application receipt
 and restarts its worker.
-[NTFS reservation and evidence](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile). The
-separate ARM64 SMB run at `5304299` rejected both local-profile operations
-on the network share. The test fixture now checks the expected refusals
-and the surviving names and bytes.
+[NTFS reservation and evidence](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile).
 
-At `5304299` both CodeQL configurations covered 118 source files and
+At `a1e11e5` Windows x64 and ARM64 each passed all 18 native file-handle
+tests over encrypted SMB 3.1.1. Refusing a reservation preserved the
+single original. Refusing withdrawal preserved both names of an existing
+pair, their identity and their bytes. The local Server 2025 x64 guest
+also passed the 18 tests on NTFS as a standard user. The guest shut down
+and released its 3072 MiB. [Original ARM64 workspace and SMB results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46334852881/artifacts/15340041931).
+
+At `a1e11e5` both CodeQL configurations covered 118 source files and
 executed all 40 queries. The two original Linux Digest findings remained
-open with matching fingerprints. Windows had zero findings.
+open with matching fingerprints and still block acceptance. Windows had zero findings.
 [CodeQL evidence](rust/acceptance.md#linux-digest-proxy-findings).
 
 RW-03 now creates the second NTFS name of a staged proposal through its
