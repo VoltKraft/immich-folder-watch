@@ -20,6 +20,10 @@ pub enum Action {
     Watch,
 }
 impl Action {
+    pub fn is_connection_check(self) -> bool {
+        matches!(self, Self::Check | Self::CheckDraft)
+    }
+
     pub fn name(self) -> &'static str {
         match self {
             Self::Describe => "describe",
@@ -45,7 +49,7 @@ pub enum Event {
 pub enum Input {
     None,
     Draft(Value),
-    WatchRevision(String),
+    SavedRevision(String),
 }
 
 pub struct LiveTransfer {
@@ -154,7 +158,7 @@ fn run(
     if action == Action::Watch {
         command.arg("--connection-status");
     }
-    if let Input::WatchRevision(revision) = &request {
+    if let Input::SavedRevision(revision) = &request {
         command.args(["--expect-revision", revision]);
     }
     let mut child = command

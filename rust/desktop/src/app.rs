@@ -61,7 +61,8 @@ pub struct App {
     error: bool,
     show_key: bool,
     show_log: bool,
-    last_access: Option<Value>,
+    access: PermissionCheck,
+    saved_server: String,
     saved_url_check: Option<bool>,
     pending: u64,
     last_tray_status: Option<TrayStatus>,
@@ -73,6 +74,18 @@ pub struct App {
     autostart_request: Option<std::sync::mpsc::Receiver<Result<bool, String>>>,
     log: VecDeque<String>,
     previous_log: Vec<String>,
+}
+
+#[derive(Default)]
+enum PermissionCheck {
+    #[default]
+    Unchecked,
+    Checking(Action),
+    Checked {
+        report: Value,
+        diagnostic: Option<String>,
+    },
+    Failed(String),
 }
 
 impl App {
@@ -121,7 +134,8 @@ impl App {
             error: false,
             show_key: false,
             show_log: false,
-            last_access: None,
+            access: PermissionCheck::Unchecked,
+            saved_server: String::new(),
             saved_url_check: None,
             pending: 0,
             last_tray_status: None,
@@ -186,44 +200,56 @@ impl App {
             let Some(draft) = &self.draft else {
                 return;
             };
-            match draft.save_payload() {
+            let payload = if action == Action::CheckDraft {
+                draft.connection_payload()
+            } else {
+                draft.save_payload()
+            };
+            match payload {
                 Ok(value) => controller::Input::Draft(value),
                 Err(e) => {
+                    if action.is_connection_check() {
+                        self.access = PermissionCheck::Failed(e.into());
+                        return;
+                    }
                     self.apply_note = Some((e.into(), true));
                     self.notice(e.into(), true);
                     return;
                 }
             }
-        } else if action == Action::Watch {
+        } else if matches!(action, Action::Watch | Action::Check) {
             let Some(revision) = self
                 .draft
                 .as_ref()
                 .and_then(|d| d.document["revision"].as_str())
             else {
                 self.notice(
-                    "Reload the saved profile before starting monitoring.".into(),
+                    "Reload the saved profile to use these settings.".into(),
                     true,
                 );
                 return;
             };
-            controller::Input::WatchRevision(revision.to_owned())
+            controller::Input::SavedRevision(revision.to_owned())
         } else {
             controller::Input::None
         };
-        self.status = match action {
-            Action::Describe => "Opening profile…",
-            Action::Updates => "Checking for updates…",
-            Action::Save => "Saving configuration…",
-            Action::Apply | Action::CheckBeforeApply => {
-                "Checking access and applying configuration…"
+        if action.is_connection_check() {
+            self.access = PermissionCheck::Checking(action);
+        } else {
+            self.status = match action {
+                Action::Describe => "Opening profile…",
+                Action::Updates => "Checking for updates…",
+                Action::Save => "Saving configuration…",
+                Action::Apply | Action::CheckBeforeApply => {
+                    "Checking access and applying configuration…"
+                }
+                Action::CheckDraft | Action::Check => unreachable!(),
+                Action::Scan => "Scanning watched folders…",
+                Action::Watch => "Watching folders…",
             }
-            Action::CheckDraft => "Checking the edited connection…",
-            Action::Check => "Checking the saved connection…",
-            Action::Scan => "Scanning watched folders…",
-            Action::Watch => "Watching folders…",
+            .into();
+            self.error = false;
         }
-        .into();
-        self.error = false;
         self.stopping = false;
         let request = if inspect_while_watching && action == Action::Apply {
             Action::CheckBeforeApply
@@ -239,7 +265,9 @@ impl App {
         );
         if inspect_while_watching {
             self.inspection = Some(process);
-            self.apply_note = Some((self.status.clone(), false));
+            if request == Action::CheckBeforeApply {
+                self.apply_note = Some((self.status.clone(), false));
+            }
         } else {
             self.running = Some(process);
         }
@@ -253,6 +281,16 @@ impl App {
         self.running
             .as_ref()
             .is_some_and(|r| r.action == Action::Watch)
+    }
+    fn can_edit(&self) -> bool {
+        !self.stopping
+            && self.picker.is_none()
+            && self.draft.is_some()
+            && self
+                .running
+                .iter()
+                .chain(&self.inspection)
+                .all(|run| run.action == Action::Watch || run.action.is_connection_check())
     }
     fn add_log(&mut self, text: String) {
         if self.log.len() == 500 {
@@ -290,7 +328,6 @@ impl App {
                 Ok(Event::Finished(result)) => result,
                 Ok(Event::Report(value)) if action != Action::CheckBeforeApply => {
                     self.report(action, value);
-                    self.apply_note = Some((self.status.clone(), self.error));
                     continue;
                 }
                 Ok(_) => continue,
@@ -303,8 +340,11 @@ impl App {
             if self.quit_after_work {
                 break;
             }
+            if action.is_connection_check() {
+                self.finish_connection_check(result);
+                continue;
+            }
             match result {
-                Ok(()) if action != Action::CheckBeforeApply => {}
                 Ok(()) if self.watching() && !self.stopping => {
                     self.after_watch = Some(Action::Apply);
                     self.stop();
@@ -428,6 +468,10 @@ impl App {
             self.pending = 0;
         }
         self.stopping = false;
+        if action.is_connection_check() {
+            self.finish_connection_check(result);
+            return;
+        }
         let after_watch = if action == Action::Watch {
             self.after_watch.take()
         } else {
@@ -450,12 +494,10 @@ impl App {
                             .watch(true, german, &self.desktop.primary);
                     }
                     Action::Scan => self.notifications.scan(true, german, &self.desktop.primary),
-                    Action::Apply | Action::Check | Action::CheckDraft => {
+                    Action::Apply => {
                         self.notifications
                             .access_failed(german, &self.desktop.primary);
-                        if action == Action::Apply {
-                            self.apply_note = Some((message.clone(), true));
-                        }
+                        self.apply_note = Some((message.clone(), true));
                     }
                     _ => {}
                 }
@@ -504,6 +546,25 @@ impl App {
             _ => crate::language::system_german(),
         }
     }
+    fn finish_connection_check(&mut self, result: Result<(), String>) {
+        let Err(message) = result else { return };
+        let notify = match &mut self.access {
+            PermissionCheck::Unchecked => return,
+            PermissionCheck::Checked { report, diagnostic } => {
+                *diagnostic = Some(message.clone());
+                report["ok"] == true
+            }
+            _ => {
+                self.access = PermissionCheck::Failed(message.clone());
+                true
+            }
+        };
+        if notify {
+            self.notifications
+                .access_failed(self.german(), &self.desktop.primary);
+        }
+        self.add_log(message);
+    }
     fn report(&mut self, action: Action, report: Value) {
         let german = self.german();
         match action {
@@ -538,13 +599,17 @@ impl App {
                     } else {
                         self.apply_note = None;
                     }
+                    self.saved_server = draft.document["serverUrl"]
+                        .as_str()
+                        .unwrap_or_default()
+                        .to_owned();
                     self.draft = Some(draft);
                     #[cfg(target_os = "linux")]
                     {
                         self.folder_labels = Default::default();
                     }
                     self.show_key = false;
-                    self.last_access = None;
+                    self.access = PermissionCheck::Unchecked;
                     self.saved_url_check = (action == Action::Apply).then_some(true);
                     self.dirty = false;
                     self.notice(
@@ -562,19 +627,13 @@ impl App {
                 Err(e) => self.notice(e.into(), true),
             },
             Action::Check | Action::CheckDraft => {
-                let ok = report["ok"].as_bool() == Some(true);
                 if action == Action::Check {
                     self.saved_url_check = Some(report["url"] == "Passed");
                 }
-                let mut message = if ok {
-                    "Connection check passed"
-                } else {
-                    "Connection check failed"
+                if !matches!(self.access, PermissionCheck::Checking(_)) {
+                    return;
                 }
-                .to_owned();
-                if let Some(state) = report["apiKeyState"].as_str() {
-                    message.push_str(&format!(" · API key {state}"));
-                }
+                let ok = report["ok"] == true;
                 if let Some(permissions) = report["permissions"].as_array() {
                     for permission in permissions {
                         if let (Some(name), Some(state)) =
@@ -588,8 +647,18 @@ impl App {
                     self.notifications
                         .access_failed(german, &self.desktop.primary);
                 }
-                self.notice(message, !ok);
-                self.last_access = Some(report);
+                self.add_log(
+                    if ok {
+                        "Connection check passed"
+                    } else {
+                        "Connection check failed"
+                    }
+                    .into(),
+                );
+                self.access = PermissionCheck::Checked {
+                    report,
+                    diagnostic: None,
+                };
             }
             Action::Scan | Action::Watch => {
                 self.watch_start_error = None;
@@ -757,7 +826,9 @@ impl App {
         if count > 0 {
             ui.label(format!("{}: {count}", tr(ui, "Watched folders")));
         }
-        if let Some(reachable) = self.saved_url_check {
+        if server == self.saved_server
+            && let Some(reachable) = self.saved_url_check
+        {
             ui.label(tr(
                 ui,
                 if reachable {
@@ -777,7 +848,14 @@ impl App {
         if !has_connection && ui.button(tr(ui, "Set up connection")).clicked() {
             self.page = Page::Connection;
         }
-        if count == 0 && ui.button(tr(ui, "Add watched folder")).clicked() {
+        if count == 0
+            && ui
+                .add_enabled(
+                    self.can_edit(),
+                    egui::Button::new(tr(ui, "Add watched folder")),
+                )
+                .clicked()
+        {
             self.add_folder();
         }
         let watch = self
@@ -890,6 +968,8 @@ impl App {
         let Some(index) = self.selected else {
             return;
         };
+        let prior_scope =
+            (!matches!(self.access, PermissionCheck::Unchecked)).then(|| draft.permission_scope());
         let Some(source) = draft
             .sources_mut()
             .get_mut(index)
@@ -951,12 +1031,15 @@ impl App {
                 self.remove_prompt = true;
             }
         });
+        if prior_scope.is_some_and(|scope| scope != draft.permission_scope()) {
+            self.access = PermissionCheck::Unchecked;
+        }
     }
     fn connection(&mut self, ui: &mut Ui) {
         let Some(draft) = &mut self.draft else {
             return;
         };
-        self.dirty |= text_field(
+        let url_changed = text_field(
             ui,
             &mut draft.document,
             "serverUrl",
@@ -974,7 +1057,7 @@ impl App {
         } else {
             "Enter API key"
         };
-        self.dirty |= ui
+        let key_changed = ui
             .add(
                 egui::TextEdit::singleline(&mut draft.replacement_key)
                     .id_salt("credential-field")
@@ -984,22 +1067,30 @@ impl App {
             )
             .labelled_by(label.id)
             .changed();
-        self.dirty |= toggle(
+        let policy_changed = toggle(
             ui,
             &mut draft.document,
             "allowInsecureHttp",
             "Allow an unencrypted HTTP connection",
         );
+        if url_changed || key_changed || policy_changed {
+            self.dirty = true;
+            self.access = PermissionCheck::Unchecked;
+        }
         ui.add_space(12.0);
+        let ready = self.inspection.is_none() && (self.running.is_none() || self.watching());
         if ui
-            .button(tr(
-                ui,
-                if self.dirty {
-                    "Save and apply"
-                } else {
-                    "Check saved connection"
-                },
-            ))
+            .add_enabled(
+                ready,
+                egui::Button::new(tr(
+                    ui,
+                    if self.dirty {
+                        "Save and apply"
+                    } else {
+                        "Check saved connection"
+                    },
+                )),
+            )
             .clicked()
         {
             if self.dirty {
@@ -1008,22 +1099,71 @@ impl App {
                 self.start(ui.ctx(), Action::Check);
             }
         }
-        if self.dirty && ui.button(tr(ui, "Check edited connection")).clicked() {
+        if self.dirty
+            && ui
+                .add_enabled(ready, egui::Button::new(tr(ui, "Check edited connection")))
+                .clicked()
+        {
             self.start(ui.ctx(), Action::CheckDraft);
         }
         ui.checkbox(&mut self.show_key, tr(ui, "Show entered API key"));
-        if let Some(result) = &self.last_access {
-            ui.collapsing(tr(ui, "Last permission check"), |ui| {
-                if let Some(permissions) = result["permissions"].as_array() {
-                    for permission in permissions {
-                        if let (Some(name), Some(state)) =
-                            (permission["name"].as_str(), permission["state"].as_str())
-                        {
-                            ui.label(format!("{} · {}", name, tr(ui, state)));
+        match &self.access {
+            PermissionCheck::Unchecked => {
+                ui.label(tr(
+                    ui,
+                    "Permissions have not been checked for these settings",
+                ));
+            }
+            PermissionCheck::Checking(action) => {
+                ui.label(tr(
+                    ui,
+                    if *action == Action::Check {
+                        "Checking the saved connection…"
+                    } else {
+                        "Checking the edited connection…"
+                    },
+                ));
+            }
+            PermissionCheck::Failed(reason) => {
+                ui.colored_label(ui.visuals().error_fg_color, tr(ui, reason));
+            }
+            PermissionCheck::Checked {
+                report: result,
+                diagnostic,
+            } => {
+                let ok = result["ok"] == true;
+                let mut message = tr(
+                    ui,
+                    if ok {
+                        "Connection check passed"
+                    } else {
+                        "Connection check failed"
+                    },
+                )
+                .to_owned();
+                if let Some(state) = result["apiKeyState"].as_str() {
+                    message.push_str(&format!(" · {} {}", tr(ui, "API key"), tr(ui, state)));
+                }
+                if ok {
+                    ui.label(message);
+                } else {
+                    ui.colored_label(ui.visuals().error_fg_color, message);
+                }
+                if let Some(reason) = diagnostic {
+                    ui.colored_label(ui.visuals().error_fg_color, tr(ui, reason));
+                }
+                ui.collapsing(tr(ui, "Last permission check"), |ui| {
+                    if let Some(permissions) = result["permissions"].as_array() {
+                        for permission in permissions {
+                            if let (Some(name), Some(state)) =
+                                (permission["name"].as_str(), permission["state"].as_str())
+                            {
+                                ui.label(format!("{} · {}", name, tr(ui, state)));
+                            }
                         }
                     }
-                }
-            });
+                });
+            }
         }
     }
     fn open_logs(&mut self) {
@@ -1355,7 +1495,10 @@ impl eframe::App for App {
                 }
                 if ui
                     .add_enabled(
-                        self.dirty && self.running.is_none() && self.picker.is_none(),
+                        self.dirty
+                            && self.running.is_none()
+                            && self.picker.is_none()
+                            && self.inspection.is_none(),
                         egui::Button::new(tr(ui, "Save changes")),
                     )
                     .clicked()
@@ -1371,8 +1514,9 @@ impl eframe::App for App {
                 {
                     self.open_logs();
                 }
-                if self.error
+                if (self.error || matches!(self.access, PermissionCheck::Failed(_)))
                     && self.running.is_none()
+                    && self.inspection.is_none()
                     && ui.button(tr(ui, "Reload saved profile")).clicked()
                 {
                     if self.dirty {
@@ -1394,19 +1538,12 @@ impl eframe::App for App {
                     if self.page == Page::Overview {
                         self.overview(ui);
                     } else {
-                        ui.add_enabled_ui(
-                            (self.running.is_none() || self.watching())
-                                && !self.stopping
-                                && self.inspection.is_none()
-                                && self.picker.is_none()
-                                && self.draft.is_some(),
-                            |ui| match self.page {
-                                Page::Folders => self.folders(ui, frame),
-                                Page::Connection => self.connection(ui),
-                                Page::Settings => self.settings(ui),
-                                Page::Overview => unreachable!(),
-                            },
-                        );
+                        ui.add_enabled_ui(self.can_edit(), |ui| match self.page {
+                            Page::Folders => self.folders(ui, frame),
+                            Page::Connection => self.connection(ui),
+                            Page::Settings => self.settings(ui),
+                            Page::Overview => unreachable!(),
+                        });
                     }
                 });
         });
@@ -1418,7 +1555,11 @@ impl eframe::App for App {
                     if ui.button(tr(ui,"Keep folder")).clicked() { self.remove_prompt = false; }
                     if ui.button(tr(ui,"Remove folder")).clicked() {
                         if let (Some(draft), Some(index)) = (&mut self.draft, self.selected) {
+                            let prior_scope = draft.permission_scope();
                             draft.sources_mut().remove(index);
+                            if prior_scope != draft.permission_scope() {
+                                self.access = PermissionCheck::Unchecked;
+                            }
                             self.selected = (!draft.sources().is_empty()).then(|| index.min(draft.sources().len() - 1)); self.dirty = true;
                         }
                         self.remove_prompt = false;

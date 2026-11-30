@@ -25,7 +25,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Use watch --expect-revision HASH to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
@@ -49,7 +49,7 @@ impl Options {
                     options.connection_status = true
                 }
                 Some("--expect-revision")
-                    if verb == "watch" && options.expected_revision.is_none() =>
+                    if matches!(verb, "check" | "watch") && options.expected_revision.is_none() =>
                 {
                     options.expected_revision = Some(
                         args.next()
@@ -176,9 +176,11 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         .expected_revision
         .is_some_and(|revision| revision != editor::hex(digest))
     {
-        return Err(
-            "Saved settings changed before monitoring could start. Reload the profile.".into(),
-        );
+        return Err(match verb {
+            "check" => "Saved settings changed before the connection check. Reload the profile.",
+            _ => "Saved settings changed before monitoring could start. Reload the profile.",
+        }
+        .into());
     }
     let draft = doc.into_editable()?.runtime_settings(&profile.live)?;
     profile.check_sources(&draft)?;

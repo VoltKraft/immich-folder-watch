@@ -25,6 +25,13 @@ class DelayedPeer(Peer):
         return super().do_GET()
 
 
+class ConnectionCounter(ThreadingHTTPServer):
+    def get_request(self):
+        connection = super().get_request()
+        self.connections += 1
+        return connection
+
+
 def trial(worker, root, peer):
     profile, media = root / "profile", root / "media"
     media.mkdir()
@@ -41,6 +48,18 @@ def trial(worker, root, peer):
     draft = dict(action("describe"), apiKey=KEY, allowInsecureHttp=True, serverUrl=f"http://127.0.0.1:{peer.server_port}/api",
                  sources=[{"mode": "uploadAll", "path": str(media), "extensions": [".png"]}])
     saved = action("save", draft)
+    assert saved["revision"] != draft["revision"]
+    connections = peer.connections
+    stale = subprocess.run([*command, "check", "--expect-revision", draft["revision"]],
+                           text=True, capture_output=True, timeout=30, env=env)
+    assert stale.returncode == 1 and not stale.stdout
+    assert json.loads(stale.stderr)["error"] == "Saved settings changed before the connection check. Reload the profile."
+    assert peer.connections == connections
+    fresh = subprocess.run([*command, "check", "--expect-revision", saved["revision"]],
+                           text=True, capture_output=True, timeout=30, env=env, check=True)
+    report = json.loads(fresh.stdout)
+    assert report["ok"] and len(report["permissions"]) == 10 and peer.connections > connections
+    checks = {"staleSavedCheckConnections": 0, "currentSavedCheckPermissions": len(report["permissions"])}
     active = profile / "active"
     config = active / "config.yaml"
     original = config.read_bytes()
@@ -73,7 +92,7 @@ def trial(worker, root, peer):
                         raise
                     peer.resume.set()
                     assert process.wait(timeout=20) == 0
-                    return {"foreignFilePreserved": True, "profileRenameExcluded": True, "overlapRefused": True}
+                    return dict(checks, foreignFilePreserved=True, profileRenameExcluded=True, overlapRefused=True)
                 active.mkdir(mode=0o700)
                 foreign = b"# External replacement directory.\n"
                 config.write_bytes(foreign)
@@ -91,7 +110,7 @@ def trial(worker, root, peer):
             if process.poll() is None:
                 process.kill()
                 process.wait()
-    return {"foreignFilePreserved": True, "foreignDirectoryPreserved": True, "overlapRefused": True}
+    return dict(checks, foreignFilePreserved=True, foreignDirectoryPreserved=True, overlapRefused=True)
 
 
 def transaction_trial(worker, root, linux_interrupt):
@@ -198,7 +217,8 @@ def main():
     parser.add_argument("--interrupt-linux-save", action="store_true",
                         help="Kill an ordinary Linux x64 worker at both sides of the atomic settings exchange")
     args = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", 0), DelayedPeer) as server, tempfile.TemporaryDirectory() as tmp:
+    with ConnectionCounter(("127.0.0.1", 0), DelayedPeer) as server, tempfile.TemporaryDirectory() as tmp:
+        server.connections = 0
         server.entered, server.resume, server.hold = threading.Event(), threading.Event(), False
         server.uploads, server.rejected_key_requests = [], 0
         thread = threading.Thread(target=server.serve_forever, daemon=True)

@@ -21,8 +21,11 @@ database in `active` and its backups in the sibling `backups` directory.
    choose a mode. Save keeps an offline draft on disk. Apply first checks the
    edited connection and required permissions and keeps the previous settings
    if the check fails. To inspect permissions before saving, select Check
-   edited connection and expand Last permission check. The current watcher
-   continues with its saved settings during this check.
+   edited connection and expand Last permission check. You can continue
+   editing during this check. Changing the server URL, replacement key,
+   HTTP setting or the permissions required by your folders clears the
+   result. Run the check again for the new settings. The current watcher
+   continues with its saved settings.
 3. For `uploadNew`, wait for monitoring to start on the overview, then add a
    test photo. Start watching resumes a paused session. For `uploadAll`,
    place the photo in the folder before monitoring begins. For `sync`, add a
@@ -139,6 +142,8 @@ The worker supports `describe`, `save`, `apply`, `check`, `check-draft`,
 It reads a settings edit as JSON on standard input. Use the revision from
 `describe` when saving. A blank replacement key keeps the existing key.
 Use `watch --expect-revision HASH` to bind monitoring to the saved revision.
+For a saved connection check, `check --expect-revision HASH` checks the same
+revision before opening a network connection. The desktop supplies this hash.
 A line containing `stop`, or closing standard input, ends a watch session.
 Pass `--progress` after `scan` or `watch` for newline-delimited JSON events.
 A `transfer` object identifies the in-flight request. A null value clears it

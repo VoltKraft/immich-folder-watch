@@ -116,7 +116,18 @@ impl Draft {
         sources.len() - 1
     }
 
-    pub fn save_payload(&self) -> Result<Value, &'static str> {
+    /// Album and bidirectional permissions are shared by all watched folders.
+    pub fn permission_scope(&self) -> (bool, bool) {
+        let album = self.sources().iter().any(|source| {
+            source["albumName"]
+                .as_str()
+                .is_some_and(|name| !name.trim().is_empty())
+        });
+        let sync = self.sources().iter().any(|source| source["mode"] == "sync");
+        (album, sync)
+    }
+
+    pub fn connection_payload(&self) -> Result<Value, &'static str> {
         if self
             .document
             .get("serverUrl")
@@ -127,6 +138,13 @@ impl Draft {
         {
             return Err("Enter the Immich API URL on the Connection tab.");
         }
+        let mut document = self.document.clone();
+        document.insert("apiKey".into(), Value::String(self.replacement_key.clone()));
+        Ok(Value::Object(document))
+    }
+
+    pub fn save_payload(&self) -> Result<Value, &'static str> {
+        let payload = self.connection_payload()?;
         if self.sources().iter().any(|source| {
             source["path"]
                 .as_str()
@@ -136,9 +154,7 @@ impl Draft {
         }) {
             return Err("Enter a path for each watched folder.");
         }
-        let mut document = self.document.clone();
-        document.insert("apiKey".into(), Value::String(self.replacement_key.clone()));
-        Ok(Value::Object(document))
+        Ok(payload)
     }
 }
 
@@ -197,6 +213,26 @@ mod tests {
             TrayStatus::default().text(),
             "Server Connection: Unknown\nLast Sync: —\nQueue: 0"
         );
+    }
+
+    #[test]
+    fn permission_scope_uses_the_combined_folder_settings() {
+        let mut draft =
+            Draft::read(json!({"serverUrl":"https://example.test/api","sources":[]})).unwrap();
+        draft.add_source();
+        draft.add_source();
+        assert!(draft.connection_payload().is_ok());
+        assert!(draft.save_payload().is_err());
+        draft.sources_mut()[0]["albumName"] = json!("  ");
+        assert_eq!(draft.permission_scope(), (false, false));
+        draft.sources_mut()[0]["albumName"] = json!("Photos");
+        draft.sources_mut()[1]["mode"] = json!("sync");
+        assert_eq!(draft.permission_scope(), (true, true));
+        draft.sources_mut()[1]["albumName"] = json!("Trip");
+        draft.sources_mut().remove(0);
+        assert_eq!(draft.permission_scope(), (true, true));
+        draft.sources_mut()[0]["mode"] = json!("uploadAll");
+        assert_eq!(draft.permission_scope(), (true, false));
     }
 
     #[test]

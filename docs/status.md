@@ -2,6 +2,17 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+The connection editor now clears superseded permission results when an edit
+changes the URL, replacement API key, HTTP policy or required album and sync
+permissions. A read-only check can finish while you continue editing.
+Save and Apply keeps its draft locked during validation. A saved check now
+accepts the revision from the editor. On Linux the older SHA was rejected
+before opening a TCP connection, and the current SHA returned ten permission
+rows from the private peer. The two existing local packages below precede
+this change.
+
+### Native packages at `9c115b9`
+
 The new source revision `9c115b9` checks an existing photo's identity and
 active Immich original before following a same-folder rename beyond the
 256 open-file limit. On Linux the 257th photo kept its original SQLite

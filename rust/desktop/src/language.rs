@@ -26,6 +26,9 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Checking the edited connection…" => "Geänderte Verbindung wird geprüft…",
         "Show entered API key" => "Eingegebenen API-Schlüssel anzeigen",
         "Last permission check" => "Letzte Berechtigungsprüfung",
+        "Permissions have not been checked for these settings" => {
+            "Berechtigungen für diese Einstellungen noch nicht geprüft"
+        }
         "Passed" => "Erfolgreich",
         "Failed" => "Fehlgeschlagen",
         "Skipped" => "Übersprungen",
@@ -52,8 +55,8 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Settings were saved, but monitoring could not start." => {
             "Die Einstellungen wurden gespeichert. Die Überwachung konnte nicht starten."
         }
-        "Reload the saved profile before starting monitoring." => {
-            "Laden Sie das gespeicherte Profil, bevor Sie die Überwachung starten."
+        "Reload the saved profile to use these settings." => {
+            "Laden Sie das gespeicherte Profil erneut, um diese Einstellungen zu verwenden."
         }
         "Connection check failed" => "Verbindungsprüfung fehlgeschlagen",
         "Connection check passed" => "Verbindungsprüfung erfolgreich",
