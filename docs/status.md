@@ -10,15 +10,19 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
-The RW-03 private Windows settings path now prepares its candidate on the
-profile volume, preserves the original and can restart the worker under the
-same lock. The native storage comparison covers both SQLite journal modes
-and failures before and after the active name changes. Windows ARM64 at
-`86b95dc` exposed a misleading diagnostic when Windows held the confirmation
-guard. The correction at `a2a725f` passed 291 regular tests on Fedora and
-both Ubuntu architectures. Both CodeQL targets covered 120 sources and
-completed 40 queries. Linux retained the two open Digest findings and
-Windows reported zero. Native Windows verification of the correction is in progress. [Application receipt and recovery](rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile).
+On private NTFS profiles Rust applies checked settings, retains the original
+configuration for rollback, then starts the worker under its original lock.
+At `a2a725f` the local Windows x64 VM and native Windows ARM64 verified
+both SQLite journal modes. In both modes a reader blocked replacement,
+then separately blocked the confirmation after replacement. Each failure
+reported `PublicationUncertain`. Two fresh processes confirmed the same
+save. The shipping C# readers reopened the active settings and the rollback
+copy. The local guest passed 273 regular tests, Windows ARM64 passed 275
+and Fedora and both Ubuntu targets passed 291 each. CodeQL ran 40 queries
+on 120 sources per target. Windows reported zero findings. The two Linux
+Digest findings retained their original fingerprints and still block
+acceptance. Installed-profile cutover and Windows recovery after abrupt
+guest loss remain open. [Application and native results](rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile).
 
 RW-03 can reserve the original Windows configuration and safely withdraw
 that particular save after every original reader has exited. In native

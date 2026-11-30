@@ -1090,7 +1090,9 @@ At `a2a725f` both CodeQL configurations covered 120 Rust sources and ran
 of `digest_proxy.rs` matched both original fingerprints. Windows reported
 zero findings. Both Digest algorithms stay supported and the two Linux
 findings remain open for acceptance.
-[Linux and Windows reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339969903).
+[Linux and Windows reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339969903). The analysis at
+`aa7c895` reproduced both fingerprints on the same 120 sources and
+reported zero Windows findings. [Repeat analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46341714830).
 
 At `25249dd`, `5304299` and `a1e11e5` each configuration covered all 118 Rust source
 files and executed 40 queries. Both original Linux findings retained their
@@ -2305,6 +2307,36 @@ product reports `PublicationUncertain` if it cannot retire the guard after
 confirming the replacement. This gives the caller a specific recovery action
 before it restarts the worker.
 [Original ARM64 storage archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46338582770/artifacts/15342315848).
+
+At `a2a725f`, Windows ARM64 and the local Windows Server 2025 x64 guest
+both returned `PublicationUncertain` for the two actual sharing failures
+in DELETE and WAL mode. The first failure left the original active. The
+second left the approved file active, retained the original rollback link
+and kept ordinary startup blocked. A stale approval was refused and two
+fresh processes confirmed the same receipt. In the ordinary save a new
+worker held the original lock, refused the old queue and album handle,
+read the edited account and sealed generation 502. The shipping editor
+read the new configuration, and shipping storage opened a private copy
+of the pre-change generation 402. The SQLite catalog and every row ID in
+its four tables matched the independent control.
+
+The x64 guest independently reopened all eight native identities in each
+journal mode and matched the 372 receipt bytes, the two names of the
+archived acknowledgement and both surviving configurations. Its compiler
+archive was `15341851913`. The original guest transfer had SHA-256
+`df490012feb882c9dcd819e999cfa31e1f293168a153220e9beedc1b342425d0`.
+The independent x64 replay under
+`artifacts/rust/local-windows-server-2025-x64/20261130/private-ntfs-publication-a2a725f-storage/publication-verified.json`
+had SHA-256 `811d4cc9ff1fdb355fd02b7ec7a209e8d9490aa7f4f34475c695ef6a3e2df56d`.
+Windows x64 passed 273 regular tests and four separate TLS checks. Windows
+ARM64 passed 275 regular tests and the 27 checks over encrypted SMB 3.1.1.
+Fedora and Ubuntu x64 and ARM64 passed 291 regular tests each. Both Ubuntu
+targets also verified the shipping worker's download, upload, delete and
+timestamp-repair restarts from the Rust backups. The combined readback
+`artifacts/rust/rw03-windows-apply-a2a725f-evidence/native-summary.json`
+has SHA-256 `4c7885f75cf8c2e36fec0c1d283bc4b67a4da2bafdeb8258306263da1b9068cf`.
+[Native Windows ARM64 and Ubuntu checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339963285) ·
+[Local x64 compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339963294).
 
 The installed Linux interop observer accepts the three worker executables
 measured with this change. On Fedora x64 the installed Rust tray restarted
