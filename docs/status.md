@@ -63,10 +63,15 @@ original. A permanently purged remote asset returning HTTP 404 preserves
 its local copy. Installed-profile migration, ARM and the remaining desktop
 and release-candidate checks are open. [Known limits](rust/prototype.md#prototype-limitations).
 
-On the binary revision, both hosted CodeQL configurations failed the check
-that compares extraction diagnostics with the Git source inventory. The
-analysis coverage gate remains open alongside the previously accepted open
-HTTP Digest proxy findings. [CodeQL run for the prototype](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46494616305).
+On the binary revision, both CodeQL configurations listed all 172 expected
+Rust source files and verified their bytes against Git. They reported 171
+files extracted successfully and one extraction error at the worker's
+Tokio `select!` macro. The earlier portable version showed the same error.
+Both targets also reported two cleartext-storage alerts on the SQLite
+read queries used to compare original and backed-up rows. These need
+separate review. The previous decision covers only the two additional
+Linux HTTP Digest proxy findings.
+[CodeQL run for the prototype](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46494616305).
 
 ### Native packages at `14ffc19`
 
