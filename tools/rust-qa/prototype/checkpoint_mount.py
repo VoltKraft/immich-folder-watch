@@ -3,9 +3,11 @@ import argparse
 import hashlib
 from http.server import ThreadingHTTPServer
 import json
+import os
 import runpy
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import threading
 
@@ -54,13 +56,33 @@ def trial(worker, area, peer):
         assert "overlaps" in reason and "Linux mount" in reason, reason
         assert not restored.exists() and all(digest(p) == sha for p, sha in before.items())
         receipts.append(name)
-    # With both private mount namespaces gone the same generation can be exported once.
-    copy, = call("restore-copy", seq)
+    # A container runtime may leave an nsfs file under a mount visible to
+    # the user. Its kernel root is net:[inode] and contains no media directory.
+    target = area / "ordinary network namespace"
+    target.touch()
+    exported = subprocess.run(
+        ["unshare", "--user", "--map-root-user", "--mount", "--net",
+         sys.executable, "-B", __file__, "--netns-restore", str(target),
+         str(worker), str(profile), seq], capture_output=True, text=True, timeout=25)
+    assert not exported.returncode, exported.stderr
+    copy = json.loads(exported.stdout)
     assert Path(copy["restoredCopy"]["directory"]) == restored
     assert digest(restored / "config.yaml") == result["checkpoint"]["configSha256"]
     assert digest(restored / "sync-state.db") == result["checkpoint"]["databaseSha256"]
     return {"workerSha256": digest(worker), "blocked": receipts, "activeAndSealedUnchanged": True,
-            "ordinaryExportAfterUnmount": True}
+            "ordinaryExportAfterUnmount": True, "unrelatedNetworkNamespaceFile": True}
+
+
+def restore_with_netns(target, worker, profile, sequence):
+    subprocess.run(["mount", "--bind", "/proc/self/ns/net", target], check=True)
+    try:
+        mount_point = os.fsencode(target).replace(b" ", b"\\040")
+        row, = [fields for line in Path("/proc/self/mountinfo").read_bytes().splitlines()
+                if (fields := line.split())[4] == mount_point]
+        assert row[3].startswith(b"net:[") and row[row.index(b"-") + 1] == b"nsfs", row
+        subprocess.run([worker, "--profile", profile, "restore-copy", sequence], check=True)
+    finally:
+        subprocess.run(["umount", target], check=True)
 
 
 def main():
@@ -79,4 +101,7 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if len(sys.argv) == 6 and sys.argv[1] == "--netns-restore":
+        restore_with_netns(*sys.argv[2:])
+    else:
+        main()

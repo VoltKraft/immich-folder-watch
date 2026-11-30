@@ -15,7 +15,9 @@ use std::{
 struct Mount {
     id: u64,
     device: Vec<u8>,
-    root: PathBuf,
+    // Namespace files can have a kernel name such as net:[123] instead of
+    // an absolute directory root. They cannot locate a directory on our volume.
+    root: Option<PathBuf>,
     point: PathBuf,
 }
 
@@ -60,10 +62,15 @@ fn read_mounts() -> Result<Vec<Mount>> {
             let id = std::str::from_utf8(field()?)?.parse()?;
             field()?;
             let device = field()?.to_vec();
+            let raw_root = field()?;
+            let root = raw_root
+                .starts_with(b"/")
+                .then(|| mount_path(raw_root))
+                .transpose()?;
             Ok(Mount {
                 id,
                 device,
-                root: mount_path(field()?)?,
+                root,
                 point: mount_path(field()?)?,
             })
         })
@@ -99,7 +106,11 @@ impl<'a> Location<'a> {
             .find(|m| m.id == id)
             .ok_or("Linux mount changed during recovery selection")?;
         let visible = current.join(suffix);
-        let within_volume = mount.root.join(visible.strip_prefix(&mount.point)?);
+        let within_volume = mount
+            .root
+            .as_ref()
+            .ok_or("unsupported Linux mount root for a selected directory")?
+            .join(visible.strip_prefix(&mount.point)?);
         Ok(Self {
             device: &mount.device,
             within_volume,
@@ -123,7 +134,11 @@ pub(super) fn require_separate_media<'a>(
         let media = Location::select(source, &mounts)?;
         if private.overlaps(media.device, &media.within_volume)
             || mounts.iter().any(|m| {
-                m.point.starts_with(&media.visible) && private.overlaps(&m.device, &m.root)
+                m.device == private.device
+                    && m.point.starts_with(&media.visible)
+                    && m.root
+                        .as_ref()
+                        .is_none_or(|root| private.overlaps(&m.device, root))
             })
         {
             return Err("a configured media source overlaps the private recovery profile through a Linux mount".into());
