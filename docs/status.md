@@ -2,6 +2,58 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+The new source revision `9c115b9` checks an existing photo's identity and
+active Immich original before following a same-folder rename beyond the
+256 open-file limit. On Linux the 257th photo kept its original SQLite
+row on tmpfs and Btrfs, with no upload or album change. The portable
+desktop also retains the cleanup preference when changing a folder to
+sync and back. The primary desktop process now checks the stable project
+release at startup against the .NET 3.0.4 baseline.
+
+The Ubuntu-built [GNOME desktop and worker](rust/prototype.md) are in
+`artifacts/rust/prototype/9c115b9/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `2d9ec45a5db248d845327c05c8ed36beaad6fab8f6f5348b8b780026280dad21`).
+The binaries come from `9c115b9`, and the included guide is pinned to
+`6d1564f`. The native GNOME Wayland test selected the folder, applied the
+settings and verified a single byte-identical original against an isolated
+Immich 3.4.2 server after restart. The full Linux workspace passed 360
+regular tests, four private TLS tests and five separate desktop unit tests.
+The packaged worker passed eleven existing scenarios, the large-folder
+controls on both filesystems and the real-server worker test. Three fresh
+GNOME Wayland sessions verified the ordinary upload journey, background
+controls and the two startup/settings changes. The Linux verification
+record is `artifacts/rust/prototype/9c115b9/linux-verification.json`
+(SHA-256 `66cd77709238c25bd3caf1a3cabebf3d8544165548dc5e1607557b70cb640099`).
+
+The local Windows x64 package is
+`artifacts/rust/prototype/9c115b9/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `97146e3da74aab5d82a8700463bcc5030b30c33c3c2f6adb4f1adc81c3ebb974`).
+The offline Server 2025 Desktop Experience guest ran with 2048 MiB.
+On its NTFS volume the worker followed the rename of the 257th photo in
+the watched root. It kept the same asset ID and row with a single read
+of the active original. A wrong remote body retained the old row, and
+an independent byte-identical copy received a new row. All 13 guest
+worker checks and all 14 native watcher tests passed. A standard account
+verified the ZIP contents, opened the ordinary editor, reopened the
+default profile and quit normally. The primary desktop attempted one
+release check at a private refusing proxy. A secondary launch added
+none. The VM shut down through ACPI and released its guest slot.
+The Windows verification record is
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-9c115b9/verified.json`
+(SHA-256 `9460b0e6eb2281c78988b13a99a100bbca3a212f02da084898686d26bb7ab4c6`).
+
+Use an isolated Immich account and synthetic media for both archives.
+Automatic trash propagation after a local deletion still requires one
+of the 256 held observations. Additional rename observations cover the
+same folder and album while monitoring. Overlapping sources, complex
+NTFS event sequences or multiple album memberships can keep the old
+mapping. Existing-profile installation and the remaining native targets
+belong to the release candidate. The desktop's last permission report
+describes the draft from the previous check. Apply checks the current draft.
+[Start and test the prototype](rust/prototype.md).
+
+## Earlier x64 packages at `245af6b`
+
 Extract the whole archive and start the desktop as your normal user.
 For the first test use an isolated Immich account and a folder of synthetic
 photos. The desktop creates a separate private profile.

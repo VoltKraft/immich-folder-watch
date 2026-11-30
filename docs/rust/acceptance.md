@@ -66,6 +66,35 @@ The table tracks formal release-candidate gates. The portable x64 prototype
 already exercises uploads, bidirectional sync and both desktop interfaces
 while their full stage evaluations are pending. RW-08 is outside this goal.
 
+### Same-folder renames in a 257-photo x64 prototype
+
+The earlier packaged worker at `245af6b` downloaded 257 distinct originals.
+Renaming one of its 256 held photos retained the original row. Renaming
+the last arrival instead uploaded the bytes again and reassigned the album.
+The peer deduplicated the bytes, but the original and new names occupied
+rows 257 and 258 for the same asset. Two independent Linux trials observed
+that result through a normal Stop.
+
+At `9c115b9` the ordinary Linux worker retained row 257 and the original
+asset ID on tmpfs and Btrfs. It read back the one active remote original.
+The peer saw zero media or album writes during the rename. Both controls
+showed 256 open photos. A same-length incorrect remote body retained the
+old row and the local file. The subsequent correct response allowed the
+move. A separate local copy with identical bytes and dates kept a distinct
+file identity and did not take the original row. The extra observation
+permits a local mapping change and grants no deletion authority.
+
+On the local Server 2025 x64 guest, a standard account repeated the same
+257-file trial on NTFS. The extended notification identified both names
+directly in the watched root. Matching parent and file references, the
+single active original and its contents allowed the original row to move.
+One wrong remote body retained the old row, and a byte-identical copy
+received its own row. The source account and original album stayed intact.
+The guest ran with 2048 MiB. In both desktop packages, missed observations,
+unsupported filesystems and conflicting ownership limit move propagation.
+[Native trial](../../tools/rust-qa/prototype/large_folder_moves.py) ·
+[Desktop packages and target-specific results](../status.md#local-windows-x64-and-gnome-x64-prototype).
+
 ### Pending uploadNew files after a normal Stop
 
 The x64 prototype at `245af6b` retains observed uploads across a regular
