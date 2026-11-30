@@ -52,7 +52,7 @@ fn decode(data: &[u8], current: &str) -> Result<Release, Error> {
     })
 }
 
-pub async fn latest(current: &str) -> Result<Release, Error> {
+pub async fn latest(current: &str, shipping_baseline: &str) -> Result<Release, Error> {
     crate::install_tls_provider()?;
     let api = Url::parse(METADATA).map_err(|_| Error::Origin)?;
     let read = |key: &str| std::env::var(key).ok();
@@ -84,12 +84,25 @@ pub async fn latest(current: &str) -> Result<Release, Error> {
         }
         data.extend_from_slice(&chunk);
     }
-    decode(&data, current)
+    decode(&data, shipping_baseline)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_stable_release_is_newer_only_after_the_prototype_baseline() {
+        for (name, newer) in [("2.9.2", false), ("3.0.4", false), ("3.0.5", true)] {
+            let tag = format!("v{name}");
+            let bytes = serde_json::to_vec(&serde_json::json!({
+                "tag_name": tag, "draft": false, "prerelease": false, "html_url": format!("{TAGS}{tag}")
+            })).unwrap();
+            let release = decode(&bytes, "3.0.4").unwrap();
+            assert_eq!(release.version, name);
+            assert_eq!(release.newer, newer);
+        }
+    }
+
     #[test]
     fn only_an_exact_stable_project_tag_can_open_a_browser() {
         let mut doc = serde_json::json!({"tag_name":"v10.0.1","draft":false,"prerelease":false,"html_url":format!("{TAGS}v10.0.1")});

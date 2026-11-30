@@ -38,6 +38,8 @@ pub struct App {
     apply_note: Option<(String, bool)>,
     worker: PathBuf,
     updates: Option<serde_json::Value>,
+    update_check: Option<Running>,
+    update_error: Option<String>,
     notifications: crate::notifications::Notifications,
     profile: Option<PathBuf>,
     page: Page,
@@ -86,6 +88,8 @@ impl App {
         let mut app = Self {
             worker,
             updates: None,
+            update_check: None,
+            update_error: None,
             notifications: Default::default(),
             profile,
             page: Page::Overview,
@@ -131,15 +135,47 @@ impl App {
             previous_log: Vec::new(),
         };
         app.start(&ctx, Action::Describe);
+        app.check_project_release();
         app
     }
 
+    fn check_project_release(&mut self) {
+        if self.update_check.is_none() && !self.quit_after_work {
+            self.update_error = None;
+            self.update_check = Some(controller::start(
+                self.worker.clone(),
+                None,
+                Action::Updates,
+                controller::Input::None,
+                self.desktop.control.clone(),
+            ));
+        }
+    }
+
+    fn receive_project_release(&mut self) {
+        use std::sync::mpsc::TryRecvError;
+        while let Some(check) = self.update_check.as_ref() {
+            match check.events.try_recv() {
+                Ok(Event::Report(report)) => self.updates = Some(report),
+                Ok(Event::Finished(result)) => {
+                    self.update_error = result.err();
+                    self.update_check = None;
+                }
+                Err(TryRecvError::Disconnected) => {
+                    self.update_error = Some("The worker controller exited unexpectedly".into());
+                    self.update_check = None;
+                }
+                Err(TryRecvError::Empty) => break,
+                Ok(_) => continue,
+            }
+        }
+    }
+
     fn start(&mut self, _ctx: &egui::Context, action: Action) {
-        let inspect_while_watching = matches!(
-            action,
-            Action::Apply | Action::Check | Action::CheckDraft | Action::Updates
-        ) && self.watching()
-            && !self.stopping;
+        let inspect_while_watching =
+            matches!(action, Action::Apply | Action::Check | Action::CheckDraft)
+                && self.watching()
+                && !self.stopping;
         if self.inspection.is_some() || (self.running.is_some() && !inspect_while_watching) {
             return;
         }
@@ -246,6 +282,7 @@ impl App {
         });
     }
     fn receive(&mut self, ctx: &egui::Context) {
+        self.receive_project_release();
         while let Some(check) = self.inspection.as_ref() {
             use std::sync::mpsc::TryRecvError;
             let action = check.action;
@@ -279,10 +316,8 @@ impl App {
                     ));
                 }
                 Err(error) => {
-                    if action != Action::Updates {
-                        self.notifications
-                            .access_failed(self.german(), &self.desktop.primary);
-                    }
+                    self.notifications
+                        .access_failed(self.german(), &self.desktop.primary);
                     self.apply_note = Some((error.clone(), true));
                     self.notice(error, true);
                 }
@@ -352,7 +387,11 @@ impl App {
                 }
             }
         }
-        if self.quit_after_work && self.running.is_none() && self.inspection.is_none() {
+        if self.quit_after_work
+            && self.running.is_none()
+            && self.inspection.is_none()
+            && self.update_check.is_none()
+        {
             let command = self.lifecycle.background_stopped();
             self.host(ctx, command);
         }
@@ -469,19 +508,7 @@ impl App {
         let german = self.german();
         match action {
             Action::CheckBeforeApply => {}
-            Action::Updates => {
-                let available = report["available"].as_bool().unwrap_or(false);
-                self.notice(
-                    if available {
-                        "Update available"
-                    } else {
-                        "No update available"
-                    }
-                    .into(),
-                    false,
-                );
-                self.updates = Some(report);
-            }
+            Action::Updates => unreachable!("project release checks have their own receiver"),
             Action::Describe | Action::Save | Action::Apply => match Draft::read(report) {
                 Ok(draft) => {
                     self.selected = self
@@ -659,7 +686,7 @@ impl App {
                 self.quit_after_work = true;
                 if self.running.is_some() {
                     self.stop();
-                } else if self.inspection.is_none() {
+                } else if self.inspection.is_none() && self.update_check.is_none() {
                     let next = self.lifecycle.background_stopped();
                     self.host(ctx, next);
                 }
@@ -913,9 +940,6 @@ impl App {
                     "deleteAfterUpload",
                     "Permanently delete local files after verified upload",
                 );
-            } else if source.get("deleteAfterUpload").and_then(Value::as_bool) == Some(true) {
-                source.insert("deleteAfterUpload".into(), json!(false));
-                self.dirty = true;
             }
             ui.collapsing(tr(ui, "File filters"), |ui| {
                 self.dirty |= list_field(ui, source, "extensions", "File extensions");
@@ -1196,13 +1220,24 @@ impl App {
         ui.label(path);
         ui.separator();
         ui.strong(tr(ui, "Updates"));
-        if ui.button(tr(ui, "Check for updates")).clicked() {
-            self.start(ui.ctx(), Action::Updates);
+        if ui
+            .add_enabled(
+                self.update_check.is_none(),
+                egui::Button::new(tr(ui, "Check for updates")),
+            )
+            .clicked()
+        {
+            self.check_project_release();
+        }
+        if self.update_check.is_some() {
+            ui.label(tr(ui, "Checking for updates…"));
+        } else if let Some(error) = &self.update_error {
+            ui.label(error);
         }
         if let Some(update) = &self.updates {
             for (name, field) in [
-                ("Current version", "currentVersion"),
-                ("Latest version", "latestVersion"),
+                ("Rust prototype version", "currentVersion"),
+                ("Stable project release", "latestVersion"),
             ] {
                 if let Some(value) = update[field].as_str() {
                     ui.label(format!("{}: {value}", tr(ui, name)));
@@ -1210,27 +1245,31 @@ impl App {
             }
         }
         if ui.link(tr(ui, "Open project releases")).clicked() {
-            let url = self
-                .updates
-                .as_ref()
-                .and_then(|v| v["releaseUrl"].as_str())
-                .filter(|s| {
-                    s.starts_with("https://github.com/VoltKraft/immich-folder-watch/releases/tag/")
-                })
-                .unwrap_or("https://github.com/VoltKraft/immich-folder-watch/releases");
-            let opener = if cfg!(windows) {
-                "explorer.exe"
-            } else {
-                "xdg-open"
-            };
-            match std::process::Command::new(opener).arg(url).spawn() {
-                Ok(mut browser) => {
-                    std::thread::spawn(move || {
-                        let _ = browser.wait();
-                    });
-                }
-                Err(e) => self.notice(e.to_string(), true),
+            self.open_project_releases();
+        }
+    }
+
+    fn open_project_releases(&mut self) {
+        let url = self
+            .updates
+            .as_ref()
+            .and_then(|v| v["releaseUrl"].as_str())
+            .filter(|s| {
+                s.starts_with("https://github.com/VoltKraft/immich-folder-watch/releases/tag/")
+            })
+            .unwrap_or("https://github.com/VoltKraft/immich-folder-watch/releases");
+        let opener = if cfg!(windows) {
+            "explorer.exe"
+        } else {
+            "xdg-open"
+        };
+        match std::process::Command::new(opener).arg(url).spawn() {
+            Ok(mut browser) => {
+                std::thread::spawn(move || {
+                    let _ = browser.wait();
+                });
             }
+            Err(e) => self.notice(e.to_string(), true),
         }
     }
 }
@@ -1264,6 +1303,17 @@ impl eframe::App for App {
                     Page::Settings,
                 ] {
                     ui.selectable_value(&mut self.page, page, tr(ui, page.title()));
+                }
+                if let Some(version) = self
+                    .updates
+                    .as_ref()
+                    .filter(|r| r["available"] == true)
+                    .and_then(|r| r["latestVersion"].as_str())
+                {
+                    let label = format!("{} v{version}", tr(ui, "Stable project release"));
+                    if ui.link(label).clicked() {
+                        self.open_project_releases();
+                    }
                 }
             });
             ui.add_space(4.0);

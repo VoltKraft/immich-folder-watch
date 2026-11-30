@@ -12,12 +12,23 @@ import tempfile
 import threading
 import time
 import uuid
-from http.server import ThreadingHTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import sync_flow
 from worker_flow import KEY, PHOTO, Peer
 
 PATCHED_DOCUMENTS_SHA256 = 'd58417869c6961c5ea318744b563ec728fa6101af9e228a83dd332ac371f90b6'
+
+
+class RefusingReleaseProxy(BaseHTTPRequestHandler):
+    """Observe the desktop's TLS tunnel destination without forwarding any traffic."""
+
+    def do_CONNECT(self):
+        self.server.attempts.append((self.path, 'x-api-key' in self.headers))
+        self.send_error(403)
+
+    def log_message(self, *args):
+        pass
 
 
 class DesktopPeer(Peer):
@@ -75,7 +86,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -85,8 +96,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
     sensitive = [KEY, sync_flow.KEY]
     children = []
     def run(args, filename):
+        env = desktop_env if args[0] == str(exe) else os.environ
         with (output / filename).open('w') as log:
-            child = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, env=os.environ)
+            child = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, env=env)
         children.append(child)
         return child
 
@@ -112,6 +124,12 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             url = f'http://127.0.0.1:{peer.server_port}/api'
         socket = Path(os.environ['XDG_RUNTIME_DIR']) / 'ifw-gnome'
         os.environ.update(WAYLAND_DISPLAY=socket.name, DBUS_SYSTEM_BUS_ADDRESS=os.environ['DBUS_SESSION_BUS_ADDRESS'])
+        proxy = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), RefusingReleaseProxy))
+        proxy.attempts = []
+        threading.Thread(target=proxy.serve_forever, daemon=True).start()
+        stack.callback(proxy.shutdown)
+        address = f'http://127.0.0.1:{proxy.server_port}'
+        desktop_env = dict(os.environ, https_proxy=address, HTTPS_PROXY=address)
         for schema, key_name in [('org.gnome.desktop.interface', 'enable-hot-corners'), ('org.gnome.desktop.interface', 'enable-animations'), ('org.gnome.desktop.notifications', 'show-banners')]:
             subprocess.run(['gsettings','set',schema,key_name,'false'],check=True)
         run(['pipewire'], 'pipewire.log')
@@ -370,6 +388,86 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
         snapshot('folders')
+        if check_startup_settings:
+            worker = exe.with_name('immich-folder-watch-worker')
+            cleanup = 'Permanently delete local files after verified upload'
+            mode = 'Synchronization mode'
+            def cleanup_checked():
+                return control(cleanup, ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED)
+
+            def change_mode(option):
+                # AccessKit activates the selected item even if the combo popup stays open.
+                tap(0xff1b)
+                time.sleep(.2)
+                select(mode, option)
+                tap(0xff1b)
+                time.sleep(.2)
+
+            def saved():
+                return json.loads(subprocess.check_output([worker, '--profile', profile, 'describe']))
+
+            def release_count(count):
+                wait_for(lambda: len(proxy.attempts) >= count, 'primary desktop release query', 10)
+                assert proxy.attempts == [('api.github.com:443', False)] * count, proxy.attempts
+
+            first_pid = app.pid
+            release_count(1)
+            type_field('Local folder', str(media))
+            assert not cleanup_checked()
+            click(cleanup)
+            assert cleanup_checked()
+            change_mode('Bidirectional sync')
+            assert all(n.get_name() != cleanup for n in nodes())
+            change_mode('Upload all files')
+            assert cleanup_checked(), 'Switching back to uploads lost the cleanup preference'
+            change_mode('Bidirectional sync')
+            click('Connection')
+            type_field('Immich API URL', url)
+            type_field('API key', KEY)
+            click('Allow an unencrypted HTTP connection')
+            click('Save changes')
+            control('Configuration saved', ('label',))
+            before = saved()
+            original, = before['sources']
+            assert original['mode'] == 'sync' and original['deleteAfterUpload'] is True
+            assert subprocess.run([exe, '--profile', profile], env=desktop_env, timeout=12, check=True).returncode == 0
+            click('Folders')
+            assert app.pid == first_pid and all(n.get_name() != cleanup for n in nodes())
+            assert all(n.get_name() != 'Unsaved changes' for n in nodes())
+            click('Quit')
+            assert app.wait(timeout=10) == 0
+            release_count(1)
+            app = run([str(exe), '--profile', str(profile)], 'desktop-settings-reopened.log')
+            assert app.pid != first_pid
+            wait_for(worker_pid, 'configured watcher after primary desktop restart')
+            release_count(2)
+            control('Stop watching', ('button',))
+            click('Stop watching')
+            control('Watching stopped', ('label',))
+            click('Folders')
+            control(str(media), ('toggle button',))
+            assert all(n.get_name() != cleanup for n in nodes())
+            assert all(n.get_name() != 'Unsaved changes' for n in nodes())
+            assert saved()['revision'] == before['revision']
+            change_mode('Upload all files')
+            assert cleanup_checked(), 'Reopening the saved sync source lost the cleanup preference'
+            click('Save changes')
+            control('Configuration saved', ('label',))
+            updated, = saved()['sources']
+            assert updated['mode'] == 'uploadAll' and updated['deleteAfterUpload'] is True
+            click('Quit')
+            assert app.wait(timeout=10) == 0
+            release_count(2)
+            result = {'sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (exe, worker)},
+                      'desktop': subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
+                      'protocol': 'Wayland', 'primaryPids': [first_pid, app.pid], 'secondaryLaunches': 1,
+                      'releaseProxyConnectAttempts': [target for target, _ in proxy.attempts],
+                      'primaryReleaseRequests': 2, 'secondaryReleaseRequests': 0,
+                      'cleanupAfterModeRoundTrip': True, 'storedWhileSyncing': True,
+                      'displayingSyncSourceKeptRevision': True, 'cleanupAfterRestart': True}
+            (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+            print(json.dumps(result))
+            return
         if real_server:
             import immich_server
             worker = exe.with_name('immich-folder-watch-worker')
@@ -653,7 +751,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             assert tray['transferred'][1] == 'Last Sync: ' + state['lastSuccessfulSync'].split('T')[1][:5] + ' UTC'
             tray['updateSignals'] = tooltip.updates - changes_before
             assert tray['updateSignals'] >= 4 and editor_unmapped() and worker_pid() == initial_worker
-        secondary = subprocess.run([str(exe), '--profile', str(profile)], timeout=12, check=True)
+        secondary = subprocess.run([str(exe), '--profile', str(profile)], env=desktop_env, timeout=12, check=True)
         assert secondary.returncode == 0
         control('Stop watching', ('button',))
         assert app.pid == first_pid and worker_pid() == initial_worker
@@ -864,6 +962,8 @@ def main():
     parser.add_argument('--check-autostart', action='store_true', help='exercise the unpacked GNOME login entry')
     parser.add_argument('--check-chooser', action='store_true', help='select a directory through the real GNOME portal')
     parser.add_argument('--check-tray', action='store_true', help='observe live connection and transfer status on the native tray item while hidden')
+    parser.add_argument('--check-startup-settings', action='store_true',
+                        help='check one release query per primary launch and preserve hidden folder preferences across mode changes')
     parser.add_argument('--check-grant-label', action='store_true', help='exercise a real Documents grant, then reopen its display path')
     parser.add_argument('--patched-documents', type=Path,
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
@@ -871,7 +971,9 @@ def main():
     args = parser.parse_args()
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings)
+    if args.check_startup_settings and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server):
+        parser.error('--check-startup-settings runs its own folder and restart case')
     if args.real_server and (args.check_grant_label or args.check_autostart or args.check_tray):
         parser.error('--real-server runs its own first-run and restart case')
     if args.patched_documents and not args.check_grant_label:
@@ -890,6 +992,8 @@ def main():
                '--output', str(args.output.resolve()), '--private-session', str(work)]
         if args.real_server:
             cmd.append('--real-server')
+        if args.check_startup_settings:
+            cmd.append('--check-startup-settings')
         if args.check_autostart:
             cmd.append('--check-autostart')
         if args.check_chooser:

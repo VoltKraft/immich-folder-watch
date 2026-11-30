@@ -506,12 +506,16 @@ async fn run() -> Result<()> {
     }
     let options = Options::parse(&verb, args)?;
     if verb == "updates" {
+        // The portable prototype follows the shipping project's release feed.
+        // Compare with the .NET release it implements, since its own 0.0.0
+        // development version belongs to a separate, unpublished channel.
+        const SHIPPING_BASELINE: &str = "3.0.4";
         let current = env!("CARGO_PKG_VERSION");
-        let release = ifw_http::releases::latest(current)
+        let release = ifw_http::releases::latest(current, SHIPPING_BASELINE)
             .await
             .map_err(|e| format!("Could not check the project's latest stable release: {e}"))?;
         return emit(
-            json!({"currentVersion": current, "latestVersion": release.version,
+            json!({"currentVersion": current, "comparedVersion": SHIPPING_BASELINE, "latestVersion": release.version,
                            "releaseUrl": release.url, "available": release.newer}),
         );
     }
