@@ -20,6 +20,11 @@ ART = HERE.parents[2] / "artifacts/rust/plasma"
 sys.path.insert(0, str(HERE.parent / "portal-noble"))
 from inputs import fetch, snapshot_url
 
+UBUNTU_PACKAGE_POOLS = {
+    "amd64": "https://archive.ubuntu.com/ubuntu/",
+    "arm64": "https://ports.ubuntu.com/ubuntu-ports/",
+}
+
 
 def namespace():
     return ["bwrap", "--unshare-all", "--uid", "0", "--gid", "0", "--die-with-parent", "--new-session",
@@ -42,10 +47,10 @@ def unpack_base(base, dest):
 
 def fetch_package(entry, *, arch, snapshot, cache, acquire):
     pool = entry["Filename"]
-    if (entry["Architecture"] not in (arch, "all") or not pool.endswith(".deb")
+    if (arch not in UBUNTU_PACKAGE_POOLS or entry["Architecture"] not in (arch, "all") or not pool.endswith(".deb")
             or not pool.startswith(("pool/main/", "pool/universe/")) or ".." in Path(pool).parts):
         raise ValueError("Expected a reviewed Ubuntu main/universe binary package")
-    fallback = "https://ports.ubuntu.com/ubuntu-ports/" + quote(pool, safe="/+~") if arch == "arm64" else None
+    fallback = UBUNTU_PACKAGE_POOLS[arch] + quote(pool, safe="/+~")
     return fetch(snapshot_url(snapshot, pool), cache / Path(pool).name, entry["SHA256"], acquire,
                  int(entry["Size"]), exact_size=True, fallback_url=fallback)
 

@@ -37,24 +37,32 @@ class PlasmaPackageFetch(unittest.TestCase):
     def status(url, code=503, **headers):
         return HTTPError(url, code, "Ubuntu response", headers, BytesIO(b"error page"))
 
-    def test_arm64_and_all_packages_keep_the_signed_filename_and_work_offline_after_fallback(self):
-        for arch, status in (("arm64", 504), ("all", 503)):
-            with self.subTest(package_architecture=arch, primary_status=status):
-                self.entry.update(Architecture=arch, Filename=f"pool/universe/f/fixture/fixture_1+test~1_{arch}.deb")
-                snapshot, ports = self.urls()
+    def test_native_and_all_packages_keep_the_signed_filename_and_work_offline_after_fallback(self):
+        for native, arch, host, root, status in (
+            ("arm64", "arm64", "ports.ubuntu.com", "ubuntu-ports", 504),
+            ("arm64", "all", "ports.ubuntu.com", "ubuntu-ports", 503),
+            ("amd64", "amd64", "archive.ubuntu.com", "ubuntu", 504),
+            ("amd64", "all", "archive.ubuntu.com", "ubuntu", 503),
+        ):
+            with self.subTest(native=native, package_architecture=arch, primary_status=status):
+                pool = f"pool/universe/f/fixture/fixture_1+test~1_{arch}.deb"
+                self.entry.update(Architecture=arch, Filename=pool)
+                snapshot = snapshot_url(self.snapshot, pool)
+                alternate = f"https://{host}/{root}/{pool}"
                 self.open.reset_mock()
                 self.sleep.reset_mock()
                 self.report.reset_mock()
                 errors = [self.status(snapshot, status) for _ in range(3)]
-                self.open.side_effect = [*errors, addinfourl(BytesIO(self.body), {}, ports, 200)]
-                path = self.acquire()
+                self.open.side_effect = [*errors, addinfourl(BytesIO(self.body), {}, alternate, 200)]
+                path = self.acquire(arch=native)
                 self.assertEqual(path.read_bytes(), self.body)
-                self.assertEqual(self.acquire(download=False), path)
-                self.assertEqual(self.open.call_args_list, [call(snapshot, timeout=60)] * 3 + [call(ports, timeout=60)])
+                self.assertEqual(self.acquire(arch=native, download=False), path)
+                self.assertEqual(self.open.call_args_list, [call(snapshot, timeout=60)] * 3 + [call(alternate, timeout=60)])
                 self.assertEqual(self.sleep.call_args_list, [call(1), call(2)])
                 self.report.assert_called_once_with(
-                    f"Fetching {path.name} from ports.ubuntu.com after HTTP {status} from snapshot.ubuntu.com", flush=True)
+                    f"Fetching {path.name} from {host} after HTTP {status} from snapshot.ubuntu.com", flush=True)
                 self.assertTrue(all(error.closed for error in errors))
+                path.unlink()
 
     def test_mixed_failures_refusals_and_redirects_cannot_select_the_ports_pool(self):
         snapshot, _ = self.urls()
@@ -114,15 +122,13 @@ class PlasmaPackageFetch(unittest.TestCase):
         self.assertEqual(self.open.call_args_list, [call(snapshot, timeout=60)] * 3 + [call(ports, timeout=60)])
         self.assertEqual(list(self.cache.iterdir()), [])
 
-    def test_amd64_uses_only_its_dated_archive_even_for_an_all_package(self):
-        self.entry.update(Architecture="all", Filename="pool/main/f/fixture/fixture_1_all.deb")
-        snapshot, _ = self.urls()
-        for code, count in ((503, 3), (504, 1)):
-            self.open.reset_mock()
-            self.open.side_effect = [self.status(snapshot, code) for _ in range(count)]
-            with self.assertRaises(HTTPError):
-                self.acquire(arch="amd64")
-            self.assertEqual(self.open.call_args_list, [call(snapshot, timeout=60)] * count)
+    def test_unreviewed_native_or_mismatched_package_architecture_is_refused_before_network(self):
+        for native, arch in (("riscv64", "all"), ("amd64", "arm64"), ("arm64", "amd64")):
+            with self.subTest(native=native, package_architecture=arch):
+                self.entry.update(Architecture=arch, Filename=f"pool/main/f/fixture/fixture_1_{arch}.deb")
+                with self.assertRaisesRegex(ValueError, "reviewed Ubuntu"):
+                    self.acquire(arch=native)
+        self.open.assert_not_called()
 
 
 if __name__ == "__main__":

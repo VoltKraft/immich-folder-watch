@@ -289,13 +289,21 @@ original index entries.
 [First acquisition](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982/attempts/1) ·
 [Second acquisition](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982/attempts/2).
 
-For the ARM64 Plasma package table, three HTTP 503 or 504 responses from
-the requested snapshot URL allow a download of the same binary pool member
-from the official Ubuntu Ports archive. A corrupt or wrong-sized file
+Three qualifying HTTP 503 or 504 responses from the requested snapshot
+URL allow a download of the same binary pool member from the official
+Ubuntu archive for amd64 or Ubuntu Ports for ARM64. A corrupt or wrong-sized file
 fails verification before it enters the cache. The cached file must also
 match the signed size and SHA-256 on offline replay.
 [Package acquisition and table selection](../../tools/rust-qa/plasma/prepare.py) ·
 [Transfer regression cases](../../tools/rust-qa/plasma/test_package_fetch.py).
+
+At `86b95dc` the Ubuntu snapshot returned HTTP 503 for the amd64 desktop's
+`kwin-data_5.27.11-0ubuntu3_all.deb`. A separate transfer trial injected the
+three snapshot failures, downloaded the actual package from the amd64 pool
+and reopened it from the offline cache. The 5,509,584 bytes matched the
+reviewed SHA-256 `e51da453336650d813fb53add65820329d2b5b8aee84efe0e2d5495292134f1e`.
+[Original native job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46338582954/job/141584588704) ·
+[Ubuntu package pool](https://archive.ubuntu.com/ubuntu/pool/universe/k/kwin/).
 
 Run `46149741404` at `0397d58` reconstructed the complete desktop on
 each native host. All 696 x64 and 691 ARM64 packages came from the dated
