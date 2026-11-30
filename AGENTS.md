@@ -42,6 +42,8 @@ the shipping mapping and account-clock readers. For a
 [writable restart of the shipping desktop](tools/rust-qa/prototype/shipping-handover/README.md),
 select the later checkpoint after a remote date correction and observe the
 new download, preserved clock on restart and original file identities.
+For an [in-place Flatpak handover](tools/rust-qa/prototype/shipping-handover/same-profile.md),
+verify that the returning desktop reads the Rust transfer committed in the WAL.
 During Windows MSI handover, use the [installed WPF image trial](tools/rust-qa/instance/cross-session/transaction/image-sharing.md)
 to verify exclusion through rollback and commit on the local x64 guest.
 For album membership changes with other sources configured, check the

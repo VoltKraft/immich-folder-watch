@@ -39,7 +39,11 @@ def main():
             display, report['xserver'] = private_session(services)
             report['launchBus'] = start_launch_bus(services, Gio.bus_get_sync(Gio.BusType.SESSION))
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS
-            setup_command(['flatpak', '--user', 'install', '--noninteractive', '--no-deps', '--no-related', '--bundle', '/original.flatpak'])
+            if pins.get('deploymentSwitch') or pins.get('sameProfile'):
+                import deployment_switch
+                deployment_switch.install_original()
+            else:
+                setup_command(['flatpak', '--user', 'install', '--noninteractive', '--no-deps', '--no-related', '--bundle', '/original.flatpak'])
             ref = f'app/{APP}/x86_64/master'
             exe = signed_deployment(ref, pins, report)
             profile = Path.home() / '.var/app' / APP / 'config/immich-folder-watch'
@@ -57,7 +61,9 @@ def main():
                     session = witness(child, window(display, xid), pins, report, OUT, tag)
                     proc = Path('/proc') / str(session['gui']['pid'])
                     assert (proc / 'exe').samefile(exe)
-                    assert (proc / 'root' / str(profile / 'sync-state.db').lstrip('/')).samefile(profile / 'sync-state.db')
+                    state = profile / 'sync-state.db'
+                    wait_for(state.is_file, 15, 'The shipping worker did not initialize its database')
+                    assert (proc / 'root' / str(state).lstrip('/')).samefile(state)
                     assert (proc / 'root' / str(media).lstrip('/')).samefile(media)
                     report['desktopSessions'].append(session)
                     try:
@@ -69,9 +75,15 @@ def main():
                         assert session['exit'] == 0
                 wait_for(lambda: not output(['flatpak', 'ps', '--columns=application']), 5, 'Flatpak instance survived Quit')
             try:
-                with serving_peer() as peer:
-                    report['handover'] = trial(Path('/worker'), Path('/runtime/dotnet'), Path('/reader/StorageReadback.dll'),
-                                               root, peer, launch, shipping_profile=profile)
+                if pins.get('sameProfile'):
+                    from same_profile import trial as same_profile_trial
+                    report['sameProfile'] = same_profile_trial(root, profile, launch, exe, pins, report)
+                elif pins.get('deploymentSwitch'):
+                    deployment_switch.run(root, profile, launch, exe, pins, report)
+                else:
+                    with serving_peer() as peer:
+                        report['handover'] = trial(Path('/worker'), Path('/runtime/dotnet'), Path('/reader/StorageReadback.dll'),
+                                                   root, peer, launch, shipping_profile=profile)
                 shutil.copytree(profile, root / 'resumed-profile')
             finally:
                 setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])

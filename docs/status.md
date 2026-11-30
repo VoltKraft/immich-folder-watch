@@ -117,6 +117,22 @@ private successor MSI. The production installer still needs to verify its
 installed components and acquire the profile writer before admitting Rust.
 [Native MSI observations and archive](../tools/rust-qa/instance/cross-session/transaction/image-sharing.md).
 
+On Linux x64 a signed 3.0.4 Flatpak created its own synthetic database and
+uploaded one original. After normal Quit, the test held its deployment
+lock, updated the same Flatpak ID and gave the complete profile to the
+`4807f00` worker. Rust backed up all four original tables and the settings.
+The first scan uploaded nothing and a later scan uploaded one new original.
+That second transfer existed only in the 16,512-byte WAL when the signed
+desktop received the original directory back. It read both asset IDs and
+the advanced account clock and issued no further upload. The database,
+settings and original media retained their file identities throughout.
+The test controlled both package changes and the same-filesystem moves.
+A separately running 3.0.4 instance had continued uploading after a plain
+Flatpak update in the earlier trial. The installer must exclude that
+writer before handing over an existing profile.
+[Same-profile procedure and receipts](../tools/rust-qa/prototype/shipping-handover/same-profile.md) ·
+[Live predecessor trial](../tools/rust-qa/prototype/shipping-handover/README.md#switching-a-running-flatpak-deployment).
+
 ## Earlier x64 prototype with independent sources and GNOME folder labels
 
 The [portable Rust prototype](rust/prototype.md) at `77977c7` predates the

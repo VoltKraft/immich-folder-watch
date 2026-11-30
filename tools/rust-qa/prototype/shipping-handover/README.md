@@ -17,6 +17,26 @@ The launcher installs the original Flatpak inside a new user installation with p
 
 This is a loopback Immich API fixture. The separate [Immich server trial](../immich_server.py) exercises an actual server deployment. The Linux handover uses X11 to identify and quit the original Avalonia editor. The [GNOME test](../gnome_desktop.py) exercises the Rust desktop under Wayland.
 
+### Switching a running Flatpak deployment
+
+To follow the shipping-created database through both the update and the return to 3.0.4, use the [same-profile procedure](same-profile.md). It checks the second transfer in the returned WAL.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
+  --deployment-switch --output "$out"
+```
+
+This Linux x64 test imports and authenticates the original 3.0.4 app, then exports the packaged Rust worker as a test-only successor with the same Flatpak ID, architecture and branch in a private offline repository. The new deployment runs the normal `describe` command against separate private settings. The running old desktop synchronizes two different local originals against the loopback peer and writes their mappings before and after the update.
+
+The observer opens the predecessor's `files/.ref` before switching the active deployment. A separate process with UID/GID 1000, zero effective and permitted capabilities and `NoNewPrivs` reopens the retained descriptor and requests a whole-file OFD write lock. The two orders use the same executable pair.
+
+1. With 3.0.4 running, its sandbox holds a read lock on the predecessor. After the update the successor's marker accepts an exclusive lock. The original marker continues to report the old sandbox PID, and the old desktop uploads a second original after the Rust worker has started.
+2. With 3.0.4 stopped, the observer's exclusive lock on the predecessor blocks both ordinary starts from different runtime paths. After redeploying the same signed commit, the observer opens the newly installed marker and retains its lock across the update and Rust start. A second exclusive request succeeds only after the first lock is released.
+
+The run for Rust `0184a23` and Flatpak 1.18.6 is stored in `artifacts/rust/prototype/0184a23/deployment-switch-final/`. The SHA-256 of `result.json` covering both orders is `52288c075469feed2e51c4f9838e8300701a51185bcfe7a4e795c7b91cf5d5f3`. The exact test sources in `source.zip` have SHA-256 `11b12e745ef2ffd50b97571e15d1d22555e3a131ff5d36b49337298cd375e428`.
+
+The evidence covers one owner-writable private installation. Flatpak creates a fresh `.ref` for each checkout and passes it to Bubblewrap before the application command. Its installation-level `lock` serializes deployment changes and its separate `repo-lock` protects repository objects. Admission to a shared writable profile additionally requires a trusted predecessor descriptor, coordination of subsequent repair and rollback operations and exclusion of legacy writers from other installations or launch paths. A system-owned deployment needs an owner with permission to open its marker for writing. [Flatpak deployment implementation](https://github.com/flatpak/flatpak/blob/1.18.6/common/flatpak-dir.c) · [Flatpak launch implementation](https://github.com/flatpak/flatpak/blob/1.18.6/common/flatpak-run.c) · [Bubblewrap lock implementation](https://github.com/containers/bubblewrap/blob/main/bubblewrap.c)
+
 ## Windows x64
 
 The [Windows VM procedure](windows/README.md) exercises the same checkpoint with the original installed WPF application on the disposable console.

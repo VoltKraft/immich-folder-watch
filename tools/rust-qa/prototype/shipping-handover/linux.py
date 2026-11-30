@@ -30,8 +30,20 @@ def run(args):
     gl, gl_pin = HOST['graphics_deployment'](None)
     area = args.output.resolve()
     area.mkdir(mode=0o700, parents=True)
-    worker, dotnet, reader = [p.resolve(strict=True) for p in (args.worker, args.dotnet, args.reader)]
+    worker = args.worker.resolve(strict=True)
+    reader_mounts = []
+    reader_pins = {}
+    deployment_test = args.deployment_switch or args.same_profile
+    if not deployment_test:
+        dotnet, reader = (p.resolve(strict=True) for p in (args.dotnet, args.reader))
+        reader_pins = dict(readerSha256=sha(reader), dotnetSha256=sha(dotnet))
+        reader_mounts = [(reader.parent, '/reader'), (dotnet, '/runtime/dotnet'),
+                         (dotnet.parent / 'host', '/runtime/host'), (dotnet.parent / 'shared', '/runtime/shared')]
     test_sources = [HERE / name for name in ('handover.py', 'linux.py', 'linux_desktop.py')]
+    if deployment_test:
+        test_sources += [HERE / 'deployment_switch.py', HERE / 'deployment_lock.py', HERE.parent / 'worker_flow.py']
+    if args.same_profile:
+        test_sources.append(HERE / 'same_profile.py')
     test_sources += [HERE.parent / name for name in ('checkpoint.py', 'checkpoint_dates.py', 'checkpoint_deletion.py', 'sync_flow.py')]
     test_sources += [QA / 'instance/flatpak-apphost' / name for name in ('check.py', 'observe_apphost.py')]
     test_sources += [HOST['LAUNCH'] / name for name in ('run.py', 'observe.py', 'graphics.py')]
@@ -47,9 +59,10 @@ def run(args):
     inputs = dict(architecture='x86_64', ostree=HOST['COMMITS']['x86_64'], platform=platform_pin,
                   bundle=release, signature=sha(signature), key=sha(key), glRef=gl_pin['ref'],
                   glCommit=gl_pin['commit'], glMetadata=gl_pin['metadata_sha256'],
-                  workerSha256=sha(worker), readerSha256=sha(reader), dotnetSha256=sha(dotnet),
+                  workerSha256=sha(worker), **reader_pins,
                   outerNamespaces=HOST['namespaces'](), sourceArchiveSha256=sha(area / 'source.zip'),
-                  publicRootsSha256=sha(public_roots))
+                  publicRootsSha256=sha(public_roots), deploymentSwitch=args.deployment_switch,
+                  sameProfile=args.same_profile)
     HOST['save'](area / 'inputs.json', inputs)
     cmd = HOST['namespace'](area, HOST['LAUNCH'], None)
     (area / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
@@ -59,8 +72,7 @@ def run(args):
               (gl, private / gl_pin['ref'] / gl_pin['commit']), (bundle, '/original.flatpak'),
               (public_roots, '/trust.pem'), (signature, '/original.commitmeta'), (key, '/public-key.asc'),
               (QA / 'portal-dialog', '/portal-fixture'), (QA / 'instance/flatpak-apphost', '/apphost-fixture'),
-              (HERE.parent, '/prototype'), (worker, '/worker'), (reader.parent, '/reader'),
-              (dotnet, '/runtime/dotnet'), (dotnet.parent / 'host', '/runtime/host'), (dotnet.parent / 'shared', '/runtime/shared')]
+              (HERE.parent, '/prototype'), (worker, '/worker'), *reader_mounts]
     cmd[cmd.index('--chdir'):] = [
         '--uid', '0', '--gid', '0', '--cap-add', 'CAP_SYS_ADMIN', '--cap-add', 'CAP_SETFCAP',
         '--cap-add', 'CAP_NET_ADMIN', '--dev-bind', '/dev/fuse', '/dev/fuse', '--tmpfs', '/sys',
@@ -74,13 +86,20 @@ def run(args):
     with ZipFile(area / 'source.zip') as archive:
         assert all(hashlib.sha256(archive.read(str(p.relative_to(ROOT)))).hexdigest() == sha(p) for p in test_sources)
     result = json.loads((area / 'result.json').read_bytes())
-    assert result['completed'] and len(result['desktopSessions']) == 2
+    assert result['completed'] and len(result['desktopSessions']) == (1 if args.deployment_switch else 2)
     print(f'{area}: {sha(area / "result.json")}')
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    operation = parser.add_mutually_exclusive_group()
+    operation.add_argument('--deployment-switch', action='store_true', help='observe competing deployment locks during a private same-ID Flatpak update')
+    operation.add_argument('--same-profile', action='store_true', help='resume and return an original shipping database across a private Flatpak update')
     parser.add_argument('worker', type=Path)
-    for flag in ('dotnet', 'reader', 'output'):
-        parser.add_argument('--' + flag, type=Path, required=True)
-    run(parser.parse_args())
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--dotnet', type=Path)
+    parser.add_argument('--reader', type=Path)
+    args = parser.parse_args()
+    if not (args.deployment_switch or args.same_profile) and not (args.dotnet and args.reader):
+        parser.error('The writable shipping handover requires --dotnet and --reader')
+    run(args)
