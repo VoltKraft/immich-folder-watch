@@ -157,6 +157,21 @@ impl RecoveryDestination {
             _ => return Err(Recovery(RecoveryError::IncompleteSet)),
         }
 
+        #[cfg(windows)]
+        if stage
+            .directory
+            .directory
+            .is_local_ntfs()
+            .map_err(|_| Recovery(RecoveryError::DiscardUncertain))?
+        {
+            // A previous process may have stopped immediately after the rename.
+            // Persist the decision before clearing the still-selected file.
+            stage
+                .directory
+                .directory
+                .sync_local_ntfs_at(&stage.directory.path)
+                .map_err(|_| Recovery(RecoveryError::DiscardUncertain))?;
+        }
         // The namespace records explicit consent. Re-read the bytes on the
         // selected handle before allowing the filesystem adapter to truncate.
         let mut rejected = None;

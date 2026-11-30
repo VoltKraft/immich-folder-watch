@@ -48,8 +48,13 @@ storage defect at `a2a725f`. Rust had acknowledged the save. After reboot,
 the expected rollback name was missing in both SQLite journal modes. With
 DELETE the active YAML still held its original bytes. With WAL the original
 file ID remained active but all 604 bytes were zero. Both sealed backup
-generations survived in each case. Durable Windows publication is a failed
-RW-03 check. [Crash evidence and scope](rust/acceptance.md#abrupt-guest-loss-after-an-acknowledged-windows-save).
+generations survived in each case. An independent offline reader also
+recovered the committed SQLite rows in both modes. Durable Windows publication is a failed
+RW-03 check. The corrected storage path flushes the original, rollback, guard
+and backup namespaces before acknowledging the new settings. Windows x64
+type checking and 29 Fedora recovery tests passed. The next required evidence
+is the corrected native executable on both disposable guest overlays.
+[Crash evidence and scope](rust/acceptance.md#abrupt-guest-loss-after-an-acknowledged-windows-save).
 
 The application storage worker can now inherit the writer acquired before
 the editor opens. The Fedora application tests exercise a competing process

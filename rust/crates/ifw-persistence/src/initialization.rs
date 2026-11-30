@@ -840,6 +840,10 @@ fn initialize_selected_profile(
         .map_err(|error| before(InitializationFailure::Profile(error)))?;
     let recovery = RecoveryDestination::open(private_backup_root, profile_id)
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
+    #[cfg(windows)]
+    recovery
+        .preflight_backup_namespace()
+        .map_err(|error| before(InitializationFailure::Recovery(error)))?;
     let digest = match approval {
         ConfigApproval::Digest(digest) => digest,
         ConfigApproval::Held(original) => original.original_sha256(),

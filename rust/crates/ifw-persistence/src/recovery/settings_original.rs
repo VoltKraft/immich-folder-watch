@@ -77,7 +77,8 @@ impl RecoveryDestination {
         generation: &VerifiedGeneration,
         save: &PreparedConfigSave,
     ) -> Result<(), RecoveryError> {
-        writer.directory().require_local_ntfs()?;
+        writer.sync_ntfs_names()?;
+        self.directory.sync_local_ntfs_at(&self.path)?;
         let (_, database) = self.check_publication_input(writer, admitted, generation, save)?;
         let name = record_name(generation.sequence);
         let profile = writer.directory();
@@ -90,6 +91,7 @@ impl RecoveryDestination {
             return Err(RecoveryError::Collision);
         }
         profile.entries(PROFILE_ENTRY_LIMIT - 3)?;
+        admitted.file.sync_private_ntfs()?;
         self.stage_settings(profile, admitted, generation, save)?;
         let (stage, proposed_id) = self.checked_stage_identity(generation.sequence)?;
         if stage.generation != *generation || stage.proposed.sha256 != save.proposed_sha256() {
@@ -123,6 +125,8 @@ impl RecoveryDestination {
             .map_err(|_| RecoveryError::InvalidDirectory)?;
         self.check_directory()?;
         check_bytes(&mut admitted.file, &generation.config)?;
+        self.sync_ntfs_publication_inputs(generation.sequence)?;
+        writer.sync_ntfs_names()?;
         // Bind normal startup to this unique receipt before adding the rollback
         // name. An earlier approval for the same original cannot own this guard.
         profile
@@ -135,6 +139,9 @@ impl RecoveryDestination {
                 OsStr::new(ROLLBACK),
                 PROFILE_ENTRY_LIMIT,
             )
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
+        writer
+            .sync_ntfs_names()
             .map_err(|_| RecoveryError::PublicationUncertain)?;
         self.check_original(writer, generation.sequence, save.proposed_sha256(), false)?;
         Ok(())
@@ -230,11 +237,17 @@ impl RecoveryDestination {
                 return Err(RecoveryError::InvalidFile);
             }
             check_bytes(&mut live, &stage.generation.config)?;
+            live.sync_private_ntfs()
+                .and_then(|()| writer.sync_ntfs_names())
+                .map_err(|_| RecoveryError::PublicationUncertain)?;
             if guarded {
                 profile
                     .withdraw_linked_witness(anchor, guard, PROFILE_ENTRY_LIMIT, receipt_id)
                     .map_err(|_| RecoveryError::PublicationUncertain)?;
             }
+            writer
+                .sync_ntfs_names()
+                .map_err(|_| RecoveryError::PublicationUncertain)?;
             writer
                 .check_current()
                 .map_err(|_| RecoveryError::InvalidDirectory)?;

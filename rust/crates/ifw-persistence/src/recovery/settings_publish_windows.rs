@@ -215,15 +215,78 @@ impl Intent {
                 Ok(Configuration::Original)
             }
         } else {
-            checked_single(dir, active, self.files.candidate, &self.stage.proposed)?;
-            checked_single(
-                dir,
-                &names.rollback,
-                self.files.original,
-                &self.stage.generation.config,
-            )?;
+            self.replaced_files(dir, names)?;
             Ok(Configuration::Replaced)
         }
+    }
+
+    fn replaced_files(
+        &self,
+        dir: &Directory,
+        names: &Names,
+    ) -> Result<(VerifiedFile, VerifiedFile), RecoveryError> {
+        let active = checked_single(
+            dir,
+            OsStr::new(CONFIG),
+            self.files.candidate,
+            &self.stage.proposed,
+        )?;
+        let rollback = checked_single(
+            dir,
+            &names.rollback,
+            self.files.original,
+            &self.stage.generation.config,
+        )?;
+        Ok((active, rollback))
+    }
+
+    fn flush_replaced_files(
+        &self,
+        writer: &PrivateProfileWriter,
+        names: &Names,
+    ) -> Result<(), RecoveryError> {
+        if writer.directory().entry_present(&names.candidate)? {
+            return Err(RecoveryError::IncompleteSet);
+        }
+        let (active, rollback) = self.replaced_files(writer.directory(), names)?;
+        active.sync_private_ntfs()?;
+        rollback.sync_private_ntfs()?;
+        writer.sync_ntfs_names()?;
+        Ok(())
+    }
+
+    // Confirm only an existing replacement. Validate and flush both surviving
+    // local files before retiring its guard, including on a legacy recovery.
+    fn confirm_replacement(
+        &self,
+        writer: &PrivateProfileWriter,
+        names: &Names,
+    ) -> Result<(), RecoveryError> {
+        let dir = writer.directory();
+        match self.decision(dir, names)? {
+            Decision::Pending => {
+                self.flush_replaced_files(writer, names)
+                    .map_err(|_| RecoveryError::PublicationUncertain)?;
+                dir.rename_link_noreplace(
+                    OsStr::new(GUARD),
+                    &names.receipt,
+                    &names.applied,
+                    PROFILE_ENTRY_LIMIT,
+                    self.files.receipt,
+                )
+                .map_err(|_| RecoveryError::PublicationUncertain)?;
+            }
+            Decision::Applied => {}
+            _ => return Err(RecoveryError::WrongGeneration),
+        }
+        writer
+            .check_current()
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
+        if self.decision(dir, names).ok() != Some(Decision::Applied) {
+            return Err(RecoveryError::PublicationUncertain);
+        }
+        self.flush_replaced_files(writer, names)
+            .map_err(|_| RecoveryError::PublicationUncertain)
     }
 
     fn applied(self) -> AppliedSettings {
@@ -260,7 +323,8 @@ impl RecoveryDestination {
         generation: &VerifiedGeneration,
         save: &PreparedConfigSave,
     ) -> Result<(), RecoveryError> {
-        writer.directory().require_local_ntfs()?;
+        writer.sync_ntfs_names()?;
+        self.directory.sync_local_ntfs_at(&self.path)?;
         let (_, database) = self.check_publication_input(writer, admitted, generation, save)?;
         let dir = writer.directory();
         let names = Names::for_sequence(generation.sequence);
@@ -280,6 +344,9 @@ impl RecoveryDestination {
         }
         // Candidate, receipt, guard and rollback can coexist before replacement.
         dir.entries(PROFILE_ENTRY_LIMIT - 4)?;
+        // A freshly written, correctly readable original can still be dirty.
+        // Its rollback link must retain these exact bytes after the old name is gone.
+        admitted.file.sync_private_ntfs()?;
         self.stage_settings(dir, admitted, generation, save)?;
         let (stage, stage_id) = self.checked_stage_identity(generation.sequence)?;
         if stage.generation != *generation || stage.proposed.sha256 != save.proposed_sha256() {
@@ -330,6 +397,8 @@ impl RecoveryDestination {
             .map_err(|_| RecoveryError::InvalidDirectory)?;
         self.check_directory()?;
         check_bytes(&mut admitted.file, &generation.config)?;
+        self.sync_ntfs_publication_inputs(generation.sequence)?;
+        writer.sync_ntfs_names()?;
         let guard = OsStr::new(GUARD);
         dir.link_verified_file_noreplace(&receipt, &names.receipt, guard, PROFILE_ENTRY_LIMIT)
             .map_err(|_| RecoveryError::PublicationUncertain)?;
@@ -340,6 +409,9 @@ impl RecoveryDestination {
             PROFILE_ENTRY_LIMIT,
         )
         .map_err(|_| RecoveryError::PublicationUncertain)?;
+        writer
+            .sync_ntfs_names()
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
         if intent.decision(dir, &names)? != Decision::Pending
             || intent.configuration(dir, &names)? != Configuration::Witnessed
         {
@@ -403,7 +475,20 @@ impl RecoveryDestination {
         let dir = writer.directory();
         let decision = intent.decision(dir, &names)?;
         let current = intent.configuration(dir, &names)?;
-        if decision == Decision::Pending && allow_pending {
+        if !self.directory.is_local_ntfs()? {
+            return Err(RecoveryError::LegacyBackupRecoveryRequired);
+        }
+        let admissible = match decision {
+            Decision::Pending => allow_pending,
+            Decision::Applied => current == Configuration::Replaced,
+            _ => false,
+        };
+        if !admissible {
+            return Err(RecoveryError::WrongGeneration);
+        }
+        self.sync_ntfs_publication_inputs(sequence)
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
+        if decision == Decision::Pending {
             if current == Configuration::Original {
                 // The guard was installed before the process could link the original.
                 let original = dir.open_single_link_file(OsStr::new(CONFIG))?;
@@ -419,6 +504,18 @@ impl RecoveryDestination {
                 .map_err(|_| RecoveryError::PublicationUncertain)?;
             }
             if current != Configuration::Replaced {
+                // The earlier process may have stopped just after linking the
+                // original. Keep the verified rollback and guard through replacement.
+                let (_active, rollback) = dir.open_linked_pair(
+                    OsStr::new(CONFIG),
+                    &names.rollback,
+                    PROFILE_ENTRY_LIMIT,
+                    intent.files.original,
+                )?;
+                rollback
+                    .sync_private_ntfs()
+                    .and_then(|()| writer.sync_ntfs_names())
+                    .map_err(|_| RecoveryError::PublicationUncertain)?;
                 dir.replace_witnessed_original(
                     &names.candidate,
                     OsStr::new(CONFIG),
@@ -429,26 +526,8 @@ impl RecoveryDestination {
                 )
                 .map_err(rename_error)?;
             }
-            // A process may have lost the acknowledgement of the replacement.
-            // Match both single-link survivors before retiring this exact guard.
-            intent.confirm_transition(dir, &names, Decision::Pending, Configuration::Replaced)?;
-            dir.rename_link_noreplace(
-                OsStr::new(GUARD),
-                &names.receipt,
-                &names.applied,
-                PROFILE_ENTRY_LIMIT,
-                intent.files.receipt,
-            )
-            // Even failure to open the guard for its own rename now follows a
-            // confirmed replacement of config.yaml.
-            .map_err(|_| RecoveryError::PublicationUncertain)?;
-        } else if decision != Decision::Applied || current != Configuration::Replaced {
-            return Err(RecoveryError::WrongGeneration);
         }
-        writer
-            .check_current()
-            .map_err(|_| RecoveryError::PublicationUncertain)?;
-        intent.confirm_transition(dir, &names, Decision::Applied, Configuration::Replaced)?;
+        intent.confirm_replacement(writer, &names)?;
         Ok(intent.applied())
     }
 
@@ -499,6 +578,10 @@ impl RecoveryDestination {
                 )
                 .map_err(rename_error)?;
             }
+            // The choice to withdraw must survive before removing its rollback link.
+            writer
+                .sync_ntfs_names()
+                .map_err(|_| RecoveryError::PublicationUncertain)?;
             if current == Configuration::Witnessed {
                 dir.withdraw_linked_witness(
                     OsStr::new(CONFIG),
@@ -514,6 +597,15 @@ impl RecoveryDestination {
                 Decision::Withdrawing,
                 Configuration::Original,
             )?;
+            checked_single(
+                dir,
+                OsStr::new(CONFIG),
+                intent.files.original,
+                &intent.stage.generation.config,
+            )?
+            .sync_private_ntfs()
+            .and_then(|()| writer.sync_ntfs_names())
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
             dir.withdraw_linked_witness(
                 &names.withdrawn,
                 guard,
@@ -526,6 +618,9 @@ impl RecoveryDestination {
             .check_current()
             .map_err(|_| RecoveryError::PublicationUncertain)?;
         intent.confirm_transition(dir, names, Decision::Withdrawn, Configuration::Original)?;
+        writer
+            .sync_ntfs_names()
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
         Ok(intent.stage.generation)
     }
 }
@@ -546,6 +641,49 @@ pub fn resume_settings_publication(
     RecoveryDestination::open(backup_root, profile_id)
         .map_err(CheckpointError::Recovery)?
         .complete_publication(&writer, sequence, approved)
+}
+
+/// A V1 replacement verified on the local profile with an existing backup
+/// outside local NTFS. The backup describes the bytes inspected in this call.
+#[derive(Debug, Eq, PartialEq)]
+pub struct ReconciledLegacySettings {
+    pub observed_backup: VerifiedGeneration,
+    pub active: RecoveryFile,
+}
+
+/// Finish or recheck a V1 transaction whose approved replacement is already
+/// active on local NTFS and whose sealed backup is outside local NTFS. The host
+/// must supply its independently approved digest, exclude other writers and
+/// keep both private roots stable. This reads the selected backup and stage,
+/// flushes both local YAML files and archives the matching local guard.
+/// The returned observation makes no durability claim for the backup host.
+/// If the original is still active, use [`withdraw_settings_publication`].
+pub fn reconcile_legacy_settings_replacement(
+    profile: &Path,
+    backup_root: &Path,
+    sequence: u64,
+    profile_id: [u8; 32],
+    approved: [u8; 32],
+) -> Result<ReconciledLegacySettings, CheckpointError> {
+    let writer =
+        PrivateProfileWriter::claim_publication(profile).map_err(CheckpointError::Profile)?;
+    let names = Names::for_sequence(sequence);
+    RecoveryDestination::open(backup_root, profile_id)
+        .and_then(|root| {
+            if root.directory.is_local_ntfs()? {
+                return Err(RecoveryError::WrongGeneration);
+            }
+            let intent = root.ntfs_intent(&writer, &names, sequence, approved)?;
+            if intent.configuration(writer.directory(), &names)? != Configuration::Replaced {
+                return Err(RecoveryError::WrongGeneration);
+            }
+            intent.confirm_replacement(&writer, &names)?;
+            Ok(ReconciledLegacySettings {
+                observed_backup: intent.stage.generation,
+                active: intent.stage.proposed,
+            })
+        })
+        .map_err(CheckpointError::Recovery)
 }
 
 /// Withdraw an approved private NTFS edit while its original is active. Both

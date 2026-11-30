@@ -145,6 +145,28 @@ impl Drop for Profile {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn an_unflushable_ntfs_backup_directory_does_not_consume_the_sequence() {
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let fixture = Profile::new();
+    let original = fs::read(fixture.database()).unwrap();
+    let blocker = fs::File::options()
+        .read(true)
+        .share_mode(5) // FILE_SHARE_READ | FILE_SHARE_DELETE
+        .custom_flags(0x02000000) // FILE_FLAG_BACKUP_SEMANTICS opens the directory itself.
+        .open(fixture.backups())
+        .unwrap();
+    let refused = fixture.initialize(SourceJournal::Rollback, 1, ID).unwrap_err();
+    assert_eq!(refused.outcome, SourceOutcome::Unchanged);
+    assert_eq!(fs::read(fixture.database()).unwrap(), original);
+    assert_eq!(fs::read_dir(fixture.backups()).unwrap().count(), 0);
+    drop(blocker);
+    fixture.initialize(SourceJournal::Rollback, 1, ID).unwrap();
+    verify_generation(&fixture.backups(), 1, ID).unwrap();
+}
+
 fn settings_worker(
     p: &Profile,
     backups: &Path,

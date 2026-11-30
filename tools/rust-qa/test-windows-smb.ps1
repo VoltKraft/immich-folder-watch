@@ -72,20 +72,23 @@ try {
     try {
         cargo test --frozen -p safe-fs -- --show-output 2>&1 | Tee-Object -FilePath $log
         if ($LASTEXITCODE -ne 0) { throw "Native SMB handle tests failed ($LASTEXITCODE)." }
-        $case = 'settings_apply_windows::network_profile_refuses_before_staging_either_settings_operation'
-        cargo test --frozen -p ifw-persistence --test recovery_set -- --ignored --exact $case --show-output 2>&1 |
-            Tee-Object -FilePath $log -Append
-        if ($LASTEXITCODE -ne 0) { throw "Native SMB settings test failed ($LASTEXITCODE)." }
+        foreach ($case in @('network_profile_refuses_before_staging_either_settings_operation',
+                            'legacy_remote_backup_reconciles_only_the_observed_local_replacement')) {
+            cargo test --frozen -p ifw-persistence --test recovery_set -- --ignored --exact "settings_apply_windows::$case" --show-output 2>&1 |
+                Tee-Object -FilePath $log -Append
+            if ($LASTEXITCODE -ne 0) { throw "Native SMB settings test $case failed ($LASTEXITCODE)." }
+        }
     } finally {
         Pop-Location
     }
     $markers = @(Select-String -LiteralPath $log -Pattern "^smb_fixture=$folder$")
     if ($markers.Count -eq 0) { throw 'The Rust tests did not exercise the selected UNC fixture.' }
     $checks = @('smb_original_reservation_refused', 'smb_original_withdrawal_refused',
-                'smb_original_replacement_refused', 'smb_settings_preparation_refused_before_staging')
+                'smb_original_replacement_refused', 'smb_settings_preparation_refused_before_staging',
+                'smb_legacy_backup_reconciled')
     foreach ($check in $checks) {
         $observed = @(Select-String -LiteralPath $log -Pattern "^$check=true$")
-        if ($observed.Count -ne 1) { throw "Missing private profile refusal on the loopback share ($check)." }
+        if ($observed.Count -ne 1) { throw "Missing settings observation on the loopback share ($check)." }
         $record[$check] = $true
     }
     $record.syntheticRootsOpened = $markers.Count

@@ -109,6 +109,8 @@ impl RecoveryDestination {
         }
         check_bytes(&mut config.file, &config.original)?;
         self.require_separate_backup(live_profile)?;
+        #[cfg(windows)]
+        self.preflight_backup_namespace()?;
         let name = stage_name(generation.sequence);
         reserve_directory(&self.path.join(&name)).map_err(|error| {
             if error.kind() == io::ErrorKind::AlreadyExists {
@@ -147,6 +149,18 @@ impl RecoveryDestination {
         receipt.write_all(&bytes)?;
         receipt.sync_all()?;
         stage.sync()?;
+        #[cfg(windows)]
+        if self
+            .directory
+            .is_local_ntfs()
+            .map_err(|_| RecoveryError::PublicationUncertain)?
+        {
+            stage
+                .directory
+                .sync_local_ntfs_at(&stage.path)
+                .and_then(|()| self.directory.sync_local_ntfs_at(&self.path))
+                .map_err(|_| RecoveryError::PublicationUncertain)?;
+        }
         let verified = self.verify_stage(generation.sequence, Some(id))?;
         if verified.generation != *generation || verified.proposed != proposed {
             return Err(RecoveryError::ContentMismatch);
@@ -198,6 +212,23 @@ impl RecoveryDestination {
     pub(crate) fn finish_drain(&mut self) {
         self.stages.clear();
         self.last_drained_checkpoint = None;
+    }
+
+    #[cfg(windows)]
+    pub(super) fn sync_ntfs_publication_inputs(&self, sequence: u64) -> Result<(), RecoveryError> {
+        // Recovery can be continuing a process that stopped after creating the
+        // files, or that used an earlier version of the writer. Flush both selected
+        // child namespaces and the manifest and child names in their own volume.
+        for name in [
+            crate::backup::generation_name(sequence),
+            stage_name(sequence),
+        ] {
+            self.directory
+                .open_directory(OsStr::new(&name))?
+                .sync_local_ntfs_at(&self.path.join(name))?;
+        }
+        self.directory.sync_local_ntfs_at(&self.path)?;
+        Ok(())
     }
 
     #[cfg(windows)]

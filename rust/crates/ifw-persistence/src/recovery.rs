@@ -30,7 +30,10 @@ pub use settings_original::inspect_settings_original;
 #[cfg(windows)]
 mod settings_publish_windows;
 #[cfg(windows)]
-pub use settings_publish_windows::{resume_settings_publication, withdraw_settings_publication};
+pub use settings_publish_windows::{
+    ReconciledLegacySettings, reconcile_legacy_settings_replacement, resume_settings_publication,
+    withdraw_settings_publication,
+};
 
 mod restore;
 pub use restore::restore_profile_copy;
@@ -58,6 +61,8 @@ pub enum RecoveryError {
     ContentMismatch,
     InvalidSnapshot,
     PublicationUncertain,
+    #[cfg(windows)]
+    LegacyBackupRecoveryRequired,
     DiscardInProgress,
     DiscardUncertain,
     Io,
@@ -82,6 +87,8 @@ impl fmt::Display for RecoveryError {
                 "a settings discard already began; resume the selected operation"
             }
             Self::DiscardUncertain => "reopen the selected settings discard and verify its state",
+            #[cfg(windows)]
+            Self::LegacyBackupRecoveryRequired => "existing backup is outside local NTFS: withdraw the original settings or reconcile the already installed legacy replacement",
             Self::PublicationUncertain => "recovery publication requires inspection",
             Self::Io => "could not access recovery files",
         })
@@ -267,6 +274,16 @@ impl fmt::Display for CheckpointError {
 impl std::error::Error for CheckpointError {}
 
 impl RecoveryDestination {
+    #[cfg(windows)]
+    pub(super) fn preflight_backup_namespace(&self) -> Result<(), RecoveryError> {
+        // On NTFS the paired backup must publish each new generation in this
+        // directory. Check the actual flush right before reserving its sequence.
+        if self.directory.is_local_ntfs()? {
+            self.directory.sync_local_ntfs_at(&self.path)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn is_last_drained_checkpoint(&self, generation: &VerifiedGeneration) -> bool {
         self.last_drained_checkpoint == Some(Sha256::digest(generation.encode()).into())
     }
@@ -353,6 +370,9 @@ impl RecoveryDestination {
         self.check_directory().map_err(CheckpointError::Recovery)?;
         single_link(&config.file).map_err(CheckpointError::Recovery)?;
         check_bytes(&mut config.file, &config.original).map_err(CheckpointError::Recovery)?;
+        #[cfg(windows)]
+        self.preflight_backup_namespace()
+            .map_err(CheckpointError::Recovery)?;
         let (snapshot, layout) =
             snapshot_worker(worker, &self.path, sequence).map_err(CheckpointError::Snapshot)?;
         let generation = seal(
@@ -580,8 +600,9 @@ fn measure_bytes(
 /// Fixed members must be ordinary single-link files. Verification reads only and checks
 /// the standalone SQLite database's original catalog and integrity as well as both hashes.
 /// The private owner protects the manifest against replacement together with its payloads.
-/// Publication flushes each file. Linux also flushes the directory entries. Windows
-/// requires a private inherited ACL and does not establish directory durability on power loss.
+/// Publication flushes each file. Linux and local NTFS also flush the generation
+/// and its parent. Windows requires a private inherited ACL. An existing remote
+/// backup can be inspected, but its host controls persistence across power loss.
 /// A generation records the state at capture. A pre-initialization generation can survive a failed
 /// source commit. The caller decides whether that state is appropriate for a recovery.
 pub fn verify_generation(
@@ -657,7 +678,8 @@ pub(super) fn seal(
     snapshot_path: &Path,
     source: &mut AdmittedConfig,
 ) -> Result<VerifiedGeneration, RecoveryError> {
-    let generation = PrivateDirectory::generation(root, sequence)?;
+    let backup_root = private_root(root)?;
+    let generation = PrivateDirectory::child(&backup_root, root, &generation_name(sequence))?;
     if generation.path.join(SNAPSHOT) != snapshot_path {
         return Err(RecoveryError::WrongGeneration);
     }
@@ -686,6 +708,19 @@ pub(super) fn seal(
     };
     generation.inventory(&[SNAPSHOT, CONFIG])?;
     generation.publish_manifest(&manifest.encode())?;
+    #[cfg(windows)]
+    if backup_root
+        .is_local_ntfs()
+        .map_err(|_| RecoveryError::PublicationUncertain)?
+    {
+        // The snapshot and both sealed members have flushed their own data.
+        // Publish the three final names and the new generation in its parent.
+        generation
+            .directory
+            .sync_local_ntfs_at(&generation.path)
+            .and_then(|()| backup_root.sync_local_ntfs_at(root))
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
+    }
     if verify_generation(root, sequence, profile_id)? != manifest {
         return Err(RecoveryError::ContentMismatch);
     }

@@ -296,6 +296,100 @@ fn network_profile_refuses_before_staging_either_settings_operation() {
     println!("smb_settings_preparation_refused_before_staging=true");
 }
 
+/// Build a V1 record using the file IDs the old writer stored on the two
+/// volumes. Keep the original proposal and backup in the private SMB share.
+#[test]
+#[ignore = "requires the per-user encrypted SMB fixture"]
+fn legacy_remote_backup_reconciles_only_the_observed_local_replacement() {
+    use ifw_persistence::recovery::{
+        CheckpointError, RecoveryError, reconcile_legacy_settings_replacement, verify_generation,
+    };
+    use std::{io::Write, path::PathBuf};
+
+    let id = std::env::var("IFW_RUST_SMB_FIXTURE").expect("disposable SMB fixture ID");
+    assert!(id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()));
+    let share = PathBuf::from(format!(r"\\localhost\IfwRustQa{id}$"));
+    let remote = Profile::reserve(&share);
+    let backup = &remote.0;
+    let p = Profile::new();
+    let profile = p.profile();
+    let (mut worker, save) = settings_worker(&p, backup);
+    let sealed = worker.backup(2).unwrap();
+    assert!(worker.prepare_settings_publication(&sealed, &save).is_err());
+    let stage = worker.stage_settings(&sealed, &save).unwrap();
+    drop(worker);
+
+    let dir = Directory::open_root(&profile).unwrap();
+    let archived = Directory::open_root(backup).unwrap();
+    assert!(!archived.is_local_ntfs().unwrap());
+    let candidate = profile.join(CANDIDATE);
+    let receipt_name = profile.join(RECEIPT);
+    fs::File::create_new(&candidate)
+        .unwrap()
+        .write_all(save.yaml())
+        .unwrap();
+    let mut receipt = fs::File::create_new(&receipt_name).unwrap();
+    let original_id = identity(&p.config());
+    let candidate_id = identity(&candidate);
+    let generation = backup.join("ifw-backup-0000000000000002/recovery.manifest");
+    let mut record = b"IFWAPW01".to_vec();
+    record.extend(fs::read(generation).unwrap());
+    record.extend(stage.proposed.bytes.to_be_bytes());
+    record.extend(stage.proposed.sha256);
+    for id in [
+        dir.directory_identity().unwrap().to_bytes(),
+        archived.directory_identity().unwrap().to_bytes(),
+        identity(&profile.join("writer.lock")),
+        identity(&p.database()),
+        identity(&backup.join("ifw-settings-0000000000000002/proposed.yaml")),
+        FileIdentity::from_file(&receipt).unwrap().to_bytes(),
+        original_id,
+        candidate_id,
+    ] {
+        record.extend(id);
+    }
+    receipt.write_all(&record).unwrap();
+    receipt.sync_all().unwrap();
+    drop(receipt);
+    fs::write(backup.join("ifw-apply-0000000000000002.manifest"), record).unwrap();
+    fs::hard_link(receipt_name, profile.join(GUARD)).unwrap();
+    fs::hard_link(p.config(), profile.join(ROLLBACK)).unwrap();
+
+    let approved = save.proposed_sha256();
+    let reconcile = |digest| reconcile_legacy_settings_replacement(&profile, backup, 2, ID, digest);
+    assert!(reconcile(approved).is_err());
+    assert_eq!(identity(&p.config()), original_id);
+    assert!(profile.join(GUARD).exists());
+    dir.replace_witnessed_original(
+        OsStr::new(CANDIDATE),
+        OsStr::new(ACTIVE),
+        OsStr::new(ROLLBACK),
+        64,
+        candidate_id,
+        original_id,
+    )
+    .unwrap();
+    assert!(matches!(
+        resume_settings_publication(&profile, backup, 2, ID, approved),
+        Err(CheckpointError::Recovery(
+            RecoveryError::LegacyBackupRecoveryRequired
+        ))
+    ));
+    assert!(reconcile([0; 32]).is_err());
+    assert!(profile.join(GUARD).exists());
+    let result = reconcile(approved).unwrap();
+    assert_eq!(reconcile(approved).unwrap(), result);
+    assert_eq!(result.observed_backup, sealed);
+    assert_eq!(result.active, stage.proposed);
+    assert_eq!(verify_generation(backup, 2, ID).unwrap(), sealed);
+    assert_eq!(fs::read(p.config()).unwrap(), save.yaml());
+    assert_eq!(fs::read(profile.join(ROLLBACK)).unwrap(), CONFIG);
+    assert_eq!(identity(&p.config()), candidate_id);
+    assert_eq!(identity(&profile.join(ROLLBACK)), original_id);
+    assert!(!profile.join(GUARD).exists());
+    println!("smb_legacy_backup_reconciled=true");
+}
+
 #[test]
 #[ignore = "requires a marked private root on a separate local NTFS volume"]
 fn application_keeps_rollback_on_the_profile_volume() {

@@ -180,6 +180,12 @@ impl PrivateProfileWriter {
         &self.profile
     }
 
+    #[cfg(windows)]
+    pub(crate) fn sync_ntfs_names(&self) -> io::Result<()> {
+        self.directory()
+            .sync_local_ntfs_at(self.profile.logical_path())
+    }
+
     /// Check the original path and lock before inspecting the reservation.
     pub fn check_current(&self) -> Result<(), ConfigFileError> {
         self.check_directory(self.profile.logical_path())?;

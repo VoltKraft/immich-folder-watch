@@ -2399,9 +2399,30 @@ The DELETE publication and recovery control streams have SHA-256
 The independent DELETE inventory is retained under
 `artifacts/rust/rw03-windows-apply-a2a725f-evidence/delete-post-control-ntfs/result.json`
 (SHA-256 `a27ad0f1570c4d9e6e7d2c3c9b94bfbe9fab76e9341d14cdc7f1f4f697475607`).
+For WAL, the unmounted reader could not enumerate the synthetic directory
+on the untouched pre-boot disk. After Windows had mounted it on the recovery
+boot, the same reader on a separate frozen copy found the 604 zero bytes and
+the missing rollback name. SQLite integrity, schema and every row ID in all
+four tables matched the independent control, including the size of 8,742
+committed in the WAL. The two offline results are in `wal-pristine-ntfs-r2`
+and `wal-post-control-ntfs` beside the DELETE inventory. Their SHA-256 digests
+are `9d7cc4993774804413672d67c6d5420f941ca5142b25a61606c243ab8c208b37`
+and `c57cf1af0a04a7655da00016566b665e9bf4b82a406a77ec32f72959c4bfbe34`.
 Windows acceptance requires a corrected executable to retain the acknowledged
 active YAML, original rollback, receipts and SQLite generations across
 both abrupt guest stops and reopen them in Rust and the shipping reader.
+
+The corrected storage path flushes the admitted original, its rollback name
+and the guard before replacing the active file. Before returning success it
+flushes both surviving files, the decision name and the local backup
+directories. A fresh process repeats the checks against the approved digest
+and the recorded NTFS IDs. New publication requires both roots on local NTFS.
+An existing V1 transaction with a remote backup and an already installed
+local replacement can be reconciled explicitly. The return value describes
+the observed backup bytes. The remote host controls their durability.
+The Windows x64 compiler type check for `recovery_set` and `storage_startup`
+and all 29 Fedora recovery tests passed. These checks precede the native cut
+and reboot trials of the corrected executable.
 
 #### Linux configuration replacement after process termination
 
