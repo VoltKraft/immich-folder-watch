@@ -205,6 +205,7 @@ def main():
     parser.add_argument("--dotnet", required=True, type=Path)
     parser.add_argument("--reader", required=True, type=Path)
     parser.add_argument("--output", required=True, type=Path, help="New private directory for disposable inputs and readback evidence")
+    parser.add_argument("--repair-dates", action="store_true", help="Edit the surviving remote photo's dates and verify the next checkpoint")
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", 0), Peer) as peer:
         root = args.output.resolve()
@@ -217,7 +218,11 @@ def main():
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
         thread.start()
         try:
-            result = trial(*(p.resolve(strict=True) for p in (args.worker, args.dotnet, args.reader)), root, peer)
+            inputs = [p.resolve(strict=True) for p in (args.worker, args.dotnet, args.reader)]
+            result = trial(*inputs, root, peer)
+            if args.repair_dates:
+                repair = runpy.run_path(str(Path(__file__).with_name("checkpoint_dates.py")))["after_deletion"]
+                result["dateRepair"] = repair(*inputs, root, peer, result)
             report = json.dumps(result, indent=2) + "\n"
             (root / "result.json").write_text(report, encoding="utf-8")
             print(report, end="")

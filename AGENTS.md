@@ -36,7 +36,10 @@ Exercise a [Linux bind mount](tools/rust-qa/prototype/checkpoint_mount.py) and t
 inherited NTFS permissions on the local x64 VM. For a
 [checkpoint after a local deletion](tools/rust-qa/prototype/checkpoint_deletion.py),
 verify the recoverable Immich trash request and read both generations with
-the shipping mapping and account-clock readers.
+the shipping mapping and account-clock readers. For a
+[writable restart of the shipping desktop](tools/rust-qa/prototype/shipping-handover/README.md),
+select the later checkpoint after a remote date correction and observe the
+new download, preserved clock on restart and original file identities.
 For album membership changes with other sources configured, check the
 separate upload inbox against the isolated Immich server and the alias cases
 in the album removal fixture. For GNOME chooser grants, exercise the
