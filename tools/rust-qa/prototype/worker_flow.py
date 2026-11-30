@@ -159,6 +159,47 @@ def trial(worker, folder, peer):
             "competingWriterRejected": True, **extended}
 
 
+def inbox_trial(worker, folder, peer):
+    """Reopen a verified mapping with a different file of the same size and mtime."""
+    folder.mkdir()
+    profile, media = folder / "profile", folder / "input"
+    media.mkdir()
+    env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
+    env["NO_PROXY"] = "127.0.0.1"
+
+    def run(verb, draft=None):
+        proc = subprocess.run([worker, "--profile", profile, verb], text=True, env=env,
+                              input="" if draft is None else json.dumps(draft),
+                              capture_output=True, timeout=20)
+        assert KEY not in proc.stdout + proc.stderr
+        assert proc.returncode == 0, (verb, proc.stdout, proc.stderr)
+        return json.loads(proc.stdout)
+
+    source = {"path": str(media), "mode": "uploadAll", "extensions": [".jpg"]}
+    run("save", dict(run("describe"), sources=[source], apiKey=KEY, allowInsecureHttp=True,
+                     serverUrl=f"http://127.0.0.1:{peer.server_port}/api"))
+    picture = media / "inbox.jpg"
+    picture.write_bytes(b"first inbox file")
+    before = len(peer.uploads)
+    assert run("scan")["uploaded"] == 1 and picture.exists()
+    original = picture.stat()
+    replacement = folder / "replacement.jpg"
+    replacement.write_bytes(b"other inbox file")
+    assert replacement.stat().st_size == original.st_size and not os.path.samefile(picture, replacement)
+    os.utime(replacement, ns=(original.st_atime_ns, original.st_mtime_ns))
+    os.replace(replacement, picture)
+    assert picture.stat().st_mtime_ns == original.st_mtime_ns
+    preexisting = media / "already-here.jpg"
+    preexisting.write_bytes(PHOTO)
+    run("save", dict(run("describe"), sources=[dict(source, mode="uploadNew", deleteAfterUpload=True)]))
+    assert run("scan")["uploaded"] == 1 and not picture.exists()
+    assert run("scan")["uploaded"] == 0 and preexisting.read_bytes() == PHOTO
+    assert peer.uploads[before:] == [b"first inbox file", b"other inbox file"]
+    with closing(sqlite3.connect(profile / "active" / "sync-state.db")) as db:
+        assert db.execute("SELECT count(*) FROM sync_entries").fetchone() == (0,)
+    return {"replacementUploadedBeforeDeletion": True, "existingUploadNewFilePreserved": True}
+
+
 def readiness_trial(worker, folder, peer):
     """Hold one synthetic file across real scans and observe the upload peer."""
     from contextlib import ExitStack, contextmanager
@@ -277,6 +318,7 @@ def main():
         try:
             result = trial(args.worker.resolve(), Path(temp), peer)
             result["fileReadiness"] = readiness_trial(args.worker.resolve(), Path(temp) / "readiness", peer)
+            result["uploadInbox"] = inbox_trial(args.worker.resolve(), Path(temp) / "inbox", peer)
             print(json.dumps(result, indent=2))
         finally:
             peer.shutdown()

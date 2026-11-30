@@ -48,3 +48,9 @@ The native chooser trial uses the GNOME FileChooser portal backend. It
 selects a directory with spaces, checks the returned edit and saves it.
 The scan completion notification is correlated to the running editor's
 process ID on the private session bus.
+
+The worker flow also exercises the upload inbox on native Windows and Linux.
+It replaces a previously uploaded synthetic file with another of the same size
+and modification time before reopening in `uploadNew` mode. The peer reads
+the replacement bytes before the worker removes that file. An unrelated
+pre-existing photo stays in the inbox.
