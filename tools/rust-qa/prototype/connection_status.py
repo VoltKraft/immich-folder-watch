@@ -20,6 +20,11 @@ class Peer(BaseHTTPRequestHandler):
 
     def do_GET(self):
         self.server.requests.append((self.path, self.headers.get("x-api-key") == KEY))
+        if self.server.pending_ping is not None:
+            started, release = self.server.pending_ping
+            started.set()
+            release.wait(timeout=20)
+            return
         reachable = self.server.online and self.path == ROUTES[-1]
         self.send_response(200 if reachable else 404)
         self.send_header("Content-Length", "0")
@@ -74,6 +79,7 @@ def main():
                        env=env, check=True, capture_output=True, timeout=15)
         peer.requests = []
         peer.online = True
+        peer.pending_ping = None
         server = threading.Thread(target=peer.serve_forever)
         server.start()
         rows = queue.Queue()
@@ -84,11 +90,23 @@ def main():
                 peer.online = False
                 assert rows.get(timeout=40) == {"serverReachable": False}
                 assert peer.requests == [(path, True) for path in ROUTES] * 2, peer.requests
+            completed_routes = len(peer.requests)
+            started, release = threading.Event(), threading.Event()
+            peer.pending_ping = started, release
+            pending_rows = queue.Queue()
+            try:
+                with watching(args, env, pending_rows):
+                    assert started.wait(timeout=10), "the status ping did not start"
+                assert pending_rows.get(timeout=1) is None, "published a status for the unanswered ping"
+                assert peer.requests[completed_routes:] == [(ROUTES[0], True)], peer.requests
+            finally:
+                release.set()
         finally:
             peer.shutdown()
             server.join()
         print(json.dumps({"fallback": ROUTES[-1], "statusChanges": [True, False],
-                          "routesChecked": len(peer.requests), "scanIntervalSeconds": 180}))
+                          "routesChecked": completed_routes, "scanIntervalSeconds": 180,
+                          "stoppedDuringUnansweredPing": True}))
 
 
 if __name__ == "__main__":

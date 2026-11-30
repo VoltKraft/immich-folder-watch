@@ -9,6 +9,10 @@ python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
 
 The 3.0.4 desktop receives synthetic settings and an empty data directory. It creates its own SQLite database and uploads the first original to a loopback peer. Normal Quit leaves a WAL-format database with no companion files.
 
+On workers with `inspect-legacy`, the trial reads the shipping profile immediately
+after Quit, checks its one configured folder and verifies the original file identities,
+digests and absence of SQLite companions before the controlled handover.
+
 The fixture retains the marker of this specific verified deployment and acquires the predecessor lock after Quit. A second Flatpak launch must fail before the fixture moves the entire profile directory into the `active` slot of a private profile created by the ordinary Rust executable. This same-filesystem rename preserves all data and directory inodes. The test uses the app's own private storage for the same pinned public CA bundle used by the outer test namespace. The media grant covers only this run's synthetic directory.
 
 The first Rust `scan --checkpoint` acquires and creates its own writer lock. Both the automatic startup backup and the explicit checkpoint must contain the original shipping rows, account clock and YAML. The first scan sends zero uploads, the second one adds exactly one identified original. The test moves the same directory back after the Rust writer exits and returns its actual WAL and SHM when present. The signed desktop must reconcile the folder, preserve all rows and the advanced clock, and send zero further uploads.

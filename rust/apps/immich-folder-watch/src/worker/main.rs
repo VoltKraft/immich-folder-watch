@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 mod activity;
 mod editor;
+mod legacy_inspection;
 mod profile;
 mod recovery;
 
@@ -26,7 +27,7 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
@@ -161,6 +162,30 @@ fn record(
     }
 }
 
+async fn monitor_connection(
+    http: &AccessHttp<'_>,
+    mut stopped: tokio::sync::oneshot::Receiver<()>,
+) {
+    let mut checks = std::pin::pin!(async {
+        let mut timer = tokio::time::interval(Duration::from_secs(30));
+        timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        loop {
+            timer.tick().await;
+            if emit(json!({"serverReachable":http.server_reachable().await})).is_err() {
+                break;
+            }
+        }
+    });
+    // Stop also cancels a ping whose server has not responded yet.
+    std::future::poll_fn(|cx| {
+        if std::pin::Pin::new(&mut stopped).poll(cx).is_ready() {
+            return std::task::Poll::Ready(());
+        }
+        checks.as_mut().poll(cx)
+    })
+    .await
+}
+
 async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> {
     if matches!(verb, "check-draft" | "inspect-connection") {
         return editor::check_draft(profile, verb == "inspect-connection").await;
@@ -266,17 +291,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let (end_status, status_ended) = tokio::sync::oneshot::channel::<()>();
     let monitor = async {
         if options.connection_status {
-            let check_periodically = async {
-                let mut timer = tokio::time::interval(Duration::from_secs(30));
-                timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-                loop {
-                    timer.tick().await;
-                    if emit(json!({"serverReachable":http.server_reachable().await})).is_err() {
-                        break;
-                    }
-                }
-            };
-            tokio::select! { _ = status_ended => (), _ = check_periodically => () }
+            monitor_connection(&http, status_ended).await;
         }
     };
     let subscription = async {
@@ -443,7 +458,11 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             worker.preserve_uploads_on_stop().map_err(|error| {
                 let detail =
                     activity::diagnostic(&error.to_string(), settings.immich.expose_api_key());
-                record(profile, settings, activity::Event::FileFailed(detail.clone()));
+                record(
+                    profile,
+                    settings,
+                    activity::Event::FileFailed(detail.clone()),
+                );
                 detail
             })?;
         }
@@ -516,6 +535,14 @@ async fn run() -> Result<()> {
     if args.peek().is_none() || args.peek().is_some_and(|s| s == "--help" || s == "-h") {
         println!("{USAGE}");
         return Ok(());
+    }
+    if args.peek().is_some_and(|s| s == "inspect-legacy") {
+        args.next();
+        let directory = PathBuf::from(args.next().filter(|s| !s.is_empty()).ok_or(USAGE)?);
+        if args.next().is_some() {
+            return Err(USAGE.into());
+        }
+        return emit(legacy_inspection::inspect(&directory)?);
     }
     let profile = if args.peek().is_some_and(|s| s == "--profile") {
         args.next();

@@ -134,6 +134,15 @@ def trial(root, profile, launch, exe, pins, desktop):
 
         verify_files(profile)
         result['afterShippingQuitCompanions'] = stopped_wal(profile, bare=True)
+        if 'inspect-legacy DIRECTORY' in subprocess.check_output(['/worker', '--help'], text=True):
+            originals = {p.name: (p.stat().st_ino, sha(p)) for p in (profile / 'config.yaml', profile / db_name)}
+            preview, = worker(['/worker'], 'inspect-legacy', profile)
+            assert preview == {'settings': {'status': 'decoded', 'watchFolders': 1},
+                               'occupiedNames': ['config.yaml', db_name]}
+            assert all((profile / n).stat().st_ino == inode and sha(profile / n) == digest
+                       for n, (inode, digest) in originals.items())
+            assert stopped_wal(profile, bare=True) == result['afterShippingQuitCompanions']
+            result['shippingProfileInspection'] = preview
         before = rows(profile / db_name, immutable=True)
         result['oldRows'] = before
         old_clock, = before['sync_account_status']

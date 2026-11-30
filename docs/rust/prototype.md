@@ -196,6 +196,25 @@ Use this copy to inspect an earlier state. Your current profile, media and
 Immich account retain their later changes. Switching an installed application
 to an older, writable synchronization state requires a separate handover.
 
+## Inspect a .NET test profile
+
+To see which files are present before a handover, explicitly select the
+directory containing the shipping settings. On Windows use the worker with
+the `.exe` extension.
+
+```sh
+./immich-folder-watch-worker inspect-legacy "/path/to/synthetic .NET profile"
+```
+
+`settings.status` reports whether the YAML decoded successfully, contained
+invalid text, was malformed or was missing. A decoded document includes its
+folder count. `occupiedNames` lists the observed settings, database and
+SQLite companion names. An active writer can change this list. The command
+reads the settings in place, leaves SQLite closed and omits the server URL,
+API key and folder paths. It can also inspect a directory returned by
+`restore-copy`. Starting a writer on an installed profile still requires an
+exclusive handover and a consistent backup.
+
 ## Native checks
 
 Run the ordinary worker process, its settings editor protocol and a temporary

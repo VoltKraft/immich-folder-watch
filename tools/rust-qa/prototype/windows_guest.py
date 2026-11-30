@@ -175,6 +175,8 @@ def exercise(report, inputs):
         if inputs.get("watchTiming"):
             scripts.extend([("remote_poll.py", "remotePoll"),
                             ("upload_new_final_inventory.py", "uploadNewFinalInventory")])
+        if inputs.get("inspectLegacy"):
+            scripts.append(("inspect_legacy.py", "inspectLegacy"))
         for script, name in scripts:
             try:
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []

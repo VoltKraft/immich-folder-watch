@@ -54,6 +54,8 @@ select the later checkpoint after a remote date correction and observe the
 new download, preserved clock on restart and original file identities.
 For an [in-place Flatpak handover](tools/rust-qa/prototype/shipping-handover/same-profile.md),
 verify that the returning desktop reads the Rust transfer committed in the WAL.
+For [read-only profile inspection](docs/rust/prototype.md#inspect-a-net-test-profile),
+exercise the ordinary worker beside a [synthetic active SQLite writer](tools/rust-qa/prototype/inspect_legacy.py).
 During Windows MSI handover, use the [installed WPF image trial](tools/rust-qa/instance/cross-session/transaction/image-sharing.md)
 to verify exclusion through rollback and commit on the local x64 guest.
 For album membership changes with other sources configured, check the

@@ -2,6 +2,26 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Read-only inspection before a profile handover
+
+The worker now accepts an explicitly selected .NET test directory with
+`inspect-legacy DIRECTORY`. It reads the bounded YAML through the original
+file handle and reports the number of configured folders and occupied
+database names. The command runs before private profile setup.
+The Linux x64 CLI trial observed all four original files beside an active
+SQLite WAL writer, including the WAL and SHM. Their contents and identities
+matched after the inspection. Closing the writer left two files. The trial
+also covered missing, malformed, lossy and hard-linked settings.
+[Command and output](rust/prototype.md#inspect-a-net-test-profile).
+
+The signed .NET 3.0.4 Flatpak created a second synthetic profile with one
+upload. The debug worker inspected it after Quit. The controlled handover
+then performed zero transfers on the first Rust scan, uploaded one new
+original on the next scan and returned both mappings to the signed desktop.
+The result is `artifacts/rust/prototype-profile-inspection/shipping-desktop-02/result.json`
+(SHA-256 `b5d3ed056ea852458dece7517b3bf451b0fa2d30a2e3a244c8bf98cc1b8c18e8`).
+Installed-profile writer admission remains open.
+
 ### Native packages at `286048c`
 
 In this revision, an orderly Stop or Quit makes a final local inventory of
