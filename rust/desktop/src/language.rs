@@ -27,6 +27,18 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Checking the saved connection…" => "Gespeicherte Verbindung wird geprüft…",
         "Choose folder…" => "Ordner wählen…",
         "Configuration saved" => "Konfiguration gespeichert",
+        "Monitoring changed during the check. Apply the draft again." => {
+            "Die Überwachung wurde während der Prüfung geändert. Bitte übernehmen Sie den Entwurf erneut."
+        }
+        "Monitoring could not resume with the previous settings." => {
+            "Die Überwachung mit den vorherigen Einstellungen konnte nicht fortgesetzt werden."
+        }
+        "Settings were saved, but monitoring could not start." => {
+            "Die Einstellungen wurden gespeichert. Die Überwachung konnte nicht starten."
+        }
+        "Reload the saved profile before starting monitoring." => {
+            "Laden Sie das gespeicherte Profil, bevor Sie die Überwachung starten."
+        }
         "Connection check failed" => "Verbindungsprüfung fehlgeschlagen",
         "Connection check passed" => "Verbindungsprüfung erfolgreich",
         "Connection verified and configuration applied" => {

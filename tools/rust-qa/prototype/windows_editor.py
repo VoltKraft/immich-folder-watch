@@ -164,6 +164,8 @@ try {
         $services.startupDisabled=$true
         $phase='notification'
         Click-Control 'Overview'
+        Click-Control 'Stop watching' 'Button'
+        $null=Find-Control 'Watching stopped'
         $state=0
         $null=[NativeEditor]::SHQueryUserNotificationState([ref]$state)
         $services.shellNotificationState=$state

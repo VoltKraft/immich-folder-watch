@@ -19,7 +19,7 @@ use std::{
 
 const EXTENSIONS: &str = include_str!("default-extensions.txt");
 
-fn hex(bytes: [u8; 32]) -> String {
+pub(super) fn hex(bytes: [u8; 32]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
@@ -159,7 +159,7 @@ fn keep_exact(dir: &Directory, name: &str, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
-pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
+fn read_edit() -> Result<Value> {
     let mut input = Vec::new();
     io::stdin()
         .take(MAX_FILE_BYTES as u64 + 1)
@@ -167,7 +167,53 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
     if input.len() > MAX_FILE_BYTES {
         return Err("settings exceed the size limit".into());
     }
-    let edit: Value = serde_json::from_slice(&input).map_err(|_| "invalid editor JSON")?;
+    serde_json::from_slice(&input).map_err(|_| "invalid editor JSON".into())
+}
+
+async fn verify(checked: &ifw_persistence::config_yaml::RuntimeConfig) -> Result<()> {
+    let errors = checked
+        .local_errors(super::exists)
+        .map_err(|_| "invalid server URL")?;
+    if let Some(first) = errors.first() {
+        return Err(first.to_string().into());
+    }
+    let (ok, result) = super::check_access(checked).await?;
+    if !ok {
+        let missing: Vec<_> = result["permissions"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|p| p["required"] == true && p["state"] == "Failed")
+            .filter_map(|p| p["name"].as_str())
+            .collect();
+        let mut error = String::from(
+            "Immich did not accept the proposed connection, key or required permissions; settings were preserved",
+        );
+        if !missing.is_empty() {
+            error.push_str(" (");
+            error.push_str(&missing.join(", "));
+            error.push(')');
+        }
+        return Err(error.into());
+    }
+    Ok(())
+}
+
+/// Check a live editor draft while the previous worker still owns the writer.
+pub async fn check_draft(profile: &Profile) -> Result<Value> {
+    let edit = read_edit()?;
+    let (_, doc) = profile.configuration()?;
+    let proposed = candidate(&doc, &edit, &profile.live)?;
+    let checked = decode_with_profile(&proposed, TEXT)?
+        .into_editable()?
+        .runtime_settings(&profile.live)?;
+    profile.check_sources(&checked)?;
+    verify(&checked).await?;
+    Ok(json!({"ok":true}))
+}
+
+pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
+    let edit = read_edit()?;
     let lock = PrivateProfileWriter::acquire_selected(&ConfigDirectory::open(&profile.live)?)?;
     transaction::recover(profile, &lock)?;
     let config_name = OsStr::new("config.yaml");
@@ -183,16 +229,7 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
         .runtime_settings(&profile.live)?;
     profile.check_sources(&checked)?;
     if verify_access {
-        let errors = checked
-            .local_errors(super::exists)
-            .map_err(|_| "invalid server URL")?;
-        if let Some(first) = errors.first() {
-            return Err(first.to_string().into());
-        }
-        let (ok, _) = super::check_access(&checked).await?;
-        if !ok {
-            return Err("Immich did not accept the proposed connection, key or required permissions; settings were preserved".into());
-        }
+        verify(&checked).await?;
     }
     if read_held(&mut original)? != original_data {
         return Err("configuration changed before saving".into());

@@ -39,12 +39,21 @@ class DesktopPeer(Peer):
         return self.respond(400, {})
 
     def dispatch(self):
+        if self.headers.get('x-api-key') == 'valid-during-initial-check-only':
+            if self.path == '/api/server/ping':
+                self.server.transient_checks += 1
+            if self.server.transient_checks == 1:
+                self.headers.replace_header('x-api-key', KEY)
+        if self.command == 'PATCH' and self.path == '/api/albums/not-a-valid-id' and self.server.vanish_after_checks:
+            self.server.vanish_after_checks -= 1
+            if self.server.vanish_after_checks == 0:
+                self.server.vanish_source.rename(self.server.vanish_source.with_suffix('.moved'))
         if self.path in ('/api/albums', '/api/albums/test-album/assets'):
             self.album()
         else:
             Peer.do_GET(self)
 
-    do_GET = do_POST = do_PUT = dispatch
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = dispatch
 
 
 def wait_for(callback, description, timeout=18):
@@ -85,6 +94,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
         peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), DesktopPeer))
         peer.uploads, peer.albums, peer.assignments = [], [], []
         peer.http_log = output / "peer.log"
+        peer.transient_checks = 0
+        peer.vanish_after_checks = 0
         threading.Thread(target=peer.serve_forever, daemon=True).start()
         stack.callback(peer.shutdown)
         url = f'http://127.0.0.1:{peer.server_port}/api'
@@ -323,11 +334,26 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
                      'selected directory returned by the native chooser')
             return {'chooserProcess': pid, 'selectedDirectory': media.name, 'editorMatched': True}
 
+        def worker_pid():
+            for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
+                try:
+                    children_ids = child_list.read_text().split()
+                except FileNotFoundError:
+                    continue
+                for pid in children_ids:
+                    try:
+                        p = Path('/proc') / pid
+                        if (p / 'exe').resolve().name == 'immich-folder-watch-worker' and b'watch' in (p / 'cmdline').read_bytes().split(b'\0'):
+                            return int(pid)
+                    except FileNotFoundError:
+                        continue
+            return None
         control('Profile opened')
         time.sleep(2)
         tap(0xff1b)
         time.sleep(.5)
         focus_editor()
+        assert worker_pid() is None
         snapshot('overview')
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
@@ -371,22 +397,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
             click(startup)
             wait_for(lambda: not entry.exists() and not startup_state(), 'disabled GNOME startup')
         click('Overview')
-        click('Start watching')
+        control('Stop watching', ('button',))
         control('0 uploaded', ('label',), prefix=True)
-        def worker_pid():
-            for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
-                try:
-                    children_ids = child_list.read_text().split()
-                except FileNotFoundError:
-                    continue
-                for pid in children_ids:
-                    try:
-                        p = Path('/proc') / pid
-                        if (p / 'exe').resolve().name == 'immich-folder-watch-worker' and (p / 'cmdline').read_bytes().endswith(b'watch\0'):
-                            return int(pid)
-                    except FileNotFoundError:
-                        continue
-            return None
         initial_worker = wait_for(worker_pid, 'actual watch process')
         first_pid = app.pid
         key(0xffe9, True)
@@ -410,13 +422,82 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
         control('1 uploaded', ('label',), prefix=True)
         snapshot('uploaded')
         assert peer.uploads == [PHOTO]
+        previous_config = (profile / 'active/config.yaml').read_bytes()
+        click('Connection')
+        click('Check saved connection')
+        control('Connection check passed', ('label',), prefix=True)
+        assert worker_pid() == initial_worker
+        type_field('API key', 'rejected-live-key')
+        click('Save and apply')
+        control('Immich did not accept', ('label',), prefix=True)
+        assert (profile / 'active/config.yaml').read_bytes() == previous_config
+        click('Overview')
+        control('Stop watching', ('button',))
+        assert worker_pid() == initial_worker
+        click('Connection')
+        type_field('API key', 'valid-during-initial-check-only')
+        click('Save and apply')
+        wait_for(lambda: peer.transient_checks == 2, 'second permission check under the writer')
+        control('Immich did not accept', ('label',), prefix=True)
+        assert (profile / 'active/config.yaml').read_bytes() == previous_config
+        click('Overview')
+        wait_for(lambda: worker_pid() and worker_pid() != initial_worker, 'restored watcher with the previous saved revision')
+        control('0 uploaded', ('label',), prefix=True)
+        recovered = b'after a rejected edit'
+        (media / 'recovered.jpg').write_bytes(recovered)
+        wait_for(lambda: peer.uploads == [PHOTO, recovered], 'previous source after a rejected apply', 30)
+        click('Connection')
+        type_field('API key', KEY)
+        click('Folders')
+        click('Add folder')
+        added = work / 'added-live'
+        added.mkdir()
+        type_field('Local folder', str(added))
+        click('Save and apply')
+        control('Connection verified and configuration applied', ('label',))
+        click('Overview')
+        control('Stop watching', ('button',))
+        wait_for(worker_pid, 'watcher with the new saved revision')
+        control('0 uploaded', ('label',), prefix=True)
+        new_source = b'from the added folder'
+        (added / 'added.jpg').write_bytes(new_source)
+        wait_for(lambda: peer.uploads == [PHOTO, recovered, new_source], 'new source after a live apply', 30)
+        click('Folders')
+        click('Add folder')
+        disappearing = work / 'moved-before-restart'
+        disappearing.mkdir()
+        type_field('Local folder', str(disappearing))
+        peer.vanish_source, peer.vanish_after_checks = disappearing, 2
+        click('Save and apply')
+        control('Settings were saved, but monitoring could not start.', ('label',), prefix=True)
+        assert not disappearing.exists() and worker_pid() is None
+        stored = json.loads(subprocess.check_output([str(worker), '--profile', str(profile), 'describe']))
+        assert any(s['path'] == str(disappearing) for s in stored['sources'])
+        disappearing.with_suffix('.moved').rename(disappearing)
+        stale = subprocess.run([str(worker), '--profile', str(profile), 'watch', '--expect-revision',
+                                state['revision']], input='', text=True, capture_output=True, timeout=10)
+        assert stale.returncode != 0 and 'Saved settings changed' in stale.stderr
+        click('Overview')
+        click('Start watching')
+        control('Stop watching', ('button',))
+        wait_for(worker_pid, 'manual restart after restoring the directory')
         click('Stop watching')
         control('Watching stopped', ('label',))
+        assert worker_pid() is None
         click('Quit')
         assert app.wait(timeout=10) == 0
         app = run([str(exe), '--profile', str(profile)], 'desktop-reopened.log')
         control('Profile opened')
         control('Last successful sync:', ('label',), prefix=True)
+        control('Stop watching', ('button',))
+        wait_for(worker_pid, 'foreground automatic watch')
+        control('0 uploaded', ('label',), prefix=True)
+        reopened_file = b'from a normal desktop restart'
+        (added / 'reopened.jpg').write_bytes(reopened_file)
+        expected_uploads = [PHOTO, recovered, new_source, reopened_file]
+        wait_for(lambda: peer.uploads == expected_uploads, 'foreground restart upload', 30)
+        click('Stop watching')
+        control('Watching stopped', ('label',))
         click('Folders')
         control(str(media), ('toggle button',))
         select('Synchronization mode', 'Upload all files')
@@ -428,7 +509,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
         click('Scan once')
         control('0 uploaded', ('label',), prefix=True)
         snapshot('reopened')
-        assert peer.uploads == [PHOTO] and peer.assignments == ['synthetic-photo-id']
+        assert peer.uploads == expected_uploads and peer.assignments == ['synthetic-photo-id'] * 2
         assert any('Worker: Scan finished. Uploaded 1' in name for _, name in reports['reopened'])
 
         server = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), sync_flow.Peer))
@@ -492,6 +573,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
                    'protocol': 'Wayland', 'virtualMonitor': '1024x768', 'newAssetRequests': len(peer.uploads),
                    'desktopPidAcrossClose': first_pid, 'workerPidAcrossClose': initial_worker, 'gracefulQuit': True,
                    'uploadedBytes': len(PHOTO), 'albumAssignments': peer.assignments, 'savedFolderReopened': True,
+                   'freshProfileIdle': True, 'foregroundWatch': True, 'explicitStop': True,
+                   'connectionCheckKeptWatching': True, 'rejectedLiveApplyKeptWatching': True, 'previousWatchRestoredAfterSecondRefusal': True,
+                   'newFolderAfterLiveApply': True, 'savedSettingsRestartFailureShown': True,
+                   'staleRevisionWatchRefused': True,
                    'activityAfterRestart': True, 'uploadAllAfterRestart': True, 'scanAfterRestart': True,
                    'twoWayUploadedBytes': len(sync_flow.NEW), 'twoWayDownloadedBytes': len(sync_flow.EXISTING),
                    'liveFileProgress': ['download', 'upload'],

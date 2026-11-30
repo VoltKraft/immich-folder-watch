@@ -23,7 +23,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|scan|watch|updates\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|scan|watch|updates\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Use watch --expect-revision HASH to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 fn emit(value: Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
@@ -93,7 +93,15 @@ fn record(
     }
 }
 
-async fn command(profile: &Profile, verb: &str, progress: bool) -> Result<()> {
+async fn command(
+    profile: &Profile,
+    verb: &str,
+    progress: bool,
+    expected: Option<&str>,
+) -> Result<()> {
+    if verb == "check-draft" {
+        return emit(editor::check_draft(profile).await?);
+    }
     if matches!(verb, "save" | "apply") {
         return emit(editor::save(profile, verb == "apply").await?);
     }
@@ -102,6 +110,11 @@ async fn command(profile: &Profile, verb: &str, progress: bool) -> Result<()> {
         return emit(editor::describe(profile, &doc)?);
     }
     let digest = doc.original_sha256();
+    if expected.is_some_and(|revision| revision != editor::hex(digest)) {
+        return Err(
+            "Saved settings changed before monitoring could start. Reload the profile.".into(),
+        );
+    }
     let draft = doc.into_editable()?.runtime_settings(&profile.live)?;
     profile.check_sources(&draft)?;
     let rejected = draft
@@ -327,10 +340,19 @@ async fn run() -> Result<()> {
         .ok_or(USAGE)?;
     let progress = matches!(verb.as_str(), "scan" | "watch")
         && args.next_if(|value| value == "--progress").is_some();
+    let expected = if verb == "watch" && args.next_if(|v| v == "--expect-revision").is_some() {
+        Some(
+            args.next()
+                .and_then(|v| v.into_string().ok())
+                .ok_or(USAGE)?,
+        )
+    } else {
+        None
+    };
     if args.next().is_some()
         || !matches!(
             verb.as_str(),
-            "describe" | "save" | "apply" | "check" | "scan" | "watch" | "updates"
+            "describe" | "save" | "apply" | "check" | "check-draft" | "scan" | "watch" | "updates"
         )
     {
         return Err(USAGE.into());
@@ -345,5 +367,11 @@ async fn run() -> Result<()> {
                            "releaseUrl": release.url, "available": release.newer}),
         );
     }
-    command(&Profile::open(&profile)?, &verb, progress).await
+    command(
+        &Profile::open(&profile)?,
+        &verb,
+        progress,
+        expected.as_deref(),
+    )
+    .await
 }

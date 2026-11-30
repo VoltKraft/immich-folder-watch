@@ -30,8 +30,12 @@ pub struct App {
     lifecycle: DesktopLifecycle,
     recreate_on_hide: bool,
     pub(crate) suspended: bool,
-    restart_after_watch: bool,
-    auto_watch: bool,
+    after_watch: Option<Action>,
+    first_open: bool,
+    paused: bool,
+    restore_on_rejection: bool,
+    watch_start_error: Option<&'static str>,
+    apply_note: Option<(String, bool)>,
     worker: PathBuf,
     updates: Option<serde_json::Value>,
     notifications: crate::notifications::Notifications,
@@ -42,6 +46,7 @@ pub struct App {
     selected: Option<usize>,
     picker: Option<(usize, std::sync::mpsc::Receiver<crate::picker::Selection>)>,
     running: Option<Running>,
+    inspection: Option<Running>,
     stopping: bool,
     close_prompt: bool,
     quit_after_work: bool,
@@ -79,12 +84,17 @@ impl App {
             selected: None,
             picker: None,
             running: None,
+            inspection: None,
             desktop,
             lifecycle,
             recreate_on_hide: false,
             suspended: false,
-            restart_after_watch: false,
-            auto_watch: background,
+            after_watch: None,
+            first_open: true,
+            paused: false,
+            restore_on_rejection: false,
+            watch_start_error: None,
+            apply_note: None,
             stopping: false,
             close_prompt: false,
             quit_after_work: false,
@@ -105,28 +115,49 @@ impl App {
     }
 
     fn start(&mut self, _ctx: &egui::Context, action: Action) {
-        if self.running.is_some() {
+        let inspect_while_watching =
+            matches!(action, Action::Apply | Action::Check | Action::Updates)
+                && self.watching()
+                && !self.stopping;
+        if self.inspection.is_some() || (self.running.is_some() && !inspect_while_watching) {
             return;
+        }
+        if action == Action::Apply {
+            self.apply_note = None;
         }
         let payload = if matches!(action, Action::Save | Action::Apply) {
             let Some(draft) = &self.draft else {
                 return;
             };
             match draft.save_payload() {
-                Ok(value) => Some(value),
+                Ok(value) => controller::Input::Draft(value),
                 Err(e) => {
+                    self.apply_note = Some((e.into(), true));
                     self.notice(e.into(), true);
                     return;
                 }
             }
+        } else if action == Action::Watch {
+            let Some(revision) = self
+                .draft
+                .as_ref()
+                .and_then(|d| d.document["revision"].as_str())
+            else {
+                self.notice(
+                    "Reload the saved profile before starting monitoring.".into(),
+                    true,
+                );
+                return;
+            };
+            controller::Input::WatchRevision(revision.to_owned())
         } else {
-            None
+            controller::Input::None
         };
         self.status = match action {
             Action::Describe => "Opening profile…",
             Action::Updates => "Checking for updates…",
             Action::Save => "Saving configuration…",
-            Action::Apply => "Checking access and applying configuration…",
+            Action::Apply | Action::CheckDraft => "Checking access and applying configuration…",
             Action::Check => "Checking the saved connection…",
             Action::Scan => "Scanning watched folders…",
             Action::Watch => "Watching folders…",
@@ -134,18 +165,34 @@ impl App {
         .into();
         self.error = false;
         self.stopping = false;
-        self.running = Some(controller::start(
+        let request = if inspect_while_watching && action == Action::Apply {
+            Action::CheckDraft
+        } else {
+            action
+        };
+        let process = controller::start(
             self.worker.clone(),
             self.profile.clone(),
-            action,
+            request,
             payload,
             self.desktop.control.clone(),
-        ));
+        );
+        if inspect_while_watching {
+            self.inspection = Some(process);
+            self.apply_note = Some((self.status.clone(), false));
+        } else {
+            self.running = Some(process);
+        }
     }
     fn notice(&mut self, text: String, error: bool) {
         self.error = error;
         self.status.clone_from(&text);
         self.add_log(text);
+    }
+    fn watching(&self) -> bool {
+        self.running
+            .as_ref()
+            .is_some_and(|r| r.action == Action::Watch)
     }
     fn add_log(&mut self, text: String) {
         if self.log.len() == 120 {
@@ -170,6 +217,48 @@ impl App {
         });
     }
     fn receive(&mut self, ctx: &egui::Context) {
+        while let Some(check) = self.inspection.as_ref() {
+            use std::sync::mpsc::TryRecvError;
+            let action = check.action;
+            let result = match check.events.try_recv() {
+                Ok(Event::Finished(result)) => result,
+                Ok(Event::Report(value)) if action != Action::CheckDraft => {
+                    self.report(action, value);
+                    self.apply_note = Some((self.status.clone(), self.error));
+                    continue;
+                }
+                Ok(_) => continue,
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    Err("The worker controller exited unexpectedly".into())
+                }
+            };
+            self.inspection = None;
+            if self.quit_after_work {
+                break;
+            }
+            match result {
+                Ok(()) if action != Action::CheckDraft => {}
+                Ok(()) if self.watching() && !self.stopping => {
+                    self.after_watch = Some(Action::Apply);
+                    self.stop();
+                }
+                Ok(()) => {
+                    self.apply_note = Some((
+                        "Monitoring changed during the check. Apply the draft again.".into(),
+                        true,
+                    ));
+                }
+                Err(error) => {
+                    if action != Action::Updates {
+                        self.notifications
+                            .access_failed(self.german(), &self.desktop.primary);
+                    }
+                    self.apply_note = Some((error.clone(), true));
+                    self.notice(error, true);
+                }
+            }
+        }
         if let Some(receive) = &self.autostart_request {
             match receive.try_recv() {
                 Ok(value) => {
@@ -216,56 +305,89 @@ impl App {
                 Ok(Event::Transfer(active)) => self.active_transfer = active,
                 Ok(Event::Report(value)) => self.report(action, value),
                 Ok(Event::Finished(result)) => {
-                    self.running = None;
-                    self.active_transfer = None;
-                    self.stopping = false;
-                    match result {
-                        Err(e) => {
-                            let german = self.german();
-                            match action {
-                                Action::Watch => {
-                                    self.notifications
-                                        .watch(true, german, &self.desktop.primary)
-                                }
-                                Action::Scan => {
-                                    self.notifications.scan(true, german, &self.desktop.primary)
-                                }
-                                Action::Apply | Action::Check => self
-                                    .notifications
-                                    .access_failed(german, &self.desktop.primary),
-                                _ => {}
-                            }
-                            self.notice(e, true);
-                        }
-                        Ok(()) => {
-                            if action == Action::Watch && !self.error {
-                                self.notice("Watching stopped".into(), false);
-                            }
-                            if !self.error
-                                && !self.quit_after_work
-                                && ((action == Action::Watch
-                                    && std::mem::take(&mut self.restart_after_watch))
-                                    || (action == Action::Describe
-                                        && std::mem::take(&mut self.auto_watch)
-                                        && self.configured()))
-                            {
-                                self.start(ctx, Action::Watch);
-                            }
-                        }
-                    }
-                    if self.quit_after_work && self.running.is_none() {
-                        let command = self.lifecycle.background_stopped();
-                        self.host(ctx, command);
-                    }
+                    self.finished(ctx, action, result);
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    self.running = None;
-                    self.active_transfer = None;
-                    self.notice("The worker controller exited unexpectedly".into(), true);
+                    self.finished(
+                        ctx,
+                        action,
+                        Err("The worker controller exited unexpectedly".into()),
+                    );
                     break;
                 }
             }
+        }
+        if self.quit_after_work && self.running.is_none() && self.inspection.is_none() {
+            let command = self.lifecycle.background_stopped();
+            self.host(ctx, command);
+        }
+    }
+    fn finished(&mut self, ctx: &egui::Context, action: Action, result: Result<(), String>) {
+        self.running = None;
+        self.active_transfer = None;
+        self.stopping = false;
+        let after_watch = if action == Action::Watch {
+            self.after_watch.take()
+        } else {
+            None
+        };
+        let first_open = action == Action::Describe && std::mem::take(&mut self.first_open);
+        let restore = action == Action::Apply && std::mem::take(&mut self.restore_on_rejection);
+        match result {
+            Err(error) => {
+                let german = self.german();
+                let mut message = error;
+                match action {
+                    Action::Watch => {
+                        if let Some(context) = self.watch_start_error.take() {
+                            message =
+                                format!("{} {message}", crate::language::text(german, context));
+                            self.apply_note = Some((message.clone(), true));
+                        }
+                        self.notifications
+                            .watch(true, german, &self.desktop.primary);
+                    }
+                    Action::Scan => self.notifications.scan(true, german, &self.desktop.primary),
+                    Action::Apply | Action::Check => {
+                        self.notifications
+                            .access_failed(german, &self.desktop.primary);
+                        if action == Action::Apply {
+                            self.apply_note = Some((message.clone(), true));
+                        }
+                    }
+                    _ => {}
+                }
+                self.notice(message, true);
+                if restore && !self.quit_after_work {
+                    // The draft retains the revision of the previous saved settings.
+                    // The new writer checks that revision before starting a scan.
+                    self.watch_start_error =
+                        Some("Monitoring could not resume with the previous settings.");
+                    self.start(ctx, Action::Watch);
+                }
+            }
+            Ok(()) if !self.quit_after_work => match action {
+                Action::Watch => {
+                    self.watch_start_error = None;
+                    if let Some(next) = after_watch {
+                        self.restore_on_rejection = next == Action::Apply;
+                        self.start(ctx, next);
+                    } else {
+                        self.notice("Watching stopped".into(), false);
+                    }
+                }
+                Action::Describe if first_open && self.configured() => {
+                    self.start(ctx, Action::Watch)
+                }
+                Action::Apply if !self.dirty && !self.paused && self.configured() => {
+                    self.watch_start_error =
+                        Some("Settings were saved, but monitoring could not start.");
+                    self.start(ctx, Action::Watch);
+                }
+                _ => {}
+            },
+            Ok(()) => {}
         }
     }
     fn german(&self) -> bool {
@@ -283,6 +405,7 @@ impl App {
     fn report(&mut self, action: Action, report: Value) {
         let german = self.german();
         match action {
+            Action::CheckDraft => {}
             Action::Updates => {
                 let available = report["available"].as_bool().unwrap_or(false);
                 self.notice(
@@ -314,6 +437,14 @@ impl App {
                         for line in lines.iter().filter_map(Value::as_str) {
                             self.add_log(line.to_owned());
                         }
+                    }
+                    if action == Action::Apply {
+                        self.apply_note = Some((
+                            "Connection verified and configuration applied".into(),
+                            false,
+                        ));
+                    } else {
+                        self.apply_note = None;
                     }
                     self.draft = Some(draft);
                     self.dirty = false;
@@ -358,6 +489,7 @@ impl App {
                 self.notice(message, !ok);
             }
             Action::Scan | Action::Watch => {
+                self.watch_start_error = None;
                 if let Some(stamp) = report["lastSuccessfulSync"].as_str() {
                     self.last_sync = Some(stamp.into());
                 }
@@ -444,7 +576,7 @@ impl App {
                 self.quit_after_work = true;
                 if self.running.is_some() {
                     self.stop();
-                } else {
+                } else if self.inspection.is_none() {
                     let next = self.lifecycle.background_stopped();
                     self.host(ctx, next);
                 }
@@ -476,9 +608,13 @@ impl App {
                     .as_ref()
                     .is_some_and(|r| r.action == Action::Watch)
                 {
-                    self.restart_after_watch = true;
+                    if self.stopping || self.inspection.is_some() {
+                        return;
+                    }
+                    self.after_watch = Some(Action::Watch);
                     self.stop();
                 } else if self.running.is_none() && self.configured() && !self.dirty {
+                    self.paused = false;
                     self.start(ctx, Action::Watch);
                 } else {
                     self.notice(
@@ -534,6 +670,7 @@ impl App {
                     .add_enabled(!self.stopping, egui::Button::new(tr(ui, "Stop watching")))
                     .clicked()
                 {
+                    self.paused = true;
                     self.stop();
                 }
                 if ui.button(tr(ui, "Minimize")).clicked() {
@@ -546,6 +683,7 @@ impl App {
                     .add_enabled(ready, egui::Button::new(tr(ui, "Start watching")))
                     .clicked()
                 {
+                    self.paused = false;
                     self.start(ui.ctx(), Action::Watch);
                 }
                 if ui
@@ -933,6 +1071,15 @@ impl eframe::App for App {
         });
         egui::Panel::bottom("profile-actions").show(ui, |ui| {
             ui.add_space(4.0);
+            if let Some((message, failed)) = &self.apply_note
+                && self.status != *message
+            {
+                if *failed {
+                    ui.colored_label(ui.visuals().error_fg_color, tr(ui, message));
+                } else {
+                    ui.label(tr(ui, message));
+                }
+            }
             ui.horizontal_wrapped(|ui| {
                 if self.running.is_some() {
                     ui.spinner();
@@ -944,6 +1091,18 @@ impl eframe::App for App {
                 }
                 if self.dirty {
                     ui.strong(tr(ui, "Unsaved changes"));
+                }
+                if self.dirty
+                    && self.page != Page::Connection
+                    && (self.running.is_none() || self.watching())
+                    && ui
+                        .add_enabled(
+                            !self.stopping && self.picker.is_none() && self.inspection.is_none(),
+                            egui::Button::new(tr(ui, "Save and apply")),
+                        )
+                        .clicked()
+                {
+                    self.start(ui.ctx(), Action::Apply);
                 }
                 if ui
                     .add_enabled(
@@ -980,18 +1139,12 @@ impl eframe::App for App {
                     if self.page == Page::Overview {
                         self.overview(ui);
                     } else {
-                        if self
-                            .running
-                            .as_ref()
-                            .is_some_and(|r| r.action == Action::Watch)
-                        {
-                            ui.label(tr(
-                                ui,
-                                "Stop watching on the Overview tab to edit this profile.",
-                            ));
-                        }
                         ui.add_enabled_ui(
-                            self.running.is_none() && self.picker.is_none() && self.draft.is_some(),
+                            (self.running.is_none() || self.watching())
+                                && !self.stopping
+                                && self.inspection.is_none()
+                                && self.picker.is_none()
+                                && self.draft.is_some(),
                             |ui| match self.page {
                                 Page::Folders => self.folders(ui, frame),
                                 Page::Connection => self.connection(ui),

@@ -13,6 +13,7 @@ pub enum Action {
     Updates,
     Save,
     Apply,
+    CheckDraft,
     Check,
     Scan,
     Watch,
@@ -24,6 +25,7 @@ impl Action {
             Self::Updates => "updates",
             Self::Save => "save",
             Self::Apply => "apply",
+            Self::CheckDraft => "check-draft",
             Self::Check => "check",
             Self::Scan => "scan",
             Self::Watch => "watch",
@@ -35,6 +37,12 @@ pub enum Event {
     Report(Value),
     Transfer(Option<LiveTransfer>),
     Finished(Result<(), String>),
+}
+
+pub enum Input {
+    None,
+    Draft(Value),
+    WatchRevision(String),
 }
 
 pub struct LiveTransfer {
@@ -88,7 +96,7 @@ pub fn start(
     worker: PathBuf,
     profile: Option<PathBuf>,
     action: Action,
-    draft: Option<Value>,
+    input: Input,
     wake: Control,
 ) -> Running {
     let (send, events) = mpsc::sync_channel(16);
@@ -99,7 +107,7 @@ pub fn start(
             &worker,
             profile.as_deref(),
             action,
-            draft,
+            input,
             (stop_on_exit, until_stopped),
             &send,
             &wake,
@@ -118,7 +126,7 @@ fn run(
     worker: &Path,
     profile: Option<&Path>,
     action: Action,
-    draft: Option<Value>,
+    request: Input,
     stop: (mpsc::Sender<()>, Receiver<()>),
     send: &SyncSender<Event>,
     wake: &Control,
@@ -138,6 +146,9 @@ fn run(
     if transfers {
         command.arg("--progress");
     }
+    if let Input::WatchRevision(revision) = &request {
+        command.args(["--expect-revision", revision]);
+    }
     let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -148,7 +159,7 @@ fn run(
     let error_reader = thread::spawn(move || read_diagnostics(stderr));
     let mut input = child.stdin.take().expect("configured stdin pipe");
     let input_writer = thread::spawn(move || -> Result<(), String> {
-        if let Some(draft) = draft {
+        if let Input::Draft(draft) = request {
             serde_json::to_writer(&mut input, &draft)
                 .map_err(|e| format!("Could not send settings ({e})"))?;
             input.write_all(b"\n").map_err(|e| e.to_string())?;

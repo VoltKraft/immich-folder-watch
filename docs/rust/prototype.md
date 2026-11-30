@@ -27,8 +27,15 @@ database in `active` and its backups in the sibling `backups` directory.
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.
 
-To change folders, the connection or settings during monitoring, use Stop watching
-on the overview. Apply the changes and start watching again. The overview shows
+Opening a configured profile starts monitoring. A fresh profile stays idle.
+To change folders or the connection while monitoring, edit the draft and select
+Save and apply. The existing watcher continues during the initial access check.
+After a successful check the watcher finishes its current scan. The editor checks
+access again under the profile lock, saves the draft and starts monitoring with
+the saved revision. If this second check fails, it resumes with the previous
+saved revision and keeps the draft for correction. A failed restart appears
+in the editor. Use Stop watching on the overview to pause for the rest of
+the session. Offline Save is available while paused. The overview shows
 the completed scan totals. A failed download stays pending for the next scan.
 
 Choose a media folder outside the prototype profile. The worker refuses a
@@ -59,10 +66,11 @@ release, which currently belongs to the shipping .NET application. Closing
 the editor keeps background monitoring active. Open the program again to show
 the current session. Quit stops its worker.
 
-The worker supports `describe`, `save`, `apply`, `check`, `scan`, `watch` and
+The worker supports `describe`, `save`, `apply`, `check`, `check-draft`, `scan`, `watch` and
 `updates`.
 It reads a settings edit as JSON on standard input. Use the revision from
 `describe` when saving. A blank replacement key keeps the existing key.
+Use `watch --expect-revision HASH` to bind monitoring to the saved revision.
 A line containing `stop`, or closing standard input, ends a watch session.
 Pass `--progress` after `scan` or `watch` for newline-delimited JSON events.
 A `transfer` object identifies the in-flight request. A null value clears it
@@ -94,7 +102,11 @@ python3 -B tools/rust-qa/prototype/settings_races.py /absolute/path/to/immich-fo
 On an isolated Immich 3.4.2 server the ordinary Linux worker verified its ten
 permissions, uploaded a generated PNG, assigned it to one album and downloaded
 the identical original to a second private profile. Subsequent scans of both
-profiles preserved the single asset. With the ten scoped permissions Immich
+profiles preserved the single asset. In a separate trial Immich accepted an
+upload and refused its album assignment. The worker retained the local original.
+After the test account gained album access and the worker restarted, the album
+contained the same asset ID and original bytes. Only then did the worker remove
+the local copy selected for deletion after upload. With the ten scoped permissions Immich
 3.4.2 refuses a WebSocket session. Periodic synchronization continues with
 that key. A separate disposable account key with the server's `all` permission
 received a remote upload through `/api/socket.io/` within seconds with a
