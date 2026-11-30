@@ -259,6 +259,71 @@ fn live_files(directory: &Path) -> Result<Vec<u8>, Box<dyn Error>> {
     Ok(result.stdout)
 }
 
+#[cfg(windows)]
+fn reserve_original(
+    area: &Path,
+    startup: StartupProfile<'_>,
+    cutoff: UtcTicks,
+) -> Result<(), Box<dyn Error>> {
+    let sequence = startup.sequence + 400;
+    let mut editor = open_editor(startup.directory)?;
+    let session = StorageSession::start(startup, |_| {}, || cutoff)?;
+    let mut drained = session.quiesce()?;
+    let (checked, expected) = prepare_editor(&mut editor)?;
+    let backed = checked.back_up(&mut drained, sequence)?;
+    let proposed = backed.proposed_sha256();
+    if backed.generation().config.sha256 != expected.original_sha256()
+        || proposed != expected.proposed_sha256()
+    {
+        return Err("the reserved settings do not belong to the checked edit".into());
+    }
+    fs::write(area.join("checked.yaml"), expected.yaml())?;
+    backed.reserve_original()?;
+    println!(
+        "{{\"sequence\":{sequence},\"proposed\":{proposed:?},\"pid\":{}}}",
+        std::process::id()
+    );
+    Ok(())
+}
+
+#[cfg(windows)]
+fn recover_original(
+    mode: &str,
+    directory: &str,
+    sequence: &str,
+    id: &str,
+    approved: &str,
+) -> Result<(), Box<dyn Error>> {
+    use ifw_persistence::recovery::{inspect_settings_original, withdraw_settings_publication};
+    let area = marked_area(directory)?;
+    let recover = if mode == "--inspect-original" {
+        inspect_settings_original
+    } else {
+        withdraw_settings_publication
+    };
+    match recover(
+        &area.join("profile"),
+        &area.join("backups"),
+        sequence.parse()?,
+        digest(id)?,
+        digest(approved)?,
+    ) {
+        Ok(generation) => println!(
+            "{{\"sequence\":{},\"profileId\":{:?},\"original\":{:?},\"snapshot\":{:?},\"pid\":{}}}",
+            generation.sequence,
+            generation.profile_id,
+            generation.config.sha256,
+            generation.snapshot.sha256,
+            std::process::id()
+        ),
+        Err(CheckpointError::Recovery(RecoveryError::ConfigApprovalMismatch)) => {
+            println!("{{\"refused\":\"config-approval-mismatch\"}}");
+        }
+        Err(other) => return Err(other.into()),
+    }
+    Ok(())
+}
+
 #[cfg(target_os = "linux")]
 fn publish_settings(
     area: &Path,
@@ -400,6 +465,12 @@ fn reopen_published(directory: &str, approved: &str) -> Result<(), Box<dyn Error
 
 fn main() -> Result<(), Box<dyn Error>> {
     let supplied: Vec<_> = std::env::args().skip(1).collect();
+    #[cfg(windows)]
+    if let [mode, directory, sequence, id, approved] = supplied.as_slice()
+        && matches!(mode.as_str(), "--inspect-original" | "--withdraw-original")
+    {
+        return recover_original(mode, directory, sequence, id, approved);
+    }
     #[cfg(target_os = "linux")]
     if let [mode, directory, sequence, id, approved] = supplied.as_slice()
         && mode == "--resume-publish"
@@ -445,7 +516,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 && matches!(
                     flag.as_str(),
                     "--publish-settings" | "--publish-and-restart"
-                )) =>
+                ))
+                || (cfg!(windows) && flag == "--reserve-original") =>
         {
             (Some(flag.as_str()), rest)
         }
@@ -488,6 +560,10 @@ fn main() -> Result<(), Box<dyn Error>> {
             cutoff,
             mode == Some("--reserve-at-clear"),
         );
+    }
+    #[cfg(windows)]
+    if mode == Some("--reserve-original") {
+        return reserve_original(area, startup_profile(sequence), cutoff);
     }
     #[cfg(target_os = "linux")]
     if matches!(mode, Some("--publish-settings" | "--publish-and-restart")) {

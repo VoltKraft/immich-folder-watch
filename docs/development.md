@@ -339,6 +339,12 @@ must stay independent of Immich, and presentation dependencies belong in
 the presentation layer. [Dependency direction](rust-desktop-standard.md#rds-01-dependency-direction)
 · [Cargo graph check](../tools/rust-qa/workspace-boundaries/check.py).
 
+For the Windows private settings recovery test, retain the approved digest
+and sequence from the first process. Run inspection and withdrawal in fresh
+processes against the same private NTFS profile and backup root. The
+[reservation format and ordering](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile)
+identify the expected files before and after withdrawal.
+
 The product library in `rust/apps/immich-folder-watch` composes local settings
 validation with the server reachability and API key checks. Its
 `check_apply_connection` entry point borrows a normalized draft for the

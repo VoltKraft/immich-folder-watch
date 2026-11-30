@@ -98,18 +98,6 @@ fn stored_intent(directory: &PrivateDirectory) -> Result<[u8; RECORD_LEN], Recov
 }
 
 impl RecoveryDestination {
-    pub(crate) fn is_last_drained_checkpoint(&self, generation: &VerifiedGeneration) -> bool {
-        self.last_drained_checkpoint == Some(Sha256::digest(generation.encode()).into())
-    }
-
-    /// Sampling for a later publication must not change normal startup errors:
-    /// the initializer separately qualifies the database and journal for SQLite.
-    pub(crate) fn bind_publication_database(&mut self, directory: &safe_fs::Directory) {
-        self.publication_database = directory
-            .single_link_identity(OsStr::new("sync-state.db"))
-            .ok();
-    }
-
     /// Only the original drained owner can turn a checked edit into a durable decision.
     /// A partial preparation stays private under its unique name and cannot authorize recovery.
     pub(crate) fn reserve_publication(
@@ -120,29 +108,7 @@ impl RecoveryDestination {
         save: &PreparedConfigSave,
     ) -> Result<(), RecoveryError> {
         let profile = owner.profile().logical_path();
-        self.check_directory()?;
-        self.require_separate_backup(owner.directory())?;
-        if self.incomplete_stage {
-            return Err(RecoveryError::IncompleteSet);
-        }
-        if let Some((&sequence, _)) = self.stages.first_key_value() {
-            self.require_discarded(owner, admitted, sequence)?;
-        }
-        let database = owner
-            .directory()
-            .single_link_identity(OsStr::new("sync-state.db"))?;
-        if self.publication_database != Some(database) {
-            return Err(RecoveryError::InvalidFile);
-        }
-        let sealed = verify_generation(&self.path, generation.sequence, self.profile_id)?;
-        if !self.is_last_drained_checkpoint(generation)
-            || sealed != *generation
-            || sealed.config != admitted.original
-            || admitted.original.sha256 != save.original_sha256()
-        {
-            return Err(RecoveryError::WrongGeneration);
-        }
-        check_bytes(&mut admitted.file, &sealed.config)?;
+        let (sealed, database) = self.check_publication_input(owner, admitted, generation, save)?;
         let prepare = preparing(generation.sequence);
         if owner
             .directory()

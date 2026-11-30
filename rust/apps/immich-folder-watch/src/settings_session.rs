@@ -151,6 +151,22 @@ impl BackedUpSettingsApply<'_, '_> {
             .publish_settings(&self.generation, &prepared.save)
     }
 
+    /// Keep a second NTFS name for the original settings before a private Windows
+    /// cutover. The host retains the backup sequence, profile ID and approved digest
+    /// for inspection or withdrawal after process exit. The active YAML stays in place.
+    #[cfg(windows)]
+    pub fn reserve_original(self) -> Result<(), CheckpointError> {
+        let prepared = self
+            .prepared
+            .recheck_source()
+            .map_err(CheckpointError::Profile)?;
+        self.storage
+            .check_editor(&prepared.session.profile, &prepared.session.source)
+            .map_err(CheckpointError::Profile)?;
+        self.storage
+            .reserve_original(&self.generation, &prepared.save)
+    }
+
     /// Persist the checked YAML beside its recovery generation under the original
     /// drained writer lease. The live settings and database keep their contents.
     /// If this fails, keep any private stage for inspection before retrying.

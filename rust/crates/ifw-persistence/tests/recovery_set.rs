@@ -2,6 +2,10 @@
 #[path = "recovery_set/settings_publish.rs"]
 mod settings_publish;
 
+#[cfg(windows)]
+#[path = "recovery_set/settings_original_windows.rs"]
+mod settings_original_windows;
+
 #[path = "recovery_set/settings_discard.rs"]
 mod settings_discard;
 

@@ -2093,6 +2093,41 @@ through the real writer and configuration handles. After replacement the old
 NTFS reader still sees its original inode and the draft name has disappeared.
 Recovery must also find the original after all readers have exited.
 
+#### Reserving the original configuration on a private NTFS profile
+
+The Windows settings session can reserve the original YAML after checking
+the edit, draining the worker and sealing its SQLite and configuration
+generation. The host controls both private directories and their ancestors,
+supplies the profile ID, sequence and approved proposal digest, and keeps
+legacy writers excluded. The profile uses local NTFS. Its canonical name
+check has room for 4,096 entries including the witness.
+
+The backup root holds the normal checked proposal and a separate
+`ifw-original-<16-digit-hex-sequence>.manifest`. Its fixed `IFWORG01`
+record includes the sealed generation, approved proposal digest and seven
+native identities in order. These identify the profile directory, backup
+directory, writer lock, live database, proposal, live receipt and original
+configuration. Rust writes the same record to a unique live receipt,
+flushes both copies and reads them back. It hard-links the live receipt
+to `settings-transactions` to block ordinary startup, then links the held
+original configuration to `ifw-rollback.yaml`. An earlier reservation
+for the same unchanged configuration has its own receipt identity.
+
+A fresh process claims the existing writer lock and verifies the sealed
+generation, the staged proposal, both receipts and the two pairs of names.
+It reads the original bytes through the rollback name. Withdrawal opens
+that name itself and removes its link. After checking the surviving
+single-link original it removes the guard belonging to the same receipt.
+It can also finish withdrawal if the first process stopped between the two
+link operations. If both links are absent, withdrawal confirms the surviving original
+and receipt. This state also occurs if preparation stopped before the first
+link. The confirmation makes no claim about which transition occurred. A partial preparation can leave private files for inspection.
+A foreign guard or a mismatch requires inspection under the original ownership.
+
+This operation covers reservation and withdrawal before Windows replaces
+the active YAML. The actual replacement, recovery after replacement,
+power-loss durability and installed-profile cutover remain open.
+
 #### Linux configuration replacement after process termination
 
 A separate Fedora x64 experiment applied the proposed replacement to private

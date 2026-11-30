@@ -289,6 +289,112 @@ def check_settings_discard(app, area, phase, external_id, env, *, continued=Fals
             "inventories": sha256(inventory)}
 
 
+def check_windows_original(parent, journal, source_snapshot, raw, account, app, verifier, csharp, identity, env):
+    area = marked(parent / "original-reservation")
+    profile = marked(area / "profile")
+    backups = area / "backups"
+    backups.mkdir(mode=0o700)
+    for name in ("Média", "second"):
+        (profile / name).mkdir(mode=0o700)
+    config = profile / "config.yaml"
+    config.write_bytes(raw)
+    source = profile / "sync-state.db"
+    shutil.copyfile(standalone(source_snapshot), source)
+    original_id = stage_file_id(config)
+    if config.stat().st_nlink != 1:
+        raise ValueError("The copied NTFS configuration must start with one name")
+    external_id = hashlib.sha256(f"synthetic-original-reservation/{journal}".encode()).hexdigest()
+    approved = hashlib.sha256(raw).hexdigest()
+    seq = 402
+    guard = profile / "settings-transactions"
+    live_receipt = profile / f"ifw-original-{seq:016x}.receipt"
+    rollback = profile / "ifw-rollback.yaml"
+    manifest = backups / f"ifw-original-{seq:016x}.manifest"
+    stage = backups / f"ifw-settings-{seq:016x}"
+    generation = backups / f"ifw-backup-{seq:016x}"
+    snapshot = generation / "snapshot.db"
+    checkpoint = area / "control.db"
+    startup = [area, journal, "2", external_id, approved, account]
+    with closing(sqlite3.connect(source)) as keeper:
+        if keeper.execute(f"PRAGMA journal_mode={journal}").fetchone() != (journal,):
+            raise ValueError("Unexpected journal for the NTFS reservation")
+        if journal == "wal":
+            keeper.execute("PRAGMA wal_autocheckpoint=0")
+            keeper.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        main_digest = sha256(source)
+        set_size(keeper, 742)
+        if journal == "wal" and (sha256(source) != main_digest or Path(str(source) + "-wal").stat().st_size <= 32):
+            raise ValueError("The NTFS reservation control did not commit its marker in the WAL")
+        with closing(sqlite3.connect(checkpoint)) as target:
+            keeper.backup(target)
+        baseline = state(checkpoint)
+        reserved = command([app, "--reserve-original", *startup], env, area / "reserve.json")
+        checked = (area / "checked.yaml").read_bytes()
+        proposed = hashlib.sha256(checked).hexdigest()
+        rollback_id = stage_file_id(rollback)
+        guard_id = stage_file_id(guard)
+        receipt_id = stage_file_id(live_receipt)
+        backup_receipt_id = stage_file_id(manifest)
+        candidate = stage / "proposed.yaml"
+        candidate_id = stage_file_id(candidate)
+        if (reserved["sequence"] != seq or bytes(reserved["proposed"]).hex() != proposed or not reserved["pid"]
+                or proposed == approved or candidate.read_bytes() != checked
+                or b"https://edited.example.invalid/api" not in checked or b"synthetic-edited-key" not in checked
+                or not candidate.samefile(stage / "proposed.witness") or candidate.stat().st_nlink != 2
+                or rollback_id != original_id or stage_file_id(config) != original_id or rollback.read_bytes() != raw
+                or config.stat().st_nlink != 2 or rollback.stat().st_nlink != 2
+                or guard_id != receipt_id or guard.stat().st_nlink != 2 or live_receipt.stat().st_nlink != 2
+                or len({original_id, candidate_id, guard_id, backup_receipt_id}) != 4
+                or manifest.stat().st_nlink != 1 or not manifest.stat().st_size or guard.read_bytes() != manifest.read_bytes()):
+            raise ValueError("The NTFS configuration, rollback name, or transaction guard has a different identity")
+        receipt = {"backup": snapshot.relative_to(area), "version": 1, "accounts": True, "albums": True, "repairs": True}
+        inspect_generation(area, seq, external_id, verifier, env, receipt, baseline, raw)
+        before = reserved_inputs(area)
+        operations = [area, str(seq), external_id]
+        wrong = command([app, "--withdraw-original", *operations, approved], env, area / "wrong-approval.json")
+        blocked = command([app, "--reserved-start", *startup], env, area / "reserved-start.json")
+        inspected = command([app, "--inspect-original", *operations, proposed], env, area / "inspect.json")
+        if (wrong != {"refused": "config-approval-mismatch"}
+                or blocked != {"refused": "settings-transaction-reservation-present", "historyCallbacks": 0,
+                               "clearCallbacks": 0, "clockCallbacks": 0} or before != reserved_inputs(area)):
+            raise ValueError("A fresh process changed the reserved profile or accepted an unapproved operation")
+        withdrawn = command([app, "--withdraw-original", *operations, proposed], env, area / "withdraw.json")
+        final_id = stage_file_id(config)
+        after = reserved_inputs(area)
+        removed = {"profile/settings-transactions", "profile/ifw-rollback.yaml"}
+        if (final_id != original_id or config.stat().st_nlink != 1 or config.read_bytes() != raw
+                or stage_file_id(live_receipt) != receipt_id or live_receipt.stat().st_nlink != 1
+                or live_receipt.read_bytes() != manifest.read_bytes() or set(after) != set(before) - removed
+                or any(after[key] != row for key, row in before.items()
+                       if key not in removed | {"profile", "profile/config.yaml", "profile/" + live_receipt.name})):
+            raise ValueError("Withdrawal changed an unrelated member or left a transaction name in the profile")
+        confirmed = command([app, "--withdraw-original", *operations, proposed], env, area / "confirm.json")
+        expected = {"sequence": seq, "profileId": list(bytes.fromhex(external_id)),
+                    "original": list(bytes.fromhex(approved)), "snapshot": list(bytes.fromhex(sha256(snapshot)))}
+        if (any(result["pid"] <= 0 or any(result[k] != v for k, v in expected.items())
+                for result in (inspected, withdrawn, confirmed)) or after != reserved_inputs(area)):
+            raise ValueError("The fresh NTFS recovery process reported a different generation or changed the profile")
+        write_json(area / "file-inventories.json", {"reserved": before, "withdrawn": after})
+    if state(source) != baseline:
+        raise ValueError("The live NTFS SQLite rows or schema changed during reservation and withdrawal")
+    for name, db, yaml in (("active", source, config), ("sealed", snapshot, generation / "config.yaml")):
+        copy = marked(area / f"shipping-{name}")
+        shutil.copyfile(standalone(db), copy / "sync-state.db")
+        shutil.copyfile(yaml, copy / "config.yaml")
+        shipping = command([*csharp, "--read-recovery-profile", copy, "insensitive"], env, area / f"{name}.json")
+        if (shipping != {**identity, "bytes": 742, "history": COMPLETED, "language": "DE", "sources": 2, "entries": 2}
+                or state(copy / "sync-state.db") != baseline):
+            raise ValueError(f"The shipping store read different {name} configuration or rows after withdrawal")
+    return {"sequence": seq, "profileId": external_id, "oldSha256": approved, "proposedSha256": proposed,
+            "originalFileId": original_id, "rollbackFileId": rollback_id, "withdrawnFileId": final_id,
+            "guardFileId": guard_id, "profileReceiptFileId": receipt_id, "backupReceiptFileId": backup_receipt_id,
+            "proposedFileId": candidate_id, "manifest": sha256(manifest), "generation": tree(generation),
+            "rows": {name: len(rows) for name, rows in baseline[2].items()},
+            "receipts": {name: sha256(area / f"{name}.json") for name in
+                         ("reserve", "inspect", "wrong-approval", "reserved-start", "withdraw", "confirm",
+                          "file-inventories", "active", "sealed")}}
+
+
 def check_linux_publication(parent, journal, source_snapshot, raw, account, app, verifier, csharp, identity, env):
     # Give this exchange its own mutable profile. The preceding stages, discards
     # and continued sessions retain their original config and sealed generations.
@@ -519,6 +625,9 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
                           "settingsDiscards": discards, "continuedAfterDiscard": continuations}
         if os_name == "linux":
             cases[journal]["publication"] = check_linux_publication(
+                area, journal, post / "snapshot.db", raw, account, app, verifier, csharp, identity, env)
+        if os_name == "windows":
+            cases[journal]["originalReservation"] = check_windows_original(
                 area, journal, post / "snapshot.db", raw, account, app, verifier, csharp, identity, env)
     if any(sha256(file) != programs[file.name] for file in (app, verifier, assembly, core)):
         raise ValueError("A native program changed during the startup exchange")

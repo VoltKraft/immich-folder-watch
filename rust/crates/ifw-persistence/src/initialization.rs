@@ -373,10 +373,9 @@ impl ProfileStorage<StorageShutdown> {
             .discard(writer, Some(&self.config), sequence, request)
     }
 
-    /// Record explicit approval for a checked Linux edit under the drained writer.
-    /// The ordinary profile stays closed to new workers until completion. The host
-    /// keeps the legacy writer excluded and both private namespaces stable.
-    #[cfg(target_os = "linux")]
+    /// Reserve the original configuration for this checked edit under the drained writer.
+    /// Normal startup stays closed until platform recovery resolves the reservation.
+    /// The host keeps legacy writers excluded and both private namespaces stable.
     pub fn reserve_settings_publication(
         &mut self,
         generation: &VerifiedGeneration,
@@ -833,7 +832,6 @@ fn initialize_selected_profile(
             ConfigFileError::EntryChanged,
         )));
     }
-    #[cfg(target_os = "linux")]
     let recovery = {
         let mut bound = recovery;
         bound.bind_publication_database(profile.directory());

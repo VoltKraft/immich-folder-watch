@@ -10,6 +10,13 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+RW-03 implements reservation and withdrawal of the original configuration
+on an exclusively controlled private NTFS profile. The writer links the original
+file under a rollback name and blocks startup with a separate receipt. The new native
+Windows checks are pending. The Linux recovery integration suite passed
+all 29 tests after sharing the publication input checks.
+[Windows reservation and scope](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile).
+
 RW-03 now creates the second NTFS name of a staged proposal through its
 held file and directory. At `e5978bf` the local Windows x64 VM passed all
 258 regular tests, including a successful link, an occupied witness and

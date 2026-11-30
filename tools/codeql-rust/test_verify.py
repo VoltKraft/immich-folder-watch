@@ -12,6 +12,8 @@ WINDOWS_ONLY = {
     "rust/crates/safe-fs/src/windows.rs",
     "rust/crates/desktop-platform-log/src/windows.rs",
     "rust/crates/ifw-http/src/windows_settings.rs",
+    "rust/crates/ifw-persistence/src/recovery/settings_original.rs",
+    "rust/crates/ifw-persistence/tests/recovery_set/settings_original_windows.rs",
 }
 LINUX_ONLY = {
     "rust/apps/immich-folder-watch/src/linux_launch_path.rs",

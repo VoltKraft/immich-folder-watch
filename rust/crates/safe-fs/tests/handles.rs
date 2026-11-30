@@ -10,6 +10,93 @@ use support::Synthetic;
 
 #[cfg(windows)]
 #[test]
+fn a_retained_original_survives_reopening_and_withdrawing_its_witness() {
+    let fixture = Synthetic::new();
+    let name = OsStr::new("config.yaml");
+    let witness = OsStr::new("settings-transactions");
+    let bytes = b"language: de\n";
+    fs::write(fixture.0.join(name), bytes).unwrap();
+    let (directory_id, file_id) = {
+        let root = fixture.root();
+        let original = root.open_single_link_file(name).unwrap();
+        let id = original.identity();
+        assert_eq!(root.single_link_identity(name).unwrap(), id);
+        root.link_verified_file_noreplace(&original, name, witness, 2)
+            .unwrap();
+        assert!(!original.is_current_single_link().unwrap());
+        assert!(root.single_link_identity(name).is_err());
+        assert_eq!(std::io::read_to_string(original).unwrap().as_bytes(), bytes);
+        (root.directory_identity().unwrap(), id)
+    };
+    {
+        let root = fixture.root();
+        assert_eq!(root.directory_identity().unwrap(), directory_id);
+        let (original, retained_witness) = root
+            .open_linked_pair(name, witness, 2, file_id.to_bytes())
+            .unwrap();
+        root.withdraw_linked_witness(name, witness, 2, file_id.to_bytes())
+            .unwrap();
+        assert!(original.is_current_single_link().unwrap());
+        assert!(!root.entry_present(witness).unwrap());
+        assert_eq!(
+            std::io::read_to_string(retained_witness)
+                .unwrap()
+                .as_bytes(),
+            bytes
+        );
+    }
+    let root = fixture.root();
+    assert!(!root.entry_present(witness).unwrap());
+    assert_eq!(root.single_link_identity(name).unwrap(), file_id);
+    let original = root.open_single_link_file(name).unwrap();
+    assert_eq!(std::io::read_to_string(original).unwrap().as_bytes(), bytes);
+}
+
+#[cfg(windows)]
+#[test]
+fn an_unverified_witness_or_a_reader_denying_delete_preserves_both_names() {
+    use std::os::windows::fs::OpenOptionsExt;
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let name = OsStr::new("config.yaml");
+    let witness = OsStr::new("settings-transactions");
+    let path = fixture.0.join(name);
+    fs::write(&path, b"original").unwrap();
+    let original = root.open_single_link_file(name).unwrap();
+    let id = original.identity().to_bytes();
+    assert!(
+        root.link_verified_file_noreplace(&original, name, witness, 1)
+            .is_err()
+    );
+    assert!(!root.entry_present(witness).unwrap());
+    root.link_verified_file_noreplace(&original, name, witness, 3)
+        .unwrap();
+    assert!(
+        root.withdraw_linked_witness(name, witness, 3, [0; 24])
+            .is_err()
+    );
+    let third = fixture.0.join("extra-link");
+    fs::hard_link(&path, &third).unwrap();
+    assert!(root.withdraw_linked_witness(name, witness, 3, id).is_err());
+    fs::remove_file(third).unwrap();
+    {
+        let _reader = File::options()
+            .read(true)
+            .share_mode(3)
+            .open(&path)
+            .unwrap();
+        let error = root
+            .withdraw_linked_witness(name, witness, 3, id)
+            .unwrap_err();
+        assert_eq!(error.raw_os_error(), Some(32)); // ERROR_SHARING_VIOLATION
+    }
+    let (first, second) = root.open_linked_pair(name, witness, 3, id).unwrap();
+    assert_eq!(std::io::read_to_string(first).unwrap(), "original");
+    assert_eq!(std::io::read_to_string(second).unwrap(), "original");
+}
+
+#[cfg(windows)]
+#[test]
 fn a_held_private_output_gains_a_witness_in_its_own_directory() {
     let fixture = Synthetic::new();
     let stage = fixture.root();

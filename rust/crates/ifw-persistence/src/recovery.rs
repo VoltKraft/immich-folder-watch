@@ -25,6 +25,11 @@ pub use settings_publish::{
     AppliedSettings, resume_settings_publication, withdraw_settings_publication,
 };
 
+#[cfg(windows)]
+mod settings_original;
+#[cfg(windows)]
+pub use settings_original::{inspect_settings_original, withdraw_settings_publication};
+
 mod restore;
 pub use restore::restore_profile_copy;
 mod settings_stage;
@@ -223,7 +228,6 @@ pub(super) struct RecoveryDestination {
     directory: Directory,
     profile_id: [u8; 32],
     last_drained_checkpoint: Option<[u8; 32]>,
-    #[cfg(target_os = "linux")]
     publication_database: Option<safe_fs::FileIdentity>,
     // Only stages reserved during the current drain can authorize its continuation.
     stages: std::collections::BTreeMap<u64, settings_stage::DrainStage>,
@@ -254,13 +258,57 @@ impl fmt::Display for CheckpointError {
 impl std::error::Error for CheckpointError {}
 
 impl RecoveryDestination {
+    pub(crate) fn is_last_drained_checkpoint(&self, generation: &VerifiedGeneration) -> bool {
+        self.last_drained_checkpoint == Some(Sha256::digest(generation.encode()).into())
+    }
+
+    /// Sampling for a later publication must not change normal startup errors:
+    /// the initializer separately qualifies the database and journal for SQLite.
+    pub(crate) fn bind_publication_database(&mut self, directory: &safe_fs::Directory) {
+        self.publication_database = directory
+            .single_link_identity(OsStr::new("sync-state.db"))
+            .ok();
+    }
+
+    fn check_publication_input(
+        &self,
+        owner: &crate::config_file::PrivateProfileWriter,
+        admitted: &mut AdmittedConfig,
+        generation: &VerifiedGeneration,
+        save: &crate::config_yaml::PreparedConfigSave,
+    ) -> Result<(VerifiedGeneration, safe_fs::FileIdentity), RecoveryError> {
+        self.check_directory()?;
+        self.require_separate_backup(owner.directory())?;
+        if self.incomplete_stage {
+            return Err(RecoveryError::IncompleteSet);
+        }
+        if let Some((&sequence, _)) = self.stages.first_key_value() {
+            self.require_discarded(owner, admitted, sequence)?;
+        }
+        let database = owner
+            .directory()
+            .single_link_identity(OsStr::new("sync-state.db"))?;
+        if self.publication_database != Some(database) {
+            return Err(RecoveryError::InvalidFile);
+        }
+        let sealed = verify_generation(&self.path, generation.sequence, self.profile_id)?;
+        if !self.is_last_drained_checkpoint(generation)
+            || sealed != *generation
+            || sealed.config != admitted.original
+            || admitted.original.sha256 != save.original_sha256()
+        {
+            return Err(RecoveryError::WrongGeneration);
+        }
+        check_bytes(&mut admitted.file, &sealed.config)?;
+        Ok((sealed, database))
+    }
+
     pub(super) fn open(path: &Path, profile_id: [u8; 32]) -> Result<Self, RecoveryError> {
         Ok(Self {
             directory: private_root(path)?,
             path: path.to_owned(),
             profile_id,
             last_drained_checkpoint: None,
-            #[cfg(target_os = "linux")]
             publication_database: None,
             stages: Default::default(),
             incomplete_stage: false,

@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Preserve the original Windows configuration under a second NTFS name while a private settings change is pending. A fresh writer can inspect or withdraw the reservation.
 - Apply checked settings on an exclusively controlled private Linux profile and recover an interrupted save using its original YAML and SQLite backup.
 - Validate the API key with an empty upload request when the initial album query is inconclusive during Save and Apply.
 - Track folder-to-album ownership on the active Rust storage worker. Its account-scoped session supports exact-ID lookup, creation, removal and rename and expires when another database writer commits.

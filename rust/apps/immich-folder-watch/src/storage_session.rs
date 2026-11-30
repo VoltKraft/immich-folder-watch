@@ -236,6 +236,15 @@ impl QuiescedStorage {
         self.worker.stage_settings(generation, save)
     }
 
+    #[cfg(windows)]
+    pub(super) fn reserve_original(
+        &mut self,
+        generation: &VerifiedGeneration,
+        save: &PreparedConfigSave,
+    ) -> Result<(), CheckpointError> {
+        self.worker.reserve_settings_publication(generation, save)
+    }
+
     #[cfg(target_os = "linux")]
     pub(super) fn publish_settings(
         &mut self,

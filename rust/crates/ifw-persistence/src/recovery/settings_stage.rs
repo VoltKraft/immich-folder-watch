@@ -201,6 +201,16 @@ impl RecoveryDestination {
         self.last_drained_checkpoint = None;
     }
 
+    #[cfg(windows)]
+    pub(super) fn checked_stage_identity(
+        &self,
+        sequence: u64,
+    ) -> Result<(VerifiedSettingsStage, [u8; 24]), RecoveryError> {
+        let (mut stage, _) = OpenStage::open(self, sequence, false)?;
+        stage.check(self, PROPOSED)?;
+        Ok((stage.evidence, stage.id))
+    }
+
     fn verify_stage(
         &self,
         sequence: u64,

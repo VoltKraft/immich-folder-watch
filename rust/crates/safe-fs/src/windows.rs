@@ -1,7 +1,8 @@
 use super::staging::transaction_name;
 use super::windows_identity;
 use super::{
-    Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, PublishError, denied, internal_name,
+    Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, PublishError, VerifiedFile, denied,
+    internal_name,
 };
 use std::ffi::{OsStr, OsString, c_void};
 use std::fs::{File, OpenOptions};
@@ -349,28 +350,32 @@ fn public_handle(file: File) -> io::Result<File> {
     // name of the selected handle solely to reject such aliases. No subsequent
     // operation resolves the returned path. Denial or unavailable information
     // must keep the caller from using the entry.
+    if internal_name(&final_name(&file, 4)?) {
+        return Err(denied(
+            "internal transaction entries are outside the media grant",
+        ));
+    }
+    Ok(file)
+}
+
+fn final_name(file: &File, volume_format: u32) -> io::Result<OsString> {
     let mut name = vec![0u16; 256];
     loop {
         // SAFETY: the buffer is live with the stated UTF-16 capacity. Flags
-        // request FILE_NAME_NORMALIZED and VOLUME_NAME_NONE.
+        // select the volume format for the normalized name of this open handle.
         let length = unsafe {
             GetFinalPathNameByHandleW(
                 file.as_raw_handle(),
                 name.as_mut_ptr(),
                 name.len() as u32,
-                4,
+                volume_format,
             )
         } as usize;
         if length == 0 {
             return Err(io::Error::last_os_error());
         }
         if length < name.len() {
-            if internal_name(&OsString::from_wide(&name[..length])) {
-                return Err(denied(
-                    "internal transaction entries are outside the media grant",
-                ));
-            }
-            return Ok(file);
+            return Ok(OsString::from_wide(&name[..length]));
         }
         if length == name.len() || length > 32768 {
             return Err(io::Error::new(
@@ -397,6 +402,12 @@ fn identity(file: &File, basic: &HandleInformation) -> io::Result<FileIdentity> 
     {
         return Ok(id);
     }
+    let fs = filesystem_name(file)?;
+    let index = (u64::from(basic.index_high) << 32) | u64::from(basic.index_low);
+    windows_identity::legacy(&fs, basic.serial, index)
+}
+
+fn filesystem_name(file: &File) -> io::Result<String> {
     let mut fs_name = [0u16; 32];
     // SAFETY: unused outputs may be null. fs_name has the supplied UTF-16 capacity.
     if unsafe {
@@ -418,9 +429,7 @@ fn identity(file: &File, basic: &HandleInformation) -> io::Result<FileIdentity> 
         .iter()
         .position(|&c| c == 0)
         .ok_or_else(|| io::Error::other("invalid filesystem name"))?;
-    let fs = String::from_utf16_lossy(&fs_name[..length]);
-    let index = (u64::from(basic.index_high) << 32) | u64::from(basic.index_low);
-    windows_identity::legacy(&fs, basic.serial, index)
+    Ok(String::from_utf16_lossy(&fs_name[..length]))
 }
 
 pub(super) fn info(file: &File) -> io::Result<ObjectInfo> {
@@ -582,6 +591,133 @@ pub(super) fn rename_link(
 }
 
 impl Directory {
+    /// Identify this held directory in a caller-controlled namespace.
+    pub fn directory_identity(&self) -> io::Result<FileIdentity> {
+        Ok(info(&self.0.file)?.identity)
+    }
+
+    /// Identify an ordinary single-link file without opening its data.
+    pub fn single_link_identity(&self, name: &OsStr) -> io::Result<FileIdentity> {
+        super::validate_child(name)?;
+        let object = entry_info(&self.0.file, name)?;
+        object.require(EntryKind::File)?;
+        if object.links != 1 {
+            return Err(denied("expected an ordinary single-link file"));
+        }
+        Ok(object.identity)
+    }
+
+    fn require_local_ntfs(&self) -> io::Result<()> {
+        // VOLUME_NAME_GUID is unavailable for network shares, including mapped
+        // drives. Query the held directory; never resolve the returned name.
+        let name = final_name(&self.0.file, 1)?;
+        if !name.as_encoded_bytes().starts_with(br"\\?\Volume{")
+            || !filesystem_name(&self.0.file)?.eq_ignore_ascii_case("NTFS")
+        {
+            return Err(io::Error::new(
+                io::ErrorKind::Unsupported,
+                "private rollback witnesses require a local NTFS volume",
+            ));
+        }
+        Ok(())
+    }
+
+    /// Give a retained original a second canonical name in its private parent.
+    /// The caller controls the entries, file contents and both names until this
+    /// returns. On error inspect both entries before attempting recovery.
+    pub fn link_verified_file_noreplace(
+        &self,
+        original: &VerifiedFile,
+        original_name: &OsStr,
+        witness: &OsStr,
+        entry_limit: usize,
+    ) -> io::Result<()> {
+        super::validate_child(original_name)?;
+        super::validate_child(witness)?;
+        let source = original_name.as_encoded_bytes();
+        let target = witness.as_encoded_bytes();
+        if original.name != original_name
+            || !source.is_ascii()
+            || !target.is_ascii()
+            || source.eq_ignore_ascii_case(target)
+            || self.directory_identity()? != original.parent.directory_identity()?
+            || !original.is_current_single_link()?
+        {
+            return Err(denied("expected the held original in its private parent"));
+        }
+        self.require_local_ntfs()?;
+        // Reserve one enumeration slot for the new link. NT lookups are
+        // case-insensitive and may accept an 8.3 alias of a different spelling.
+        let entries = self.entries(entry_limit.saturating_sub(1))?;
+        if !entries
+            .iter()
+            .any(|e| e.name == original_name && e.kind == EntryKind::File)
+        {
+            return Err(denied("missing canonical original file name"));
+        }
+        self.link_private_file_noreplace(&original.file, original_name, witness)?;
+        self.open_linked_pair(
+            original_name,
+            witness,
+            entry_limit,
+            original.identity.to_bytes(),
+        )?;
+        Ok(())
+    }
+
+    /// Withdraw only the witness name from the exact two-link pair in a stable
+    /// private directory. The caller supplies the known original and witness
+    /// names in that order. On error inspect both names before another attempt.
+    pub fn withdraw_linked_witness(
+        &self,
+        original_name: &OsStr,
+        witness: &OsStr,
+        entry_limit: usize,
+        expected_id: [u8; 24],
+    ) -> io::Result<()> {
+        self.require_local_ntfs()?;
+        let (original, _) =
+            self.open_linked_pair(original_name, witness, entry_limit, expected_id)?;
+        // A new relative open binds deletion to the witness name. A duplicated
+        // or reopened original handle can still refer to the other name.
+        let selected = public_handle(open_relative(
+            &self.0.file,
+            witness,
+            DELETE | READ_ATTRIBUTES,
+            SHARE_ALL,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        )?)?;
+        let object = info(&selected)?;
+        if object.kind != EntryKind::File
+            || object.links != 2
+            || object.identity != original.identity
+        {
+            return Err(denied("private witness changed before withdrawal"));
+        }
+        let flags: u32 = 1 | 2; // FILE_DISPOSITION_DELETE | FILE_DISPOSITION_POSIX_SEMANTICS
+        // SAFETY: FileDispositionInfoEx takes one DWORD. The selected, live
+        // handle has DELETE access and was opened through the witness name.
+        if unsafe {
+            SetFileInformationByHandle(
+                selected.as_raw_handle(),
+                21,
+                (&flags as *const u32).cast(),
+                size_of_val(&flags) as u32,
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        drop(selected);
+        if !original.is_current_single_link()? || self.entry_present(witness)? {
+            return Err(denied(
+                "withdrawal did not leave the original single-link file",
+            ));
+        }
+        Ok(())
+    }
+
     /// Add a witness for the held single-link file in this private staging directory.
     /// The caller controls both names and file contents and verifies the resulting
     /// pair before recording it. An occupied witness is preserved. On error leave
