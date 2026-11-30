@@ -58,7 +58,8 @@ class Peer:
         req = request.Request(self.url + path, method=method, data=None if data is None else json.dumps(data).encode(),
                               headers={"Content-Type": "application/json", **(headers or {})})
         with self.http.open(req, timeout=10) as reply:
-            return reply.read() if raw else json.load(reply)
+            body = reply.read()
+            return body if raw or not body else json.loads(body)
 
 
 def trial(worker, root, peer):
@@ -139,12 +140,19 @@ def trial(worker, root, peer):
             if watcher.poll() is None:
                 watcher.kill()
                 watcher.wait()
+    peer.call("DELETE", "/assets", {"ids": [first["id"]], "force": False}, headers)
+    assert peer.call("GET", "/assets/" + first["id"], headers=headers)["isTrashed"]
+    run(other, "scan")
+    assert not (dst / "first.png").exists() and (dst / "second.png").read_bytes() == second
+    assert (src / "first.png").read_bytes() == picture
+    assert peer.call("GET", "/assets/" + first["id"] + "/original", headers=headers, raw=True) == picture
     with worker.open("rb") as executable:
         digest = hashlib.file_digest(executable, "sha256").hexdigest()
     return {"server": peer.call("GET", "/server/version", headers=headers), "serverImage": SERVER,
             "workerSha256": digest,
             "permissionChecks": 10, "sameBytesAtServerAndReceiver": True, "duplicateAfterRestart": False,
-            "watchScanIntervalSeconds": 120, "realtimeDeliverySeconds": round(elapsed, 3)}
+            "watchScanIntervalSeconds": 120, "realtimeDeliverySeconds": round(elapsed, 3),
+            "remoteTrashRemovedOnlyItsLocalCopy": True, "originalRecoverableFromTrash": True}
 
 
 def main():

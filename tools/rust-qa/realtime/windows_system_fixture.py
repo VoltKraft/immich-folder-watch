@@ -4,6 +4,7 @@ import argparse
 import ctypes
 from ctypes import wintypes
 import hashlib
+from http.server import BaseHTTPRequestHandler
 import json
 import os
 from pathlib import Path
@@ -14,6 +15,21 @@ import tempfile
 # Embedded Python's isolated search path can omit the invoked script directory.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from verify import make_trust, peer, proxy_environment, run_http_proxy_scenario, run_proxy_scenario
+
+
+class PacObserver(BaseHTTPRequestHandler):
+    """Record only the request type and credential presence on the synthetic PAC server."""
+    def observe(self):
+        authentication = any(name in self.headers for name in ("Authorization", "Proxy-Authorization", "x-api-key"))
+        self.server.requests.append((self.command, self.path == "/fixture.pac", authentication))
+        self.send_response(404)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def log_message(self, *args):
+        pass
+
+    do_GET = do_HEAD = do_POST = do_PUT = do_DELETE = do_OPTIONS = do_CONNECT = observe
 
 
 class Value(ctypes.Union):
@@ -110,14 +126,17 @@ def exercise(subject, result):
                     result["cases"][f"{scheme}-{mode}"] = observed
             # An explicitly configured script requires per-URL PAC evaluation.
             # Neither the PAC server nor the origin receives credentials.
-            settings.settings([5, None, None, f"http://{other}/fixture.pac"])
-            with peer("tls") as origin:
+            with peer("tls") as origin, peer("pac", handler=PacObserver) as pac:
+                pac.requests = []
+                settings.settings([5, None, None, f"http://127.0.0.1:{pac.server_port}/fixture.pac"])
                 proc = subprocess.run([subject, f"https://127.0.0.1:{origin.server_port}/api", "https-windows-system-proxy",
                                        "-", "300", "100", "100", f"http://{other}"],
                                       env=proxy_environment(directory), capture_output=True, text=True, timeout=8)
                 assert proc.returncode == 1 and proc.stderr.strip() == "AutomaticProxy" and not proc.stdout
                 assert not origin.accepted_connections and not redirect.accepted_connections
-                result["cases"]["pac"] = {"selection": "AutomaticProxy", "originConnections": 0, "relayConnections": 0}
+                assert all(r == ("GET", True, False) for r in pac.requests)
+                result["cases"]["pac"] = {"selection": "AutomaticProxy", "originConnections": 0, "relayConnections": 0,
+                                          "unauthenticatedPacLookups": len(pac.requests)}
     finally:
         settings.settings(original)
         current = settings.settings()

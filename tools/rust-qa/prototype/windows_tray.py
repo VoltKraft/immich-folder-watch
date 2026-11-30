@@ -55,6 +55,20 @@ public static class ProductTray {
     EnumWindows(delegate(IntPtr h,IntPtr unused) {if(Pid(h)==pid && Class(h)==cls) {found=h; return false;}return true;},IntPtr.Zero);
     return found;
   }
+  public static string MenuState(uint pid) {
+    var result=new StringBuilder();
+    EnumWindows(delegate(IntPtr h,IntPtr unused) {
+      if(Class(h)!="#32768"||!IsWindowVisible(h))return true;
+      var m=SendMessage(h,0x1e1,IntPtr.Zero,IntPtr.Zero);int count=GetMenuItemCount(m);
+      result.AppendFormat("popup={0},owner={1},expected={2},count={3},items=",h,Pid(h),pid,count);
+      for(int i=0;i<Math.Min(count,8);i++){
+        var label=new StringBuilder(60); GetMenuString(m,(uint)i,label,label.Capacity,0x400);
+        result.Append(GetMenuItemID(m,i)).Append('/').Append(label).Append(' ');
+      }
+      return true;
+    },IntPtr.Zero);
+    return result.Length==0?"no visible native menu":result.ToString();
+  }
   public static bool IconPoint(IntPtr owner, uint shell,out Pt p) {
     p=new Pt(); var id=new Identifier {Size=Marshal.SizeOf(typeof(Identifier)),Window=owner,Id=23};Rect r;
     if (Shell_NotifyIconGetRect(ref id,out r)!=0 || r.Right<=r.Left || r.Bottom<=r.Top) return false;
@@ -81,8 +95,12 @@ public static class ProductTray {
   }
   public static void Click(Pt p, uint pid, bool right) {
     if(!SetCursorPos(p.X,p.Y)||Pid(WindowFromPoint(p))!=pid)throw new InvalidOperationException("Pointer did not hit expected process");
-    var v=new Input[2];v[0].Mouse.Flags=right?8u:2u;v[1].Mouse.Flags=right?16u:4u;
-    if(SendInput(2,v,Marshal.SizeOf(typeof(Input)))!=2)throw new Win32Exception();
+    System.Threading.Thread.Sleep(160);
+    var v=new Input[1];v[0].Mouse.Flags=right?8u:2u;
+    if(SendInput(1,v,Marshal.SizeOf(typeof(Input)))!=1)throw new Win32Exception();
+    System.Threading.Thread.Sleep(70);
+    v[0].Mouse.Flags=right?16u:4u;
+    if(SendInput(1,v,Marshal.SizeOf(typeof(Input)))!=1)throw new Win32Exception();
   }
   public static void Restore(Pt p) {SetCursorPos(p.X,p.Y);}
 }
@@ -106,12 +124,12 @@ function Show-Overflow([IntPtr]$bar, [uint32]$explorerProcessId){
           $_.Current.ProcessId -eq $explorerProcessId -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled -and
           $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button })
         if($buttons.Count -ne 1){continue}
-        $provider=$null
-        if($buttons[0].TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$provider)){
-            if($provider.Current.ExpandCollapseState -eq [Windows.Automation.ExpandCollapseState]::Collapsed){$provider.Expand()}; return
-        }
-        if($buttons[0].TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$provider)){$provider.Invoke();return}
-        if($buttons[0].TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$provider)){$provider.Toggle();return}
+        $rect=$buttons[0].Current.BoundingRectangle
+        if($rect.Width -le 0 -or $rect.Height -le 0){continue}
+        $point=[ProductTray+Pt]::new()
+        $point.X=[int]($rect.Left + $rect.Width/2); $point.Y=[int]($rect.Top + $rect.Height/2)
+        [ProductTray]::Click($point,$explorerProcessId,$false)
+        return
     }
     throw 'Original Explorer did not expose a unique enabled overflow control'
 }
@@ -125,15 +143,45 @@ function Owned-Icon([IntPtr]$owner,[uint32]$explorerProcessId){
         $at=[Windows.Automation.TreeWalker]::RawViewWalker.GetParent($at)
     }
 }
+function Overflow-Icon([uint32]$explorerProcessId){
+    foreach($class in @('NotifyIconOverflowWindow','TopLevelWindowForOverflowXamlIsland')){
+        $window=[ProductTray]::Owned($explorerProcessId,$class)
+        if($window -eq [IntPtr]::Zero -or -not [ProductTray]::IsWindowVisible($window)){continue}
+        $root=[Windows.Automation.AutomationElement]::FromHandle($window)
+        $buttons=@($root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition) | Where-Object {
+                 $v=$_.Current
+                 -not $v.IsOffscreen -and $v.ProcessId -eq $explorerProcessId -and $v.ControlType -eq [Windows.Automation.ControlType]::Button -and
+                 ($v.Name -like 'Immich Folder Watch*' -or $v.HelpText -like 'Immich Folder Watch*') })
+        if($buttons.Count -ne 1){continue}
+        $rect=$buttons[0].Current.BoundingRectangle
+        if($rect.Width -le 0 -or $rect.Height -le 0){continue}
+        $point=[ProductTray+Pt]::new()
+        $point.X=[int]($rect.Left+$rect.Width/2); $point.Y=[int]($rect.Top+$rect.Height/2)
+        return $point
+    }
+}
 function Select-Tray([uint32]$command){
-    $point=Owned-Icon $receiver $explorer
-    if(-not $point){Show-Overflow $bar $explorer; $point=Until {Owned-Icon $receiver $explorer} 'the product icon in Explorer'}
-    [ProductTray]::Click($point,$explorer,$true)
-    $position=Until {
-        $pt=[ProductTray+Pt]::new()
-        if([ProductTray]::MenuPoint($proc.Id,$command,[ref]$pt)){return $pt}
-    } 'the verified product-owned native menu item'
-    [ProductTray]::Click($position,$proc.Id,$false)
+    for($attempt=0;$attempt -lt 3;$attempt++){
+        $point=Owned-Icon $receiver $explorer
+        if(-not $point){$point=Overflow-Icon $explorer}
+        if(-not $point){
+            Show-Overflow $bar $explorer
+            $point=Until { $icon=Owned-Icon $receiver $explorer; if($icon){return $icon};Overflow-Icon $explorer } 'the product icon in Explorer'
+        }
+        [ProductTray]::Click($point,$explorer,$true)
+        try {
+            $position=Until {
+                $pt=[ProductTray+Pt]::new()
+                if([ProductTray]::MenuPoint($proc.Id,$command,[ref]$pt)){return $pt}
+            } 'the verified product-owned native menu item' 3
+            [ProductTray]::Click($position,$proc.Id,$false)
+            return
+        } catch {
+            $state=[ProductTray]::MenuState($proc.Id)
+            if($state -ne 'no visible native menu' -or $attempt -eq 2){throw "Explorer click at $($point.X),$($point.Y), command $command. $state"}
+            Start-Sleep -Milliseconds 250
+        }
+    }
 }
 try {
     $bar=[ProductTray]::FindWindow('Shell_TrayWnd',$null)

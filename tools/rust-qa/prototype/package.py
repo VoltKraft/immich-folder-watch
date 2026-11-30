@@ -1,8 +1,12 @@
 """Bundle the two ordinary executables and their local testing instructions."""
 import argparse
+import gzip
 import hashlib
 import json
+import posixpath
+import re
 import shutil
+import subprocess
 import tarfile
 import tempfile
 import zipfile
@@ -10,19 +14,39 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 NAMES = ("immich-folder-watch", "immich-folder-watch-worker")
+NOTICES = {
+    "linux-x64": "9bc581c723cee10b8b09b5ff2a12b08d8797cd183f54a816e4602ab4c9d25024",
+    "windows-x64": "f22e570504e3cfc892779afe05c08fa247e4cc0c35bbaccd5f359ac56de76a4c",
+}
 
 
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def write_project_files(stage, revision):
+    for relative, name in [("LICENSE", "LICENSE"), ("docs/rust/prototype.md", "README.md")]:
+        data = subprocess.check_output(["git", "show", revision + ":" + relative], cwd=ROOT)
+        if name == "README.md":
+            def repository_link(match):
+                target = posixpath.normpath(posixpath.join("docs/rust", match.group(1)))
+                return "](https://github.com/VoltKraft/immich-folder-watch/blob/" + revision + "/" + target + ")"
+            data = re.sub(r"\]\((\.\./[^)]+)\)", repository_link, data.decode()).encode()
+        (stage / name).write_bytes(data)
+
+
 def windows_image(folder, archive, name, receipt_name, field):
     with zipfile.ZipFile(archive) as z:
-        receipt = json.loads(z.read(receipt_name))
+        if z.namelist().count(receipt_name) != 1 or z.namelist().count(name) != 1:
+            raise ValueError(f"Missing or ambiguous compiler input for {name}")
+        manifest = z.read(receipt_name)
+        receipt = json.loads(manifest)
         image = z.read(name)
-    if receipt["target"] != "x86_64-pc-windows-msvc" or sha(image) != receipt[field].lower():
+    if (receipt["target"] != "x86_64-pc-windows-msvc" or sha(image) != receipt[field].lower()
+            or not re.fullmatch("[a-f0-9]{40}", receipt["revision"])):
         raise ValueError(f"Compiler receipt does not identify {name}")
     (folder / name).write_bytes(image)
+    (folder / (Path(name).stem + "-compiler.json")).write_bytes(manifest)
     return receipt["revision"]
 
 
@@ -33,7 +57,10 @@ def main():
     parser.add_argument("--notices", type=Path, required=True, help="target-specific original third-party notices ZIP")
     parser.add_argument("--desktop", type=Path, required=True, help="native executable on Linux or compiler ZIP on Windows")
     parser.add_argument("--worker", type=Path, required=True, help="native executable on Linux or compiler ZIP on Windows")
+    parser.add_argument("--linux-build", type=Path, help="Linux release compiler receipt for the selected Git commit")
     args = parser.parse_args()
+    if sha(args.notices.read_bytes()) != NOTICES[args.platform]:
+        raise ValueError("Expected the reviewed third-party notice archive for the selected target")
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as tmp:
         stage = Path(tmp) / f"immich-folder-watch-{args.platform}"
@@ -49,8 +76,37 @@ def main():
             for source, name in zip((args.desktop, args.worker), NAMES, strict=True):
                 shutil.copyfile(source, stage / name)
                 (stage / name).chmod(0o755)
-        shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE")
-        shutil.copyfile(ROOT / "docs/rust/prototype.md", stage / "README.md")
+        if args.linux_build:
+            data = json.loads(args.linux_build.read_bytes())
+            if win or data["target"] != "x86_64-unknown-linux-gnu" or data["profile"] != "release":
+                raise ValueError("The compiler receipt belongs to a different platform or profile")
+            revision = data["revision"]
+            for name in NAMES:
+                if data["executables"][name] != {"sha256": sha((stage / name).read_bytes()), "mode": "0o755"}:
+                    raise ValueError(f"The Linux compiler receipt does not identify {name}")
+            commit = subprocess.check_output(["git", "rev-parse", "--verify", "--end-of-options",
+                                              revision + "^{commit}"], cwd=ROOT, text=True).strip()
+            if commit != revision:
+                raise ValueError("The Linux compiler receipt must identify a complete commit")
+            (stage / "REVISION.txt").write_text(revision + "\n", encoding="ascii")
+            shutil.copyfile(args.linux_build, stage / "compiler.json")
+            write_project_files(stage, revision)
+            if "runtime" in data:
+                with (stage / "README.md").open("a", encoding="utf-8", newline="\n") as notes:
+                    notes.write("\n## Linux runtime for this archive\n\n")
+                    notes.write("The desktop requires a GNOME session with a compatible Vulkan driver. ")
+                    notes.write("Desktop integration uses the session D-Bus and the native file chooser portal. ")
+                    notes.write("HTTPS connections use the platform trust store.\n\n")
+                    for name in NAMES:
+                        runtime = data["runtime"][name]
+                        libraries = ", ".join(f"`{entry}`" for entry in runtime["needed"])
+                        notes.write(f"- `{name}` imports symbols through GLIBC_{runtime['highestGlibcImport']} ")
+                        notes.write(f"and dynamically links {libraries}.\n")
+        elif win:
+            write_project_files(stage, desktop)
+        else:
+            shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE")
+            shutil.copyfile(ROOT / "docs/rust/prototype.md", stage / "README.md")
         shutil.copyfile(args.notices, stage / "third-party-notices.zip")
         checks = [f"{sha(p.read_bytes())}  {p.name}" for p in sorted(stage.iterdir())]
         (stage / "SHA256SUMS").write_text("\n".join(checks) + "\n", encoding="utf-8", newline="\n")
@@ -63,8 +119,14 @@ def main():
                 if check.testzip() is not None:
                     raise ValueError("Archive verification failed")
         else:
-            with tarfile.open(out, "w:gz", compresslevel=5) as bundle:
-                bundle.add(stage, arcname=stage.name)
+            def metadata(info):
+                info.uid = info.gid = info.mtime = 0
+                info.uname = info.gname = ""
+                info.mode = 0o755 if info.isdir() or Path(info.name).name in NAMES else 0o644
+                return info
+            with out.open("wb") as target, gzip.GzipFile(filename="", fileobj=target, mode="wb", compresslevel=5, mtime=0) as compressed:
+                with tarfile.open(fileobj=compressed, mode="w|") as bundle:
+                    bundle.add(stage, arcname=stage.name, filter=metadata)
             with tarfile.open(out, "r:gz") as check:
                 for p in stage.iterdir():
                     with check.extractfile(stage.name + "/" + p.name) as member:

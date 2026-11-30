@@ -1,26 +1,22 @@
 # Project Status
 
-The first delivery is the [functional Rust prototype for Windows x64 and
-GNOME x64](project.md#first-functional-rust-prototype). The [desktop and
-worker](rust/prototype.md) are paired executables. On GNOME 51.1 Wayland the
-ordinary editor rejected invalid credentials without rewriting settings,
-applied valid settings, uploaded through the worker, reopened the saved
-folder and transfer time, and rescanned without a duplicate. In the private
-Windows Server 2025 VM the two native executables at `11ea7d6` opened all
-four pages and completed upload, download and restart using a temporary
-direct proxy route. The guest restored the original Windows settings.
+The [first Rust prototype](rust/prototype.md) has local x64 test archives for
+Windows and GNOME Linux. At `8848c47` both archives contain the native desktop
+and worker, original notices, checksums and Git revision.
 
-At `cd10cd0` the Linux worker passed two-way sync, guarded trash, incomplete
-inventory, owned-album rename and removal, interrupted timestamp repair and
-repeat scans. A separate test against an isolated official Immich 3.4.2
-instance verified ten permission checks, exactly one album member, byte-equal
-upload and download, and both restarted profiles. On the local Windows VM the same worker passed those folder and recovery
-checks with the original default proxy settings. It refused a configured PAC
-before contacting an origin. At a subsequent Linux working revision the real
-Immich WebSocket delivered a change within one second, using the server's
-required socket permission. GNOME reopened the editor with the same process
-and watching worker after Close. Windows retained tray and the complete latest
-paired desktop remain under native test. The release candidate retains its broader platform requirements.
+| Native system | Result at `8848c47` |
+| --- | --- |
+| GNOME Shell 51.1, Wayland | Ran the extracted Ubuntu 24.04 x64 pair. The editor applied settings, preserved them after a rejected key, transferred in all three modes, retained an active worker after Close, reopened in German, and created and removed the requested XDG login entry. The GUI requires glibc 2.39 and Vulkan. |
+| Local Windows Server 2025 Desktop Experience x64 | Both programs ran as a standard user in the offline VM. Default proxy detection, upload, download, restart, nine file identity and rename cases, three settings conflicts and recovery after interrupted timestamp repair passed. Explorer reopened the same editor, Quit exited cleanly and the Startup shortcut selected the correct executable and profile. |
+
+Both workers preserved out-of-scope files and database mappings after a filter
+or album change. The local Windows guest reproduced the previous album rename
+failure and passed the corrected operation. The [official Immich 3.4.2
+trial](../tools/rust-qa/prototype/immich_server.py) verified original PNG bytes,
+one album member, duplicate prevention after restart and WebSocket delivery.
+After moving one asset to the remote trash, the local receiver removed only
+its matching copy and the original bytes remained recoverable on Immich.
+The active goal retains the [release candidate requirements](project.md#m-rust-implementation-20261114).
 
 ## Current Rust implementation goal
 

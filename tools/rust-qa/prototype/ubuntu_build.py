@@ -1,0 +1,66 @@
+"""Compile in a private Ubuntu 24.04 x64 userspace reconstructed from the local reviewed packages."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+
+
+BASE = 'e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86'
+PACKAGES = 'ec71399ab21f40b918b414853d7878cfbff96353f326076a07beab64162d40db'
+
+
+def sha(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def command(root, bindings, cwd, argv):
+    args = ['bwrap', '--unshare-all', '--die-with-parent', '--new-session', '--clearenv',
+            '--ro-bind', str(root), '/', '--proc', '/proc', '--dev', '/dev',
+            '--tmpfs', '/tmp', '--tmpfs', '/run', '--dir', '/tmp/home']
+    for host, guest, writable in bindings:
+        (root / guest.lstrip('/')).mkdir(parents=True, exist_ok=True)
+        args += ['--bind' if writable else '--ro-bind', str(host), str(guest)]
+    for name, value in {'HOME': '/tmp/home', 'LANG': 'C.UTF-8', 'PATH': '/toolchain/bin:/usr/bin:/bin',
+                        'CARGO_HOME': '/cargo', 'CARGO_NET_OFFLINE': 'true', 'CARGO_TARGET_DIR': '/build',
+                        'CARGO_INCREMENTAL': '0'}.items():
+        args += ['--setenv', name, value]
+    return [*args, '--chdir', cwd, '--', *argv]
+
+
+def compile(cache, work, source, target_dir, registry, source_inputs, options, revision):
+    origin = cache / 'gui-noble-native'
+    archive = origin / 'ubuntu-base-24.04.5-amd64.tar.gz'
+    packages = origin / 'root/var/cache/apt/compiler'
+    hashes = {p.name: sha(p) for p in packages.glob('*.deb')}
+    if (sha(archive) != BASE or len(hashes) != 108
+            or hashlib.sha256(json.dumps(hashes, sort_keys=True, separators=(',', ':')).encode()).hexdigest() != PACKAGES):
+        raise ValueError('The local Ubuntu base image or native compiler package set changed')
+    root = work / 'ubuntu'
+    root.mkdir()
+    subprocess.run(['tar', '--no-same-owner', '--no-same-permissions', '--exclude=dev/*', '--exclude=./dev/*',
+                    '-xzf', str(archive), '-C', str(root)], check=True)
+    # Extract original packages into the disposable tree. The outer container only admits that tree for writing.
+    unpack = command(root, [(root, '/build', True), (packages, '/debs', False)], '/tmp',
+                     ['/bin/sh', '-ec', 'for p in /debs/*.deb; do dpkg-deb -x "$p" /build; done'])
+    subprocess.run(unpack, check=True)
+    if not (root / 'usr/bin/cc').exists():
+        os.symlink('gcc', root / 'usr/bin/cc')
+    workspace_hash = source_inputs['workerRegistry']
+    vendor = cache / 'workspace-sources' / workspace_hash
+    project = '/project/' + revision
+    binds = [(source / 'rust', project + '/rust', False), (source / 'tools', project + '/tools', False),
+             (vendor, project + '/artifacts/rust/workspace-sources/' + workspace_hash, False),
+             (source / 'artifacts/rust/realtime-sources', project + '/artifacts/rust/realtime-sources', False),
+             (cache / 'toolchain', '/toolchain', False), (registry, '/registry', False),
+             (target_dir, '/build', True), (work / 'cargo', '/cargo', True)]
+    cargo = ['/toolchain/bin/cargo', 'build', *options]
+    desktop = command(root, binds, project, [*cargo, '--manifest-path', project + '/rust/desktop/Cargo.toml',
+                      '--config', 'source.crates-io.replace-with="reviewed-gui"',
+                      '--config', 'source.reviewed-gui.directory="/registry"'])
+    worker = command(root, binds, project + '/rust', [*cargo, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker'])
+    subprocess.run(desktop, check=True)
+    subprocess.run(worker, check=True)
+    return {'name': 'Ubuntu 24.04.5 x64', 'baseSha256': BASE, 'compilerPackages': len(hashes),
+            'compilerPackagesSha256': PACKAGES}

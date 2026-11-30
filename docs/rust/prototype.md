@@ -80,19 +80,23 @@ the identical original to a second private profile. Subsequent scans of both
 profiles preserved the single asset. With the ten scoped permissions Immich
 3.4.2 refuses a WebSocket session. Periodic synchronization continues with
 that key. A separate disposable account key with the server's `all` permission
-received a remote upload through `/api/socket.io/` in under two seconds with a
+received a remote upload through `/api/socket.io/` within seconds with a
 120-second scan interval. The prototype supports both the current server
 endpoint and a same-origin legacy polling endpoint.
 
 The [server fixture](../../tools/rust-qa/prototype/immich_server.py) runs this
 trial with disposable volumes on an internal Docker network on Linux.
+It also verifies that moving an asset to the Immich trash removes only the
+matching local copy and that its original bytes remain recoverable.
 
 ## Prototype limitations
 
 Automatic propagation of a local deletion to the Immich trash requires an
 observed file removal and an unambiguous mapping. The worker retains the
 server original if multiple sources or album memberships make attribution
-uncertain. A live source observes up to 256 individual file identities for
+uncertain. Multiple nonoverlapping folders on one volume can propagate local
+deletions when each targets a distinct album and the other sources have no
+pending changes or conflicting mappings. A live source observes up to 256 individual file identities for
 moves and local deletions. After a restart the worker checks the original
 bytes before propagating a deletion from a newly observed file. A missing
 file at startup cannot by itself authorize removal of the server copy.

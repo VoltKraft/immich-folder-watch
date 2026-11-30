@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ import threading
 import time
 from http.server import ThreadingHTTPServer
 
+import sync_flow
 from worker_flow import KEY, PHOTO, Peer
 
 
@@ -55,11 +57,11 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work):
+def private_trial(exe, output, work, check_autostart, check_chooser):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
-    profile, media = work / 'synthetic-profile', work / 'synthetic-media'
+    profile, media = work / 'synthetic-profile', work / ('Synthetic media folder' if check_chooser else 'synthetic-media')
     media.mkdir()
     reports = {}
     children = []
@@ -116,6 +118,24 @@ def private_trial(exe, output, work):
         display = 'org.gnome.Mutter.DisplayConfig'
         def call(name, path, iface, method, params=None):
             return bus.call_sync(name, path, iface, method, params, None, Gio.DBusCallFlags.NONE, 3000, None).unpack()
+        notify_log = output / 'notifications.log'
+        run(['stdbuf', '-oL', 'dbus-monitor', '--session',
+             "type='method_call',interface='org.freedesktop.Notifications',member='Notify'"], notify_log.name)
+        def notification(sender_pid):
+            for entry in re.split(r'(?m)(?=^method call )', notify_log.read_text()):
+                header = entry.splitlines()[0] if entry else ''
+                sender = re.search(r'\bsender=([^ ]+)', header)
+                values = re.findall(r'(?m)^   string "([^"]*)"$', entry)
+                if (not sender or 'destination=org.freedesktop.Notifications' not in header
+                        or len(values) < 4 or values[0] != 'Immich Folder Watch'
+                        or values[3] != 'Your requested scan has finished.'):
+                    continue
+                endpoint, = call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                                 'GetConnectionUnixProcessID', GLib.Variant('(s)', (sender.group(1),)))
+                if endpoint == sender_pid:
+                    return {'application': values[0], 'title': values[2], 'body': values[3],
+                            'busName': sender.group(1), 'process': endpoint}
+            return None
         monitor = call(display, '/org/gnome/Mutter/DisplayConfig', display, 'GetCurrentState')[1][0][0][0]
         remote_id, = call(remote, session, 'org.freedesktop.DBus.Properties', 'Get', GLib.Variant('(ss)', (remote + '.Session', 'SessionId')))
         capture, = call(screen, '/org/gnome/Mutter/ScreenCast', screen, 'CreateSession', GLib.Variant('(a{sv})', ({'remote-desktop-session-id': GLib.Variant('s', remote_id)},)))
@@ -215,6 +235,10 @@ def private_trial(exe, output, work):
             focus_editor()
             assert Atspi.Action.do_action(node, 0), name
             time.sleep(.3)
+        def select(name, option):
+            node = control(name, ('combo box',))
+            assert Atspi.Action.do_action(node, 0), name
+            click(option)
         def type_field(name, value):
             roles = ('entry', 'text', 'password text')
             node = control(name, roles)
@@ -245,9 +269,53 @@ def private_trial(exe, output, work):
         def snapshot(name):
             picture(name)
             result = [(n.get_role_name(), n.get_name()) for n in nodes()]
-            assert KEY not in json.dumps(result)
+            assert all(token not in json.dumps(result) for token in (KEY, sync_flow.KEY))
             reports[name] = result
             (output / 'screens.json').write_text(json.dumps(reports, indent=2), encoding='utf-8')
+        def choose_folder():
+            def chooser():
+                ctx = GLib.MainContext.default()
+                while ctx.pending():
+                    ctx.iteration(False)
+                root = Atspi.get_desktop(0)
+                try:
+                    for i in range(root.get_child_count()):
+                        client = root.get_child_at_index(i)
+                        if client is None or client.get_process_id() == app.pid:
+                            continue
+                        for n in range(client.get_child_count()):
+                            top = client.get_child_at_index(n)
+                            if top and top.get_name() == 'Choose watched folder':
+                                return top
+                except GLib.Error:
+                    return None
+                return None
+            click('Choose folder…')
+            frame = wait_for(chooser, 'native GNOME folder chooser')
+            pid = frame.get_process_id()
+            picture('nativeFolderChooser')
+            key(0xffe3, True)
+            tap(ord('l'))
+            key(0xffe3, False)
+            time.sleep(.3)
+            for char in str(media):
+                tap(ord(char))
+                time.sleep(.03)
+            tap(0xff0d)
+            time.sleep(.8)
+            frame = chooser()
+            if frame:
+                queue = [frame]
+                while queue:
+                    node = queue.pop(0)
+                    if node.get_role_name() == 'push button' or node.get_role_name() == 'button':
+                        if node.get_name() in ('Select', 'Open', 'Choose'):
+                            assert Atspi.Action.do_action(node, 0)
+                            break
+                    queue.extend(filter(None, (node.get_child_at_index(i) for i in range(node.get_child_count()))))
+            wait_for(lambda: Atspi.Text.get_text(control('Local folder', ('entry', 'text')), 0, -1) == str(media),
+                     'selected directory returned by the native chooser')
+            return {'chooserProcess': pid, 'selectedDirectory': media.name, 'editorMatched': True}
 
         control('Profile opened')
         time.sleep(2)
@@ -258,7 +326,9 @@ def private_trial(exe, output, work):
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
         snapshot('folders')
-        type_field('Local folder', str(media))
+        chooser_result = choose_folder() if check_chooser else None
+        if not check_chooser:
+            type_field('Local folder', str(media))
         type_field('Immich album', 'synthetic')
         click('Connection')
         control('Immich API URL', ('entry', 'text'))
@@ -280,6 +350,20 @@ def private_trial(exe, output, work):
         click('Settings')
         control('Files per batch')
         snapshot('settings')
+        if check_autostart:
+            entry = Path(os.environ['XDG_CONFIG_HOME']) / 'autostart/immich-folder-watch-prototype.desktop'
+            startup = 'Start in background at login'
+            def startup_state():
+                return control(startup, ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED)
+            assert not entry.exists() and not startup_state()
+            click(startup)
+            wait_for(lambda: entry.is_file() and startup_state(), 'enabled GNOME startup')
+            from gi.repository import GioUnix
+            saved_entry = GioUnix.DesktopAppInfo.new_from_filename(str(entry))
+            parsed, argv = GLib.shell_parse_argv(saved_entry.get_commandline())
+            assert parsed and argv == [str(exe), '--background', '--profile', str(profile)]
+            click(startup)
+            wait_for(lambda: not entry.exists() and not startup_state(), 'disabled GNOME startup')
         click('Overview')
         click('Start watching')
         control('0 uploaded', ('label',), prefix=True)
@@ -329,17 +413,72 @@ def private_trial(exe, output, work):
         control('Last successful sync:', ('label',), prefix=True)
         click('Folders')
         control(str(media), ('toggle button',))
+        select('Synchronization mode', 'Upload all files')
+        click('Save changes')
+        control('Configuration saved', ('label',))
+        saved = json.loads(subprocess.check_output([str(worker), '--profile', str(profile), 'describe']))
+        assert saved['sources'][0]['mode'] == 'uploadAll'
         click('Overview')
         click('Scan once')
         control('0 uploaded', ('label',), prefix=True)
         snapshot('reopened')
         assert peer.uploads == [PHOTO] and peer.assignments == ['synthetic-photo-id']
-        worker = exe.with_name('immich-folder-watch-worker')
+        assert any('Worker: Scan finished. Uploaded 1' in name for _, name in reports['reopened'])
+
+        server = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), sync_flow.Peer))
+        server.albums = {sync_flow.COLLECTION: 'Summer'}
+        server.assets = {'remote-id': {'name': 'remote.jpg', 'bytes': sync_flow.EXISTING,
+                                      'album': sync_flow.COLLECTION, 'trashed': False}}
+        server.creates, server.renames, server.removals, server.originals = [], [], [], []
+        server.details, server.uploads, server.trash, server.broken = [], [], [], False
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        stack.callback(server.shutdown)
+        both = work / 'two-way'
+        both.mkdir()
+        (both / 'local.jpg').write_bytes(sync_flow.NEW)
+        click('Folders')
+        type_field('Local folder', str(both))
+        type_field('Immich album', 'Summer')
+        select('Synchronization mode', 'Bidirectional sync')
+        click('Connection')
+        type_field('Immich API URL', f'http://127.0.0.1:{server.server_port}/api')
+        type_field('API key', sync_flow.KEY)
+        click('Save changes')
+        control('Configuration saved', ('label',))
+        click('Overview')
+        click('Scan once')
+        control('1 uploaded  ·  1 downloaded', ('label',), prefix=True)
+        assert (both / 'remote.jpg').read_bytes() == sync_flow.EXISTING
+        assert server.uploads == [sync_flow.NEW] and server.assets['local-id']['album'] == sync_flow.COLLECTION
+        snapshot('bidirectional')
+        completed_notice = wait_for(lambda: notification(app.pid), 'completed scan notification from the editor')
+
+        click('Settings')
+        select('Language', 'Deutsch')
+        click('Änderungen speichern')
+        control('Konfiguration gespeichert', ('label',))
+        click('Beenden')
+        assert app.wait(timeout=10) == 0
+        app = run([str(exe), '--profile', str(profile)], 'desktop-german.log')
+        control('Profil geöffnet')
+        click('Einstellungen')
+        control('Sprache', ('combo box',))
+        control('Nach Updates suchen', ('button',))
+        snapshot('settingsGerman')
+        click('Beenden')
+        assert app.wait(timeout=10) == 0
         summary = {'sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (exe, worker)},
                    'desktop': subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
                    'protocol': 'Wayland', 'virtualMonitor': '1024x768', 'newAssetRequests': len(peer.uploads),
                    'desktopPidAcrossClose': first_pid, 'workerPidAcrossClose': initial_worker, 'gracefulQuit': True,
-                   'uploadedBytes': len(PHOTO), 'albumAssignments': peer.assignments, 'savedFolderReopened': True, 'scanAfterRestart': True}
+                   'uploadedBytes': len(PHOTO), 'albumAssignments': peer.assignments, 'savedFolderReopened': True,
+                   'activityAfterRestart': True, 'uploadAllAfterRestart': True, 'scanAfterRestart': True,
+                   'twoWayUploadedBytes': len(sync_flow.NEW), 'twoWayDownloadedBytes': len(sync_flow.EXISTING),
+                   'germanAfterRestart': True, 'scanNotification': completed_notice}
+        if check_autostart:
+            summary['confirmedXdgAutostartEnableDisable'] = True
+        if chooser_result:
+            summary['folderChooser'] = chooser_result
         (output / 'result.json').write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
         print(json.dumps(summary))
 
@@ -348,10 +487,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exe', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--check-autostart', action='store_true', help='exercise the unpacked GNOME login entry')
+    parser.add_argument('--check-chooser', action='store_true', help='select a directory through the real GNOME portal')
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.private_session:
-        return private_trial(args.exe, args.output, args.private_session)
+        return private_trial(args.exe, args.output, args.private_session, args.check_autostart, args.check_chooser)
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='ifw-prototype-gnome-') as tmp:
         work = Path(tmp)
@@ -364,6 +505,10 @@ def main():
                    GIO_USE_VFS='local', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon', LC_ALL='C.UTF-8', NO_PROXY='127.0.0.1')
         cmd = ['dbus-run-session', '--', sys.executable, str(Path(__file__).resolve()), '--exe', str(args.exe.resolve()),
                '--output', str(args.output.resolve()), '--private-session', str(work)]
+        if args.check_autostart:
+            cmd.append('--check-autostart')
+        if args.check_chooser:
+            cmd.append('--check-chooser')
         with (args.output / 'private-session.log').open('w') as log:
             subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
 

@@ -1,7 +1,7 @@
 """Run the native prototype worker journey and observe its sibling GUI on the offline QA console."""
 import ctypes
 import hashlib
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from http.server import ThreadingHTTPServer
 import json
 import os
 import platform
@@ -101,19 +101,11 @@ def observe_gui(program, profile):
 
 
 def configured_pac(worker, profile):
-    settings = runpy.run_path(str(HERE / "windows_system_fixture.py"))["Connection"]()
+    fixture = runpy.run_path(str(HERE / "windows_system_fixture.py"))
+    settings = fixture["Connection"]()
     original = settings.settings()
     if not (original[0] & 8) or original[3]:
         raise RuntimeError("Expected the guest's default automatic discovery setting")
-
-    class Receiver(BaseHTTPRequestHandler):
-        def handle(self):
-            self.connection.settimeout(3)
-            try:
-                first = self.rfile.readline(4096).split(b" ")
-                self.server.connections.append("pac" if first[1:2] == [b"/fixture.pac"] else "other")
-            except OSError:
-                self.server.connections.append("empty")
 
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
 
@@ -121,8 +113,8 @@ def configured_pac(worker, profile):
         return subprocess.run([worker, "--profile", profile, verb], env=env, capture_output=True, text=True,
                               input=json.dumps(payload) if payload else "", timeout=40)
 
-    with ThreadingHTTPServer(("127.0.0.1", 0), Receiver) as server:
-        server.connections = []
+    with ThreadingHTTPServer(("127.0.0.1", 0), fixture["PacObserver"]) as server:
+        server.requests = []
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -146,11 +138,13 @@ def configured_pac(worker, profile):
             server.shutdown()
             thread.join()
         current = settings.settings()
-        if server.connections or [v or None for v in original] != [v or None for v in current]:
-            raise RuntimeError(f"PAC connections {server.connections}; changed setting indices "
+        if (any(r != ("GET", True, False) for r in server.requests)
+                or [v or None for v in original] != [v or None for v in current]):
+            raise RuntimeError(f"Unexpected requests {server.requests}; changed setting indices "
                                f"{[n for n,(a,b) in enumerate(zip(original,current)) if (a or None) != (b or None)]}; "
                                f"observed flags {original[0]} -> {current[0]}")
-    return {"defaultAutoDetection": True, "configuredPacReported": True, "originAndPacConnections": 0,
+    return {"defaultAutoDetection": True, "configuredPacReported": True, "originRequests": 0,
+            "credentialBearingRequests": 0, "unauthenticatedPacLookups": len(server.requests),
             "settingsRestored": True}
 
 
@@ -170,6 +164,8 @@ def exercise(report, inputs):
         scripts = [] if inputs.get("desktopOnly") else [("worker_flow.py", "worker"), ("sync_flow.py", "sync")]
         if inputs.get("fileMoves"):
             scripts.append(("file_moves.py", "fileMoves"))
+        if inputs.get("settingsRaces"):
+            scripts.append(("settings_races.py", "settingsRaces"))
         for script, name in scripts:
             try:
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []
@@ -181,10 +177,12 @@ def exercise(report, inputs):
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors[name] = str(exc)
         if GUI in inputs["files"]:
-            if inputs.get("tray"):
+            if inputs.get("tray") and not inputs.get("menuOnly"):
                 try:
                     report["editor"] = runpy.run_path(str(HERE / "windows_editor.py"))["trial"](
-                        work / GUI, work / WORKER, work / "editor-profile")
+                        work / GUI, work / WORKER, work / "editor-profile", inputs.get("desktopServices", False))
+                    if report["editor"]["quitExit"] != 0:
+                        errors["editorQuit"] = "Ordinary editor Quit did not exit in time"
                 except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                     errors["editor"] = str(exc)
             try:
