@@ -54,12 +54,12 @@ fn a_retained_original_survives_reopening_and_withdrawing_its_witness() {
 
 #[cfg(windows)]
 #[test]
-fn an_unverified_witness_or_a_reader_denying_delete_preserves_both_names() {
+fn withdrawing_a_verified_witness_respects_delete_sharing_on_its_selected_name() {
     use std::os::windows::fs::OpenOptionsExt;
     let fixture = Synthetic::new();
     let root = fixture.root();
     let name = OsStr::new("config.yaml");
-    let witness = OsStr::new("settings-transactions");
+    let witness = OsStr::new("ifw-rollback.yaml");
     let path = fixture.0.join(name);
     fs::write(&path, b"original").unwrap();
     let original = root.open_single_link_file(name).unwrap();
@@ -80,19 +80,32 @@ fn an_unverified_witness_or_a_reader_denying_delete_preserves_both_names() {
     assert!(root.withdraw_linked_witness(name, witness, 3, id).is_err());
     fs::remove_file(third).unwrap();
     {
-        let _reader = File::options()
+        let reader = File::options()
             .read(true)
             .share_mode(3)
-            .open(&path)
+            .open(fixture.0.join(witness))
             .unwrap();
         let error = root
             .withdraw_linked_witness(name, witness, 3, id)
             .unwrap_err();
         assert_eq!(error.raw_os_error(), Some(32)); // ERROR_SHARING_VIOLATION
+        let (first, second) = root.open_linked_pair(name, witness, 3, id).unwrap();
+        assert_eq!(std::io::read_to_string(first).unwrap(), "original");
+        assert_eq!(std::io::read_to_string(second).unwrap(), "original");
+        assert_eq!(FileIdentity::from_file(&reader).unwrap().to_bytes(), id);
+        assert_eq!(std::io::read_to_string(reader).unwrap(), "original");
     }
-    let (first, second) = root.open_linked_pair(name, witness, 3, id).unwrap();
-    assert_eq!(std::io::read_to_string(first).unwrap(), "original");
-    assert_eq!(std::io::read_to_string(second).unwrap(), "original");
+    let reader = File::options()
+        .read(true)
+        .share_mode(3)
+        .open(&path)
+        .unwrap();
+    root.withdraw_linked_witness(name, witness, 3, id).unwrap();
+    assert!(!root.entry_present(witness).unwrap());
+    assert_eq!(root.single_link_identity(name).unwrap().to_bytes(), id);
+    assert_eq!(fs::read(&path).unwrap(), b"original");
+    assert_eq!(FileIdentity::from_file(&reader).unwrap().to_bytes(), id);
+    assert_eq!(std::io::read_to_string(reader).unwrap(), "original");
 }
 
 #[cfg(windows)]

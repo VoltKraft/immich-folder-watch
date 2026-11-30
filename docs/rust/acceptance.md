@@ -2124,6 +2124,17 @@ and receipt. This state also occurs if preparation stopped before the first
 link. The confirmation makes no claim about which transition occurred. A partial preparation can leave private files for inspection.
 A foreign guard or a mismatch requires inspection under the original ownership.
 
+On the local x64 NTFS guest at `25249dd` both product recovery tests passed,
+including two successive saves and a guard left after rollback-name removal.
+A filesystem test expected error 32 while another reader denied delete
+sharing on the original name. NTFS allowed removal of the other name.
+A separate five-case check opened each name in turn. With delete sharing
+denied on the witness itself the selected open returned a sharing violation
+and both names survived. With sharing allowed on either name removal
+succeeded. Marking the file read-only caused disposition to return error 5
+and preserved both names. The regression test now checks the original
+reader and the witness reader independently.
+
 This operation covers reservation and withdrawal before Windows replaces
 the active YAML. The actual replacement, recovery after replacement,
 power-loss durability and installed-profile cutover remain open.
