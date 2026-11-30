@@ -55,6 +55,16 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+For installed-profile publication at `5418da6`, two offline Fedora x64
+resolutions reproduced all 20 files of the four-target selection. Both receipts
+have SHA-256 `83718e4e1da22b25ccad3a1ed24594d3156166450c05d41452abac1baa03c749`.
+Compared with `8c3429f`, the three first-party inventories changed only the
+digest of `rust/crates/safe-fs/src/linux.rs`. Two clean builds of the Fedora
+inventory worker produced SHA-256 `afddda7fb066312ce1361297a280e344346e659d32ba11553bbc8e5e96b2ad02`.
+In a private X11 session the worker found one new file while the editor was
+hidden, and the editor reopened its original window. The selection comparison
+is in `artifacts/rust/import-publication-source-selection-01/source-replay.json`.
+
 The Windows profile-location guard at `8c3429f` adds Shell known-folder
 lookup and a normalized directory-handle path to safe-fs. Two independent
 offline selections reproduced all 20 files and receipt

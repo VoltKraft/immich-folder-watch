@@ -4,10 +4,27 @@
 
 ### Abrupt guest loss after the installed-profile switch
 
-The next native trial covers two interruption points on each x64 guest. The
-first is an acknowledged import of a retired .NET test profile. The second
-is a checkpoint after the imported profile has uploaded another file. Verify
-the registered destination, both mappings and duplicate count after reboot.
+The portable programs at `5418da6` flush the per-user registry's parent
+before reserving the import. Linux publishes the staged directory with one
+no-replace rename. On both platforms a retry flushes the visible claim and a
+fresh application process flushes the directory containing the imported
+profile before using it. The two native guest trials cover abrupt loss after
+the import acknowledgement and after a later transfer checkpoint.
+
+The Linux archive is
+`artifacts/rust/prototype/5418da6/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `5f8714770c72a4edc30323dc19dcb2254486e831e98b6ed47d88a8d2938fa6d7`).
+The extracted application passed the signed .NET 3.0.4 Flatpak switch on
+GNOME Shell 51.1 with Wayland. Its first scan recognized one original and
+its second launch recognized both photos. The peer received each photo once
+across the switch and return to .NET. A separate copy of the retired donor
+exercised six directory flush failures. Each failure withheld success. A
+healthy retry returned the same claim and directory identity. The previous
+`b559a55` worker returned success in the registry-parent control. The new
+result is `artifacts/rust/prototype/5418da6/gnome-import/result.json`
+(SHA-256 `e89f6c270183e79faa312a496be0fd5513b4a4ea3517b729005bcfa25c9301c3`).
+The Linux workspace passed 372 tests and all four opt-in TLS tests passed
+separately. Clippy passed for the product and filesystem crates.
 
 ### Installed-profile switch on x64
 

@@ -6,10 +6,10 @@
     "additional-notices.zip": "ef50978f97f0f125d96274376a3114ccc8325f836481aacf029e1e565750b64c",
     "cpu-source.zip": "a1cbe918e81baeba0b966647f7f0e5f786de8a84d69d174724892a55e2b3d161",
     "integrated-sources.json": "92afc903f5fd1c0816956d64e464a7ec0d577c7791dff69e15d26588abdf5fda",
-    "project-sources.json": "2da061046d20e98253140c9eb2c95e88faf84fc9d5cb66aa7a8e2968376abecb",
+    "project-sources.json": "627a42535d0353b5bafb6e3f81ec12403cfd068b659f5249383e29e69f030bec",
     "x86_64-pc-windows-msvc.json": "d105b63baaa9d554c91d68be4d83d10351a04fe4812ce52771e9fe1db727e7ff"
   },
-  "selectionReceiptSha256": "370c961dc11c6149df2102cc132bb4991108488a3dd83dece2d708d9bccb6460",
-  "selectionSource": "8c3429fa8a6f6df73dd512f948ec093242ada8e6",
+  "selectionReceiptSha256": "83718e4e1da22b25ccad3a1ed24594d3156166450c05d41452abac1baa03c749",
+  "selectionSource": "5418da63b6a28d50132e25a4e71637c9e3a40e4a",
   "target": "x86_64-pc-windows-msvc"
 }

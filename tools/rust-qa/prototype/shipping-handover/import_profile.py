@@ -11,6 +11,7 @@ import threading
 
 from flatpak_fixture import setup_command
 from handover import CHECK
+from import_flush import trial as flush_trial
 from observe_apphost import output
 from run import sha
 from same_profile import rows, worker
@@ -101,6 +102,7 @@ def trial(root, profile, launch, ref, pins):
         assert not (Path.home() / '.local/share/immich-folder-watch-imports/installed-profile-v1.json').exists()
         assert retained_source() == initial and rows(state, immutable=True) == initial_rows
 
+        flushes = flush_trial(profile)
         receipt, = worker(rust, 'import-legacy', profile)
         # Reconstruct the durable-reservation point immediately before the final
         # rename. Only the identity named in that reservation may be published.
@@ -214,7 +216,7 @@ def trial(root, profile, launch, ref, pins):
         assert peer.uploads == [original.read_bytes(), added.read_bytes()]
         stale = subprocess.run([*rust, 'scan'], text=True, capture_output=True, timeout=15)
         assert stale.returncode != 0 and 'changed since handover' in json.loads(stale.stderr)['error']
-    return dict(importReceipt=receipt, rejections=refused, refusedSavedSourceInDonor=protected,
+    return dict(importReceipt=receipt, rejections=refused, directoryFlushes=flushes, refusedSavedSourceInDonor=protected,
                 identicalRepeat=True, refusedSecondCopy=True,
                 refusedScanAfterReinstall=True, refusedOtherRuntimeAfterUninstall=True, before=initial_rows, importedAfterRestart=after,
                 sourceAfterRustExit=initial, interruptedRenameRecovered=True, occupiedDestinationPreserved=True,

@@ -51,7 +51,14 @@ def run(args):
         reader_pins['desktopSha256'] = sha(desktop)
         reader_mounts += [(desktop, '/portable/immich-folder-watch'), (worker, '/portable/immich-folder-watch-worker'),
                           (QA / 'gui', '/gui-qa')]
-        test_sources += [HERE / name for name in ('import_profile.py', 'import_desktop.py', 'same_profile.py', 'deployment_switch.py')]
+        fault_source = HERE / 'import_flush.c'
+        fault_library = area / 'import-flush.so'
+        subprocess.run(['cc', '-shared', '-fPIC', '-Wall', '-Wextra', '-Werror', '-o',
+                        fault_library, fault_source], check=True)
+        reader_pins['flushObserverSha256'] = sha(fault_library)
+        reader_mounts.append((fault_library, '/import-flush.so'))
+        test_sources += [HERE / name for name in ('import_flush.c', 'import_flush.py', 'import_profile.py',
+                                                 'import_desktop.py', 'same_profile.py', 'deployment_switch.py')]
         test_sources += [HERE.parent / 'worker_flow.py', QA / 'gui/desktop_input.py', QA / 'gui/native.py']
     test_sources += [HERE.parent / name for name in ('checkpoint.py', 'checkpoint_dates.py', 'checkpoint_deletion.py', 'sync_flow.py')]
     test_sources += [QA / 'instance/flatpak-apphost' / name for name in ('check.py', 'observe_apphost.py')]
