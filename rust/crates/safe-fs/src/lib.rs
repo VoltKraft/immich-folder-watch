@@ -209,6 +209,15 @@ impl Directory {
         )
     }
 
+    /// Create or open one ordinary child below this directory without following links.
+    pub fn ensure_directory(&self, name: &OsStr) -> io::Result<Self> {
+        validate_child(name)?;
+        Self::from_file(
+            native::ensure_directory(&self.0.file, name)?,
+            Some(self.clone()),
+        )
+    }
+
     /// Check whether a name under this held directory is occupied. A link or
     /// reparse point counts as present. Never follow the entry or open its data.
     pub fn entry_present(&self, name: &OsStr) -> io::Result<bool> {

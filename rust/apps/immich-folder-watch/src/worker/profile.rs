@@ -1,0 +1,130 @@
+//! A separate, user-selected prototype profile. Only an empty private directory
+//! can become a new profile. A missing file in an existing profile is an error.
+use super::Result;
+use ifw_persistence::{
+    config_file::{ActiveConfigFile, ConfigDirectory, PrivateProfileWriter},
+    config_yaml::{DecodedConfig, LegacyTextProfile},
+    pre_migration::create_fresh_database,
+};
+use safe_fs::Directory;
+use std::{
+    env,
+    ffi::OsStr,
+    fs,
+    io::{self, Read, Write},
+    path::{Path, PathBuf},
+};
+
+const MARKER: &str = "prototype-v1";
+const SIGNATURE: &[u8] = b"Immich Folder Watch private Rust prototype profile v1\n";
+pub const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
+
+pub struct Profile {
+    pub live: PathBuf,
+    pub backups: PathBuf,
+    pub id: [u8; 32],
+}
+
+pub fn default_path() -> Result<PathBuf> {
+    #[cfg(windows)]
+    let base = env::var_os("LOCALAPPDATA").map(PathBuf::from);
+    #[cfg(unix)]
+    let base = env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".local/share")));
+    let base = base
+        .filter(|p| p.is_absolute())
+        .ok_or("no per-user data directory")?;
+    Ok(base.join("immich-folder-watch-prototype"))
+}
+
+fn private_dir(path: &Path, parents: bool) -> io::Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
+    builder.recursive(parents).create(path)
+}
+
+pub fn sync_directory(path: &Path, dir: &Directory) -> Result<()> {
+    #[cfg(unix)]
+    {
+        let _ = path;
+        dir.sync_entries()?;
+    }
+    #[cfg(windows)]
+    dir.sync_local_ntfs_at(path)?;
+    Ok(())
+}
+
+pub fn publish_new(dir: &Directory, name: &str, data: &[u8]) -> Result<()> {
+    let mut stage = dir.begin_download(OsStr::new(name))?;
+    stage.write_all(data)?;
+    stage.publish()?;
+    Ok(())
+}
+
+impl Profile {
+    pub fn open(path: &Path) -> Result<Self> {
+        let path = std::path::absolute(path)?;
+        private_dir(&path, true)?;
+        let root = ConfigDirectory::open(&path)?;
+        let dir = root.directory();
+        let has_marker = || dir.entry_present(OsStr::new(MARKER));
+        let live = path.join("active");
+        let backups = path.join("backups");
+        if !has_marker()? {
+            // Check before claiming a lock so an unrelated nonempty directory stays untouched.
+            let bootstrap_only = || -> Result<bool> {
+                Ok(fs::read_dir(&path)?
+                    .collect::<io::Result<Vec<_>>>()?
+                    .iter()
+                    .all(|e| e.file_name() == OsStr::new("writer.lock")))
+            };
+            if !bootstrap_only()? {
+                return Err("choose an empty private directory for a new prototype profile".into());
+            }
+            let lock = PrivateProfileWriter::acquire(&path)?;
+            lock.check_directory(&path)?;
+            if !has_marker()? {
+                if !bootstrap_only()? {
+                    return Err("prototype setup found existing data".into());
+                }
+                private_dir(&live, false)?;
+                private_dir(&backups, false)?;
+                let active = PrivateProfileWriter::acquire(&live)?;
+                create_fresh_database(&active, &live)?;
+                let target = if cfg!(windows) {
+                    "eventLog"
+                } else {
+                    "journald"
+                };
+                let yaml = format!("logging: {{target: {target}}}\n");
+                publish_new(active.directory(), "config.yaml", yaml.as_bytes())?;
+                sync_directory(&live, active.directory())?;
+                publish_new(dir, MARKER, SIGNATURE)?;
+                sync_directory(&path, dir)?;
+            }
+        }
+        let mut signature = Vec::new();
+        dir.open_single_link_file(OsStr::new(MARKER))?
+            .take(SIGNATURE.len() as u64 + 1)
+            .read_to_end(&mut signature)?;
+        if signature != SIGNATURE {
+            return Err("unrecognized prototype profile".into());
+        }
+        let active = ConfigDirectory::open(&live)?;
+        ConfigDirectory::open(&backups)?;
+        let mut id = [0; 32];
+        id[..24].copy_from_slice(&active.directory().directory_identity()?.to_bytes());
+        id[24..].copy_from_slice(b"IFW-PV01");
+        Ok(Self { live, backups, id })
+    }
+
+    pub fn configuration(&self) -> Result<(ActiveConfigFile, DecodedConfig)> {
+        Ok(ActiveConfigFile::open(
+            ConfigDirectory::open(&self.live)?.directory(),
+            TEXT,
+        )?)
+    }
+}

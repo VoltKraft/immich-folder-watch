@@ -22,6 +22,7 @@ use crate::Error;
 #[path = "access_http.rs"]
 mod access_http;
 pub use access_http::AccessHttp;
+pub use access_http::{RemoteAsset, UploadInfo};
 
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(120);
 
@@ -951,7 +952,7 @@ mod tests {
     #[test]
     #[cfg(feature = "realtime")]
     fn authenticated_requests_require_the_configured_scheme_host_port_and_no_user_info() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        crate::install_tls_provider().unwrap();
         let api = Url::parse("https://127.0.0.1:4443/collection/api").unwrap();
         let transport = Transport::new(api, false, "synthetic", Some(Vec::new()), None).unwrap();
         assert_eq!(transport.namespace, "/collection");

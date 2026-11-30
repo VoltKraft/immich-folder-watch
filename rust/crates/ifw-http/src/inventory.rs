@@ -1,0 +1,224 @@
+//! Complete asset inventories and bounded original-file transfers.
+use super::{AccessHttp, Error, REQUEST_TIMEOUT};
+use ifw_legacy::timestamp::{RepairTimestamp, UtcTicks};
+use reqwest::{Method, StatusCode, header};
+use serde_json::{Value, json};
+use std::collections::HashSet;
+use std::io::Write;
+use std::path::Path;
+use std::time::Duration;
+
+const MAX_ASSETS: usize = 125_000;
+const MAX_PAGES: u32 = 500;
+const MAX_SEARCH_BYTES: usize = 128 * 1024 * 1024;
+const MAX_ORIGINAL_BYTES: u64 = 100 * 1024 * 1024 * 1024;
+const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(6 * 3600);
+
+/// Metadata from a complete Immich search. The caller validates the destination
+/// filename under its watched-directory policy before reserving a staged download.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RemoteAsset {
+    pub id: String,
+    pub filename: String,
+    pub modified: Option<UtcTicks>,
+    pub created: Option<UtcTicks>,
+}
+
+impl AccessHttp<'_> {
+    /// Confirm the trash flag for the exact mapped asset. An inaccessible or missing
+    /// asset has unknown state and cannot authorize removal of the local copy.
+    pub async fn asset_trashed(&self, id: &str) -> Result<bool, Error> {
+        let text = self
+            .json_request(Method::GET, &["assets", id], None)
+            .await?;
+        let json: Value = serde_json::from_str(&text).map_err(|_| Error::Protocol)?;
+        if json.get("id").and_then(Value::as_str) != Some(id) {
+            return Err(Error::Protocol);
+        }
+        json.get("isTrashed")
+            .and_then(Value::as_bool)
+            .ok_or(Error::Protocol)
+    }
+
+    /// Fetch every page for one exact album ID under the configured API base.
+    pub async fn album_assets(&self, album_id: &str) -> Result<Vec<RemoteAsset>, Error> {
+        if album_id.trim().is_empty() {
+            return Err(Error::Protocol);
+        }
+        self.search_assets(Some(album_id)).await
+    }
+
+    /// Fetch every page for assets with no album membership.
+    pub async fn unassigned_assets(&self) -> Result<Vec<RemoteAsset>, Error> {
+        self.search_assets(None).await
+    }
+
+    async fn search_assets(&self, album: Option<&str>) -> Result<Vec<RemoteAsset>, Error> {
+        let mut collected = Vec::new();
+        let mut ids = HashSet::new();
+        let mut total = 0;
+        for page in 1..=MAX_PAGES {
+            let request = match album {
+                Some(id) => json!({"albumIds": [id], "page": page, "size": 250}),
+                None => json!({"isNotInAlbum": true, "page": page, "size": 250}),
+            };
+            let text = self
+                .json_request(Method::POST, &["search", "metadata"], Some(&request))
+                .await?;
+            total += text.len();
+            if total > MAX_SEARCH_BYTES {
+                return Err(Error::Limit);
+            }
+            let json: Value = serde_json::from_str(&text).map_err(|_| Error::Protocol)?;
+            let (rows, continues) = search_page(&json, page)?;
+            if rows.len() > MAX_ASSETS - collected.len() {
+                return Err(Error::Limit);
+            }
+            if rows.is_empty() && continues {
+                return Err(Error::Protocol);
+            }
+            for row in rows {
+                let asset = remote_asset(row)?;
+                // Repeated IDs may signal a shifting collection during pagination.
+                // Returning an incomplete inventory can cause incorrect local deletion.
+                if !ids.insert(asset.id.clone()) {
+                    return Err(Error::Protocol);
+                }
+                collected.push(asset);
+            }
+            if !continues {
+                return Ok(collected);
+            }
+        }
+        Err(Error::Limit)
+    }
+
+    /// Stream into a caller-owned, unpublished writer on the dedicated worker thread.
+    /// The caller enforces the free-space reserve on that volume and publishes only
+    /// after success. A short response or failure leaves the stage for caller cleanup.
+    pub async fn download_asset(
+        &self,
+        asset_id: &str,
+        writer: &mut impl Write,
+    ) -> Result<(), Error> {
+        let url = self.product_url(&["assets", asset_id, "original"])?;
+        let end = tokio::time::Instant::now() + DOWNLOAD_TIMEOUT;
+        let request = self
+            .transport
+            .request(Method::GET, url)?
+            .header(header::USER_AGENT, &self.worker_agent)
+            .timeout(DOWNLOAD_TIMEOUT);
+        let mut response = tokio::time::timeout(
+            REQUEST_TIMEOUT,
+            self.transport
+                .send_with_body_budget(request, DOWNLOAD_TIMEOUT),
+        )
+        .await??;
+        if response.status() != StatusCode::OK {
+            return Err(Error::Status(response.status().as_u16()));
+        }
+        if response.headers().contains_key(header::CONTENT_RANGE)
+            || response
+                .headers()
+                .get_all(header::CONTENT_ENCODING)
+                .iter()
+                .any(|h| !h.as_bytes().eq_ignore_ascii_case(b"identity"))
+        {
+            return Err(Error::Protocol);
+        }
+        let declared = response.content_length();
+        if declared.is_some_and(|n| n > MAX_ORIGINAL_BYTES) {
+            return Err(Error::Limit);
+        }
+        let mut transferred = 0;
+        loop {
+            let idle = tokio::time::Instant::now() + Duration::from_secs(60);
+            let Some(chunk) = tokio::time::timeout_at(end.min(idle), response.chunk()).await??
+            else {
+                break;
+            };
+            if chunk.len() as u64 > MAX_ORIGINAL_BYTES - transferred {
+                return Err(Error::Limit);
+            }
+            writer.write_all(&chunk).map_err(|_| Error::Transport)?;
+            transferred += chunk.len() as u64;
+        }
+        if declared.is_some_and(|n| n != transferred) {
+            return Err(Error::Protocol);
+        }
+        writer.flush().map_err(|_| Error::Transport)
+    }
+}
+
+fn search_page(json: &Value, page: u32) -> Result<(&[Value], bool), Error> {
+    if let Some(rows) = json.as_array() {
+        return Ok((rows, false));
+    }
+    let assets = json.get("assets");
+    let container = match assets {
+        Some(Value::Object(_)) => assets.ok_or(Error::Protocol)?,
+        Some(Value::Array(_)) | None => json,
+        _ => return Err(Error::Protocol),
+    };
+    let rows = assets
+        .and_then(Value::as_array)
+        .or_else(|| container.get("items")?.as_array())
+        .ok_or(Error::Protocol)?;
+    let next = |marker: &Value| -> Option<u64> {
+        let s = marker.as_str()?;
+        if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        s.parse().ok()
+    };
+    let mut more = false;
+    // Both envelopes are encountered in older deployments. Conflicting progress
+    // markers cannot authorize a completed snapshot.
+    let enclosing = json.get("nextPage");
+    let nested = container.get("nextPage");
+    for marker in [enclosing, nested].into_iter().flatten() {
+        if marker.is_null() {
+            continue;
+        }
+        if marker.as_u64().or_else(|| next(marker)) != Some(u64::from(page + 1)) {
+            return Err(Error::Protocol);
+        }
+        more = true;
+    }
+    if enclosing.is_some_and(Value::is_null) && more || nested.is_some_and(Value::is_null) && more {
+        return Err(Error::Protocol);
+    }
+    Ok((rows, more))
+}
+
+fn remote_asset(row: &Value) -> Result<RemoteAsset, Error> {
+    let text = |k| {
+        row.get(k)
+            .and_then(Value::as_str)
+            .filter(|v| !v.trim().is_empty())
+    };
+    let id = text("id").ok_or(Error::Protocol)?;
+    if id != id.trim() {
+        return Err(Error::Protocol);
+    }
+    let name = text("originalFileName")
+        .or_else(|| text("originalPath"))
+        .unwrap_or(id);
+    let filename = Path::new(name)
+        .file_name()
+        .and_then(|f| f.to_str())
+        .ok_or(Error::Protocol)?;
+    let timestamp = |k| match RepairTimestamp::parse(text(k)?).ok()? {
+        RepairTimestamp::Utc(utc) => Some(utc),
+        RepairTimestamp::Local(_) => None,
+    };
+    let created = timestamp("fileCreatedAt");
+    Ok(RemoteAsset {
+        id: id.to_owned(),
+        filename: filename.to_owned(),
+        created,
+        modified: timestamp("fileModifiedAt")
+            .or(created)
+            .or_else(|| timestamp("createdAt")),
+    })
+}

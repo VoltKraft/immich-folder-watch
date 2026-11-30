@@ -159,6 +159,37 @@ pub struct Download {
 }
 
 impl Download {
+    /// Keep the staged identity live across publication and name verification.
+    pub fn hold_identity(&self) -> io::Result<File> {
+        self.open().file.try_clone()
+    }
+
+    pub fn identity(&self) -> io::Result<super::FileIdentity> {
+        super::FileIdentity::from_file(&self.open().file)
+    }
+
+    pub fn metadata(&self) -> io::Result<std::fs::Metadata> {
+        self.open().file.metadata()
+    }
+
+    pub fn available_space(&self) -> io::Result<u64> {
+        native::available_space(&self.open().file)
+    }
+
+    /// Apply remote times to the private payload before its name becomes visible.
+    pub fn set_times(
+        &self,
+        created: std::time::SystemTime,
+        modified: std::time::SystemTime,
+    ) -> io::Result<()> {
+        let times = std::fs::FileTimes::new().set_modified(modified);
+        #[cfg(windows)]
+        let times = std::os::windows::fs::FileTimesExt::set_created(times, created);
+        #[cfg(target_os = "linux")]
+        let _ = created;
+        self.open().file.set_times(times)
+    }
+
     pub(super) fn new(parent: &Directory, name: &OsStr) -> io::Result<Self> {
         let directory = native::Transaction::new(parent)?;
         let file = match directory.create_payload() {

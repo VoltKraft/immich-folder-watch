@@ -359,7 +359,7 @@ mod tests {
                 .unwrap()
                 .all(|a| a.ip().is_loopback())
         );
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        crate::install_tls_provider().unwrap();
         let transport = crate::transport::Transport::new(
             Url::parse("http://127.0.0.1:1/api").unwrap(),
             true,

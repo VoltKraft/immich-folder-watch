@@ -1,4 +1,4 @@
-//! Native HTTP for the settings connection check.
+//! Native HTTP for settings checks and Immich transfers.
 #![deny(unsafe_code)]
 
 mod access_body;
@@ -14,7 +14,7 @@ mod windows_proxy;
 #[cfg(windows)]
 mod windows_settings;
 
-pub use transport::AccessHttp;
+pub use transport::{AccessHttp, RemoteAsset, UploadInfo};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Error {

@@ -7,6 +7,7 @@ mod linux_launch_path;
 pub mod linux_legacy;
 pub mod settings_session;
 pub mod storage_session;
+pub mod upload_worker;
 
 use ifw_immich::access::{
     AccessCheckResult, PermissionRequirements,

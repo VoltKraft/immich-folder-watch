@@ -1,0 +1,811 @@
+//! Polling upload worker for an admitted settings and storage session.
+//! Media operations always start at the held watch root. Stored paths only select rows.
+use crate::storage_session::StorageSession;
+use ifw_http::{AccessHttp, UploadInfo};
+use ifw_legacy::{EntryStatus, TransferDirection, timestamp::UtcTicks};
+use ifw_persistence::{
+    config_yaml::RuntimeConfig,
+    repair_json::RawEntry,
+    repair_model::ValidatedEntry,
+    worker::{MappingReadBudget, MappingSource, Receipt, StorageHandle, SubmitError},
+};
+use safe_fs::{Directory, EntryKind, VerifiedFile};
+use std::{
+    collections::{HashMap, HashSet},
+    ffi::OsStr,
+    io,
+    path::{Component, Path, PathBuf},
+    sync::{Arc, Mutex},
+    time::{Duration, Instant, SystemTime},
+};
+
+mod reconcile;
+#[cfg(test)]
+mod tests;
+
+const DEBOUNCE: Duration = Duration::from_millis(750);
+const SCAN_LIMIT: usize = 100_000;
+const READ_ONE: MappingReadBudget = MappingReadBudget {
+    max_rows: 1,
+    max_bytes: 1 << 20,
+};
+
+#[derive(Debug, Default)]
+pub struct ScanReport {
+    pub uploaded: usize,
+    pub downloaded: usize,
+    pub unchanged: usize,
+    pub pending: usize,
+    pub failed: usize,
+    pub errors: Vec<String>,
+}
+
+impl ScanReport {
+    fn error(&mut self, path: &Path, error: &str) {
+        self.failed += 1;
+        if self.errors.len() < 100 {
+            self.errors.push(format!("{}: {error}", path.display()));
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Fingerprint {
+    size: u64,
+    modified: UtcTicks,
+}
+
+impl Fingerprint {
+    fn read(file: &VerifiedFile) -> io::Result<Self> {
+        Self::from_metadata(&file.metadata()?)
+    }
+
+    fn from_metadata(metadata: &std::fs::Metadata) -> io::Result<Self> {
+        #[cfg(target_os = "linux")]
+        let modified = UtcTicks::from_linux_mtime(metadata);
+        #[cfg(windows)]
+        let modified = {
+            let utc = safe_fs::WindowsWriteTime::from_metadata(metadata)?;
+            UtcTicks::from_windows_utc(utc.file_time, utc.date, utc.time, utc.milliseconds)
+        };
+        Ok(Self {
+            size: metadata.len(),
+            modified: modified.map_err(io::Error::other)?,
+        })
+    }
+}
+
+fn utc(time: SystemTime) -> io::Result<UtcTicks> {
+    let nanos = match time.duration_since(SystemTime::UNIX_EPOCH) {
+        Ok(value) => value.as_nanos() as i128,
+        Err(before) => -(before.duration().as_nanos() as i128),
+    };
+    let seconds = i64::try_from(nanos.div_euclid(1_000_000_000)).map_err(io::Error::other)?;
+    let fraction = nanos.rem_euclid(1_000_000_000) as u32;
+    UtcTicks::from_unix_time(seconds, fraction - fraction % 100).map_err(io::Error::other)
+}
+
+#[derive(Clone, Debug)]
+enum State {
+    Waiting {
+        due: Instant,
+        attempts: u32,
+        baseline_only: bool,
+    },
+    Done,
+    Failed(String),
+}
+
+struct Observation {
+    fingerprint: Fingerprint,
+    state: State,
+}
+
+struct Source {
+    path: PathBuf,
+    mapping: MappingSource,
+    root: Option<Directory>,
+    baseline: bool,
+    upload_new: bool,
+    sync: bool,
+    sync_ready: bool,
+    blocked: HashSet<PathBuf>,
+    confirmed: HashMap<PathBuf, (Directory, Fingerprint)>,
+    missing_since: HashMap<PathBuf, Instant>,
+    album_names: HashMap<PathBuf, String>,
+    delete_after: bool,
+    recursive: bool,
+    album: String,
+    filter: Filter,
+    files: HashMap<PathBuf, Observation>,
+}
+
+#[derive(Default)]
+struct Filter {
+    extensions: Vec<String>,
+    directories: Vec<String>,
+    filenames: Vec<String>,
+}
+
+impl Filter {
+    fn file(&self, relative: &Path) -> bool {
+        let Some(name) = relative.file_name().and_then(OsStr::to_str) else {
+            return false;
+        };
+        // Path::extension considers dotfiles extensionless; .NET accepts ".jpg" itself.
+        let Some((_, suffix)) = name.rsplit_once('.') else {
+            return false;
+        };
+        let extension = format!(".{}", suffix.to_lowercase());
+        !suffix.is_empty()
+            && self.extensions.contains(&extension)
+            && !self
+                .filenames
+                .iter()
+                .any(|pattern| glob(pattern, name, false))
+    }
+
+    fn directory(&self, relative: &Path) -> bool {
+        let normalized = relative.to_string_lossy().replace('\\', "/");
+        !self
+            .directories
+            .iter()
+            .any(|pattern| glob(pattern, &normalized, true))
+    }
+}
+
+/// Anchored shipping globs. A single star stays within one path segment and
+/// a double star followed by a slash can consume zero or more whole segments.
+fn glob(pattern: &str, value: &str, path_aware: bool) -> bool {
+    let value: Vec<char> = value.to_lowercase().chars().collect();
+    let pattern = pattern.to_lowercase();
+    let mut tokens = pattern.chars().peekable();
+    let mut matched = vec![false; value.len() + 1];
+    matched[0] = true;
+    while let Some(c) = tokens.next() {
+        let mut next = vec![false; matched.len()];
+        if c == '*' {
+            let double = tokens.next_if_eq(&'*').is_some();
+            next.copy_from_slice(&matched);
+            if double && path_aware && tokens.next_if_eq(&'/').is_some() {
+                let mut started = false;
+                for (i, &ch) in value.iter().enumerate() {
+                    if ch == '/' {
+                        next[i + 1] |= started;
+                        started = false;
+                    } else {
+                        started |= next[i];
+                    }
+                }
+            } else {
+                for (i, &ch) in value.iter().enumerate() {
+                    next[i + 1] |= next[i] && (double || !path_aware || ch != '/');
+                }
+            }
+        } else {
+            for (i, &ch) in value.iter().enumerate() {
+                next[i + 1] = matched[i]
+                    && (if c == '?' {
+                        !path_aware || ch != '/'
+                    } else {
+                        c == ch
+                    });
+            }
+        }
+        matched = next;
+    }
+    matched[value.len()]
+}
+
+struct Candidate {
+    source: usize,
+    relative: PathBuf,
+    fingerprint: Fingerprint,
+    attempts: u32,
+    baseline_only: bool,
+}
+
+pub struct UploadWorker {
+    storage: StorageHandle,
+    account: String,
+    sources: Vec<Source>,
+    oldest_first: bool,
+    batch: usize,
+    retries: u32,
+    base_delay: Duration,
+}
+
+impl UploadWorker {
+    pub fn new(
+        config: &RuntimeConfig,
+        account: &str,
+        storage: &StorageSession,
+    ) -> io::Result<Self> {
+        if account != storage.account_scope() {
+            return Err(io::Error::other(
+                "active storage belongs to another account",
+            ));
+        }
+        let settings = config.settings();
+        if settings.scheduling_errors().next().is_some() {
+            return Err(io::Error::other("invalid watch or retry schedule"));
+        }
+        let mut sources = Vec::new();
+        for source in &settings.watch.sources {
+            let path = PathBuf::from(&source.path);
+            if !path.is_absolute() {
+                return Err(io::Error::other("expected the resolved runtime watch root"));
+            }
+            let mapping = storage
+                .mapping_source(&source.path)
+                .map_err(io::Error::other)?;
+            sources.push(Source {
+                path,
+                mapping,
+                root: None,
+                baseline: false,
+                upload_new: source.sync_mode() == "uploadNew",
+                sync: source.sync_mode() == "sync",
+                sync_ready: false,
+                blocked: HashSet::new(),
+                confirmed: HashMap::new(),
+                missing_since: HashMap::new(),
+                album_names: HashMap::new(),
+                recursive: if source.sync_mode() == "sync" {
+                    source.album_name().is_empty()
+                } else {
+                    source.include_subdirectories()
+                },
+                delete_after: source.sync_mode() != "sync" && source.delete_after_upload(),
+                album: source.album_name().to_owned(),
+                filter: Filter {
+                    extensions: source.extensions().to_vec(),
+                    filenames: source.exclude_file_names().to_vec(),
+                    directories: source
+                        .exclude_directories()
+                        .iter()
+                        .map(|p| p.trim().replace('\\', "/").trim_matches('/').to_owned())
+                        .collect(),
+                },
+                files: HashMap::new(),
+            });
+        }
+        Ok(Self {
+            storage: storage.handle(),
+            account: account.to_owned(),
+            sources,
+            oldest_first: settings.watch.transfer_order() == "oldestFirst",
+            batch: settings.watch.max_batch_size as usize,
+            retries: settings.retry.max_attempts as u32,
+            base_delay: Duration::from_millis(settings.retry.base_delay_milliseconds as u64),
+        })
+    }
+
+    /// Run on the application worker thread. Each pass observes new and changed
+    /// files and handles one batch after debounce, rechecking the same open file.
+    pub async fn scan(&mut self, http: &AccessHttp<'_>) -> io::Result<ScanReport> {
+        let mut report = ScanReport::default();
+        let single_source = self.sources.len() == 1;
+        for source in self.sources.iter_mut().filter(|s| s.sync) {
+            source.sync_ready = false;
+            source.blocked.clear();
+            match source
+                .reconcile(
+                    http,
+                    &self.storage,
+                    &self.account,
+                    self.batch,
+                    self.oldest_first,
+                    single_source,
+                    &mut report,
+                )
+                .await
+            {
+                Ok(()) => source.sync_ready = true,
+                Err(error) => report.error(&source.path, &error.message),
+            }
+        }
+        self.scan_uploads(http, report).await
+    }
+
+    #[cfg(test)]
+    async fn scan_with(&mut self, http: &impl UploadRemote) -> io::Result<ScanReport> {
+        self.scan_uploads(http, ScanReport::default()).await
+    }
+
+    async fn scan_uploads(
+        &mut self,
+        http: &impl UploadRemote,
+        mut report: ScanReport,
+    ) -> io::Result<ScanReport> {
+        let mut ready = Vec::new();
+        for (index, source) in self.sources.iter_mut().enumerate() {
+            if source.sync && !source.sync_ready {
+                continue;
+            }
+            if let Err(error) = source.collect(&self.storage, index, &mut ready, &mut report) {
+                report.error(&source.path, &error.to_string());
+            }
+        }
+        ready.sort_by(|left, right| {
+            let modified = left.fingerprint.modified.cmp(&right.fingerprint.modified);
+            (left.attempts != 0)
+                .cmp(&(right.attempts != 0))
+                .then(if self.oldest_first {
+                    modified
+                } else {
+                    modified.reverse()
+                })
+                .then(left.source.cmp(&right.source))
+                .then(left.relative.cmp(&right.relative))
+        });
+        let mut transfers = 0;
+        for candidate in ready {
+            if transfers >= self.batch {
+                report.pending += 1;
+                continue;
+            }
+            let source = &mut self.sources[candidate.source];
+            let result = process(http, &self.storage, &self.account, source, &candidate).await;
+            let observation = source
+                .files
+                .get_mut(&candidate.relative)
+                .expect("inventory owns this candidate");
+            match result {
+                Ok(Outcome::Unchanged) => {
+                    observation.state = State::Done;
+                    report.unchanged += 1;
+                }
+                Ok(Outcome::Uploaded) => {
+                    observation.state = State::Done;
+                    report.uploaded += 1;
+                    transfers += 1;
+                }
+                Ok(Outcome::Changed) => {
+                    observation.state = State::Waiting {
+                        due: Instant::now() + DEBOUNCE,
+                        attempts: 0,
+                        baseline_only: false,
+                    };
+                    report.pending += 1;
+                }
+                Err(error) => {
+                    transfers += 1;
+                    report.error(&source.path.join(&candidate.relative), &error.message);
+                    let attempt = candidate.attempts + 1;
+                    if error.retry && attempt < self.retries {
+                        let delay = self
+                            .base_delay
+                            .saturating_mul(1u32 << (attempt - 1).min(30))
+                            .min(Duration::from_secs(30));
+                        observation.state = State::Waiting {
+                            due: Instant::now() + delay,
+                            attempts: attempt,
+                            baseline_only: candidate.baseline_only,
+                        };
+                        report.pending += 1;
+                    } else {
+                        observation.state = State::Failed(error.message);
+                    }
+                }
+            }
+        }
+        Ok(report)
+    }
+}
+
+impl Source {
+    fn collect(
+        &mut self,
+        storage: &StorageHandle,
+        index: usize,
+        ready: &mut Vec<Candidate>,
+        report: &mut ScanReport,
+    ) -> io::Result<()> {
+        let root = self.held_root()?;
+        let mut inventory = HashMap::new();
+        let mut remaining = SCAN_LIMIT;
+        self.inventory(
+            &root,
+            Path::new(""),
+            0,
+            &mut remaining,
+            &mut inventory,
+            report,
+        )?;
+        if !self.sync
+            && (!self.baseline || self.files.keys().any(|path| !inventory.contains_key(path)))
+        {
+            self.forget_missing(storage, &root, &inventory)?;
+        }
+        let now = Instant::now();
+        self.files.retain(|path, _| inventory.contains_key(path));
+        for (relative, fingerprint) in inventory {
+            if self.blocked.contains(&reconcile::key(&relative)) {
+                continue;
+            }
+            let Some(fingerprint) = fingerprint else {
+                continue;
+            };
+            let observed = self
+                .files
+                .entry(relative.clone())
+                .or_insert_with(|| Observation {
+                    fingerprint,
+                    state: State::Waiting {
+                        due: now + DEBOUNCE,
+                        attempts: 0,
+                        baseline_only: !self.baseline && self.upload_new,
+                    },
+                });
+            if observed.fingerprint != fingerprint {
+                observed.fingerprint = fingerprint;
+                observed.state = State::Waiting {
+                    due: now + DEBOUNCE,
+                    attempts: 0,
+                    baseline_only: false,
+                };
+            }
+            match &observed.state {
+                State::Waiting {
+                    due,
+                    attempts,
+                    baseline_only,
+                } if now >= *due => {
+                    ready.push(Candidate {
+                        source: index,
+                        relative,
+                        fingerprint,
+                        attempts: *attempts,
+                        baseline_only: *baseline_only,
+                    });
+                }
+                State::Waiting { .. } => report.pending += 1,
+                State::Failed(error) => report.error(&self.path.join(relative), error),
+                State::Done => report.unchanged += 1,
+            }
+        }
+        self.baseline = true;
+        Ok(())
+    }
+
+    fn held_root(&mut self) -> io::Result<Directory> {
+        let current = Directory::open_root(&self.path)?;
+        if let Some(held) = &self.root {
+            if !held.same_directory(&current)? {
+                return Err(io::Error::other("configured watch root changed identity"));
+            }
+        } else {
+            self.root = Some(current);
+        }
+        Ok(self.root.as_ref().expect("watch root was admitted").clone())
+    }
+
+    fn album_for(&self, relative: &Path) -> String {
+        if self.sync && self.album.is_empty() && relative.components().count() > 1 {
+            if let Some(name) = relative.components().next() {
+                let key = Path::new(name.as_os_str());
+                return self
+                    .album_names
+                    .get(&reconcile::key(key))
+                    .cloned()
+                    .unwrap_or_else(|| key.to_string_lossy().into_owned());
+            }
+        }
+        self.album.clone()
+    }
+
+    /// Dropping a mapping in either upload mode only changes this account's
+    /// SQLite rows. Recheck actual absence so changing a filter or recursion
+    /// preference cannot discard a still-present mapping.
+    fn forget_missing(
+        &self,
+        storage: &StorageHandle,
+        root: &Directory,
+        inventory: &HashMap<PathBuf, Option<Fingerprint>>,
+    ) -> io::Result<()> {
+        let budget = MappingReadBudget {
+            max_rows: SCAN_LIMIT,
+            max_bytes: 64 << 20,
+        };
+        let entries = committed(storage.try_get_source_entries(self.mapping.clone(), budget))?;
+        for entry in entries {
+            let path = Path::new(&entry.relative_path);
+            if entry.status != EntryStatus::Synchronized || inventory.contains_key(path) {
+                continue;
+            }
+            if !root.same_directory(&Directory::open_root(&self.path)?)? {
+                return Err(io::Error::other(
+                    "configured watch root changed during reconciliation",
+                ));
+            }
+            if !entry_present(root, path)? {
+                let key = self
+                    .mapping
+                    .clone()
+                    .file(&entry.relative_path)
+                    .map_err(io::Error::other)?;
+                committed(storage.try_delete_mapping(key))?;
+            }
+        }
+        Ok(())
+    }
+
+    fn inventory(
+        &self,
+        directory: &Directory,
+        parent: &Path,
+        depth: usize,
+        remaining: &mut usize,
+        found: &mut HashMap<PathBuf, Option<Fingerprint>>,
+        report: &mut ScanReport,
+    ) -> io::Result<()> {
+        if depth > 128 {
+            return Err(io::Error::other("watch tree exceeds 128 levels"));
+        }
+        let children = directory.entries(*remaining)?;
+        *remaining -= children.len();
+        for entry in children {
+            let relative = parent.join(&entry.name);
+            if entry.name.to_str().is_none() {
+                report.error(
+                    &self.path.join(&relative),
+                    "filename cannot be represented in the sync database",
+                );
+                continue;
+            }
+            match entry.kind {
+                EntryKind::Directory if self.recursive && self.filter.directory(&relative) => {
+                    let child = directory.open_directory(&entry.name)?;
+                    self.inventory(&child, &relative, depth + 1, remaining, found, report)?;
+                }
+                EntryKind::File if self.filter.file(&relative) => {
+                    let selected = directory
+                        .open_file(&entry.name)
+                        .and_then(|f| Fingerprint::read(&f));
+                    if let Err(error) = &selected {
+                        report.error(&self.path.join(&relative), &error.to_string());
+                    }
+                    found.insert(relative, selected.ok());
+                }
+                _ => {}
+            }
+        }
+        Ok(())
+    }
+
+    fn parent(&self, relative: &Path) -> io::Result<Directory> {
+        let mut parent = self
+            .root
+            .as_ref()
+            .ok_or_else(|| io::Error::other("watch root is closed"))?
+            .clone();
+        for component in relative.parent().into_iter().flat_map(Path::components) {
+            let Component::Normal(name) = component else {
+                return Err(io::Error::other("invalid relative media path"));
+            };
+            parent = parent.open_directory(name)?;
+        }
+        Ok(parent)
+    }
+}
+
+fn entry_present(root: &Directory, relative: &Path) -> io::Result<bool> {
+    let mut parent = root.clone();
+    let mut components = relative.components().peekable();
+    while let Some(component) = components.next() {
+        let Component::Normal(name) = component else {
+            return Err(io::Error::other(
+                "stored mapping lacks a safe relative name",
+            ));
+        };
+        if !parent.entry_present(name)? {
+            return Ok(false);
+        }
+        if components.peek().is_none() {
+            return Ok(true);
+        }
+        parent = parent.open_directory(name)?;
+    }
+    Err(io::Error::other("stored mapping lacks a filename"))
+}
+
+enum Outcome {
+    Unchanged,
+    Changed,
+    Uploaded,
+}
+
+struct Failure {
+    message: String,
+    retry: bool,
+}
+
+impl From<io::Error> for Failure {
+    fn from(err: io::Error) -> Self {
+        Self {
+            message: err.to_string(),
+            retry: true,
+        }
+    }
+}
+
+impl From<ifw_http::Error> for Failure {
+    fn from(err: ifw_http::Error) -> Self {
+        use ifw_http::Error::{Disconnected, Status, Timeout, Transport};
+        let retry = matches!(
+            err,
+            Status(408 | 429 | 500 | 502 | 503 | 504) | Transport | Timeout | Disconnected
+        );
+        Self {
+            message: format!("Immich request failed ({err:?})"),
+            retry,
+        }
+    }
+}
+
+fn committed<T>(receipt: Result<Receipt<T>, SubmitError>) -> io::Result<T> {
+    receipt
+        .map_err(io::Error::other)?
+        .wait()
+        .map_err(io::Error::other)
+}
+
+trait UploadRemote {
+    async fn upload(
+        &self,
+        file: Arc<Mutex<VerifiedFile>>,
+        info: UploadInfo<'_>,
+    ) -> Result<Option<String>, ifw_http::Error>;
+    async fn assign(&self, album: &str, asset: &str) -> Result<(), ifw_http::Error>;
+}
+
+impl UploadRemote for AccessHttp<'_> {
+    async fn upload(
+        &self,
+        file: Arc<Mutex<VerifiedFile>>,
+        info: UploadInfo<'_>,
+    ) -> Result<Option<String>, ifw_http::Error> {
+        self.upload_asset(file, info).await
+    }
+    async fn assign(&self, album: &str, asset: &str) -> Result<(), ifw_http::Error> {
+        let id = self.ensure_album(album).await?;
+        self.add_asset_to_album(&id, asset).await
+    }
+}
+
+async fn assign_album(
+    http: &impl UploadRemote,
+    album: &str,
+    asset: Option<&str>,
+) -> Result<(), Failure> {
+    if !album.trim().is_empty() {
+        let asset = asset
+            .filter(|s| !s.trim().is_empty())
+            .ok_or_else(|| Failure {
+                message: "Immich returned no asset ID for the requested album".into(),
+                retry: false,
+            })?;
+        http.assign(album, asset).await?;
+    }
+    Ok(())
+}
+
+async fn process(
+    http: &impl UploadRemote,
+    storage: &StorageHandle,
+    account: &str,
+    source: &Source,
+    item: &Candidate,
+) -> Result<Outcome, Failure> {
+    let relative = item
+        .relative
+        .to_str()
+        .ok_or_else(|| io::Error::other("invalid relative path"))?;
+    let key = source
+        .mapping
+        .clone()
+        .file(relative)
+        .map_err(io::Error::other)?;
+    let album = source.album_for(&item.relative);
+    let existing = committed(storage.try_get_mapping(key, READ_ONE))?;
+    let matches = existing.filter(|entry| {
+        entry.status == EntryStatus::Synchronized
+            && entry.file_size == item.fingerprint.size
+            && entry.last_write_time_utc == item.fingerprint.modified
+    });
+    if let Some(mut entry) = matches {
+        if entry.album_name != album {
+            assign_album(http, &album, entry.asset_id.as_deref()).await?;
+            entry.album_name.clone_from(&album);
+            entry.last_synchronized_at_utc = utc(SystemTime::now())?;
+            let row =
+                ValidatedEntry::from_stored(&entry, &source.path).map_err(io::Error::other)?;
+            committed(storage.try_upsert_mapping(row))?;
+        }
+        if !source.delete_after || entry.direction != TransferDirection::Upload {
+            return Ok(Outcome::Unchanged);
+        }
+        // An older mapping proves no identity for this file. Repeat the upload
+        // on an anchored lease before considering local deletion, also at startup.
+    } else if item.baseline_only {
+        return Ok(Outcome::Unchanged);
+    }
+
+    let parent = source.parent(&item.relative)?;
+    let name = item
+        .relative
+        .file_name()
+        .and_then(OsStr::to_str)
+        .ok_or_else(|| io::Error::other("invalid media filename"))?;
+    let selected = parent.open_file(OsStr::new(name))?;
+    if Fingerprint::read(&selected)? != item.fingerprint || !selected.is_current_entry()? {
+        return Ok(Outcome::Changed);
+    }
+    let created = match selected.metadata()?.created() {
+        Ok(time) => utc(time)?,
+        #[cfg(target_os = "linux")]
+        Err(e) if e.kind() == io::ErrorKind::Unsupported => item.fingerprint.modified,
+        Err(e) => return Err(e.into()),
+    };
+    let full = source.path.join(&item.relative);
+    let display = full
+        .to_str()
+        .ok_or_else(|| io::Error::other("invalid upload display path"))?;
+    let media = Arc::new(Mutex::new(selected));
+    let info = UploadInfo {
+        display_path: display,
+        filename: name,
+        length: item.fingerprint.size,
+        created_ticks: created.ticks(),
+        modified_ticks: item.fingerprint.modified.ticks(),
+    };
+    let asset = http.upload(Arc::clone(&media), info).await?;
+    assign_album(http, &album, asset.as_deref()).await?;
+    let selected = media
+        .lock()
+        .map_err(|_| io::Error::other("upload reader interrupted"))?;
+    if !selected.is_current_entry()?
+        || Fingerprint::read(&selected)? != item.fingerprint
+        || !source.parent(&item.relative)?.same_directory(&parent)?
+        || !source
+            .root
+            .as_ref()
+            .expect("root selected")
+            .same_directory(&Directory::open_root(&source.path)?)?
+    {
+        return Ok(Outcome::Changed);
+    }
+    let completed = utc(SystemTime::now())?;
+    let row = ValidatedEntry::from_raw(
+        RawEntry {
+            account_scope: Some(account.to_owned()),
+            source_path: source.path.to_str().map(str::to_owned),
+            relative_path: Some(relative.into()),
+            asset_id: asset,
+            album_name: Some(album),
+            file_size: i64::try_from(item.fingerprint.size).map_err(io::Error::other)?,
+            last_write_time_utc: item.fingerprint.modified,
+            direction: TransferDirection::Upload as i32,
+            status: EntryStatus::Synchronized as i32,
+            last_synchronized_at_utc: completed,
+            tombstone_expires_at_utc: None,
+        },
+        &source.path,
+    )
+    .map_err(io::Error::other)?;
+    // A failed completion must stay eligible for retry. The successful HTTP
+    // response authorizes the account clock even if committing the row fails.
+    committed(storage.try_record_successful_sync(account.to_owned(), completed))?;
+    committed(storage.try_upsert_mapping(row))?;
+    if source.delete_after {
+        selected.delete_current()?;
+        let key = source
+            .mapping
+            .clone()
+            .file(relative)
+            .map_err(io::Error::other)?;
+        committed(storage.try_delete_mapping(key))?;
+    }
+    Ok(Outcome::Uploaded)
+}

@@ -403,6 +403,12 @@ pub struct Watch {
     pub file_ready_timeout_seconds: i32,
 }
 
+impl Watch {
+    pub fn transfer_order(&self) -> &str {
+        &self.transfer_order
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Source {
@@ -425,6 +431,22 @@ fn read_extensions<'de, D: serde::Deserializer<'de>>(input: D) -> Result<Arc<[St
 }
 
 impl Source {
+    pub fn include_subdirectories(&self) -> bool {
+        self.include_subdirectories
+    }
+
+    pub fn exclude_directories(&self) -> &[String] {
+        &self.exclude_directories
+    }
+
+    pub fn exclude_file_names(&self) -> &[String] {
+        &self.exclude_file_names
+    }
+
+    pub fn delete_after_upload(&self) -> bool {
+        self.delete_after_upload
+    }
+
     pub fn album_name(&self) -> &str {
         &self.album_name
     }

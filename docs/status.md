@@ -1,10 +1,15 @@
 # Project Status
 
-The next user-facing priority is a [functional Rust prototype on Windows x64
-and GNOME x64](project.md#first-functional-rust-prototype). The Rust application
-crate currently exposes a library, and the executable editor runs in the QA
-workspace. The first integration step connects the product entry point, settings,
-watcher, upload and restart on both desktops.
+The first delivery is the [functional Rust prototype for Windows x64 and
+GNOME x64](project.md#first-functional-rust-prototype). The [native desktop
+and worker](rust/prototype.md) now have ordinary product entry points. On
+Fedora x64 the worker saved a watch folder, checked ten permissions against
+a loopback peer, uploaded the synthetic photo once and reopened its SQLite
+mapping after restart. A second scan sent no duplicate request. The editor
+also opened its private profile in a separate GNOME Shell Wayland session.
+Windows compilation and the corresponding guest trials are pending.
+Bidirectional sync, desktop lifecycle and the complete prototype acceptance
+still require integration and native evidence.
 
 ## Current Rust implementation goal
 

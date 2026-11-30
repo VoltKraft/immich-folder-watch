@@ -10,7 +10,7 @@ use std::sync::Mutex;
 use crate::Error;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Algorithm {
+pub(super) enum Algorithm {
     Md5,
     Sha256,
 }
@@ -188,6 +188,7 @@ impl Challenge {
         user: &str,
         password: &str,
         request: &DigestRequest<'_>,
+        entity_hash: Option<&str>,
         cnonce: &str,
         count: u32,
     ) -> Option<header::HeaderValue> {
@@ -201,7 +202,10 @@ impl Challenge {
         let mut a2 = format!("{}:{}", request.method, request.target);
         if self.qop == Some("auth-int") {
             a2.push(':');
-            a2.push_str(&self.algorithm.hash(request.entity));
+            match entity_hash {
+                Some(hash) => a2.push_str(hash),
+                None => a2.push_str(&self.algorithm.hash(request.entity)),
+            }
         }
         let ha2 = hash(&a2);
         let response = if let Some(qop) = self.qop {
@@ -310,12 +314,30 @@ pub(super) fn authorization(
     request: &DigestRequest<'_>,
     state: &DigestState,
 ) -> Result<Option<header::HeaderValue>, Error> {
-    let selected = headers
+    authorization_with_hash(headers, proxy, request, state, None)
+}
+
+fn select(headers: &header::HeaderMap) -> Option<Challenge> {
+    headers
         .get_all(header::PROXY_AUTHENTICATE)
         .iter()
         .flat_map(|value| challenges(value.as_bytes()))
-        .max_by_key(|c| (c.algorithm, c.session));
-    let Some(selected) = selected else {
+        .max_by_key(|c| (c.algorithm, c.session))
+}
+
+pub(super) fn required_entity_hash(headers: &header::HeaderMap) -> Option<Algorithm> {
+    let selected = select(headers)?;
+    (selected.qop == Some("auth-int")).then_some(selected.algorithm)
+}
+
+pub(super) fn authorization_with_hash(
+    headers: &header::HeaderMap,
+    proxy: &Url,
+    request: &DigestRequest<'_>,
+    state: &DigestState,
+    entity_hash: Option<&str>,
+) -> Result<Option<header::HeaderValue>, Error> {
+    let Some(selected) = select(headers) else {
         return Ok(None);
     };
     let user = percent_decode_str(proxy.username())
@@ -326,7 +348,7 @@ pub(super) fn authorization(
         .map_err(|_| Error::Origin)?;
     let (cnonce, count) = state.next(selected.fields.get("nonce").ok_or(Error::Protocol)?)?;
     selected
-        .header(&user, &password, request, &cnonce, count)
+        .header(&user, &password, request, entity_hash, &cnonce, count)
         .map(Some)
         .ok_or(Error::Protocol)
 }

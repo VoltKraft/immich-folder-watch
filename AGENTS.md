@@ -19,6 +19,8 @@ Continue independent Rust implementation while the required ARM64 desktop is
 unavailable. Record each outstanding native result before candidate acceptance.
 The [first functional prototype](docs/project.md#first-functional-rust-prototype)
 prioritizes end-to-end product behavior on Windows x64 and Linux x64 with GNOME.
+Use the [native product entry points and private profile](docs/rust/prototype.md)
+for the prototype's folder, upload, download and restart checks.
 RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
 Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
 `main` retains the shipping .NET baseline until a separately selected integration.

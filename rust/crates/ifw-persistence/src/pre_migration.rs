@@ -9,6 +9,53 @@ pub(crate) mod v1_catalog;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
+/// Create the shipping v1 schema once in a new, exclusively held private profile.
+/// Existing files and sidecars always require the separate admission path.
+pub fn create_fresh_database(
+    writer: &crate::config_file::PrivateProfileWriter,
+    profile: &Path,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use rusqlite::OpenFlags;
+    use std::{ffi::OsStr, fs::OpenOptions};
+    writer.check_directory(profile)?;
+    writer.check_current()?;
+    for leaf in [
+        "sync-state.db",
+        "sync-state.db-wal",
+        "sync-state.db-shm",
+        "sync-state.db-journal",
+    ] {
+        if writer.directory().entry_present(OsStr::new(leaf))? {
+            return Err("database name or sidecar already occupied".into());
+        }
+    }
+    let path = profile.join("sync-state.db");
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    let new_file = options.open(&path)?;
+    let mut db = Connection::open_with_flags(
+        &path,
+        OpenFlags::SQLITE_OPEN_READ_WRITE
+            | OpenFlags::SQLITE_OPEN_NOFOLLOW
+            | OpenFlags::SQLITE_OPEN_PRIVATE_CACHE,
+    )?;
+    schema::check_sqlite_build(&db)?;
+    db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL")?;
+    let tx = db.transaction()?;
+    for ddl in v1_catalog::SHIPPING_DDL {
+        tx.execute_batch(ddl)?;
+    }
+    tx.pragma_update(Some("main"), "user_version", 1)?;
+    inspect_catalog(&tx, 1)?;
+    tx.commit()?;
+    drop(db);
+    new_file.sync_all()?;
+    writer.check_current()?;
+    Ok(())
+}
+
 /// Original metadata from the same read transaction that supplies the backup.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ExistingLayout {

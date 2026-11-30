@@ -6,13 +6,42 @@ use ifw_immich::access::connection::{
 use reqwest::{Certificate, Method, Url, header};
 use std::time::Duration;
 
+#[path = "upload.rs"]
+mod upload;
+pub use upload::UploadInfo;
+#[path = "albums.rs"]
+mod albums;
+#[path = "inventory.rs"]
+mod inventory;
+pub use inventory::RemoteAsset;
+
 pub struct AccessHttp<'a> {
     target: AccessTarget<'a>,
     transport: Transport,
     user_agent: header::HeaderValue,
+    worker_agent: header::HeaderValue,
 }
 
 impl<'a> AccessHttp<'a> {
+    fn product_url(&self, segments: &[&str]) -> Result<Url, Error> {
+        if !self.target.expose_api_key().is_ascii()
+            || segments.iter().any(|s| {
+                s.trim().is_empty()
+                    || matches!(*s, "." | "..")
+                    || s.bytes()
+                        .any(|b| b.is_ascii_control() || matches!(b, b'/' | b'\\'))
+            })
+        {
+            return Err(Error::Protocol);
+        }
+        let mut url = self.transport.api.clone();
+        url.path_segments_mut()
+            .map_err(|_| Error::Origin)?
+            .pop_if_empty()
+            .extend(segments);
+        Ok(url)
+    }
+
     pub(crate) fn with_options(
         target: AccessTarget<'a>,
         product_version: &str,
@@ -53,6 +82,10 @@ impl<'a> AccessHttp<'a> {
             target,
             transport,
             user_agent,
+            worker_agent: header::HeaderValue::from_str(&format!(
+                "immich-folder-watch/{product_version}"
+            ))
+            .map_err(|_| Error::Protocol)?,
         })
     }
 
@@ -78,22 +111,7 @@ impl<'a> AccessHttp<'a> {
         let request = if route == AccessRequest::EmptyAssetUpload {
             // Match the empty MultipartFormDataContent used to validate the key.
             // Only the delimiters are sent. A proxy-auth retry replays this same body.
-            let mut bytes = [0_u8; 16];
-            rustls::crypto::ring::default_provider()
-                .secure_random
-                .fill(&mut bytes)
-                .map_err(|_| Error::Protocol)?;
-            bytes[6] = (bytes[6] & 0x0f) | 0x40;
-            bytes[8] = (bytes[8] & 0x3f) | 0x80;
-            let hex = format!("{:032x}", u128::from_be_bytes(bytes));
-            let boundary = format!(
-                "{}-{}-{}-{}-{}",
-                &hex[..8],
-                &hex[8..12],
-                &hex[12..16],
-                &hex[16..20],
-                &hex[20..]
-            );
+            let boundary = multipart_boundary()?;
             request
                 .header(
                     header::CONTENT_TYPE,
@@ -117,6 +135,25 @@ impl<'a> AccessHttp<'a> {
         )
         .await?
     }
+}
+
+fn multipart_boundary() -> Result<String, Error> {
+    let mut bytes = [0_u8; 16];
+    rustls::crypto::ring::default_provider()
+        .secure_random
+        .fill(&mut bytes)
+        .map_err(|_| Error::Protocol)?;
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    let hex = format!("{:032x}", u128::from_be_bytes(bytes));
+    Ok(format!(
+        "{}-{}-{}-{}-{}",
+        &hex[..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..]
+    ))
 }
 
 impl AccessTransport for AccessHttp<'_> {
@@ -153,3 +190,7 @@ impl AccessTransport for AccessHttp<'_> {
         Ok(AccessResponse { status, body })
     }
 }
+
+#[cfg(test)]
+#[path = "transfer_tests.rs"]
+mod transfer_tests;

@@ -1274,3 +1274,67 @@ fn resolved_config_spelling_preserves_lexical_and_canonical_extended_names() {
         std::io::ErrorKind::InvalidInput
     );
 }
+
+#[test]
+fn download_identity_capacity_and_timestamps_follow_the_staged_file() {
+    let fixture = Synthetic::new();
+    let parent = fixture
+        .root()
+        .ensure_directory(OsStr::new("album"))
+        .unwrap();
+    assert!(
+        parent
+            .same_directory(
+                &fixture
+                    .root()
+                    .ensure_directory(OsStr::new("album"))
+                    .unwrap()
+            )
+            .unwrap()
+    );
+    let mut staged = parent.begin_download(OsStr::new("photo.jpg")).unwrap();
+    assert!(staged.available_space().unwrap() > 0);
+    let time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+    staged.write_all(b"photo").unwrap();
+    staged.set_times(time, time).unwrap();
+    assert_eq!(staged.metadata().unwrap().modified().unwrap(), time);
+    let held = staged.hold_identity().unwrap();
+    let original = staged.identity().unwrap();
+    staged.publish().unwrap();
+    assert_eq!(FileIdentity::from_file(&held).unwrap(), original);
+    assert_eq!(
+        parent
+            .single_link_identity(OsStr::new("photo.jpg"))
+            .unwrap(),
+        original
+    );
+    drop(held);
+    assert_eq!(
+        fs::read(fixture.0.join("album/photo.jpg")).unwrap(),
+        b"photo"
+    );
+}
+
+#[test]
+fn delete_current_refuses_a_replacement_and_a_second_link() {
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let path = fixture.0.join("photo.jpg");
+    fs::write(&path, b"original").unwrap();
+    let held = root.open_file(OsStr::new("photo.jpg")).unwrap();
+    let prior = fixture.0.join("prior.jpg");
+    fs::rename(&path, &prior).unwrap();
+    fs::write(&path, b"replacement").unwrap();
+    assert!(held.delete_current().is_err());
+    assert_eq!(fs::read(&path).unwrap(), b"replacement");
+    assert_eq!(fs::read(&prior).unwrap(), b"original");
+    let current = root.open_file(OsStr::new("photo.jpg")).unwrap();
+    let alias = fixture.0.join("alias.jpg");
+    fs::hard_link(&path, &alias).unwrap();
+    assert!(current.delete_current().is_err());
+    fs::remove_file(&alias).unwrap();
+    current.delete_current().unwrap();
+    drop(current);
+    assert!(!path.exists());
+    assert_eq!(fs::read(&prior).unwrap(), b"original");
+}

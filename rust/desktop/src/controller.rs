@@ -1,0 +1,218 @@
+//! Launch only the worker installed beside this application. Credentials travel in the save pipe.
+use eframe::egui;
+use serde_json::Value;
+use std::io::{BufRead, BufReader, Read, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Receiver, SyncSender};
+use std::thread;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Describe,
+    Save,
+    Check,
+    Scan,
+    Watch,
+}
+impl Action {
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Describe => "describe",
+            Self::Save => "save",
+            Self::Check => "check",
+            Self::Scan => "scan",
+            Self::Watch => "watch",
+        }
+    }
+}
+
+pub enum Event {
+    Report(Value),
+    Finished(Result<(), String>),
+}
+
+pub struct Running {
+    pub action: Action,
+    pub events: Receiver<Event>,
+    stop: Option<mpsc::Sender<()>>,
+}
+impl Running {
+    pub fn stop(&mut self) {
+        if let Some(stop) = self.stop.take() {
+            let _ = stop.send(());
+        }
+    }
+}
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+pub fn start(
+    worker: PathBuf,
+    profile: Option<PathBuf>,
+    action: Action,
+    draft: Option<Value>,
+    ctx: egui::Context,
+) -> Running {
+    let (send, events) = mpsc::sync_channel(16);
+    let (stop, until_stopped) = mpsc::channel();
+    let stop_on_exit = stop.clone();
+    thread::spawn(move || {
+        let result = run(
+            &worker,
+            profile.as_deref(),
+            action,
+            draft,
+            (stop_on_exit, until_stopped),
+            &send,
+            &ctx,
+        );
+        let _ = send.send(Event::Finished(result));
+        ctx.request_repaint();
+    });
+    Running {
+        action,
+        events,
+        stop: Some(stop),
+    }
+}
+
+fn run(
+    worker: &Path,
+    profile: Option<&Path>,
+    action: Action,
+    draft: Option<Value>,
+    stop: (mpsc::Sender<()>, Receiver<()>),
+    send: &SyncSender<Event>,
+    ctx: &egui::Context,
+) -> Result<(), String> {
+    let (stop_request, stopped) = stop;
+    let mut command = Command::new(worker);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    if let Some(profile) = profile {
+        command.arg("--profile").arg(profile);
+    }
+    let mut child = command
+        .arg(action.name())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("Cannot start {} ({e})", worker.display()))?;
+    let stderr = child.stderr.take().expect("configured stderr pipe");
+    let error_reader = thread::spawn(move || read_diagnostics(stderr));
+    let mut input = child.stdin.take().expect("configured stdin pipe");
+    let input_writer = thread::spawn(move || -> Result<(), String> {
+        if let Some(draft) = draft {
+            serde_json::to_writer(&mut input, &draft)
+                .map_err(|e| format!("Could not send settings ({e})"))?;
+            input.write_all(b"\n").map_err(|e| e.to_string())?;
+        } else if action == Action::Watch {
+            // Dropping the controller also releases the worker on UI shutdown.
+            let _ = stopped.recv();
+            let _ = input.write_all(b"stop\n");
+        }
+        Ok(())
+    });
+    let stdout = child.stdout.take().expect("configured stdout pipe");
+    let mut report = None;
+    let mut protocol_error = None;
+    let mut output = BufReader::new(stdout);
+    let mut bytes = Vec::new();
+    loop {
+        bytes.clear();
+        match (&mut output)
+            .take(2 * 1024 * 1024 + 1)
+            .read_until(b'\n', &mut bytes)
+        {
+            Ok(0) => break,
+            Ok(_) if bytes.len() <= 2 * 1024 * 1024 => {}
+            _ => {
+                protocol_error =
+                    Some("The worker returned an unreadable or oversized response".to_owned());
+                break;
+            }
+        }
+        let Ok(value) = serde_json::from_slice::<Value>(&bytes) else {
+            protocol_error = Some("The worker returned an invalid response".to_owned());
+            break;
+        };
+        if !value.is_object() {
+            protocol_error = Some("The worker response is missing its result".into());
+            break;
+        }
+        if action == Action::Watch {
+            if send.send(Event::Report(value)).is_err() {
+                break;
+            }
+            ctx.request_repaint();
+        } else if report.replace(value).is_some() {
+            protocol_error = Some("The worker returned multiple results for one command".into());
+            break;
+        }
+    }
+    // Finish the worker's current transaction even when its output is malformed.
+    let _ = stop_request.send(());
+    if protocol_error.is_some() {
+        let _ = std::io::copy(&mut output, &mut std::io::sink());
+    }
+    drop(output);
+    let status = child.wait().map_err(|e| e.to_string())?;
+    let diagnostic = error_reader.join().unwrap_or_default();
+    input_writer
+        .join()
+        .map_err(|_| "Worker input stopped unexpectedly")??;
+    if !status.success() {
+        if matches!(action, Action::Scan | Action::Check)
+            && let Some(result) = report.take()
+        {
+            let _ = send.send(Event::Report(result));
+            ctx.request_repaint();
+        }
+        return Err(if diagnostic.is_empty() {
+            format!("Worker exited with {status}")
+        } else {
+            diagnostic
+        });
+    }
+    if let Some(error) = protocol_error {
+        return Err(error);
+    }
+    if let Some(report) = report {
+        let _ = send.send(Event::Report(report));
+        ctx.request_repaint();
+    } else if action != Action::Watch {
+        return Err("Worker exited without reporting its result".into());
+    }
+    Ok(())
+}
+
+fn read_diagnostics(reader: impl Read) -> String {
+    let mut reader = BufReader::new(reader);
+    let mut limited = Vec::new();
+    // Drain the pipe even after reaching the UI diagnostic size limit.
+    let mut chunk = [0; 1024];
+    while let Ok(count) = reader.read(&mut chunk) {
+        if count == 0 {
+            break;
+        }
+        let keep = count.min(4096 - limited.len());
+        limited.extend_from_slice(&chunk[..keep]);
+    }
+    serde_json::from_slice::<Value>(&limited)
+        .ok()
+        .and_then(|object| {
+            object
+                .get("error")
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        })
+        .unwrap_or_else(|| String::from_utf8_lossy(&limited).trim().to_owned())
+}

@@ -123,6 +123,50 @@ pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     open_at(parent, name, O_DIRECTORY)
 }
 
+pub(super) fn ensure_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    let leaf = CString::new(name.as_bytes())?;
+    // SAFETY: parent and its single NUL-terminated child name stay borrowed.
+    if unsafe { mkdirat(parent.as_raw_fd(), leaf.as_ptr(), 0o700) } != 0 {
+        let error = io::Error::last_os_error();
+        if error.kind() != io::ErrorKind::AlreadyExists {
+            return Err(error);
+        }
+    }
+    open_directory(parent, name)
+}
+
+pub(super) fn available_space(file: &File) -> io::Result<u64> {
+    // glibc's 64-bit statvfs layout on both supported Linux targets.
+    #[repr(C)]
+    #[derive(Default)]
+    struct StatVfs {
+        block_size: u64,
+        fragment_size: u64,
+        blocks: u64,
+        blocks_free: u64,
+        blocks_available: u64,
+        files: u64,
+        files_free: u64,
+        files_available: u64,
+        fsid: u64,
+        flags: u64,
+        name_max: u64,
+        tail: [u32; 6],
+    }
+    unsafe extern "C" {
+        fn fstatvfs(fd: c_int, result: *mut StatVfs) -> c_int;
+    }
+    let mut stats = StatVfs::default();
+    // SAFETY: the borrowed file descriptor is valid and the output has the native layout.
+    if unsafe { fstatvfs(file.as_raw_fd(), &mut stats) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    stats
+        .blocks_available
+        .checked_mul(stats.fragment_size)
+        .ok_or_else(|| io::Error::other("invalid volume capacity"))
+}
+
 fn stat_handle(file: &File, required: u32) -> io::Result<Statx> {
     let mut metadata = Statx::default();
     // SAFETY: AT_EMPTY_PATH queries this borrowed descriptor. The buffer has
@@ -215,6 +259,11 @@ pub(super) fn rename_link(
 }
 
 impl Directory {
+    /// Flush this held directory after publishing private profile entries.
+    pub fn sync_entries(&self) -> io::Result<()> {
+        self.0.file.sync_all()
+    }
+
     /// Observe this pinned directory for comparison within a protected namespace.
     pub fn directory_identity(&self) -> io::Result<FileIdentity> {
         Ok(info(&self.0.file)?.identity)
@@ -234,6 +283,42 @@ impl Directory {
 }
 
 impl VerifiedFile {
+    /// Remove only the still-selected single-link media file after a confirmed transfer.
+    /// Move the public name into a private directory before authorizing its unlink.
+    pub fn delete_current(&self) -> io::Result<()> {
+        if !self.is_current_single_link()? {
+            return Err(denied("media identity changed before deletion"));
+        }
+        let quarantine = Transaction::new(&self.parent)?;
+        let from = CString::new(self.name.as_bytes())?;
+        let source = &self.parent.0.file;
+        if let Err(error) = rename_noreplace(source, &from, &quarantine.directory, c"entry") {
+            // An indeterminate network result may have moved the object. Removing
+            // an empty private directory cannot discard a quarantined file.
+            let _ = quarantine.remove_directory();
+            return Err(error);
+        }
+        let remove = || -> io::Result<()> {
+            let moved = entry_info(&quarantine.directory, OsStr::new("entry"))?;
+            if moved.links != 1 || !info(&self.file)?.agrees_with_entry(self.identity, &moved) {
+                return Err(denied("media entry changed during quarantine"));
+            }
+            unlink_private(&quarantine.directory, OsStr::new("entry"), &self.file, 0)
+        };
+        if let Err(error) = remove() {
+            if rename_noreplace(&quarantine.directory, c"entry", source, &from).is_err() {
+                return Err(io::Error::other(
+                    "local deletion requires inspection of the private quarantine and original name",
+                ));
+            }
+            quarantine.remove_directory()?;
+            return Err(error);
+        }
+        source.sync_all()?;
+        quarantine.directory.sync_all()?;
+        quarantine.remove_directory()
+    }
+
     /// Flush the held original before recording a durable configuration decision.
     pub fn sync_contents(&self) -> io::Result<()> {
         self.file.sync_all()

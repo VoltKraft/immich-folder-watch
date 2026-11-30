@@ -394,6 +394,10 @@ impl StorageSession {
         &self.session.initialization
     }
 
+    pub fn account_scope(&self) -> &str {
+        &self.session.account_scope
+    }
+
     pub fn revoked_albums(&self) -> usize {
         self.session.albums.revoked()
     }

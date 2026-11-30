@@ -151,6 +151,26 @@ pub fn get_last_successful_sync(
     Ok(value)
 }
 
+/// Read the account clock while a separate process may own the prototype worker.
+/// The caller owns the stable private directory and uses rollback journaling.
+pub fn read_profile_clock(
+    profile: &crate::config_file::ConfigDirectory,
+    scope: &str,
+) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
+    use rusqlite::OpenFlags;
+    let path = profile.logical_path().join("sync-state.db");
+    crate::backup::check_source_files(&path, false)?;
+    let mut reader = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_ONLY
+            | OpenFlags::SQLITE_OPEN_PRIVATE_CACHE
+            | OpenFlags::SQLITE_OPEN_NOFOLLOW,
+    )?;
+    reader.busy_timeout(std::time::Duration::from_millis(750))?;
+    reader.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA query_only=ON")?;
+    Ok(get_last_successful_sync(&mut reader, scope)?)
+}
+
 /// Record a completed transfer using the exact account scope and 100 ns UTC clock.
 /// The caller supplies an initialized, admitted file-backed connection with FULL
 /// or stronger synchronous mode and its chosen lock-wait policy. A malformed

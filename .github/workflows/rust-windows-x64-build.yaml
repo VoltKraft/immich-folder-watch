@@ -53,6 +53,29 @@ jobs:
         shell: bash
         run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
 
+      - name: Compile the ordinary prototype worker for the local x64 desktop
+        shell: pwsh
+        run: |
+          . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
+          $out = New-Item -ItemType Directory -Path artifacts/rust/local-vm-inputs/prototype-worker
+          $env:CARGO_HOME = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/cargo-home'
+          $env:CARGO_TARGET_DIR = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/prototype-worker-build'
+          python -B tools/rust-qa/workspace_sources.py $env:NATIVE_TARGET --fetch --output (Join-Path $out.FullName 'sources.json') | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Set-Location rust
+          cargo build --frozen --release -p immich-folder-watch --bin immich-folder-watch-worker --target $env:NATIVE_TARGET
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $binary = Join-Path $out.FullName 'immich-folder-watch-worker.exe'
+          Copy-Item (Join-Path $env:CARGO_TARGET_DIR "$env:NATIVE_TARGET/release/immich-folder-watch-worker.exe") $binary
+          @{revision=$env:GITHUB_SHA; target=$env:NATIVE_TARGET; sha256=(Get-FileHash $binary -Algorithm SHA256).Hash.ToLowerInvariant()} | ConvertTo-Json | Set-Content (Join-Path $out.FullName 'build.json')
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-prototype-worker-windows-x64-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/prototype-worker/
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Compile the endpoint used with the installed MSI
         shell: pwsh
         run: |

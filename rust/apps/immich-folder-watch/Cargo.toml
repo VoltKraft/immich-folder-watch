@@ -9,11 +9,15 @@ publish.workspace = true
 [dependencies]
 ifw-http = { path = "../../crates/ifw-http" }
 ifw-immich = { path = "../../crates/ifw-immich" }
+ifw-legacy = { path = "../../crates/ifw-legacy" }
 ifw-persistence = { path = "../../crates/ifw-persistence" }
-
-[dev-dependencies]
 safe-fs = { path = "../../crates/safe-fs" }
-tokio = { version = "=1.54.1", default-features = false, features = ["rt","macros"] }
+serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
+tokio = { version = "=1.54.1", default-features = false, features = ["rt","macros","time","sync"] }
+
+[[bin]]
+name = "immich-folder-watch-worker"
+path = "src/worker/main.rs"
 
 [lints]
 workspace = true

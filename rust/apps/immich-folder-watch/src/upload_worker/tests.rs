@@ -1,0 +1,281 @@
+use super::*;
+use crate::storage_session::StartupProfile;
+use ifw_persistence::{
+    config_yaml::{LegacyTextProfile, decode_with_profile},
+    initialization::SourceJournal,
+};
+use std::{
+    cell::{Cell, RefCell},
+    fs,
+    io::Read,
+    process::Command,
+    sync::atomic::{AtomicU64, Ordering},
+};
+
+#[cfg(target_os = "linux")]
+const SCHEMA: &str = include_str!("../../../../tests/fixtures/legacy/linux/sqlite/sensitive.sql");
+#[cfg(windows)]
+const SCHEMA: &str =
+    include_str!("../../../../tests/fixtures/legacy/windows/sqlite/insensitive.sql");
+const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
+
+struct Fixture(PathBuf);
+
+impl Fixture {
+    fn new() -> Self {
+        static SEQUENCE: AtomicU64 = AtomicU64::new(0);
+        let mut builder = fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        let root = loop {
+            let next = SEQUENCE.fetch_add(1, Ordering::Relaxed);
+            let path =
+                std::env::temp_dir().join(format!("ifw-worker-{}-{next}", std::process::id()));
+            match builder.create(&path) {
+                Ok(()) => break path,
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(e) => panic!("create private test fixture: {e}"),
+            }
+        };
+        for path in [
+            "profile",
+            "media",
+            "backups",
+            "media/holidays",
+            "media/holidays/cache",
+        ] {
+            builder.create(root.join(path)).unwrap();
+        }
+        let python = if cfg!(windows) { "python" } else { "python3" };
+        assert!(
+            Command::new(python)
+                .args([
+                    "-I",
+                    "-c",
+                    "import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript(sys.argv[2])"
+                ])
+                .arg(root.join("profile/sync-state.db"))
+                .arg(SCHEMA)
+                .status()
+                .unwrap()
+                .success()
+        );
+        Self(root)
+    }
+
+    fn start(&self, mode: &str, sequence: u64) -> (UploadWorker, StorageSession) {
+        let profile = self.0.join("profile");
+        let yaml = format!(
+            "immich: {{serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}}\nwatch:\n  sources:\n    - path: ../media\n      syncMode: {mode}\n      albumName: Test\n      includeSubdirectories: true\n      extensions: [jpg]\n      excludeFileNames: ['temp-?.jpg']\n      excludeDirectories: ['**/cache']\n"
+        );
+        fs::write(profile.join("config.yaml"), &yaml).unwrap();
+        let decoded = decode_with_profile(yaml.as_bytes(), TEXT).unwrap();
+        let account = decoded.sync_account_scope().unwrap();
+        let approved = decoded.original_sha256();
+        let config = decoded
+            .into_editable()
+            .unwrap()
+            .runtime_settings(&profile)
+            .unwrap();
+        let storage = StorageSession::start(
+            StartupProfile {
+                directory: &profile,
+                backup_root: &self.0.join("backups"),
+                journal: SourceJournal::Rollback,
+                sequence,
+                profile_id: [51; 32],
+                approved_config_sha256: approved,
+                text_profile: TEXT,
+            },
+            |_| {},
+            || utc(SystemTime::now()).unwrap(),
+        )
+        .unwrap();
+        let worker = UploadWorker::new(&config, &account, &storage).unwrap();
+        (worker, storage)
+    }
+
+    fn write(&self, relative: &str, data: &[u8]) {
+        fs::write(self.0.join("media").join(relative), data).unwrap();
+    }
+
+    fn mapping(&self, storage: &StorageSession, name: &str) -> Option<ifw_persistence::SyncEntry> {
+        let source = storage
+            .mapping_source(self.0.join("media").to_str().unwrap())
+            .unwrap();
+        committed(
+            storage
+                .handle()
+                .try_get_mapping(source.file(name).unwrap(), READ_ONE),
+        )
+        .unwrap()
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+#[derive(Default)]
+struct Server {
+    uploads: RefCell<Vec<Vec<u8>>>,
+    placements: RefCell<Vec<String>>,
+    fail_once: Cell<bool>,
+    change_during_upload: RefCell<Option<PathBuf>>,
+}
+
+impl UploadRemote for Server {
+    async fn upload(
+        &self,
+        held: Arc<Mutex<VerifiedFile>>,
+        info: UploadInfo<'_>,
+    ) -> Result<Option<String>, ifw_http::Error> {
+        let mut bytes = Vec::new();
+        held.lock().unwrap().read_to_end(&mut bytes).unwrap();
+        assert_eq!(info.length, bytes.len() as u64);
+        self.uploads.borrow_mut().push(bytes);
+        if let Some(path) = self.change_during_upload.take() {
+            fs::write(path, b"a changed synthetic image").unwrap();
+        }
+        if self.fail_once.replace(false) {
+            return Err(ifw_http::Error::Status(503));
+        }
+        Ok(Some("synthetic-asset".into()))
+    }
+
+    async fn assign(&self, name: &str, asset: &str) -> Result<(), ifw_http::Error> {
+        assert_eq!(asset, "synthetic-asset");
+        self.placements.borrow_mut().push(name.to_owned());
+        Ok(())
+    }
+}
+
+// Advance only known debounce and retry deadlines, without racing file timestamps.
+fn advance(worker: &mut UploadWorker) {
+    for source in &mut worker.sources {
+        for observation in source.files.values_mut() {
+            if let State::Waiting { due, .. } = &mut observation.state {
+                *due = Instant::now();
+            }
+        }
+    }
+}
+
+#[tokio::test]
+async fn upload_new_observes_baseline_changes_and_preserves_restart_history() {
+    let fixture = Fixture::new();
+    fixture.write("old.jpg", b"baseline");
+    let (mut worker, storage) = fixture.start("uploadNew", 1);
+    let server = Server::default();
+    assert_eq!(worker.scan_with(&server).await.unwrap().pending, 1);
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().unchanged, 1);
+    assert!(server.uploads.borrow().is_empty());
+
+    fixture.write("holidays/photo.JPG", b"new");
+    fixture.write("holidays/temp-1.jpg", b"excluded");
+    fixture.write("holidays/cache/private.jpg", b"excluded");
+    fixture.write("ignored.gif", b"excluded");
+    assert_eq!(worker.scan_with(&server).await.unwrap().pending, 1);
+    fixture.write("holidays/photo.JPG", b"still writing");
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().pending, 1);
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(&*server.uploads.borrow(), &[b"still writing".to_vec()]);
+    assert_eq!(&*server.placements.borrow(), &["Test"]);
+    let remote = fixture.mapping(&storage, "holidays/photo.JPG").unwrap();
+    assert_eq!(remote.asset_id.as_deref(), Some("synthetic-asset"));
+    assert_eq!(remote.file_size, 13);
+    let clock = committed(
+        storage
+            .handle()
+            .try_get_last_successful_sync(worker.account.clone()),
+    )
+    .unwrap();
+    assert_eq!(clock, Some(remote.last_synchronized_at_utc));
+    drop(worker);
+    storage.shutdown().unwrap();
+
+    let (mut worker, storage) = fixture.start("uploadAll", 2);
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let report = worker.scan_with(&server).await.unwrap();
+    assert_eq!(report.errors, Vec::<String>::new());
+    assert_eq!((report.uploaded, report.unchanged), (1, 1));
+    assert_eq!(
+        &*server.uploads.borrow(),
+        &[b"still writing".to_vec(), b"baseline".to_vec()]
+    );
+    fs::remove_file(fixture.0.join("media/holidays/photo.JPG")).unwrap();
+    worker.scan_with(&server).await.unwrap();
+    assert!(fixture.mapping(&storage, "holidays/photo.JPG").is_none());
+    assert!(fixture.mapping(&storage, "old.jpg").is_some());
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn transient_error_retries_and_preserves_local_file_and_mapping_boundary() {
+    let fixture = Fixture::new();
+    fixture.write("test.jpg", b"synthetic bytes");
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    let server = Server::default();
+    server.fail_once.set(true);
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let failed = worker.scan_with(&server).await.unwrap();
+    assert_eq!((failed.failed, failed.uploaded, failed.pending), (1, 0, 1));
+    assert!(fixture.mapping(&storage, "test.jpg").is_none());
+    assert_eq!(worker.scan_with(&server).await.unwrap().pending, 1);
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert!(fixture.mapping(&storage, "test.jpg").is_some());
+    assert_eq!(
+        fs::read(fixture.0.join("media/test.jpg")).unwrap(),
+        b"synthetic bytes"
+    );
+    storage.shutdown().unwrap();
+}
+
+#[cfg(target_os = "linux")]
+#[tokio::test]
+async fn never_commits_an_upload_as_the_new_file_after_it_changes_in_flight() {
+    let fixture = Fixture::new();
+    fixture.write("test.jpg", b"original");
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    let server = Server::default();
+    server
+        .change_during_upload
+        .replace(Some(fixture.0.join("media/test.jpg")));
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let changed = worker.scan_with(&server).await.unwrap();
+    assert_eq!((changed.uploaded, changed.pending), (0, 1));
+    assert!(fixture.mapping(&storage, "test.jpg").is_none());
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(fixture.mapping(&storage, "test.jpg").unwrap().file_size, 25);
+    storage.shutdown().unwrap();
+}
+
+#[test]
+fn directory_globs_are_anchored_and_double_star_matches_zero_or_more_segments() {
+    for (pattern, value, expected) in [
+        ("**/cache", "cache", true),
+        ("**/cache", "a/B/Cache", true),
+        ("*/cache", "a/b/cache", false),
+        ("a/**/z", "a/z", true),
+        ("a/**/z", "a/b/c/z", true),
+        ("vacation", "a/vacation", false),
+        ("a/?", "a/b", true),
+        ("a/?", "a/bb", false),
+    ] {
+        assert_eq!(glob(pattern, value, true), expected, "{pattern} {value}");
+    }
+}

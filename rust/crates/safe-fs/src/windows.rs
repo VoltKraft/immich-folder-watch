@@ -107,6 +107,13 @@ unsafe extern "system" {
         ea_size: u32,
     ) -> i32;
     fn RtlNtStatusToDosError(status: i32) -> u32;
+    fn NtQueryVolumeInformationFile(
+        file: RawHandle,
+        status: *mut IoStatusBlock,
+        information: *mut c_void,
+        bytes: u32,
+        class: u32,
+    ) -> i32;
     fn NtSetInformationFile(
         file: RawHandle,
         status: *mut IoStatusBlock,
@@ -279,6 +286,52 @@ pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
         FILE_DIRECTORY_FILE,
     )
     .and_then(public_handle)
+}
+
+pub(super) fn ensure_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    const FILE_OPEN_IF: u32 = 3;
+    open_relative(
+        parent,
+        name,
+        DIRECTORY_ACCESS,
+        SHARE_READ_WRITE,
+        FILE_OPEN_IF,
+        FILE_DIRECTORY_FILE,
+    )
+    .and_then(public_handle)
+}
+
+pub(super) fn available_space(file: &File) -> io::Result<u64> {
+    #[repr(C)]
+    #[derive(Default)]
+    struct FullSize {
+        total_units: i64,
+        caller_available: i64,
+        actual_available: i64,
+        sectors_per_unit: u32,
+        bytes_per_sector: u32,
+    }
+    let mut status = IoStatusBlock::default();
+    let mut size = FullSize::default();
+    // SAFETY: this synchronous handle stays open and FileFsFullSizeInformation (7)
+    // writes a FILE_FS_FULL_SIZE_INFORMATION into the supplied native buffer.
+    check_nt(unsafe {
+        NtQueryVolumeInformationFile(
+            file.as_raw_handle(),
+            &mut status,
+            (&raw mut size).cast(),
+            size_of::<FullSize>() as u32,
+            7,
+        )
+    })?;
+    if status.information != size_of::<FullSize>() {
+        return Err(io::Error::other("incomplete volume information"));
+    }
+    u64::try_from(size.caller_available)
+        .ok()
+        .and_then(|units| units.checked_mul(u64::from(size.sectors_per_unit)))
+        .and_then(|n| n.checked_mul(u64::from(size.bytes_per_sector)))
+        .ok_or_else(|| io::Error::other("invalid volume capacity"))
 }
 
 pub(super) fn open_file(parent: &File, name: &OsStr, requested: FileAccess) -> io::Result<File> {
@@ -562,6 +615,25 @@ impl RenameName {
 }
 
 impl VerifiedFile {
+    /// Mark the exact single-link media object for deletion through its native
+    /// handle. Exclude rename/replacement while confirming the acquired identity.
+    pub fn delete_current(&self) -> io::Result<()> {
+        let deletion = open_relative(
+            &self.parent.0.file,
+            &self.name,
+            DELETE | READ_ATTRIBUTES,
+            SHARE_READ_WRITE,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        )
+        .and_then(public_handle)?;
+        let selected = info(&deletion)?;
+        if selected.links != 1 || !info(&self.file)?.agrees_with_entry(self.identity, &selected) {
+            return Err(denied("media identity changed before deletion"));
+        }
+        mark_delete(&deletion)
+    }
+
     /// Flush the existing bytes of a caller-owned private NTFS settings file.
     /// Reopen the pinned file for flushing without writing through its pathname.
     pub fn sync_private_ntfs(&self) -> io::Result<()> {

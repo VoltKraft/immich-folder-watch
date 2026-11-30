@@ -8,6 +8,31 @@ use tokio::time::{Instant, timeout_at};
 const LIMIT: usize = 64 * 1024;
 const INACTIVITY: Duration = Duration::from_secs(60);
 const TOTAL: Duration = Duration::from_secs(300);
+pub(crate) const METADATA_LIMIT: usize = 16 * 1024 * 1024;
+
+/// Successful metadata must arrive completely before callers can use it as inventory.
+pub(crate) async fn metadata(mut response: Response) -> Result<String, crate::Error> {
+    use crate::Error;
+    if response
+        .content_length()
+        .is_some_and(|size| size > METADATA_LIMIT as u64)
+    {
+        return Err(Error::Limit);
+    }
+    let encoding = encoding(response.headers().get(CONTENT_TYPE).map(|h| h.as_bytes()))
+        .map_err(|_| Error::Protocol)?;
+    let end = Instant::now() + TOTAL;
+    let mut bytes = Vec::new();
+    while let Some(chunk) =
+        timeout_at(end.min(Instant::now() + INACTIVITY), response.chunk()).await??
+    {
+        if chunk.len() > METADATA_LIMIT - bytes.len() {
+            return Err(Error::Limit);
+        }
+        bytes.extend_from_slice(&chunk);
+    }
+    Ok(decode(encoding, &bytes))
+}
 
 pub(crate) async fn read(response: Response) -> Result<String, AccessFailure> {
     read_with_timeouts(response, INACTIVITY, TOTAL).await
