@@ -17,6 +17,8 @@ implementation assignment. Follow its fixed contract in the project brief, the
 [sequencing decision for Windows ARM64](docs/rust/acceptance.md#deferred-windows-arm64-tests).
 Continue independent Rust implementation while the required ARM64 desktop is
 unavailable. Record each outstanding native result before candidate acceptance.
+The [first functional prototype](docs/project.md#first-functional-rust-prototype)
+prioritizes end-to-end product behavior on Windows x64 and Linux x64 with GNOME.
 RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
 Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
 `main` retains the shipping .NET baseline until a separately selected integration.

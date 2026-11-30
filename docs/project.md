@@ -10,7 +10,7 @@
   [Directory.Build.props](../Directory.Build.props), delivers the verified MSI
   protection and WinGet metadata correction. Deployed installations remain
   separate evidence.
-- Brief revision: `IFW-BRIEF-20261114-27`.
+- Brief revision: `IFW-BRIEF-20261130-28`.
 - Rust rewrite branch: `rewrite/rust`, selected by the user on 2026-11-14 for
   all subsequent rewrite work. Planning commit `c123ce9` is preserved there;
   local `main` retains the preceding shipping baseline `19dcbaf`.
@@ -41,6 +41,32 @@
   the 2026-11-14 Rust analysis request, its clarification of
   Rust-only application code, and existing product/security/packaging contracts.
   The completed contributor-workflow migration remains recorded below.
+
+## First functional Rust prototype
+
+On November 30 the user prioritized a feature-complete prototype on Windows
+x64 and Linux x64 with GNOME. ARM builds, other Linux desktops and polish
+can follow. The first deliverable should be a runnable application on each
+of these two desktops, with known issues listed alongside the builds.
+
+The first proposed demonstration starts at the normal product entry point.
+Connect to an isolated Immich test server, select and save a watched folder,
+add a synthetic photo, observe its upload and restart the app. The saved
+folder and upload status must survive, and the photo must appear only once
+on the server. Then exercise `uploadNew`, `uploadAll` and bidirectional
+sync through that same application, including album changes, downloads,
+retries and authorized deletions. The overview, folder editor, connection,
+settings, logs and background controls must operate the actual worker.
+The [product parity requirements](rust-rewrite-plan.md) define the rest of
+the feature scope.
+
+Known cosmetic defects and platform-specific refinements can accompany the
+prototype. Errors that lose user data, delete the wrong asset or silently
+discard saved settings require a fix or safe failure in the affected flow.
+Use the local Windows x64 VM and a native x64 GNOME desktop to verify it.
+The broader platform matrix, second desktop consumer and full upgrade and
+rollback qualification belong to the later release candidate. Its original
+goal contract and publication boundary are recorded below.
 
 ## M-RUST-IMPLEMENTATION-20261114
 

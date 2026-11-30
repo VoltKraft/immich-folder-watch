@@ -1,5 +1,11 @@
 # Project Status
 
+The next user-facing priority is a [functional Rust prototype on Windows x64
+and GNOME x64](project.md#first-functional-rust-prototype). The Rust application
+crate currently exposes a library, and the executable editor runs in the QA
+workspace. The first integration step connects the product entry point, settings,
+watcher, upload and restart on both desktops.
+
 ## Current Rust implementation goal
 
 Milestone `M-RUST-IMPLEMENTATION-20261114` is selected on `rewrite/rust` in chat
