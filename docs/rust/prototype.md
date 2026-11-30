@@ -140,12 +140,16 @@ transfer in UTC and the queue count. The same status is available to GNOME
 extensions that display StatusNotifierItem tooltips. During a transfer the
 count includes the current file. Closing
 the editor keeps background monitoring active. Open the program again to show
-the current session. Quit stops its worker. Open logs shows the GNOME session
-log, opens the selected file log directory or launches Windows Event Viewer
-according to the logging target. The overview updates server reachability
+the current session. Quit stops its worker. Open logs follows the saved settings.
+For file logging it opens the configured directory when available. Relative
+paths use the configuration base of the running worker, including after import.
+On Windows it opens Event Viewer when the project's event source is available.
+GNOME journal logging and an unavailable destination show
+the latest saved worker activity together with the desktop session log.
+The overview updates server reachability
 every 30 seconds while monitoring.
 
-The worker supports `describe`, `save`, `apply`, `check`, `check-draft`,
+The worker supports `describe`, `logs`, `save`, `apply`, `check`, `check-draft`,
 `inspect-connection`, `scan`, `watch` and `updates`. Use
 `inspect-connection` for an edited URL and key before a folder is configured.
 It reads a settings edit as JSON on standard input. Use the revision from

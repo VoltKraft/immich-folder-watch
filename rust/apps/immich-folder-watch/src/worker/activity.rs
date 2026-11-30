@@ -1,17 +1,29 @@
 //! Structured activity and bounded, single-line diagnostics for a selected profile.
 use desktop_platform_log::{Level, Record};
 use ifw_legacy::timestamp::UtcTicks;
+use ifw_persistence::{
+    config_file::{ActiveConfigFile, ConfigDirectory},
+    config_yaml::DecodedConfig,
+};
 use safe_fs::{Directory, EntryKind, FileIdentity, VerifiedFile};
+use serde_json::{Value, json};
 use std::ffi::OsStr;
 use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const HEADER: &[u8] = b"Immich Folder Watch prototype activity v1\n";
 const LOG_DIR: &str = "activity";
 const MAX_LINES: usize = 120;
 const TAIL_BYTES: u64 = 64 * 1024;
+// Even the longest JSON escape (six bytes per input byte) leaves room in the 2 MiB response.
+const HISTORY_BYTES: usize = 256 * 1024;
+const FILE_UNAVAILABLE: &str = " Configured log directory unavailable. Saved in this profile.";
+const SYSTEM_UNAVAILABLE: &str = " System log unavailable. Saved in this profile.";
+#[cfg(windows)]
+const EVENT_SOURCE: &str = "Immich Folder Watch";
 
 pub enum Event {
     SettingsSaved,
@@ -138,8 +150,7 @@ fn system_record(target: &str, record: &Record<'_>) -> io::Result<()> {
     }
     #[cfg(windows)]
     if target.eq_ignore_ascii_case("eventLog") {
-        const SOURCE: &str = "Immich Folder Watch";
-        return desktop_platform_log::EventLog::open(SOURCE, SOURCE)?.write(1, record);
+        return desktop_platform_log::EventLog::open(EVENT_SOURCE, EVENT_SOURCE)?.write(1, record);
     }
     Err(io::ErrorKind::Unsupported.into())
 }
@@ -243,10 +254,10 @@ pub fn record(
             Ok(())
         };
         if write().is_err() {
-            message.push_str(" Configured log directory unavailable. Saved in this profile.");
+            message.push_str(FILE_UNAVAILABLE);
         }
     } else if system_record(target, &record).is_err() {
-        message.push_str(" System log unavailable. Saved in this profile.");
+        message.push_str(SYSTEM_UNAVAILABLE);
     }
     let mut line = Vec::new();
     Record {
@@ -265,10 +276,84 @@ fn date_file(name: &str) -> bool {
         .is_some_and(|s| s.len() == 8 && s.bytes().all(|c| c.is_ascii_digit()))
 }
 
+fn external_viewer(target: Value, command: &mut Command, open: bool) -> Value {
+    // The viewer may outlive this query. It must never hold a controller pipe open.
+    if open
+        && command
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .is_err()
+    {
+        return json!({"target":"activity", "launchFailed":true});
+    }
+    target
+}
+
+fn select_viewer(doc: DecodedConfig, base: &Path, latest: Option<&str>, open: bool) -> Value {
+    let target = doc.settings().logging.target();
+    #[cfg(windows)]
+    if target == "eventLog"
+        && !latest.is_some_and(|line| line.ends_with(SYSTEM_UNAVAILABLE))
+        && desktop_platform_log::EventLog::open(EVENT_SOURCE, EVENT_SOURCE).is_ok()
+    {
+        return external_viewer(
+            json!({"target":"eventLog"}),
+            Command::new("eventvwr.exe").arg("/c:Immich Folder Watch"),
+            open,
+        );
+    }
+    if target == "file"
+        && !latest.is_some_and(|line| line.ends_with(FILE_UNAVAILABLE))
+        && let Ok(editable) = doc.into_editable()
+        && let Ok(runtime) = editable.runtime_settings(base)
+    {
+        let directory = &runtime.settings().logging.log_directory;
+        if let Ok(_held) = Directory::open_root(Path::new(directory)) {
+            let opener = if cfg!(windows) {
+                "explorer.exe"
+            } else {
+                "xdg-open"
+            };
+            return external_viewer(
+                json!({"target":"file", "directory":directory}),
+                Command::new(opener).arg(directory),
+                open,
+            );
+        }
+    }
+    json!({"target":"activity"})
+}
+
+/// Read the saved log selection and bounded profile activity without recovering settings,
+/// creating a directory or acquiring the synchronization worker's SQLite writer lease.
+pub(super) fn report(root: &Path, open: bool) -> super::Result<Value> {
+    let root = ConfigDirectory::open(&std::path::absolute(root)?)?;
+    let profile = super::profile::Profile::open_existing(&root)?;
+    let active = root.directory().open_directory(OsStr::new("active"))?;
+    let activity = recent_in(&active).ok();
+    let latest = activity
+        .as_ref()
+        .and_then(|lines| lines.last())
+        .map(String::as_str);
+    let destination = if !super::editor::transaction::pending(&active)?
+        && let Ok((_, doc)) = ActiveConfigFile::open(&active, super::profile::TEXT)
+    {
+        select_viewer(doc, &profile.config_base, latest, open)
+    } else {
+        json!({"target":"activity"})
+    };
+    Ok(json!({"viewer":destination, "activity":activity}))
+}
+
 /// Read the newest 120 complete activity lines in chronological order, including
 /// prior UTC days. Scope and bounded reads are independent of any GUI cache.
 pub fn recent(live: &Path) -> io::Result<Vec<String>> {
-    let profile = Directory::open_root(live)?;
+    recent_in(&Directory::open_root(live)?)
+}
+
+fn recent_in(profile: &Directory) -> io::Result<Vec<String>> {
     let directory = match profile.open_directory(OsStr::new(LOG_DIR)) {
         Ok(dir) => dir,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -282,7 +367,8 @@ pub fn recent(live: &Path) -> io::Result<Vec<String>> {
         .collect();
     days.sort_unstable();
     let mut lines = Vec::new();
-    for name in days.into_iter().rev() {
+    let mut remaining = HISTORY_BYTES;
+    'days: for name in days.into_iter().rev() {
         let mut file = directory.open_single_link_file(&name)?;
         check_header(&mut file)?;
         let length = file.metadata()?.len();
@@ -305,13 +391,14 @@ pub fn recent(live: &Path) -> io::Result<Vec<String>> {
         let rows = std::str::from_utf8(bytes)
             .map_err(io::Error::other)?
             .split_inclusive('\n');
-        lines.extend(
-            rows.rev()
-                .filter(|s| s.ends_with('\n'))
-                .take(MAX_LINES - lines.len())
-                .map(|s| s.trim_end_matches(['\r', '\n']).to_owned()),
-        );
-        if lines.len() == MAX_LINES {
+        for row in rows.rev().filter(|row| row.ends_with('\n')) {
+            if row.len() > remaining || lines.len() == MAX_LINES {
+                break 'days;
+            }
+            remaining -= row.len();
+            lines.push(row.trim_end_matches(['\r', '\n']).to_owned());
+        }
+        if lines.len() == MAX_LINES || remaining == 0 {
             break;
         }
     }
@@ -340,6 +427,113 @@ mod tests {
     impl Drop for Private {
         fn drop(&mut self) {
             std::fs::remove_dir_all(&self.0).unwrap();
+        }
+    }
+
+    fn viewer(doc: DecodedConfig, base: &Path, latest: Option<&str>) -> Value {
+        select_viewer(doc, base, latest, false)
+    }
+
+    fn config(target: &str, directory: &Path) -> DecodedConfig {
+        let settings = json!({"logging":{"target":target, "logDirectory":directory}});
+        ifw_persistence::config_yaml::decode_with_profile(
+            &serde_json::to_vec(&settings).unwrap(),
+            crate::profile::TEXT,
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn file_view_uses_the_workers_base_and_only_opens_an_existing_directory() {
+        let live = Private::new();
+        let imported_base = Private::new();
+        for (base, selection) in [(&live.0, ""), (&imported_base.0, "chosen/../relative-logs")] {
+            let view = || viewer(config("file", Path::new(selection)), base, None);
+            let path = base.join(if selection.is_empty() {
+                "logs"
+            } else {
+                "relative-logs"
+            });
+            assert_eq!(view()["target"], "activity");
+            assert!(!path.exists());
+            std::fs::create_dir(&path).unwrap();
+            assert_eq!(view(), json!({"target":"file", "directory":path}));
+            record(
+                &live.0,
+                "file",
+                "Information",
+                path.to_str().unwrap(),
+                Event::SettingsSaved,
+            )
+            .unwrap();
+            assert_eq!(view(), json!({"target":"file", "directory":path}));
+            assert_eq!(viewer(config("file", &path), &live.0, None), view());
+            // A previously populated destination can cease to accept writes.
+            assert_eq!(
+                viewer(config("file", &path), base, Some(FILE_UNAVAILABLE))["target"],
+                "activity"
+            );
+        }
+    }
+
+    #[test]
+    fn file_view_accepts_shipping_logs_without_reading_them_and_rejects_a_file_as_directory() {
+        let p = Private::new();
+        let file = p.0.join("immich-folder-watch-20000101.log");
+        std::fs::write(&file, b"unrelated private text").unwrap();
+        assert_eq!(
+            viewer(config("file", &p.0), &p.0, None),
+            json!({"target":"file", "directory":p.0})
+        );
+        assert_eq!(
+            viewer(config("file", &file), &p.0, None)["target"],
+            "activity"
+        );
+        assert_eq!(std::fs::read(file).unwrap(), b"unrelated private text");
+    }
+
+    #[test]
+    fn multi_day_history_keeps_the_newest_complete_rows_within_the_controller_limit() {
+        let p = Private::new();
+        let dir = p.0.join(LOG_DIR);
+        std::fs::create_dir(&dir).unwrap();
+        for day in 1..=16 {
+            let mut data = HEADER.to_vec();
+            data.extend_from_slice(format!("{day} {}\n", "日本".repeat(4096)).as_bytes());
+            std::fs::write(
+                dir.join(format!("immich-folder-watch-202612{day:02}.log")),
+                data,
+            )
+            .unwrap();
+        }
+        let lines = recent(&p.0).unwrap();
+        assert!(!lines.is_empty() && lines.len() < 16);
+        assert!(lines.last().unwrap().starts_with("16 "));
+        assert!(lines.iter().map(|line| line.len() + 1).sum::<usize>() <= HISTORY_BYTES);
+        assert!(serde_json::to_vec(&lines).unwrap().len() < 2 * 1024 * 1024);
+    }
+
+    #[test]
+    fn system_view_shows_activity_for_a_failed_or_unsupported_target() {
+        let p = Private::new();
+        for target in ["journald", "eventLog"] {
+            assert_eq!(
+                viewer(
+                    config(target, Path::new("")),
+                    &p.0,
+                    Some(SYSTEM_UNAVAILABLE)
+                )["target"],
+                "activity"
+            );
+        }
+        #[cfg(windows)]
+        {
+            let registered =
+                desktop_platform_log::EventLog::open(EVENT_SOURCE, EVENT_SOURCE).is_ok();
+            assert_eq!(
+                viewer(config("eventLog", Path::new("")), &p.0, None)["target"],
+                if registered { "eventLog" } else { "activity" }
+            );
         }
     }
 

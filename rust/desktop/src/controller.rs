@@ -3,13 +3,14 @@ use crate::platform::Control;
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Describe,
+    Logs,
     Updates,
     Save,
     Apply,
@@ -27,6 +28,7 @@ impl Action {
     pub fn name(self) -> &'static str {
         match self {
             Self::Describe => "describe",
+            Self::Logs => "logs",
             Self::Updates => "updates",
             Self::Save => "save",
             Self::Apply => "apply",
@@ -101,6 +103,18 @@ impl Drop for Running {
     }
 }
 
+/// Single-report queries emit their validated result only after the child has exited.
+pub fn take_query(query: &mut Option<Running>) -> Option<Result<Value, String>> {
+    let result = match query.as_ref()?.events.try_recv() {
+        Ok(Event::Report(value)) => Ok(value),
+        Ok(Event::Finished(Err(error))) => Err(error),
+        Err(mpsc::TryRecvError::Empty) => return None,
+        _ => Err("The worker controller exited without its result".into()),
+    };
+    query.take();
+    Some(result)
+}
+
 pub fn start(
     worker: PathBuf,
     profile: Option<PathBuf>,
@@ -131,6 +145,25 @@ pub fn start(
     }
 }
 
+/// A query waiting for a disconnected file share must still be reaped when the desktop quits.
+fn wait_for_log_query(mut child: Child, stopped: &Receiver<()>) -> std::io::Result<ExitStatus> {
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        if stopped.recv_timeout(std::time::Duration::from_millis(50))
+            != Err(mpsc::RecvTimeoutError::Timeout)
+        {
+            if let Err(error) = child.kill()
+                && child.try_wait()?.is_none()
+            {
+                return Err(error);
+            }
+            return child.wait();
+        }
+    }
+}
+
 fn run(
     worker: &Path,
     profile: Option<&Path>,
@@ -151,6 +184,9 @@ fn run(
         command.arg("--profile").arg(profile);
     }
     command.arg(action.name());
+    if action == Action::Logs {
+        command.arg("--open");
+    }
     let transfers = matches!(action, Action::Scan | Action::Watch);
     if transfers {
         command.arg("--progress");
@@ -170,19 +206,29 @@ fn run(
     let stderr = child.stderr.take().expect("configured stderr pipe");
     let error_reader = thread::spawn(move || read_diagnostics(stderr));
     let mut input = child.stdin.take().expect("configured stdin pipe");
-    let input_writer = thread::spawn(move || -> Result<(), String> {
-        if let Input::Draft(draft) = request {
-            serde_json::to_writer(&mut input, &draft)
-                .map_err(|e| format!("Could not send settings ({e})"))?;
-            input.write_all(b"\n").map_err(|e| e.to_string())?;
-        } else if action == Action::Watch {
-            // Dropping the controller also releases the worker on UI shutdown.
-            let _ = stopped.recv();
-            let _ = input.write_all(b"stop\n");
-        }
-        Ok(())
-    });
     let stdout = child.stdout.take().expect("configured stdout pipe");
+    let worker_exit = thread::spawn(move || -> Result<ExitStatus, String> {
+        if action == Action::Logs {
+            drop(input);
+            return wait_for_log_query(child, &stopped).map_err(|error| error.to_string());
+        }
+        let written = (|| -> Result<(), String> {
+            if let Input::Draft(draft) = request {
+                serde_json::to_writer(&mut input, &draft)
+                    .map_err(|e| format!("Could not send settings ({e})"))?;
+                input.write_all(b"\n").map_err(|e| e.to_string())?;
+            } else if action == Action::Watch {
+                // Dropping the controller also releases the worker on UI shutdown.
+                let _ = stopped.recv();
+                let _ = input.write_all(b"stop\n");
+            }
+            Ok(())
+        })();
+        drop(input);
+        let status = child.wait().map_err(|error| error.to_string());
+        written?;
+        status
+    });
     let mut report = None;
     let mut protocol_error = None;
     let mut output = BufReader::new(stdout);
@@ -240,16 +286,17 @@ fn run(
         }
     }
     // Finish the worker's current transaction even when its output is malformed.
-    let _ = stop_request.send(());
+    if action != Action::Logs || protocol_error.is_some() {
+        let _ = stop_request.send(());
+    }
     if protocol_error.is_some() {
         let _ = std::io::copy(&mut output, &mut std::io::sink());
     }
     drop(output);
-    let status = child.wait().map_err(|e| e.to_string())?;
-    let diagnostic = error_reader.join().unwrap_or_default();
-    input_writer
+    let status = worker_exit
         .join()
-        .map_err(|_| "Worker input stopped unexpectedly")??;
+        .map_err(|_| "Worker controller stopped unexpectedly")??;
+    let diagnostic = error_reader.join().unwrap_or_default();
     if !status.success() {
         if matches!(action, Action::Scan | Action::Check | Action::CheckDraft)
             && let Some(result) = report.take()
@@ -296,4 +343,24 @@ fn read_diagnostics(reader: impl Read) -> String {
                 .map(str::to_owned)
         })
         .unwrap_or_else(|| String::from_utf8_lossy(&limited).trim().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stopping_a_pending_log_query_terminates_and_reaps_its_child() {
+        #[cfg(unix)]
+        let child = Command::new("sleep").arg("30").spawn().unwrap();
+        #[cfg(windows)]
+        let child = Command::new("ping.exe")
+            .args(["-n", "30", "127.0.0.1"])
+            .stdout(Stdio::null())
+            .spawn()
+            .unwrap();
+        let (stop, stopped) = mpsc::channel();
+        stop.send(()).unwrap();
+        assert!(!wait_for_log_query(child, &stopped).unwrap().success());
+    }
 }

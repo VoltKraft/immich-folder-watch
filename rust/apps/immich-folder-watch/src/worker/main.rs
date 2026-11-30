@@ -28,10 +28,11 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
+    open_logs: bool,
     progress: bool,
     connection_status: bool,
     expected_revision: Option<String>,
@@ -44,6 +45,7 @@ impl Options {
         let scan_or_watch = matches!(verb, "scan" | "watch");
         while let Some(arg) = args.next() {
             match arg.to_str() {
+                Some("--open") if verb == "logs" && !options.open_logs => options.open_logs = true,
                 Some("--progress") if scan_or_watch && !options.progress => options.progress = true,
                 Some("--checkpoint") if scan_or_watch && !options.checkpoint => {
                     options.checkpoint = true
@@ -570,6 +572,7 @@ async fn run() -> Result<()> {
     if !matches!(
         verb.as_str(),
         "describe"
+            | "logs"
             | "save"
             | "apply"
             | "check"
@@ -582,6 +585,9 @@ async fn run() -> Result<()> {
         return Err(USAGE.into());
     }
     let options = Options::parse(&verb, args)?;
+    if verb == "logs" {
+        return emit(activity::report(&profile, options.open_logs)?);
+    }
     if verb == "updates" {
         // The portable prototype follows the shipping project's release feed.
         // Compare with the .NET release it implements, since its own 0.0.0

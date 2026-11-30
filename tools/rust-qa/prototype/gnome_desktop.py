@@ -95,7 +95,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -218,6 +218,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             import gnome_final_inventory
             roots = gnome_final_inventory.prepare(exe, work, peer)
             profile = work / 'profile'
+        if check_logs:
+            import gnome_logs
+            gnome_logs.prepare(exe, profile, media, url)
         app = run([str(exe), '--profile', str(profile)], 'desktop-first.log')
 
         def nodes():
@@ -396,6 +399,30 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     except FileNotFoundError:
                         continue
             return None
+        if check_logs:
+            from types import SimpleNamespace
+
+            def relaunch(log):
+                nonlocal app
+                app = run([str(exe), '--profile', str(profile)], log)
+                return app
+
+            def displayed_url():
+                return Atspi.Text.get_text(control('Immich API URL', ('entry', 'text')), 0, -1)
+
+            def open_locations():
+                try:
+                    return call('org.freedesktop.FileManager1', '/org/freedesktop/FileManager1',
+                                'org.freedesktop.DBus.Properties', 'Get',
+                                GLib.Variant('(ss)', ('org.freedesktop.FileManager1', 'OpenLocations')))[0]
+                except GLib.Error:
+                    return []
+
+            ui = SimpleNamespace(click=click, control=control, type_field=type_field, wait=wait_for,
+                                 snapshot=snapshot, worker_pid=worker_pid, relaunch=relaunch,
+                                 displayed_url=displayed_url, open_locations=open_locations)
+            gnome_logs.verify(app, exe, profile, peer, output, ui)
+            return
         if check_final_inventory:
             from types import SimpleNamespace
             ui = SimpleNamespace(click=click, control=control, worker_pid=worker_pid, snapshot=snapshot, wait=wait_for)
@@ -1014,14 +1041,20 @@ def main():
                         help='observe unresolved local uploads between album polls and verify recovery')
     parser.add_argument('--check-final-inventory', action='store_true',
                         help='stop and restart the editor watcher after an arrival outside native watch coverage')
+    parser.add_argument('--check-logs', action='store_true',
+                        help='read a prior session in the editor and open its saved relative file log in GNOME Files')
     parser.add_argument('--check-grant-label', action='store_true', help='exercise a real Documents grant, then reopen its display path')
     parser.add_argument('--patched-documents', type=Path,
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.check_logs and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+                                args.real_server, args.check_startup_settings, args.check_permission_draft,
+                                args.check_album_failure, args.check_final_inventory, args.patched_documents]):
+        parser.error('--check-logs runs its own configured editor and worker')
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs)
     if args.check_final_inventory and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft or args.check_album_failure):
         parser.error('--check-final-inventory runs its own configured editor and worker')
     if args.check_album_failure and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft):
@@ -1056,6 +1089,8 @@ def main():
             cmd.append('--check-album-failure')
         if args.check_final_inventory:
             cmd.append('--check-final-inventory')
+        if args.check_logs:
+            cmd.append('--check-logs')
         if args.check_autostart:
             cmd.append('--check-autostart')
         if args.check_chooser:

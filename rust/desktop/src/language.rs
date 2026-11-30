@@ -36,7 +36,8 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Server unreachable" => "Server nicht erreichbar",
         "Use default log directory" => "Standard-Protokollordner verwenden",
         "Open logs" => "Protokolle öffnen",
-        "Log directory unavailable" => "Protokollordner nicht verfügbar",
+        "Could not open the log viewer" => "Die Protokollanzeige konnte nicht geöffnet werden",
+        "Saved activity unavailable" => "Gespeichertes Protokoll nicht verfügbar",
         "Session log" => "Sitzungsprotokoll",
         "Close log" => "Protokoll schließen",
         "Checking access and applying configuration…" => {

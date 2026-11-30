@@ -39,6 +39,7 @@ pub struct App {
     worker: PathBuf,
     updates: Option<serde_json::Value>,
     update_check: Option<Running>,
+    log_query: Option<Running>,
     update_error: Option<String>,
     notifications: crate::notifications::Notifications,
     profile: Option<PathBuf>,
@@ -102,6 +103,7 @@ impl App {
             worker,
             updates: None,
             update_check: None,
+            log_query: None,
             update_error: None,
             notifications: Default::default(),
             profile,
@@ -166,21 +168,22 @@ impl App {
         }
     }
 
-    fn receive_project_release(&mut self) {
-        use std::sync::mpsc::TryRecvError;
-        while let Some(check) = self.update_check.as_ref() {
-            match check.events.try_recv() {
-                Ok(Event::Report(report)) => self.updates = Some(report),
-                Ok(Event::Finished(result)) => {
-                    self.update_error = result.err();
-                    self.update_check = None;
+    fn receive_queries(&mut self) {
+        if let Some(result) = controller::take_query(&mut self.update_check) {
+            match result {
+                Ok(report) => self.updates = Some(report),
+                Err(error) => self.update_error = Some(error),
+            }
+        }
+        if let Some(result) = controller::take_query(&mut self.log_query)
+            && !self.quit_after_work
+        {
+            match result {
+                Ok(report) => self.open_logs(&report),
+                Err(error) => {
+                    self.notice(error, true);
+                    self.show_log = true;
                 }
-                Err(TryRecvError::Disconnected) => {
-                    self.update_error = Some("The worker controller exited unexpectedly".into());
-                    self.update_check = None;
-                }
-                Err(TryRecvError::Empty) => break,
-                Ok(_) => continue,
             }
         }
     }
@@ -238,7 +241,7 @@ impl App {
         } else {
             self.status = match action {
                 Action::Describe => "Opening profile…",
-                Action::Updates => "Checking for updates…",
+                Action::Updates | Action::Logs => unreachable!("independent desktop query"),
                 Action::Save => "Saving configuration…",
                 Action::Apply | Action::CheckBeforeApply => {
                     "Checking access and applying configuration…"
@@ -320,7 +323,7 @@ impl App {
         });
     }
     fn receive(&mut self, ctx: &egui::Context) {
-        self.receive_project_release();
+        self.receive_queries();
         while let Some(check) = self.inspection.as_ref() {
             use std::sync::mpsc::TryRecvError;
             let action = check.action;
@@ -431,6 +434,7 @@ impl App {
             && self.running.is_none()
             && self.inspection.is_none()
             && self.update_check.is_none()
+            && self.log_query.is_none()
         {
             let command = self.lifecycle.background_stopped();
             self.host(ctx, command);
@@ -569,7 +573,7 @@ impl App {
         let german = self.german();
         match action {
             Action::CheckBeforeApply => {}
-            Action::Updates => unreachable!("project release checks have their own receiver"),
+            Action::Updates | Action::Logs => unreachable!("independent desktop query"),
             Action::Describe | Action::Save | Action::Apply => match Draft::read(report) {
                 Ok(draft) => {
                     self.selected = self
@@ -756,9 +760,15 @@ impl App {
             }
             Some(HostCommand::StopBackground) => {
                 self.quit_after_work = true;
+                if let Some(query) = &mut self.log_query {
+                    query.stop();
+                }
                 if self.running.is_some() {
                     self.stop();
-                } else if self.inspection.is_none() && self.update_check.is_none() {
+                } else if self.inspection.is_none()
+                    && self.update_check.is_none()
+                    && self.log_query.is_none()
+                {
                     let next = self.lifecycle.background_stopped();
                     self.host(ctx, next);
                 }
@@ -1169,48 +1179,22 @@ impl App {
             }
         }
     }
-    fn open_logs(&mut self) {
-        let (Some(draft), Some(profile)) = (&self.draft, &self.profile) else {
-            return;
-        };
-        let logging = &draft.document["logging"];
-        let default_target = if cfg!(windows) {
-            "eventLog"
+    fn open_logs(&mut self, report: &Value) {
+        if let Some(lines) = report["activity"].as_array() {
+            self.previous_log = lines
+                .iter()
+                .filter_map(Value::as_str)
+                .map(str::to_owned)
+                .collect();
         } else {
-            "journald"
-        };
-        let target = logging["target"].as_str().unwrap_or(default_target);
-        let mut command = if target.eq_ignore_ascii_case("file") {
-            let directory = match logging["logDirectory"].as_str() {
-                None | Some("") => profile.join("active").join("logs"),
-                Some(value) => PathBuf::from(value),
-            };
-            if !directory.is_absolute() || !directory.is_dir() {
-                self.notice("Log directory unavailable".into(), true);
-                return;
-            }
-            let mut open = std::process::Command::new(if cfg!(windows) {
-                "explorer.exe"
-            } else {
-                "xdg-open"
-            });
-            open.arg(directory);
-            open
-        } else if cfg!(windows) && target.eq_ignore_ascii_case("eventLog") {
-            let mut viewer = std::process::Command::new("eventvwr.exe");
-            viewer.arg("/c:Immich Folder Watch");
-            viewer
-        } else {
+            self.notice("Saved activity unavailable".into(), true);
+        }
+        let viewer = &report["viewer"];
+        if viewer["launchFailed"] == true {
+            self.notice("Could not open the log viewer".into(), true);
+        }
+        if !matches!(viewer["target"].as_str(), Some("eventLog" | "file")) {
             self.show_log = true;
-            return;
-        };
-        match command.spawn() {
-            Ok(mut viewer) => {
-                std::thread::spawn(move || {
-                    let _ = viewer.wait();
-                });
-            }
-            Err(error) => self.notice(error.to_string(), true),
         }
     }
 
@@ -1512,10 +1496,19 @@ impl eframe::App for App {
                     self.command(ui.ctx(), Command::Quit);
                 }
                 if ui
-                    .add_enabled(self.draft.is_some(), egui::Button::new(tr(ui, "Open logs")))
+                    .add_enabled(
+                        self.draft.is_some() && self.log_query.is_none() && !self.quit_after_work,
+                        egui::Button::new(tr(ui, "Open logs")),
+                    )
                     .clicked()
                 {
-                    self.open_logs();
+                    self.log_query = Some(controller::start(
+                        self.worker.clone(),
+                        self.profile.clone(),
+                        Action::Logs,
+                        controller::Input::None,
+                        self.desktop.control.clone(),
+                    ));
                 }
                 if (self.error || matches!(self.access, PermissionCheck::Failed(_)))
                     && self.running.is_none()
@@ -1597,7 +1590,7 @@ impl eframe::App for App {
                     egui::ScrollArea::both()
                         .stick_to_bottom(true)
                         .show(ui, |ui| {
-                            for line in &self.log {
+                            for line in self.previous_log.iter().chain(&self.log) {
                                 ui.label(tr(ui, line));
                             }
                         });

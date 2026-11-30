@@ -15,6 +15,14 @@ and a successful correction without restarting the watcher. To observe the
 released .NET desktop with the same long batch interval, use the
 [private Flatpak comparison](shipping-handover/README.md).
 
+Run `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-logs`
+to check **Open logs** on GNOME Wayland. The editor uploads one synthetic
+photo to a local peer and quits. A second editor opens the prior worker's
+exact timestamped entry while a new watcher and an unsaved URL edit are
+active. A third launch uses a saved relative directory for file logging.
+The [observer](gnome_logs.py) reads the directory URI from the native file
+manager on the disposable session bus.
+
 To check the permission report in the GNOME editor, run
 `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-permission-draft`.
 The private HTTP peer can hold the last permission request while the user
