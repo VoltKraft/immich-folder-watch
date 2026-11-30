@@ -224,12 +224,24 @@ impl ActiveConfigFile {
         profile: &Directory,
         text_profile: LegacyTextProfile,
     ) -> Result<(Self, DecodedConfig), ConfigFileError> {
+        let (file, document) = Self::inspect(profile, text_profile)?;
+        Ok((file, document.map_err(ConfigFileError::Decode)?))
+    }
+
+    /// Hold and hash an ordinary bounded configuration even when its YAML is
+    /// unreadable. Recovery can recheck those original bytes without replacing them.
+    pub fn inspect(
+        profile: &Directory,
+        text_profile: LegacyTextProfile,
+    ) -> Result<(Self, Result<DecodedConfig, Failure>), ConfigFileError> {
         let mut file = profile.open_single_link_file(OsStr::new("config.yaml"))?;
         let mut bytes = Vec::new();
         read_current(&mut file, |part| bytes.extend_from_slice(part))?;
-        let document =
-            decode_with_profile(&bytes, text_profile).map_err(ConfigFileError::Decode)?;
-        let original_sha256 = document.original_sha256();
+        let document = decode_with_profile(&bytes, text_profile);
+        let original_sha256 = match &document {
+            Ok(document) => document.original_sha256(),
+            Err(_) => Sha256::digest(&bytes).into(),
+        };
         Ok((
             Self {
                 file,

@@ -1,7 +1,7 @@
 use super::{
     CONFIG, PrivateDirectory, RecoveryError, RecoveryFile, VerifiedGeneration, VerifiedSources,
-    check_bytes, check_snapshot, open_verified, private_create_error, private_root, sync_directory,
-    transfer,
+    check_bytes, check_snapshot, create_private, open_verified, private_create_error, private_root,
+    sync_directory, transfer,
 };
 use crate::backup::reserve_directory;
 use safe_fs::{Directory, PublishError, VerifiedFile};
@@ -41,16 +41,26 @@ fn disjoint_roots(backup: &Path, restored: &Path, sequence: u64) -> Result<(), R
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum Publication {
+    HardLink,
+    PrivateRename,
+}
+
 fn copy_member(
     src: &mut VerifiedFile,
     expected: &RecoveryFile,
     target: &PrivateDirectory,
     name: &str,
+    publication: Publication,
 ) -> Result<(), RecoveryError> {
-    let mut out = target
-        .directory
-        .create_private_file_noreplace(name.as_ref())
-        .map_err(private_create_error)?;
+    let mut out = match publication {
+        Publication::HardLink => create_private(&target.path.join(name))?,
+        Publication::PrivateRename => target
+            .directory
+            .create_private_file_noreplace(name.as_ref())
+            .map_err(private_create_error)?,
+    };
     if transfer(src, &mut out)? != *expected {
         return Err(RecoveryError::ContentMismatch);
     }
@@ -63,7 +73,7 @@ fn copy_member(
 ///
 /// The caller supplies disjoint existing private roots and keeps them, their ancestors
 /// and aliases stable and free of other writers throughout. Windows requires protected
-/// inherited ACLs. The destination must support no-replace rename. A fresh sequence
+/// inherited ACLs, and the destination volume must support hard links. A fresh sequence
 /// reserves `ifw-restored-{sequence:016x}` under the restore root. Failures after reservation
 /// leave that workspace for inspection. It must never be reused. The closed database is
 /// published at its shipping name only after both files have been copied, flushed and
@@ -92,7 +102,7 @@ pub fn restore_profile_copy(
     })?;
     sync_directory(private_restore_root)?;
     let target = PrivateDirectory::child(&parent, private_restore_root, &name)?;
-    write_restored_pair(&target, sources)?;
+    write_restored_pair(&target, sources, Publication::HardLink)?;
     Ok(target.path)
 }
 
@@ -189,7 +199,7 @@ impl<'a> ProfileRestore<'a> {
         root.sync_entries()?;
         #[cfg(windows)]
         root.sync_local_ntfs_at(path)?;
-        let generation = write_restored_pair(&target, sources)?;
+        let generation = write_restored_pair(&target, sources, Publication::PrivateRename)?;
         #[cfg(windows)]
         target
             .directory
@@ -203,14 +213,22 @@ impl<'a> ProfileRestore<'a> {
 fn write_restored_pair(
     target: &PrivateDirectory,
     mut sources: VerifiedSources,
+    publication: Publication,
 ) -> Result<VerifiedGeneration, RecoveryError> {
     target.inventory(&[])?;
-    copy_member(&mut sources.config, &sources.record.config, target, CONFIG)?;
+    copy_member(
+        &mut sources.config,
+        &sources.record.config,
+        target,
+        CONFIG,
+        publication,
+    )?;
     copy_member(
         &mut sources.snapshot,
         &sources.record.snapshot,
         target,
         STAGED,
+        publication,
     )?;
     target.sync()?;
     target.inventory(&[CONFIG, STAGED])?;
@@ -218,15 +236,31 @@ fn write_restored_pair(
     check_snapshot(&staged, sources.record.layout)?;
 
     let published = target.path.join(DATABASE);
-    let mut stage = target.member(STAGED)?;
-    check_bytes(&mut stage, &sources.record.snapshot)?;
-    stage
-        .rename_private_noreplace(DATABASE.as_ref())
-        .map_err(|err| match err {
-            PublishError::BeforeRename(e) => private_create_error(e),
-            _ => RecoveryError::PublicationUncertain,
-        })?;
-    drop(stage);
+    match publication {
+        Publication::HardLink => {
+            fs::hard_link(&staged, &published).map_err(|e| {
+                if e.kind() == io::ErrorKind::AlreadyExists {
+                    RecoveryError::Collision
+                } else {
+                    RecoveryError::PublicationUncertain
+                }
+            })?;
+            fs::remove_file(staged).map_err(|_| RecoveryError::PublicationUncertain)?;
+        }
+        Publication::PrivateRename => {
+            let mut stage = target.member(STAGED)?;
+            check_bytes(&mut stage, &sources.record.snapshot)?;
+            stage
+                .rename_private_noreplace(DATABASE.as_ref())
+                .map_err(|err| match err {
+                    PublishError::BeforeRename(e) if e.kind() == io::ErrorKind::AlreadyExists => {
+                        RecoveryError::Collision
+                    }
+                    PublishError::BeforeRename(e) => e.into(),
+                    _ => RecoveryError::PublicationUncertain,
+                })?;
+        }
+    }
     // Keep an unverified publication for inspection if flushing or readback fails.
     let finish = || -> Result<(), RecoveryError> {
         target.sync()?;

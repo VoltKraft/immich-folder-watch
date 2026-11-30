@@ -4,7 +4,7 @@ use crate::Result;
 use std::{
     ffi::OsString,
     fs,
-    io::{self, Read},
+    io::Read,
     os::{
         fd::AsRawFd,
         unix::{ffi::OsStringExt, fs::OpenOptionsExt},
@@ -78,19 +78,7 @@ struct Location<'a> {
 
 impl<'a> Location<'a> {
     fn select(path: &Path, mounts: &'a [Mount]) -> Result<Self> {
-        let mut ancestor = path;
-        let current = loop {
-            match ancestor.canonicalize() {
-                Ok(p) => break p,
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                    if fs::symlink_metadata(ancestor).is_ok() {
-                        return Err("configured directory contains an unresolved link".into());
-                    }
-                    ancestor = ancestor.parent().ok_or(e)?;
-                }
-                Err(e) => return Err(e.into()),
-            }
-        };
+        let (current, suffix) = crate::profile::resolve_source(path)?;
         // O_PATH acquires metadata without opening a device or waiting on a FIFO.
         let file = fs::OpenOptions::new()
             .read(true)
@@ -110,7 +98,7 @@ impl<'a> Location<'a> {
             .iter()
             .find(|m| m.id == id)
             .ok_or("Linux mount changed during recovery selection")?;
-        let visible = current.join(path.strip_prefix(ancestor)?);
+        let visible = current.join(suffix);
         let within_volume = mount.root.join(visible.strip_prefix(&mount.point)?);
         Ok(Self {
             device: &mount.device,
@@ -131,7 +119,7 @@ pub(super) fn require_separate_media<'a>(
 ) -> Result<()> {
     let mounts = read_mounts()?;
     let private = Location::select(private, &mounts)?;
-    for source in sources {
+    for source in sources.filter(|p| !p.as_os_str().is_empty()) {
         let media = Location::select(source, &mounts)?;
         if private.overlaps(media.device, &media.within_volume)
             || mounts.iter().any(|m| {

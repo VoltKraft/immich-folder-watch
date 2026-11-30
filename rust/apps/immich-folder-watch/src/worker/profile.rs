@@ -65,6 +65,36 @@ pub fn publish_new(dir: &Directory, name: &str, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
+/// Resolve an ordinary source through its nearest existing ancestor. Keep a
+/// missing suffix so that creating a restore directory cannot turn an admitted
+/// media source into a path inside the private profile.
+pub(super) fn resolve_source(path: &Path) -> Result<(PathBuf, &Path)> {
+    if !path.is_absolute() {
+        return Err("expected an absolute source path".into());
+    }
+    for ancestor in path.ancestors() {
+        match ancestor.canonicalize() {
+            Ok(current) => {
+                let suffix = path.strip_prefix(ancestor)?;
+                if suffix
+                    .components()
+                    .any(|c| !matches!(c, std::path::Component::Normal(_)))
+                {
+                    return Err("unresolved source path contains a relative component".into());
+                }
+                return Ok((current, suffix));
+            }
+            Err(e) if e.kind() == io::ErrorKind::NotFound => match fs::symlink_metadata(ancestor) {
+                Ok(_) => return Err("configured directory contains an unresolved link".into()),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e.into()),
+            },
+            Err(e) => return Err(e.into()),
+        }
+    }
+    Err("could not resolve the configured directory".into())
+}
+
 impl Profile {
     pub fn open(path: &Path) -> Result<Self> {
         let path = std::path::absolute(path)?;
@@ -153,11 +183,11 @@ impl Profile {
             .ok_or("private profile has no parent")?
             .canonicalize()?;
         for source in &draft.settings().watch.sources {
-            let selected = match Path::new(&source.path).canonicalize() {
-                Ok(path) => path,
-                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
-                Err(e) => return Err(e.into()),
-            };
+            if source.path.is_empty() {
+                continue;
+            }
+            let (ancestor, suffix) = resolve_source(Path::new(&source.path))?;
+            let selected = ancestor.join(suffix);
             if selected.starts_with(&private) || private.starts_with(&selected) {
                 return Err(
                     "Choose a media folder separate from the private prototype profile".into(),

@@ -6,21 +6,22 @@ import subprocess
 
 def command(script, **paths):
     result = subprocess.run(["powershell.exe", "-NoLogo", "-NoProfile", "-NonInteractive", "-Command",
-                             "$ErrorActionPreference='Stop';" + script],
+                             "[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false);$ErrorActionPreference='Stop';" + script],
                             env={**os.environ, **{k: str(v) for k, v in paths.items()}},
-                            capture_output=True, check=True, encoding="utf-8", timeout=20)
+                            capture_output=True, encoding="utf-8", errors="replace", timeout=20)
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip())
     return json.loads(result.stdout)
 
 
 def add_parent_rule(path):
     # The folder is new and empty. A Guests read ACE makes accidental inheritance observable.
     assert path.is_dir() and not list(path.iterdir())
+    # Grant only the DACL entry as its owner. Set-Acl also requests audit privileges on this host.
+    subprocess.run(["icacls.exe", str(path), "/grant", "*S-1-5-32-546:(OI)(CI)(RX)"],
+                   capture_output=True, check=True, timeout=20)
     issued = command("""
-        $acl=Get-Acl -LiteralPath $env:IFW_PARENT
         $guests=[Security.Principal.SecurityIdentifier]::new('S-1-5-32-546')
-        $rule=[Security.AccessControl.FileSystemAccessRule]::new($guests,'ReadAndExecute','ContainerInherit,ObjectInherit','None','Allow')
-        $acl.AddAccessRule($rule)
-        Set-Acl -LiteralPath $env:IFW_PARENT -AclObject $acl
         $verified=(Get-Acl -LiteralPath $env:IFW_PARENT).GetAccessRules($true,$true,[Security.Principal.SecurityIdentifier])
         [bool]($verified | Where-Object {$_.IdentityReference -eq $guests -and $_.AccessControlType -eq 'Allow'}) | ConvertTo-Json
     """, IFW_PARENT=path)

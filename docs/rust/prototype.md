@@ -139,6 +139,10 @@ creates a new private `ifw-restored-…` directory directly under the profile.
 The `restoredCopy` result includes its absolute path and both digests. Compare
 them with the original receipt. The directory contains the shipping filenames
 `config.yaml` and `sync-state.db`. The YAML contains the account's API key.
+The export can also recover these files when the active database is missing
+or damaged, and when the active YAML is missing or cannot be decoded. The
+`liveSettings` field reports the condition of the active YAML. An unresolved
+settings transaction requires inspection first.
 An occupied destination is preserved. If an export stopped after reserving
 the directory, inspect that directory before trying again.
 

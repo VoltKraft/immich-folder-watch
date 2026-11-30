@@ -3,12 +3,14 @@ import argparse
 import hashlib
 from http.server import ThreadingHTTPServer
 import json
+import runpy
 from pathlib import Path
 import subprocess
 import tempfile
 import threading
 
-from worker_flow import KEY, Peer
+FLOW = runpy.run_path(str(Path(__file__).with_name("worker_flow.py")))
+KEY, Peer = FLOW["KEY"], FLOW["Peer"]
 
 
 def digest(path):
@@ -24,7 +26,8 @@ def trial(worker, area, peer):
     base = [str(worker), "--profile", str(profile)]
     def call(verb, *args, draft=None):
         proc = subprocess.run([*base, verb, *args], input=json.dumps(draft) if draft else "",
-                              capture_output=True, text=True, timeout=25, check=True)
+                              capture_output=True, text=True, timeout=25)
+        assert not proc.returncode, (verb, proc.stderr)
         return [json.loads(line) for line in proc.stdout.splitlines()]
     initial, = call("describe")
     call("save", draft=dict(initial, serverUrl=f"http://127.0.0.1:{peer.server_port}/api",

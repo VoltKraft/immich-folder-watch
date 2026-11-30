@@ -40,25 +40,52 @@ pub(super) fn restore_copy(path: &Path, sequence: u64) -> Result<Value> {
     let donor = profile
         .backup_directory
         .open_directory(OsStr::new(&format!("ifw-backup-{sequence:016x}")))?;
-    let (mut live_file, current) = ActiveConfigFile::open(writer.directory(), profile::TEXT)?;
+    let mut live_file = None;
+    let current_status = if writer
+        .directory()
+        .entry_present(OsStr::new("config.yaml"))?
+    {
+        let (held, current) = ActiveConfigFile::inspect(writer.directory(), profile::TEXT)?;
+        live_file = Some(held);
+        match current {
+            Ok(document) if !document.had_decoding_errors() => {
+                check_destinations(&profile, document)?;
+                "readable"
+            }
+            // These bytes cannot start the ordinary watcher. Retain the
+            // original file and check its identity and digest again after export.
+            _ => "undecodable",
+        }
+    } else {
+        "missing"
+    };
+    let mut check_live = || -> Result<()> {
+        if let Some(file) = &mut live_file {
+            file.recheck_original()?;
+        } else if writer
+            .directory()
+            .entry_present(OsStr::new("config.yaml"))?
+        {
+            return Err("the active configuration appeared during recovery".into());
+        }
+        Ok(())
+    };
     let (mut donor_file, original) = ActiveConfigFile::open(&donor, profile::TEXT)?;
     let expected_config = original.original_sha256();
     if expected_config != selected.config_sha256() {
         return Err("the selected recovery configuration changed".into());
     }
-    for settings in [current, original] {
-        check_destinations(&profile, settings)?;
-    }
-    live_file.recheck_original()?;
+    check_destinations(&profile, original)?;
+    check_live()?;
     donor_file.recheck_original()?;
     check()?;
     let (directory, record) = selected.export(expected_config)?;
-    live_file.recheck_original()?;
+    check_live()?;
     check()?;
     Ok(json!({"restoredCopy": {
         "sequence": record.sequence.to_string(), "profileId": editor::hex(record.profile_id),
         "configSha256": editor::hex(record.config.sha256), "databaseSha256": editor::hex(record.snapshot.sha256),
-        "directory": directory
+        "directory": directory, "liveSettings": current_status
     }}))
 }
 
