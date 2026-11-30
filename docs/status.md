@@ -2,6 +2,16 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+The worker now schedules a ten-second fallback for idle bidirectional albums
+and treats realtime hints as album work. Pure album checks preserve the local
+upload deadline, pending count and unresolved local failures. With the
+previous packages below, a disconnected 120-second profile made only its
+initial album query during the first 14 seconds. The new Linux development
+worker downloaded the private peer's photo after ten seconds, and a separate
+28-second batch still uploaded its queued file after 28.8 seconds.
+
+### Native packages at `660cb1d`
+
 Extract the entire archive and launch the desktop executable as a normal user.
 Both local packages contain the worker, notices, instructions and compiler
 receipts for `660cb1df9a72e54da937725585012669216bf88d`.

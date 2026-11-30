@@ -1,5 +1,13 @@
 # Local x64 Linux prototype
 
+Run [the remote polling trial](remote_poll.py) with the extracted worker.
+It refuses the Socket.IO routes and adds a photo at the private peer after
+the initial inventory. A mixed profile uses a 120-second local batch
+interval. A second mixed profile checks the regular local deadline across
+successive album polls. A profile containing only upload sources provides
+the control. Keep the synthetic mirror and upload inbox outside the first
+16 native registrations to observe the timers independently of filesystem events.
+
 To check the permission report in the GNOME editor, run
 `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-permission-draft`.
 The private HTTP peer can hold the last permission request while the user

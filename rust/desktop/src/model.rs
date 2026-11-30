@@ -158,7 +158,15 @@ impl Draft {
     }
 }
 
-pub fn media_summary(report: &Value) -> String {
+pub(crate) struct MediaSummary {
+    pub text: String,
+    pub log: Option<String>,
+    /// An album poll can leave local failures unchecked. It supplies no new
+    /// success or failure observation for the desktop notification counter.
+    pub watch_failed: Option<bool>,
+}
+
+pub(crate) fn media_summary(report: &Value, german: bool) -> MediaSummary {
     let mut counts = Vec::new();
     for (key, label) in [
         ("uploaded", "uploaded"),
@@ -172,16 +180,69 @@ pub fn media_summary(report: &Value) -> String {
             counts.push(format!("{count} {label}"));
         }
     }
-    if counts.is_empty() {
+    let mut text = if counts.is_empty() {
         "Scan report received".into()
     } else {
         counts.join("  ·  ")
+    };
+    let failed = report["failed"].as_u64().unwrap_or_default() > 0
+        || report["errors"]
+            .as_array()
+            .is_some_and(|errors| errors.iter().any(Value::is_string));
+    let unchecked = report["uncheckedUploadFailures"]
+        .as_u64()
+        .unwrap_or_default();
+    let watch_failed = (failed || unchecked == 0).then_some(failed);
+    let transferred = ["uploaded", "downloaded"]
+        .iter()
+        .any(|key| report[key].as_u64().unwrap_or_default() > 0);
+    let log = (watch_failed.is_some() || transferred).then(|| text.clone());
+    if unchecked > 0 {
+        let label = if german {
+            "Lokale Fehler, erneute Prüfung ausstehend"
+        } else {
+            "Local errors awaiting recheck"
+        };
+        text.push_str(&format!("  ·  {label} ({unchecked})"));
+    }
+    MediaSummary {
+        text,
+        log,
+        watch_failed,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn album_poll_preserves_unchecked_local_failures_without_repeating_notifications() {
+        let mut report = json!({"failed": 0, "uncheckedUploadFailures": 2});
+        let summary = media_summary(&report, false);
+        assert!(summary.text.contains("Local errors awaiting recheck (2)"));
+        assert_eq!(summary.watch_failed, None);
+        assert!(summary.log.is_none());
+        report["downloaded"] = json!(1);
+        let summary = media_summary(&report, true);
+        assert!(
+            summary
+                .text
+                .contains("Lokale Fehler, erneute Prüfung ausstehend (2)")
+        );
+        assert_eq!(summary.watch_failed, None);
+        assert_eq!(summary.log.as_deref(), Some("1 downloaded  ·  0 failed"));
+        report["errors"] = json!(["new album failure"]);
+        assert_eq!(media_summary(&report, true).watch_failed, Some(true));
+        assert_eq!(
+            media_summary(&json!({"failed": 1}), false).watch_failed,
+            Some(true)
+        );
+        assert_eq!(
+            media_summary(&json!({"failed": 0}), false).watch_failed,
+            Some(false)
+        );
+    }
 
     #[test]
     fn tray_uses_account_time_and_localized_worker_state() {

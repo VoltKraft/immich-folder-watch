@@ -672,26 +672,29 @@ impl App {
                         .zip(report["operation"]["total"].as_u64());
                     (error.to_owned(), counts)
                 });
-                let summary = media_summary(&report);
-                self.transfer = Some(summary.clone());
-                let mut failed = report["failed"].as_u64().unwrap_or_default() > 0;
+                let summary = media_summary(&report, german);
                 if let Some(errors) = report["errors"].as_array() {
                     for message in errors.iter().filter_map(Value::as_str) {
                         self.add_log(message.into());
-                        failed = true;
                     }
                 }
-                match action {
-                    Action::Watch => {
+                match (action, summary.watch_failed) {
+                    (Action::Watch, Some(failed)) => {
                         self.notifications
                             .watch(failed, german, &self.desktop.primary)
                     }
-                    Action::Scan => self
-                        .notifications
-                        .scan(failed, german, &self.desktop.primary),
+                    (Action::Scan, Some(failed)) => {
+                        self.notifications
+                            .scan(failed, german, &self.desktop.primary)
+                    }
                     _ => {}
                 }
-                self.notice(summary, failed);
+                if let Some(entry) = summary.log {
+                    self.add_log(entry);
+                }
+                self.error = summary.watch_failed != Some(false);
+                self.transfer = Some(summary.text.clone());
+                self.status = summary.text;
             }
         }
     }

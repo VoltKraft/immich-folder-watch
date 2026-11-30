@@ -94,7 +94,10 @@ pub struct ScanReport {
     pub unchanged: usize,
     pub pending: usize,
     pub failed: usize,
+    /// Upload or local inventory failures from a full pass not repeated by an album poll.
+    pub unchecked_upload_failures: usize,
     pub errors: Vec<String>,
+    upload_errors_start: usize,
     pub operation: Option<TransferCounts>,
     pub sync_error: Option<String>,
     /// The latest deadline of an individual file first seen busy, including
@@ -103,6 +106,10 @@ pub struct ScanReport {
 }
 
 impl ScanReport {
+    pub fn album_and_upload_errors(&self) -> (&[String], &[String]) {
+        self.errors.split_at(self.upload_errors_start)
+    }
+
     fn wait_until(&mut self, deadline: Instant) {
         self.readiness_deadline = Some(
             self.readiness_deadline
@@ -331,6 +338,8 @@ pub struct UploadWorker {
     comparison_cursor: usize,
     last_operation: Option<TransferCounts>,
     last_error: Option<(TransferDirection, String)>,
+    pending_upload_count: usize,
+    last_upload_failures: usize,
     continued_upload: Option<(usize, Option<String>)>,
     batch: usize,
     retries: u32,
@@ -425,6 +434,8 @@ impl UploadWorker {
             comparison_cursor: 0,
             last_operation: None,
             last_error: None,
+            pending_upload_count: 0,
+            last_upload_failures: 0,
             continued_upload: None,
             batch: settings.watch.max_batch_size as usize,
             retries: settings.retry.max_attempts as u32,
@@ -472,6 +483,9 @@ impl UploadWorker {
     ) -> io::Result<ScanReport> {
         let mut report = ScanReport::default();
         let claimed = self.sync_downloads(http, &mut report, observer).await;
+        report.upload_errors_start = report.errors.len();
+        let pending_pulls = report.pending;
+        let failed_pulls = report.failed;
         if let Some(error) = report.sync_error.take() {
             self.last_error = Some((TransferDirection::Download, error));
         } else if report.downloaded != 0
@@ -482,7 +496,30 @@ impl UploadWorker {
         {
             self.last_error = None;
         }
-        self.scan_uploads(http, report, observer, &claimed).await
+        let report = self.scan_uploads(http, report, observer, &claimed).await?;
+        self.pending_upload_count = report.pending - pending_pulls;
+        self.last_upload_failures = report.failed - failed_pulls;
+        Ok(report)
+    }
+
+    /// Reconcile the current album inventories without collecting or flushing the upload queue.
+    pub async fn poll_albums(
+        &mut self,
+        http: &AccessHttp<'_>,
+        observer: &(dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
+    ) -> ScanReport {
+        let mut report = ScanReport::default();
+        self.sync_downloads(http, &mut report, observer).await;
+        report.upload_errors_start = report.errors.len();
+        report.pending += self.pending_upload_count;
+        report.unchecked_upload_failures = self.last_upload_failures;
+        report.operation = self.last_operation;
+        if report.sync_error.is_none()
+            && let Some((TransferDirection::Upload, error)) = &self.last_error
+        {
+            report.sync_error = Some(error.clone());
+        }
+        report
     }
 
     #[cfg(test)]

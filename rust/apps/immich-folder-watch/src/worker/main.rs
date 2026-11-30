@@ -25,6 +25,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
 const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
@@ -260,7 +261,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             .sources
             .iter()
             .any(|s| s.sync_mode() == "sync");
-    let (refresh, mut hints) = tokio::sync::mpsc::channel(1);
+    let (remote_wake, mut remote_hints) = tokio::sync::mpsc::channel(1);
     let (end_realtime, realtime_ended) = tokio::sync::oneshot::channel::<()>();
     let (end_status, status_ended) = tokio::sync::oneshot::channel::<()>();
     let monitor = async {
@@ -281,10 +282,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let subscription = async {
         if use_realtime {
             let available = std::cell::Cell::new(None);
-            // Every hint starts the same full, checked reconciliation as a periodic scan.
             ifw_http::realtime::supervise_immich(
                 http.realtime_transport(),
-                &refresh,
+                &remote_wake,
                 async {
                     let _ = realtime_ended.await;
                 },
@@ -306,32 +306,45 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let scans = async {
         let _end_realtime = end_realtime;
         let _end_status = end_status;
-        let mut watches = (verb == "watch").then(|| WatchSources::new(&worker, refresh.clone()));
+        let (local_wake, mut local_hints) = tokio::sync::mpsc::channel(1);
+        let mut watches = (verb == "watch").then(|| WatchSources::new(&worker, local_wake));
+        let mut full_scan = true;
+        let mut next_local_scan = tokio::time::Instant::now();
         let mut uploaded = 0;
         let mut downloaded = 0;
         let mut one_shot_failure = false;
         let mut last_file_errors = std::collections::BTreeSet::new();
+        let mut last_upload_errors = std::collections::BTreeSet::new();
         let ready_timeout = Duration::from_secs(settings.watch.file_ready_timeout_seconds as u64);
         let mut deadline = tokio::time::Instant::now() + ready_timeout;
+        let observer: fn(Option<ActiveTransfer<'_>>) = if options.progress {
+            report_transfer
+        } else {
+            |_| {}
+        };
         loop {
             let started = tokio::time::Instant::now();
-            let inventories = watches.as_mut().map(|w| w.begin_scan(&mut worker));
-            let report = if options.progress {
-                worker.scan_with_progress(&http, &report_transfer).await?
+            let report = if full_scan {
+                let inventories = watches.as_mut().map(|w| w.begin_scan(&mut worker));
+                let report = worker.scan_with_progress(&http, &observer).await?;
+                for inventory in inventories.into_iter().flatten() {
+                    inventory.finish(report.failed == 0);
+                }
+                report
             } else {
-                worker.scan(&http).await?
+                worker.poll_albums(&http, &observer).await
             };
-            for inventory in inventories.into_iter().flatten() {
-                inventory.finish(report.failed == 0);
-            }
             if let Some(file_deadline) = report.readiness_deadline {
                 deadline = deadline.max(tokio::time::Instant::from_std(file_deadline));
             }
-            let file_errors: std::collections::BTreeSet<_> = report
-                .errors
-                .iter()
-                .map(|error| activity::diagnostic(error, settings.immich.expose_api_key()))
-                .collect();
+            let (album_errors, upload_errors) = report.album_and_upload_errors();
+            let diagnostic =
+                |error: &String| activity::diagnostic(error, settings.immich.expose_api_key());
+            if full_scan {
+                last_upload_errors = upload_errors.iter().map(diagnostic).collect();
+            }
+            let mut file_errors = last_upload_errors.clone();
+            file_errors.extend(album_errors.iter().map(diagnostic));
             for message in file_errors.difference(&last_file_errors) {
                 record(
                     profile,
@@ -372,6 +385,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 "lastSuccessfulSync":last.map(|v| v.format_sql())});
                 summary["operation"] = report.operation.map(operation_json).into();
                 summary["syncError"] = report.sync_error.into();
+                if report.unchecked_upload_failures != 0 {
+                    summary["uncheckedUploadFailures"] = report.unchecked_upload_failures.into();
+                }
                 if let Some(watches) = &watches {
                     let (active, periodic_only) = watches.coverage();
                     summary["nativeWatchSources"] = active.into();
@@ -391,20 +407,34 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 Duration::from_secs(settings.watch.batch_interval_seconds as u64)
             };
             if verb == "watch" {
-                tokio::select! {
+                let now = tokio::time::Instant::now();
+                if full_scan {
+                    next_local_scan = now + delay;
+                }
+                let album_delay = if report.pending != 0 {
+                    Duration::from_millis(750)
+                } else {
+                    ALBUM_POLL_INTERVAL
+                };
+                let (local, hint) = tokio::select! {
                     biased;
                     _ = &mut stopped => break,
-                    Some(()) = hints.recv() => {
-                        // Bound full scans during a burst. Stop still wins during the debounce.
-                        tokio::select! {
-                            biased;
-                            _ = &mut stopped => break,
-                            _ = tokio::time::sleep_until(started + Duration::from_millis(250)) => {},
-                        }
-                        let _ = hints.try_recv();
-                    },
-                    _ = tokio::time::sleep(delay) => {},
+                    _ = tokio::time::sleep_until(next_local_scan) => (true, false),
+                    Some(()) = local_hints.recv() => (true, true),
+                    Some(()) = remote_hints.recv(), if use_realtime => (false, true),
+                    _ = tokio::time::sleep(album_delay), if use_realtime => (false, false),
+                };
+                if hint {
+                    tokio::select! {
+                        biased;
+                        _ = &mut stopped => break,
+                        _ = tokio::time::sleep_until(started + Duration::from_millis(250)) => {},
+                    }
                 }
+                // A full scan services both channels. A pure album poll never acknowledges local events.
+                let also_local = local_hints.try_recv().is_ok();
+                let _ = remote_hints.try_recv();
+                full_scan = local || also_local || tokio::time::Instant::now() >= next_local_scan;
             } else {
                 tokio::time::sleep(delay).await;
             }

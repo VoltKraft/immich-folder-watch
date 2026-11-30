@@ -225,9 +225,11 @@ upload and refused its album assignment. The worker retained the local original.
 After the test account gained album access and the worker restarted, the album
 contained the same asset ID and original bytes. Only then did the worker remove
 the local copy selected for deletion after upload. With the ten scoped permissions Immich
-3.4.2 refuses a WebSocket session. Periodic synchronization continues with
-that key. While the watcher is idle, the configured batch interval determines
-how soon it checks again for remote changes. A separate disposable account key with the server's `all` permission
+3.4.2 refuses a WebSocket session. An idle watcher with a bidirectional
+source checks its albums again after ten seconds. An album check by itself
+keeps the existing local upload deadline. Native filesystem events can also
+wake the worker for a full scan. Profiles with only upload sources do not
+start album polling. A separate disposable account key with the server's `all` permission
 received a remote upload through `/api/socket.io/` within seconds with a
 120-second scan interval. The prototype supports both the current server
 endpoint and a same-origin legacy polling endpoint.

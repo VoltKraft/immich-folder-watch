@@ -38,6 +38,8 @@ checks, also exercise `--check-startup-settings` on the private GNOME desktop.
 For permission display changes, use the [delayed GNOME check](tools/rust-qa/prototype/gnome_permissions.py)
 and [Windows live settings trial](tools/rust-qa/prototype/windows_live_apply.py)
 to verify which draft receives a late worker result.
+For changes to album polling, check the [disconnected watcher and local upload deadline](tools/rust-qa/prototype/remote_poll.py)
+and use the isolated Immich fixture to compare delivery with scoped and realtime-capable keys.
 For a [post-transfer recovery copy](docs/rust/prototype.md#recover-a-saved-state-after-transfers),
 compare both generations through the [shipping readers](tools/rust-qa/prototype/checkpoint.py).
 Exercise a [Linux bind mount](tools/rust-qa/prototype/checkpoint_mount.py) and the

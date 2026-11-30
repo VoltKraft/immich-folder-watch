@@ -153,6 +153,42 @@ def create_api_keys(peer, *permission_sets):
     return token, [new_key(permissions) for permissions in permission_sets]
 
 
+@contextmanager
+def watch_reports(worker, profile, env):
+    with subprocess.Popen([worker, "--profile", profile, "watch"], text=True, env=env,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as watcher:
+        reports = queue.Queue()
+
+        def observe():
+            for line in watcher.stdout:
+                reports.put((time.monotonic(), json.loads(line)))
+            reports.put((time.monotonic(), None))
+
+        reader = threading.Thread(target=observe, daemon=True)
+        reader.start()
+        try:
+            yield reports
+        finally:
+            try:
+                if watcher.poll() is None:
+                    watcher.stdin.write("stop\n")
+                    watcher.stdin.flush()
+                assert watcher.wait(timeout=15) == 0
+            finally:
+                if watcher.poll() is None:
+                    watcher.kill()
+                    watcher.wait()
+                reader.join(timeout=5)
+
+
+def await_download(reports, deadline):
+    while True:
+        stamp, report = reports.get(timeout=max(.01, deadline - time.monotonic()))
+        assert report and not report["failed"] and stamp <= deadline, report
+        if report["downloaded"] == 1:
+            return stamp
+
+
 def trial(worker, root, peer):
     token, (limited, socket_key, upload_only) = create_api_keys(peer, PERMISSIONS, ["all"], ["asset.upload", "album.read"])
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
@@ -171,6 +207,7 @@ def trial(worker, root, peer):
 
     def settings(selected, folder, mode, key):
         draft = run(selected, "describe")
+        draft["logging"]["level"] = "debug"
         draft.update(serverUrl=peer.url, allowInsecureHttp=True, apiKey=key, batchIntervalSeconds=120,
                      sources=[{"mode": mode, "path": str(folder), "albumName": album, "extensions": [".png"]}])
         run(selected, "apply", draft)
@@ -191,36 +228,30 @@ def trial(worker, root, peer):
     assert run(other, "scan")["downloaded"] == 1 and (dst / "first.png").read_bytes() == picture
     assert run(other, "scan")["downloaded"] == 0
     settings(other, dst, "sync", socket_key)
-    watcher = subprocess.Popen([worker, "--profile", other, "watch"], text=True, env=env,
-                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    reports = queue.Queue()
-
-    def observe():
-        for line in watcher.stdout:
-            reports.put(json.loads(line))
-
-    threading.Thread(target=observe, daemon=True).start()
-    try:
-        assert reports.get(timeout=15)["failed"] == 0
-        time.sleep(2)
+    polled, polled_dst = root / "polled-profile", root / "polled-mirror"
+    polled_dst.mkdir()
+    settings(polled, polled_dst, "sync", limited)
+    assert run(polled, "scan")["downloaded"] == 1 and (polled_dst / "first.png").read_bytes() == picture
+    with watch_reports(worker, other, env) as live, watch_reports(worker, polled, env) as periodic:
+        live_start, initial = live.get(timeout=15)
+        assert initial and not initial["failed"] and not initial["downloaded"]
+        poll_start, initial = periodic.get(timeout=15)
+        assert initial and not initial["failed"] and not initial["downloaded"]
+        for selected, message in [(other, "Realtime connection established."),
+                                  (polled, "Realtime connection unavailable.")]:
+            while not any(message in line for line in run(selected, "describe")["activity"]):
+                assert time.monotonic() < live_start + 5, message
+                time.sleep(.1)
         second = png()
         (src / "second.png").write_bytes(second)
         started = time.monotonic()
         assert run(profile, "scan")["uploaded"] == 1
-        while time.monotonic() - started < 20:
-            if reports.get(timeout=max(0.01, 20 - (time.monotonic() - started)))["downloaded"] == 1:
-                break
-        elapsed = time.monotonic() - started
-        assert elapsed < 20 and (dst / "second.png").read_bytes() == second
-    finally:
-        try:
-            watcher.stdin.write("stop\n")
-            watcher.stdin.flush()
-            watcher.wait(timeout=10)
-        finally:
-            if watcher.poll() is None:
-                watcher.kill()
-                watcher.wait()
+        live_received = await_download(live, live_start + 8)
+        periodic_received = await_download(periodic, poll_start + 14)
+        elapsed = live_received - started
+        poll_elapsed = periodic_received - poll_start
+        assert 0 < elapsed and 8 <= poll_elapsed <= 14
+        assert (dst / "second.png").read_bytes() == (polled_dst / "second.png").read_bytes() == second
     peer.call("DELETE", "/assets", {"ids": [first["id"]], "force": False}, headers)
     assert peer.call("GET", "/assets/" + first["id"], headers=headers)["isTrashed"]
     run(other, "scan")
@@ -278,6 +309,7 @@ def trial(worker, root, peer):
             "workerSha256": digest,
             "permissionChecks": 10, "sameBytesAtServerAndReceiver": True, "duplicateAfterRestart": False,
             "watchScanIntervalSeconds": 120, "realtimeDeliverySeconds": round(elapsed, 3),
+            "restrictedKeyPollSecondsFromInitialInventory": round(poll_elapsed, 3),
             "albumUnassignmentKeptActiveAssetAndOtherMirror": True,
             "independentUploadInboxAndItsServerAssetPreserved": True,
             "remoteTrashRemovedOnlyItsLocalCopy": True, "originalRecoverableFromTrash": True,
