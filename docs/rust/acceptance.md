@@ -56,13 +56,58 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates mappings](#rw-03-ordinary-file-mapping-writes) and [reads a source or a single file](#rw-03-source-and-file-mapping-reads). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check and can publish an approved change on [private Linux](#applying-checked-settings-on-a-private-linux-profile) and [private Windows](#applying-checked-settings-on-a-private-windows-profile) profiles. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. The [ordinary x64 worker](#paired-recovery-after-ordinary-x64-transfers) exports settings and state after real transfers on a private profile. Installed-profile admission, writable rollback, independent safe-fs review and remaining native results are open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates mappings](#rw-03-ordinary-file-mapping-writes) and [reads a source or a single file](#rw-03-source-and-file-mapping-reads). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check and can publish an approved change on [private Linux](#applying-checked-settings-on-a-private-linux-profile) and [private Windows](#applying-checked-settings-on-a-private-windows-profile) profiles. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. The [ordinary x64 worker](#paired-recovery-after-ordinary-x64-transfers) exports settings and state after real transfers on a private profile. [Installed 3.0.4 desktops resumed the latest export](#installed-net-desktop-resumes-a-current-rust-checkpoint-on-x64) on both x64 targets. Existing-profile admission, rollback after intervening changes, independent safe-fs review and remaining native results are open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
 | RW-07 | Not started | RW-05/06 accepted; four packages, offline reconstruction, installed migration/rollback, notices/SBOM and independent final review |
 
-RW-08 is outside this goal. Success at an earlier row does not complete the goal.
+The table tracks formal release-candidate gates. The portable x64 prototype
+already exercises uploads, bidirectional sync and both desktop interfaces
+while their full stage evaluations are pending. RW-08 is outside this goal.
+
+### Portable x64 inbox protection and tray status
+
+The two portable archives use `0184a2370ce0d5fe4850fc4cbf9d50348df3015c`.
+For an upload folder with deletion enabled, the worker requires an identified
+active asset, its complete original and any requested album assignment
+before removing a local file. The Linux package preserved the original in
+nine independent failure cases. With a verified original it removed the
+inbox copy. A normal upload with deletion disabled also succeeded against
+a peer that omitted the asset ID. The real Immich 3.4.2 trial retained the
+inbox when its key lacked original-read permission.
+[Worker scenarios](../../tools/rust-qa/prototype/worker_flow.py) ·
+[Real-server trial](../../tools/rust-qa/prototype/immich_server.py).
+
+The GNOME Wayland desktop indicated a lost and restored connection, one
+queued upload and its completion while the window was hidden. A second
+test used the normal GNOME folder dialog and settings editor against a
+fresh Immich 3.4.2 instance. After a full restart the server retained one
+378-byte original with the same ID and digest. The worker and desktop
+trials used separate disposable instances. The receipt is
+`artifacts/rust/prototype/0184a23/real-server-regression-02/verification.json`,
+SHA-256 `4b91f83c22b170fe453a7c0b0f191cccf64befba8fe551075b901ceecc3ceb39`.
+[GNOME first-launch procedure](../../tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342).
+
+On the local Windows x64 guest the same nine rejected confirmations
+preserved the inbox file. The worker removed it after a verified original.
+At the real Explorer icon the accessibility button under the pointer
+reported zero queued files, then one while the HTTP peer held the upload,
+then zero and the account's committed UTC time. The original editor
+remained hidden during those transitions. Its native tray menu reopened
+the editor and Quit exited with code 0. The observation identifies the
+button's current status. A separate rendered hover popup remains unverified.
+[Explorer observer](../../tools/rust-qa/prototype/windows_tray.py).
+
+Both installed 3.0.4 desktop applications repeated the writable handover
+below using fresh exports from this build. Each resumed the latest state
+after a remote date correction, downloaded one further original and kept
+the account clock unchanged on its second start. The Linux result at
+`artifacts/rust/prototype/0184a23/end-to-end/shipping-handover/result.json`
+has SHA-256 `6cd33d9546f1876f25b6279b6277c85106d273ecf01473aa26d3a5703b57fc02`.
+The Windows archive at
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-0184a23/handover/guest-evidence.zip`
+has SHA-256 `f1b7122229b5972bbc0fb62c2284ffafde9e2dc28cd75d68a502a2a55860970f`.
 
 ### Installed .NET desktop resumes a current Rust checkpoint on x64
 

@@ -70,7 +70,10 @@ asset is active and compares the server bytes with the local file before
 removing it. This reads the original back over the network and requires
 permission to read and download the asset. If verification fails, the
 inbox file stays in place and the activity report explains the failure.
-Use synthetic originals in that folder. Across sync folders the
+Use completed synthetic files in that folder. On Linux a program that keeps
+a writable file open can ignore the advisory lock and modify it after the
+last comparison. Close the file in the program that creates it before using
+automatic cleanup. Across sync folders the
 selected transfer order and download batch size apply to the combined list.
 Review failures in the activity log.
 

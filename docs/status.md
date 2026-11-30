@@ -1,6 +1,89 @@
 # Project Status
 
-The current [portable Rust prototype](rust/prototype.md) is `77977c7`.
+## Portable x64 prototype with verified inbox cleanup
+
+Use `0184a23` for the [Rust desktop prototype](rust/prototype.md). Open a
+private profile, enter a test API key, add a synthetic media folder and
+choose **Save and apply**. The packaged worker handles the three sync
+modes. The desktop can run in the background and keeps the last successful
+transfer time across restarts.
+
+The Linux x64 archive at
+`artifacts/rust/prototype/0184a23/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+has SHA-256 `177251c6f86dae34933e662bb2482c306c21e47ce4784bc139365cccf9485cc2`.
+Its ELF binaries were built in the native Ubuntu 24.04 x64 userspace and
+tested under GNOME Shell 51.1 on Wayland. With the window closed, the
+StatusNotifierItem reported a lost and restored connection, a queued upload
+and the committed transfer time. GNOME delivered four live tooltip signals.
+The desktop reopened with the same worker, and a later restart picked up
+the saved German language. In a separate GNOME first launch, the tester
+chose a folder in the native dialog and applied a real isolated Immich
+3.4.2 account through the editor. After restart the server still had one
+asset with the original 378 bytes, and the saved folder and transfer time
+matched. The receipt for this run and the separate real-server worker run
+is `real-server-regression-02/verification.json` beside the package.
+
+The Windows x64 archive at
+`artifacts/rust/prototype/0184a23/windows-x64/immich-folder-watch-windows-x64.zip`
+has SHA-256 `4ac40d38afa6e9edc4b9bfe61ab947fab99bea171a0e61c3378c247c3f720cf6`.
+The guest verified the unpacked checksums, opened the default profile,
+reopened it and quit normally from this ZIP as a standard user.
+The local Server 2025 Desktop Experience guest exercised all three modes,
+album membership, file moves, settings changes during a transfer and the
+nine inbox refusals. The Explorer accessibility button under the pointer
+reported queue 0 with the editor open and hidden, 1 during a held upload,
+then 0 with a last-sync time matching the SQLite account clock. A separate
+visible tooltip window was not observed. GitHub compiled the two Windows
+executables. The native product tests ran on the local guest.
+The product and ordinary package receipts are in
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-0184a23/`.
+Their respective SHA-256 values are
+`7768b9825ff3e76991a4cac604f2e3dbcdc53088bf60a5fe11b468ad6b6d2d33`
+and `8145e323197334c66cfe3e84aac5a5decbbdc3881b46d5079ec0bdc05ad9ebae`.
+
+All eleven packaged Linux worker scenarios passed. The real isolated Immich
+3.4.2 server verified complete transfer bytes, realtime delivery, recoverable
+trash and retention of the upload inbox when the key lacked access to the
+original. On the loopback API fixture the worker kept the local file in nine
+cases involving absent or padded IDs, missing assets, wrong sizes, different
+bytes, mismatched IDs or trash. It removed the file when the same active asset
+returned the complete original. A conventional upload with local deletion
+disabled continued to support a successful response without an asset ID.
+An independent code review also followed all nine refusal paths to their
+early returns. On Linux, use completed files for inbox cleanup. A program
+holding a writable descriptor can ignore the advisory lock and write between
+the last content check and unlink. The nine server cases cover remote
+confirmation. Concurrent writers still belong to the filesystem review.
+
+The installed Linux Flatpak and Windows MSI of 3.0.4 each resumed a private
+copy after an upload, download, recoverable deletion and byte-preserving
+timestamp correction. Each first start downloaded one new 44-byte original.
+Each second start retained the same three mappings and account clock. The
+original profiles remained intact. On Windows both WPF processes exited via
+the real Explorer tray. The Windows handover evidence archive has SHA-256
+`f1b7122229b5972bbc0fb62c2284ffafde9e2dc28cd75d68a502a2a55860970f`.
+The Linux reports are under `artifacts/rust/prototype/0184a23/end-to-end/`
+and the adjacent `linux-x64/gnome/` and `gnome-documents/` directories.
+The native Fedora Rust workspace passed 348 default checks and all four
+private TLS cases on the same test executable. The retained historical
+desktop/worker selection and performance source inventories do not contain
+the changed product sources.
+
+For this portable delivery, update checks are manual. If another program
+edits the saved settings, use Reload before restarting monitoring. During
+a transfer GNOME can show the grant path in progress text. Windows users
+can enter the desired album name in the folder editor. The broader
+release candidate still requires an installed upgrade, exclusive handover
+of existing profiles, rollback after intervening changes, remaining native
+target qualifications and independent reviews. Windows ARM64 desktop
+tests and other Linux desktops follow the first x64 delivery.
+
+## Earlier x64 prototype with independent sources and GNOME folder labels
+
+The [portable Rust prototype](rust/prototype.md) at `77977c7` predates the
+inbox verification added in `0184a23`. Keep deletion after upload disabled
+on the older packages, including `b608df3`. A successful HTTP response
+without an asset ID could allow removal of an unconfirmed local original.
 Extract the entire archive into one directory, start the desktop as your
 normal user and select an isolated Immich test account and media folder.
 The desktop creates its own prototype profile.
