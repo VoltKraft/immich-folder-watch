@@ -32,6 +32,9 @@ with the extracted desktop and confirm one original after restart. Exercise the
 with the packaged worker on both x64 systems. Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.
+For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
+with `--guards` on each packaged x64 worker. For folder-mode edits or release
+checks, also exercise `--check-startup-settings` on the private GNOME desktop.
 For a [post-transfer recovery copy](docs/rust/prototype.md#recover-a-saved-state-after-transfers),
 compare both generations through the [shipping readers](tools/rust-qa/prototype/checkpoint.py).
 Exercise a [Linux bind mount](tools/rust-qa/prototype/checkpoint_mount.py) and the

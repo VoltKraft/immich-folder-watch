@@ -1,5 +1,21 @@
 # Local x64 Linux prototype
 
+Run the [large-folder rename test](large_folder_moves.py) with the extracted
+worker and `--guards`. The loopback server serves 257 originals. Inspect
+the original row ID after rename, the requests from the ordinary worker,
+and its response to a same-length incorrect original and a separate local
+copy. On Linux the fixture also checks the worker's open photos. Use
+`windows_media.py --large-folder-moves` for the same trial on the local NTFS
+guest. To test folder-mode settings and one release check per primary
+desktop start, run the [GNOME desktop trial](gnome_desktop.py) with
+`--check-startup-settings`. It observes the release hostname at a refusing
+local proxy.
+
+When correcting a guide after compilation, pass `--guide-revision` to
+`package.py` with a full descendant commit holding unchanged Rust sources.
+The guide identifies both revisions. The compiler receipts, executables,
+license and third-party notices remain bound to the binary revision.
+
 To check pending `uploadNew` work, run the [normal stop and restart trial](upload_new_stop.py)
 with the extracted worker path. It observes four new files in a running watch,
 requests Stop after the first attempted transfer and counts the original bytes

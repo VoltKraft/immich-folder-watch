@@ -24,14 +24,23 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def write_project_files(stage, revision):
+def write_project_files(stage, revision, guide_revision):
+    guide = guide_revision or revision
+    if guide != revision:
+        if not re.fullmatch(r"[a-f0-9]{40}", guide):
+            raise ValueError("Expected the full Git revision of the user guide")
+        subprocess.run(["git", "merge-base", "--is-ancestor", revision, guide], cwd=ROOT, check=True)
+        subprocess.run(["git", "diff", "--quiet", revision, guide, "--", "rust"], cwd=ROOT, check=True)
     for relative, name in [("LICENSE", "LICENSE"), ("docs/rust/prototype.md", "README.md")]:
-        data = subprocess.check_output(["git", "show", revision + ":" + relative], cwd=ROOT)
+        source = guide if name == "README.md" else revision
+        data = subprocess.check_output(["git", "show", source + ":" + relative], cwd=ROOT)
         if name == "README.md":
             def repository_link(match):
                 target = posixpath.normpath(posixpath.join("docs/rust", match.group(1)))
-                return "](https://github.com/VoltKraft/immich-folder-watch/blob/" + revision + "/" + target + ")"
+                return "](https://github.com/VoltKraft/immich-folder-watch/blob/" + source + "/" + target + ")"
             data = re.sub(r"\]\((\.\./[^)]+)\)", repository_link, data.decode()).encode()
+            if guide != revision:
+                data += f"\nGuide revision `{guide}`. Binary revision `{revision}`.\n".encode()
         (stage / name).write_bytes(data)
 
 
@@ -58,7 +67,10 @@ def main():
     parser.add_argument("--desktop", type=Path, required=True, help="native executable on Linux or compiler ZIP on Windows")
     parser.add_argument("--worker", type=Path, required=True, help="native executable on Linux or compiler ZIP on Windows")
     parser.add_argument("--linux-build", type=Path, help="Linux release compiler receipt for the selected Git commit")
+    parser.add_argument("--guide-revision", help="later user guide commit with the same Rust sources")
     args = parser.parse_args()
+    if args.guide_revision and args.platform == "linux-x64" and not args.linux_build:
+        parser.error("A guide revision requires the compiler receipt for the binaries")
     if sha(args.notices.read_bytes()) != NOTICES[args.platform]:
         raise ValueError("Expected the reviewed third-party notice archive for the selected target")
     args.output.mkdir(parents=True, exist_ok=True)
@@ -90,7 +102,7 @@ def main():
                 raise ValueError("The Linux compiler receipt must identify a complete commit")
             (stage / "REVISION.txt").write_text(revision + "\n", encoding="ascii")
             shutil.copyfile(args.linux_build, stage / "compiler.json")
-            write_project_files(stage, revision)
+            write_project_files(stage, revision, args.guide_revision)
             if "runtime" in data:
                 with (stage / "README.md").open("a", encoding="utf-8", newline="\n") as notes:
                     notes.write("\n## Linux runtime for this archive\n\n")
@@ -103,7 +115,7 @@ def main():
                         notes.write(f"- `{name}` imports symbols through GLIBC_{runtime['highestGlibcImport']} ")
                         notes.write(f"and dynamically links {libraries}.\n")
         elif win:
-            write_project_files(stage, desktop)
+            write_project_files(stage, desktop, args.guide_revision)
         else:
             shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE")
             shutil.copyfile(ROOT / "docs/rust/prototype.md", stage / "README.md")

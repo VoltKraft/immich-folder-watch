@@ -85,11 +85,15 @@ automatic cleanup. Across sync folders the
 selected transfer order and download batch size apply to the combined list.
 Review failures in the activity log.
 
-When you rename or remove local files in a large two-way folder, check the
-results in Immich. The current prototype holds file observations for up to
-256 mapped files per source. For a file outside that set the worker can
-leave the old copy on the server. This also applies when the worker first
-sees that a file disappeared while it was stopped.
+In a large two-way folder, keep the watcher running while renaming a photo.
+For files beyond the first 256 open observations, the worker can update the
+existing mapping when a photo stays in its original folder and album. On
+Linux this uses the file and parent generations reported by ext, Btrfs or
+tmpfs. On local Windows NTFS the photo must be directly in the watched root
+and the watcher must see an unambiguous old and new name. The worker reads
+back the active Immich original before committing the new local name.
+An uncertain match, conflicting sources or multiple albums can leave the
+old mapping in place. Check the activity log for the affected filename.
 
 While the same watcher is running, removing an asset from its named Immich
 album takes the matching local copy out of the watched file list when the
@@ -109,13 +113,16 @@ source can reach it, or a source crosses an unverified volume, the local
 copy stays in place. The same applies when a folder is inaccessible or the
 combined check of other sources exceeds 100,000 entries.
 
-The Settings page controls the application language, log settings, startup and
-manual update check. Enabling startup registers the extracted desktop and
+The Settings page controls the application language, log settings and login
+startup. Enabling startup registers the extracted desktop and
 its selected profile for the current user. Disable it before moving the
 executables. The unpacked GNOME application uses an XDG autostart entry and
-Windows uses a Startup shortcut. Run the update check manually in Settings.
-Its link opens the project's stable GitHub release, which currently belongs
-to the shipping .NET application. Hover over the Windows tray icon to see
+Windows uses a Startup shortcut. The desktop checks the project's stable
+GitHub release once per primary start. Settings lets you repeat the check.
+The version comparison uses the shipping 3.0.4 baseline. A newer stable
+release appears as a link in the header. This feed belongs to the .NET
+application. Continue to use the local archives for Rust prototype updates.
+Hover over the Windows tray icon to see
 the saved server's connection status, the time of the last successful
 transfer in UTC and the queue count. The same status is available to GNOME
 extensions that display StatusNotifierItem tooltips. During a transfer the
@@ -198,6 +205,7 @@ with the selected .NET ordinal case rules.
 ```sh
 python3 -B tools/rust-qa/prototype/sync_flow.py /absolute/path/to/immich-folder-watch-worker
 python3 -B tools/rust-qa/prototype/file_moves.py /absolute/path/to/immich-folder-watch-worker
+python3 -B tools/rust-qa/prototype/large_folder_moves.py /absolute/path/to/immich-folder-watch-worker --guards
 python3 -B tools/rust-qa/prototype/settings_races.py /absolute/path/to/immich-folder-watch-worker
 python3 -B tools/rust-qa/prototype/album_unassign.py /absolute/path/to/immich-folder-watch-worker
 python3 -B tools/rust-qa/prototype/operation_progress.py /absolute/path/to/immich-folder-watch-worker
@@ -229,8 +237,10 @@ observed file removal and an unambiguous mapping. The worker retains the
 server original if multiple sources or album memberships make attribution
 uncertain. Multiple nonoverlapping folders on one volume can propagate local
 deletions when each targets a distinct album and the other sources have no
-pending changes or conflicting mappings. A live source observes up to 256
-individual file identities for moves and local deletions. After a restart the worker checks the original
+pending changes or conflicting mappings. A live source holds up to 256 file
+handles for observing local deletions. The extra rename observations across
+all sources share a 32 MiB budget. A local deletion outside the held set
+leaves the server original intact. After a restart the worker checks the original
 bytes before propagating a deletion from a newly observed file. A missing
 file at startup cannot by itself authorize removal of the server copy.
 
