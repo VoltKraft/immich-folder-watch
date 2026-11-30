@@ -1124,21 +1124,21 @@ impl UploadRemote for AccessHttp<'_> {
     }
 }
 
-async fn assign_album(
-    http: &impl UploadRemote,
+fn album_asset<'a>(
     album: &str,
-    asset: Option<&str>,
-) -> Result<(), Failure> {
-    if !album.trim().is_empty() {
-        let asset = asset
-            .filter(|s| !s.trim().is_empty())
-            .ok_or_else(|| Failure {
-                message: "Immich returned no asset ID for the requested album".into(),
-                retry: false,
-            })?;
-        http.assign(album, asset).await?;
+    asset: Option<&'a str>,
+    retry_missing_id: bool,
+) -> Result<Option<&'a str>, Failure> {
+    if album.trim().is_empty() {
+        return Ok(None);
     }
-    Ok(())
+    asset
+        .filter(|s| !s.trim().is_empty())
+        .map(Some)
+        .ok_or_else(|| Failure {
+            message: "Immich returned no asset ID for the requested album".into(),
+            retry: retry_missing_id,
+        })
 }
 
 async fn upload_and_confirm(
@@ -1150,6 +1150,8 @@ async fn upload_and_confirm(
 ) -> Result<(Option<String>, Option<String>), Failure> {
     let expected = info.length;
     let asset = http.upload(held, info).await?;
+    // A repeat upload can return the existing ID if the first reply omitted it.
+    let album_id = album_asset(album, asset.as_deref(), true)?;
     let cleanup_id = if delete_after {
         Some(
             asset
@@ -1164,7 +1166,9 @@ async fn upload_and_confirm(
     } else {
         None
     };
-    assign_album(http, album, asset.as_deref()).await?;
+    if let Some(id) = album_id {
+        http.assign(album, id).await?;
+    }
     let original_digest = if let Some(id) = cleanup_id {
         Some(
             http.active_original_digest(id, expected)
@@ -1209,7 +1213,9 @@ async fn process(
     });
     if let Some(mut entry) = matches {
         if entry.album_name != album {
-            assign_album(http, &album, entry.asset_id.as_deref()).await?;
+            if let Some(id) = album_asset(&album, entry.asset_id.as_deref(), false)? {
+                http.assign(&album, id).await?;
+            }
             entry.album_name.clone_from(&album);
             entry.last_synchronized_at_utc = utc(SystemTime::now())?;
             let row =

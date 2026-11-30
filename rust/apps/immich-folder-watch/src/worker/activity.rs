@@ -333,10 +333,7 @@ mod tests {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-            let mut create = std::fs::DirBuilder::new();
-            #[cfg(unix)]
-            std::os::unix::fs::DirBuilderExt::mode(&mut create, 0o700);
-            create.create(&path).unwrap();
+            crate::profile::private_dir(&path).unwrap();
             Self(path)
         }
     }

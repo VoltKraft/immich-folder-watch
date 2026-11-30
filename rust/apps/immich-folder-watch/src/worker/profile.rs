@@ -44,11 +44,14 @@ pub fn default_path() -> Result<PathBuf> {
     Ok(base.join("immich-folder-watch-prototype"))
 }
 
-fn private_dir(path: &Path) -> io::Result<()> {
-    let mut builder = fs::DirBuilder::new();
+pub(super) fn private_dir(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
-    std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.create(path)
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(path)
+    }
+    #[cfg(windows)]
+    fs::create_dir(path)
 }
 
 pub fn sync_directory(path: &Path, dir: &Directory) -> Result<()> {

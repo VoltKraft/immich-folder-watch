@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Retry a prototype upload for a requested album when its successful HTTP response omits the asset ID needed to finish the assignment.
 - Keep the selected writable profile recoverable when the Rust prototype is interrupted during a .NET profile import on Windows x64 or Linux x64.
 - Resume pending `uploadNew` files after stopping and reopening the Rust prototype. Files first seen while the watcher is stopped retain the normal startup behavior.
 

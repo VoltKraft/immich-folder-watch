@@ -376,6 +376,60 @@ async fn cleanup_requires_a_fresh_id_and_matching_original_after_each_restart() 
 }
 
 #[tokio::test]
+async fn album_upload_retries_an_incomplete_receipt_before_mapping_or_cleanup() {
+    for cleanup in [false, true] {
+        let fixture = Fixture::new();
+        let (mut worker, storage) = fixture.start("uploadAll", 1);
+        worker.sources[0].delete_after = cleanup;
+        worker.retries = 2;
+        let server = Server::default();
+        server.missing_id.set(true);
+        server.original.replace(Some(b"sent".to_vec()));
+        fixture.write("photo.jpg", b"sent");
+        let photo = fixture.0.join("media/photo.jpg");
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let first = worker.scan_with(&server).await.unwrap();
+        assert_eq!((first.uploaded, first.failed, first.pending), (0, 1, 1));
+        assert!(server.placements.borrow().is_empty());
+        assert!(server.original_requests.borrow().is_empty());
+        assert_eq!(fs::read(&photo).unwrap(), b"sent");
+        assert!(fixture.mapping(&storage, "photo.jpg").is_none());
+        assert!(
+            committed(
+                storage
+                    .handle()
+                    .try_get_last_successful_sync(worker.account.clone())
+            )
+            .unwrap()
+            .is_none()
+        );
+
+        server.missing_id.set(false);
+        advance(&mut worker);
+        let retry = worker.scan_with(&server).await.unwrap();
+        assert_eq!((retry.uploaded, retry.failed, retry.pending), (1, 0, 0));
+        assert_eq!(
+            &*server.uploads.borrow(),
+            &[b"sent".to_vec(), b"sent".to_vec()]
+        );
+        assert_eq!(&*server.placements.borrow(), &["Test"]);
+        if cleanup {
+            assert_eq!(&*server.original_requests.borrow(), &["synthetic-asset"]);
+            assert!(!photo.exists() && fixture.mapping(&storage, "photo.jpg").is_none());
+        } else {
+            assert!(server.original_requests.borrow().is_empty());
+            assert_eq!(fs::read(&photo).unwrap(), b"sent");
+            let row = fixture.mapping(&storage, "photo.jpg").unwrap();
+            assert_eq!(row.asset_id.as_deref(), Some("synthetic-asset"));
+            assert_eq!(row.album_name, "Test");
+        }
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+        storage.shutdown().unwrap();
+    }
+}
+
+#[tokio::test]
 async fn upload_without_cleanup_accepts_an_acknowledgement_without_an_asset_id() {
     let fixture = Fixture::new();
     let (mut worker, storage) = fixture.start("uploadAll", 1);

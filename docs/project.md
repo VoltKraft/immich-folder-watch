@@ -10,7 +10,7 @@
   [Directory.Build.props](../Directory.Build.props), delivers the verified MSI
   protection and WinGet metadata correction. Deployed installations remain
   separate evidence.
-- Brief revision: `IFW-BRIEF-20261130-30`.
+- Brief revision: `IFW-BRIEF-20261201-01`.
 - Rust rewrite branch: `rewrite/rust`, selected by the user on 2026-11-14 for
   all subsequent rewrite work. Planning commit `c123ce9` is preserved there;
   local `main` retains the preceding shipping baseline `19dcbaf`.
@@ -65,7 +65,10 @@ old settings and synchronization state in a writable Rust copy. Its recovery
 check covers abrupt guest loss once the import is acknowledged and again
 after a later transfer checkpoint. On restart the same destination must open,
 the original and new asset mappings must survive, and the next scan must send
-neither photo again.
+neither photo again. If Immich accepted the upload before Rust received
+the asset ID, restarting must recover the same remote asset, finish the
+requested album assignment and record the successful transfer. Preserve a
+local original selected for removal until the returned asset can be verified.
 [Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
 
 Known cosmetic defects and platform-specific refinements can accompany the

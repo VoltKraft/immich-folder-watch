@@ -364,7 +364,11 @@ technical log messages appear in English with the German interface selected.
 Use a separate test profile throughout. On Windows x64 and Linux x64 the
 imported profile recovered after abrupt guest stops immediately following the
 import and a later transfer checkpoint. A power cut while an upload is still
-in progress remains untested on the imported profile.
+in progress can leave a completed upload on the server while the local
+mapping is still missing. A retry sends the photo again. Immich 3.4.2
+returns the existing asset ID for identical bytes. If an album was requested
+and its upload response lacks an ID, the worker retries within the configured
+attempt limit. It needs that ID to finish assigning the photo to its album.
 When GNOME supplies a Documents portal grant, the folder editor displays
 the original folder path if the portal can identify it. The settings keep
 the grant for future access. Some Documents portal versions lack shared

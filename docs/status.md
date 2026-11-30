@@ -2,6 +2,18 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Recovering an upload accepted before its local mapping
+
+The resumed `M-RUST-IMPLEMENTATION-20261114` goal continues from the two
+confirmed post-checkpoint cuts at `c78ba4b`. The current check interrupts an
+upload after the peer has accepted its full body and before the worker sees
+the response. On the earlier `5418da6` Linux package, the pinned Immich
+3.4.2 server returned HTTP 201 and then HTTP 200 with the same asset ID in
+all three sync modes and a delete-after-upload inbox. The peer received two
+identical originals and created one asset. The album, mapping and clock
+were recovered on restart. The two native guest tests check the separate
+filesystem boundary on a profile previously created by .NET.
+
 ### Abrupt guest loss after the installed-profile switch
 
 The portable programs at `5418da6` flush the per-user registry's parent
