@@ -7,12 +7,11 @@ use ifw_persistence::{
     config_file::{ConfigDirectory, PrivateProfileWriter},
     config_yaml::{DecodedConfig, MAX_FILE_BYTES, decode_with_profile},
 };
-use safe_fs::Directory;
+use safe_fs::{Directory, VerifiedFile};
 use serde_json::{Value, json};
 use std::{
     ffi::OsStr,
-    fs,
-    io::{self, Read},
+    io::{self, Read, Seek},
     path::Path,
 };
 
@@ -129,15 +128,22 @@ fn candidate(doc: &DecodedConfig, edit: &Value, profile: &Path) -> Result<Vec<u8
     Ok(saved.yaml().to_vec())
 }
 
-fn read_bytes(dir: &Directory, name: &str) -> Result<Vec<u8>> {
+fn read_held(file: &mut VerifiedFile) -> Result<Vec<u8>> {
+    if !file.is_current_single_link()? {
+        return Err("settings file identity changed".into());
+    }
+    file.rewind()?;
     let mut data = Vec::new();
-    dir.open_single_link_file(OsStr::new(name))?
-        .take(MAX_FILE_BYTES as u64 + 1)
+    file.take(MAX_FILE_BYTES as u64 + 1)
         .read_to_end(&mut data)?;
-    if data.len() > MAX_FILE_BYTES {
-        return Err("settings exceed the size limit".into());
+    if data.len() > MAX_FILE_BYTES || !file.is_current_single_link()? {
+        return Err("settings file changed or exceeds the size limit".into());
     }
     Ok(data)
+}
+
+fn read_bytes(dir: &Directory, name: &str) -> Result<Vec<u8>> {
+    read_held(&mut dir.open_single_link_file(OsStr::new(name))?)
 }
 
 fn keep_exact(dir: &Directory, name: &str, data: &[u8]) -> Result<()> {
@@ -161,15 +167,20 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
     }
     let edit: Value = serde_json::from_slice(&input).map_err(|_| "invalid editor JSON")?;
     let lock = PrivateProfileWriter::acquire(&profile.live)?;
-    let (mut original, doc) = profile.configuration()?;
+    profile.check_writer(&lock)?;
+    let config_name = OsStr::new("config.yaml");
+    let mut original = lock.directory().open_single_link_file(config_name)?;
+    let original_data = read_held(&mut original)?;
+    let doc = decode_with_profile(&original_data, TEXT)?;
     if doc.had_decoding_errors() {
         return Err("settings contain invalid text and require recovery".into());
     }
     let proposed = candidate(&doc, &edit, &profile.live)?;
+    let checked = decode_with_profile(&proposed, TEXT)?
+        .into_editable()?
+        .runtime_settings(&profile.live)?;
+    profile.check_sources(&checked)?;
     if verify_access {
-        let checked = decode_with_profile(&proposed, TEXT)?
-            .into_editable()?
-            .runtime_settings(&profile.live)?;
         let errors = checked
             .local_errors(super::exists)
             .map_err(|_| "invalid server URL")?;
@@ -181,33 +192,73 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
             return Err("Immich did not accept the proposed connection, key or required permissions; settings were preserved".into());
         }
     }
-    let original_data = read_bytes(lock.directory(), "config.yaml")?;
-    original.recheck_original()?;
+    if read_held(&mut original)? != original_data {
+        return Err("configuration changed before saving".into());
+    }
     if original_data != proposed {
-        let backups = ConfigDirectory::open(&profile.backups)?;
-        let captured = decode_with_profile(&original_data, TEXT)?;
-        if captured.original_sha256() != doc.original_sha256() {
-            return Err("configuration changed before saving".into());
-        }
         keep_exact(
-            backups.directory(),
+            &profile.backup_directory,
             &format!("settings-{}.yaml", hex(doc.original_sha256())),
             &original_data,
         )?;
-        sync_directory(&profile.backups, backups.directory())?;
+        sync_directory(&profile.backups, &profile.backup_directory)?;
         let digest = decode_with_profile(&proposed, TEXT)?.original_sha256();
-        let next = format!("settings-next-{}.yaml", hex(digest));
-        keep_exact(lock.directory(), &next, &proposed)?;
-        lock.check_directory(&profile.live)?;
-        lock.check_current()?;
-        original.recheck_original()?;
-        drop(original);
-        fs::rename(profile.live.join(&next), profile.live.join("config.yaml"))?;
+        let sequence = super::now()?.ticks();
+        let next = format!("settings-next-{sequence}-{}.yaml", std::process::id());
+        publish_new(lock.directory(), &next, &proposed)?;
+        let mut staged = lock.directory().open_single_link_file(OsStr::new(&next))?;
+        profile.check_writer(&lock)?;
+        if read_held(&mut original)? != original_data || read_held(&mut staged)? != proposed {
+            return Err("settings changed before publication; both files were retained".into());
+        }
+        #[cfg(target_os = "linux")]
+        let rollback_name = {
+            original.sync_contents()?;
+            staged.sync_contents()?;
+            original.exchange_private_entry(&staged)?;
+            next
+        };
+        #[cfg(windows)]
+        let rollback_name = {
+            let dir = lock.directory();
+            let rollback = format!("settings-prior-{sequence}-{}.yaml", std::process::id());
+            original.sync_private_ntfs()?;
+            staged.sync_private_ntfs()?;
+            dir.link_verified_file_noreplace(&original, config_name, OsStr::new(&rollback), 32768)?;
+            sync_directory(&profile.live, dir)?;
+            dir.replace_witnessed_original(
+                OsStr::new(&next),
+                config_name,
+                OsStr::new(&rollback),
+                32768,
+                staged.identity().to_bytes(),
+                original.identity().to_bytes(),
+            )?;
+            rollback
+        };
         sync_directory(&profile.live, lock.directory())?;
-        let (_, reopened) = profile.configuration()?;
+        profile.check_writer(&lock)?;
+        let mut previous = lock
+            .directory()
+            .open_single_link_file(OsStr::new(&rollback_name))?;
+        let mut published = lock.directory().open_single_link_file(config_name)?;
+        if previous.identity() != original.identity()
+            || published.identity() != staged.identity()
+            || read_held(&mut previous)? != original_data
+            || read_held(&mut published)? != proposed
+        {
+            return Err(
+                "settings publication requires inspection; both files were retained".into(),
+            );
+        }
+        let (_, reopened) =
+            ifw_persistence::config_file::ActiveConfigFile::open(lock.directory(), TEXT)?;
         if reopened.original_sha256() != digest {
             return Err("saved configuration could not be verified".into());
         }
+        previous.delete_current()?;
+        drop(previous);
+        sync_directory(&profile.live, lock.directory())?;
         super::record(
             profile,
             reopened.settings(),

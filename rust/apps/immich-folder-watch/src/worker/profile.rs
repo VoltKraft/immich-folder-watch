@@ -22,6 +22,7 @@ pub const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
 pub struct Profile {
     pub live: PathBuf,
     pub backups: PathBuf,
+    pub backup_directory: Directory,
     pub id: [u8; 32],
 }
 
@@ -114,11 +115,50 @@ impl Profile {
             return Err("unrecognized prototype profile".into());
         }
         let active = ConfigDirectory::open(&live)?;
-        ConfigDirectory::open(&backups)?;
+        let backup_directory = ConfigDirectory::open(&backups)?.directory().clone();
         let mut id = [0; 32];
         id[..24].copy_from_slice(&active.directory().directory_identity()?.to_bytes());
         id[24..].copy_from_slice(b"IFW-PV01");
-        Ok(Self { live, backups, id })
+        Ok(Self {
+            live,
+            backups,
+            backup_directory,
+            id,
+        })
+    }
+
+    pub fn check_sources(&self, draft: &ifw_persistence::config_yaml::RuntimeConfig) -> Result<()> {
+        let private = self
+            .live
+            .parent()
+            .ok_or("private profile has no parent")?
+            .canonicalize()?;
+        for source in &draft.settings().watch.sources {
+            let selected = match Path::new(&source.path).canonicalize() {
+                Ok(path) => path,
+                Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+                Err(e) => return Err(e.into()),
+            };
+            if selected.starts_with(&private) || private.starts_with(&selected) {
+                return Err(
+                    "Choose a media folder separate from the private prototype profile".into(),
+                );
+            }
+        }
+        Ok(())
+    }
+
+    pub fn check_writer(&self, writer: &PrivateProfileWriter) -> Result<()> {
+        writer.check_directory(&self.live)?;
+        writer.check_current()?;
+        if writer.directory().directory_identity()?.to_bytes() != self.id[..24]
+            || !ConfigDirectory::open(&self.backups)?
+                .directory()
+                .same_directory(&self.backup_directory)?
+        {
+            return Err("selected prototype profile or backup directory changed".into());
+        }
+        Ok(())
     }
 
     pub fn configuration(&self) -> Result<(ActiveConfigFile, DecodedConfig)> {

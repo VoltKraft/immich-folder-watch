@@ -102,6 +102,7 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
     }
     let digest = doc.original_sha256();
     let draft = doc.into_editable()?.runtime_settings(&profile.live)?;
+    profile.check_sources(&draft)?;
     let rejected = draft
         .local_errors(exists)
         .map_err(|_| "server URL could not be validated")?;
@@ -132,6 +133,7 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
     let http = AccessHttp::for_system(target, env!("CARGO_PKG_VERSION"))
         .map_err(|e| format!("HTTP setup failed: {e}"))?;
     let lease = PrivateProfileWriter::acquire(&profile.live)?;
+    profile.check_writer(&lease)?;
     let utc = now()?;
     let mut last = None;
     let session = StorageSession::start_with_writer(

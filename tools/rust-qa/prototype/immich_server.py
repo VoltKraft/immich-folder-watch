@@ -1,0 +1,177 @@
+"""Run the ordinary Linux worker against a disposable official Immich 3.4.2 server."""
+import argparse
+import hashlib
+import ipaddress
+import json
+import os
+from pathlib import Path
+import queue
+import secrets
+import struct
+import subprocess
+import tempfile
+import threading
+import time
+from urllib import request
+import uuid
+import zlib
+
+
+SERVER = "ghcr.io/immich-app/immich-server@sha256:fc880c1bf665b4aab1e74c15e56ab871225989cd546536e6b77e771869af06bd"
+DATABASE = "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha256:bcf63357191b76a916ae5eb93464d65c07511da41e3bf7a8416db519b40b1c23"
+REDIS = "docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd"
+PERMISSIONS = ["asset.upload", "asset.read", "asset.download", "asset.delete", "album.read",
+               "album.create", "album.update", "album.delete", "albumAsset.create", "albumAsset.delete"]
+
+
+def compose_config(name):
+    secret = secrets.token_hex(24)
+    return {"name": name, "networks": {"default": {"internal": True}},
+            "volumes": {"library": {}, "pgdata": {}}, "services": {
+        "redis": {"image": REDIS, "mem_limit": "128m", "cpus": 1},
+        "database": {"image": DATABASE, "mem_limit": "640m", "cpus": 1,
+                     "shm_size": "128m", "volumes": ["pgdata:/var/lib/postgresql/data"],
+                     "environment": {"POSTGRES_DB": "immich", "POSTGRES_USER": "postgres",
+                                     "POSTGRES_PASSWORD": secret, "POSTGRES_INITDB_ARGS": "--data-checksums"}},
+        "server": {"image": SERVER, "mem_limit": "1800m", "cpus": 1, "volumes": ["library:/data"],
+                   "depends_on": {"database": {"condition": "service_healthy"}, "redis": {"condition": "service_started"}},
+                   "environment": {"DB_PASSWORD": secret, "DB_USERNAME": "postgres", "DB_DATABASE_NAME": "immich",
+                                   "IMMICH_MACHINE_LEARNING_ENABLED": "false"}},
+    }}
+
+
+def png():
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    pixels = b"".join(b"\0" + secrets.token_bytes(30) for _ in range(10))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 10, 10, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+
+
+class Peer:
+    def __init__(self, ip):
+        assert ipaddress.ip_address(ip).is_private
+        self.url = f"http://{ip}:2283/api"
+        self.http = request.build_opener(request.ProxyHandler({}))
+
+    def call(self, method, path, data=None, headers=None, raw=False):
+        req = request.Request(self.url + path, method=method, data=None if data is None else json.dumps(data).encode(),
+                              headers={"Content-Type": "application/json", **(headers or {})})
+        with self.http.open(req, timeout=10) as reply:
+            return reply.read() if raw else json.load(reply)
+
+
+def trial(worker, root, peer):
+    creds = {"email": "prototype@tests.invalid", "password": secrets.token_urlsafe(32)}
+    peer.call("POST", "/auth/admin-sign-up", dict(creds, name="Disposable prototype test"))
+    token = peer.call("POST", "/auth/login", creds)["accessToken"]
+
+    def new_key(permissions):
+        issued = peer.call("POST", "/api-keys", {"name": "Synthetic test", "permissions": permissions},
+                           {"Authorization": "Bearer " + token})
+        return issued["secret"]
+
+    limited = new_key(PERMISSIONS)
+    socket_key = new_key(["all"])
+    env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
+    album = "Private test album"
+    profile, other, src, dst = (root / p for p in ("uploader", "receiver", "media", "download"))
+    src.mkdir()
+    dst.mkdir()
+
+    def run(selected, verb, draft=None):
+        proc = subprocess.run([worker, "--profile", selected, verb], text=True, capture_output=True,
+                              input="" if draft is None else json.dumps(draft), timeout=40, env=env)
+        assert not any(key in proc.stdout + proc.stderr for key in (limited, socket_key, token))
+        if proc.returncode:
+            raise AssertionError((verb, proc.stdout, proc.stderr))
+        return json.loads(proc.stdout)
+
+    def settings(selected, folder, mode, key):
+        draft = run(selected, "describe")
+        draft.update(serverUrl=peer.url, allowInsecureHttp=True, apiKey=key, batchIntervalSeconds=120,
+                     sources=[{"mode": mode, "path": str(folder), "albumName": album, "extensions": [".png"]}])
+        run(selected, "apply", draft)
+
+    settings(profile, src, "uploadAll", limited)
+    checks = run(profile, "check")
+    assert checks["ok"] and len(checks["permissions"]) == 10
+    picture = png()
+    (src / "first.png").write_bytes(picture)
+    assert run(profile, "scan")["uploaded"] == 1 and run(profile, "scan")["uploaded"] == 0
+    headers = {"x-api-key": limited}
+    chosen, = (a["id"] for a in peer.call("GET", "/albums", headers=headers) if a["albumName"] == album)
+    search = peer.call("POST", "/search/metadata", {"albumIds": [chosen], "page": 1}, headers)
+    first, = search["assets"]["items"]
+    assert first["originalFileName"] == "first.png"
+    assert peer.call("GET", "/assets/" + first["id"] + "/original", headers=headers, raw=True) == picture
+    settings(other, dst, "sync", limited)
+    assert run(other, "scan")["downloaded"] == 1 and (dst / "first.png").read_bytes() == picture
+    assert run(other, "scan")["downloaded"] == 0
+    settings(other, dst, "sync", socket_key)
+    watcher = subprocess.Popen([worker, "--profile", other, "watch"], text=True, env=env,
+                               stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    reports = queue.Queue()
+
+    def observe():
+        for line in watcher.stdout:
+            reports.put(json.loads(line))
+
+    threading.Thread(target=observe, daemon=True).start()
+    try:
+        assert reports.get(timeout=15)["failed"] == 0
+        time.sleep(2)
+        second = png()
+        (src / "second.png").write_bytes(second)
+        started = time.monotonic()
+        assert run(profile, "scan")["uploaded"] == 1
+        while time.monotonic() - started < 20:
+            if reports.get(timeout=max(0.01, 20 - (time.monotonic() - started)))["downloaded"] == 1:
+                break
+        elapsed = time.monotonic() - started
+        assert elapsed < 20 and (dst / "second.png").read_bytes() == second
+    finally:
+        try:
+            watcher.stdin.write("stop\n")
+            watcher.stdin.flush()
+            watcher.wait(timeout=10)
+        finally:
+            if watcher.poll() is None:
+                watcher.kill()
+                watcher.wait()
+    with worker.open("rb") as executable:
+        digest = hashlib.file_digest(executable, "sha256").hexdigest()
+    return {"server": peer.call("GET", "/server/version", headers=headers), "serverImage": SERVER,
+            "workerSha256": digest,
+            "permissionChecks": 10, "sameBytesAtServerAndReceiver": True, "duplicateAfterRestart": False,
+            "watchScanIntervalSeconds": 120, "realtimeDeliverySeconds": round(elapsed, 3)}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("worker", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    name = "ifw-proto-" + uuid.uuid4().hex
+    with tempfile.TemporaryDirectory(prefix=name) as tmp:
+        root = Path(tmp)
+        config = root / "compose.json"
+        config.write_text(json.dumps(compose_config(name)), encoding="utf-8")
+        cmd = ["docker", "compose", "-p", name, "-f", str(config)]
+        try:
+            subprocess.run([*cmd, "up", "-d", "--wait", "--wait-timeout", "240"], check=True)
+            container = subprocess.check_output([*cmd, "ps", "-q", "server"], text=True).strip()
+            state, = json.loads(subprocess.check_output(["docker", "inspect", container]))
+            assert state["Config"]["Labels"]["com.docker.compose.project"] == name
+            net, = state["NetworkSettings"]["Networks"].values()
+            assert json.loads(subprocess.check_output(["docker", "network", "inspect", net["NetworkID"]]))[0]["Internal"]
+            result = trial(args.worker.resolve(), root, Peer(net["IPAddress"]))
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+            print(json.dumps(result))
+        finally:
+            subprocess.run([*cmd, "down", "--volumes"], check=True)
+
+
+if __name__ == "__main__":
+    main()
