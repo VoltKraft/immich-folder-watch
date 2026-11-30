@@ -1,6 +1,6 @@
 use super::windows_status::{self, ERROR_NOTIFY_ENUM_DIR, Next};
-use super::{Scope, Shared};
-use std::ffi::c_void;
+use super::{FileIdentity, Scope, Shared};
+use std::ffi::{c_char, c_void};
 use std::fs::File;
 use std::io;
 use std::os::windows::fs::MetadataExt;
@@ -17,6 +17,18 @@ const SYNCHRONOUS_IO: u32 = 0x10 | 0x20;
 const CHANGES: u32 = 1 | 2 | 8 | 0x10 | 0x40;
 const ERROR_OPERATION_ABORTED: i32 = 995;
 const ERROR_NOT_FOUND: i32 = 1168;
+
+type ReadChangesEx = unsafe extern "system" fn(
+    RawHandle,
+    *mut c_void,
+    u32,
+    i32,
+    u32,
+    *mut u32,
+    *mut Overlapped,
+    *const c_void,
+    i32,
+) -> i32;
 
 #[repr(C)]
 struct Overlapped {
@@ -42,6 +54,8 @@ struct IoStatusBlock {
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
+    fn GetModuleHandleA(module: *const c_char) -> RawHandle;
+    fn GetProcAddress(module: RawHandle, symbol: *const c_char) -> *const c_void;
     fn GetFileInformationByHandleEx(
         file: RawHandle,
         class: i32,
@@ -124,7 +138,10 @@ fn information_u32(file: &File, class: i32) -> io::Result<u32> {
 /// Binding verifies the expected directory; it does not authorize a pathname or
 /// confer permission for file mutations. Acquire distinct file objects for
 /// simultaneous or replacement subscriptions, never `try_clone` an active watch.
-pub struct NotificationDirectory(File);
+pub struct NotificationDirectory {
+    file: File,
+    pub(super) rename_root: Option<FileIdentity>,
+}
 
 impl NotificationDirectory {
     pub fn bind(authorized: &File, notification: File) -> io::Result<Self> {
@@ -149,11 +166,14 @@ impl NotificationDirectory {
                 "notification acquisition requires an asynchronous listing handle",
             ));
         }
-        Ok(Self(notification))
+        Ok(Self {
+            file: notification,
+            rename_root: None,
+        })
     }
 
     pub(super) fn file(&self) -> &File {
-        &self.0
+        &self.file
     }
 }
 
@@ -202,6 +222,7 @@ pub(super) struct Backend {
     stop: Arc<OwnedHandle>,
     completed: OwnedHandle,
     tree: bool,
+    rename: Option<(FileIdentity, ReadChangesEx)>,
 }
 
 #[derive(Clone, Copy)]
@@ -213,12 +234,34 @@ enum ReadStage {
 pub(super) fn prepare(
     directory: NotificationDirectory,
     scope: Scope<'_>,
-    _: &Shared,
+    shared: &Shared,
 ) -> io::Result<(Stop, Backend)> {
     // Move the acquired object, including its original open mode and sharing
     // lease. An ID lookup can identify the same directory while producing a
     // file object that the filesystem refuses for directory notifications.
-    let directory: OwnedHandle = directory.0.into();
+    // Keep the existing ordinary provider on older hosts, network shares and
+    // filesystems that cannot report NTFS file and parent references.
+    let rename = directory.rename_root.and_then(|parent| {
+        // SAFETY: kernel32 stays loaded for the process lifetime. Both names are C strings.
+        let module = unsafe { GetModuleHandleA(c"kernel32.dll".as_ptr()) };
+        if module.is_null() {
+            return None;
+        }
+        let address = unsafe { GetProcAddress(module, c"ReadDirectoryChangesExW".as_ptr()) };
+        if address.is_null() {
+            return None;
+        }
+        // SAFETY: this is the documented Win32 signature of the named system export.
+        Some((parent, unsafe {
+            std::mem::transmute::<*const c_void, ReadChangesEx>(address)
+        }))
+    });
+    let directory: OwnedHandle = directory.file.into();
+    shared
+        .state
+        .lock()
+        .expect("watch state poisoned")
+        .rename_capable = rename.is_some();
     let stop = Arc::new(event()?);
     let tree = matches!(scope, Scope::Tree { .. });
     Ok((
@@ -228,6 +271,7 @@ pub(super) fn prepare(
             stop,
             completed: event()?,
             tree,
+            rename,
         },
     ))
 }
@@ -275,12 +319,13 @@ impl Backend {
     }
 
     fn run_with_observer(
-        self,
+        mut self,
         shared: &Shared,
         ready: SyncSender<()>,
         mut observe: impl FnMut(ReadStage, Result<u32, Option<i32>>) -> io::Result<()>,
     ) -> io::Result<()> {
         let mut ready = Some(ready);
+        let mut decoder = windows_status::RenameDecoder::default();
         // DWORD alignment and a 32-KiB buffer also satisfy the documented remote limit.
         let mut buffer = [0u32; 8192];
         let handles = [self.stop.as_raw_handle(), self.completed.as_raw_handle()];
@@ -299,19 +344,36 @@ impl Backend {
             // SAFETY: the aligned buffer and OVERLAPPED remain in this scope,
             // unmoved and exclusively accessible to the OS until completion.
             let started = unsafe {
-                ReadDirectoryChangesW(
-                    self.directory.as_raw_handle(),
-                    buffer.as_mut_ptr().cast(),
-                    size_of_val(&buffer) as u32,
-                    i32::from(self.tree),
-                    CHANGES,
-                    null_mut(),
-                    pending,
-                    null(),
-                )
+                if let Some((_, read)) = self.rename {
+                    read(
+                        self.directory.as_raw_handle(),
+                        buffer.as_mut_ptr().cast(),
+                        size_of_val(&buffer) as u32,
+                        i32::from(self.tree),
+                        CHANGES,
+                        null_mut(),
+                        pending,
+                        null(),
+                        2, // ReadDirectoryNotifyExtendedInformation
+                    )
+                } else {
+                    ReadDirectoryChangesW(
+                        self.directory.as_raw_handle(),
+                        buffer.as_mut_ptr().cast(),
+                        size_of_val(&buffer) as u32,
+                        i32::from(self.tree),
+                        CHANGES,
+                        null_mut(),
+                        pending,
+                        null(),
+                    )
+                }
             };
             let error = (started == 0).then(io::Error::last_os_error);
             let code = error.as_ref().and_then(io::Error::raw_os_error);
+            if self.fallback(code, shared) {
+                continue;
+            }
             if windows_status::submitted(error, shared)? == Next::ReplaceAfterInventory {
                 // No I/O was submitted. Expose overflow even on the very first arm.
                 observe(ReadStage::Submission, Err(code))?;
@@ -337,6 +399,26 @@ impl Backend {
                         ReadStage::Completion,
                         completed.as_ref().copied().map_err(io::Error::raw_os_error),
                     )?;
+                    if self.fallback(
+                        completed.as_ref().err().and_then(io::Error::raw_os_error),
+                        shared,
+                    ) {
+                        continue;
+                    }
+                    if let (Some((root, _)), Ok(count)) = (self.rename, &completed)
+                        && *count > 0
+                    {
+                        let length = *count as usize;
+                        if length > size_of_val(&buffer) {
+                            return Err(io::Error::other("invalid directory notification length"));
+                        }
+                        // SAFETY: the request completed, length is in bounds, and all
+                        // buffer bytes were initialized before submitting the read.
+                        let bytes =
+                            unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast(), length) };
+                        decoder.record(bytes, root, shared);
+                        continue;
+                    }
                     if windows_status::completed(completed, shared)? == Next::ReplaceAfterInventory
                     {
                         return Ok(());
@@ -348,6 +430,21 @@ impl Backend {
                     return Err(wait_error);
                 }
             }
+        }
+    }
+
+    fn fallback(&mut self, error: Option<i32>, shared: &Shared) -> bool {
+        if self.rename.is_some() && matches!(error, Some(1 | 50 | 87)) {
+            self.rename = None;
+            shared
+                .state
+                .lock()
+                .expect("watch state poisoned")
+                .rename_capable = false;
+            shared.record(super::Reason::Changed);
+            true
+        } else {
+            false
         }
     }
 }
@@ -370,6 +467,63 @@ mod tests {
         assert_eq!(std::mem::offset_of!(FileIdInfo, file_id), 8);
         assert_eq!(size_of::<IoStatusBlock>(), 16);
         assert_eq!(std::mem::offset_of!(IoStatusBlock, information), 8);
+    }
+
+    #[test]
+    fn native_ntfs_rename_reports_two_names_and_the_held_directory_reference() {
+        use crate::Directory;
+        use std::path::Path;
+        use std::time::{Duration, Instant};
+
+        let path = std::env::temp_dir().join(format!(
+            "ifw-watch-rename-{}-{}",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        ));
+        std::fs::create_dir(&path).unwrap();
+        let result = std::panic::catch_unwind(|| {
+            let old = Path::new("été.jpg");
+            let new = Path::new("café.jpg");
+            std::fs::write(path.join(old), b"synthetic original").unwrap();
+            let root = Directory::open_root(&path).unwrap();
+            root.require_local_ntfs().unwrap();
+            let mut watch = root.watch_changes(&path, Scope::Direct, || {}).unwrap();
+            let baseline = watch.begin_inventory();
+            let parent = root.directory_identity().unwrap();
+            let file = root.single_link_identity(old.as_os_str()).unwrap();
+            let mark = baseline
+                .rename_window()
+                .mark()
+                .expect("local NTFS extended provider");
+            assert!(baseline.finish(true));
+            // No object ID is assigned and no file handle spans this rename.
+            std::fs::rename(path.join(old), path.join(new)).unwrap();
+            let timeout = Duration::from_secs(10);
+            let deadline = Instant::now() + timeout;
+            let window = loop {
+                let inventory = watch.begin_inventory();
+                let generation = inventory.observed().generation;
+                let window = inventory.rename_window();
+                let _ = inventory.finish(true);
+                if window.proves_since(&mark, old, new, parent, file) {
+                    break window;
+                }
+                let remaining = deadline.saturating_duration_since(Instant::now());
+                assert!(
+                    !remaining.is_zero(),
+                    "no matching NTFS pair at {generation}"
+                );
+                watch.wait_after(generation, remaining);
+            };
+            assert_eq!(root.single_link_identity(new.as_os_str()).unwrap(), file);
+            watch.stop_and_join(timeout).unwrap();
+            assert!(!window.proves_since(&mark, old, new, parent, file));
+        });
+        std::fs::remove_dir_all(path).unwrap();
+        result.unwrap();
     }
 
     #[test]

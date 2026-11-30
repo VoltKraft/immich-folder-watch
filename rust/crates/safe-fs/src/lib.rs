@@ -99,6 +99,19 @@ pub struct FileIdentity {
     file: u128,
 }
 
+/// Session-local evidence for comparing objects across a rename. It cannot
+/// open a file or authorize deletion. Compare the live names, contents and
+/// mapping independently before changing an existing mapping.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RenameToken {
+    #[cfg(target_os = "linux")]
+    mount_id: i32,
+    #[cfg(target_os = "linux")]
+    filesystem: i64,
+    #[cfg(target_os = "linux")]
+    payload: [u8; 20],
+}
+
 /// Pins a single ordinary file while allowing its owner to rename or unlink it.
 pub struct FileObservation {
     file: File,
@@ -213,6 +226,11 @@ enum FileAccess {
 }
 
 impl Directory {
+    /// Observe a generation-bearing identity through this directory's held handle.
+    pub fn rename_token(&self) -> io::Result<Option<RenameToken>> {
+        native::rename_token(&self.0.file)
+    }
+
     fn from_file(file: File, parent: Option<Self>) -> io::Result<Self> {
         native::info(&file)?.require(EntryKind::Directory)?;
         #[cfg(target_os = "linux")]
@@ -588,6 +606,11 @@ impl FileLock {
 }
 
 impl VerifiedFile {
+    /// Observe a generation-bearing identity without opening the name again.
+    pub fn rename_token(&self) -> io::Result<Option<RenameToken>> {
+        native::rename_token(&self.file)
+    }
+
     /// Recheck a queued observation against the actual opened upload object.
     pub fn change_stamp(&self) -> io::Result<[u8; 16]> {
         native::change_stamp(&self.file)

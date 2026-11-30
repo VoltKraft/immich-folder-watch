@@ -96,14 +96,21 @@ impl WatchSources {
                 }
             }
         }
-        self.slots
-            .iter()
-            .filter_map(|slot| {
-                slot.armed
-                    .as_ref()
-                    .map(|(watch, _)| watch.begin_inventory())
-            })
-            .collect()
+        let mut inventories = Vec::new();
+        for (slot, source) in self.slots.iter().zip(&mut worker.sources) {
+            let inventory = slot
+                .armed
+                .as_ref()
+                .map(|(watch, _)| watch.begin_inventory());
+            #[cfg(windows)]
+            {
+                source.rename_events = inventory.as_ref().map(Inventory::rename_window);
+            }
+            #[cfg(not(windows))]
+            let _ = source;
+            inventories.extend(inventory);
+        }
+        inventories
     }
 
     pub fn coverage(&self) -> (usize, usize) {

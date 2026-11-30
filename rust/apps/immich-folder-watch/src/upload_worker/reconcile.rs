@@ -55,10 +55,10 @@ impl OtherSources<'_> {
         })
     }
 
-    /// For multiple flat sync roots, require one live filesystem and exactly one
-    /// album membership. A cross-volume copy followed by unlink has no stable
+    /// Read-only ownership check across multiple flat roots and album memberships.
+    /// Require one live filesystem and exactly one selected location. A cross-volume copy followed by unlink has no stable
     /// file identity at the destination and cannot prove a local deletion.
-    pub(super) async fn check_trash(
+    pub(super) async fn check_exclusive_asset(
         self,
         http: &AccessHttp<'_>,
         storage: &StorageHandle,
@@ -142,10 +142,10 @@ impl OtherSources<'_> {
     }
 }
 
-struct RemoteFile {
-    path: PathBuf,
-    album: String,
-    asset: RemoteAsset,
+pub(super) struct RemoteFile {
+    pub(super) path: PathBuf,
+    pub(super) album: String,
+    pub(super) asset: RemoteAsset,
     present: bool,
 }
 
@@ -896,6 +896,24 @@ impl Source {
         for remote in &files {
             *locations.entry(remote.asset.id.clone()).or_default() += 1;
         }
+        self.rename_index.retain(&mappings);
+        if self
+            .reconcile_index_moves(
+                http,
+                storage,
+                &root,
+                &mappings,
+                &files,
+                others,
+                allow_changes,
+                report,
+            )
+            .await?
+        {
+            report.pending += 1;
+            return Ok(false);
+        }
+        let deferred_renames = self.blocked.clone();
         if allow_changes
             && self
                 .reconcile_moves(http, storage, &root, &mappings, &locations, others)
@@ -947,6 +965,9 @@ impl Source {
             .retain(|path, _| self.confirmed.contains_key(path));
         for remote in files {
             let canonical = self.path_key(&remote.path);
+            if deferred_renames.contains(&canonical) {
+                continue;
+            }
             let row = mappings.get(&canonical);
             if !self.selects_sync_mapping(&remote.path, &remote.album) {
                 continue;
@@ -1005,6 +1026,9 @@ impl Source {
             .filter(|r| r.status == EntryStatus::Synchronized)
         {
             let relative = Path::new(&row.relative_path);
+            if deferred_renames.contains(&self.path_key(relative)) {
+                continue;
+            }
             if !self.selects_sync_mapping(relative, &row.album_name) {
                 self.blocked.insert(self.path_key(relative));
                 continue;
@@ -1062,6 +1086,7 @@ impl Source {
         let existing;
         let published;
         let identity;
+        let witness;
         let fingerprint = if present {
             let mut held = parent.open_file(name)?;
             if let Some(row) = row.filter(|r| r.status == EntryStatus::Synchronized) {
@@ -1080,8 +1105,8 @@ impl Source {
                         &parent,
                         &remote.asset.id,
                         Fingerprint::read(&held)?,
-                        identity,
-                        Some(held),
+                        row.last_synchronized_at_utc,
+                        moves::LocalFile::Restored(held),
                     );
                     self.observe_album_membership(remote, identity);
                 }
@@ -1112,6 +1137,7 @@ impl Source {
                 ));
             }
             existing = held;
+            witness = moves::LocalFile::Transferred(&existing);
             identity = existing.identity();
             if !existing.is_current_entry()? {
                 return Err(problem("existing file changed before recording the match"));
@@ -1147,6 +1173,7 @@ impl Source {
                 return Err(problem("destination changed while downloading"));
             }
             published = stage.hold_identity()?;
+            witness = moves::LocalFile::Published(&published);
             identity = safe_fs::FileIdentity::from_file(&published)?;
             stage.publish().map_err(io::Error::other)?;
             if identity != parent.single_link_identity(name)? {
@@ -1184,8 +1211,8 @@ impl Source {
             &parent,
             &remote.asset.id,
             fingerprint,
-            identity,
-            None,
+            completion,
+            witness,
         );
         self.observe_album_membership(remote, identity);
         Ok(if present {
@@ -1282,7 +1309,9 @@ impl Source {
         if !witness.matches_trash_original(http).await? {
             return Err(self.reject_restored_file(&canonical));
         }
-        others.check_trash(http, storage, self, root, row).await?;
+        others
+            .check_exclusive_asset(http, storage, self, root, row)
+            .await?;
         // Another source's transfer or the membership checks may have taken time.
         // A newly copied/renamed local file makes trashing the original ambiguous.
         let latest = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;

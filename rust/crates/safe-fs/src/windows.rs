@@ -624,6 +624,12 @@ fn identity(file: &File, basic: &HandleInformation) -> io::Result<FileIdentity> 
     windows_identity::legacy(&fs, basic.serial, index)
 }
 
+// NTFS file references can be reused. The watcher supplies causal rename
+// events separately for ordinary files that have no persistent object ID.
+pub(super) fn rename_token(_file: &File) -> io::Result<Option<super::RenameToken>> {
+    Ok(None)
+}
+
 fn filesystem_name(file: &File) -> io::Result<String> {
     let mut fs_name = [0u16; 32];
     // SAFETY: unused outputs may be null. fs_name has the supplied UTF-16 capacity.
@@ -649,12 +655,31 @@ fn filesystem_name(file: &File) -> io::Result<String> {
     Ok(String::from_utf16_lossy(&fs_name[..length]))
 }
 
-pub(super) fn info(file: &File) -> io::Result<ObjectInfo> {
+fn handle_information(file: &File) -> io::Result<HandleInformation> {
     let mut basic = HandleInformation::default();
     // SAFETY: output is a live BY_HANDLE_FILE_INFORMATION with the documented layout.
     if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut basic) } == 0 {
         return Err(io::Error::last_os_error());
     }
+    Ok(basic)
+}
+
+fn matches_notify_reference(file: &File, expected: FileIdentity) -> io::Result<bool> {
+    let basic = handle_information(file)?;
+    let index = (u64::from(basic.index_high) << 32) | u64::from(basic.index_low);
+    Ok(index != 0 && u128::from(index) == expected.file && identity(file, &basic)? == expected)
+}
+
+impl VerifiedFile {
+    /// Bind an extended NTFS notification's 64-bit file reference to the
+    /// full identity independently obtained from this open object.
+    pub fn matches_notify_reference(&self, expected: FileIdentity) -> io::Result<bool> {
+        matches_notify_reference(&self.file, expected)
+    }
+}
+
+pub(super) fn info(file: &File) -> io::Result<ObjectInfo> {
+    let basic = handle_information(file)?;
     if basic.attributes & 0x400 != 0 {
         return Err(denied("reparse points are outside the watch grant"));
     }
@@ -878,6 +903,11 @@ pub(super) fn rename_link(
 }
 
 impl Directory {
+    /// Match both the held directory's file index and its full volume/file ID.
+    pub fn matches_notify_reference(&self, expected: FileIdentity) -> io::Result<bool> {
+        matches_notify_reference(&self.0.file, expected)
+    }
+
     /// Identify this held directory in a caller-controlled namespace.
     pub fn directory_identity(&self) -> io::Result<FileIdentity> {
         Ok(info(&self.0.file)?.identity)

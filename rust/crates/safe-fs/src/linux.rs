@@ -25,6 +25,29 @@ const O_CLOEXEC: c_int = 0x80000;
 const O_NONBLOCK: c_int = 0x800;
 const O_PATH: c_int = 0x200000;
 
+// x86_64 and aarch64 Linux statfs, including the reserved libc fields.
+#[repr(C)]
+#[derive(Default)]
+struct StatFs {
+    fs_type: i64,
+    block_size: i64,
+    counts: [u64; 5],
+    fsid: [i32; 2],
+    name_length: i64,
+    fragment_size: i64,
+    flags: i64,
+    spare: [i64; 4],
+}
+
+const _: () = assert!(size_of::<StatFs>() == 120);
+
+#[repr(C)]
+struct ExportHandle {
+    length: u32,
+    kind: c_int,
+    payload: [u8; 20],
+}
+
 // The stable 256-byte kernel UAPI reserves the tail for extension. The
 // filesystem reports which requested fields it could actually supply.
 #[derive(Default)]
@@ -50,6 +73,14 @@ const _: () = assert!(std::mem::offset_of!(Statx, device_major) == 136);
 const _: () = assert!(std::mem::offset_of!(Statx, inode) == 32);
 
 unsafe extern "C" {
+    fn fstatfs(fd: c_int, result: *mut StatFs) -> c_int;
+    fn name_to_handle_at(
+        fd: c_int,
+        path: *const c_char,
+        handle: *mut ExportHandle,
+        mount_id: *mut c_int,
+        flags: c_int,
+    ) -> c_int;
     fn fgetxattr(
         fd: c_int,
         name: *const c_char,
@@ -69,6 +100,50 @@ unsafe extern "C" {
     fn geteuid() -> u32;
     fn statx(dirfd: c_int, path: *const c_char, flags: c_int, mask: u32, info: *mut Statx)
     -> c_int;
+}
+
+pub(super) fn rename_token(file: &File) -> io::Result<Option<super::RenameToken>> {
+    let fd = file.as_raw_fd();
+    let mut stats = StatFs::default();
+    // SAFETY: the held descriptor and full native output remain live for the call.
+    if unsafe { fstatfs(fd, &mut stats) } != 0 {
+        return Err(io::Error::last_os_error());
+    }
+    // The filesystem's export handle contains its inode generation. Unknown
+    // layouts and zero generations cannot establish continuity after close.
+    let (kind, size, generation) = match stats.fs_type {
+        0x0102_1994 => (1, 12, 0),     // tmpfs: generation, 64-bit inode
+        0xef53 => (1, 8, 4),           // ext: inode, generation
+        0x9123_683e => (0x4d, 20, 16), // btrfs: object, subvolume, generation
+        _ => return Ok(None),
+    };
+    let mut handle = ExportHandle {
+        length: 20,
+        kind: 0,
+        payload: [0; 20],
+    };
+    let mut mount_id = 0;
+    // SAFETY: AT_EMPTY_PATH addresses the borrowed descriptor itself. The C
+    // header advertises exactly the number of writable trailing bytes.
+    if unsafe { name_to_handle_at(fd, c"".as_ptr(), &mut handle, &mut mount_id, 0x1000) } != 0 {
+        let error = io::Error::last_os_error();
+        return match error.raw_os_error() {
+            Some(1 | 13 | 22 | 38 | 75 | 95) => Ok(None),
+            _ => Err(error),
+        };
+    }
+    if handle.kind != kind
+        || handle.length != size
+        || mount_id <= 0
+        || handle.payload[generation..generation + 4] == [0; 4]
+    {
+        return Ok(None);
+    }
+    Ok(Some(super::RenameToken {
+        mount_id,
+        filesystem: stats.fs_type,
+        payload: handle.payload,
+    }))
 }
 
 pub(super) fn read_directory_attribute(

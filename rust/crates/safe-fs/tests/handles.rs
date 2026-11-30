@@ -8,6 +8,57 @@ use std::time::{Duration, SystemTime};
 mod support;
 use support::Synthetic;
 
+#[cfg(target_os = "linux")]
+#[test]
+fn generation_token_survives_rename_and_distinguishes_an_identical_copy() {
+    let fixture = Synthetic::new();
+    fs::create_dir(fixture.0.join("album")).unwrap();
+    let root = fixture.root();
+    let album = root.open_directory("album".as_ref()).unwrap();
+    let directory_token = album.rename_token().unwrap();
+    fs::write(fixture.0.join("album/photo.jpg"), b"same photo").unwrap();
+    let read_token = |name: &str| {
+        album
+            .open_single_link_file(name.as_ref())
+            .unwrap()
+            .rename_token()
+            .unwrap()
+    };
+    let original = read_token("photo.jpg");
+    fs::rename(
+        fixture.0.join("album/photo.jpg"),
+        fixture.0.join("album/moved.jpg"),
+    )
+    .unwrap();
+    fs::copy(
+        fixture.0.join("album/moved.jpg"),
+        fixture.0.join("album/photo.jpg"),
+    )
+    .unwrap();
+    if let Some(original) = original {
+        assert_eq!(read_token("moved.jpg").as_ref(), Some(&original));
+        assert_ne!(read_token("photo.jpg").as_ref(), Some(&original));
+    }
+    fs::rename(fixture.0.join("album"), fixture.0.join("moved-album")).unwrap();
+    fs::create_dir(fixture.0.join("album")).unwrap();
+    if let Some(directory_token) = directory_token {
+        assert_eq!(
+            root.open_directory("moved-album".as_ref())
+                .unwrap()
+                .rename_token()
+                .unwrap(),
+            Some(directory_token.clone())
+        );
+        assert_ne!(
+            root.open_directory("album".as_ref())
+                .unwrap()
+                .rename_token()
+                .unwrap(),
+            Some(directory_token)
+        );
+    }
+}
+
 #[cfg(windows)]
 #[test]
 fn private_file_creation_uses_the_held_parent_and_never_replaces_an_occupied_name() {

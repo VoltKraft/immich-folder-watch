@@ -170,11 +170,16 @@ def exercise(report, inputs):
         if inputs.get("nativeWorker"):
             scripts.extend([("connection_status.py", "connectionStatus"), ("album_unassign.py", "albumUnassign"),
                             ("native_watch.py", "nativeWatch"), ("operation_progress.py", "operationProgress")])
+        if inputs.get("largeFolderMoves"):
+            scripts.extend([("large_folder_moves.py", "largeFolderMoves"), ("upload_new_stop.py", "uploadNewStop")])
         for script, name in scripts:
             try:
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []
+                if name == "largeFolderMoves":
+                    extra = ["--guards"]
                 result = subprocess.run([sys.executable, "-IB", HERE / script, work / WORKER, *extra],
-                                        text=True, encoding="utf-8", capture_output=True, env=env, timeout=180)
+                                        text=True, encoding="utf-8", capture_output=True, env=env,
+                                        timeout=480 if name == "largeFolderMoves" else 180)
                 if result.returncode:
                     raise RuntimeError(result.stderr[-5000:])
                 report[name] = json.loads(result.stdout)

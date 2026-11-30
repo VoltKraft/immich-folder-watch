@@ -26,6 +26,7 @@ mod albums;
 mod moves;
 mod pending;
 mod reconcile;
+mod rename_moves;
 mod repairs;
 mod watch;
 pub use watch::WatchSources;
@@ -217,6 +218,9 @@ struct Source {
     sync_inventory_complete: bool,
     blocked: HashSet<PathBuf>,
     confirmed: HashMap<PathBuf, moves::ConfirmedLocal>,
+    rename_index: rename_moves::Index,
+    #[cfg(windows)]
+    rename_events: Option<safe_fs::watch::RenameWindow>,
     albums: ifw_persistence::worker::AlbumSession,
     folders: Option<HashMap<PathBuf, albums::ObservedFolder>>,
     server_folders: HashMap<String, PathBuf>,
@@ -349,6 +353,12 @@ impl UploadWorker {
             return Err(io::Error::other("invalid watch or retry schedule"));
         }
         let mut sources = Vec::new();
+        let sync_sources = settings
+            .watch
+            .sources
+            .iter()
+            .filter(|s| s.sync_mode() == "sync")
+            .count();
         for source in &settings.watch.sources {
             let path = PathBuf::from(&source.path);
             if !path.is_absolute() {
@@ -377,6 +387,9 @@ impl UploadWorker {
                 sync_inventory_complete: false,
                 blocked: HashSet::new(),
                 confirmed: HashMap::new(),
+                rename_index: rename_moves::Index::new(sync_sources),
+                #[cfg(windows)]
+                rename_events: None,
                 albums: storage.albums().clone(),
                 folders: None,
                 server_folders: HashMap::new(),
@@ -1295,8 +1308,8 @@ async fn process(
             &parent,
             &id,
             item.fingerprint,
-            selected.identity(),
-            None,
+            completed,
+            moves::LocalFile::Transferred(&selected),
         );
     }
     Ok(Outcome::Uploaded)

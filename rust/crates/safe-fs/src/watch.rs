@@ -2,12 +2,13 @@
 //! Each subscription owns one bounded queue. Its generation and reasons remain
 //! observable when the queue fills. The caller always schedules periodic inventories.
 
-use super::Directory;
+use super::{Directory, FileIdentity};
 use std::collections::VecDeque;
 #[cfg(target_os = "linux")]
 use std::fs::File;
 use std::io;
-use std::sync::{Arc, Condvar, Mutex, mpsc};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, Weak, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -56,6 +57,7 @@ pub enum Reason {
 #[derive(Clone, Copy, Debug)]
 pub struct Snapshot {
     pub generation: u64,
+    native_generation: u64,
     pub acknowledged: u64,
     pub reasons: u16,
     pub requires_registration: bool,
@@ -77,11 +79,85 @@ pub struct Hint {
     pub reason: Reason,
 }
 
+/// An isolated native rename notification at the admitted root. It is a hint for
+/// validating a local mapping, never authority to delete a file or a remote asset.
+#[derive(Clone, Debug)]
+pub struct RenameObservation {
+    pub old: PathBuf,
+    pub new: PathBuf,
+    pub parent: FileIdentity,
+    pub file: FileIdentity,
+}
+
+#[derive(Clone)]
+pub struct RenameMark {
+    source: Weak<Shared>,
+    generation: u64,
+}
+
+/// One inventory's view of the most recent native batch. Only a continuously
+/// armed local NTFS registration currently provides file and parent references.
+#[derive(Clone)]
+pub struct RenameWindow {
+    source: Weak<Shared>,
+    generation: u64,
+    rename: Option<(u64, RenameObservation)>,
+}
+
+impl RenameWindow {
+    pub fn current(&self) -> bool {
+        self.source.upgrade().is_some_and(|source| {
+            let state = source.state.lock().expect("watch state poisoned");
+            state.rename_capable
+                && !state.snapshot.requires_registration
+                && state.snapshot.generation != u64::MAX
+                && state.snapshot.native_generation == self.generation
+        })
+    }
+
+    /// Take a mark while independently validating a mapped, still-named file.
+    pub fn mark(&self) -> Option<RenameMark> {
+        self.current().then(|| RenameMark {
+            source: self.source.clone(),
+            generation: self.generation,
+        })
+    }
+
+    pub fn renames(&self) -> &[RenameObservation] {
+        self.rename
+            .as_ref()
+            .map_or(&[], |(_, event)| std::slice::from_ref(event))
+    }
+
+    /// Reject any other notification between the baseline and the rename, or
+    /// after it. Recheck the held destination, its parent and bytes separately.
+    pub fn proves_since(
+        &self,
+        mark: &RenameMark,
+        old: &Path,
+        new: &Path,
+        parent: FileIdentity,
+        file: FileIdentity,
+    ) -> bool {
+        self.source.ptr_eq(&mark.source)
+            && self.rename.as_ref().is_some_and(|(before, event)| {
+                *before == mark.generation
+                    && old.as_os_str() == event.old.as_os_str()
+                    && new.as_os_str() == event.new.as_os_str()
+                    && parent == event.parent
+                    && file == event.file
+            })
+            && self.current()
+    }
+}
+
 struct State {
     snapshot: Snapshot,
     capacity: usize,
     hints: VecDeque<Hint>,
     confirmation_pending: bool,
+    rename_capable: bool,
+    rename: Option<(u64, RenameObservation)>,
 }
 
 struct Shared {
@@ -96,6 +172,7 @@ impl Shared {
             state: Mutex::new(State {
                 snapshot: Snapshot {
                     generation: 1,
+                    native_generation: 1,
                     acknowledged: 0,
                     reasons: Reason::Initial as u16,
                     requires_registration: false,
@@ -106,6 +183,8 @@ impl Shared {
                 capacity,
                 hints: VecDeque::with_capacity(capacity),
                 confirmation_pending: false,
+                rename_capable: false,
+                rename: None,
             }),
             wake: Condvar::new(),
             notify: None,
@@ -113,8 +192,37 @@ impl Shared {
     }
 
     fn record(&self, reason: Reason) {
+        self.record_event(reason, None);
+    }
+
+    fn record_event(
+        &self,
+        reason: Reason,
+        rename: Option<(RenameObservation, Option<u64>)>,
+    ) -> u64 {
         let mut state = self.state.lock().expect("watch state poisoned");
         let generation = state.snapshot.generation.saturating_add(1);
+        // A failed server request may abort an inventory. Only a native change
+        // or registration loss supersedes the last filesystem observation.
+        if reason != Reason::InventoryIncomplete {
+            let prior = state.snapshot.native_generation;
+            state.snapshot.native_generation = prior.saturating_add(1);
+            state.rename = rename.and_then(|(event, old_record)| {
+                if !state.rename_capable {
+                    return None;
+                }
+                // Coalescing a wakeup never skips decoding its native completion.
+                // The baseline must still precede exactly one event (or its two
+                // halves). Native buffer loss separately retires the registration.
+                let before = match old_record {
+                    Some(old) if old == prior => old.checked_sub(1)?,
+                    Some(_) => return None,
+                    None => prior,
+                };
+                Some((before, event))
+            });
+        }
+        let native_generation = state.snapshot.native_generation;
         state.snapshot.generation = generation;
         state.snapshot.reasons |= reason as u16;
         if matches!(
@@ -144,6 +252,7 @@ impl Shared {
         {
             notify();
         }
+        native_generation
     }
 }
 
@@ -158,6 +267,17 @@ pub struct Inventory {
 impl Inventory {
     pub fn observed(&self) -> Snapshot {
         self.observed
+    }
+
+    pub fn rename_window(&self) -> RenameWindow {
+        let state = self.source.state.lock().expect("watch state poisoned");
+        RenameWindow {
+            source: Arc::downgrade(&self.source),
+            generation: self.observed.native_generation,
+            rename: (state.snapshot.native_generation == self.observed.native_generation)
+                .then(|| state.rename.clone())
+                .flatten(),
+        }
     }
 
     /// Acknowledges only a complete inventory that saw every outstanding generation.
@@ -209,10 +329,19 @@ impl Directory {
         notify: impl Fn() + Send + Sync + 'static,
     ) -> io::Result<Watch> {
         #[cfg(windows)]
-        let directory = NotificationDirectory::bind(
-            &self.0.file,
-            super::native::open_notification_root(configured_root)?,
-        )?;
+        let directory = {
+            let mut bound = NotificationDirectory::bind(
+                &self.0.file,
+                super::native::open_notification_root(configured_root)?,
+            )?;
+            if self.is_local_ntfs().unwrap_or(false)
+                && let Ok(id) = self.directory_identity()
+                && self.matches_notify_reference(id).unwrap_or(false)
+            {
+                bound.rename_root = Some(id);
+            }
+            bound
+        };
         #[cfg(target_os = "linux")]
         let directory = {
             let _ = configured_root;
@@ -367,6 +496,11 @@ impl Watch {
     /// On timeout the caller retains ownership and may wait again. The final
     /// owner joins the native worker before releasing its OS I/O resources.
     pub fn stop_and_join(&mut self, timeout: Duration) -> io::Result<()> {
+        self.shared
+            .state
+            .lock()
+            .expect("watch state poisoned")
+            .rename_capable = false;
         if self.thread.is_none() {
             return Ok(());
         }
@@ -392,6 +526,11 @@ impl Watch {
 
 impl Drop for Watch {
     fn drop(&mut self) {
+        self.shared
+            .state
+            .lock()
+            .expect("watch state poisoned")
+            .rename_capable = false;
         if self.thread.is_some() {
             let _ = self.stop.signal();
             let _ = self.join();

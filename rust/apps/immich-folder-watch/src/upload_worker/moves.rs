@@ -5,6 +5,47 @@ use ifw_persistence::SyncEntry;
 use safe_fs::{FileIdentity, FileObservation};
 use std::fs::File;
 
+pub(super) enum LocalFile<'a> {
+    Restored(VerifiedFile),
+    Transferred(&'a VerifiedFile),
+    Published(&'a File),
+}
+
+impl LocalFile<'_> {
+    fn identity(&self) -> io::Result<FileIdentity> {
+        match self {
+            Self::Restored(file) => Ok(file.identity()),
+            Self::Transferred(file) => Ok(file.identity()),
+            Self::Published(pin) => FileIdentity::from_file(pin),
+        }
+    }
+
+    pub(super) fn on_current<T>(
+        &self,
+        parent: &Directory,
+        name: &OsStr,
+        inspect: impl FnOnce(&VerifiedFile) -> io::Result<T>,
+    ) -> io::Result<Option<T>> {
+        let reopened;
+        let selected = match self {
+            Self::Restored(file) => file,
+            Self::Transferred(file) => file,
+            Self::Published(pin) => {
+                // The transferred file remains pinned from staging through publication.
+                reopened = parent.open_file(name)?;
+                if reopened.identity() != FileIdentity::from_file(pin)? {
+                    return Ok(None);
+                }
+                &reopened
+            }
+        };
+        if !selected.is_current_single_link()? {
+            return Ok(None);
+        }
+        inspect(selected).map(Some)
+    }
+}
+
 pub(super) struct ConfirmedLocal {
     file: FileState,
     pub(super) parent: Option<File>,
@@ -82,21 +123,40 @@ impl Source {
         parent: &Directory,
         asset: &str,
         fingerprint: Fingerprint,
-        identity: FileIdentity,
-        restored_file: Option<VerifiedFile>,
+        synchronized: UtcTicks,
+        selected: LocalFile<'_>,
     ) {
+        let Ok(identity) = selected.identity() else {
+            return;
+        };
         let canonical = self.path_key(path);
-        if let Some(prior) = self.confirmed.get_mut(&canonical) {
-            if prior.asset == asset && prior.fingerprint == fingerprint {
-                // Another object with the same length and timestamp does not
-                // inherit the authority of the original file observation.
-                if !matches!(&prior.file, FileState::Present{observation, ..} if observation.identity() == identity)
-                {
-                    prior.file = FileState::Replaced;
-                }
-                return;
+        if !self.confirmed.contains_key(&canonical)
+            && (self.confirmed.len() >= 256 || self.rename_index.contains(&canonical))
+        {
+            self.rename_index.observe(
+                canonical,
+                parent,
+                path,
+                asset,
+                fingerprint,
+                synchronized,
+                identity,
+                &selected,
+                #[cfg(windows)]
+                self.rename_events.as_ref(),
+            );
+            return;
+        }
+        if let Some(prior) = self.confirmed.get_mut(&canonical)
+            && prior.asset == asset
+            && prior.fingerprint == fingerprint
+        {
+            // Another object with the same length and timestamp does not
+            // inherit the authority of the original file observation.
+            if !matches!(&prior.file, FileState::Present{observation, ..} if observation.identity() == identity)
+            {
+                prior.file = FileState::Replaced;
             }
-        } else if self.confirmed.len() >= 256 {
             return;
         }
         let Some(name) = path.file_name() else { return };
@@ -109,9 +169,9 @@ impl Source {
         let Ok(parent_pin) = self.observe_parent(path, parent) else {
             return;
         };
-        let restored = restored_file.is_some();
-        let observation = match restored_file {
-            Some(held) => {
+        let restored = matches!(selected, LocalFile::Restored(_));
+        let observation = match selected {
+            LocalFile::Restored(held) => {
                 if !held.is_current_single_link().unwrap_or(false)
                     || Fingerprint::read(&held).ok() != Some(fingerprint)
                 {
@@ -119,7 +179,7 @@ impl Source {
                 }
                 held.into_readable_observation()
             }
-            None => file,
+            _ => file,
         };
         self.confirmed.insert(
             canonical,
@@ -284,7 +344,9 @@ impl Source {
                 if !prior.matches_trash_original(http).await? {
                     return Err(self.reject_restored_file(&canonical));
                 }
-                others.check_trash(http, storage, self, root, row).await?;
+                others
+                    .check_exclusive_asset(http, storage, self, root, row)
+                    .await?;
                 let original =
                     ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
                 tombstone(storage, row, &self.path)?;
