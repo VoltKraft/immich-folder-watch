@@ -257,14 +257,30 @@ The importer copies the original YAML bytes and validates the database schema,
 rows and committed WAL state in a private directory. Relative folder names
 keep their original configuration directory as their base. A configured
 profile with a missing database or an uncertain transaction requires recovery
-before import. Keep the new directory in its selected location. The importer
+before import. Keep both the original .NET profile and the new Rust directory
+in their original locations. The worker checks the generation of the original
+settings and database whenever it opens the imported profile. Editing or
+replacing the retained originals requires reconciliation. The importer
 records one writable destination per user. Use the same `--profile` value on
 later desktop launches.
 
 Keep the .NET application uninstalled while monitoring with Rust. Its original
 settings and database represent the moment of handover. To return to .NET
-after new transfers, stop the Rust watcher and create and verify a recovery
-copy of its latest committed state before reinstalling .NET. Reusing the
+after new transfers, take the following steps in the disposable account:
+
+1. Quit Rust. Run one final scan with `--checkpoint`, then use `restore-copy`
+   for the returned sequence. Check the configuration and database digests
+   against that receipt. The scan can finish pending transfers.
+2. Keep the extracted generation, recorded receipt, and both profile directories.
+   Before starting .NET again, move its retired profile aside and put the
+   verified `config.yaml` and `sync-state.db` together in a fresh private
+   directory at the original .NET path. An old WAL or SHM belongs only to its
+   own database generation. Keep it with the retired directory.
+3. Reinstall and open .NET. Check its watch folders, last transfer time
+   and media inventory before resuming normal work. Keep Rust closed throughout
+   the return and subsequent .NET use.
+
+Reusing the
 pre-import database can repeat transfers or apply obsolete album mappings.
 [Export the current settings and database](#recover-a-saved-state-after-transfers).
 

@@ -94,7 +94,8 @@ Build each stage into a new directory with [import_disc.py](import_disc.py).
 Supply original compiler artifact ZIPs and their Actions digests. The seed
 can use an earlier package that supports `describe` and `save`. The subsequent
 standard-user stages take the worker containing `import-legacy`. Supply its
-matching ordinary GUI ZIP for the `switch` stage to test opening the editor.
+matching ordinary GUI compiler ZIP and the portable package for `switch`. The
+guest checks every package member and runs the extracted worker and editor.
 
 ```sh
 python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py seed "$out/seed" \
@@ -103,7 +104,7 @@ python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py inst
   --revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha"
 python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py remove "$out/remove" --msi "$shipping_msi"
 python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py switch "$out/switch" \
-  --revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha" --gui "$gui_zip" --gui-sha256 "$gui_sha"
+  --revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha" --gui "$gui_zip" --gui-sha256 "$gui_sha" --package "$portable_zip"
 python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py reinstall "$out/reinstall" --msi "$shipping_msi"
 python3 -B tools/rust-qa/prototype/shipping-handover/windows/import_disc.py rollback "$out/rollback" \
   --revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha"

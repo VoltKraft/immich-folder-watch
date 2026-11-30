@@ -78,6 +78,25 @@ def trial(root, profile, launch, ref, pins):
         assert not output(['flatpak', '--user', 'list', '--app', '--columns=ref'])
         assert retained_source() == initial
         receipt, = worker(rust, 'import-legacy', profile)
+        # Reconstruct the durable-reservation point immediately before the final
+        # rename. Only the identity named in that reservation may be published.
+        original_dir = destination.stat()
+        stage_name = receipt['importedProfile']['stagingName']
+        assert stage_name.startswith('ifw-import-') and Path(stage_name).name == stage_name
+        pending = destination.with_name(stage_name)
+        assert not pending.exists()
+        destination.rename(pending)
+        destination.mkdir(mode=0o700)
+        occupied = destination / 'unrelated.txt'
+        occupied.write_bytes(b'preserve this occupied destination')
+        conflict = subprocess.run([*rust, 'import-legacy', profile], capture_output=True, timeout=15)
+        assert conflict.returncode != 0 and occupied.read_bytes() == b'preserve this occupied destination'
+        assert os.path.samestat(original_dir, pending.stat()) and retained_source() == initial
+        occupied.unlink()
+        destination.rmdir()
+        resumed, = worker(rust, 'import-legacy', profile)
+        assert resumed['alreadyImported'] and resumed['importedProfile'] == receipt['importedProfile']
+        assert not pending.exists() and os.path.samestat(original_dir, destination.stat())
         assert sha(active / 'config.yaml') == initial[config.name][1]
         assert not config.samefile(active / 'config.yaml') and not state.samefile(active / state.name)
         assert rows(active / state.name, immutable=not (active / 'sync-state.db-wal').exists()) == initial_rows
@@ -154,8 +173,11 @@ def trial(root, profile, launch, ref, pins):
         assert rows(state, immutable=not (profile / 'sync-state.db-wal').exists()) == after
         assert media_ids == {p.name: (p.stat().st_ino, sha(p)) for p in (original, added)}
         assert peer.uploads == [original.read_bytes(), added.read_bytes()]
+        stale = subprocess.run([*rust, 'scan'], text=True, capture_output=True, timeout=15)
+        assert stale.returncode != 0 and 'changed since handover' in json.loads(stale.stderr)['error']
     return dict(importReceipt=receipt, rejections=refused, identicalRepeat=True, refusedSecondCopy=True,
                 refusedScanAfterReinstall=True, refusedOtherRuntimeAfterUninstall=True, before=initial_rows, importedAfterRestart=after,
-                sourceAfterRustExit=initial, shippingReopenedPostTransferRows=True, gnome=gui,
+                sourceAfterRustExit=initial, interruptedRenameRecovered=True, occupiedDestinationPreserved=True,
+                refusedAfterDonorChanged=True, shippingReopenedPostTransferRows=True, gnome=gui,
                 restoredCheckpoint=recovery, relativeShippingPath=relative, originalMedia=media_ids,
                 ordinaryUploadBodies=[sha(p) for p in (original, added)])

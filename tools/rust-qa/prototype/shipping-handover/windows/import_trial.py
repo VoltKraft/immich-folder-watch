@@ -158,13 +158,37 @@ def seed():
 def installed(state):
     assert digest(APP) == WPF_HASH and fingerprints() == state['files']
     rejection = invoke(DEST, 'import-legacy', SOURCE, success=False)
+    assert 'MSI' in rejection['error'] and 'uninstall' in rejection['error']
     assert not DEST.exists() and fingerprints() == state['files']
     return {'rejected': rejection, 'sourceUntouched': True}
 
 
+def unpack_package():
+    prefix = 'immich-folder-watch-windows-x64/'
+    expected = {'LICENSE','README.md','REVISION.txt','SHA256SUMS','third-party-notices.zip',
+                WINDOWS['GUI'],WINDOWS['WORKER'],'immich-folder-watch-compiler.json','immich-folder-watch-worker-compiler.json'}
+    with zipfile.ZipFile(DISC / 'prototype.zip') as archive:
+        assert len(archive.namelist()) == len(expected) and set(archive.namelist()) == {prefix + name for name in expected}
+        hashes = dict(line.split('  ', 1)[::-1] for line in archive.read(prefix + 'SHA256SUMS').decode('ascii').splitlines())
+        assert set(hashes) == expected - {'SHA256SUMS'}
+        for name in sorted(expected):
+            target = WORKER.parent / name
+            with archive.open(prefix + name) as source, target.open('wb' if name == WORKER.name else 'xb') as dest:
+                shutil.copyfileobj(source, dest)
+            if name in hashes:
+                assert digest(target) == hashes[name]
+    assert digest(WORKER) == digest(DISC / WORKER.name)
+    assert digest(WORKER.with_name(WINDOWS['GUI'])) == digest(DISC / WINDOWS['GUI'])
+    revision = json.loads((DISC/'manifest.json').read_bytes())['revision']
+    assert (WORKER.parent/'REVISION.txt').read_text().strip() == revision
+    return {'sha256':digest(DISC / 'prototype.zip'), 'revision':revision, 'members':hashes}
+
+
 def switched(state):
     assert not APP.exists() and fingerprints() == state['files'] and not DEST.exists()
+    package = unpack_package()
     imported = invoke(DEST, 'import-legacy', SOURCE)
+    assert imported['alreadyImported'] is False
     active = DEST / 'active'
     assert rows(active, stopped=True) == state['before']
     assert digest(active / 'config.yaml') == state['files']['config.yaml'][1]
@@ -181,25 +205,25 @@ def switched(state):
         assert second['uploaded'] == second['unchanged'] == 1 and second['failed'] == 0
         third, sealed = invoke(DEST, 'scan', '--checkpoint')
         assert third['unchanged'] == 2 and not third['uploaded'] and not third['failed'] and server.uploads == [NEW]
-        if (DISC / WINDOWS['GUI']).is_file():
-            shutil.copyfile(DISC / WINDOWS['GUI'], WORKER.with_name(WINDOWS['GUI']))
-            desktop = WINDOWS['observe_gui'](WORKER.with_name(WINDOWS['GUI']), DEST)
-            assert server.uploads == [NEW]
-        else:
-            desktop = None
+        desktop = WINDOWS['observe_gui'](WORKER.with_name(WINDOWS['GUI']), DEST)
+        assert server.uploads == [NEW]
     after = rows(active, stopped=True)
     repeated = invoke(DEST, 'import-legacy', SOURCE)
     assert repeated['alreadyImported'] and rows(active, stopped=True) == after
     alternate = AREA / 'unused duplicate'
     refused = invoke(alternate, 'import-legacy', SOURCE, success=False)
+    assert 'handover already exists' in refused['error']
     assert not alternate.exists() and rows(active, stopped=True) == after
+    shutil.copytree(DEST, alternate)
+    copied = invoke(alternate, 'scan', success=False)
+    assert 'handover' in copied['error'] and rows(active, stopped=True) == after
     assert len(after['sync_entries']) == 2 and after['sync_entries'][0] == state['before']['sync_entries'][0]
     assert (MEDIA / 'from-dotnet.jpg').stat().st_ino == state['mediaIdentity'] and (MEDIA / 'from-dotnet.jpg').read_bytes() == ORIGINAL
     assert fingerprints() == state['files']
     sealed = sealed['checkpoint']
     restored = invoke(DEST, 'restore-copy', sealed['sequence'])['restoredCopy']
     assert restored['databaseSha256'] == sealed['databaseSha256'] and restored['configSha256'] == sealed['configSha256']
-    result = dict(imported=imported, recovery=restored, repeat=repeated, alternateRejection=refused, scans=[first,second,third], desktop=desktop, workerSha256=digest(WORKER),
+    result = dict(package=package, imported=imported, recovery=restored, repeat=repeated, alternateRejection=refused, copiedProfileRejection=copied, scans=[first,second,third], desktop=desktop, workerSha256=digest(WORKER),
                   rows=after, sourceUntouched=True, originalBytesPreserved=True)
     (AREA / 'switch.json').write_text(json.dumps(result), encoding='utf-8')
     return result
@@ -209,6 +233,7 @@ def rollback(state):
     assert digest(APP) == WPF_HASH and fingerprints() == state['files']
     private = rows(DEST / 'active', stopped=True)
     refusal = invoke(DEST, 'scan', success=False)
+    assert 'MSI' in refusal['error'] and 'uninstall' in refusal['error']
     assert rows(DEST / 'active', stopped=True) == private
     switch = json.loads((AREA / 'switch.json').read_bytes())
     assert private == switch['rows']

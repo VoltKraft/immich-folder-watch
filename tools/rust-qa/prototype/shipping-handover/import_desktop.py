@@ -45,16 +45,18 @@ def trial(profile, added):
             control('Stop watching', 'button')
             unchanged = start + 1
             first_report = control(f'0 uploaded  ·  0 downloaded  ·  {unchanged} unchanged', 'label').get_name()
-            watchers = []
-            for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
-                try:
-                    for pid in child_list.read_text().split():
-                        proc = Path('/proc', pid)
-                        if (proc / 'exe').resolve() == worker and b'watch' in (proc / 'cmdline').read_bytes().split(b'\0'):
-                            watchers.append(int(pid))
-                except FileNotFoundError:
-                    continue
-            watcher, = watchers
+            def watcher_pid():
+                for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
+                    try:
+                        for pid in child_list.read_text().split():
+                            proc = Path('/proc', pid)
+                            if worker.samefile(proc / 'exe') and b'watch' in (proc / 'cmdline').read_bytes().split(b'\0'):
+                                return int(pid)
+                    except FileNotFoundError:
+                        continue
+                return None
+
+            watcher = wait_for(watcher_pid, 8, 'The packaged GUI has no native watch child')
             if start == 0:
                 added.write_bytes(b'original uploaded by the Rust desktop after switching\n')
                 control('1 uploaded', 'label')

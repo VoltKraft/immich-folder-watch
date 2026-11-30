@@ -24,6 +24,7 @@ def main():
     parser.add_argument('--worker-sha256')
     parser.add_argument('--gui', type=Path)
     parser.add_argument('--gui-sha256')
+    parser.add_argument('--package', type=Path, help='Portable Windows ZIP built from the same revision')
     parser.add_argument('--powershell', type=Path)
     parser.add_argument('--msi', type=Path)
     args = parser.parse_args()
@@ -41,6 +42,10 @@ def main():
             MEDIA['extract'](args.worker, args.worker_sha256, args.revision, dvd, False)
             if args.gui:
                 MEDIA['extract'](args.gui, args.gui_sha256, args.revision, dvd, True)
+            if args.stage == 'switch':
+                if not args.package or not args.gui:
+                    parser.error('Supply the portable ZIP and both compiler archives for the switch')
+                shutil.copyfile(args.package, dvd / 'prototype.zip')
             sources = [HERE / 'import_trial.py', PROTO / 'worker_flow.py', PROTO / 'windows_guest.py']
             if args.stage == 'seed':
                 if not args.powershell or sha(args.powershell) != '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f':
