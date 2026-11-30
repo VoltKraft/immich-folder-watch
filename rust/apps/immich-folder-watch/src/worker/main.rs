@@ -10,7 +10,7 @@ use ifw_persistence::{config_file::PrivateProfileWriter, initialization::SourceJ
 use immich_folder_watch::{
     check_apply_access_http,
     storage_session::{StartupProfile, StorageSession, UtcTicks},
-    upload_worker::UploadWorker,
+    upload_worker::{ActiveTransfer, UploadWorker},
 };
 use profile::Profile;
 use serde_json::{Value, json};
@@ -23,7 +23,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|scan|watch|updates\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nWatch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|scan|watch|updates\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Watch stops on a line containing stop or when stdin closes.";
 
 fn emit(value: Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
@@ -93,7 +93,7 @@ fn record(
     }
 }
 
-async fn command(profile: &Profile, verb: &str) -> Result<()> {
+async fn command(profile: &Profile, verb: &str, progress: bool) -> Result<()> {
     if matches!(verb, "save" | "apply") {
         return emit(editor::save(profile, verb == "apply").await?);
     }
@@ -205,7 +205,11 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
         let ready_timeout = Duration::from_secs(settings.watch.file_ready_timeout_seconds as u64);
         let mut deadline = tokio::time::Instant::now() + ready_timeout;
         loop {
-            let report = worker.scan(&http).await?;
+            let report = if progress {
+                worker.scan_with_progress(&http, &report_transfer).await?
+            } else {
+                worker.scan(&http).await?
+            };
             if let Some(file_deadline) = report.readiness_deadline {
                 deadline = deadline.max(tokio::time::Instant::from_std(file_deadline));
             }
@@ -289,6 +293,22 @@ async fn main() {
     }
 }
 
+fn report_transfer(active: Option<ActiveTransfer<'_>>) {
+    let transfer = active.map(|item| {
+        json!({
+            "direction": match item.direction {
+                ifw_legacy::TransferDirection::Upload => "upload",
+                ifw_legacy::TransferDirection::Download => "download",
+            },
+            "path": item.path.to_string_lossy(),
+            "position": item.position,
+            "candidates": item.candidates,
+        })
+    });
+    // A disconnected observer cannot change whether the in-flight request commits.
+    let _ = emit(json!({"transfer": transfer}));
+}
+
 async fn run() -> Result<()> {
     let mut args = env::args_os().skip(1).peekable();
     if args.peek().is_none() || args.peek().is_some_and(|s| s == "--help" || s == "-h") {
@@ -305,6 +325,8 @@ async fn run() -> Result<()> {
         .next()
         .and_then(|v| v.into_string().ok())
         .ok_or(USAGE)?;
+    let progress = matches!(verb.as_str(), "scan" | "watch")
+        && args.next_if(|value| value == "--progress").is_some();
     if args.next().is_some()
         || !matches!(
             verb.as_str(),
@@ -323,5 +345,5 @@ async fn run() -> Result<()> {
                            "releaseUrl": release.url, "available": release.newer}),
         );
     }
-    command(&Profile::open(&profile)?, &verb).await
+    command(&Profile::open(&profile)?, &verb, progress).await
 }

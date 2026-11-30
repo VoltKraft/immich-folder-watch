@@ -33,7 +33,37 @@ impl Action {
 
 pub enum Event {
     Report(Value),
+    Transfer(Option<LiveTransfer>),
     Finished(Result<(), String>),
+}
+
+pub struct LiveTransfer {
+    pub label: &'static str,
+    pub path: String,
+    pub position: u64,
+    pub candidates: u64,
+}
+
+impl LiveTransfer {
+    fn read(value: &Value) -> Option<Self> {
+        let label = match value["direction"].as_str()? {
+            "upload" => "Uploading",
+            "download" => "Downloading",
+            _ => return None,
+        };
+        let path = value["path"].as_str()?;
+        let position = value["position"].as_u64()?;
+        let candidates = value["candidates"].as_u64()?;
+        if path.is_empty() || position == 0 || position > candidates {
+            return None;
+        }
+        Some(Self {
+            label,
+            path: path.to_owned(),
+            position,
+            candidates,
+        })
+    }
 }
 
 pub struct Running {
@@ -103,8 +133,12 @@ fn run(
     if let Some(profile) = profile {
         command.arg("--profile").arg(profile);
     }
+    command.arg(action.name());
+    let transfers = matches!(action, Action::Scan | Action::Watch);
+    if transfers {
+        command.arg("--progress");
+    }
     let mut child = command
-        .arg(action.name())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -152,7 +186,20 @@ fn run(
             protocol_error = Some("The worker response is missing its result".into());
             break;
         }
-        if action == Action::Watch {
+        if transfers && let Some(transfer) = value.get("transfer") {
+            let active = if transfer.is_null() {
+                None
+            } else if let Some(active) = LiveTransfer::read(transfer) {
+                Some(active)
+            } else {
+                protocol_error = Some("The worker returned invalid transfer progress".to_owned());
+                break;
+            };
+            if send.send(Event::Transfer(active)).is_err() {
+                break;
+            }
+            wake.notify();
+        } else if action == Action::Watch {
             if send.send(Event::Report(value)).is_err() {
                 break;
             }

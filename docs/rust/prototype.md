@@ -43,7 +43,10 @@ the settings while the connection is being checked, reload the draft.
 For two-way sync, choose `sync` and enter an album name to synchronize a flat
 folder with that album. Leave the album name empty to map immediate
 subdirectories to albums and root media to unassigned assets. Start watching
-to pick up subsequent edits. The worker keeps a local SQLite record of the
+to pick up subsequent edits. During a media transfer the overview shows the
+direction, full file path and position in the current candidate list. A
+candidate can already be synchronized. The final scan totals count completed
+transfers. The worker keeps a local SQLite record of the
 asset ID and transfer history. If the remote inventory fails partway through,
 it preserves files and mappings. Review failures in the activity log.
 
@@ -61,6 +64,9 @@ The worker supports `describe`, `save`, `apply`, `check`, `scan`, `watch` and
 It reads a settings edit as JSON on standard input. Use the revision from
 `describe` when saving. A blank replacement key keeps the existing key.
 A line containing `stop`, or closing standard input, ends a watch session.
+Pass `--progress` after `scan` or `watch` for newline-delimited JSON events.
+A `transfer` object identifies the in-flight request. A null value clears it
+when the request ends. The scan result carries the committed totals and errors.
 
 ## Native checks
 

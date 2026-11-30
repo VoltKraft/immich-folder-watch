@@ -452,7 +452,21 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
         click('Save changes')
         control('Configuration saved', ('label',))
         click('Overview')
-        click('Scan once')
+        gate = server.transfer_gate = sync_flow.TransferGate()
+        try:
+            click('Scan once')
+            for kind, label, filename in [('download', 'Downloading', 'remote.jpg'),
+                                          ('upload', 'Uploading', 'local.jpg')]:
+                assert gate.started[kind].wait(15)
+                control(label, ('label',))
+                control(str(both / filename), ('label',))
+                control('File in this pass', ('label',), prefix=True)
+                snapshot('active-' + kind)
+                gate.resume[kind].set()
+        finally:
+            for event in gate.resume.values():
+                event.set()
+            server.transfer_gate = None
         control('1 uploaded  ·  1 downloaded', ('label',), prefix=True)
         assert (both / 'remote.jpg').read_bytes() == sync_flow.EXISTING
         assert server.uploads == [sync_flow.NEW] and server.assets['local-id']['album'] == sync_flow.COLLECTION
@@ -480,6 +494,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
                    'uploadedBytes': len(PHOTO), 'albumAssignments': peer.assignments, 'savedFolderReopened': True,
                    'activityAfterRestart': True, 'uploadAllAfterRestart': True, 'scanAfterRestart': True,
                    'twoWayUploadedBytes': len(sync_flow.NEW), 'twoWayDownloadedBytes': len(sync_flow.EXISTING),
+                   'liveFileProgress': ['download', 'upload'],
                    'germanAfterRestart': True, 'scanNotification': completed_notice}
         if check_autostart:
             summary['confirmedXdgAutostartEnableDisable'] = True

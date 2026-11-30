@@ -33,6 +33,42 @@ const READ_ONE: MappingReadBudget = MappingReadBudget {
     max_bytes: 1 << 20,
 };
 
+/// The current media request and its position in the ordered candidate list.
+/// A candidate may already be synchronized or become ineligible before transfer.
+pub struct ActiveTransfer<'a> {
+    pub direction: TransferDirection,
+    pub path: &'a Path,
+    pub position: usize,
+    pub candidates: usize,
+}
+
+type ProgressObserver<'a> = &'a (dyn Fn(Option<ActiveTransfer<'_>>) + Sync);
+
+struct CandidateProgress<'a> {
+    observer: ProgressObserver<'a>,
+    position: usize,
+    candidates: usize,
+}
+
+impl CandidateProgress<'_> {
+    async fn transfer<T>(
+        &self,
+        direction: TransferDirection,
+        path: &Path,
+        request: impl std::future::Future<Output = T>,
+    ) -> T {
+        (self.observer)(Some(ActiveTransfer {
+            direction,
+            path,
+            position: self.position,
+            candidates: self.candidates,
+        }));
+        let result = request.await;
+        (self.observer)(None);
+        result
+    }
+}
+
 #[derive(Debug, Default)]
 pub struct ScanReport {
     pub uploaded: usize,
@@ -322,6 +358,15 @@ impl UploadWorker {
     /// Run on the application worker thread. Each pass observes new and changed
     /// files and handles one batch after debounce, rechecking the same open file.
     pub async fn scan(&mut self, http: &AccessHttp<'_>) -> io::Result<ScanReport> {
+        self.scan_with_progress(http, &|_| {}).await
+    }
+
+    /// Observe live requests independently of the durable result of the scan.
+    pub async fn scan_with_progress(
+        &mut self,
+        http: &AccessHttp<'_>,
+        observer: &(dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
+    ) -> io::Result<ScanReport> {
         let mut report = ScanReport::default();
         for index in 0..self.sources.len() {
             let (before, rest) = self.sources.split_at_mut(index);
@@ -340,6 +385,7 @@ impl UploadWorker {
                     self.oldest_first,
                     reconcile::OtherSources { before, after },
                     &mut report,
+                    observer,
                 )
                 .await
             {
@@ -347,18 +393,20 @@ impl UploadWorker {
                 Err(error) => report.error(&source.path, &error.message),
             }
         }
-        self.scan_uploads(http, report).await
+        self.scan_uploads(http, report, observer).await
     }
 
     #[cfg(test)]
     async fn scan_with(&mut self, http: &impl UploadRemote) -> io::Result<ScanReport> {
-        self.scan_uploads(http, ScanReport::default()).await
+        self.scan_uploads(http, ScanReport::default(), &|_| {})
+            .await
     }
 
     async fn scan_uploads(
         &mut self,
         http: &impl UploadRemote,
         mut report: ScanReport,
+        observer: ProgressObserver<'_>,
     ) -> io::Result<ScanReport> {
         let mut ready = Vec::new();
         for (index, source) in self.sources.iter_mut().enumerate() {
@@ -382,13 +430,27 @@ impl UploadWorker {
                 .then(left.relative.cmp(&right.relative))
         });
         let mut transfers = 0;
-        for candidate in ready {
+        let candidates = ready.len();
+        for (index, candidate) in ready.into_iter().enumerate() {
             if transfers >= self.batch {
                 report.pending += 1;
                 continue;
             }
             let source = &mut self.sources[candidate.source];
-            let result = process(http, &self.storage, &self.account, source, &candidate).await;
+            let progress = CandidateProgress {
+                observer,
+                position: index + 1,
+                candidates,
+            };
+            let result = process(
+                http,
+                &self.storage,
+                &self.account,
+                source,
+                &candidate,
+                &progress,
+            )
+            .await;
             let observation = source
                 .files
                 .get_mut(&candidate.relative)
@@ -770,6 +832,7 @@ async fn process(
     account: &str,
     source: &mut Source,
     item: &Candidate,
+    progress: &CandidateProgress<'_>,
 ) -> Result<Outcome, Failure> {
     let relative = item
         .relative
@@ -833,7 +896,13 @@ async fn process(
         created_ticks: created.ticks(),
         modified_ticks: item.fingerprint.modified.ticks(),
     };
-    let asset = http.upload(Arc::clone(&media), info).await?;
+    let asset = progress
+        .transfer(
+            TransferDirection::Upload,
+            &full,
+            http.upload(Arc::clone(&media), info),
+        )
+        .await?;
     assign_album(http, &album, asset.as_deref()).await?;
     let selected = media
         .lock()

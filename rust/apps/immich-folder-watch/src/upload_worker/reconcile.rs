@@ -297,6 +297,7 @@ impl Source {
         oldest: bool,
         others: OtherSources<'_>,
         report: &mut ScanReport,
+        observer: ProgressObserver<'_>,
     ) -> Result<bool, Failure> {
         let root = self.held_root()?;
         self.release_unlinked_files()?;
@@ -438,7 +439,8 @@ impl Source {
         self.missing_since
             .retain(|path, _| self.confirmed.contains_key(path));
         let mut stable_local = None;
-        for remote in files {
+        let candidates = files.len();
+        for (index, remote) in files.into_iter().enumerate() {
             let canonical = self.path_key(&remote.path);
             let row = mappings.get(&canonical);
             if !self.selects_sync_mapping(&remote.path, &remote.album) {
@@ -507,8 +509,13 @@ impl Source {
                 self.blocked.insert(self.path_key(&remote.path));
                 continue;
             }
+            let progress = CandidateProgress {
+                observer,
+                position: index + 1,
+                candidates,
+            };
             match self
-                .pull_file(http, storage, account, &root, &remote, row)
+                .pull_file(http, storage, account, &root, &remote, row, &progress)
                 .await
             {
                 Ok(true) => report.downloaded += 1,
@@ -546,6 +553,7 @@ impl Source {
         Ok(true)
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn pull_file(
         &mut self,
         http: &AccessHttp<'_>,
@@ -554,6 +562,7 @@ impl Source {
         root: &Directory,
         remote: &RemoteFile,
         row: Option<&SyncEntry>,
+        progress: &CandidateProgress<'_>,
     ) -> Result<bool, Failure> {
         let name = remote
             .path
@@ -629,8 +638,12 @@ impl Source {
             before
         } else {
             let mut stage = parent.begin_download(name)?;
-            let result = http
-                .download_asset(&remote.asset.id, &mut ReservedSpace(&mut stage))
+            let result = progress
+                .transfer(
+                    TransferDirection::Download,
+                    &self.path.join(&remote.path),
+                    http.download_asset(&remote.asset.id, &mut ReservedSpace(&mut stage)),
+                )
                 .await;
             if let Err(error) = result {
                 stage.cancel()?;

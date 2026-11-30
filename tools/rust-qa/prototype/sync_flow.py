@@ -24,6 +24,18 @@ CREATED = "2020-02-03T04:05:06.0000000Z"
 MODIFIED = "2020-02-04T04:05:06.0000000Z"
 
 
+class TransferGate:
+    """Hold each media response until the client observer sees the in-flight file."""
+    def __init__(self):
+        self.started = {kind: threading.Event() for kind in ("upload", "download")}
+        self.resume = {kind: threading.Event() for kind in self.started}
+
+    def hold(self, kind):
+        self.started[kind].set()
+        if not self.resume[kind].wait(30):
+            raise TimeoutError(f"No observer released the {kind} response")
+
+
 class Peer(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
@@ -53,6 +65,8 @@ class Peer(BaseHTTPRequestHandler):
                 return self.reply(200, {"id": parts[3], "isTrashed": row["trashed"]})
             if parts[4] == "original":
                 self.server.originals.append(parts[3])
+                if gate := getattr(self.server, "transfer_gate", None):
+                    gate.hold("download")
                 return self.reply(200, row["bytes"])
         return self.reply(404, {})
 
@@ -102,6 +116,8 @@ class Peer(BaseHTTPRequestHandler):
             self.server.assets["local-id"] = {
                 "name": file.get_filename(), "bytes": data, "trashed": False, "album": None,
             }
+            if gate := getattr(self.server, "transfer_gate", None):
+                gate.hold("upload")
             return self.reply(201, {"id": "local-id"})
         return self.reply(404, {})
 
@@ -142,6 +158,38 @@ class Peer(BaseHTTPRequestHandler):
         return self.reply(400, {})
 
 
+def scan_with_progress(argv, env, peer, media):
+    gate = peer.transfer_gate = TransferGate()
+    with subprocess.Popen([*argv, "scan", "--progress"], stdout=subprocess.PIPE,
+                          stderr=subprocess.PIPE, encoding="utf-8", env=env) as proc:
+        reports = queue.Queue()
+        def read():
+            for line in proc.stdout:
+                reports.put(json.loads(line))
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
+        try:
+            for kind, filename in (("download", "remote.jpg"), ("upload", "local.jpg")):
+                assert gate.started[kind].wait(15), f"Missing {kind} request"
+                active = reports.get(timeout=5)["transfer"]
+                assert active["direction"] == kind and Path(active["path"]) == media / filename, active
+                assert 1 <= active["position"] <= active["candidates"], active
+                assert proc.poll() is None
+                gate.resume[kind].set()
+                assert reports.get(timeout=5) == {"transfer": None}
+            result = reports.get(timeout=10)
+            assert proc.wait(timeout=5) == 0, proc.stderr.read()
+            reader.join(3)
+            assert reports.empty() and not reader.is_alive()
+            return result
+        finally:
+            for event in gate.resume.values():
+                event.set()
+            peer.transfer_gate = None
+            if proc.poll() is None:
+                proc.kill()
+
+
 def trial(worker, folder, peer):
     profile, media = folder / "profile", folder / "media"
     media.mkdir()
@@ -166,7 +214,7 @@ def trial(worker, folder, peer):
                  sources=[{"path": str(media), "mode": "sync", "albumName": "Summer", "extensions": [".jpg"]}])
     call("save", draft)
     (media / "local.jpg").write_bytes(NEW)
-    first = call("scan")
+    first = scan_with_progress(argv, env, peer, media)
     assert first["uploaded"] == first["downloaded"] == 1 and first["failed"] == 0, first
     assert peer.uploads == [NEW] and peer.assets["local-id"]["album"]
     assert (media / "remote.jpg").read_bytes() == EXISTING
@@ -239,7 +287,8 @@ def trial(worker, folder, peer):
         if watch.poll() is None:
             watch.kill()
             watch.wait()
-    return {"uploaded": 1, "downloaded": 1, "duplicateTransfersAfterRestart": 0,
+    return {"uploaded": 1, "downloaded": 1, "liveUploadAndDownloadProgress": True,
+            "duplicateTransfersAfterRestart": 0,
             "incompleteInventoryPreservedBoth": True, "albumMembershipLossPreservedOriginal": True,
             "trashRequests": peer.trash, "tombstones": len(rows()), "restoredTimestamp": expected_time}
 

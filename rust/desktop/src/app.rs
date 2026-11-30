@@ -51,6 +51,7 @@ pub struct App {
     status: String,
     error: bool,
     transfer: Option<String>,
+    active_transfer: Option<controller::LiveTransfer>,
     last_sync: Option<String>,
     autostart: Option<Result<bool, String>>,
     autostart_request: Option<std::sync::mpsc::Receiver<Result<bool, String>>>,
@@ -93,6 +94,7 @@ impl App {
             status: String::new(),
             error: false,
             transfer: None,
+            active_transfer: None,
             last_sync: None,
             autostart: None,
             autostart_request: None,
@@ -211,9 +213,11 @@ impl App {
         while let Some(running) = self.running.as_ref() {
             let action = running.action;
             match running.events.try_recv() {
+                Ok(Event::Transfer(active)) => self.active_transfer = active,
                 Ok(Event::Report(value)) => self.report(action, value),
                 Ok(Event::Finished(result)) => {
                     self.running = None;
+                    self.active_transfer = None;
                     self.stopping = false;
                     match result {
                         Err(e) => {
@@ -257,6 +261,7 @@ impl App {
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     self.running = None;
+                    self.active_transfer = None;
                     self.notice("The worker controller exited unexpectedly".into(), true);
                     break;
                 }
@@ -551,6 +556,16 @@ impl App {
                 }
             }
         });
+        if let Some(active) = &self.active_transfer {
+            ui.strong(tr(ui, active.label));
+            ui.label(&active.path);
+            ui.label(format!(
+                "{} {}/{}",
+                tr(ui, "File in this pass"),
+                active.position,
+                active.candidates
+            ));
+        }
         if let Some(stamp) = &self.last_sync {
             ui.label(format!("{}: {stamp}", tr(ui, "Last successful sync")));
         }
@@ -602,13 +617,7 @@ impl App {
         };
         ui.separator();
         ui.push_id(index, |ui| {
-            self.dirty |= text_field(
-                ui,
-                source,
-                "path",
-                "Local folder",
-                "Full path to a folder",
-            );
+            self.dirty |= text_field(ui, source, "path", "Local folder", "Full path to a folder");
             if ui.button(tr(ui, "Choose folder…")).clicked() {
                 self.picker = Some((index, crate::picker::start(frame, ui.ctx().clone())));
             }
