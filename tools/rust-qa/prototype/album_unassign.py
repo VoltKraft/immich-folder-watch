@@ -91,6 +91,12 @@ def statuses(root):
     return {Path(path).name.lower(): status for path, status in rows}
 
 
+def mapping_rows(root):
+    uri = (root / "profile/active/sync-state.db").as_uri() + "?mode=ro"
+    with closing(sqlite3.connect(uri, uri=True)) as db:
+        return db.execute("SELECT rowid, * FROM sync_entries ORDER BY rowid").fetchall()
+
+
 def late_mount(case, root, third, local, other, resources):
     target = third / "nested" / "alias"
     original = local.parent
@@ -137,12 +143,23 @@ def run_case(worker, case, root, peer):
         sources.append(dict(source(third, "sync"), excludeDirectories=["One"]))
     local, other = first / "photo.jpg", second / "photo.jpg"
     row = peer.assets["photo"]
+    stop_reason = None
+    if case == "unsafe-peer-link":
+        stop_reason = ("reparse points" if os.name == "nt" else "symbolic links") + " are outside the watch grant"
+    elif case == "deep-inbox":
+        stop_reason = "watch tree exceeds 128 levels"
+    expected_error = (f"Could not preserve all pending uploads before stopping (1 errors): {third}: {stop_reason}"
+                      if stop_reason else None)
     with ExitStack() as resources:
-        observe = resources.enter_context(watching(worker, root, peer, sources))
+        observe = resources.enter_context(watching(worker, root, peer, sources, expected_stop_error=expected_error))
         observe(lambda _: local.exists() and other.exists() and
                 statuses(root) == ({"first": 0, "second": 0, "third": 0} if case == "album-folders"
                                     else {"first": 0, "second": 0}), "private copies")
         assert local.read_bytes() == other.read_bytes() == ORIGINAL
+        if stop_reason:
+            original_files = [path.stat() for path in (local, other)]
+            original_rows = mapping_rows(root)
+            assert len(original_rows) == 2
         if case == "cold":
             pass
         elif case == "replaced-album":
@@ -278,6 +295,13 @@ def run_case(worker, case, root, peer):
     assert other.read_bytes() == row["bytes"] == ORIGINAL and not row["trashed"]
     result = {"firstLocalCopy": "moved to recovery" if expected else "preserved", "otherCopyIntact": True,
               "remoteOriginalIntact": True, "serverMutations": peer.mutations}
+    if stop_reason:
+        assert mapping_rows(root) == original_rows and row["albums"] == {"two"}
+        for path, before in zip((local, other), original_files, strict=True):
+            after = path.stat()
+            assert os.path.samestat(before, after) and before.st_mtime_ns == after.st_mtime_ns
+        result["finalInventory"] = {"stopExit": 1, "source": "third", "reason": stop_reason,
+                                    "sameFiles": True, "completeMappingRowsPreserved": True}
     if case == "unsafe-peer-link":
         result["additionalOriginalRequestsAcrossTwoRefusedScans"] = len(peer.originals) - original_calls - 1
     return result

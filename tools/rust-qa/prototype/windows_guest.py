@@ -184,7 +184,8 @@ def exercise(report, inputs):
                                         text=True, encoding="utf-8", capture_output=True, env=env,
                                         timeout=480 if name == "largeFolderMoves" else 180)
                 if result.returncode:
-                    raise RuntimeError(result.stderr[-5000:])
+                    diagnostic = result.stderr.strip() or result.stdout.strip()
+                    raise RuntimeError(diagnostic[-5000:] or f"{script} exited with status {result.returncode}")
                 report[name] = json.loads(result.stdout)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors[name] = str(exc)

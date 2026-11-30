@@ -2,6 +2,72 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Native packages at `286048c`
+
+In this revision, an orderly Stop or Quit makes a final local inventory of
+the `uploadNew` folders. After reopening the same profile the worker uploads
+a verified arrival once. A file first added during downtime stays part of
+the startup baseline. The disposable Linux trial also removed a configured
+folder before Stop. The worker reported the unavailable source and still
+resumed the good source's upload. The Linux workspace passed 362 tests
+and four separately invoked HTTPS tests passed with the private trust fixtures.
+[First launch and folder settings](rust/prototype.md) ·
+[Final inventory and restart trial](../tools/rust-qa/prototype/upload_new_final_inventory.py).
+
+| Platform | Archive under `artifacts/rust/prototype/286048c/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `68b76229a06181c97dce26231bf5e557cd47a101a274c28ecec2def731b6b5c6` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `50ac75928a77916036f6a8e72ccab6b6e33c2e25a33d5d87129547d68d4ef5bd` |
+
+A standard user extracted the ZIP on the local Windows Server 2025 x64 VM
+with 2048 MiB RAM. The editor opened its default profile, handled a second
+launch and quit normally. All 15 worker groups passed, including the
+independently repeated album suite with its updated expectation for a
+refused NTFS junction. All 14 album cases preserved the expected files and
+server state. The pending-original trial recorded one upload after each
+kind of orderly stop. The disconnected album arrived after 10.099 seconds,
+and two album polls left a 28-second local batch due at 28.797 seconds.
+The English and German editors held one open local failure across the
+album poll and cleared it when the same watcher uploaded the corrected file.
+The guest shut down normally and released its slot. The Windows record is
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-286048c/verified.json`
+(SHA-256 `aab0e1545970ea5cf260c1f38ad007af6b0c0b5c36ed75f981b10fdf6c4521c1`).
+
+On GNOME 51.1 Wayland, a new photo arrived in the 17th source after the
+last scan. The user selected Stop and the editor confirmed it in 0.725
+seconds. The private peer received the original once across two subsequent
+starts. A second photo created after the editor confirmed Stop stayed
+local. The original configuration and single SQLite mapping survived Quit.
+The native record is `artifacts/rust/prototype/286048c/gnome-qualification/verification.json`
+(SHA-256 `e14e52d644ef08d8f9f9ac242087845f6dbf7321965458bf99aca761e43577bd`).
+
+Against isolated Immich 3.4.2, two receiving profiles downloaded identical
+originals from one upload. Realtime delivery took 1.008 seconds from upload
+start. With a scoped key and a 120-second local batch, the download arrived
+10.774 seconds after the initial album inventory. The restart retained a
+single asset. Removing it from the test album preserved the server original.
+Moving it to the Immich trash left a recoverable original. The combined
+Linux record is `artifacts/rust/prototype/286048c/linux-verification.json`
+(SHA-256 `2ce7a268eef9b188c6eded327d01674a02bbbebf8a246c1d345aa7cbf63d02bf`).
+
+The original album suite expected every Stop to succeed. Its intentional
+symlink outside a source now produces the final-inventory error. The updated
+fixture checks the exact refusal, source, two complete mapping rows, file
+identities and original bytes. All 14 default Linux album cases and the
+separate depth-limit case passed against the same executable.
+[Album safety trial](../tools/rust-qa/prototype/album_unassign.py).
+
+Use synthetic media with a separate test account and prototype profile. A
+local deletion outside the 256 held files per source preserves the Immich
+original. A permanently purged remote asset returning HTTP 404 preserves
+its local copy. Installed-profile migration, ARM and the remaining desktop
+and release-candidate checks are open. [Known limits](rust/prototype.md#prototype-limitations).
+
+On the binary revision, both hosted CodeQL configurations failed the check
+that compares extraction diagnostics with the Git source inventory. The
+analysis coverage gate remains open alongside the previously accepted open
+HTTP Digest proxy findings. [CodeQL run for the prototype](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46494616305).
+
 ### Native packages at `14ffc19`
 
 Extract the entire archive and open `immich-folder-watch.exe` on Windows or

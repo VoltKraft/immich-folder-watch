@@ -37,7 +37,7 @@ def source(path, mode, album="", *, remove=False):
 
 
 @contextmanager
-def watching(worker, home, peer, sources):
+def watching(worker, home, peer, sources, *, expected_stop_error=None):
     args = [str(worker), "--profile", str(home / "profile")]
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
     env["NO_PROXY"] = "127.0.0.1"
@@ -91,7 +91,13 @@ def watching(worker, home, peer, sources):
                 proc.wait()
                 raise
             reader.join(timeout=3)
-            assert status == 0 and not reader.is_alive(), proc.stderr.read()
+            diagnostic = proc.stderr.read()
+            assert not reader.is_alive(), diagnostic
+            if expected_stop_error is None:
+                assert status == 0, (status, diagnostic)
+            else:
+                assert status == 1, (status, diagnostic)
+                assert json.loads(diagnostic) == {"error": expected_stop_error}, diagnostic
 
 
 def overlap(worker, root, peer):

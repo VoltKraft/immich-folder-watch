@@ -96,6 +96,40 @@ pending uploads across a normal Stop.
 [Real-server comparison](../../tools/rust-qa/prototype/immich_server.py) ·
 [Shipping observer](../../tools/rust-qa/prototype/shipping-handover/album_poll.py).
 
+On the local Windows Server 2025 x64 VM, the same native worker at
+`14ffc19` received its first polled original after 10.088 seconds. Across
+two album polls in a 28-second batch it uploaded the pending local photo
+at 28.804 seconds. A previously rejected local upload remained visible and
+produced one log entry. The subsequent corrected upload succeeded.
+
+### Keeping a late uploadNew arrival across an orderly Stop
+
+At `14ffc19`, the portable test package could stop after a new local file
+arrived but before the next scheduled inventory. With 16 native watches,
+the file in the 17th source then became part of the next startup baseline.
+The peer received zero uploads for it after either a Stop command or EOF.
+
+At `286048c`, the worker observes its filtered `uploadNew` folders once
+more under the existing writer lease. It records pending file identities
+before reporting a successful Stop. The next process checks the root,
+file identity and change stamp before admitting the upload. A missing
+source reports a Stop error after pending work from other sources is saved.
+Files first added after Stop, offline replacements and offline edits stay
+out of the upload queue.
+
+On GNOME Wayland, a new file in the 17th folder produced no media request
+before the user stopped the worker. After two starts, the peer had one copy
+of the file and SQLite contained its single mapping. The Ubuntu-built
+worker repeated the trial using both ways to stop the process and checked
+an unavailable source alongside a healthy source. On Windows Server 2025
+x64 with NTFS, Stop returned in 0.120 seconds and EOF in 0.066 seconds.
+The peer received one original after each restart and no duplicates.
+An abrupt process exit
+can bypass the final inventory. A directory can also receive a new file
+after its final observation.
+[Worker stop and restart trial](../../tools/rust-qa/prototype/upload_new_final_inventory.py) ·
+[Ordinary desktop control](../../tools/rust-qa/prototype/gnome_final_inventory.py).
+
 ### Permission results in the x64 prototype editor
 
 The package at `9c115b9` continued to display a successful upload permission
