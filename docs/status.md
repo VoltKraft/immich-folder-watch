@@ -32,9 +32,16 @@ user. Its ZIP has SHA-256
 The Linux archive has SHA-256
 `3863d0dc3811e40a90998e772e183cdc1d57a594442a0d0f649410856be0417e`.
 
-At `3461d26` the worker reported the current upload and download
-while a private peer deliberately held each response. The existing CLI
-continues to return one scan result unless live events are requested.
+At `3461d26` the packaged GNOME desktop displayed the actual path, direction
+and candidate position while a private peer held each media response. The
+existing CLI returns one scan result unless live events are requested.
+The first desktop test observer looked for a command ending in `watch`.
+The rerun identified the complete `watch --progress` command and passed
+both transfers, close/reopen, notification, chooser and autostart checks.
+The isolated Immich 3.4.2 server accepted an inbox upload while refusing
+the requested album assignment. The worker retained the local original
+until a permitted retry assigned the same asset ID. A restarted scan found
+one server original with its initial bytes. [Real server fixture](../tools/rust-qa/prototype/immich_server.py).
 
 The [release candidate requirements](project.md#m-rust-implementation-20261114)
 remain open. Two independent Fedora x64 offline resolutions at `d09bab4`

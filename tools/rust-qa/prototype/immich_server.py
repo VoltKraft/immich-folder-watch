@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import queue
 import secrets
+import sqlite3
 import struct
 import subprocess
 import tempfile
@@ -15,6 +16,7 @@ import time
 from urllib import request
 import uuid
 import zlib
+from contextlib import closing
 
 
 SERVER = "ghcr.io/immich-app/immich-server@sha256:fc880c1bf665b4aab1e74c15e56ab871225989cd546536e6b77e771869af06bd"
@@ -74,17 +76,18 @@ def trial(worker, root, peer):
 
     limited = new_key(PERMISSIONS)
     socket_key = new_key(["all"])
+    upload_only = new_key(["asset.upload", "album.read"])
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
     album = "Private test album"
     profile, other, src, dst = (root / p for p in ("uploader", "receiver", "media", "download"))
     src.mkdir()
     dst.mkdir()
 
-    def run(selected, verb, draft=None):
+    def run(selected, verb, draft=None, *, success=True):
         proc = subprocess.run([worker, "--profile", selected, verb], text=True, capture_output=True,
                               input="" if draft is None else json.dumps(draft), timeout=40, env=env)
-        assert not any(key in proc.stdout + proc.stderr for key in (limited, socket_key, token))
-        if proc.returncode:
+        assert not any(key in proc.stdout + proc.stderr for key in (limited, socket_key, upload_only, token))
+        if (proc.returncode == 0) != success:
             raise AssertionError((verb, proc.stdout, proc.stderr))
         return json.loads(proc.stdout)
 
@@ -146,13 +149,45 @@ def trial(worker, root, peer):
     assert not (dst / "first.png").exists() and (dst / "second.png").read_bytes() == second
     assert (src / "first.png").read_bytes() == picture
     assert peer.call("GET", "/assets/" + first["id"] + "/original", headers=headers, raw=True) == picture
+
+    # An upload can succeed while the requested album membership is refused.
+    # Keep the local inbox original until the server accepts the complete operation.
+    inbox_profile, inbox = root / "inbox-profile", root / "inbox"
+    inbox.mkdir()
+    inbox_bytes = png()
+    original = inbox / "inbox.png"
+    original.write_bytes(inbox_bytes)
+    draft = run(inbox_profile, "describe")
+    draft.update(serverUrl=peer.url, allowInsecureHttp=True, apiKey=upload_only,
+                 maxAttempts=1, sources=[{"mode": "uploadAll", "path": str(inbox),
+                     "albumName": album, "extensions": [".png"], "deleteAfterUpload": True}])
+    run(inbox_profile, "save", draft)
+    denied = run(inbox_profile, "scan", success=False)
+    assert denied["failed"] and denied["uploaded"] == 0
+    assert original.read_bytes() == inbox_bytes
+    with closing(sqlite3.connect(inbox_profile / "active" / "sync-state.db")) as db:
+        assert db.execute("SELECT count(*) FROM sync_entries").fetchone() == (0,)
+    def inbox_assets(selection):
+        records = peer.call("POST", "/search/metadata", dict(selection, page=1), headers)
+        return [row["id"] for row in records["assets"]["items"] if row["originalFileName"] == original.name]
+    uploaded_id, = inbox_assets({})
+    assert not inbox_assets({"albumIds": [chosen]})
+    assert peer.call("GET", "/assets/" + uploaded_id + "/original", headers=headers, raw=True) == inbox_bytes
+    run(inbox_profile, "apply", dict(run(inbox_profile, "describe"), apiKey=limited))
+    assert run(inbox_profile, "scan")["uploaded"] == 1 and not original.exists()
+    assert run(inbox_profile, "scan")["uploaded"] == 0
+    assert inbox_assets({}) == inbox_assets({"albumIds": [chosen]}) == [uploaded_id]
+    assert peer.call("GET", "/assets/" + uploaded_id + "/original", headers=headers, raw=True) == inbox_bytes
+    with closing(sqlite3.connect(inbox_profile / "active" / "sync-state.db")) as db:
+        assert db.execute("SELECT count(*) FROM sync_entries").fetchone() == (0,)
     with worker.open("rb") as executable:
         digest = hashlib.file_digest(executable, "sha256").hexdigest()
     return {"server": peer.call("GET", "/server/version", headers=headers), "serverImage": SERVER,
             "workerSha256": digest,
             "permissionChecks": 10, "sameBytesAtServerAndReceiver": True, "duplicateAfterRestart": False,
             "watchScanIntervalSeconds": 120, "realtimeDeliverySeconds": round(elapsed, 3),
-            "remoteTrashRemovedOnlyItsLocalCopy": True, "originalRecoverableFromTrash": True}
+            "remoteTrashRemovedOnlyItsLocalCopy": True, "originalRecoverableFromTrash": True,
+            "inboxKeptUntilAlbumConfirmed": True, "inboxServerOriginalUnchangedAfterRestart": True}
 
 
 def main():
