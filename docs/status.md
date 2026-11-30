@@ -2,6 +2,60 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable profile protection at `16f8c53`
+
+The Windows x64 package is
+`artifacts/rust/prototype/16f8c53/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `6ab0cea1385926c9231c088fa9ad5775ce5e5a39768efae3e96f156babc3956e`).
+On the local Windows Server 2025 x64 VM with 2048 MiB RAM, the standard user
+expanded the ZIP, verified its checksums and opened the editor. The second
+launch and Quit exited normally and the saved default profile reopened.
+The installed data folder and tested aliases, including NTFS junctions,
+were protected before profile creation. Inspection reported one folder from
+a synthetic active WAL profile and preserved the original files and their IDs.
+The package and guard observations are in
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-16f8c53/{ordinary-package,profile-guard}/guest.json`.
+All 16 native worker test groups passed on the same guest, including an
+upload and a download with zero duplicate transfers after restart, live
+file changes, album updates, retry handling and Stop during an unanswered
+status ping. See `product/guest.json` alongside the package observations.
+The guest shut down normally and released the shared VM slot. The consolidated
+Windows `verified.json` has SHA-256
+`e0418289bf71453313afabd1aade4dbc2f02f814a083ae23751f939588ef3179`.
+
+The Linux x64 package is
+`artifacts/rust/prototype/16f8c53/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `56e5f05dfe55a2d1e3c69885e9569d20147fc0df0e47c4bac7924a1cd61e5708`).
+On GNOME Wayland, a user selected a folder in the native chooser, applied
+the connection and uploaded a 378-byte PNG to an isolated Immich 3.4.2
+server. Relaunching the packaged editor recovered the folder and last sync
+time with exactly one asset on the server. Both processes quit normally.
+The packaged worker's two-way trial completed an upload and a download,
+preserved both originals after an incomplete inventory, and repeated
+neither transfer after restart. An orderly Stop and EOF each preserved a
+newly arrived photo. A Stop also completed during an unanswered status ping.
+
+The corrected protection passed on a casefold-enabled tmpfs, including
+the origin of a mount inside each protected profile. The signed Flatpak
+3.0.4 read back both mappings after the controlled handover using this
+packaged worker. The Linux native receipt is
+`artifacts/rust/prototype/16f8c53/native-tests/verified.json`
+(SHA-256 `18ffa33774485b08097a5a4d8272b975039b1303b94760c2fb6ba08df470eb99`).
+The Linux workspace passed 366 tests. Its separately exercised native HTTPS
+test binary matched the rebuilt executable byte for byte across the
+Linux-only directory change. All four private TLS cases passed.
+[First launch and known limits](rust/prototype.md).
+
+The complete Windows CodeQL configuration for the package revision
+extracted all 174 files and reported zero alerts. The Linux configuration
+reported the two previously deferred Digest proxy findings and zero SQLite
+cleartext-storage alerts. It extracted 173 of 174 files successfully.
+The remaining diagnostic was a macro expansion in the Windows-only
+junction test helper. The follow-up places the respective test functions
+under their platform attributes. Both Linux profile-location unit tests
+passed. The new extraction result is pending.
+[Full CodeQL run for the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46502873741).
+
 ### Read-only inspection before a profile handover
 
 The normal worker now checks the selected location before creating a private

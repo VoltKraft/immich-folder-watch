@@ -66,6 +66,19 @@ The table tracks formal release-candidate gates. The portable x64 prototype
 already exercises uploads, bidirectional sync and both desktop interfaces
 while their full stage evaluations are pending. RW-08 is outside this goal.
 
+### Inspecting and protecting an installed profile from the portable worker
+
+The explicit `inspect-legacy DIRECTORY` command opens the selected
+configuration for reading and reports the occupied SQLite names. On Linux
+x64 the `16f8c53` package preserved a concurrent WAL writer's files, and
+the signed 3.0.4 Flatpak read both mappings after the controlled two-way
+handover. In the startup regression, normal profile creation refused both a
+casefold alias and the original location of a subtree mounted below an
+installed data directory. A neighboring private profile opened on the same
+filesystem. A read-only inspection grants no writer admission.
+[Package results](../status.md#portable-profile-protection-at-16f8c53) ·
+[Command and output](prototype.md#inspect-a-net-test-profile).
+
 ### Remote album polling on a long local batch interval
 
 The worker at `660cb1d` queried the test album at startup. When the peer

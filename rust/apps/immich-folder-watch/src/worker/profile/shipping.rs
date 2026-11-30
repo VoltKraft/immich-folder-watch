@@ -91,20 +91,20 @@ mod tests {
     use super::*;
     use std::{fs, time::SystemTime};
 
+    #[cfg(unix)]
     fn alias(target: &Path, link: &Path) {
-        #[cfg(unix)]
         std::os::unix::fs::symlink(target, link).unwrap();
-        #[cfg(windows)]
-        assert!(
-            std::process::Command::new("cmd.exe")
-                .args(["/d", "/c", "mklink", "/J"])
-                .arg(link)
-                .arg(target)
-                .output()
-                .unwrap()
-                .status
-                .success()
-        );
+    }
+
+    #[cfg(windows)]
+    fn alias(target: &Path, link: &Path) {
+        let result = std::process::Command::new("cmd.exe")
+            .args(["/d", "/c", "mklink", "/J"])
+            .arg(link)
+            .arg(target)
+            .output()
+            .unwrap();
+        assert!(result.status.success());
     }
 
     #[test]
