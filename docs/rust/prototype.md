@@ -143,6 +143,8 @@ the editor keeps background monitoring active. Open the program again to show
 the current session. Quit stops its worker. Open logs follows the saved settings.
 For file logging it opens the configured directory when available. Relative
 paths use the configuration base of the running worker, including after import.
+New Rust entries go to `immich-folder-watch-rust-YYYYMMDD.log` beside existing
+.NET and earlier Rust logs. The date is UTC.
 On Windows it opens Event Viewer when the project's event source is available.
 GNOME journal logging and an unavailable destination show
 the latest saved worker activity together with the desktop session log.

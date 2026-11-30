@@ -230,7 +230,7 @@ pub fn record(
     }
     let time = now()?;
     let directory = Directory::open_root(live)?.ensure_directory(OsStr::new(LOG_DIR))?;
-    let name = format!("immich-folder-watch-{}.log", time[..10].replace('-', ""));
+    let day = time[..10].replace('-', "");
     let category = "Worker";
     let record = Record {
         level,
@@ -249,6 +249,8 @@ pub fn record(
             if !sink.same_directory(&directory)? {
                 let mut line = Vec::new();
                 record.write_file(&mut line, &time)?;
+                // The shipping .NET logger already owns the unprefixed daily name here.
+                let name = format!("immich-folder-watch-rust-{day}.log");
                 append_line(&sink, &path, &name, &line)?;
             }
             Ok(())
@@ -267,6 +269,7 @@ pub fn record(
         message: &message,
     }
     .write_file(&mut line, &time)?;
+    let name = format!("immich-folder-watch-{day}.log");
     append_line(&directory, &live.join(LOG_DIR), &name, &line)
 }
 
@@ -490,6 +493,77 @@ mod tests {
             "activity"
         );
         assert_eq!(std::fs::read(file).unwrap(), b"unrelated private text");
+    }
+
+    #[test]
+    fn external_records_coexist_with_the_shipping_daily_file_and_keep_private_history_readable() {
+        let p = Private::new();
+        let logs = p.0.join("logs");
+        std::fs::create_dir(&logs).unwrap();
+        let time = now().unwrap();
+        let day = time[..10].replace('-', "");
+        let name = format!("immich-folder-watch-{day}.log");
+        let shipping = logs.join(&name);
+        // FileLoggerProvider appends timestamped UTF-8 lines without a format header.
+        let original =
+            format!("{time} [Information] WorkerService: Folder monitoring started.\r\n");
+        std::fs::write(&shipping, &original).unwrap();
+        let held = std::fs::File::open(&shipping).unwrap();
+        let original_id = FileIdentity::from_file(&held).unwrap();
+        for event in [Event::SettingsSaved, Event::WatchStarted] {
+            record(&p.0, "file", "Information", logs.to_str().unwrap(), event).unwrap();
+        }
+        let external = logs.join(format!("immich-folder-watch-rust-{day}.log"));
+        let recorded = std::fs::read(external).unwrap();
+        assert!(recorded.starts_with(HEADER));
+        assert_eq!(
+            recorded,
+            std::fs::read(p.0.join(LOG_DIR).join(name)).unwrap()
+        );
+        let history = recent(&p.0).unwrap();
+        assert_eq!(history.len(), 2);
+        assert!(history[0].ends_with("Settings saved."));
+        assert!(history[1].ends_with("Folder monitoring started."));
+        assert_eq!(std::fs::read(&shipping).unwrap(), original.as_bytes());
+        assert_eq!(
+            FileIdentity::from_file(&std::fs::File::open(shipping).unwrap()).unwrap(),
+            original_id
+        );
+    }
+
+    #[test]
+    fn occupied_external_rust_name_falls_back_to_private_activity() {
+        let p = Private::new();
+        let logs = p.0.join("logs");
+        std::fs::create_dir(&logs).unwrap();
+        let day = now().unwrap()[..10].replace('-', "");
+        let name = logs.join(format!("immich-folder-watch-rust-{day}.log"));
+        std::fs::write(&name, b"unrelated content").unwrap();
+        let save = || {
+            record(
+                &p.0,
+                "file",
+                "Information",
+                logs.to_str().unwrap(),
+                Event::SettingsSaved,
+            )
+            .unwrap();
+            assert!(
+                recent(&p.0)
+                    .unwrap()
+                    .last()
+                    .unwrap()
+                    .ends_with(FILE_UNAVAILABLE)
+            );
+        };
+        save();
+        assert_eq!(std::fs::read(&name).unwrap(), b"unrelated content");
+        std::fs::write(&name, HEADER).unwrap();
+        let other = p.0.join("other");
+        std::fs::hard_link(&name, &other).unwrap();
+        save();
+        assert_eq!(std::fs::read(&name).unwrap(), HEADER);
+        assert_eq!(std::fs::read(other).unwrap(), HEADER);
     }
 
     #[test]

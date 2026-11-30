@@ -54,10 +54,13 @@ def trial(root, profile, launch, ref, pins):
         seed = root / 'seed'
         setup = ['/worker', '--profile', str(seed)]
         draft, = worker(setup, 'describe')
-        saved, = worker(setup, 'save', draft=dict(
+        settings = dict(
             draft, serverUrl=f'http://127.0.0.1:{peer.server_port}/api', allowInsecureHttp=True,
             apiKey=fixture['KEY'], batchIntervalSeconds=1,
-            sources=[dict(path=str(media), mode='uploadAll', extensions=['.jpg'])]))
+            sources=[dict(path=str(media), mode='uploadAll', extensions=['.jpg'])])
+        if pins.get('importFileLogs'):
+            settings['logging'] = dict(draft['logging'], target='file', logDirectory='logs')
+        saved, = worker(setup, 'save', draft=settings)
         seeded = (seed / 'active/config.yaml').read_bytes()
         token = f"path: '{media}'".encode()
         assert seeded.count(token) == 1
@@ -72,6 +75,12 @@ def trial(root, profile, launch, ref, pins):
                      [r['asset_id'] for r in rows(state, immutable=False)['sync_entries']] == ['shipping-id'],
                      35, 'The signed desktop did not persist the first original')
             reject('running')
+        log_check = {}
+        if pins.get('importFileLogs'):
+            selected = profile / 'logs'
+            day, = selected.glob('immich-folder-watch-[0-9]*.log')
+            assert day.stat().st_size and not day.read_bytes().startswith(b'Immich Folder Watch prototype activity')
+            log_check = dict(shippingName=day.name, shippingInode=day.stat().st_ino, shippingSha256=sha(day))
         assert sorted(p.name for p in profile.glob('sync-state.db*')) == ['sync-state.db']
         initial = retained_source()
         initial_rows = rows(state, immutable=True)
@@ -163,6 +172,17 @@ def trial(root, profile, launch, ref, pins):
                            env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=90)
         gui = json.loads((root / 'gnome.json').read_bytes())
         assert gui['guiSha256'] == pins['desktopSha256'] and gui['workerSha256'] == pins['workerSha256']
+        if log_check:
+            report, = worker(rust, 'logs')
+            assert report['viewer'] == {'target': 'file', 'directory': str(selected)}, report['viewer']
+            assert day.stat().st_ino == log_check['shippingInode'] and sha(day) == log_check['shippingSha256']
+            rust_day, = selected.glob('immich-folder-watch-rust-*.log')
+            assert rust_day.name == day.name.replace('watch-', 'watch-rust-', 1) and not rust_day.samefile(day)
+            lines = rust_day.read_text()
+            assert 'Worker: Scan finished. Uploaded 1,' in lines and 'Worker: Folder monitoring stopped.' in lines
+            assert fixture['KEY'] not in lines and not (active / 'logs').exists()
+            log_check.update(rustName=rust_day.name, rustInode=rust_day.stat().st_ino, rustSha256=sha(rust_day),
+                             directory=report['viewer']['directory'], originalUnchanged=True)
         assert peer.uploads == [original.read_bytes(), added.read_bytes()]
         after = rows(active / state.name, immutable=not (active / 'sync-state.db-wal').exists())
         assert after['sync_entries'][0] == initial_rows['sync_entries'][0]
@@ -221,5 +241,5 @@ def trial(root, profile, launch, ref, pins):
                 refusedScanAfterReinstall=True, refusedOtherRuntimeAfterUninstall=True, before=initial_rows, importedAfterRestart=after,
                 sourceAfterRustExit=initial, interruptedRenameRecovered=True, occupiedDestinationPreserved=True,
                 refusedAfterDonorChanged=True, shippingReopenedPostTransferRows=True, gnome=gui,
-                restoredCheckpoint=recovery, relativeShippingPath=relative, originalMedia=media_ids,
+                restoredCheckpoint=recovery, relativeShippingPath=relative, originalMedia=media_ids, fileLogs=log_check,
                 ordinaryUploadBodies=[sha(p) for p in (original, added)])

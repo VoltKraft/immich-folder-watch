@@ -78,7 +78,8 @@ def run(args):
                   workerSha256=sha(worker), **reader_pins,
                   outerNamespaces=HOST['namespaces'](), sourceArchiveSha256=sha(area / 'source.zip'),
                   publicRootsSha256=sha(public_roots), deploymentSwitch=args.deployment_switch,
-                  sameProfile=args.same_profile, albumPoll=args.album_poll, importProfile=bool(args.import_profile))
+                  sameProfile=args.same_profile, albumPoll=args.album_poll, importProfile=bool(args.import_profile),
+                  importFileLogs=args.import_file_logs)
     HOST['save'](area / 'inputs.json', inputs)
     cmd = HOST['namespace'](area, HOST['LAUNCH'], None)
     (area / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
@@ -114,11 +115,15 @@ if __name__ == '__main__':
     operation.add_argument('--album-poll', action='store_true', help='time a remote album download with the original shipping desktop')
     operation.add_argument('--import-profile', type=Path, metavar='DESKTOP',
                            help='import a retired 3.0.4 profile and start the supplied Rust desktop twice under GNOME')
+    parser.add_argument('--import-file-logs', action='store_true',
+                        help='retain the signed desktop daily file and verify Rust logs beside it after import')
     parser.add_argument('worker', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--dotnet', type=Path)
     parser.add_argument('--reader', type=Path)
     args = parser.parse_args()
+    if args.import_file_logs and not args.import_profile:
+        parser.error('--import-file-logs requires --import-profile')
     if not (args.deployment_switch or args.same_profile or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
         parser.error('The writable shipping handover requires --dotnet and --reader')
     run(args)
