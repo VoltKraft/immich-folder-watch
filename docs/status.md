@@ -22,7 +22,10 @@ A separate local NTFS trial replaced the active name through its held
 directory and preserved the rollback ID after every reader closed. The
 next product step binds the new active file to the application receipt
 and restarts its worker.
-[NTFS reservation and evidence](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile).
+[NTFS reservation and evidence](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile). The
+separate ARM64 SMB run at `5304299` rejected both local-profile operations
+on the network share. The test fixture now checks the expected refusals
+and the surviving names and bytes.
 
 At `5304299` both CodeQL configurations covered 118 source files and
 executed all 40 queries. The two original Linux Digest findings remained

@@ -21,8 +21,18 @@ fn a_retained_original_survives_reopening_and_withdrawing_its_witness() {
         let original = root.open_single_link_file(name).unwrap();
         let id = original.identity();
         assert_eq!(root.single_link_identity(name).unwrap(), id);
-        root.link_verified_file_noreplace(&original, name, witness, 2)
-            .unwrap();
+        let result = root.link_verified_file_noreplace(&original, name, witness, 2);
+        if support::smb_fixture_name().is_some() {
+            // A private profile cannot be reserved on a share, even when its
+            // backing volume is NTFS. The original must remain the sole name.
+            assert!(result.is_err());
+            assert!(!root.entry_present(witness).unwrap());
+            assert_eq!(root.single_link_identity(name).unwrap(), id);
+            assert_eq!(std::io::read_to_string(original).unwrap().as_bytes(), bytes);
+            println!("smb_original_reservation_refused=true");
+            return;
+        }
+        result.unwrap();
         assert!(!original.is_current_single_link().unwrap());
         assert!(root.single_link_identity(name).is_err());
         assert_eq!(std::io::read_to_string(original).unwrap().as_bytes(), bytes);
@@ -69,6 +79,20 @@ fn withdrawing_a_verified_witness_respects_delete_sharing_on_its_selected_name()
             .is_err()
     );
     assert!(!root.entry_present(witness).unwrap());
+    if support::smb_fixture_name().is_some() {
+        // Establish a real two-link pair using the existing generic staging
+        // operation. Local-profile withdrawal must leave both UNC names intact.
+        let source = File::open(&path).unwrap();
+        root.link_private_file_noreplace(&source, name, witness)
+            .unwrap();
+        root.open_linked_pair(name, witness, 3, id).unwrap();
+        assert!(root.withdraw_linked_witness(name, witness, 3, id).is_err());
+        let (first, second) = root.open_linked_pair(name, witness, 3, id).unwrap();
+        assert_eq!(std::io::read_to_string(first).unwrap(), "original");
+        assert_eq!(std::io::read_to_string(second).unwrap(), "original");
+        println!("smb_original_withdrawal_refused=true");
+        return;
+    }
     root.link_verified_file_noreplace(&original, name, witness, 3)
         .unwrap();
     assert!(

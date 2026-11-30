@@ -2180,6 +2180,14 @@ workspace tests. The ARM64 Windows test log has SHA-256
 [Original ARM64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331627451/artifacts/15339540439) ·
 [Native Ubuntu jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331627451).
 
+At `5304299` the separate encrypted loopback SMB run on Windows ARM64
+returned error 3 when the two local-profile tests tried to reserve a
+file on the UNC path. The local NTFS workspace and both journal-mode
+storage checks passed. The SMB fixture now checks that an intact single
+file stays single on refusal and that both names of a pre-existing pair
+survive a refused withdrawal. It requires an observation for each case.
+The host removes its private share and backing directory after testing.
+
 The Windows ARM64 storage job at `25249dd` also passed. The original
 archive matched all 435 selected source files. Independent readback
 reconstructed both receipts from the seven native identities, the sealed

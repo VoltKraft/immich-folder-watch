@@ -77,6 +77,11 @@ try {
     }
     $markers = @(Select-String -LiteralPath $log -Pattern "^smb_fixture=$folder$")
     if ($markers.Count -eq 0) { throw 'The Rust tests did not exercise the selected UNC fixture.' }
+    foreach ($check in @('smb_original_reservation_refused', 'smb_original_withdrawal_refused')) {
+        $observed = @(Select-String -LiteralPath $log -Pattern "^$check=true$")
+        if ($observed.Count -ne 1) { throw "Missing private profile refusal on the loopback share ($check)." }
+        $record[$check] = $true
+    }
     $record.syntheticRootsOpened = $markers.Count
     $record.status = 'passed'
 } catch {
