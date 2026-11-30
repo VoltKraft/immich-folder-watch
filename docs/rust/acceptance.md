@@ -2443,6 +2443,15 @@ are `98693e1007343df55bb38421c7204ffd35bb7277f1585f096f3e68f756531155`
 for DELETE and `8948955b44f19efe7ac3de33c7a4e333a7416f0cf7cd5c3631218fa582d8394d`
 for WAL. [Local abrupt-restart fixture](../../tools/rust-qa/windows-local/publication-powercut/README.md).
 
+The same local desktop also ran 26 handle tests on NTFS and all 26 on an
+encrypted SMB 3.1.1 loopback share. The standard user verified that a remote
+profile refuses settings publication before staging and reconciled the V1
+record for a remote backup only after the observed local NTFS replacement.
+The server independently identified the open marker for the same account.
+The supervisor confirmed removal of the private share, its data and the
+loopback adapter. The local `ntfs-cut-ab0ea09-smb/verified.json` receipt has
+SHA-256 `bf83c1c9bd03d296a29d608a66e60b41a2e32625ac4b157d53dc4006ba932ca7`.
+
 #### Linux configuration replacement after process termination
 
 A separate Fedora x64 experiment applied the proposed replacement to private

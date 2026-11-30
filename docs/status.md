@@ -1,16 +1,13 @@
 # Project Status
 
 The [first Rust prototype](rust/prototype.md) has local x64 test archives for
-Windows and GNOME Linux at `26238a2`. Each contains the native desktop and
-worker, their matching compiler receipts, original notices, checksums and Git
-revision. Both archives live under `artifacts/rust/prototype/26238a2/`. The updated
-GNOME archive at `d592d65` also passed the native desktop, settings recovery
-and isolated Immich 3.4.2 tests. The matching Windows ZIP is under local
-standard-user validation.
+Windows and GNOME Linux at `d592d65`. Each contains the native desktop and
+worker, their matching compiler receipts, notices, checksums and Git revision.
+Both tested archives are under `artifacts/rust/prototype/d592d65/`.
 
-| Native system | Result at `26238a2` |
+| Native system | Local package results |
 | --- | --- |
-| GNOME Shell 51.1, Wayland | Two Ubuntu 24.04 x64 builds produced byte-identical archives. The extracted pair transferred media in all three modes. The portal folder picker returned the selected path with spaces. Autostart enabled and disabled, the scan completion notification came from the editor, and reopening in German preserved the saved folder and transfer history. Close kept the worker active and Quit stopped it. The GUI requires Vulkan and glibc 2.39. |
+| GNOME Shell 51.1, Wayland | Two Ubuntu 24.04 x64 builds of the earlier `26238a2` produced byte-identical archives. The extracted pair transferred media in all three modes. The portal folder picker returned the selected path with spaces. Autostart enabled and disabled, the scan completion notification came from the editor, and reopening in German preserved the saved folder and transfer history. Close kept the worker active and Quit stopped it. The GUI requires Vulkan and glibc 2.39. |
 | Local Windows Server 2025 Desktop Experience x64 | The standard-user worker passed default proxy detection, upload, download, restart, album moves, timestamp repair, file readiness, multi-source ownership checks and three settings conflicts on NTFS. The native desktop kept its window across Close and reopen, verified both Startup shortcut states, and quit from the Explorer tray. Explorer reported a balloon show for the requested scan. The guest extracted the final ZIP, verified every checksum, launched the desktop without arguments, created a new default profile and quit with exit code 0. |
 
 On both hosts the worker waited for busy files, gave a later file its own
@@ -20,19 +17,22 @@ when a second album, overlapping root or incomplete inventory made deletion
 ambiguous. The packaged Linux worker ran against an [isolated Immich 3.4.2
 server](../tools/rust-qa/prototype/immich_server.py). It uploaded and downloaded
 the identical PNG, produced no duplicate after restart, received a WebSocket
-event within one second with a 120-second scan interval, and removed only the
+event in 1.139 seconds with a 120-second scan interval, and removed only the
 matching local copy after remote trash. Immich retained its recoverable bytes.
 
-The later worker corrects two cases found while qualifying the prototype.
-It uses the shipping ordinal filename rules for Windows. An isolated Linux
-transfer kept separate database rows and original bytes for `Straße.jpg` and
-`Strasse.jpg`. All 23 Linux application tests passed. The ordinary Save now
-records the original and proposed files, their digests, the writer and the
-backup before replacement. On Linux x64 an interrupted process reopened the
-correct settings on both sides of the actual file exchange. Two successive
-restarts kept the resulting state. Matching bytes in a different file
-did not authorize recovery. Native Windows validation of these changes is
-in progress. At `3461d26` the worker reported the current upload and download
+The `d592d65` worker preserves separate database rows and original bytes for
+`Straße.jpg` and `Strasse.jpg` on both hosts. Save records the original and
+proposed files, their digests, the writer and the backup before replacement.
+After interruptions on either side of replacement, two successive worker
+restarts selected the correct settings. A different file with matching bytes
+could not authorize recovery. The Unicode filename, NTFS settings tests and
+ordinary ZIP launch ran on the local Server 2025 x64 desktop as a standard
+user. Its ZIP has SHA-256
+`967ef2e2a404391f394ff0dbe08fd1e6b4c5f230fe4f470fb231abc721692ac4`.
+The Linux archive has SHA-256
+`3863d0dc3811e40a90998e772e183cdc1d57a594442a0d0f649410856be0417e`.
+
+At `3461d26` the worker reported the current upload and download
 while a private peer deliberately held each response. The existing CLI
 continues to return one scan result unless live events are requested.
 
