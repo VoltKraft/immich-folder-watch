@@ -6,6 +6,8 @@ mod access_body;
 mod digest_proxy;
 mod plaintext_proxy;
 #[cfg(feature = "realtime")]
+pub mod realtime;
+#[cfg(feature = "realtime")]
 pub mod transport;
 #[cfg(not(feature = "realtime"))]
 mod transport;
@@ -27,11 +29,29 @@ pub enum Error {
     Timeout,
     #[cfg(any(windows, test))]
     SystemProxy,
-    #[cfg(windows)]
+    #[cfg(any(windows, test))]
     AutomaticProxy,
     Disconnected,
     NamespaceRejected,
     PeerClosed,
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            #[cfg(any(windows, test))]
+            Self::AutomaticProxy => f.write_str("Windows selected an automatic proxy script. Set HTTP_PROXY or HTTPS_PROXY for this application to the approved proxy address and NO_PROXY for any direct destinations."),
+            #[cfg(any(windows, test))]
+            Self::SystemProxy => f.write_str("Windows could not determine the current proxy route. Check the network connection or configure HTTP_PROXY or HTTPS_PROXY for this application."),
+            Self::Status(status) => write!(f, "Immich returned HTTP {status}"),
+            Self::Origin => f.write_str("Invalid Immich server or proxy URL"),
+            Self::TlsProvider => f.write_str("The TLS provider could not be initialized"),
+            Self::Timeout => f.write_str("The Immich request timed out"),
+            Self::Limit => f.write_str("The Immich response exceeded its size limit"),
+            Self::Protocol => f.write_str("Invalid or incomplete Immich response"),
+            _ => f.write_str("The connection to Immich failed"),
+        }
+    }
 }
 
 impl From<tokio::time::error::Elapsed> for Error {

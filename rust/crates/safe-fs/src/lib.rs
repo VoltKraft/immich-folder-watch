@@ -218,6 +218,33 @@ impl Directory {
         )
     }
 
+    /// Retain an identity witness without preventing a subsequent user rename.
+    pub fn observe_child_directory(&self, name: &OsStr) -> io::Result<File> {
+        validate_child(name)?;
+        let file = native::observe_child_directory(&self.0.file, name)?;
+        native::info(&file)?.require(EntryKind::Directory)?;
+        Ok(file)
+    }
+
+    pub fn matches_observation(&self, observation: &File) -> io::Result<bool> {
+        let selected = native::info(observation)?;
+        selected.require(EntryKind::Directory)?;
+        Ok(selected.identity == self.directory_identity()?)
+    }
+
+    /// Rename the selected child directory within its held watch root, preserving
+    /// an occupied destination and checking the still-live identity witness.
+    pub fn rename_child_directory_noreplace(
+        &self,
+        old: &OsStr,
+        new: &OsStr,
+        expected: &File,
+    ) -> io::Result<()> {
+        validate_child(old)?;
+        validate_child(new)?;
+        native::rename_child_directory(self, old, new, expected)
+    }
+
     /// Check whether a name under this held directory is occupied. A link or
     /// reparse point counts as present. Never follow the entry or open its data.
     pub fn entry_present(&self, name: &OsStr) -> io::Result<bool> {

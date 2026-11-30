@@ -339,6 +339,7 @@ async fn complete_paged_inventory_original_download_and_exact_id_mutations() {
                 r#"{"ids":["a"]}"#,
                 r#"[{"id":"a","success":true}]"#,
             ),
+            ("GET /albums", "", r#"[{"id":"trip","name":"Trip"}]"#),
             ("PATCH /albums/trip", r#"{"albumName":"Walk"}"#, "{}"),
             ("DELETE /albums/trip", "", ""),
             ("DELETE /assets", r#"{"force":false,"ids":["a"]}"#, ""),
@@ -436,5 +437,49 @@ async fn incomplete_inventory_download_or_trash_evidence_is_never_accepted() {
     assert_eq!(client.asset_trashed("a").await, Err(Error::Status(404)));
     assert_eq!(client.asset_trashed("a").await, Err(Error::Protocol));
     assert_eq!(client.asset_trashed("a").await, Err(Error::Protocol));
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn album_ownership_requires_acknowledgement_of_a_new_confirmed_id() {
+    let peer = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/api", peer.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        let existing = r#"[{"id":"existing","name":"Family"}]"#;
+        let created = r#"{"id":"mine","name":"Trip"}"#;
+        let after = r#"[{"id":"mine","name":"Trip"},{"id":"existing","name":"Family"}]"#;
+        let replies = [
+            ("GET", "200 OK", existing),
+            ("GET", "200 OK", existing),
+            ("POST", "409 Conflict", "{}"),
+            ("GET", "200 OK", existing),
+            ("POST", "201 Created", r#"{"id":"existing","name":"Trip"}"#),
+            ("GET", "200 OK", existing),
+            ("POST", "201 Created", created),
+            ("GET", "200 OK", after),
+            ("GET", "200 OK", after),
+        ];
+        for (verb, status, body) in replies {
+            let request = Exchange::from(&peer).await;
+            assert_eq!(request.method, format!("{verb} /api/albums HTTP/1.1"));
+            request.respond(status, "", body).await;
+        }
+    });
+    let client = client(&base);
+    assert_eq!(client.create_owned_album("Family").await.unwrap(), None);
+    assert_eq!(client.create_owned_album("Trip").await.unwrap(), None);
+    assert_eq!(
+        client.create_owned_album("Trip").await,
+        Err(Error::Protocol)
+    );
+    assert_eq!(
+        client.create_owned_album("Trip").await.unwrap().as_deref(),
+        Some("mine")
+    );
+    assert_eq!(
+        client.rename_album("mine", "Family").await,
+        Err(Error::Status(409))
+    );
+    assert_eq!(client.delete_album("../bad").await, Err(Error::Protocol));
     server.await.unwrap();
 }

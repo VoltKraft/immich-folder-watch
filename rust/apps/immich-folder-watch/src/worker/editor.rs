@@ -39,7 +39,7 @@ pub fn describe(profile: &Profile, doc: &DecodedConfig) -> Result<Value> {
         "deleteAfterUpload": s.delete_after_upload()
     })).collect();
     Ok(json!({
-        "profile":profile.live.parent(), "lastSuccessfulSync":last.map(|v| v.format_sql()),
+        "profile":profile.live.parent(), "activity":super::activity::recent(&profile.live).unwrap_or_default(), "lastSuccessfulSync":last.map(|v| v.format_sql()),
         "revision": hex(doc.original_sha256()), "serverUrl": settings.immich.server_api_url(),
         "hasApiKey": !settings.immich.expose_api_key().is_empty(), "sources": sources,
         "allowInsecureHttp": settings.immich.allow_insecure_http(),
@@ -148,7 +148,7 @@ fn keep_exact(dir: &Directory, name: &str, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
-pub fn save(profile: &Profile) -> Result<Value> {
+pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
     let mut input = Vec::new();
     io::stdin()
         .take(MAX_FILE_BYTES as u64 + 1)
@@ -163,6 +163,21 @@ pub fn save(profile: &Profile) -> Result<Value> {
         return Err("settings contain invalid text and require recovery".into());
     }
     let proposed = candidate(&doc, &edit, &profile.live)?;
+    if verify_access {
+        let checked = decode_with_profile(&proposed, TEXT)?
+            .into_editable()?
+            .runtime_settings(&profile.live)?;
+        let errors = checked
+            .local_errors(super::exists)
+            .map_err(|_| "invalid server URL")?;
+        if let Some(first) = errors.first() {
+            return Err(first.to_string().into());
+        }
+        let (ok, _) = super::check_access(&checked).await?;
+        if !ok {
+            return Err("Immich did not accept the proposed connection, key or required permissions; settings were preserved".into());
+        }
+    }
     let original_data = read_bytes(lock.directory(), "config.yaml")?;
     original.recheck_original()?;
     if original_data != proposed {
@@ -190,6 +205,11 @@ pub fn save(profile: &Profile) -> Result<Value> {
         if reopened.original_sha256() != digest {
             return Err("saved configuration could not be verified".into());
         }
+        super::record(
+            profile,
+            reopened.settings(),
+            super::activity::Event::SettingsSaved,
+        );
         describe(profile, &reopened)
     } else {
         describe(profile, &doc)

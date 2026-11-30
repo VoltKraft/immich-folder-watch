@@ -2,9 +2,15 @@
 #![deny(unsafe_code)]
 
 mod app;
+mod autostart;
 mod controller;
 mod model;
 mod picker;
+mod platform;
+#[cfg(target_os = "linux")]
+mod platform_linux;
+#[cfg(windows)]
+mod platform_windows;
 
 use eframe::egui;
 use std::path::PathBuf;
@@ -12,16 +18,27 @@ use std::sync::Arc;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1);
-    let profile = match args.next().as_deref() {
-        None => None,
-        Some(option) if option == "--profile" => Some(PathBuf::from(
-            args.next().ok_or("--profile needs a directory")?,
-        )),
-        _ => return Err("Usage: immich-folder-watch [--profile DIRECTORY]".into()),
-    };
-    if args.next().is_some() {
-        return Err("Usage: immich-folder-watch [--profile DIRECTORY]".into());
+    let mut selected = None;
+    let mut background = false;
+    while let Some(option) = args.next() {
+        if option == "--profile" && selected.is_none() {
+            selected = Some(PathBuf::from(
+                args.next().ok_or("--profile needs a directory")?,
+            ));
+        } else if option == "--background" || option == "--autostart" {
+            background = true;
+        } else {
+            return Err("Usage: immich-folder-watch [--profile DIRECTORY] [--background]".into());
+        }
     }
+    let path = selected
+        .or_else(platform::profile_path)
+        .ok_or("No per-user data directory")?;
+    let path = std::path::absolute(path)?;
+    let Some(mut desktop) = platform::Desktop::elect(&path, background)? else {
+        return Ok(());
+    };
+    let visible = !background || !desktop.primary.tray_available();
     let worker = std::env::current_exe()?.with_file_name(if cfg!(windows) {
         "immich-folder-watch-worker.exe"
     } else {
@@ -29,6 +46,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
+            .with_visible(visible)
             .with_title("Immich Folder Watch")
             .with_app_id("immich-folder-watch-prototype")
             .with_inner_size([820.0, 630.0])
@@ -40,11 +58,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "Immich Folder Watch",
         options,
         Box::new(move |cc| {
+            desktop.attach(cc);
             install_fonts(&cc.egui_ctx);
             Ok(Box::new(app::App::new(
                 cc.egui_ctx.clone(),
                 worker,
-                profile,
+                Some(path),
+                desktop,
+                background,
             )))
         }),
     )?;

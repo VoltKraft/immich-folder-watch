@@ -9,6 +9,7 @@ import subprocess
 import tempfile
 import threading
 import time
+from contextlib import closing
 from email import policy
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -120,7 +121,7 @@ def trial(worker, folder, peer):
     assert after["unchanged"] == 1 and after["uploaded"] == 0 and after["lastSuccessfulSync"]
     assert after_exit["lastSuccessfulSync"] == after["lastSuccessfulSync"]
     assert peer.uploads == [PHOTO]
-    with sqlite3.connect(profile / "active/sync-state.db") as db:
+    with closing(sqlite3.connect(profile / "active/sync-state.db")) as db:
         assert db.execute("select relative_path,asset_id,file_size from sync_entries").fetchall() == [
             ("sample.jpg", "synthetic-photo-id", len(PHOTO))
         ]

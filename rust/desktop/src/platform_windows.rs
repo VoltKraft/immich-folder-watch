@@ -1,0 +1,97 @@
+//! Windows notification-area integration and per-profile desktop election.
+#![allow(unsafe_code)]
+mod instance;
+mod tray;
+
+use crate::platform::Control;
+use std::{
+    io,
+    os::windows::io::OwnedHandle,
+    path::Path,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        mpsc,
+    },
+    thread::{self, JoinHandle},
+    time::Duration,
+};
+
+pub(crate) struct Primary {
+    stop: Arc<OwnedHandle>,
+    thread: Option<JoinHandle<()>>,
+    window: Arc<AtomicUsize>,
+    available: Arc<AtomicBool>,
+    german: Arc<AtomicBool>,
+}
+impl Primary {
+    pub(crate) fn attach(&mut self, _cc: &eframe::CreationContext<'_>) {}
+    pub(crate) fn tray_available(&self) -> bool {
+        self.available.load(Ordering::Acquire)
+    }
+    pub(crate) fn set_german(&self, yes: bool) {
+        self.german.store(yes, Ordering::Release);
+    }
+}
+impl Drop for Primary {
+    fn drop(&mut self) {
+        let _ = instance::signal(&self.stop);
+        if let Some(thread) = self.thread.take() {
+            while !thread.is_finished() {
+                tray::dismiss_menu(self.window.load(Ordering::Acquire));
+                thread::sleep(Duration::from_millis(20));
+            }
+            let _ = thread.join();
+        }
+    }
+}
+
+pub(crate) fn elect(
+    profile: &Path,
+    background: bool,
+    control: Control,
+) -> Result<Option<Primary>, String> {
+    election(profile, background, control).map_err(|e| e.to_string())
+}
+fn election(profile: &Path, background: bool, control: Control) -> io::Result<Option<Primary>> {
+    let (open, primary, title) = instance::elect(profile)?;
+    if !primary {
+        if !background {
+            tray::grant_foreground(&title);
+            instance::signal(&open)?;
+        }
+        return Ok(None);
+    }
+    let stop = Arc::new(instance::shutdown_event()?);
+    let available = Arc::new(AtomicBool::new(false));
+    let window = Arc::new(AtomicUsize::new(0));
+    let german = Arc::new(AtomicBool::new(instance::german()));
+    let (ready, started) = mpsc::sync_channel(1);
+    let owner = tray::Owner {
+        stop: stop.clone(),
+        open,
+        available: available.clone(),
+        window: window.clone(),
+        german: german.clone(),
+        control,
+    };
+    let thread = thread::Builder::new()
+        .name("windows-notification-area".into())
+        .spawn(move || {
+            if let Err(error) = owner.run(&title, ready.clone()) {
+                eprintln!("Windows notification area unavailable: {error}");
+                owner.serve_without_tray(ready);
+            }
+        })?;
+    let primary = Primary {
+        thread: Some(thread),
+        stop,
+        available,
+        window,
+        german,
+    };
+    started
+        .recv()
+        .map_err(|_| io::Error::other("Windows desktop message receiver could not start"))?;
+    Ok(Some(primary))
+}

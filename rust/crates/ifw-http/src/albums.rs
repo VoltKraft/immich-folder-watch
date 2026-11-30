@@ -82,6 +82,38 @@ impl AccessHttp<'_> {
         Ok(first.map(|(id, _)| id))
     }
 
+    /// Return ownership only for a uniquely confirmed album created by this POST.
+    /// An existing album or concurrent creator confers no destructive authority.
+    pub async fn create_owned_album(&self, name: &str) -> Result<Option<String>, Error> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err(Error::Protocol);
+        }
+        let before = self.list_albums().await?;
+        if before.iter().any(|(_, n)| n == name) {
+            return Ok(None);
+        }
+        let reply = match self
+            .json_request(Method::POST, &["albums"], Some(&json!({"albumName":name})))
+            .await
+        {
+            Err(Error::Status(409)) => return Ok(None),
+            reply => reply?,
+        };
+        let created: Value = serde_json::from_str(&reply).map_err(|_| Error::Protocol)?;
+        let (id, returned_name) = album(&created).ok_or(Error::Protocol)?;
+        if returned_name != name
+            || !safe_album_id(id)
+            || before.iter().any(|(old_id, _)| old_id == id)
+        {
+            return Err(Error::Protocol);
+        }
+        if self.exact_album(name).await?.as_deref() != Some(id) {
+            return Err(Error::Protocol);
+        }
+        Ok(Some(id.to_owned()))
+    }
+
     /// Resolve one exact album or create it after a complete, unambiguous lookup.
     /// Concurrent creation conflicts trigger one new lookup before returning.
     pub async fn ensure_album(&self, name: &str) -> Result<String, Error> {
@@ -185,16 +217,26 @@ impl AccessHttp<'_> {
 
     /// Delete the exact album already authorized by the worker's ownership record.
     pub async fn delete_album(&self, album_id: &str) -> Result<(), Error> {
+        if !safe_album_id(album_id) {
+            return Err(Error::Protocol);
+        }
         self.json_request(Method::DELETE, &["albums", album_id], None)
             .await?;
         Ok(())
     }
 
-    /// Rename the exact album after the worker has checked ownership and name conflicts.
+    /// Rename the worker's exact owned ID after verifying current ID and destination name.
     pub async fn rename_album(&self, album_id: &str, name: &str) -> Result<(), Error> {
         let name = name.trim();
-        if name.is_empty() {
+        if name.is_empty() || !safe_album_id(album_id) {
             return Err(Error::Protocol);
+        }
+        let current = self.list_albums().await?;
+        if !current.iter().any(|(id, _)| id == album_id) {
+            return Err(Error::Status(404));
+        }
+        if current.iter().any(|(id, n)| n == name && id != album_id) {
+            return Err(Error::Status(409));
         }
         self.json_request(
             Method::PATCH,
@@ -204,6 +246,13 @@ impl AccessHttp<'_> {
         .await?;
         Ok(())
     }
+}
+
+fn safe_album_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
 }
 
 fn album(row: &Value) -> Option<(&str, &str)> {

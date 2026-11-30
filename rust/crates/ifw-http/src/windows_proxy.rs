@@ -8,15 +8,29 @@ use crate::{Error, transport::SelectedProxy};
 #[cfg(windows)]
 pub fn current_user(api: &Url) -> Result<SelectedProxy, Error> {
     let settings = crate::windows_settings::current_user().map_err(|_| Error::SystemProxy)?;
-    if settings.automatic {
-        return Err(Error::AutomaticProxy);
-    }
+    check_auto(settings.configured_script, settings.auto_detect, || {
+        crate::windows_settings::discovered_script().map_err(|_| Error::SystemProxy)
+    })?;
     manual(
         api,
         settings.proxies.as_deref(),
         settings.bypass.as_deref(),
         |ip| crate::windows_settings::has_local_address(ip).map_err(|_| Error::SystemProxy),
     )
+}
+
+fn check_auto(
+    configured: bool,
+    detect: bool,
+    discover: impl FnOnce() -> Result<bool, Error>,
+) -> Result<(), Error> {
+    // An active PAC can choose different proxies for different API paths. The
+    // fixed-route client may consult manual settings only when no script exists.
+    if configured || detect && discover()? {
+        Err(Error::AutomaticProxy)
+    } else {
+        Ok(())
+    }
 }
 
 // Windows manual bypass patterns match the whole IDN host with ASCII-insensitive
@@ -139,6 +153,27 @@ pub(crate) fn manual(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn auto_detect_falls_back_only_when_windows_reports_no_script() {
+        assert_eq!(
+            check_auto(false, false, || panic!("unexpected discovery")),
+            Ok(())
+        );
+        assert_eq!(
+            check_auto(true, true, || panic!("explicit PAC needs no discovery")),
+            Err(Error::AutomaticProxy)
+        );
+        assert_eq!(
+            check_auto(false, true, || Ok(true)),
+            Err(Error::AutomaticProxy)
+        );
+        assert_eq!(check_auto(false, true, || Ok(false)), Ok(()));
+        assert_eq!(
+            check_auto(false, true, || Err(Error::SystemProxy)),
+            Err(Error::SystemProxy)
+        );
+    }
     #[test]
     fn manual_system_proxy_uses_the_selected_group_and_windows_bypass_rules() {
         let http = "http=first.test:81;https=second.test:82";

@@ -11,6 +11,7 @@ use std::thread;
 pub enum Action {
     Describe,
     Save,
+    Apply,
     Check,
     Scan,
     Watch,
@@ -20,6 +21,7 @@ impl Action {
         match self {
             Self::Describe => "describe",
             Self::Save => "save",
+            Self::Apply => "apply",
             Self::Check => "check",
             Self::Scan => "scan",
             Self::Watch => "watch",

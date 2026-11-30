@@ -1,5 +1,6 @@
 //! Local process entry point shared by the native desktop and terminal.
 #![forbid(unsafe_code)]
+mod activity;
 mod editor;
 mod profile;
 
@@ -22,7 +23,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|check|scan|watch\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nWatch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|scan|watch\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nWatch stops on a line containing stop or when stdin closes.";
 
 fn emit(value: Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
@@ -43,9 +44,57 @@ fn exists(path: &Path) -> bool {
     safe_fs::Directory::open_root(path).is_ok()
 }
 
+async fn check_access(
+    draft: &ifw_persistence::config_yaml::RuntimeConfig,
+) -> Result<(bool, Value)> {
+    let verified = check_apply_access_http(draft, exists, env!("CARGO_PKG_VERSION"))
+        .await
+        .map_err(|error| match error {
+            immich_folder_watch::ApplyCheckError::TransportSetup(cause) => cause.to_string(),
+            immich_folder_watch::ApplyCheckError::LocalSettings(errors) => errors
+                .first()
+                .map(ToString::to_string)
+                .unwrap_or_else(|| "Invalid settings".into()),
+            immich_folder_watch::ApplyCheckError::UnresolvedServer(_) => {
+                "Invalid Immich server address".into()
+            }
+            immich_folder_watch::ApplyCheckError::Cancelled(_) => {
+                "Immich access check cancelled".into()
+            }
+        })?;
+    let result = verified.result();
+    let ok = result.url.state == CheckState::Passed
+        && result.api_key.state == CheckState::Passed
+        && result.blocking_errors().next().is_none();
+    let permissions: Vec<_> = result.permission_results.iter().map(|p|
+            json!({"name": p.permission_name, "state": format!("{:?}", p.outcome.state), "required": p.blocks_config_verification})).collect();
+    Ok((
+        ok,
+        json!({"ok":ok, "url":format!("{:?}",result.url.state),
+        "apiKeyState":format!("{:?}",result.api_key.state), "permissions":permissions}),
+    ))
+}
+
+fn record(
+    profile: &Profile,
+    settings: ifw_persistence::config_yaml::ConfigView<'_>,
+    event: activity::Event,
+) {
+    if activity::record(
+        &profile.live,
+        settings.logging.target(),
+        settings.logging.level(),
+        event,
+    )
+    .is_err()
+    {
+        eprintln!("The private activity log could not be updated.");
+    }
+}
+
 async fn command(profile: &Profile, verb: &str) -> Result<()> {
-    if verb == "save" {
-        return emit(editor::save(profile)?);
+    if matches!(verb, "save" | "apply") {
+        return emit(editor::save(profile, verb == "apply").await?);
     }
     let (_, doc) = profile.configuration()?;
     if verb == "describe" {
@@ -60,18 +109,13 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
         return Err(first.to_string().into());
     }
     if verb == "check" {
-        let verified = check_apply_access_http(&draft, exists, env!("CARGO_PKG_VERSION"))
-            .await
-            .map_err(|_| "could not run the Immich access check")?;
-        let result = verified.result();
-        let ok = result.url.state == CheckState::Passed
-            && result.api_key.state == CheckState::Passed
-            && result.blocking_errors().next().is_none();
-        let permissions: Vec<_> = result.permission_results.iter().map(|p|
-            json!({"name": p.permission_name, "state": format!("{:?}", p.outcome.state), "required": p.blocks_config_verification})).collect();
-        emit(
-            json!({"ok":ok, "url": format!("{:?}",result.url.state), "apiKeyState": format!("{:?}",result.api_key.state), "permissions":permissions}),
-        )?;
+        let (ok, report) = check_access(&draft).await?;
+        record(
+            profile,
+            draft.settings(),
+            activity::Event::ConnectionChecked { passed: ok },
+        );
+        emit(report)?;
         if !ok {
             return Err(
                 "Immich connection, key or required permissions failed verification".into(),
@@ -86,7 +130,7 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
         settings.immich.allow_insecure_http(),
     );
     let http = AccessHttp::for_system(target, env!("CARGO_PKG_VERSION"))
-        .map_err(|e| format!("HTTP setup failed ({e:?})"))?;
+        .map_err(|e| format!("HTTP setup failed: {e}"))?;
     let lease = PrivateProfileWriter::acquire(&profile.live)?;
     let utc = now()?;
     let mut last = None;
@@ -107,6 +151,7 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
     let mut worker = UploadWorker::new(&draft, session.account_scope(), &session)?;
     let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
     if verb == "watch" {
+        record(profile, settings, activity::Event::WatchStarted);
         std::thread::spawn(move || {
             for line in io::stdin().lock().lines() {
                 if !matches!(line, Ok(ref command) if command.trim() != "stop") {
@@ -116,45 +161,102 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
             let _ = stop.send(());
         });
     }
-    let mut uploaded = 0;
-    let mut downloaded = 0;
-    let mut one_shot_failure = false;
-    let deadline = tokio::time::Instant::now()
-        + Duration::from_secs(settings.watch.file_ready_timeout_seconds as u64);
-    loop {
-        let report = worker.scan(&http).await?;
-        uploaded += report.uploaded;
-        downloaded += report.downloaded;
-        if report.uploaded + report.downloaded > 0 {
-            last = session
-                .handle()
-                .try_get_last_successful_sync(session.account_scope().to_owned())?
-                .wait()?;
+    let use_realtime = verb == "watch"
+        && settings
+            .watch
+            .sources
+            .iter()
+            .any(|s| s.sync_mode() == "sync");
+    let (refresh, mut hints) = tokio::sync::mpsc::channel(1);
+    let (end_realtime, realtime_ended) = tokio::sync::oneshot::channel::<()>();
+    let subscription = async {
+        if use_realtime {
+            // Every hint starts the same full, checked reconciliation as a periodic scan.
+            ifw_http::realtime::supervise(
+                http.realtime_transport(),
+                &refresh,
+                async {
+                    let _ = realtime_ended.await;
+                },
+                Duration::from_secs(1),
+                Duration::from_secs(60),
+                &|_| {},
+            )
+            .await;
         }
-        let done =
-            verb == "scan" && (report.pending == 0 || tokio::time::Instant::now() >= deadline);
-        if verb == "watch" || done {
-            emit(
-                json!({"uploaded": if done {uploaded} else {report.uploaded}, "downloaded":if done {downloaded} else {report.downloaded}, "unchanged":report.unchanged,
+    };
+    let scans = async {
+        let _end_realtime = end_realtime;
+        let mut uploaded = 0;
+        let mut downloaded = 0;
+        let mut one_shot_failure = false;
+        let ready_timeout = Duration::from_secs(settings.watch.file_ready_timeout_seconds as u64);
+        let mut deadline = tokio::time::Instant::now() + ready_timeout;
+        loop {
+            let report = worker.scan(&http).await?;
+            if report.uploaded + report.downloaded + report.failed > 0
+                || verb == "scan" && report.pending == 0
+            {
+                record(
+                    profile,
+                    settings,
+                    activity::Event::Scan {
+                        uploaded: report.uploaded,
+                        downloaded: report.downloaded,
+                        unchanged: report.unchanged,
+                        pending: report.pending,
+                        failed: report.failed,
+                    },
+                );
+            }
+            uploaded += report.uploaded;
+            downloaded += report.downloaded;
+            if report.uploaded + report.downloaded > 0 {
+                deadline = tokio::time::Instant::now() + ready_timeout;
+                last = session
+                    .handle()
+                    .try_get_last_successful_sync(session.account_scope().to_owned())?
+                    .wait()?;
+            }
+            let done =
+                verb == "scan" && (report.pending == 0 || tokio::time::Instant::now() >= deadline);
+            if verb == "watch" || done {
+                emit(
+                    json!({"uploaded": if done {uploaded} else {report.uploaded}, "downloaded":if done {downloaded} else {report.downloaded}, "unchanged":report.unchanged,
                 "pending":report.pending, "failed":report.failed, "errors":report.errors,
                 "lastSuccessfulSync":last.map(|v| v.format_sql())}),
-            )?;
+                )?;
+            }
+            if done {
+                one_shot_failure = report.failed != 0 || report.pending != 0;
+                break;
+            }
+            let delay = if report.pending != 0 {
+                Duration::from_millis(750)
+            } else {
+                Duration::from_secs(settings.watch.batch_interval_seconds as u64)
+            };
+            if verb == "watch" {
+                tokio::select! {
+                    biased;
+                    _ = &mut stopped => break,
+                    Some(()) = hints.recv(), if use_realtime => {},
+                    _ = tokio::time::sleep(delay) => {},
+                }
+            } else {
+                tokio::time::sleep(delay).await;
+            }
         }
-        if done {
-            one_shot_failure = report.failed != 0 || report.pending != 0;
-            break;
-        }
-        let delay = if report.pending != 0 {
-            Duration::from_millis(750)
-        } else {
-            Duration::from_secs(settings.watch.batch_interval_seconds as u64)
-        };
-        if verb == "watch" {
-            tokio::select! { _ = &mut stopped => break, _ = tokio::time::sleep(delay) => {} }
-        } else {
-            tokio::time::sleep(delay).await;
-        }
+        Ok::<_, Box<dyn Error>>(one_shot_failure)
+    };
+    let (result, ()) = tokio::join!(scans, subscription);
+    if verb == "watch" {
+        record(profile, settings, activity::Event::WatchStopped);
     }
+    if result.is_err() {
+        record(profile, settings, activity::Event::OperationFailed);
+    }
+    let one_shot_failure = result?;
     if session.shutdown()? != 0 {
         return Err("storage worker reported unsuccessful writes".into());
     }
@@ -191,7 +293,7 @@ async fn run() -> Result<()> {
     if args.next().is_some()
         || !matches!(
             verb.as_str(),
-            "describe" | "save" | "check" | "scan" | "watch"
+            "describe" | "save" | "apply" | "check" | "scan" | "watch"
         )
     {
         return Err(USAGE.into());

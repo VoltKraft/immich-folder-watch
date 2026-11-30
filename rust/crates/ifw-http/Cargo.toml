@@ -7,7 +7,7 @@ license.workspace = true
 publish.workspace = true
 
 [features]
-realtime = ["dep:futures-util", "dep:tokio-tungstenite"]
+realtime = ["dep:serde", "dep:futures-util", "dep:tokio-tungstenite"]
 
 [dependencies]
 base64 = { version = "=0.23.1", default-features = false, features = ["alloc"] }
@@ -18,6 +18,7 @@ hyper = { version = "=1.12.0", default-features = false, features = ["client", "
 hyper-util = { version = "=0.1.21", default-features = false, features = ["tokio"] }
 reqwest = { version = "=0.13.5", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "=0.23.46", default-features = false, features = ["ring", "std", "tls12"] }
+serde = { version = "=1.0.229", optional = true, default-features = false, features = ["std", "derive"] }
 serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
 sha2 = { version = "=0.11.1", default-features = false }
 tokio = { version = "=1.54.1", default-features = false, features = ["rt", "macros", "time", "sync", "net"] }

@@ -5,9 +5,10 @@ use tokio::time::{Instant, timeout_at};
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::{CloseFrame, frame::coding::CloseCode};
 
-use crate::protocol::{Action, Open, socket_packet};
+use super::protocol::{Action, Open, socket_packet};
+use super::{DISCONNECT_TIMEOUT, Observation};
+use crate::Error;
 use crate::transport::{CONNECT_TIMEOUT, Socket, Transport};
-use crate::{DISCONNECT_TIMEOUT, Error, Observation};
 
 pub(crate) type Observe<'a> = &'a dyn Fn(Observation);
 
@@ -388,7 +389,7 @@ mod tests {
 
     #[tokio::test]
     async fn a_rejected_rejoin_cannot_resume_event_delivery_on_the_same_session() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        crate::install_tls_provider().unwrap();
         let transport = Transport::new(
             "http://127.0.0.1/api".parse().unwrap(),
             true,

@@ -1,127 +1,28 @@
 //! Loopback-only RW-02 harness for the actual Rust network adapter.
 #![forbid(unsafe_code)]
 
-mod protocol;
-mod session;
+use ifw_http::realtime::{Observation, supervise};
 use ifw_http::{Error, transport};
 
 use reqwest::{Certificate, Url};
 use std::{
-    cell::Cell,
     net::{IpAddr, SocketAddr},
     path::Path,
     process::ExitCode,
     time::Duration,
 };
-use tokio::sync::{mpsc, watch};
-use tokio::time::{self, Instant, MissedTickBehavior};
+use tokio::sync::mpsc;
+use tokio::time;
 use transport::Transport;
 
-const DISCONNECT_TIMEOUT: Duration = Duration::from_secs(2);
-
-#[derive(Clone, Copy, Debug)]
-enum Observation {
-    Attempt,
-    Connected,
-    NamespaceRejected,
-    ServerDisconnected,
-    PeerClosed,
-    Upgraded,
-    DirectWebSocket,
-    UpgradeDeclined(Error),
-    Heartbeat,
-    Event,
-    Periodic,
-    Lost(Error),
-    RejectionCleanupFailed(Error),
-    StopFailed(Error),
-    Inventory,
-    Stopped,
-}
-
-impl Observation {
-    fn print(self) {
-        match self {
-            Self::Lost(e) => println!("Lost {e:?}"),
-            Self::StopFailed(e) => println!("StopFailed {e:?}"),
-            Self::RejectionCleanupFailed(e) => println!("RejectionCleanupFailed {e:?}"),
-            Self::UpgradeDeclined(e) => println!("UpgradeDeclined {e:?}"),
-            other => println!("{other:?}"),
-        }
+fn print_observation(event: Observation) {
+    match event {
+        Observation::Lost(e) => println!("Lost {e:?}"),
+        Observation::StopFailed(e) => println!("StopFailed {e:?}"),
+        Observation::RejectionCleanupFailed(e) => println!("RejectionCleanupFailed {e:?}"),
+        Observation::UpgradeDeclined(e) => println!("UpgradeDeclined {e:?}"),
+        other => println!("{other:?}"),
     }
-}
-
-async fn supervise(
-    transport: &Transport,
-    refresh: &mpsc::Sender<()>,
-    shutdown: impl Future<Output = ()>,
-    initial_retry: Duration,
-    inventory_period: Duration,
-    observe: session::Observe<'_>,
-) {
-    tokio::pin!(shutdown);
-    let mut interval = time::interval_at(Instant::now() + inventory_period, inventory_period);
-    interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
-    let retry = Cell::new(Some(initial_retry));
-    let previously_connected = Cell::new(false);
-    let report = |event| {
-        match event {
-            Observation::Connected => {
-                previously_connected.set(true);
-                retry.set(Some(initial_retry));
-            }
-            Observation::ServerDisconnected
-            | Observation::PeerClosed
-            | Observation::NamespaceRejected => retry.set(None),
-            _ => {}
-        }
-        observe(event);
-    };
-    let (request_stop, mut stopping) = watch::channel(false);
-    let connection = async {
-        let mut prefer_websocket = false;
-        loop {
-            report(Observation::Attempt);
-            let error = match session::run(
-                transport,
-                refresh,
-                &report,
-                &mut stopping,
-                &mut prefer_websocket,
-                previously_connected.get(),
-            )
-            .await
-            {
-                Ok(()) | Err(Error::NamespaceRejected) => return,
-                Err(error) => error,
-            };
-            report(Observation::Lost(error));
-            let Some(delay) = retry.get() else {
-                return;
-            };
-            tokio::select! {
-                biased;
-                _ = stopping.wait_for(|stopping| *stopping) => return,
-                _ = time::sleep(delay) => {}
-            }
-            retry.set(Some((delay * 2).min(Duration::from_secs(30))));
-        }
-    };
-    tokio::pin!(connection);
-    let mut connection_finished = false;
-    loop {
-        tokio::select! {
-            biased;
-            _ = &mut shutdown => break,
-            _ = interval.tick() => { let _ = refresh.try_send(()); observe(Observation::Periodic); }
-            _ = &mut connection, if !connection_finished => connection_finished = true,
-        }
-    }
-    let _ = request_stop.send(true);
-    if !connection_finished && time::timeout(DISCONNECT_TIMEOUT, connection).await.is_err() {
-        observe(Observation::StopFailed(Error::Timeout));
-    }
-    observe(Observation::Stopped);
 }
 
 fn interval(value: &str) -> Result<Duration, Error> {
@@ -274,13 +175,13 @@ async fn probe(args: &[String]) -> Result<(), Error> {
     let inventory = async {
         while rx.recv().await.is_some() {
             if transport.fixture_inventory().await.is_ok() {
-                Observation::Inventory.print();
+                println!("Inventory");
             }
         }
     };
     tokio::select! {
         biased;
-        _ = supervise(&transport, &refresh, time::sleep(interval(budget)?), interval(retry)?, interval(period)?, &Observation::print) => {}
+        _ = supervise(&transport, &refresh, time::sleep(interval(budget)?), interval(retry)?, interval(period)?, &print_observation) => {}
         () = inventory => return Err(Error::Disconnected)
     }
     Ok(())

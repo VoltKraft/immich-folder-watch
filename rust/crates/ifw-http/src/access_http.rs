@@ -23,6 +23,11 @@ pub struct AccessHttp<'a> {
 }
 
 impl<'a> AccessHttp<'a> {
+    #[cfg(feature = "realtime")]
+    pub fn realtime_transport(&self) -> &Transport {
+        &self.transport
+    }
+
     fn product_url(&self, segments: &[&str]) -> Result<Url, Error> {
         if !self.target.expose_api_key().is_ascii()
             || segments.iter().any(|s| {

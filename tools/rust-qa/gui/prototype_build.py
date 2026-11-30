@@ -40,7 +40,7 @@ def main():
         shutil.copyfile(image, output / image.name)
         evidence = {'revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                     'target': target, 'lockSha256': source_profile.sha(package / 'Cargo.lock'),
-                    'sourceSha256': {p.name: source_profile.sha(p) for p in sorted((package / 'src').glob('*.rs'))},
+                    'sourceSha256': {p.relative_to(package).as_posix(): source_profile.sha(p) for p in sorted((package / 'src').rglob('*.rs'))},
                     'registryReceiptSha256': source_profile.sha(Path(tmp) / 'r/registry-sources.json'),
                     'executableSha256': source_profile.sha(image)}
         (output / 'compiler.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')

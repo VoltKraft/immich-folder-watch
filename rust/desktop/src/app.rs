@@ -1,5 +1,7 @@
 use crate::controller::{self, Action, Event, Running};
 use crate::model::{Draft, media_summary};
+use crate::platform::{Command, Desktop};
+use desktop_lifecycle::{DesktopLifecycle, HostCommand, TrayAvailability};
 use eframe::egui::{self, Ui};
 use serde_json::{Map, Value, json};
 use std::collections::VecDeque;
@@ -24,6 +26,10 @@ impl Page {
 }
 
 pub struct App {
+    desktop: Desktop,
+    lifecycle: DesktopLifecycle,
+    restart_after_watch: bool,
+    auto_watch: bool,
     worker: PathBuf,
     profile: Option<PathBuf>,
     page: Page,
@@ -32,7 +38,6 @@ pub struct App {
     selected: Option<usize>,
     picker: Option<(usize, std::sync::mpsc::Receiver<crate::picker::Selection>)>,
     running: Option<Running>,
-    after_save: Option<Action>,
     stopping: bool,
     close_prompt: bool,
     quit_after_work: bool,
@@ -43,11 +48,21 @@ pub struct App {
     error: bool,
     transfer: Option<String>,
     last_sync: Option<String>,
+    autostart: Option<Result<bool, String>>,
+    autostart_request: Option<std::sync::mpsc::Receiver<Result<bool, String>>>,
     log: VecDeque<String>,
 }
 
 impl App {
-    pub fn new(ctx: egui::Context, worker: PathBuf, profile: Option<PathBuf>) -> Self {
+    pub fn new(
+        ctx: egui::Context,
+        worker: PathBuf,
+        profile: Option<PathBuf>,
+        desktop: Desktop,
+        background: bool,
+    ) -> Self {
+        let mut lifecycle = DesktopLifecycle::new(background);
+        lifecycle.tray_result(desktop.primary.tray_available());
         let mut app = Self {
             worker,
             profile,
@@ -57,7 +72,10 @@ impl App {
             selected: None,
             picker: None,
             running: None,
-            after_save: None,
+            desktop,
+            lifecycle,
+            restart_after_watch: false,
+            auto_watch: background,
             stopping: false,
             close_prompt: false,
             quit_after_work: false,
@@ -68,6 +86,8 @@ impl App {
             error: false,
             transfer: None,
             last_sync: None,
+            autostart: None,
+            autostart_request: None,
             log: VecDeque::new(),
         };
         app.start(&ctx, Action::Describe);
@@ -78,14 +98,13 @@ impl App {
         if self.running.is_some() {
             return;
         }
-        let payload = if action == Action::Save {
+        let payload = if matches!(action, Action::Save | Action::Apply) {
             let Some(draft) = &self.draft else {
                 return;
             };
             match draft.save_payload() {
                 Ok(value) => Some(value),
                 Err(e) => {
-                    self.after_save = None;
                     self.notice(e.into(), true);
                     return;
                 }
@@ -96,6 +115,7 @@ impl App {
         self.status = match action {
             Action::Describe => "Opening profile…",
             Action::Save => "Saving configuration…",
+            Action::Apply => "Checking access and applying configuration…",
             Action::Check => "Checking the saved connection…",
             Action::Scan => "Scanning watched folders…",
             Action::Watch => "Watching folders…",
@@ -122,7 +142,36 @@ impl App {
         }
         self.log.push_back(text);
     }
+    fn query_autostart(&mut self, ctx: &egui::Context, enabled: Option<bool>) {
+        let Some(profile) = self.profile.clone() else {
+            return;
+        };
+        let (send, receive) = std::sync::mpsc::channel();
+        self.autostart_request = Some(receive);
+        let wake = ctx.clone();
+        std::thread::spawn(move || {
+            let result = match enabled {
+                Some(on) => crate::autostart::set(&profile, on),
+                None => crate::autostart::status(&profile),
+            };
+            let _ = send.send(result);
+            wake.request_repaint();
+        });
+    }
     fn receive(&mut self, ctx: &egui::Context) {
+        if let Some(receive) = &self.autostart_request {
+            match receive.try_recv() {
+                Ok(value) => {
+                    self.autostart = Some(value);
+                    self.autostart_request = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.autostart = Some(Err("Startup integration closed unexpectedly".into()));
+                    self.autostart_request = None;
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => {}
+            }
+        }
         if let Some((index, selection)) = &self.picker {
             match selection.try_recv() {
                 Ok(result) => {
@@ -159,25 +208,27 @@ impl App {
                     self.stopping = false;
                     match result {
                         Err(e) => {
-                            self.after_save = None;
                             self.notice(e, true);
                         }
                         Ok(()) => {
                             if action == Action::Watch && !self.error {
                                 self.notice("Watching stopped".into(), false);
                             }
-                            if action == Action::Save
-                                && !self.error
+                            if !self.error
                                 && !self.quit_after_work
-                                && let Some(next) = self.after_save.take()
+                                && ((action == Action::Watch
+                                    && std::mem::take(&mut self.restart_after_watch))
+                                    || (action == Action::Describe
+                                        && std::mem::take(&mut self.auto_watch)
+                                        && self.configured()))
                             {
-                                self.start(ctx, next);
+                                self.start(ctx, Action::Watch);
                             }
                         }
                     }
                     if self.quit_after_work && self.running.is_none() {
-                        self.allow_close = true;
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        let command = self.lifecycle.background_stopped();
+                        self.host(ctx, command);
                     }
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
@@ -191,7 +242,7 @@ impl App {
     }
     fn report(&mut self, action: Action, report: Value) {
         match action {
-            Action::Describe | Action::Save => match Draft::read(report) {
+            Action::Describe | Action::Save | Action::Apply => match Draft::read(report) {
                 Ok(draft) => {
                     self.selected = self
                         .selected
@@ -202,11 +253,21 @@ impl App {
                         .get("lastSuccessfulSync")
                         .and_then(Value::as_str)
                         .map(str::to_owned);
+                    if action == Action::Describe
+                        && let Some(lines) =
+                            draft.document.get("activity").and_then(Value::as_array)
+                    {
+                        for line in lines.iter().filter_map(Value::as_str) {
+                            self.add_log(line.to_owned());
+                        }
+                    }
                     self.draft = Some(draft);
                     self.dirty = false;
                     self.notice(
                         if action == Action::Describe {
                             "Profile opened"
+                        } else if action == Action::Apply {
+                            "Connection verified and configuration applied"
                         } else {
                             "Configuration saved"
                         }
@@ -261,6 +322,76 @@ impl App {
             self.stopping = true;
             self.status = "Waiting for the current scan to finish…".into();
         }
+    }
+    fn configured(&self) -> bool {
+        self.draft.as_ref().is_some_and(|d| {
+            d.document.get("hasApiKey").and_then(Value::as_bool) == Some(true)
+                && !d.sources().is_empty()
+        })
+    }
+    fn host(&mut self, ctx: &egui::Context, command: Option<HostCommand>) {
+        use egui::ViewportCommand as Window;
+        match command {
+            Some(HostCommand::ShowAndFocus) => {
+                ctx.send_viewport_cmd(Window::Visible(true));
+                ctx.send_viewport_cmd(Window::Minimized(false));
+                ctx.send_viewport_cmd(Window::Focus);
+            }
+            Some(HostCommand::Hide) => {
+                if self.lifecycle.tray() == TrayAvailability::Available {
+                    ctx.send_viewport_cmd(Window::Visible(false));
+                } else {
+                    ctx.send_viewport_cmd(Window::Minimized(true));
+                }
+            }
+            Some(HostCommand::StopBackground) => {
+                self.quit_after_work = true;
+                if self.running.is_some() {
+                    self.stop();
+                } else {
+                    let next = self.lifecycle.background_stopped();
+                    self.host(ctx, next);
+                }
+            }
+            Some(HostCommand::ExitEventLoop) => {
+                self.allow_close = true;
+                ctx.send_viewport_cmd(Window::Close);
+            }
+            None => {}
+        }
+    }
+    fn command(&mut self, ctx: &egui::Context, intent: Command) {
+        let action = match intent {
+            Command::Open => self.lifecycle.activate(),
+            Command::Close => self.lifecycle.close_window(),
+            Command::Quit if self.dirty => {
+                self.close_prompt = true;
+                self.lifecycle.activate()
+            }
+            Command::Quit => self.lifecycle.request_quit(),
+            Command::TrayStatusChanged => self
+                .lifecycle
+                .tray_result(self.desktop.primary.tray_available()),
+            Command::RestartWorker => {
+                if self
+                    .running
+                    .as_ref()
+                    .is_some_and(|r| r.action == Action::Watch)
+                {
+                    self.restart_after_watch = true;
+                    self.stop();
+                } else if self.running.is_none() && self.configured() && !self.dirty {
+                    self.start(ctx, Action::Watch);
+                } else {
+                    self.notice(
+                        "Save a configured profile before starting the worker".into(),
+                        true,
+                    );
+                }
+                None
+            }
+        };
+        self.host(ctx, action);
     }
     fn overview(&mut self, ui: &mut Ui) {
         let Some(draft) = &self.draft else {
@@ -447,6 +578,7 @@ impl App {
         self.dirty |= ui
             .add(
                 egui::TextEdit::singleline(&mut draft.replacement_key)
+                    .id_salt("credential-field")
                     .password(true)
                     .hint_text(hint)
                     .desired_width(f32::INFINITY),
@@ -462,21 +594,53 @@ impl App {
         ui.add_space(12.0);
         if ui
             .button(if self.dirty {
-                "Save and check connection"
+                "Save and apply"
             } else {
                 "Check saved connection"
             })
             .clicked()
         {
             if self.dirty {
-                self.after_save = Some(Action::Check);
-                self.start(ui.ctx(), Action::Save);
+                self.start(ui.ctx(), Action::Apply);
             } else {
                 self.start(ui.ctx(), Action::Check);
             }
         }
     }
     fn settings(&mut self, ui: &mut Ui) {
+        if self.autostart.is_none() && self.autostart_request.is_none() {
+            self.query_autostart(ui.ctx(), None);
+        }
+        if let Some(Ok(value)) = &self.autostart {
+            let mut checked = *value;
+            if ui
+                .add_enabled(
+                    self.autostart_request.is_none(),
+                    egui::Checkbox::new(&mut checked, "Start in background at login"),
+                )
+                .changed()
+            {
+                self.query_autostart(ui.ctx(), Some(checked));
+            }
+        } else if let Some(Err(error)) = &self.autostart {
+            ui.colored_label(
+                ui.visuals().error_fg_color,
+                format!("Login startup: {error}"),
+            );
+            if ui
+                .add_enabled(
+                    self.autostart_request.is_none(),
+                    egui::Button::new("Check login startup again"),
+                )
+                .clicked()
+            {
+                self.query_autostart(ui.ctx(), None);
+            }
+        }
+        if self.autostart_request.is_some() {
+            ui.label("Checking login startup…");
+        }
+
         let Some(draft) = &mut self.draft else {
             return;
         };
@@ -539,18 +703,16 @@ impl App {
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.receive(ctx);
+        while let Ok(command) = self.desktop.commands.try_recv() {
+            self.command(ctx, command);
+        }
     }
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
-        if ui.input(|i| i.viewport().close_requested())
-            && !self.allow_close
-            && (self.dirty || self.running.is_some())
-        {
+        if ui.input(|i| i.viewport().close_requested()) && !self.allow_close {
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            if !self.quit_after_work {
-                self.close_prompt = true;
-            }
+            self.command(ui.ctx(), Command::Close);
         }
         egui::Panel::top("navigation").show(ui, |ui| {
             ui.add_space(4.0);
@@ -588,6 +750,9 @@ impl eframe::App for App {
                     .clicked()
                 {
                     self.start(ui.ctx(), Action::Save);
+                }
+                if ui.button("Quit").clicked() {
+                    self.command(ui.ctx(), Command::Quit);
                 }
                 if self.error
                     && self.running.is_none()
@@ -663,36 +828,15 @@ impl eframe::App for App {
         }
         if self.close_prompt {
             egui::Modal::new(egui::Id::unique("quit")).show(ui.ctx(), |ui| {
-                ui.heading("Close Immich Folder Watch?");
-                if self.dirty {
-                    ui.label("Closing discards unsaved settings.");
-                }
-                if self.running.is_some() {
-                    ui.label("Work in progress will finish before the application exits.");
-                }
+                ui.heading("Discard unsaved changes and quit?");
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Keep open").clicked() {
+                    if ui.button("Keep editing").clicked() {
                         self.close_prompt = false;
                     }
-                    if self
-                        .running
-                        .as_ref()
-                        .is_some_and(|r| r.action == Action::Watch)
-                        && ui.button("Keep watching minimized").clicked()
-                    {
+                    if ui.button("Discard and quit").clicked() {
                         self.close_prompt = false;
-                        ui.ctx()
-                            .send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-                    }
-                    if ui.button("Quit").clicked() {
-                        self.close_prompt = false;
-                        if self.running.is_some() {
-                            self.quit_after_work = true;
-                            self.stop();
-                        } else {
-                            self.allow_close = true;
-                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                        }
+                        let action = self.lifecycle.request_quit();
+                        self.host(ui.ctx(), action);
                     }
                 });
             });
@@ -714,6 +858,7 @@ fn text_field(
     let label = ui.label(label);
     ui.add(
         egui::TextEdit::singleline(text)
+            .id_salt(key)
             .password(password)
             .hint_text(hint)
             .desired_width(f32::INFINITY),
@@ -777,6 +922,7 @@ fn list_field(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &s
     let field = ui
         .add(
             egui::TextEdit::multiline(&mut text)
+                .id_salt(key)
                 .desired_rows(2)
                 .desired_width(f32::INFINITY)
                 .hint_text("One entry per line"),

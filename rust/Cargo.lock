@@ -534,6 +534,7 @@ dependencies = [
  "percent-encoding",
  "reqwest",
  "rustls",
+ "serde",
  "serde_json",
  "sha2",
  "tokio",
@@ -575,12 +576,14 @@ dependencies = [
 name = "immich-folder-watch"
 version = "0.0.0"
 dependencies = [
+ "desktop-platform-log",
  "ifw-http",
  "ifw-immich",
  "ifw-legacy",
  "ifw-persistence",
  "safe-fs",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 

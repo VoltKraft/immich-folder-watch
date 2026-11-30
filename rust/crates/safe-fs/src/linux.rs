@@ -123,6 +123,52 @@ pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     open_at(parent, name, O_DIRECTORY)
 }
 
+pub(super) fn observe_child_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    open_directory(parent, name)
+}
+
+pub(super) fn rename_child_directory(
+    parent: &Directory,
+    old: &OsStr,
+    new: &OsStr,
+    expected: &File,
+) -> io::Result<()> {
+    let witness = info(expected)?;
+    witness.require(EntryKind::Directory)?;
+    let source = &parent.0.file;
+    if entry_info(source, old)?.identity != witness.identity {
+        return Err(denied("album directory identity changed"));
+    }
+    if parent.entry_present(new)? {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    let from = CString::new(old.as_bytes())?;
+    let to = CString::new(new.as_bytes())?;
+    let transaction = Transaction::new(parent)?;
+    if let Err(error) = rename_noreplace(source, &from, &transaction.directory, c"album") {
+        let _ = transaction.remove_directory();
+        return Err(error);
+    }
+    let publish = || {
+        if entry_info(&transaction.directory, OsStr::new("album"))?.identity != witness.identity {
+            return Err(denied("album directory changed during rename"));
+        }
+        rename_noreplace(&transaction.directory, c"album", source, &to)
+    };
+    if let Err(error) = publish() {
+        if rename_noreplace(&transaction.directory, c"album", source, &from).is_err() {
+            return Err(io::Error::other(
+                "album rename requires inspection of the private transaction and original name",
+            ));
+        }
+        transaction.remove_directory()?;
+        return Err(error);
+    }
+    source.sync_all()?;
+    transaction.directory.sync_all()?;
+    transaction.remove_directory()
+}
+
 pub(super) fn ensure_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     let leaf = CString::new(name.as_bytes())?;
     // SAFETY: parent and its single NUL-terminated child name stay borrowed.

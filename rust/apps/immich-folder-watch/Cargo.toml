@@ -7,12 +7,14 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
-ifw-http = { path = "../../crates/ifw-http" }
+desktop-platform-log = { path = "../../crates/desktop-platform-log" }
+ifw-http = { path = "../../crates/ifw-http", features = ["realtime"] }
 ifw-immich = { path = "../../crates/ifw-immich" }
 ifw-legacy = { path = "../../crates/ifw-legacy" }
 ifw-persistence = { path = "../../crates/ifw-persistence" }
 safe-fs = { path = "../../crates/safe-fs" }
 serde_json = { version = "=1.0.154", default-features = false, features = ["std"] }
+sha2 = { version = "=0.11.1", default-features = false }
 tokio = { version = "=1.54.1", default-features = false, features = ["rt","macros","time","sync"] }
 
 [[bin]]

@@ -16,13 +16,18 @@ use windows_sys::Win32::{
         MIB_UNICASTIPADDRESS_TABLE,
     },
     Networking::{
-        WinHttp::{WINHTTP_CURRENT_USER_IE_PROXY_CONFIG, WinHttpGetIEProxyConfigForCurrentUser},
+        WinHttp::{
+            ERROR_WINHTTP_AUTODETECTION_FAILED, WINHTTP_AUTO_DETECT_TYPE_DHCP,
+            WINHTTP_AUTO_DETECT_TYPE_DNS_A, WINHTTP_CURRENT_USER_IE_PROXY_CONFIG,
+            WinHttpDetectAutoProxyConfigUrl, WinHttpGetIEProxyConfigForCurrentUser,
+        },
         WinSock::{AF_INET, AF_INET6, AF_UNSPEC},
     },
 };
 
 pub struct Settings {
-    pub automatic: bool,
+    pub auto_detect: bool,
+    pub configured_script: bool,
     pub proxies: Option<String>,
     pub bypass: Option<String>,
 }
@@ -75,13 +80,45 @@ pub fn current_user() -> io::Result<Settings> {
     }
     let config = Config(raw);
     Ok(Settings {
-        automatic: config.0.fAutoDetect != 0
-            || config
-                .string(config.0.lpszAutoConfigUrl)?
-                .is_some_and(|s| !s.is_empty()),
+        auto_detect: config.0.fAutoDetect != 0,
+        configured_script: config
+            .string(config.0.lpszAutoConfigUrl)?
+            .is_some_and(|s| !s.is_empty()),
         proxies: config.string(config.0.lpszProxy)?,
         bypass: config.string(config.0.lpszProxyBypass)?,
     })
+}
+
+/// Ask WinHTTP whether the connection actually supplies a WPAD script. The
+/// default Windows auto-detect checkbox is also enabled on networks without one.
+pub fn discovered_script() -> io::Result<bool> {
+    let mut url = ptr::null_mut();
+    // SAFETY: the writable pointer receives a GlobalAlloc string only on success.
+    // No URL, API key or proxy credentials are provided to discovery.
+    let ok = unsafe {
+        WinHttpDetectAutoProxyConfigUrl(
+            WINHTTP_AUTO_DETECT_TYPE_DHCP | WINHTTP_AUTO_DETECT_TYPE_DNS_A,
+            &mut url,
+        )
+    };
+    if ok == 0 {
+        let error = io::Error::last_os_error();
+        if error.raw_os_error() == Some(ERROR_WINHTTP_AUTODETECTION_FAILED as i32) {
+            return Ok(false);
+        }
+        return Err(error);
+    }
+    if url.is_null() {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            "WinHTTP returned no discovery result",
+        ));
+    }
+    // SAFETY: WinHTTP transferred this allocation; the script is neither read nor run.
+    unsafe {
+        GlobalFree(url.cast());
+    }
+    Ok(true)
 }
 
 struct UnicastTable(NonNull<MIB_UNICASTIPADDRESS_TABLE>);

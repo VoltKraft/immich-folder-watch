@@ -301,6 +301,48 @@ pub(super) fn ensure_directory(parent: &File, name: &OsStr) -> io::Result<File> 
     .and_then(public_handle)
 }
 
+pub(super) fn observe_child_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    open_relative(
+        parent,
+        name,
+        READ_ATTRIBUTES,
+        SHARE_ALL,
+        FILE_OPEN,
+        FILE_DIRECTORY_FILE,
+    )
+    .and_then(public_handle)
+}
+
+pub(super) fn rename_child_directory(
+    parent: &Directory,
+    old: &OsStr,
+    new: &OsStr,
+    expected: &File,
+) -> io::Result<()> {
+    let witness = info(expected)?;
+    witness.require(EntryKind::Directory)?;
+    let pinned = open_relative(
+        &parent.0.file,
+        old,
+        DELETE | READ_ATTRIBUTES,
+        SHARE_READ_WRITE,
+        FILE_OPEN,
+        FILE_DIRECTORY_FILE,
+    )
+    .and_then(public_handle)?;
+    let selected = info(&pinned)?;
+    selected.require(EntryKind::Directory)?;
+    if selected.identity != witness.identity {
+        return Err(denied("album directory identity changed"));
+    }
+    set_entry_name(
+        &pinned,
+        &parent.0.file,
+        RenameName::new(new)?,
+        NameOperation::Rename,
+    )
+}
+
 pub(super) fn available_space(file: &File) -> io::Result<u64> {
     #[repr(C)]
     #[derive(Default)]

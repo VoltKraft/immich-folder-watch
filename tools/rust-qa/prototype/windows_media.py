@@ -1,0 +1,116 @@
+"""Make an offline test DVD from the two native x64 compiler archives for one revision."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import tempfile
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+TARGET = "x86_64-pc-windows-msvc"
+BOOTSTRAP = r"""
+$ErrorActionPreference='Stop'
+$port=[IO.Ports.SerialPort]::new('COM1',115200,'None',8,'One')
+$port.Open()
+try {
+    $py="$env:LOCALAPPDATA\IFW-QA\tools-db1f126\python\python.exe"
+    $expected='7c2fc2b303a4ee3cc14cc17b47bc6e8bca98c78792edd123b846a560da44b203'
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $py).Hash.ToLowerInvariant() -cne $expected) {throw 'Unexpected guest Python'}
+    $lines=@(& $py -IB "$PSScriptRoot\windows_guest.py" 2>&1)
+    if ($LASTEXITCODE -ne 0) {throw ($lines -join ' ')}
+    $obj=$lines -join '' | ConvertFrom-Json
+    $status=if ($null -eq $obj.failedSteps) {'passed'} else {'failed'}
+    $port.WriteLine('IFW-PROTOTYPE '+(@{status=$status;result=$obj}|ConvertTo-Json -Depth 15 -Compress))
+} catch {
+    $port.WriteLine('IFW-PROTOTYPE '+(@{status='failed';error=$_.Exception.Message}|ConvertTo-Json -Compress))
+} finally {$port.Dispose()}
+"""
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def extract(archive, archive_hash, revision, output, gui):
+    name = "immich-folder-watch.exe" if gui else "immich-folder-watch-worker.exe"
+    if digest(archive) != archive_hash:
+        raise ValueError(f"Artifact SHA-256 mismatch for {name}")
+    with zipfile.ZipFile(archive) as compiled:
+        receipt_name = "compiler.json" if gui else "build.json"
+        if any(compiled.namelist().count(n) != 1 for n in [name, receipt_name]):
+            raise ValueError(f"Missing or ambiguous compiler contents in {archive.name}")
+        if compiled.getinfo(receipt_name).file_size > 1024 * 1024 or compiled.getinfo(name).file_size > 200 * 1024**2:
+            raise ValueError("Oversized compiler input")
+        receipt = json.loads(compiled.read(receipt_name).decode("utf-8-sig"))
+        if receipt["revision"] != revision or receipt["target"] != TARGET:
+            raise ValueError(f"Wrong compiler revision or architecture for {name}")
+        with compiled.open(name) as source, (output / name).open("xb") as binary:
+            shutil.copyfileobj(source, binary)
+    expected = receipt["executableSha256" if gui else "sha256"]
+    if digest(output / name) != expected:
+        raise ValueError(f"Compiler receipt mismatch for {name}")
+    with (output / name).open("rb") as binary:
+        header = binary.read(64)
+        if len(header) < 64 or header[:2] != b"MZ":
+            raise ValueError("Missing PE header")
+        binary.seek(struct.unpack_from("<I", header, 0x3C)[0])
+        if binary.read(6) != b"PE\x00\x00\x64\x86":
+            raise ValueError("Expected a native x86-64 Windows executable")
+    return name, expected
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("--revision")
+    parser.add_argument("--worker", type=Path)
+    parser.add_argument("--worker-sha256")
+    parser.add_argument("--gui", type=Path)
+    parser.add_argument("--gui-sha256")
+    parser.add_argument("--preflight", action="store_true")
+    parser.add_argument("--direct-proxy", action="store_true", help="Temporarily select the direct route in the isolated guest")
+    parser.add_argument("--flat-only", action="store_true", help="Run the single-album flow on earlier compiler revisions")
+    parser.add_argument("--tray", action="store_true", help="Exercise the retained editor from the real Windows notification area")
+    a = parser.parse_args()
+    selection = [a.revision, a.worker, a.worker_sha256]
+    if (a.preflight and any([*selection, a.gui, a.gui_sha256]) or
+            not a.preflight and (not all(selection) or not re.fullmatch("[0-9a-f]{40}", a.revision))
+            or bool(a.gui) != bool(a.gui_sha256) or a.tray and not a.gui):
+        parser.error("Choose preflight or supply a worker revision, archive and digest; the GUI archive/digest are optional")
+    a.output.mkdir(parents=True, exist_ok=False)
+    with tempfile.TemporaryDirectory(dir=a.output, prefix="disc-") as temporary:
+        disc = Path(temporary)
+        record = {"mode": "preflight" if a.preflight else "prototype", "files": {}, "directProxy": a.direct_proxy,
+                  "flatOnly": a.flat_only, "tray": a.tray}
+        if not a.preflight:
+            pairs = [(a.worker, a.worker_sha256, False)]
+            if a.gui:
+                pairs.append((a.gui, a.gui_sha256, True))
+            for archive, checksum, gui in pairs:
+                name, expected = extract(archive, checksum, a.revision, disc, gui)
+                record["files"][name] = expected
+            record.update(revision=a.revision, workerArchive=a.worker_sha256, guiArchive=a.gui_sha256)
+        for script in ["worker_flow.py", "sync_flow.py", "windows_guest.py", *(["windows_tray.py"] if a.tray else [])]:
+            shutil.copyfile(HERE / script, disc / script)
+            record["files"][script] = digest(disc / script)
+        if a.direct_proxy:
+            for script in ["windows_system_fixture.py", "verify.py"]:
+                shutil.copyfile(HERE.parent / "realtime" / script, disc / script)
+                record["files"][script] = digest(disc / script)
+        (disc / "inputs.json").write_text(json.dumps(record, indent=2), encoding="utf-8")
+        (disc / "run.ps1").write_text(BOOTSTRAP, encoding="ascii")
+        (disc / "run.cmd").write_bytes(b'@powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0run.ps1"\r\n')
+        path = a.output / "inputs.iso"
+        subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-iso-level", "3", "-J", "-R",
+                        "-V", "IFWPROTOTYPE", "-o", path.resolve(), disc], check=True)
+    record["dvdSha256"] = digest(path)
+    (a.output / "inputs.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    main()

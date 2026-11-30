@@ -1,0 +1,351 @@
+//! A folder name alone never grants permission to rename or remove an Immich album.
+use super::reconcile::{checked_dir_name, key, problem};
+use super::*;
+use ifw_persistence::SyncEntry;
+use std::fs::File;
+
+pub(super) struct ObservedFolder {
+    pin: File,
+    id: [u8; 24],
+}
+
+fn name(folder: &Path) -> Result<&str, Failure> {
+    folder
+        .to_str()
+        .ok_or_else(|| problem("album directory has no Unicode name"))
+}
+
+fn observe(root: &Directory, filter: &Filter) -> Result<HashMap<PathBuf, ObservedFolder>, Failure> {
+    let mut directories = HashMap::new();
+    for entry in root.entries(SCAN_LIMIT)? {
+        let path = PathBuf::from(entry.name);
+        if entry.kind != EntryKind::Directory || !filter.directory(&path) {
+            continue;
+        }
+        if directories.len() >= 512 {
+            return Err(problem(
+                "too many first-level album directories for live identity observation",
+            ));
+        }
+        let pin = root.observe_child_directory(path.as_os_str())?;
+        let folder = root.open_directory(path.as_os_str())?;
+        if !folder.matches_observation(&pin)? {
+            return Err(problem("album directory changed during observation"));
+        }
+        directories.insert(
+            path,
+            ObservedFolder {
+                pin,
+                id: folder.directory_identity()?.to_bytes(),
+            },
+        );
+    }
+    Ok(directories)
+}
+
+fn matches_current(root: &Directory, name: &Path, pin: &File) -> io::Result<bool> {
+    if !root.entry_present(name.as_os_str())? {
+        return Ok(false);
+    }
+    root.open_directory(name.as_os_str())?
+        .matches_observation(pin)
+}
+
+impl Source {
+    pub(super) async fn manage_folders(
+        &mut self,
+        http: &AccessHttp<'_>,
+        storage: &StorageHandle,
+        root: &Directory,
+        remote: &[(String, String)],
+        report: &mut ScanReport,
+    ) -> Result<bool, Failure> {
+        let mut current = observe(root, &self.filter)?;
+        let Some(before) = self.folders.take() else {
+            self.folders = Some(current);
+            return Ok(false);
+        };
+        let result = self
+            .folder_changes(http, storage, root, remote, &before, &current, report)
+            .await;
+        // Re-observe after the mutations. A failed network acknowledgement must
+        // not transfer the old lease to the next directory that uses its name.
+        if result.is_ok() {
+            current = observe(root, &self.filter)?;
+        }
+        self.folders = Some(current);
+        result
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn folder_changes(
+        &self,
+        http: &AccessHttp<'_>,
+        storage: &StorageHandle,
+        root: &Directory,
+        remote: &[(String, String)],
+        old: &HashMap<PathBuf, ObservedFolder>,
+        current: &HashMap<PathBuf, ObservedFolder>,
+        report: &mut ScanReport,
+    ) -> Result<bool, Failure> {
+        let mut changed = false;
+        let mut carried = HashSet::new();
+        let ids: HashMap<_, _> = current
+            .iter()
+            .map(|(name, folder)| (folder.id, name))
+            .collect();
+        let mut renamed_ids = HashSet::new();
+        for (prior, held) in old {
+            if current.get(prior).is_some_and(|now| now.id == held.id) {
+                continue;
+            }
+            let prior_text = name(prior)?;
+            let dest = ids.get(&held.id).copied();
+            if let Some(dest) = dest {
+                carried.insert(dest.clone());
+            }
+            let owned = committed(storage.try_get_owned_album(
+                &self.albums,
+                self.mapping.clone(),
+                prior_text.into(),
+            ))?;
+            let Some(album) = owned else {
+                if let Some(dest) = dest {
+                    self.rekey_folder(storage, prior, dest, name(dest)?)?;
+                }
+                continue;
+            };
+            let revoked = committed(storage.try_remove_owned_album(
+                &self.albums,
+                self.mapping.clone(),
+                prior_text.into(),
+                album.clone(),
+            ))?;
+            if !revoked || root.entry_present(prior.as_os_str())? {
+                report.error(
+                    &self.path.join(prior),
+                    "old folder name is occupied or its album lease changed; remote album retained",
+                );
+                continue;
+            }
+            let exact = remote
+                .iter()
+                .any(|(id, name)| id == &album && name == prior_text)
+                && remote.iter().filter(|(_, n)| n == prior_text).count() == 1;
+            if !exact {
+                report.error(
+                    &self.path.join(prior),
+                    "remote album ID or name changed; ownership revoked",
+                );
+                continue;
+            }
+            if let Some(dest) = dest {
+                let target = name(dest)?;
+                if !matches_current(root, dest, &held.pin)?
+                    || remote.iter().any(|(_, n)| n == target)
+                    || committed(storage.try_get_owned_album(
+                        &self.albums,
+                        self.mapping.clone(),
+                        target.into(),
+                    ))?
+                    .is_some()
+                {
+                    report.error(
+                        &self.path.join(dest),
+                        "album rename has a conflicting destination; ownership revoked",
+                    );
+                    continue;
+                }
+                http.rename_album(&album, target).await?;
+                changed = true;
+                renamed_ids.insert(album.clone());
+                self.rekey_folder(storage, prior, dest, target)?;
+                if matches_current(root, dest, &held.pin)?
+                    && !root.entry_present(prior.as_os_str())?
+                {
+                    committed(storage.try_save_owned_album(
+                        &self.albums,
+                        self.mapping.clone(),
+                        target.into(),
+                        album,
+                    ))?;
+                }
+            } else {
+                if !self.check_album_root(root)? || root.entry_present(prior.as_os_str())? {
+                    continue;
+                }
+                // Delete the collection only; never trash its assets as a group.
+                http.delete_album(&album).await?;
+                changed = true;
+            }
+        }
+        for (path, selected) in current {
+            if old.contains_key(path) || carried.contains(path) {
+                continue;
+            }
+            if !self.check_album_root(root)? || !matches_current(root, path, &selected.pin)? {
+                continue;
+            }
+            let target = name(path)?;
+            if let Some(id) = http.create_owned_album(target).await? {
+                changed = true;
+                if matches_current(root, path, &selected.pin)? {
+                    committed(storage.try_save_owned_album(
+                        &self.albums,
+                        self.mapping.clone(),
+                        target.into(),
+                        id,
+                    ))?;
+                }
+            }
+        }
+        for (id, new_name) in remote {
+            let Some(prior) = self.server_folders.get(id) else {
+                continue;
+            };
+            let dest = checked_dir_name(new_name)?;
+            if prior == &dest || renamed_ids.contains(id) {
+                continue;
+            }
+            if remote.iter().any(|(other, n)| {
+                other != id && checked_dir_name(n).is_ok_and(|p| key(&p) == key(&dest))
+            }) {
+                return Err(problem("remote album rename has an ambiguous destination"));
+            }
+            let Some(held) = old.get(prior) else {
+                continue;
+            };
+            if !matches_current(root, prior, &held.pin)? || root.entry_present(dest.as_os_str())? {
+                return Err(problem(
+                    "remote album rename cannot move the original local directory into a vacant name",
+                ));
+            }
+            // Remote naming can only move a tree containing the synchronized
+            // media of that same album. Preserve unrelated or edited files.
+            if !self.only_album_files(storage, root, prior)? {
+                return Err(problem(
+                    "remote rename would move unrelated or edited files",
+                ));
+            }
+            let old_binding = committed(storage.try_get_owned_album(
+                &self.albums,
+                self.mapping.clone(),
+                name(prior)?.into(),
+            ))?;
+            if old_binding.is_some_and(|existing| existing != *id) {
+                return Err(problem("remote rename conflicts with another album lease"));
+            }
+            let owned = committed(storage.try_remove_owned_album(
+                &self.albums,
+                self.mapping.clone(),
+                name(prior)?.into(),
+                id.clone(),
+            ))?;
+            root.rename_child_directory_noreplace(prior.as_os_str(), dest.as_os_str(), &held.pin)?;
+            changed = true;
+            self.rekey_folder(storage, prior, &dest, new_name)?;
+            if owned && matches_current(root, &dest, &held.pin)? {
+                committed(storage.try_save_owned_album(
+                    &self.albums,
+                    self.mapping.clone(),
+                    name(&dest)?.into(),
+                    id.clone(),
+                ))?;
+            }
+        }
+        Ok(changed)
+    }
+
+    fn check_album_root(&self, root: &Directory) -> io::Result<bool> {
+        root.same_directory(&Directory::open_root(&self.path)?)
+    }
+
+    fn album_rows(&self, storage: &StorageHandle) -> io::Result<Vec<SyncEntry>> {
+        committed(storage.try_get_source_entries(
+            self.mapping.clone(),
+            MappingReadBudget {
+                max_rows: SCAN_LIMIT,
+                max_bytes: 64 << 20,
+            },
+        ))
+    }
+
+    fn only_album_files(
+        &self,
+        storage: &StorageHandle,
+        root: &Directory,
+        prior: &Path,
+    ) -> io::Result<bool> {
+        let rows: HashMap<_, _> = self
+            .album_rows(storage)?
+            .into_iter()
+            .map(|r| (key(Path::new(&r.relative_path)), r))
+            .collect();
+        let child = root.open_directory(prior.as_os_str())?;
+        for entry in child.entries(SCAN_LIMIT)? {
+            if entry.kind != EntryKind::File {
+                return Ok(false);
+            }
+            let Some(row) = rows.get(&key(&prior.join(&entry.name))) else {
+                return Ok(false);
+            };
+            let fp = Fingerprint::read(&child.open_file(&entry.name)?)?;
+            if row.status != EntryStatus::Synchronized
+                || row.file_size != fp.size
+                || row.last_write_time_utc != fp.modified
+                || row.album_name != prior.to_string_lossy()
+            {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+
+    fn rekey_folder(
+        &self,
+        storage: &StorageHandle,
+        old: &Path,
+        new: &Path,
+        new_album: &str,
+    ) -> io::Result<()> {
+        let rows = self.album_rows(storage)?;
+        for row in rows {
+            let relative = Path::new(&row.relative_path);
+            let Ok(tail) = relative.strip_prefix(old) else {
+                continue;
+            };
+            if tail.as_os_str().is_empty() {
+                continue;
+            }
+            let target = new.join(tail);
+            let label = target
+                .to_str()
+                .ok_or_else(|| io::Error::other("invalid renamed mapping path"))?;
+            let key = self.mapping.clone().file(label).map_err(io::Error::other)?;
+            let mut replacement = super::repairs::raw(&row)?;
+            replacement.relative_path = Some(label.into());
+            replacement.album_name = Some(new_album.into());
+            let entry =
+                ValidatedEntry::from_raw(replacement, &self.path).map_err(io::Error::other)?;
+            if let Some(existing) = committed(storage.try_get_mapping(key, READ_ONE))? {
+                let present =
+                    ValidatedEntry::from_stored(&existing, &self.path).map_err(io::Error::other)?;
+                if !entry.equivalent(&present, ifw_persistence::repair_model::PathMode::Sensitive) {
+                    return Err(io::Error::other(
+                        "renamed mapping destination is already occupied",
+                    ));
+                }
+            } else {
+                committed(storage.try_upsert_mapping(entry))?;
+            }
+            // A failure between these commits preserves the original mapping.
+            let original = self
+                .mapping
+                .clone()
+                .file(&row.relative_path)
+                .map_err(io::Error::other)?;
+            committed(storage.try_delete_mapping(original))?;
+        }
+        Ok(())
+    }
+}

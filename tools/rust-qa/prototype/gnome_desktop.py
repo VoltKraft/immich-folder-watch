@@ -1,0 +1,333 @@
+"""Drive the ordinary paired executables through a disposable GNOME Wayland desktop."""
+import argparse
+from contextlib import ExitStack
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from http.server import ThreadingHTTPServer
+
+from worker_flow import KEY, PHOTO, Peer
+
+
+class DesktopPeer(Peer):
+    def album(self):
+        body = self.rfile.read(int(self.headers.get('Content-Length', '0')))
+        if self.headers.get('x-api-key') != KEY:
+            return self.respond(401, {})
+        if self.command == 'GET':
+            return self.respond(200, self.server.albums)
+        if self.command == 'POST' and json.loads(body).get('albumName') == 'synthetic':
+            album = {'id': 'test-album', 'albumName': 'synthetic'}
+            self.server.albums.append(album)
+            return self.respond(201, album)
+        if self.command == 'PUT' and self.path == '/api/albums/test-album/assets':
+            ids = json.loads(body).get('ids', [])
+            self.server.assignments.extend(ids)
+            return self.respond(200, [{'id': item, 'success': True} for item in ids])
+        return self.respond(400, {})
+
+    def dispatch(self):
+        if self.path in ('/api/albums', '/api/albums/test-album/assets'):
+            self.album()
+        else:
+            self.request()
+
+    do_GET = do_POST = do_PUT = dispatch
+
+
+def wait_for(callback, description, timeout=18):
+    end = time.monotonic() + timeout
+    while time.monotonic() < end:
+        value = callback()
+        if value:
+            return value
+        time.sleep(0.1)
+    raise RuntimeError(f'Timed out waiting for {description}')
+
+
+def private_trial(exe, output, work):
+    import gi
+    gi.require_version('Atspi', '2.0')
+    from gi.repository import Atspi, Gio, GLib
+    profile, media = work / 'synthetic-profile', work / 'synthetic-media'
+    media.mkdir()
+    reports = {}
+    children = []
+    def run(args, filename):
+        with (output / filename).open('w') as log:
+            child = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, env=os.environ)
+        children.append(child)
+        return child
+
+    def stop(child):
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=6)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait(timeout=5)
+
+    with ExitStack() as stack:
+        stack.callback(lambda: [stop(c) for c in reversed(children)])
+        peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), DesktopPeer))
+        peer.uploads, peer.albums, peer.assignments = [], [], []
+        threading.Thread(target=peer.serve_forever, daemon=True).start()
+        stack.callback(peer.shutdown)
+        url = f'http://127.0.0.1:{peer.server_port}/api'
+        socket = Path(os.environ['XDG_RUNTIME_DIR']) / 'ifw-gnome'
+        os.environ.update(WAYLAND_DISPLAY=socket.name, DBUS_SYSTEM_BUS_ADDRESS=os.environ['DBUS_SESSION_BUS_ADDRESS'])
+        for schema, key_name in [('org.gnome.desktop.interface', 'enable-hot-corners'), ('org.gnome.desktop.interface', 'enable-animations'), ('org.gnome.desktop.notifications', 'show-banners')]:
+            subprocess.run(['gsettings','set',schema,key_name,'false'],check=True)
+        run(['pipewire'], 'pipewire.log')
+        run(['wireplumber'], 'wireplumber.log')
+        shell = run(['gnome-shell', '--wayland', '--headless', '--no-x11', '--virtual-monitor=1024x768',
+                     '--wayland-display=' + socket.name], 'gnome-shell.log')
+        wait_for(socket.is_socket, 'GNOME compositor socket')
+        subprocess.run(['gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path', '/org/a11y/bus',
+                        '--method', 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>'], check=True)
+        bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        remote = 'org.gnome.Mutter.RemoteDesktop'
+        def command(path, interface, verb, arguments=None):
+            return bus.call_sync(remote, path, interface, verb, arguments, None, Gio.DBusCallFlags.NONE, 2000, None).unpack()
+        def open_input():
+            try:
+                return command('/org/gnome/Mutter/RemoteDesktop', remote, 'CreateSession')[0]
+            except GLib.Error:
+                return None
+        session = wait_for(open_input, 'Mutter remote input session')
+        def key(code, down):
+            command(session, remote + '.Session', 'NotifyKeyboardKeysym', GLib.Variant('(ub)', (code, down)))
+        def tap(code):
+            key(code, True)
+            key(code, False)
+        screen = 'org.gnome.Mutter.ScreenCast'
+        display = 'org.gnome.Mutter.DisplayConfig'
+        def call(name, path, iface, method, params=None):
+            return bus.call_sync(name, path, iface, method, params, None, Gio.DBusCallFlags.NONE, 3000, None).unpack()
+        monitor = call(display, '/org/gnome/Mutter/DisplayConfig', display, 'GetCurrentState')[1][0][0][0]
+        remote_id, = call(remote, session, 'org.freedesktop.DBus.Properties', 'Get', GLib.Variant('(ss)', (remote + '.Session', 'SessionId')))
+        capture, = call(screen, '/org/gnome/Mutter/ScreenCast', screen, 'CreateSession', GLib.Variant('(a{sv})', ({'remote-desktop-session-id': GLib.Variant('s', remote_id)},)))
+        stream, = call(screen, capture, screen + '.Session', 'RecordMonitor', GLib.Variant('(sa{sv})', (monitor, {'cursor-mode':GLib.Variant('u',1)})))
+        streams = []
+        bus.signal_subscribe(screen, screen + '.Stream', 'PipeWireStreamAdded', stream, None, Gio.DBusSignalFlags.NONE,
+                             lambda _, __, ___, ____, _____, params: streams.append(params.unpack()[0]))
+        command(session, remote + '.Session', 'Start')
+        tap(0xffe1)
+        def video_node():
+            ctx = GLib.MainContext.default()
+            while ctx.pending(): ctx.iteration(False)
+            return streams
+        video, = wait_for(video_node, 'GNOME screen capture node')
+        capture_dir = work / 'frames'
+        capture_dir.mkdir()
+        run(['gst-launch-1.0', '-q', 'pipewiresrc', f'path={video}', '!', 'videoconvert', '!', 'pngenc', '!', 'multifilesink', 'max-files=2',
+             'location=' + str(capture_dir / 'frame-%07d.png')], 'screenshots.log')
+        def picture(name):
+            for image in sorted(capture_dir.glob('*.png'), reverse=True):
+                try: data = image.read_bytes()
+                except FileNotFoundError: continue
+                if data.endswith(b'IEND\xaeB`\x82'):
+                    (output / (name + '.png')).write_bytes(data)
+                    return True
+            return False
+        app = run([str(exe), '--profile', str(profile)], 'desktop-first.log')
+
+        def nodes():
+            assert app.poll() is None and shell.poll() is None, 'App or GNOME desktop exited'
+            ctx = GLib.MainContext.default()
+            while ctx.pending():
+                ctx.iteration(False)
+            queue = [Atspi.get_desktop(0)]
+            found = []
+            while queue and len(found) < 240:
+                item = queue.pop(0)
+                if item is None:
+                    continue
+                item.clear_cache()
+                if item.get_role() == Atspi.Role.APPLICATION and item.get_process_id() != app.pid:
+                    continue
+                found.append(item)
+                queue.extend(item.get_child_at_index(i) for i in range(min(80, item.get_child_count())))
+            return found
+        def control(name, roles=None, prefix=False):
+            def find():
+                try:
+                    for item in nodes():
+                        if ((item.get_name().startswith(name) if prefix else item.get_name() == name)
+                                and (not roles or item.get_role_name() in roles)):
+                            return item
+                except GLib.Error:
+                    return None
+                return None
+            try:
+                return wait_for(find, f'{roles or "control"} {name}')
+            except RuntimeError:
+                picture('failed')
+                tree = [(x.get_role_name(), x.get_name()) for x in nodes()]
+                tree = [(role, label.replace(KEY, '[redacted]')) for role, label in tree]
+                (output / 'failed-tree.json').write_text(json.dumps(tree, indent=2))
+                raise
+        def focus_editor():
+            # A new GNOME session can finish its initial overview after the application maps.
+            for _ in range(3):
+                active, = call('org.gnome.Shell', '/org/gnome/Shell', 'org.freedesktop.DBus.Properties', 'Get',
+                               GLib.Variant('(ss)', ('org.gnome.Shell', 'OverviewActive')))
+                if not active:
+                    return
+                tap(0xff1b)
+                time.sleep(.35)
+            raise RuntimeError('GNOME overview covered the editor')
+        def pointer(node):
+            focus_editor()
+            from PIL import Image
+            wait_for(lambda: picture('placement'), 'window placement frame')
+            with Image.open(output / 'placement.png') as image:
+                # The virtual monitor contains exactly one product surface. Its dominant color
+                # is the opaque egui panel fill, ending at the client-side window decorations.
+                color = max(image.getcolors(1024 * 768), key=lambda value: value[0])[1]
+                pixels = image.load()
+                left = next(x for x in range(image.width) if pixels[x, 505] == color)
+                top = next(y for y in range(54, image.height) if pixels[left + 55, y] == color)
+            rect = Atspi.Component.get_extents(node, Atspi.CoordType.WINDOW)
+            x, y = left + rect.x + rect.width / 2, top + rect.y + rect.height / 2
+            with (output / 'pointer.log').open('a') as log:
+                print(node.get_name(), left, top, rect.x, rect.y, rect.width, rect.height, x, y, file=log)
+            command(session, remote + '.Session', 'NotifyPointerMotionAbsolute', GLib.Variant('(sdd)', (stream, x, y)))
+            time.sleep(.2)
+            focus_editor()
+            for down in (True, False):
+                command(session, remote + '.Session', 'NotifyPointerButton', GLib.Variant('(ib)', (0x110, down)))
+                time.sleep(.08)
+        def click(name):
+            node = control(name, ('button', 'toggle button', 'check box', 'radio button'))
+            focus_editor()
+            assert Atspi.Action.do_action(node, 0), name
+            time.sleep(.3)
+        def type_field(name, value):
+            roles = ('entry', 'text', 'password text')
+            node = control(name, roles)
+            for attempt in range(3):
+                node = control(name, roles)
+                pointer(node)
+                time.sleep(.25)
+                if not control(name, roles).get_state_set().contains(Atspi.StateType.FOCUSED):
+                    continue
+                key(0xffe3, True)
+                time.sleep(.08)
+                tap(ord('a'))
+                time.sleep(.08)
+                key(0xffe3, False)
+                tap(0xff08)
+                for ch in value:
+                    tap(ord(ch))
+                    time.sleep(.04)
+                time.sleep(.25)
+                observed = Atspi.Text.get_text(control(name, roles), 0, -1)
+                if name == 'API key':
+                    assert value not in observed, 'Accessibility exposed the key'
+                    return
+                if observed == value:
+                    return
+            picture('failed-field')
+            raise AssertionError(f'Field did not accept keyboard input: {name}')
+        def snapshot(name):
+            picture(name)
+            result = [(n.get_role_name(), n.get_name()) for n in nodes()]
+            assert KEY not in json.dumps(result)
+            reports[name] = result
+            (output / 'screens.json').write_text(json.dumps(reports, indent=2), encoding='utf-8')
+
+        control('Profile opened')
+        time.sleep(2)
+        tap(0xff1b)
+        time.sleep(.5)
+        focus_editor()
+        snapshot('overview')
+        click('Add watched folder')
+        control('Local folder', ('entry', 'text'))
+        snapshot('folders')
+        type_field('Local folder', str(media))
+        type_field('Immich album', 'synthetic')
+        click('Connection')
+        control('Immich API URL', ('entry', 'text'))
+        snapshot('connection')
+        type_field('Immich API URL', url)
+        type_field('API key', 'rejected-synthetic-key')
+        click('Allow an unencrypted HTTP connection')
+        initial = (profile / 'active/config.yaml').read_bytes()
+        click('Save and apply')
+        control('Immich did not accept', ('label',), prefix=True)
+        assert (profile / 'active/config.yaml').read_bytes() == initial
+        type_field('API key', KEY)
+        click('Save and apply')
+        control('Connection verified and configuration applied', ('label',))
+        worker = exe.with_name('immich-folder-watch-worker')
+        state = json.loads(subprocess.check_output([str(worker), '--profile', str(profile), 'describe']))
+        assert state['hasApiKey'] and state['serverUrl'] == url
+        assert state['sources'][0]['albumName'] == 'synthetic' and state['sources'][0]['path'] == str(media)
+        click('Settings')
+        control('Files per batch')
+        snapshot('settings')
+        click('Overview')
+        click('Start watching')
+        control('0 uploaded', ('label',), prefix=True)
+        (media / 'sample.jpg').write_bytes(PHOTO)
+        wait_for(lambda: peer.uploads, 'uploaded file', 30)
+        control('1 uploaded', ('label',), prefix=True)
+        snapshot('uploaded')
+        assert peer.uploads == [PHOTO]
+        click('Stop watching')
+        control('Watching stopped', ('label',))
+        stop(app)
+        app = run([str(exe), '--profile', str(profile)], 'desktop-reopened.log')
+        control('Profile opened')
+        control('Last successful sync:', ('label',), prefix=True)
+        click('Folders')
+        control(str(media), ('toggle button',))
+        click('Overview')
+        click('Scan once')
+        control('0 uploaded', ('label',), prefix=True)
+        snapshot('reopened')
+        assert peer.uploads == [PHOTO] and peer.assignments == ['synthetic-photo-id']
+        worker = exe.with_name('immich-folder-watch-worker')
+        summary = {'sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (exe, worker)},
+                   'desktop': subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
+                   'protocol': 'Wayland', 'virtualMonitor': '1024x768', 'newAssetRequests': len(peer.uploads),
+                   'uploadedBytes': len(PHOTO), 'albumAssignments': peer.assignments, 'savedFolderReopened': True, 'scanAfterRestart': True}
+        (output / 'result.json').write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
+        print(json.dumps(summary))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--exe', type=Path, required=True)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.private_session:
+        return private_trial(args.exe, args.output, args.private_session)
+    args.output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='ifw-prototype-gnome-') as tmp:
+        work = Path(tmp)
+        env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy') and k not in ('DISPLAY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS')}
+        for variable in ('HOME', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME', 'XDG_STATE_HOME', 'XDG_RUNTIME_DIR'):
+            path = work / variable.lower()
+            path.mkdir(mode=0o700)
+            env[variable] = str(path)
+        env.update(XDG_CURRENT_DESKTOP='GNOME', XDG_SESSION_TYPE='wayland', GSETTINGS_BACKEND='keyfile',
+                   GIO_USE_VFS='local', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon', LC_ALL='C.UTF-8', NO_PROXY='127.0.0.1')
+        cmd = ['dbus-run-session', '--', sys.executable, str(Path(__file__).resolve()), '--exe', str(args.exe.resolve()),
+               '--output', str(args.output.resolve()), '--private-session', str(work)]
+        with (args.output / 'private-session.log').open('w') as log:
+            subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
+
+
+if __name__ == '__main__':
+    main()

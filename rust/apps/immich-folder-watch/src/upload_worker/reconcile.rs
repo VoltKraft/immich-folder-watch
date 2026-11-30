@@ -19,7 +19,7 @@ struct RemoteFile {
     asset: RemoteAsset,
 }
 
-fn problem(message: &str) -> Failure {
+pub(super) fn problem(message: &str) -> Failure {
     Failure {
         message: message.into(),
         retry: false,
@@ -76,7 +76,7 @@ pub(super) fn key(path: &Path) -> PathBuf {
     }
 }
 
-fn checked_dir_name(name: &str) -> Result<PathBuf, Failure> {
+pub(super) fn checked_dir_name(name: &str) -> Result<PathBuf, Failure> {
     let text: String = name
         .trim()
         .chars()
@@ -133,8 +133,9 @@ impl Source {
         oldest: bool,
         single_source: bool,
         report: &mut ScanReport,
-    ) -> Result<(), Failure> {
+    ) -> Result<bool, Failure> {
         let root = self.held_root()?;
+        self.recover_times(storage)?;
         let albums = http.list_albums().await?;
         let mut paths = HashMap::new();
         let mut ids = HashSet::new();
@@ -149,9 +150,9 @@ impl Source {
                 http.unassigned_assets().await?,
             )?;
         }
-        for (id, name) in albums {
+        for (id, name) in &albums {
             let folder = if self.album.is_empty() {
-                let folder = checked_dir_name(&name)?;
+                let folder = checked_dir_name(name)?;
                 if paths.insert(key(&folder), name.clone()).is_some() {
                     return Err(problem(
                         "multiple Immich albums select the same local directory",
@@ -162,7 +163,7 @@ impl Source {
                 }
                 folder
             } else {
-                if name != self.album {
+                if *name != self.album {
                     continue;
                 }
                 if flat_found {
@@ -175,9 +176,27 @@ impl Source {
                 &mut files,
                 &mut ids,
                 &folder,
-                &name,
-                http.album_assets(&id).await?,
+                name,
+                http.album_assets(id).await?,
             )?;
+        }
+        if self.album.is_empty() {
+            let changed = self
+                .manage_folders(http, storage, &root, &albums, report)
+                .await?;
+            let current = if changed {
+                http.list_albums().await?
+            } else {
+                albums
+            };
+            self.server_folders = current
+                .iter()
+                .map(|(id, name)| Ok((id.clone(), checked_dir_name(name)?)))
+                .collect::<Result<_, Failure>>()?;
+            if changed {
+                report.pending += 1;
+                return Ok(false);
+            }
         }
         self.album_names = paths;
         let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
@@ -318,7 +337,7 @@ impl Source {
                 self.blocked.insert(key(relative));
             }
         }
-        Ok(())
+        Ok(true)
     }
 
     async fn pull_file(
@@ -359,7 +378,8 @@ impl Source {
                     && current.modified == row.last_write_time_utc
                     && held.is_current_entry()?
                 {
-                    self.remember_local(&remote.path, &parent, current);
+                    self.correct_times(storage, &remote.asset, row, &mut held)?;
+                    self.remember_local(&remote.path, &parent, Fingerprint::read(&held)?);
                 }
                 return Ok(false);
             }
@@ -446,11 +466,26 @@ impl Source {
     }
 
     fn remember_local(&mut self, path: &Path, parent: &Directory, fingerprint: Fingerprint) {
+        let witness = match path.parent().and_then(Path::file_name) {
+            Some(name) => {
+                let Some(root) = &self.root else {
+                    return;
+                };
+                let Ok(held) = root.observe_child_directory(name) else {
+                    return;
+                };
+                if !parent.matches_observation(&held).unwrap_or(false) {
+                    return;
+                }
+                Some(held)
+            }
+            None => None,
+        };
         let path = key(path);
         // Store only a bounded set of live parent witnesses for destructive
         // propagation. Unwitnessed disappearances remain explicit conflicts.
         if self.confirmed.contains_key(&path) || self.confirmed.len() < 256 {
-            self.confirmed.insert(path, (parent.clone(), fingerprint));
+            self.confirmed.insert(path, (witness, fingerprint));
         }
     }
 
@@ -502,7 +537,10 @@ impl Source {
             .file_name()
             .ok_or_else(|| problem("mapping has no leaf"))?;
         if !self.check_root(root)?
-            || !current.same_directory(original)?
+            || !match original {
+                Some(pin) => current.matches_observation(pin)?,
+                None => root.same_directory(&current)?,
+            }
             || current.entry_present(name)?
         {
             return Err(problem(
@@ -631,7 +669,7 @@ fn tombstone(storage: &StorageHandle, row: &SyncEntry, source: &Path) -> io::Res
     committed(storage.try_upsert_mapping(record))
 }
 
-fn system_time(utc: UtcTicks) -> io::Result<SystemTime> {
+pub(super) fn system_time(utc: UtcTicks) -> io::Result<SystemTime> {
     let (seconds, nanos) = utc.to_unix_time();
     SystemTime::UNIX_EPOCH
         .checked_add(Duration::new(seconds.max(0) as u64, nanos))

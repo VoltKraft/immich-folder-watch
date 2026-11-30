@@ -19,7 +19,9 @@ use std::{
     time::{Duration, Instant, SystemTime},
 };
 
+mod albums;
 mod reconcile;
+mod repairs;
 #[cfg(test)]
 mod tests;
 
@@ -110,7 +112,10 @@ struct Source {
     sync: bool,
     sync_ready: bool,
     blocked: HashSet<PathBuf>,
-    confirmed: HashMap<PathBuf, (Directory, Fingerprint)>,
+    confirmed: HashMap<PathBuf, (Option<std::fs::File>, Fingerprint)>,
+    albums: ifw_persistence::worker::AlbumSession,
+    folders: Option<HashMap<PathBuf, albums::ObservedFolder>>,
+    server_folders: HashMap<String, PathBuf>,
     missing_since: HashMap<PathBuf, Instant>,
     album_names: HashMap<PathBuf, String>,
     delete_after: bool,
@@ -249,6 +254,9 @@ impl UploadWorker {
                 sync_ready: false,
                 blocked: HashSet::new(),
                 confirmed: HashMap::new(),
+                albums: storage.albums().clone(),
+                folders: None,
+                server_folders: HashMap::new(),
                 missing_since: HashMap::new(),
                 album_names: HashMap::new(),
                 recursive: if source.sync_mode() == "sync" {
@@ -301,7 +309,7 @@ impl UploadWorker {
                 )
                 .await
             {
-                Ok(()) => source.sync_ready = true,
+                Ok(ready) => source.sync_ready = ready,
                 Err(error) => report.error(&source.path, &error.message),
             }
         }
