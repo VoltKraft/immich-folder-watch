@@ -1,5 +1,10 @@
 # Local x64 Linux prototype
 
+To check pending `uploadNew` work, run the [normal stop and restart trial](upload_new_stop.py)
+with the extracted worker path. It observes four new files in a running watch,
+requests Stop after the first attempted transfer and counts the original bytes
+at the peer through restart. The second scenario temporarily refuses uploads.
+
 From the repository root, select a commit containing the Rust worker and
 desktop and build both executables in Cargo release mode.
 

@@ -17,8 +17,13 @@ the connection to a real isolated Immich 3.4.2 server. After Quit and a
 fresh desktop start, the server returned the same single 378-byte original.
 Ten additional scenarios exercised the packaged Ubuntu worker, including
 upload, two-way sync, file moves, album membership, the native watcher
-and settings changes. See `gnome-qualification/real-server-native/result.json`
-and `packaged-worker-tests/results.json` beside the Linux package directory.
+and settings changes. A separate real-server worker run verified transfer
+contents in both directions, realtime delivery, recoverable deletion and
+retention of an inbox file when the test key could not read the original.
+The GNOME desktop also verified autostart, background tray status, live
+settings, desktop notifications and German after restart. See
+`gnome-qualification/verification.json`, `packaged-worker-tests/results.json`
+and `packaged-worker-tests/immich-server.json` beside the Linux package directory.
 On Windows Server 2025 Desktop Experience, a standard account verified the
 files inside the ZIP, opened the desktop, reopened its default profile
 and quit. The local VM exercised upload and sync, rejected duplicates on
@@ -27,7 +32,11 @@ receipts are in `artifacts/rust/local-windows-server-2025-x64/20261130/stopped-w
 
 For `uploadNew` in this build, wait for uploads to finish before stopping
 or quitting. A file already pending at shutdown can be treated as an
-existing file on the next start. In large two-way folders the worker
+existing file on the next start. With four observed arrivals and a batch
+size of one, the original worker skipped the three remaining files. After
+a temporary HTTP 503 it skipped all four. A new file after restart uploaded
+normally in both cases. [Normal stop and restart regression](../tools/rust-qa/prototype/upload_new_stop.py).
+In large two-way folders the worker
 retains observations for up to 256 files per source for local renames
 and removals. Beyond that limit some changes can leave a server copy in
 place. Update checks are manual. Installed upgrades and remaining native
