@@ -162,6 +162,33 @@ python3 -B tools/rust-qa/prototype/gnome_desktop.py \
 
 This case uses the [local server fixture](immich_server.py), a new account on its internal Docker network and a private GNOME desktop. It selects the source in the native folder dialog, applies the connection from the editor and checks the original bytes through the Immich API. After two normal Quit operations and a restart it verifies the saved settings, the successful transfer clock and the sole server asset ID. The fixture removes the containers and volumes when it finishes.
 
+## Retrying an upload already accepted by Immich
+
+Run the packaged Linux worker against the pinned disposable Immich 3.4.2
+server. Use a new result path.
+
+```sh
+python3 -B tools/rust-qa/prototype/accepted_upload.py "$worker" --output "$out/result.json"
+```
+
+The loopback observer forwards the worker's requests to real Immich. It holds
+the first successful upload reply while an independent API client checks the
+asset ID and downloads its original. The test stops the worker at that point,
+checks the unadvanced local database, then retries from a fresh process. For
+`uploadNew`, the watcher sees the file arrive after its first inventory.
+The test also covers `uploadAll`, bidirectional sync and a delete-after-upload
+inbox. Count both posted bodies and check the number of remote assets, the
+album membership and the following scan.
+
+The last case returns a successful response with its ID omitted and keeps the
+watcher running. The original file and local state must survive the incomplete
+reply. The second successful response identifies the existing asset. The
+option `--missing-id-only` selects this case for comparison with an older
+program. The [Linux guest trial](shipping-handover/powercut-linux/README.md)
+and [Windows guest trial](shipping-handover/windows/README.md) exercise hard
+stops on imported .NET profiles with host-owned peers that retain their state
+when the guest stops.
+
 ## GNOME Documents portal folder labels
 
 Run the ordinary desktop with a private D-Bus session and FUSE mount.

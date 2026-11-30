@@ -28,6 +28,10 @@ if test "$stage" = import; then
 fi
 install -m 0700 -d -o 19001 -g 19001 /run/user/19001
 test -c "$channel"
+if test -c /dev/virtio-ports/org.ifw.origin; then
+    chown 19001:19001 /dev/virtio-ports/org.ifw.origin
+    chmod 0600 /dev/virtio-ports/org.ifw.origin
+fi
 setpriv --reuid=19001 --regid=19001 --clear-groups env -i HOME=/tmp/home XDG_RUNTIME_DIR=/run/user/19001 \
     USER=ifwqa LOGNAME=ifwqa PATH=/usr/bin:/bin LC_ALL=C.UTF-8 dbus-run-session -- python3 -B "$seed/guest.py" "$stage" >"$channel"
 test "$stage" = recover

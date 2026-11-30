@@ -17,3 +17,11 @@ The runner uses the repository's [signed Noble base and Flatpak test packages](.
 3. The third boot receives the host's independently retained checkpoint selection. It compares all four restored SQLite tables and their row IDs with the live profile, checks both original files and the unchanged shipping donor, then verifies a new worker's account clock and zero repeat uploads.
 
 Each abrupt stop uses a pidfd for the original QEMU child and `cache=none` on all writable disks. The recover boot powers off normally. Evidence beside the package includes each console and event stream, the host kill receipts, the external checkpoint selection, compiler and fixture hashes, and the final `result.json`. This trial exercises worker and filesystem recovery. The [installed-profile switch](../README.md) separately covers the graphical GNOME session.
+
+## Upload accepted before its local mapping
+
+Add `--lost-upload-response` to the same command to cut power after the remote side accepts a new photo and before its HTTP response reaches the worker. The import boot uses the same signed desktop donor. On the other two boots a loopback HTTP relay forwards the worker's request body and content type through a private virtio serial port to one host process. The guest still has no external network connection.
+
+The host reads the complete multipart request, extracts the original and commits it and its acceptance receipt to separate files before killing QEMU. It withholds the first response. Before the recovered guest starts *any* Rust process, it compares all SQLite rows with the shipping baseline and records the old clock, both media identities and the absence of the new mapping. A retry sends the multipart upload again. The same host peer compares the original bytes and metadata, then returns HTTP 200 with the first asset ID and `status: duplicate`. This models Immich’s created and duplicate upload responses.
+
+The worker must map the existing asset, advance its clock and create a readable checkpoint. A further worker process must report two unchanged photos and make no new upload request. The final result records both POSTs, one new server asset, its bytes and all other request methods. A destructive request fails the trial.

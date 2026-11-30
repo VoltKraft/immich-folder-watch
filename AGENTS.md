@@ -62,6 +62,10 @@ For abrupt loss during this switch, stop the [Linux guest](tools/rust-qa/prototy
 and [Windows guest](tools/rust-qa/prototype/shipping-handover/windows/README.md#power-loss-after-the-acknowledged-import-and-the-first-rust-transfer)
 after the import acknowledgement and after a later checkpoint. Compare the
 original receipt, asset IDs and next scan across cold boots.
+For an [upload accepted before the local mapping](tools/rust-qa/prototype/README.md#retrying-an-upload-already-accepted-by-immich),
+observe the original at the peer before stopping the worker. Compare the
+returned duplicate ID with the first remote asset, its album and the local
+mapping, and count the bodies actually sent on retry.
 During Windows MSI handover, use the [installed WPF image trial](tools/rust-qa/instance/cross-session/transaction/image-sharing.md)
 to verify exclusion through rollback and commit on the local x64 guest.
 For album membership changes with other sources configured, check the

@@ -1,4 +1,4 @@
-"""Kill the ordinary worker after real Immich has stored a file, before it sees the upload reply."""
+"""Exercise a withheld or incomplete reply after real Immich has stored an upload."""
 import argparse
 from contextlib import closing, contextmanager
 import email
@@ -57,10 +57,14 @@ class ReplyGate(BaseHTTPRequestHandler):
             gate.posts.append(event)
             if event.get('status') == 'created' and not gate.accepted.is_set():
                 gate.accepted.set()
-                # The test owns the worker and releases this handler after confirming its exit.
-                gate.release.wait(60)
-                self.close_connection = True
-                return
+                assert gate.release.wait(60), 'Upload observer did not release its first reply'
+                if gate.omit_id:
+                    reply = b'{"status":"created"}'
+                else:
+                    self.close_connection = True
+                    return
+            elif event.get('status') == 'duplicate' and gate.omit_id:
+                assert gate.release_duplicate.wait(45), 'Duplicate reply observer timed out'
         self.send_response(status)
         if content_type:
             self.send_header('Content-Type', content_type)
@@ -72,10 +76,10 @@ class ReplyGate(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def gated_peer(peer, key):
+def gated_peer(peer, key, omit_id):
     with ThreadingHTTPServer(('127.0.0.1', 0), ReplyGate) as gate:
-        gate.key, gate.target = key, urlsplit(peer.url)
-        gate.accepted, gate.release = threading.Event(), threading.Event()
+        gate.key, gate.target, gate.omit_id = key, urlsplit(peer.url), omit_id
+        gate.accepted, gate.release, gate.release_duplicate = (threading.Event() for _ in range(3))
         gate.posts, gate.deletions = [], []
         serving = threading.Thread(target=gate.serve_forever)
         serving.start()
@@ -83,6 +87,7 @@ def gated_peer(peer, key):
             yield gate
         finally:
             gate.release.set()
+            gate.release_duplicate.set()
             gate.shutdown()
             serving.join()
 
@@ -95,8 +100,8 @@ def stored(profile):
                 db.execute('SELECT account_scope, last_successful_sync_utc FROM sync_account_status ORDER BY rowid').fetchall())
 
 
-def trial(worker, root, peer, key, mode, cleanup):
-    case = mode + ('-delete' if cleanup else '')
+def trial(worker, root, peer, key, mode, cleanup, omit_id=False):
+    case = mode + ('-delete' if cleanup else '') + ('-missing-id' if omit_id else '')
     profile, media = root / ('profile-' + case), root / ('media-' + case)
     media.mkdir()
     photo = media / (case + '.png')
@@ -119,10 +124,10 @@ def trial(worker, root, peer, key, mode, cleanup):
         assert result.get('nextPage') is None
         return [item['id'] for item in result['items'] if item['originalFileName'] == photo.name]
 
-    with gated_peer(peer, key) as gate:
+    with gated_peer(peer, key, omit_id) as gate:
         run('save', dict(run('describe'), serverUrl=f'http://127.0.0.1:{gate.server_port}/api',
                          allowInsecureHttp=True, apiKey=key, batchIntervalSeconds=1,
-                         fileReadyTimeoutSeconds=2, maxAttempts=1,
+                         fileReadyTimeoutSeconds=2, maxAttempts=2 if omit_id else 1, baseDelayMilliseconds=250,
                          sources=[dict(path=str(media), mode=mode, albumName=case,
                                        extensions=['.png'], deleteAfterUpload=cleanup)]))
         with monitoring(cmd, env) as (watcher, reports):
@@ -137,12 +142,26 @@ def trial(worker, root, peer, key, mode, cleanup):
             assert created['httpStatus'] == 201 and created['originalSha256'] == digest
             assert assets() == [asset] and not assets(albumIds=[album])
             assert peer.call('GET', '/assets/' + asset + '/original', headers=headers, raw=True) == original
-            assert watcher.poll() is None
-            watcher.kill()
-            assert watcher.wait(timeout=8) == -9
-            gate.release.set()
-        assert stored(profile) == before and os.path.samestat(identity, photo.stat()) and photo.read_bytes() == original
-        retried = run('scan')
+            assert os.path.samestat(identity, photo.stat()) and photo.read_bytes() == original
+            assert watcher.poll() is None and stored(profile) == before
+            if omit_id:
+                # The account clock, mapping and the local inbox file must survive the refused reply.
+                gate.release.set()
+                refused = wait_report(reports, lambda r: r['failed'] > 0)
+                assert refused['pending'] == 1 and not refused['uploaded'], (case, refused)
+                assert stored(profile) == before and photo.read_bytes() == original
+                gate.release_duplicate.set()
+                retried = wait_report(reports, lambda r: r['uploaded'] == 1)
+                watcher.stdin.write('stop\n')
+                watcher.stdin.flush()
+                assert watcher.wait(timeout=10) == 0
+            else:
+                watcher.kill()
+                assert watcher.wait(timeout=8) == -9
+                gate.release.set()
+        if not omit_id:
+            assert stored(profile) == before and os.path.samestat(identity, photo.stat()) and photo.read_bytes() == original
+            retried = run('scan')
         assert retried['uploaded'] == 1 and not retried['failed'] and not retried['pending'], (case, retried)
         accepted = [p for p in gate.posts if 'status' in p]
         assert [(p['httpStatus'], p['status'], p['id']) for p in accepted] == [
@@ -162,7 +181,8 @@ def trial(worker, root, peer, key, mode, cleanup):
         assert not any(final[k] for k in ('uploaded', 'failed', 'pending', 'downloaded'))
         assert posts == gate.posts and not gate.deletions and after == stored(profile)
         return dict(case=case, posts=posts, assetId=asset, originalSha256=digest,
-                    localStateUnchangedAtCrash=True, finalScan=final, remoteAssets=1,
+                    interruptedBy='missingId' if omit_id else 'processKill',
+                    localStateUnchangedBeforeRetry=True, finalScan=final, remoteAssets=1,
                     recoveredClock=after[1][0][1], originalRemovedAfterVerification=cleanup)
 
 
@@ -170,13 +190,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('worker', type=Path)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--missing-id-only', action='store_true', help='run only the incomplete-response comparison')
     args = parser.parse_args()
     binary = args.worker.resolve(strict=True)
     with disposable_server() as (root, peer):
         _, (key,) = create_api_keys(peer, PERMISSIONS)
         version = peer.call('GET', '/server/version', headers={'x-api-key': key})
-        cases = [trial(binary, root, peer, key, mode, cleanup) for mode, cleanup in
-                 [('uploadAll', False), ('uploadNew', False), ('sync', False), ('uploadAll', True)]]
+        cases = [] if args.missing_id_only else [
+            trial(binary, root, peer, key, mode, cleanup) for mode, cleanup in
+            [('uploadAll', False), ('uploadNew', False), ('sync', False), ('uploadAll', True)]]
+        cases.append(trial(binary, root, peer, key, 'uploadAll', True, omit_id=True))
     with binary.open('rb') as exe:
         worker_sha = hashlib.file_digest(exe, 'sha256').hexdigest()
     args.output.parent.mkdir(exist_ok=True, parents=True)

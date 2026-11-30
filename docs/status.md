@@ -5,14 +5,48 @@
 ### Recovering an upload accepted before its local mapping
 
 The resumed `M-RUST-IMPLEMENTATION-20261114` goal continues from the two
-confirmed post-checkpoint cuts at `c78ba4b`. The current check interrupts an
-upload after the peer has accepted its full body and before the worker sees
-the response. On the earlier `5418da6` Linux package, the pinned Immich
-3.4.2 server returned HTTP 201 and then HTTP 200 with the same asset ID in
-all three sync modes and a delete-after-upload inbox. The peer received two
-identical originals and created one asset. The album, mapping and clock
-were recovered on restart. The two native guest tests check the separate
-filesystem boundary on a profile previously created by .NET.
+confirmed post-checkpoint cuts at `c78ba4b`. The `7599ce2` prototype also
+retries a successful upload whose response omitted the ID needed for its
+album. The previous `5418da6` worker stopped after that response. The
+shipping .NET 3.0.4 client repeated the same original, accepted the ID in
+the second response and assigned the album once. The signed-client receipt
+is `artifacts/rust/prototype/accepted-upload-retry-signed-oracle/result.json`
+(SHA-256 `8a76d3c183e6f10dc1ce61fa21ecd1c23d84e5c2fdc22c64020c699b7269f544`).
+
+The Linux archive is
+`artifacts/rust/prototype/7599ce2/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `df073f60ca4991e493d4f1b36302debaaf2d40660406386310598e8019153013`).
+The pinned Immich 3.4.2 server accepted each complete original before the
+test killed the ordinary worker. A fresh process posted identical bytes and
+received HTTP 200 with the original asset ID. The server contained exactly
+one matching photo and its requested album membership. The next scan sent
+zero uploads. This passed in all three modes and with delete-after-upload.
+A fifth case kept the watcher running and omitted the first reply's ID. It
+kept the local original and prior database state until it recovered the ID,
+completed the album assignment and verified the original. The result is
+`artifacts/rust/prototype/7599ce2/accepted-upload-real-immich/result.json`
+(SHA-256 `ff5ce4eefa9c609678fbe3f6e8596eae18383a928797c55e2e57f8d4863fb59d`).
+[Real-server procedure](../tools/rust-qa/prototype/README.md#retrying-an-upload-already-accepted-by-immich).
+
+The extracted desktop also passed the signed Flatpak import and return under
+GNOME Shell 51.1 on Wayland. Two GUI launches recognized the old and new
+photos with zero duplicate uploads. Its result is
+`artifacts/rust/prototype/7599ce2/gnome-import/result.json`
+(SHA-256 `2d7bc0bb2be5e2e828a7ce2dc5333a3d443895c8dcebb89f7a5806018e26b45f`).
+The native Rust workspace passed 373 tests and the four opt-in HTTPS tests
+passed separately. Clippy passed for the product crate.
+
+The local Ubuntu x64 VM imported the signed Flatpak donor with its registry
+and destination on separate ext4 disks. The host retained the complete new
+original and withheld the first HTTP response, then stopped QEMU. Before the
+next worker started, the old .NET mapping and clock were still the only
+transfer state. The repeated multipart request matched the complete original
+and its metadata. The host-owned test peer returned the same ID as a
+duplicate. The next restart found two unchanged photos and sent zero upload
+or deletion requests. The native result is
+`artifacts/rust/prototype/7599ce2/linux-x64/import-powercut-i76qx66c/result.json`
+(SHA-256 `e442a2875cd59004bc73d469e62004250b4dfb1012b4dd99a4b810ba0f6a0ec6`).
+[Cold-boot procedure](../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md#upload-accepted-before-its-local-mapping).
 
 ### Abrupt guest loss after the installed-profile switch
 
@@ -69,10 +103,9 @@ cut records passed. The native result is
 (SHA-256 `8329d571f9201b44d1f60eeeb949fa85bd8e1e11d471eef0c0396657556951ee`).
 [Windows cold-boot procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#power-loss-after-the-acknowledged-import-and-the-first-rust-transfer).
 
-Both tested interruption points passed on both x64 platforms. The next
-recovery case for the prototype is a server-accepted upload interrupted
-before the imported profile has recorded its local mapping. Automatic
-installer migration and the wider release-candidate checks remain open.
+Both tested interruption points passed on both x64 platforms. The subsequent
+server-accepted upload case is recorded above. Automatic installer migration
+and the wider release-candidate checks remain open.
 
 The Windows builds for the two packaged executables passed on GitHub at
 `5418da6`; the runtime trials ran locally. The initial x64 combined and tray

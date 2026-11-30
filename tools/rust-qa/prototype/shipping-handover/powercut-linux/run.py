@@ -1,5 +1,6 @@
 """Cut power to the native packaged worker after import and transfer acknowledgements."""
 import argparse
+from contextlib import ExitStack
 import importlib.util
 import json
 import os
@@ -26,7 +27,7 @@ cut = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cut)
 
 
-def seed(root, package, revision):
+def seed(root, package, revision, lost_response=False):
     tree = root / "seed"
     tree.mkdir()
     with tarfile.open(package, "r:gz") as archive:
@@ -56,6 +57,9 @@ def seed(root, package, revision):
     cfg = dict(trial=trial, worker=worker, port=int(port), source=donor, oldSha256=cut.sha(original),
                oldMtimeNs=original.stat().st_mtime_ns, before=prior["before"],
                filesystems={p: str(uuid.uuid4()) for p in ("/tmp/home", "/qa")})
+    if lost_response:
+        cfg["lostUploadResponse"] = True
+        shutil.copyfile(HERE / "upload_relay.py", tree / "upload_relay.py")
     cut.save(tree / "contract.json", cfg)
     cut.require(cut.sha(DEBS / "plan.json") == PLAN_SHA, "Original authenticated Noble Flatpak runtime plan")
     package_plan = json.loads((DEBS / "plan.json").read_bytes())
@@ -81,7 +85,18 @@ bootcmd:
     return cfg
 
 
-def boot(root, stage, cfg, slot, fd, observed):
+def power_off(root, stage, child, pidfd, external, reason):
+    arrival = time.monotonic_ns()
+    with external.open("rb") as stream:
+        os.fsync(stream.fileno())
+    signal.pidfd_send_signal(pidfd, signal.SIGKILL)
+    stop = time.monotonic_ns()
+    cut.save(root / (stage + "-cut.json"), dict(pid=child.pid, signal=int(signal.SIGKILL),
+             ackNs=arrival, killNs=stop, externalSha256=cut.sha(external), reason=reason))
+    print(stage, reason, "power cut", flush=True)
+
+
+def boot(root, stage, cfg, slot, fd, observed, origin=None):
     iso = root / (stage + ".iso")
     (root / "seed/observed.json").write_text(json.dumps(observed))
     subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-V", "cidata", "-J", "-r", "-o", iso, root / "seed"],
@@ -95,6 +110,9 @@ def boot(root, stage, cfg, slot, fd, observed):
         args += ["-drive", f"file={root/name},format={fmt},if=virtio,cache=none"]
     args += ["-cdrom", str(iso), "-chardev", "file,id=evidence,path=" + str(log), "-device", "virtio-serial-pci",
              "-device", "virtserialport,chardev=evidence,name=org.ifw.import"]
+    if origin is not None:
+        args += ["-chardev", "socket,id=origin,path=" + str(origin.path),
+                 "-device", "virtserialport,chardev=origin,name=org.ifw.origin"]
     slot.validate(args)
     args += ["-add-fd", f"fd={fd},set=0,opaque=ifw-guest-slot"]
     cut.save(root / (stage + "-command.json"), args)
@@ -124,18 +142,20 @@ def boot(root, stage, cfg, slot, fd, observed):
                         else:
                             cut.require(value["scan"]["uploaded"] == 1 and value["checkpoint"]["configSha256"] == cfg["source"]["config.yaml"]
                                         and re.fullmatch(r"[a-f0-9]{64}", value["checkpoint"]["databaseSha256"]), value)
-                        arrival = time.monotonic_ns()
-                        # Flush only the host's readback. The guest is waiting for its virtual power loss.
-                        with log.open("rb") as stream:
-                            os.fsync(stream.fileno())
-                        signal.pidfd_send_signal(pidfd, signal.SIGKILL)
-                        stop = time.monotonic_ns()
-                        cut.save(root / (stage + "-cut.json"), dict(pid=child.pid, signal=int(signal.SIGKILL),
-                                 ackNs=arrival, killNs=stop, externalSha256=cut.sha(log)))
-                        print(stage, "acknowledged, power cut", flush=True)
+                        cut.require(origin is None, "A hung origin response cannot acknowledge a worker checkpoint")
+                        power_off(root, stage, child, pidfd, log, "worker acknowledged")
                 consumed = end
+            if origin is not None:
+                origin.poll(stage)
+                if stage == "transfer" and origin.accepted and list(events) == ["boot", "baseline"]:
+                    cut.require(origin.accepted["originalSha256"] == events["baseline"]["new"][1], "Complete original")
+                    events["originAccepted"] = origin.accepted
+                    power_off(root, stage, child, pidfd, origin.root / "upload-1.json", "origin accepted, response withheld")
             if exit_code is not None:
                 expected = ["boot", "recovered"] if stage == "recover" else ["boot", "baseline", "ack"]
+                if origin is not None:
+                    expected = (["boot", "beforeRetry", "retry", "recovered"] if stage == "recover"
+                                else ["boot", "baseline", "originAccepted"])
                 cut.require(list(events) == expected and exit_code == (0 if stage == "recover" else -signal.SIGKILL),
                             (stage, exit_code, list(events)))
                 return events
@@ -147,6 +167,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("package", type=Path)
     parser.add_argument("revision", help="full Git revision of the package")
+    parser.add_argument("--lost-upload-response", action="store_true",
+                        help="cut after the external origin accepts the complete original and before it responds")
     args = parser.parse_args()
     cut.require(bool(re.fullmatch(r"[a-f0-9]{40}", args.revision)), "Expected a full Git revision")
     os.umask(0o077)
@@ -156,11 +178,14 @@ def main():
     slot = cut.module("guest_slot", QA / "windows-local/guest_slot.py")
     cut.require(os.uname().machine == "x86_64" and Path("/dev/kvm").is_char_device(), "Native x64 KVM required")
     image = noble.authenticate_image()
-    cfg = seed(root, args.package, args.revision)
+    cfg = seed(root, args.package, args.revision, args.lost_upload_response)
     binding = dict(revision=args.revision, packageSha256=cut.sha(args.package), workerSha256=cfg["worker"],
                    donorResult=DONOR_RESULT, flatpakPackagePlan=PLAN_SHA, imageSha256=noble.IMAGE_SHA,
                    signature=image, trial=cfg["trial"], code={n: cut.sha(HERE / n) for n in ("run.py", "boot.sh", "guest.py")},
                    peerSha256=cut.sha(root / "seed/worker_flow.py"), memoryMiB=1536)
+    if args.lost_upload_response:
+        for name in ("upload_origin.py", "upload_relay.py"):
+            binding["code"][name] = cut.sha(HERE / name)
     cut.save(root / "binding.json", binding)
     subprocess.run(["qemu-img", "create", "-q", "-f", "qcow2", "-F", "qcow2", "-b", noble.IMAGE, root / "root.qcow2", "8G"],
                    check=True)
@@ -169,11 +194,28 @@ def main():
             disk.truncate(128 * 1024**2)
         subprocess.run(["mkfs.ext4", "-q", "-L", label, "-U", cfg["filesystems"][key], root / name], check=True)
     observed = {}
-    with cut.shared_slot(slot) as fd:
+    with ExitStack() as stack:
+        fd = stack.enter_context(cut.shared_slot(slot))
+        origin = None
+        if args.lost_upload_response:
+            from upload_origin import Origin
+            origin = Origin(root)
+            stack.callback(origin.close)
         for stage in ("import", "transfer", "recover"):
-            observed[stage] = boot(root, stage, cfg, slot, fd, observed)
+            peer = origin if stage != "import" else None
+            observed[stage] = boot(root, stage, cfg, slot, fd, observed, peer)
+            if peer:
+                peer.disconnect()
     cut.require(len({result["boot"]["id"] for result in observed.values()}) == 3, "Three separate Linux boots")
-    transfer_clock = observed["transfer"]["ack"]["scan"]["lastSuccessfulSync"]
+    if origin:
+        cut.require([p["status"] for p in origin.posts] == ["created", "duplicate"] and
+                    len(list(origin.root.glob("*.original"))) == 1 and
+                    cut.sha(origin.root / "after-import-id.original") == observed["recover"]["recovered"]["new"][1],
+                    "One remote asset after two identical upload bodies")
+        observed["origin"] = dict(uploads=origin.posts, requests=origin.requests, assets=1)
+        transfer_clock = observed["recover"]["retry"]["scan"]["lastSuccessfulSync"]
+    else:
+        transfer_clock = observed["transfer"]["ack"]["scan"]["lastSuccessfulSync"]
     recovered_clock, = observed["recover"]["recovered"]["rows"]["sync_account_status"]
     cut.require(recovered_clock["last_successful_sync_utc"] == transfer_clock, "Exact acknowledged transfer clock")
     cut.require(noble.authenticate_image() == image, "Immutable signed base")

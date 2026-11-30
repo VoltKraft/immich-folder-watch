@@ -106,13 +106,25 @@ def main(stage):
     require(DEST.is_dir() and not DEST.with_name(receipt["stagingName"]).exists(), "Published directory")
     for record in (REGISTRY / "installed-profile-v1.json", DEST / "legacy-import.json"):
         require(json.loads(record.read_text()) == receipt, "Stored acknowledgement at " + str(record))
+    interrupted = cfg.get("lostUploadResponse", False)
+    if interrupted and stage == "recover":
+        before = rows(ACTIVE)
+        require(before == cfg["before"] and sha(ACTIVE / "config.yaml") == cfg["source"]["config.yaml"]
+                and identity(new) == recorded["transfer"]["baseline"]["new"], "Pre-retry database, clock and source file")
+        emit("beforeRetry", dict(rows=before, old=identity(old), new=identity(new), configSha256=sha(ACTIVE / "config.yaml")))
     repeat, = worker("import-legacy", SOURCE)
     require(repeat == dict(importedProfile=receipt, alreadyImported=True), "Idempotent handover")
     other = DEST.with_name("second-destination")
     refusal = worker("import-legacy", SOURCE, destination=other, reject=True)
     require("already exists" in refusal and not other.exists(), refusal)
     require(sha(ACTIVE / "config.yaml") == cfg["source"]["config.yaml"], "Imported YAML")
-    with ThreadingHTTPServer(("127.0.0.1", cfg["port"]), Peer) as peer:
+    handler = Peer
+    if interrupted:
+        from upload_relay import Relay
+        handler = Relay
+    with ThreadingHTTPServer(("127.0.0.1", cfg["port"]), handler) as peer:
+        if interrupted:
+            peer.origin = open("/dev/virtio-ports/org.ifw.origin", "r+b", buffering=0)
         peer.uploads, peer.rejected_key_requests, peer.upload_receipt = [], 0, {"id": "after-import-id"}
         threading.Thread(target=peer.serve_forever, daemon=True).start()
         if stage == "transfer":
@@ -134,13 +146,23 @@ def main(stage):
                 os.close(fd)
             emit("baseline", dict(old=identity(old), new=identity(new), duplicateRefusal=refusal, scan=first))
             scan, result = worker("scan", "--checkpoint")
+            require(not interrupted, "The worker returned before the host cut the unanswered upload")
             require(scan["uploaded"] == 1 and scan["unchanged"] == 1 and not any(scan[k] for k in ("failed", "pending", "downloaded"))
                     and peer.uploads == [NEW], (scan, len(peer.uploads)))
             emit("ack", dict(scan=scan, checkpoint=result["checkpoint"], uploadSha256=hashlib.sha256(NEW).hexdigest()))
             signal.pause()
             return
-        selected = recorded["transfer"]["ack"]["checkpoint"]
         require(identity(new) == recorded["transfer"]["baseline"]["new"] and new.read_bytes() == NEW, "New original")
+        if interrupted:
+            retry, generation = worker("scan", "--checkpoint")
+            require(retry["uploaded"] == 1 and retry["unchanged"] == 1
+                    and not any(retry[k] for k in ("downloaded", "failed", "pending"))
+                    and peer.uploads == [{"id": "after-import-id", "status": "duplicate"}], retry)
+            emit("retry", dict(scan=retry, checkpoint=generation["checkpoint"], responses=peer.uploads))
+            peer.uploads.clear()
+            selected = generation["checkpoint"]
+        else:
+            selected = recorded["transfer"]["ack"]["checkpoint"]
         restored, = worker("restore-copy", selected["sequence"])
         copy = restored["restoredCopy"]
         for k in ("sequence", "profileId", "configSha256", "databaseSha256"):
@@ -165,6 +187,8 @@ def main(stage):
         emit("recovered", dict(scan=scan, repeatedUploads=len(peer.uploads), restored=copy,
                                rows=current, duplicateRefusal=refusal, new=identity(new), old=identity(old)))
         peer.shutdown()
+        if interrupted:
+            peer.origin.close()
 
 
 if __name__ == "__main__":
