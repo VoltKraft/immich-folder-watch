@@ -61,6 +61,19 @@ function Probe-Upload([string]$folder,[string]$sample) {
         throw "Original multipart bytes did not reach the peer for $sample"
     }
 }
+function Assert-NoPermissionReport {
+    $null=Find-Control 'Check edited connection' 'Button'
+    $root=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+    $nodes=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+    $stale=@(foreach($node in $nodes){
+        try {
+            $name=$node.Current.Name
+            if($node.Current.ProcessId -eq $proc.Id -and $name -like 'asset.upload*Passed'){$name}
+        } catch [Windows.Automation.ElementNotAvailableException] {}
+    })
+    if($stale.Count){throw ('Stale permission report after editing the draft: '+($stale -join ', '))}
+    $null=Find-Control 'Permissions have not been checked for these settings'
+}
 function Test-ConnectionTools {
     $config=Join-Path $env:IFW_EDITOR_PROFILE 'active\config.yaml'
     foreach($key in @($env:IFW_EDITOR_BAD,$env:IFW_EDITOR_GOOD)){
@@ -75,7 +88,37 @@ function Test-ConnectionTools {
     Click-Control 'Last permission check'
     $permission=(Find-Control 'asset.upload').Current.Name
     if($permission -notlike 'asset.upload*Passed'){throw "Unexpected upload permission state: $permission"}
-    Click-Control 'Last permission check'
+    Type-Key $env:IFW_DELAYED_KEY
+    Assert-NoPermissionReport
+    Click-Control 'Check edited connection' 'Button'
+    $limit=(Get-Date).AddSeconds(12)
+    while(-not (Test-Path (Join-Path $env:IFW_RECEIPTS 'inspection-started')) -and (Get-Date) -lt $limit){
+        Start-Sleep -Milliseconds 80
+    }
+    if(-not (Test-Path (Join-Path $env:IFW_RECEIPTS 'inspection-started'))){throw 'Edited check did not reach the delayed peer'}
+    $expected=Join-Path (Split-Path $env:IFW_EDITOR_EXE -Parent) 'immich-folder-watch-worker.exe'
+    $checks=@(Get-CimInstance Win32_Process -Filter ("ParentProcessId = "+$proc.Id) | Where-Object {
+        if($_.ExecutablePath -ine $expected -or -not $_.CommandLine){return $false}
+        $argsSeen=[NativeWatchArguments]::Read($_.CommandLine)
+        return $argsSeen.Length -eq 4 -and $argsSeen[0] -ieq $expected -and $argsSeen[1] -ceq '--profile' -and
+            $argsSeen[2] -ieq $env:IFW_EDITOR_PROFILE -and $argsSeen[3] -ceq 'inspect-connection'
+    })
+    if($checks.Count -ne 1){throw 'Expected one blocked inspection process belonging to the active editor'}
+    $checking=Get-Process -Id $checks[0].ProcessId
+    $null=$checking.Handle
+    if(-not (Find-Control 'API key' 'Edit').Current.IsEnabled){throw 'The draft cannot be edited during its read-only inspection'}
+    Type-Key $env:IFW_EDITOR_BAD
+    if($checking.HasExited){throw 'The original inspection ended before the edit reached the open draft'}
+    [IO.File]::WriteAllText((Join-Path $env:IFW_RECEIPTS 'release-inspection'),'resume')
+    if(-not $checking.WaitForExit(15000)){throw 'The original inspection did not finish after releasing the peer'}
+    $checking.Dispose()
+    Start-Sleep -Milliseconds 350
+    Assert-NoPermissionReport
+    Click-Control 'Check edited connection' 'Button'
+    $null=Find-Control 'Immich did not accept'
+    if(-not (Test-Path (Join-Path $env:IFW_RECEIPTS 'checked-later-draft'))){throw 'The edited replacement key did not reach its independent check'}
+    if((Get-FileHash -Algorithm SHA256 -LiteralPath $config).Hash -ine $env:IFW_EDITOR_PRIOR -or
+        $first.HasExited -or (Watch-Child) -ne $first.Id){throw 'The delayed inspection changed the active worker or configuration'}
     $shell=New-Object -ComObject Shell.Application
     function Find-LogWindow {
         foreach($window in $shell.Windows()){
@@ -99,7 +142,8 @@ function Test-ConnectionTools {
         if(-not [NativeEditor]::Active($proc.Id)){$null=$activation.AppActivate($proc.Id);Start-Sleep -Milliseconds 200}
     } until ([NativeEditor]::Active($proc.Id) -or (Get-Date) -ge $limit)
     if(-not [NativeEditor]::Active($proc.Id)){throw 'Editor did not regain foreground after closing the private log window'}
-    return @{failedDraftKeptWatch=$true;passedDraftKeptWatch=$true;permission=$permission;logDirectoryOpened=$true;explorerHwnd=$explorerHandle}
+    return @{failedDraftKeptWatch=$true;passedDraftKeptWatch=$true;permission=$permission;staleReportCleared=$true;
+        editedDuringCheck=$true;lateReportDiscarded=$true;replacementKeyChecked=$true;logDirectoryOpened=$true;explorerHwnd=$explorerHandle}
 }
 $held=@()
 try {

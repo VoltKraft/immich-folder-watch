@@ -25,7 +25,8 @@ database in `active` and its backups in the sibling `backups` directory.
    editing during this check. Changing the server URL, replacement key,
    HTTP setting or the permissions required by your folders clears the
    result. Run the check again for the new settings. The current watcher
-   continues with its saved settings.
+   continues with its saved settings. After a successful Save and apply,
+   select Check saved connection to display its individual permission rows.
 3. For `uploadNew`, wait for monitoring to start on the overview, then add a
    test photo. Start watching resumes a paused session. For `uploadAll`,
    place the photo in the folder before monitoring begins. For `sync`, add a
@@ -225,7 +226,8 @@ After the test account gained album access and the worker restarted, the album
 contained the same asset ID and original bytes. Only then did the worker remove
 the local copy selected for deletion after upload. With the ten scoped permissions Immich
 3.4.2 refuses a WebSocket session. Periodic synchronization continues with
-that key. A separate disposable account key with the server's `all` permission
+that key. While the watcher is idle, the configured batch interval determines
+how soon it checks again for remote changes. A separate disposable account key with the server's `all` permission
 received a remote upload through `/api/socket.io/` within seconds with a
 120-second scan interval. The prototype supports both the current server
 endpoint and a same-origin legacy polling endpoint.
@@ -248,6 +250,11 @@ all sources share a 32 MiB budget. A local deletion outside the held set
 leaves the server original intact. After a restart the worker checks the original
 bytes before propagating a deletion from a newly observed file. A missing
 file at startup cannot by itself authorize removal of the server copy.
+
+For deletion in the opposite direction, leave the photo in the Immich
+trash until the watcher has seen it there. If the photo has already been
+permanently deleted and Immich returns HTTP 404 for its ID, the prototype
+keeps the local copy and its database mapping.
 
 A source that maps subfolders to albums accepts up to 512 eligible immediate
 subdirectories. The combined remote inventory allows 100,000 entries and

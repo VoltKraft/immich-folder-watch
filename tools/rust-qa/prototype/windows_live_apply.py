@@ -9,6 +9,7 @@ import runpy
 import subprocess
 import tempfile
 import threading
+import time
 
 HERE = Path(__file__).resolve().parent
 
@@ -26,6 +27,7 @@ def trial(gui, worker, profile, connection_tools=False):
     for directory in (old, added, receipts):
         directory.mkdir()
     expected = [b"automatic-start", b"restored-settings", b"new-source-data", b"foreground-reopen"]
+    delayed_key = "delayed-private-draft"
 
     class Uploads(list):
         def append(self, body):
@@ -38,13 +40,26 @@ def trial(gui, worker, profile, connection_tools=False):
 
     class LivePeer(fixture["Peer"]):
         def dispatch(self):
-            if self.headers.get("x-api-key") == "valid-during-initial-check-only":
+            key = self.headers.get("x-api-key")
+            if key == delayed_key:
+                self.server.delayed_requests.append([self.command, self.path])
+                if self.path == "/api/server/ping" and not (receipts / "inspection-started").exists():
+                    (receipts / "inspection-started").touch()
+                    deadline = time.monotonic() + 25
+                    while not (receipts / "release-inspection").exists():
+                        if time.monotonic() >= deadline:
+                            return self.respond(503, {})
+                        time.sleep(0.05)
+                self.headers.replace_header("x-api-key", fixture["KEY"])
+            elif key == "valid-during-initial-check-only":
                 if self.path == "/api/server/ping":
                     self.server.transient += 1
                     if self.server.transient == 2:
                         (receipts / "second-check").write_text("2")
                 if self.server.transient == 1:
                     self.headers.replace_header("x-api-key", fixture["KEY"])
+            elif key == fixture["INVALID_KEY"] and (receipts / "release-inspection").exists():
+                (receipts / "checked-later-draft").touch()
             return super().request()
 
         do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = dispatch
@@ -57,6 +72,7 @@ def trial(gui, worker, profile, connection_tools=False):
 
     with ThreadingHTTPServer(("127.0.0.1", 0), LivePeer) as peer:
         peer.uploads, peer.rejected_key_requests, peer.transient = Uploads(), 0, 0
+        peer.delayed_requests = []
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
         thread.start()
         try:
@@ -74,9 +90,13 @@ def trial(gui, worker, profile, connection_tools=False):
             env = {**os.environ, "IFW_EDITOR_EXE": str(gui), "IFW_LIVE_REOPEN": "no",
                 "IFW_EDITOR_PROFILE": str(profile), "IFW_EDITOR_BAD": fixture["INVALID_KEY"],
                 "IFW_EDITOR_GOOD": fixture["KEY"], "IFW_EDITOR_PRIOR": initial_digest,
+                "IFW_DELAYED_KEY": delayed_key,
                 "IFW_OLD_FOLDER": str(old), "IFW_NEW_FOLDER": str(added), "IFW_RECEIPTS": str(receipts),
                 "IFW_CONNECTION_TOOLS": "yes" if connection_tools else "no", "IFW_LOG_DIRECTORY": str(logs)}
             result = host["run_ps"](script, env=env, timeout=210)
+            if connection_tools and (["GET", "/api/server/ping"] not in peer.delayed_requests
+                                     or ["POST", "/api/assets"] not in peer.delayed_requests):
+                raise RuntimeError("The delayed edited draft did not reach the permission probe")
             reopened = invoke("describe")
             second_start = host["run_ps"](script, env={**env, "IFW_LIVE_REOPEN": "yes"}, timeout=100)
             if not (peer.uploads == expected and peer.transient == 2 and peer.rejected_key_requests
@@ -84,7 +104,8 @@ def trial(gui, worker, profile, connection_tools=False):
                     and [Path(item["path"]) for item in reopened["sources"]] == [old, added]):
                 raise RuntimeError("Receiver or reopened profile differs from the observed Windows source settings")
             return {**result, "secondStart": second_start, "reopenedSources": len(reopened["sources"]), "peerRefusedKey": True,
-                    "checkedTwice": True, "multipartSha256": [hashlib.sha256(payload).hexdigest() for payload in peer.uploads]}
+                    "checkedTwice": True, "delayedRequests": peer.delayed_requests,
+                    "multipartSha256": [hashlib.sha256(payload).hexdigest() for payload in peer.uploads]}
         finally:
             peer.shutdown()
             thread.join()

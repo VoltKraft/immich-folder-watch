@@ -66,6 +66,34 @@ The table tracks formal release-candidate gates. The portable x64 prototype
 already exercises uploads, bidirectional sync and both desktop interfaces
 while their full stage evaluations are pending. RW-08 is outside this goal.
 
+### Permission results in the x64 prototype editor
+
+The package at `9c115b9` continued to display a successful upload permission
+after a key edit on both GNOME and the local Windows x64 desktop. A GNOME
+trial also observed all ten previous successful rows after changes to the
+server, HTTP policy, first album and first sync folder.
+
+On GNOME Wayland at `660cb1d`, a private peer held the last request while
+the user edited the draft. Neither the delayed saved-check success nor the
+late draft-check denial appeared against the edited settings. A completed
+denial cleared after a key edit. Changing recursion or switching tabs kept
+the current rows. The worker PID and saved YAML stayed the same until the
+user explicitly stopped monitoring. Save and Apply locked the fields both
+while monitoring and while paused. A worker check with an older saved
+revision opened zero TCP connections. The current revision reached the peer
+and returned all ten rows.
+
+On the local Windows Server 2025 x64 desktop, the ordinary editor opened
+the successful permission report, then removed its upload row when the key
+changed. During a separate check the observer held the actual child process
+and edited the key before releasing the private peer. The previous request
+finished, the new draft still showed its unchecked state, and a fresh check
+at the peer rejected the new key. The original watcher and YAML survived.
+[GNOME observation](../../tools/rust-qa/prototype/gnome_permissions.py) ·
+[Windows observation](../../tools/rust-qa/prototype/windows_live_apply.ps1) ·
+[Saved-revision cases](../../tools/rust-qa/prototype/settings_races.py) ·
+[Packages and native receipts](../status.md#local-windows-x64-and-gnome-x64-prototype).
+
 ### Same-folder renames in a 257-photo x64 prototype
 
 The earlier packaged worker at `245af6b` downloaded 257 distinct originals.

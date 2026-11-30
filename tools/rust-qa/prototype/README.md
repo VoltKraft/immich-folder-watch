@@ -1,5 +1,16 @@
 # Local x64 Linux prototype
 
+To check the permission report in the GNOME editor, run
+`gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-permission-draft`.
+The private HTTP peer can hold the last permission request while the user
+edits the connection. The test checks the displayed result after both a
+delayed success and a delayed failure, changes to folder requirements and
+an unrelated folder edit. The corresponding Windows
+[live settings test](windows_live_apply.py) holds the original watcher and
+changes the key while the desktop is waiting for its permission result.
+Run [settings_races.py](settings_races.py) with the matching worker executable
+to verify that a stale saved revision makes zero TCP connections.
+
 Run the [large-folder rename test](large_folder_moves.py) with the extracted
 worker and `--guards`. The loopback server serves 257 originals. Inspect
 the original row ID after rename, the requests from the ordinary worker,

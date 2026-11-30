@@ -35,6 +35,9 @@ with the packaged worker on both x64 systems. Verify [album removal](tools/rust-
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 with `--guards` on each packaged x64 worker. For folder-mode edits or release
 checks, also exercise `--check-startup-settings` on the private GNOME desktop.
+For permission display changes, use the [delayed GNOME check](tools/rust-qa/prototype/gnome_permissions.py)
+and [Windows live settings trial](tools/rust-qa/prototype/windows_live_apply.py)
+to verify which draft receives a late worker result.
 For a [post-transfer recovery copy](docs/rust/prototype.md#recover-a-saved-state-after-transfers),
 compare both generations through the [shipping readers](tools/rust-qa/prototype/checkpoint.py).
 Exercise a [Linux bind mount](tools/rust-qa/prototype/checkpoint_mount.py) and the

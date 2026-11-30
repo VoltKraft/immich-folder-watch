@@ -53,6 +53,15 @@ class DesktopPeer(Peer):
         return self.respond(400, {})
 
     def dispatch(self):
+        if self.command == 'PATCH' and self.path == '/api/albums/not-a-valid-id':
+            gate = getattr(self.server, 'permission_gate', None)
+            if gate:
+                entered, resume, status = gate
+                entered.set()
+                if not resume.wait(8):
+                    return self.respond(503, {})
+                if status != 200:
+                    return self.respond(status, {})
         if getattr(self.server, 'tray_offline', False) and self.path in ('/api/server/ping', '/api/server-info/ping', '/api/server-info'):
             return self.respond(503, {})
         if self.command == 'POST' and self.path == '/api/assets' and getattr(self.server, 'hold_upload', False):
@@ -86,7 +95,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -364,7 +373,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                      'selected directory returned by the native chooser')
             return {'chooserProcess': pid, 'selectedDirectory': selected.name, 'editorMatched': True}
 
-        def worker_pid():
+        def worker_pid(verbs=(b'watch',)):
             for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
                 try:
                     children_ids = child_list.read_text().split()
@@ -373,8 +382,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 for pid in children_ids:
                     try:
                         p = Path('/proc') / pid
-                        if (p / 'exe').resolve().name == 'immich-folder-watch-worker' and b'watch' in (p / 'cmdline').read_bytes().split(b'\0'):
-                            return int(pid)
+                        if (p / 'exe').resolve().name == 'immich-folder-watch-worker':
+                            arguments = (p / 'cmdline').read_bytes().split(b'\0')
+                            if any(v in arguments for v in verbs):
+                                return int(pid)
                     except FileNotFoundError:
                         continue
             return None
@@ -388,6 +399,21 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
         snapshot('folders')
+        if check_permission_draft:
+            from types import SimpleNamespace
+            from gnome_permissions import verify_draft
+            ui = SimpleNamespace(click=click, select=select, type_field=type_field, control=control,
+                                 nodes=nodes, worker_pid=worker_pid, wait=wait_for,
+                                 active_check=lambda: worker_pid((b'check', b'check-draft', b'inspect-connection', b'apply')))
+            result = verify_draft(app, peer, url, profile, media, ui, Atspi)
+            result['sha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                                for p in (exe, exe.with_name('immich-folder-watch-worker'))}
+            result['desktop'] = subprocess.check_output(['gnome-shell', '--version'], text=True).strip()
+            result['protocol'] = 'Wayland'
+            (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+            print(json.dumps(result))
+            assert all(result['previousPermissionRowsCleared'].values()), result['previousPermissionRowsCleared']
+            return
         if check_startup_settings:
             worker = exe.with_name('immich-folder-watch-worker')
             cleanup = 'Permanently delete local files after verified upload'
@@ -964,6 +990,8 @@ def main():
     parser.add_argument('--check-tray', action='store_true', help='observe live connection and transfer status on the native tray item while hidden')
     parser.add_argument('--check-startup-settings', action='store_true',
                         help='check one release query per primary launch and preserve hidden folder preferences across mode changes')
+    parser.add_argument('--check-permission-draft', action='store_true',
+                        help='verify that permission reports follow the current connection and folder settings')
     parser.add_argument('--check-grant-label', action='store_true', help='exercise a real Documents grant, then reopen its display path')
     parser.add_argument('--patched-documents', type=Path,
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
@@ -971,7 +999,9 @@ def main():
     args = parser.parse_args()
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft)
+    if args.check_permission_draft and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings):
+        parser.error('--check-permission-draft runs its own folder and connection case')
     if args.check_startup_settings and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server):
         parser.error('--check-startup-settings runs its own folder and restart case')
     if args.real_server and (args.check_grant_label or args.check_autostart or args.check_tray):
@@ -994,6 +1024,8 @@ def main():
             cmd.append('--real-server')
         if args.check_startup_settings:
             cmd.append('--check-startup-settings')
+        if args.check_permission_draft:
+            cmd.append('--check-permission-draft')
         if args.check_autostart:
             cmd.append('--check-autostart')
         if args.check_chooser:
