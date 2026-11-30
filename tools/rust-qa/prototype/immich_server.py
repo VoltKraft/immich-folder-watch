@@ -16,7 +16,7 @@ import time
 from urllib import request
 import uuid
 import zlib
-from contextlib import closing
+from contextlib import closing, contextmanager
 
 
 SERVER = "ghcr.io/immich-app/immich-server@sha256:fc880c1bf665b4aab1e74c15e56ab871225989cd546536e6b77e771869af06bd"
@@ -140,7 +140,7 @@ def album_unassignment(worker, root, peer, run, env, headers, asset, content):
     assert peer.call("GET", "/assets/" + uploaded["id"] + "/original", headers=headers, raw=True) == inbox_bytes
 
 
-def trial(worker, root, peer):
+def create_api_keys(peer, *permission_sets):
     creds = {"email": "prototype@tests.invalid", "password": secrets.token_urlsafe(32)}
     peer.call("POST", "/auth/admin-sign-up", dict(creds, name="Disposable prototype test"))
     token = peer.call("POST", "/auth/login", creds)["accessToken"]
@@ -150,9 +150,11 @@ def trial(worker, root, peer):
                            {"Authorization": "Bearer " + token})
         return issued["secret"]
 
-    limited = new_key(PERMISSIONS)
-    socket_key = new_key(["all"])
-    upload_only = new_key(["asset.upload", "album.read"])
+    return token, [new_key(permissions) for permissions in permission_sets]
+
+
+def trial(worker, root, peer):
+    token, (limited, socket_key, upload_only) = create_api_keys(peer, PERMISSIONS, ["all"], ["asset.upload", "album.read"])
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
     album = "Private test album"
     profile, other, src, dst = (root / p for p in ("uploader", "receiver", "media", "download"))
@@ -283,11 +285,8 @@ def trial(worker, root, peer):
             "inboxServerOriginalUnchangedAfterRestart": True}
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("worker", type=Path)
-    parser.add_argument("--output", type=Path, required=True)
-    args = parser.parse_args()
+@contextmanager
+def disposable_server():
     name = "ifw-proto-" + uuid.uuid4().hex
     with tempfile.TemporaryDirectory(prefix=name) as tmp:
         root = Path(tmp)
@@ -301,12 +300,21 @@ def main():
             assert state["Config"]["Labels"]["com.docker.compose.project"] == name
             net, = state["NetworkSettings"]["Networks"].values()
             assert json.loads(subprocess.check_output(["docker", "network", "inspect", net["NetworkID"]]))[0]["Internal"]
-            result = trial(args.worker.resolve(), root, Peer(net["IPAddress"]))
-            args.output.parent.mkdir(parents=True, exist_ok=True)
-            args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-            print(json.dumps(result))
+            yield root, Peer(net["IPAddress"])
         finally:
             subprocess.run([*cmd, "down", "--volumes"], check=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("worker", type=Path)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    with disposable_server() as (root, peer):
+        result = trial(args.worker.resolve(), root, peer)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":

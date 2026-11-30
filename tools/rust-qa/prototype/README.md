@@ -87,6 +87,17 @@ Add `--native-worker` to the DVD to exercise the native file watcher, online
 and offline status changes, removal of an asset from a single album and
 operation progress across three batches.
 
+## GNOME first launch with Immich 3.4.2
+
+To configure the packaged application through GNOME and upload a synthetic PNG to the official server image, use the same extracted executable and a new output directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --output "$out/gnome-real-server" --real-server
+```
+
+This case uses the [local server fixture](immich_server.py), a new account on its internal Docker network and a private GNOME desktop. It selects the source in the native folder dialog, applies the connection from the editor and checks the original bytes through the Immich API. After two normal Quit operations and a restart it verifies the saved settings, the successful transfer clock and the sole server asset ID. The fixture removes the containers and volumes when it finishes.
+
 ## GNOME Documents portal folder labels
 
 Run the ordinary desktop with a private D-Bus session and FUSE mount.

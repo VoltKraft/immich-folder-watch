@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import time
+import uuid
 from http.server import ThreadingHTTPServer
 
 import sync_flow
@@ -74,13 +75,14 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
     profile, media = work / 'synthetic-profile', work / ('Synthetic media folder' if check_chooser else 'synthetic-media')
     media.mkdir()
     reports = {}
+    sensitive = [KEY, sync_flow.KEY]
     children = []
     def run(args, filename):
         with (output / filename).open('w') as log:
@@ -99,14 +101,15 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
 
     with ExitStack() as stack:
         stack.callback(lambda: [stop(c) for c in reversed(children)])
-        peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), DesktopPeer))
-        peer.uploads, peer.albums, peer.assignments = [], [], []
-        peer.http_log = output / "peer.log"
-        peer.transient_checks = 0
-        peer.vanish_after_checks = 0
-        threading.Thread(target=peer.serve_forever, daemon=True).start()
-        stack.callback(peer.shutdown)
-        url = f'http://127.0.0.1:{peer.server_port}/api'
+        if not real_server:
+            peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), DesktopPeer))
+            peer.uploads, peer.albums, peer.assignments = [], [], []
+            peer.http_log = output / "peer.log"
+            peer.transient_checks = 0
+            peer.vanish_after_checks = 0
+            threading.Thread(target=peer.serve_forever, daemon=True).start()
+            stack.callback(peer.shutdown)
+            url = f'http://127.0.0.1:{peer.server_port}/api'
         socket = Path(os.environ['XDG_RUNTIME_DIR']) / 'ifw-gnome'
         os.environ.update(WAYLAND_DISPLAY=socket.name, DBUS_SYSTEM_BUS_ADDRESS=os.environ['DBUS_SESSION_BUS_ADDRESS'])
         for schema, key_name in [('org.gnome.desktop.interface', 'enable-hot-corners'), ('org.gnome.desktop.interface', 'enable-animations'), ('org.gnome.desktop.notifications', 'show-banners')]:
@@ -215,7 +218,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             except RuntimeError:
                 picture('failed')
                 tree = [(x.get_role_name(), x.get_name()) for x in nodes()]
-                tree = [(role, label.replace(KEY, '[redacted]')) for role, label in tree]
+                for value in sensitive:
+                    tree = [(role, label.replace(value, '[redacted]')) for role, label in tree]
                 (output / 'failed-tree.json').write_text(json.dumps(tree, indent=2))
                 raise
         def focus_editor():
@@ -294,7 +298,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     # The native chooser can leave the accessibility bus during enumeration.
                     return None
             result = wait_for(current_tree, name + ' accessible controls')
-            assert all(token not in json.dumps(result) for token in (KEY, sync_flow.KEY))
+            assert all(value not in json.dumps(result) for value in sensitive)
             reports[name] = result
             (output / 'screens.json').write_text(json.dumps(reports, indent=2), encoding='utf-8')
         def choose_folder(selected=media, display_path=media):
@@ -366,6 +370,97 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
         snapshot('folders')
+        if real_server:
+            import immich_server
+            worker = exe.with_name('immich-folder-watch-worker')
+            chooser = choose_folder()
+            select('Synchronization mode', 'Upload all files')
+            click('Connection')
+            chosen = media / 'from-gnome.png'
+            picture_bytes = immich_server.png()
+            digest = hashlib.sha256(picture_bytes).hexdigest()
+
+            def state():
+                return json.loads(subprocess.check_output([worker, '--profile', profile, 'describe']))
+
+            with immich_server.disposable_server() as (_, api):
+                login_token, (api_key,) = immich_server.create_api_keys(api, immich_server.PERMISSIONS)
+                sensitive.extend((login_token, api_key))
+                def check_private_logs():
+                    leaked = []
+                    for path in output.iterdir():
+                        if path.is_file() and path.suffix in ('.log', '.json'):
+                            content = path.read_bytes()
+                            redacted = content
+                            for value in sensitive:
+                                redacted = redacted.replace(value.encode(), b'[redacted]')
+                            if redacted != content:
+                                path.write_bytes(redacted)
+                                leaked.append(path.name)
+                    if leaked:
+                        raise AssertionError(f'Disposable credential was redacted from {leaked}')
+                stack.callback(check_private_logs)
+                headers = {'x-api-key': api_key}
+                def assets():
+                    page = api.call('POST', '/search/metadata', {'page': 1, 'size': 100}, headers)['assets']
+                    assert page.get('nextPage') is None, 'The disposable account contains more than one page of assets'
+                    return page['items']
+
+                assert assets() == []
+                type_field('Immich API URL', api.url)
+                type_field('API key', api_key)
+                click('Allow an unencrypted HTTP connection')
+                click('Save and apply')
+                control('Connection verified and configuration applied', ('label',))
+                first_worker = wait_for(worker_pid, 'the ordinary worker after applying the GUI configuration')
+                first = state()
+                assert first['hasApiKey'] and first['serverUrl'] == api.url
+                saved_source, = first['sources']
+                assert saved_source['path'] == str(media) and saved_source['mode'] == 'uploadAll'
+                chosen.write_bytes(picture_bytes)
+                asset, = wait_for(assets, 'the original uploaded through the GNOME desktop', 60)
+                asset_id = str(uuid.UUID(asset['id']))
+                assert asset_id == asset['id'] and asset['originalFileName'] == chosen.name
+                def check_original():
+                    found, = assets()
+                    assert found['id'] == asset_id and found['originalFileName'] == chosen.name
+                    assert api.call('GET', '/assets/' + asset_id + '/original', headers=headers, raw=True) == picture_bytes
+                    assert chosen.read_bytes() == picture_bytes
+                check_original()
+                click('Overview')
+                control('1 uploaded', ('label',), prefix=True)
+                after_upload = state()
+                assert after_upload['lastSuccessfulSync'] and after_upload['revision'] == first['revision']
+                clock = after_upload['lastSuccessfulSync']
+                first_pid = app.pid
+                click('Quit')
+                assert app.wait(timeout=12) == 0
+                app = run([str(exe), '--profile', str(profile)], 'desktop-real-reopened.log')
+                control('Profile opened')
+                control('Stop watching', ('button',))
+                next_worker = wait_for(worker_pid, 'the automatic worker on desktop restart')
+                control('0 uploaded', ('label',), prefix=True)
+                click('Folders')
+                control(str(media), ('toggle button',))
+                click('Connection')
+                assert Atspi.Text.get_text(control('Immich API URL', ('entry', 'text')), 0, -1) == api.url
+                reopened = state()
+                assert (reopened['hasApiKey'] and reopened['revision'] == first['revision'] and reopened['sources'] == first['sources']
+                        and reopened['lastSuccessfulSync'] == clock and reopened['serverUrl'] == api.url)
+                version = api.call('GET', '/server/version', headers=headers)
+                assert (version['major'], version['minor'], version['patch']) == (3, 4, 2)
+                assert app.pid != first_pid and next_worker != first_worker
+                click('Quit')
+                assert app.wait(timeout=12) == 0
+                check_original()
+                result = {'server': version, 'serverImage': immich_server.SERVER, 'assetId': asset_id,
+                          'originalSha256': digest, 'originalBytes': len(picture_bytes), 'assetCountAfterRestart': 1,
+                          'chooser': chooser, 'guiPids': [first_pid, app.pid], 'workerPids': [first_worker, next_worker],
+                          'normalQuitExitCodes': [0, 0], 'configRevision': first['revision'], 'lastSuccessfulSync': clock,
+                          'desktopSha256': hashlib.sha256(exe.read_bytes()).hexdigest(), 'workerSha256': hashlib.sha256(worker.read_bytes()).hexdigest()}
+            (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+            print(json.dumps(result))
+            return
         if check_grant_label:
             documents = 'org.freedesktop.portal.Documents'
             obj = '/org/freedesktop/portal/documents'
@@ -765,6 +860,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exe', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
     parser.add_argument('--check-autostart', action='store_true', help='exercise the unpacked GNOME login entry')
     parser.add_argument('--check-chooser', action='store_true', help='select a directory through the real GNOME portal')
     parser.add_argument('--check-tray', action='store_true', help='observe live connection and transfer status on the native tray item while hidden')
@@ -775,7 +871,9 @@ def main():
     args = parser.parse_args()
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser, args.check_grant_label, args.patched_documents, args.check_tray)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server)
+    if args.real_server and (args.check_grant_label or args.check_autostart or args.check_tray):
+        parser.error('--real-server runs its own first-run and restart case')
     if args.patched_documents and not args.check_grant_label:
         parser.error('--patched-documents requires --check-grant-label')
     args.output.mkdir(parents=True, exist_ok=True)
@@ -790,6 +888,8 @@ def main():
                    GIO_USE_VFS='local', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon', LC_ALL='C.UTF-8', NO_PROXY='127.0.0.1')
         cmd = ['dbus-run-session', '--', sys.executable, str(Path(__file__).resolve()), '--exe', str(args.exe.resolve()),
                '--output', str(args.output.resolve()), '--private-session', str(work)]
+        if args.real_server:
+            cmd.append('--real-server')
         if args.check_autostart:
             cmd.append('--check-autostart')
         if args.check_chooser:

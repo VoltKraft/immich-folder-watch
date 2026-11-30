@@ -24,7 +24,9 @@ for the prototype's folder, upload, download and restart checks. Build the
 [Linux pair from its Git revision](tools/rust-qa/prototype/README.md) and run the
 Windows pair from the same commit on the local VM. Use the
 [isolated Immich server fixture](tools/rust-qa/prototype/immich_server.py)
-to verify real transfer bytes and recoverable trash. Exercise the
+to verify real transfer bytes and recoverable trash. Repeat the
+[GNOME first launch against Immich](tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342)
+with the extracted desktop and confirm one original after restart. Exercise the
 [cross-source download order](tools/rust-qa/prototype/download_order.py) and
 [overlapping folders and concurrent changes](tools/rust-qa/prototype/overlap_delete.py)
 with the packaged worker on both x64 systems. Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
