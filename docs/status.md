@@ -3,7 +3,10 @@
 The [first Rust prototype](rust/prototype.md) has local x64 test archives for
 Windows and GNOME Linux at `26238a2`. Each contains the native desktop and
 worker, their matching compiler receipts, original notices, checksums and Git
-revision. Both archives live under `artifacts/rust/prototype/26238a2/`.
+revision. Both archives live under `artifacts/rust/prototype/26238a2/`. The updated
+GNOME archive at `d592d65` also passed the native desktop, settings recovery
+and isolated Immich 3.4.2 tests. The matching Windows ZIP is under local
+standard-user validation.
 
 | Native system | Result at `26238a2` |
 | --- | --- |
@@ -29,20 +32,20 @@ backup before replacement. On Linux x64 an interrupted process reopened the
 correct settings on both sides of the actual file exchange. Two successive
 restarts kept the resulting state. Matching bytes in a different file
 did not authorize recovery. Native Windows validation of these changes is
-pending. The packaged pair above remains the earlier tested revision.
+in progress. At `3461d26` the worker reported the current upload and download
+while a private peer deliberately held each response. The existing CLI
+continues to return one scan result unless live events are requested.
 
 The [release candidate requirements](project.md#m-rust-implementation-20261114)
-remain open. The older GUI qualification graph still pins a previous revision
-of the first-party YAML reader. Replacing only its revision and source digest
-in the x64 resolver report reproduces the previous reference hash across all
-155 packages. The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46415542901)
-covered all 157 source paths. Macro expansion was incomplete in two Linux
-files and three Windows files. Stage the reviewed GUI sources and verify the
-standalone desktop manifest before repeating extraction. The reports contain the two deferred Linux
-HTTP Digest alerts and no Windows alerts. The cross-target combined build checks this historical graph
-before compilation. Refresh the source-bound GUI and combined evidence for the
-release candidate. [GUI run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46407717429)
-· [Combined run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46412533376).
+remain open. Two independent Fedora x64 offline resolutions at `d09bab4`
+reproduced all 20 selected inputs and both Windows source indexes. All four
+combined package graphs, lockfiles and third-party notices matched the prior
+selection. Updated native compiler and runtime evidence is still due.
+[Offline source comparison](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+The [earlier CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46415542901)
+covered all 157 source paths with incomplete macro expansion in two Linux and
+three Windows files. Work to stage the standalone desktop's reviewed sources
+and re-run both configurations is in progress.
 
 ## Current Rust implementation goal
 
@@ -60,11 +63,12 @@ the expected rollback name was missing in both SQLite journal modes. With
 DELETE the active YAML still held its original bytes. With WAL the original
 file ID remained active but all 604 bytes were zero. Both sealed backup
 generations survived in each case. An independent offline reader also
-recovered the committed SQLite rows in both modes. Durable Windows publication is a failed
-RW-03 check. The corrected storage path flushes the original, rollback, guard
-and backup namespaces before acknowledging the new settings. Windows x64
-type checking and 29 Fedora recovery tests passed. The next required evidence
-is the corrected native executable on both disposable guest overlays.
+recovered the committed SQLite rows in both modes. After the storage fix at
+`ab0ea09`, both abrupt guest stops passed. In each journal mode Rust and
+the shipping C# reader reopened the active settings, original rollback and
+the committed SQLite mutation after reboot. Generation 402 and its
+predecessor matched their pre-cut digests. These observations cover the
+private Windows storage operation.
 [Crash evidence and scope](rust/acceptance.md#abrupt-guest-loss-after-an-acknowledged-windows-save).
 
 The application storage worker can now inherit the writer acquired before

@@ -373,6 +373,9 @@ to reconcile project decisions, defaults, and recorded state.
   For an [abrupt Linux guest restart](tools/rust-qa/storage/publication-powercut/README.md),
   use the signed disposable guest and the original Ubuntu compiler archive.
   Compare the acknowledged snapshot with generation 402 after the next boot.
+  For the [Windows x64 abrupt-restart trial](tools/rust-qa/windows-local/publication-powercut/README.md),
+  check both NTFS file identities and both sealed generations after reboot
+  on separate disposable WAL and DELETE overlays.
   Compare a retained NTFS settings reader with the [extended rename trial](tools/rust-qa/instance/cross-session/retained-rename/README.md)
   on the local x64 VM. For a running Linux deployment, use the [signed apphost
   launch comparison](tools/rust-qa/instance/flatpak-apphost/README.md) on private storage.

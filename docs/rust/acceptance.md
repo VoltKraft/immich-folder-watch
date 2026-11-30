@@ -2421,8 +2421,27 @@ An existing V1 transaction with a remote backup and an already installed
 local replacement can be reconciled explicitly. The return value describes
 the observed backup bytes. The remote host controls their durability.
 The Windows x64 compiler type check for `recovery_set` and `storage_startup`
-and all 29 Fedora recovery tests passed. These checks precede the native cut
-and reboot trials of the corrected executable.
+and all 29 Fedora recovery tests passed.
+
+**Passed on local Windows Server 2025 x64 at `ab0ea09`.** After a successful
+Save, the host terminated two independent disposable guests, 61.231 ms after
+observing the acknowledgement for DELETE and 57.699 ms for WAL. At the
+first inventory after reboot the approved active YAML and the 604-byte
+original rollback retained their expected NTFS identities and
+contents. Rust confirmed the saved state and both sealed backup generations.
+The shipping reader reopened the active and rollback configurations and
+observed the synthetic committed size of 8,742. Before the WAL cut its main
+database was unchanged and the committed edit was in the 4,152-byte WAL.
+All seven original disk and firmware files retained their full digests in
+each trial. This result covers the checked storage publication operation on
+the private local NTFS profile.
+
+The two `result.json` files under
+`artifacts/rust/local-windows-server-2025-x64/20261130/ntfs-cut-ab0ea09-storage/`
+bind the compiler, media, serial and recovery evidence. Their SHA-256 values
+are `98693e1007343df55bb38421c7204ffd35bb7277f1585f096f3e68f756531155`
+for DELETE and `8948955b44f19efe7ac3de33c7a4e333a7416f0cf7cd5c3631218fa582d8394d`
+for WAL. [Local abrupt-restart fixture](../../tools/rust-qa/windows-local/publication-powercut/README.md).
 
 #### Linux configuration replacement after process termination
 
