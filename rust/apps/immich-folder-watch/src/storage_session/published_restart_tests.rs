@@ -73,7 +73,7 @@ struct Publication {
     applied: AppliedSettings,
 }
 
-fn published() -> Publication {
+fn published(observe_writer: impl Fn(&Path)) -> Publication {
     let fixture = Fixture::new();
     for child in ["profile", "backups"] {
         create_private_directory(&fixture.0.join(child)).unwrap();
@@ -99,7 +99,9 @@ with sqlite3.connect(sys.argv[1]) as db:
     db.execute("INSERT INTO owned_albums VALUES (?, ?, ?, ?)", (sys.argv[3], sys.argv[4], "prior", "prior-id"))
 "#]).arg(profile.join("sync-state.db")).arg(SQL).arg(&account).arg(SOURCE).status().unwrap();
     assert!(setup.success());
-    let session = StorageSession::start(
+    let lease = PrivateProfileWriter::acquire(&profile).unwrap();
+    observe_writer(&profile);
+    let session = StorageSession::start_with_writer(
         StartupProfile {
             directory: &profile,
             backup_root: &backups,
@@ -109,7 +111,8 @@ with sqlite3.connect(sys.argv[1]) as db:
             approved_config_sha256: approved,
             text_profile: TEXT,
         },
-        |_| {},
+        lease,
+        |_| observe_writer(&profile),
         || UtcTicks::from_ticks(1).unwrap(),
     )
     .unwrap();
@@ -121,8 +124,10 @@ with sqlite3.connect(sys.argv[1]) as db:
         .wait()
         .unwrap();
     let mut drained = session.quiesce().unwrap();
+    observe_writer(&profile);
     let generation = drained.backup(2).unwrap();
     let applied = drained.publish_settings(&generation, &save).unwrap();
+    observe_writer(&profile);
     Publication {
         fixture,
         saved: save.yaml().to_vec(),
@@ -134,11 +139,27 @@ with sqlite3.connect(sys.argv[1]) as db:
     }
 }
 
-fn assert_lock_held(directory: &Path) {
-    match PrivateProfileWriter::acquire(directory) {
-        Err(ConfigFileError::Io(e)) => assert_eq!(e, io::ErrorKind::WouldBlock),
-        _ => panic!("a second writer must refuse the occupied lock"),
-    }
+const PEER_DIRECTORY: &str = "IFW_TEST_PUBLISHED_RESTART_PEER";
+
+fn peer_observes(directory: &Path, expected: &str) {
+    let output = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "storage_session::published_restart_tests::published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account",
+            "--nocapture",
+        ])
+        .env(PEER_DIRECTORY, directory)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success()
+            && String::from_utf8_lossy(&output.stderr)
+                .lines()
+                .any(|s| s == expected),
+        "writer peer failed: {}{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
 
 #[cfg(target_os = "linux")]
@@ -157,6 +178,31 @@ fn has_open_fd_for(path: &Path) -> bool {
 
 #[test]
 fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
+    if let Some(directory) = std::env::var_os(PEER_DIRECTORY) {
+        // Check only an already existing lock in the parent test's synthetic profile.
+        let directory = PathBuf::from(directory);
+        assert_eq!(directory.file_name().unwrap(), "profile");
+        assert_eq!(
+            directory.parent().unwrap().parent().unwrap(),
+            std::env::temp_dir()
+        );
+        assert!(
+            directory
+                .parent()
+                .unwrap()
+                .file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("ifw-published-restart-")
+        );
+        let selected = ConfigDirectory::open(&directory).unwrap();
+        match PrivateProfileWriter::acquire_selected(&selected) {
+            Ok(_) => eprintln!("writer available"),
+            Err(ConfigFileError::Io(io::ErrorKind::WouldBlock)) => eprintln!("writer busy"),
+            Err(error) => panic!("unexpected peer result: {error}"),
+        }
+        return;
+    }
     let Publication {
         fixture,
         saved,
@@ -165,7 +211,7 @@ fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
         account,
         drained,
         applied,
-    } = published();
+    } = published(|directory| peer_observes(directory, "writer busy"));
     let profile = fixture.0.join("profile");
     let mut status = Vec::new();
     let clock = Cell::new(0);
@@ -174,7 +220,7 @@ fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
             &applied,
             3,
             |time| {
-                assert_lock_held(&profile);
+                peer_observes(&profile, "writer busy");
                 #[cfg(target_os = "linux")]
                 assert_eq!(
                     has_open_fd_for(&profile.join("sync-state.db")),
@@ -183,7 +229,7 @@ fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
                 status.push(time);
             },
             || {
-                assert_lock_held(&profile);
+                peer_observes(&profile, "writer busy");
                 clock.set(clock.get() + 1);
                 UtcTicks::from_ticks(639_999_999_999_999_999).unwrap()
             },
@@ -226,7 +272,79 @@ fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
         applied.config
     );
     session.shutdown().unwrap();
-    PrivateProfileWriter::acquire(&profile).unwrap();
+    peer_observes(&profile, "writer available");
+}
+
+fn assert_start_refuses(
+    directory: &Path,
+    backup_root: &Path,
+    lease: PrivateProfileWriter,
+    expected: ConfigFileError,
+) {
+    let profile = StartupProfile {
+        directory,
+        backup_root,
+        journal: SourceJournal::Rollback,
+        sequence: 1,
+        profile_id: PROFILE_ID,
+        approved_config_sha256: decode_with_profile(ORIGINAL, TEXT)
+            .unwrap()
+            .original_sha256(),
+        text_profile: TEXT,
+    };
+    let failure = StorageSession::start_with_writer(
+        profile,
+        lease,
+        |_| panic!("rejected handover reached a status callback"),
+        || panic!("rejected handover reached tombstone expiry"),
+    );
+    assert!(matches!(failure, Err(StorageStartError::Profile(error)) if error == expected));
+    assert_eq!(fs::read_dir(backup_root).unwrap().count(), 0);
+}
+
+#[test]
+fn held_writer_rejects_another_profile_with_identical_yaml() {
+    let fixture = Fixture::new();
+    let original = fixture.0.join("profile");
+    let other = fixture.0.join("other");
+    let backups = fixture.0.join("backups");
+    create_private_directory(&backups).unwrap();
+    for directory in [&original, &other] {
+        create_private_directory(directory).unwrap();
+        fs::write(directory.join("config.yaml"), ORIGINAL).unwrap();
+    }
+    let lease = PrivateProfileWriter::acquire(&original).unwrap();
+    assert_start_refuses(&other, &backups, lease, ConfigFileError::DirectoryChanged);
+    for directory in [&original, &other] {
+        assert_eq!(fs::read(directory.join("config.yaml")).unwrap(), ORIGINAL);
+        assert!(!directory.join("sync-state.db").exists());
+    }
+    assert!(!other.join("writer.lock").exists());
+    peer_observes(&original, "writer available");
+}
+
+#[test]
+fn held_writer_rejects_a_settings_reservation_created_after_acquisition() {
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let backups = fixture.0.join("backups");
+    create_private_directory(&profile).unwrap();
+    create_private_directory(&backups).unwrap();
+    fs::write(profile.join("config.yaml"), ORIGINAL).unwrap();
+    let lease = PrivateProfileWriter::acquire(&profile).unwrap();
+    let reservation = profile.join("settings-transactions");
+    fs::write(&reservation, b"pending inspection").unwrap();
+    assert_start_refuses(
+        &profile,
+        &backups,
+        lease,
+        ConfigFileError::SettingsTransactionReservationPresent,
+    );
+    assert_eq!(fs::read(&reservation).unwrap(), b"pending inspection");
+    assert_eq!(fs::read(profile.join("config.yaml")).unwrap(), ORIGINAL);
+    assert!(!profile.join("sync-state.db").exists());
+    fs::remove_file(reservation).unwrap();
+    peer_observes(&profile, "writer available");
 }
 
 #[test]
@@ -237,7 +355,7 @@ fn failed_publication_restart_preserves_the_saved_configuration_and_original_bac
         drained,
         applied,
         ..
-    } = published();
+    } = published(|_| {});
     let mut status = Vec::new();
     // The pre-save generation occupies this sequence. The new startup must fail
     // before revocation and must never start the old account.
@@ -255,7 +373,7 @@ fn failed_publication_restart_preserves_the_saved_configuration_and_original_bac
     ));
     assert_eq!(status, [None]);
     let profile = fixture.0.join("profile");
-    PrivateProfileWriter::acquire(&profile).unwrap();
+    peer_observes(&profile, "writer available");
     assert_eq!(fs::read(profile.join("config.yaml")).unwrap(), saved);
     assert_eq!(
         verify_generation(&fixture.0.join("backups"), 2, PROFILE_ID).unwrap(),
@@ -271,7 +389,7 @@ fn a_forged_receipt_cannot_restart_another_drain() {
         drained,
         mut applied,
         ..
-    } = published();
+    } = published(|_| {});
     applied.config.bytes += 1;
     let failure = drained.restart_after_publication(
         &applied,

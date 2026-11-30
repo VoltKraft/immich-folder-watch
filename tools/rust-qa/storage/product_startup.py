@@ -569,6 +569,13 @@ def check_publication(parent, journal, source_snapshot, raw, account, app, verif
     restarted = inspect_generation(area, restarted_seq, profile_id, verifier, env,
                                    {**receipt, "backup": restart_snapshot}, state_before, checked)
 
+    contenders = {}
+    for phase in ("acquired", "drained", "published", "restarting"):
+        observation = json.loads((area / f"contender-{phase}.json").read_bytes())
+        if (set(observation) != {"pid", "outcome"} or type(observation["pid"]) is not int
+                or observation["pid"] <= 0 or observation["outcome"] != "writer-busy"):
+            raise ValueError(f"Missing competing process at {phase} of the writer handover")
+        contenders[phase] = observation["pid"]
     confirmed = command([app, "--resume-publish", area, str(seq), profile_id, published], env, area / "confirmed.json")
     if (confirmed != applied or not retained.is_file() or stage_file_id(retained) != original_id
             or retained.read_bytes() != raw or retained.stat().st_nlink != 1):
@@ -596,7 +603,7 @@ def check_publication(parent, journal, source_snapshot, raw, account, app, verif
     return {"sequence": seq, "profileId": profile_id, "oldFileId": original_id, "activeFileId": stage_file_id(config),
             "oldSha256": approved, "publishedSha256": published, "generation": tree(generation),
             "rows": {name: len(rows) for name, rows in tables.items()},
-            "restart": restart, "startupGeneration": tree(restarted),
+            "restart": restart, "competingProcesses": contenders, "startupGeneration": tree(restarted),
             "rustEditor": sha256(area / "rust-editor.json"), "shippingActive": sha256(area / "shipping-active.json"),
             "shippingRollback": sha256(area / "shipping-rollback.json")}
 

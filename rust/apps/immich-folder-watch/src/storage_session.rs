@@ -273,11 +273,30 @@ impl StorageSession {
     /// point of expiry. Watchers and reconciliation can start after success.
     pub fn start(
         profile: StartupProfile<'_>,
-        mut report_last_sync: impl FnMut(Option<UtcTicks>),
+        report_last_sync: impl FnMut(Option<UtcTicks>),
         now: impl FnOnce() -> UtcTicks,
     ) -> Result<Self, StorageStartError> {
         let lease =
             PrivateProfileWriter::acquire(profile.directory).map_err(StorageStartError::Profile)?;
+        Self::start_with_writer(profile, lease, report_last_sync, now)
+    }
+
+    /// Start with the host's existing private writer lease. The selected profile
+    /// must identify the held directory, its original lock must still be current,
+    /// and a pending settings transaction requires recovery before startup.
+    /// These checks precede configuration loading, callbacks and database access.
+    /// Success transfers ownership to the worker. An error releases the lease.
+    /// The host maintains the same private paths and legacy exclusion as for [`Self::start`].
+    pub fn start_with_writer(
+        profile: StartupProfile<'_>,
+        lease: PrivateProfileWriter,
+        mut report_last_sync: impl FnMut(Option<UtcTicks>),
+        now: impl FnOnce() -> UtcTicks,
+    ) -> Result<Self, StorageStartError> {
+        lease
+            .check_directory(profile.directory)
+            .map_err(StorageStartError::Profile)?;
+        lease.check_current().map_err(StorageStartError::Profile)?;
         let (file, account) = Self::read_starting_account(
             &lease,
             profile.text_profile,

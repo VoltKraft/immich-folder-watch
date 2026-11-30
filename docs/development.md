@@ -353,6 +353,12 @@ must stay independent of Immich, and presentation dependencies belong in
 the presentation layer. [Dependency direction](rust-desktop-standard.md#rds-01-dependency-direction)
 · [Cargo graph check](../tools/rust-qa/workspace-boundaries/check.py).
 
+A host that already holds a private profile's `PrivateProfileWriter` passes
+it by value to `StorageSession::start_with_writer`. Keep the owner through
+the initial settings read, database initialization and worker startup. The
+[storage trial](../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage)
+records competing processes before and after the checked save.
+
 For the Windows private settings recovery test, retain the approved digest
 and sequence from the first process. Run inspection and withdrawal in fresh
 processes against the same private NTFS profile and backup root. The

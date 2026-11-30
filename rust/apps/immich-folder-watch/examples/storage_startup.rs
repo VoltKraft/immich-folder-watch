@@ -2,7 +2,7 @@
 use ifw_persistence::{
     account_history::HistoryError,
     backup::BackupError,
-    config_file::{ConfigDirectory, ConfigFileError},
+    config_file::{ConfigDirectory, ConfigFileError, PrivateProfileWriter},
     config_yaml::{LegacyTextProfile, PreparedConfigSave},
     initialization::SourceJournal,
     recovery::{CheckpointError, RecoveryError, SettingsDiscard, verify_settings_stage},
@@ -18,7 +18,7 @@ use std::{
     fs,
     io::{self, ErrorKind, Read, Write},
     path::Path,
-    process::Command,
+    process::{Command, Stdio},
 };
 
 fn digest(value: &str) -> Result<[u8; 32], Box<dyn Error>> {
@@ -324,6 +324,25 @@ fn recover_original(
     Ok(())
 }
 
+fn observe_competing_writer(area: &Path, phase: &str, args: &[String]) -> io::Result<()> {
+    let child = Command::new(std::env::current_exe()?)
+        .arg("--contend")
+        .args(args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let pid = child.id();
+    let result = child.wait_with_output()?;
+    if !result.status.success() || result.stdout.trim_ascii() != b"writer-busy" {
+        return Err(io::Error::other(format!(
+            "competing writer at {phase}: {}",
+            String::from_utf8_lossy(&result.stderr)
+        )));
+    }
+    let mut observed = fs::File::create_new(area.join(format!("contender-{phase}.json")))?;
+    writeln!(observed, "{{\"pid\":{pid},\"outcome\":\"writer-busy\"}}")
+}
+
 fn publish_settings(
     area: &Path,
     startup: StartupProfile<'_>,
@@ -335,14 +354,21 @@ fn publish_settings(
     let generation_path = startup
         .backup_root
         .join(format!("ifw-backup-{sequence:016x}"));
+    let lease = PrivateProfileWriter::acquire(profile)?;
+    if let Some(args) = restart_args {
+        observe_competing_writer(area, "acquired", args)?;
+    }
     let mut editor = open_editor(profile)?;
     let original_account = editor.document().sync_account_scope()?;
-    let session = StorageSession::start(startup, |_| {}, || cutoff)?;
+    let session = StorageSession::start_with_writer(startup, lease, |_| {}, || cutoff)?;
     let old_handle = session.handle();
     let old_album = session.albums().clone();
     let mut drained = session.quiesce()?;
     let (checked, expected) = prepare_editor(&mut editor)?;
     let backed = checked.back_up(&mut drained, sequence)?;
+    if let Some(args) = restart_args {
+        observe_competing_writer(area, "drained", args)?;
+    }
     let approved = backed.proposed_sha256();
     let original = backed.generation().config.sha256;
     let snapshot = backed.generation().snapshot.sha256;
@@ -369,6 +395,7 @@ fn publish_settings(
         return Err("the confirmed publication does not belong to this edit and checkpoint".into());
     }
     if let Some(args) = restart_args {
+        observe_competing_writer(area, "published", args)?;
         let restored = 639_976_142_460_000_000;
         let fresh_sequence = sequence + 100;
         let mut history = Vec::new();
@@ -379,11 +406,7 @@ fn publish_settings(
             fresh_sequence,
             |value| {
                 if history.is_empty() {
-                    contender_busy = std::env::current_exe()
-                        .and_then(|exe| Command::new(exe).arg("--contend").args(args).output())
-                        .is_ok_and(|result| {
-                            result.status.success() && result.stdout.trim_ascii() == b"writer-busy"
-                        });
+                    contender_busy = observe_competing_writer(area, "restarting", args).is_ok();
                 }
                 history.push(value.map(|clock| clock.ticks()));
             },

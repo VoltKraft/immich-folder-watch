@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Start the private Rust storage worker with the writer already held by the settings editor, preserving exclusion through worker restart.
 - Apply approved settings on a private Windows NTFS profile, retain the original for rollback and restart the worker using the saved account.
 - Preserve the original Windows configuration under a second NTFS name while a private settings change is pending. A fresh writer can inspect or withdraw the reservation.
 - Apply checked settings on an exclusively controlled private Linux profile and recover an interrupted save using its original YAML and SQLite backup.

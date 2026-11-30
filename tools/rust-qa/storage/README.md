@@ -202,6 +202,14 @@ the old and active file IDs and digests, both recovery generations, the restart
 callbacks and the three reader receipts. The comparison includes the schema
 and every physical row ID and value in all four SQLite tables.
 
+The checked publication trial acquires the writer before it opens the editor.
+`StorageSession::start_with_writer` consumes that lease. The host retains
+the four `contender-*.json` reports from real competing processes at
+acquisition, after drain, after publication and during worker restart.
+A fresh process then acquires the writer to confirm the same generation.
+The `competingProcesses` record in each publication case identifies the
+processes observed at each boundary.
+
 On Windows the held original reader allows delete sharing. In a separate
 `interruptedPublication` profile, a reader denies it on the active YAML
 until the first process exits. A second process replaces the YAML while a

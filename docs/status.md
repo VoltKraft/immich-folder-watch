@@ -10,8 +10,22 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
-On private NTFS profiles Rust applies checked settings, retains the original
-configuration for rollback, then starts the worker under its original lock.
+Two abrupt stops of the local Windows Server 2025 x64 guest reproduced a
+storage defect at `a2a725f`. Rust had acknowledged the save. After reboot,
+the expected rollback name was missing in both SQLite journal modes. With
+DELETE the active YAML still held its original bytes. With WAL the original
+file ID remained active but all 604 bytes were zero. Both sealed backup
+generations survived in each case. Durable Windows publication is a failed
+RW-03 check. [Crash evidence and scope](rust/acceptance.md#abrupt-guest-loss-after-an-acknowledged-windows-save).
+
+The application storage worker can now inherit the writer acquired before
+the editor opens. The Fedora application tests exercise a competing process
+and reject an unrelated profile or a newly reserved transaction before
+callbacks or SQLite access. The native storage fixture also tries to acquire
+the lock at four points from initial acquisition through worker restart.
+
+On private NTFS profiles, ordinary process restart exercised settings
+replacement, preservation of the original and worker restart under the original lock.
 At `a2a725f` the local Windows x64 VM and native Windows ARM64 verified
 both SQLite journal modes. In both modes a reader blocked replacement,
 then separately blocked the confirmation after replacement. Each failure
@@ -24,8 +38,7 @@ rollback file beside the original profile and the sealed backup on the
 second volume. CodeQL ran 40 queries
 on 120 sources per target. Windows reported zero findings. The two Linux
 Digest findings retained their original fingerprints and still block
-acceptance. Installed-profile cutover and Windows recovery after abrupt
-guest loss remain open. [Application and native results](rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile).
+acceptance. Installed-profile cutover remains open. [Application and native results](rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile).
 
 RW-03 can reserve the original Windows configuration and safely withdraw
 that particular save after every original reader has exited. In native

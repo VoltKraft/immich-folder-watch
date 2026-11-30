@@ -2364,6 +2364,45 @@ their native receipts. The archive comparison is
 `e992f094ad491966f7cdb0070466e144158df61023de3d0c10f356148549ce8e`).
 [Native Ubuntu worker and menu observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46338582954).
 
+#### Abrupt guest loss after an acknowledged Windows save
+
+**Failed on local Windows Server 2025 x64 at `a2a725f`.** The standard
+account used the same native storage executable as the ordinary publication
+trial (SHA-256 `f696a1f54fef6dd9737d70f47f5629f8262cadd44447ad46ac10a8c5465d0220`).
+Each disposable guest committed a synthetic row edit, applied the known
+YAML proposal and acknowledged sequence 402. The host checked its approval,
+the receipt and both sealed generations, then terminated its own QEMU process
+with SIGKILL. The guest had one private OS overlay, 3072 MiB and no network.
+
+| SQLite mode | Time from observed acknowledgement to SIGKILL | Result after restart |
+| --- | ---: | --- |
+| DELETE | 33.724 ms | Windows failed to open the rollback name. An independent unmounted NTFS read after that boot found the original bytes at `config.yaml`, the approved bytes in the candidate and no rollback or `.applied` name. |
+| WAL | 25.570 ms | Windows saw the original file ID at `config.yaml` with one link and 604 zero bytes. The rollback name, guard and `.applied` were absent. The candidate and stage held the approved bytes. The two surviving receipt copies matched the original acknowledgement. |
+
+For both runs all six file hashes across sealed generations 2 and 402
+matched their pre-cut values. The WAL edit had committed in a 4,152-byte
+WAL while the main database hash stayed unchanged. The three additional
+diagnostic copies in `before-publication` also contained only zero bytes
+in the WAL guest. These are separate from the two sealed product backups.
+The native observers stopped before invoking application recovery or the
+C# reader because the expected rollback file was missing. The DELETE guest
+needed a copy of the original test firmware variables to boot the same OS
+overlay. Its first recovery boot had stalled before an OS disk read.
+The WAL test preserved a copy of the OS overlay before any recovery boot.
+
+The native WAL publication and recovery serial streams have SHA-256
+`97a7e1c429c315e38b33c0fb7281bd0c08eb511efbd112db4e51854501e6227f` and
+`17d79032d92ef8d13626634d32189c7a2bcd5b5f34b84aedc7ac0482c5ffbc1e`.
+The DELETE publication and recovery control streams have SHA-256
+`7dbff37e70f7c2179d1587ba841922deef23552ab84ec6d41e705ae160bde15f` and
+`6a31e5b9b8363305c37c76fe79598148a90340f67cab9110c7fba76c40eb285f`.
+The independent DELETE inventory is retained under
+`artifacts/rust/rw03-windows-apply-a2a725f-evidence/delete-post-control-ntfs/result.json`
+(SHA-256 `a27ad0f1570c4d9e6e7d2c3c9b94bfbe9fab76e9341d14cdc7f1f4f697475607`).
+Windows acceptance requires a corrected executable to retain the acknowledged
+active YAML, original rollback, receipts and SQLite generations across
+both abrupt guest stops and reopen them in Rust and the shipping reader.
+
 #### Linux configuration replacement after process termination
 
 A separate Fedora x64 experiment applied the proposed replacement to private

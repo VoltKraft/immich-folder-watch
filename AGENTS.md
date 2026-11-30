@@ -359,6 +359,9 @@ to reconcile project decisions, defaults, and recorded state.
   verify the original file ID, receipt and single-link readback after withdrawal.
   For [Windows settings publication](docs/rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile),
   verify both native file identities, the private receipt and the same-lock worker restart.
+  When a private host already holds the writer, transfer its lease through
+  `StorageSession::start_with_writer` and check the competing processes at
+  acquisition, after drain, after publication and during worker restart.
   For an [abrupt Linux guest restart](tools/rust-qa/storage/publication-powercut/README.md),
   use the signed disposable guest and the original Ubuntu compiler archive.
   Compare the acknowledged snapshot with generation 402 after the next boot.
