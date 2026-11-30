@@ -55,6 +55,15 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+The Windows profile-location guard at `8c3429f` adds Shell known-folder
+lookup and a normalized directory-handle path to safe-fs. Two independent
+offline selections reproduced all 20 files and receipt
+`370c961dc11c6149df2102cc132bb4991108488a3dd83dece2d708d9bccb6460`.
+Compared with `9c115b9`, each project inventory changed just the two
+safe-fs source hashes for `lib.rs` and `windows.rs`. Both Linux x64
+performance worker builds matched the previous binary. The original
+selections are recorded in `artifacts/rust/shipping-guard-source-selection-01/source-replay.json`.
+
 At `245af6b`, two offline Fedora x64 resolutions produced the same 20
 selection files and receipt `264db7fad826bb74639e6f314580285b42241aafe98cd79c4a8c4cbc8d19cc0e`.
 Relative to `77977c7`, each of the three project inventories contains new
