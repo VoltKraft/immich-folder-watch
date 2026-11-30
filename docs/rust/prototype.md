@@ -14,6 +14,9 @@ To select another location, pass `--profile DIRECTORY` to the desktop. Choose
 a new directory beneath a private user directory, or an empty directory with
 owner-only access on Linux. The application keeps its settings and SQLite
 database in `active` and its backups in the sibling `backups` directory.
+The installed application's data directory and its subdirectories are reserved,
+even before the first .NET launch. If the editor asks for a separate prototype
+profile, choose a sibling directory or start with the default profile.
 
 1. Open Connection and enter the server API URL, including its final `/api`,
    and the test account's API key.

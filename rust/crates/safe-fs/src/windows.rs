@@ -11,7 +11,7 @@ use std::mem::{size_of, size_of_val};
 use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::os::windows::fs::{MetadataExt, OpenOptionsExt};
 use std::os::windows::io::{AsRawHandle, FromRawHandle, RawHandle};
-use std::path::{Component, Path, Prefix};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::ptr;
 
 #[path = "windows_private_directory.rs"]
@@ -128,6 +128,13 @@ unsafe extern "system" {
 
 #[link(name = "kernel32")]
 unsafe extern "system" {
+    fn CompareStringOrdinal(
+        a: *const u16,
+        an: i32,
+        b: *const u16,
+        bn: i32,
+        ignore_case: i32,
+    ) -> i32;
     fn FileTimeToSystemTime(file_time: *const [u32; 2], utc: *mut [u16; 8]) -> i32;
     fn GetFileInformationByHandle(file: RawHandle, information: *mut HandleInformation) -> i32;
     fn GetFileInformationByHandleEx(
@@ -156,6 +163,110 @@ unsafe extern "system" {
         information: *const c_void,
         bytes: u32,
     ) -> i32;
+}
+
+#[repr(C)]
+struct FolderId(u32, u16, u16, [u8; 8]);
+
+#[link(name = "shell32")]
+unsafe extern "system" {
+    fn SHGetKnownFolderPath(
+        folder: *const FolderId,
+        flags: u32,
+        token: RawHandle,
+        output: *mut *mut u16,
+    ) -> i32;
+}
+
+#[link(name = "ole32")]
+unsafe extern "system" {
+    fn CoTaskMemFree(memory: *mut c_void);
+}
+
+fn special_folder(id: &FolderId, fallback: &str) -> Option<PathBuf> {
+    let mut buffer: *mut u16 = ptr::null_mut();
+    // SAFETY: immutable GUID, writable pointer, current user and KF_FLAG_DEFAULT.
+    // The Shell can return allocated memory even on failure. Release it once.
+    let hr = unsafe { SHGetKnownFolderPath(id, 0, ptr::null_mut(), &mut buffer) };
+    let selected = if hr < 0 {
+        std::env::var_os(fallback)
+    } else if buffer.is_null() {
+        None
+    } else {
+        // SAFETY: on success the API supplies a terminated UTF-16 allocation.
+        let mut len = 0;
+        while unsafe { *buffer.add(len) } != 0 {
+            len += 1;
+        }
+        Some(OsString::from_wide(unsafe {
+            std::slice::from_raw_parts(buffer, len)
+        }))
+    };
+    // SAFETY: the Shell owns the allocator for this result; NULL is accepted.
+    unsafe { CoTaskMemFree(buffer.cast()) };
+    selected
+        .filter(|p| !p.to_string_lossy().trim().is_empty())
+        .map(PathBuf::from)
+}
+
+/// Current user's LocalAppData with the Shell and environment fallback order
+/// used by .NET, including UserProfile/AppData/Local when LocalAppData is empty.
+pub fn windows_local_data_directory() -> io::Result<PathBuf> {
+    const LOCAL: FolderId = FolderId(
+        0xf1b32785,
+        0x6fba,
+        0x4fcf,
+        [0x9d, 0x55, 0x7b, 0x8e, 0x7f, 0x15, 0x70, 0x91],
+    );
+    const PROFILE: FolderId = FolderId(
+        0x5e6c858f,
+        0x0e22,
+        0x4760,
+        [0x9a, 0xfe, 0xea, 0x33, 0x17, 0xb6, 0x71, 0x73],
+    );
+    special_folder(&LOCAL, "LOCALAPPDATA")
+        .or_else(|| {
+            special_folder(&PROFILE, "USERPROFILE").map(|p| p.join("AppData").join("Local"))
+        })
+        .filter(|p| p.is_absolute())
+        .ok_or_else(|| io::Error::other("no absolute per-user data directory"))
+}
+
+/// Compare Windows path components using native case-insensitive ordinal
+/// comparison. Include Win32 aliases ending in dots or spaces for exclusion.
+pub fn windows_path_starts_with(path: &Path, root: &Path) -> io::Result<bool> {
+    fn units(name: &OsStr) -> Vec<u16> {
+        let mut result: Vec<_> = name.encode_wide().collect();
+        while matches!(result.last(), Some(32 | 46)) {
+            result.pop();
+        }
+        result
+    }
+    let mut parts = path.components();
+    for wanted in root.components() {
+        let Some(actual) = parts.next() else {
+            return Ok(false);
+        };
+        let (a, b) = (units(actual.as_os_str()), units(wanted.as_os_str()));
+        if a == b {
+            continue;
+        }
+        if a.is_empty() || b.is_empty() {
+            return Ok(false);
+        }
+        let length = |n: usize| {
+            i32::try_from(n).map_err(|_| io::Error::other("Windows path component too long"))
+        };
+        let (an, bn) = (length(a.len())?, length(b.len())?);
+        // SAFETY: both UTF-16 slices live throughout the call and their exact
+        // lengths are representable as signed integers. CSTR_EQUAL is 2.
+        match unsafe { CompareStringOrdinal(a.as_ptr(), an, b.as_ptr(), bn, 1) } {
+            0 => return Err(io::Error::last_os_error()),
+            2 => (),
+            _ => return Ok(false),
+        }
+    }
+    Ok(true)
 }
 
 /// The UTC calendar Windows assigns to a last-write FILETIME. Windows owns
@@ -903,6 +1014,12 @@ pub(super) fn rename_link(
 }
 
 impl Directory {
+    /// Normalized NT device path of the pinned directory, for alias comparisons.
+    /// A returned name grants no filesystem access.
+    pub fn windows_device_path(&self) -> io::Result<PathBuf> {
+        final_name(&self.0.file, 2).map(PathBuf::from)
+    }
+
     /// Match both the held directory's file index and its full volume/file ID.
     pub fn matches_notify_reference(&self, expected: FileIdentity) -> io::Result<bool> {
         matches_notify_reference(&self.0.file, expected)

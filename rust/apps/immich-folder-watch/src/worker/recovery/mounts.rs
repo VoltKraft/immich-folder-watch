@@ -124,6 +124,23 @@ impl<'a> Location<'a> {
     }
 }
 
+/// Compare the selected directory on its filesystem, including a not-yet-created
+/// suffix under a bind mount of the shipping directory or one of its descendants.
+pub(crate) fn inside_shipping(selected: &Path, roots: &[PathBuf]) -> Result<bool> {
+    let mounts = read_mounts()?;
+    let selected = Location::select(selected, &mounts)?;
+    for root in roots {
+        let protected = Location::select(root, &mounts)?;
+        if selected.visible.starts_with(&protected.visible)
+            || (selected.device == protected.device
+                && selected.within_volume.starts_with(&protected.within_volume))
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub(super) fn require_separate_media<'a>(
     private: &Path,
     sources: impl Iterator<Item = &'a Path>,

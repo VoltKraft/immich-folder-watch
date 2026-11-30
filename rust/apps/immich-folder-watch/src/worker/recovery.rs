@@ -1,6 +1,6 @@
 //! Export a selected sealed generation while the original active profile is idle.
 #[cfg(target_os = "linux")]
-mod mounts;
+pub(super) mod mounts;
 
 use crate::{
     Result, editor,

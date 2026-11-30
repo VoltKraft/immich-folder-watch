@@ -35,7 +35,7 @@ pub use legacy_config_path::expand_legacy_config_path;
 #[path = "windows.rs"]
 mod native;
 #[cfg(windows)]
-pub use native::WindowsWriteTime;
+pub use native::{WindowsWriteTime, windows_local_data_directory, windows_path_starts_with};
 #[cfg(test)]
 #[path = "../tests/support/mod.rs"]
 mod test_support;

@@ -4,6 +4,13 @@
 
 ### Read-only inspection before a profile handover
 
+The normal worker now checks the selected location before creating a private
+profile. The Linux x64 CLI refused missing and empty XDG and Flatpak data
+directories and descendants reached through symbolic links or bind mounts.
+The original YAML retained its inode and bytes, and a private sibling
+started normally for each layout.
+[Ordinary startup trial](../tools/rust-qa/prototype/linux_profile_location.py).
+
 The worker now accepts an explicitly selected .NET test directory with
 `inspect-legacy DIRECTORY`. It reads the bounded YAML through the original
 file handle and reports the number of configured folders and occupied

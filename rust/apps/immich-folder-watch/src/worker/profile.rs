@@ -1,5 +1,7 @@
 //! A separate, user-selected prototype profile. Only an empty private directory
 //! can become a new profile. A missing file in an existing profile is an error.
+mod shipping;
+
 use super::Result;
 use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigDirectory, PrivateProfileWriter},
@@ -41,11 +43,11 @@ pub fn default_path() -> Result<PathBuf> {
     Ok(base.join("immich-folder-watch-prototype"))
 }
 
-fn private_dir(path: &Path, parents: bool) -> io::Result<()> {
+fn private_dir(path: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
     #[cfg(unix)]
     std::os::unix::fs::DirBuilderExt::mode(&mut builder, 0o700);
-    builder.recursive(parents).create(path)
+    builder.create(path)
 }
 
 pub fn sync_directory(path: &Path, dir: &Directory) -> Result<()> {
@@ -99,8 +101,7 @@ pub(super) fn resolve_source(path: &Path) -> Result<(PathBuf, &Path)> {
 impl Profile {
     pub fn open(path: &Path) -> Result<Self> {
         let path = std::path::absolute(path)?;
-        private_dir(&path, true)?;
-        let root = ConfigDirectory::open(&path)?;
+        let root = shipping::open_separate(&path)?;
         let dir = root.directory();
         let has_marker = || dir.entry_present(OsStr::new(MARKER));
         let live = path.join("active");
@@ -122,8 +123,8 @@ impl Profile {
                 if !bootstrap_only()? {
                     return Err("prototype setup found existing data".into());
                 }
-                private_dir(&live, false)?;
-                private_dir(&backups, false)?;
+                private_dir(&live)?;
+                private_dir(&backups)?;
                 let active = PrivateProfileWriter::acquire(&live)?;
                 create_fresh_database(&active, &live)?;
                 let target = if cfg!(windows) {
@@ -138,12 +139,17 @@ impl Profile {
                 sync_directory(&path, dir)?;
             }
         }
-        Self::open_existing(&root)
+        Self::open_admitted(&root)
     }
 
     /// Read the original marker and both directories without bootstrapping or
     /// recovering the selected profile. The caller keeps the root pinned.
     pub(super) fn open_existing(root: &ConfigDirectory) -> Result<Self> {
+        shipping::require_separate_shipping(root.logical_path())?;
+        Self::open_admitted(root)
+    }
+
+    fn open_admitted(root: &ConfigDirectory) -> Result<Self> {
         let path = root.logical_path();
         let dir = root.directory();
         let live = path.join("active");
