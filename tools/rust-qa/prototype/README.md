@@ -53,7 +53,11 @@ The worker flow also exercises the upload inbox on native Windows and Linux.
 It replaces a previously uploaded synthetic file with another of the same size
 and modification time before reopening in `uploadNew` mode. The peer reads
 the replacement bytes before the worker removes that file. An unrelated
-pre-existing photo stays in the inbox.
+pre-existing photo stays in the inbox. In a separate upload folder the peer
+returns an incomplete acknowledgment, unavailable or different original
+bytes and an inaccessible, mismatched or trashed asset. The observer
+checks that each unsuccessful scan preserves the same local file and that
+the worker removes it after the server supplies the matching active original.
 
 On the disposable Windows x64 standard-user desktop, the live settings test
 opens a configured profile normally and observes each child worker through

@@ -101,6 +101,22 @@ impl AccessHttp<'_> {
         asset_id: &str,
         writer: &mut impl Write,
     ) -> Result<(), Error> {
+        self.download_asset_with_length(asset_id, writer, None)
+            .await
+    }
+
+    /// Reject a different declared size, an oversized chunk or a short EOF when
+    /// the caller has the exact size of the local original it needs to verify.
+    pub async fn download_asset_with_length(
+        &self,
+        asset_id: &str,
+        writer: &mut impl Write,
+        expected: Option<u64>,
+    ) -> Result<(), Error> {
+        let limit = expected.unwrap_or(MAX_ORIGINAL_BYTES);
+        if limit > MAX_ORIGINAL_BYTES {
+            return Err(Error::Limit);
+        }
         let url = self.product_url(&["assets", asset_id, "original"])?;
         let end = tokio::time::Instant::now() + DOWNLOAD_TIMEOUT;
         let request = self
@@ -127,7 +143,13 @@ impl AccessHttp<'_> {
             return Err(Error::Protocol);
         }
         let declared = response.content_length();
-        if declared.is_some_and(|n| n > MAX_ORIGINAL_BYTES) {
+        if declared
+            .zip(expected)
+            .is_some_and(|(actual, wanted)| actual != wanted)
+        {
+            return Err(Error::Protocol);
+        }
+        if declared.is_some_and(|n| n > limit) {
             return Err(Error::Limit);
         }
         let mut transferred = 0;
@@ -137,13 +159,13 @@ impl AccessHttp<'_> {
             else {
                 break;
             };
-            if chunk.len() as u64 > MAX_ORIGINAL_BYTES - transferred {
+            if chunk.len() as u64 > limit - transferred {
                 return Err(Error::Limit);
             }
             writer.write_all(&chunk).map_err(|_| Error::Transport)?;
             transferred += chunk.len() as u64;
         }
-        if declared.is_some_and(|n| n != transferred) {
+        if expected.or(declared).is_some_and(|n| n != transferred) {
             return Err(Error::Protocol);
         }
         writer.flush().map_err(|_| Error::Transport)

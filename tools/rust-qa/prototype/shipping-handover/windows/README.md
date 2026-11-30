@@ -18,6 +18,10 @@ python3 -B tools/rust-qa/prototype/shipping-handover/windows/disc.py \
   "$checkpoint_inputs" "$powershell_zip" "$new_disc"
 ```
 
+To reuse the same shipping readers with a newer Rust build, also pass
+`--worker "$worker_compiler_zip" --worker-sha256 "$artifact_digest" --revision "$git_commit"`.
+The disc builder verifies the newer executable against its native compiler receipt.
+
 On the standard user's console, insert the new read-only DVD and run its
 `run.cmd`. The trial requires an absent default application folder, the original
 installed image and both writers stopped. The [shared trial](../handover.py)

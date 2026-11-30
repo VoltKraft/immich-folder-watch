@@ -25,9 +25,9 @@ class Peer(BaseHTTPRequestHandler):
         pass
 
     def respond(self, code, data):
-        body = json.dumps(data).encode()
+        body = data if isinstance(data, bytes) else json.dumps(data).encode()
         self.send_response(code)
-        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Type", "application/octet-stream" if isinstance(data, bytes) else "application/json")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -47,8 +47,13 @@ class Peer(BaseHTTPRequestHandler):
                          for p in message.iter_parts())
             if "assetData" in parts:
                 self.server.uploads.append(parts["assetData"].get_payload(decode=True))
-                return self.respond(201, {"id": "synthetic-photo-id"})
+                return self.respond(201, getattr(self.server, "upload_receipt", {"id": "synthetic-photo-id"}))
             return self.respond(400, {})
+        if self.command == "GET" and self.path.startswith("/api/assets/synthetic-photo-id"):
+            if self.path == "/api/assets/synthetic-photo-id/original" and self.server.uploads:
+                return self.respond(*getattr(self.server, "inbox_original", (200, self.server.uploads[-1])))
+            if self.path == "/api/assets/synthetic-photo-id":
+                return self.respond(*getattr(self.server, "inbox_detail", (200, {"id": "synthetic-photo-id", "isTrashed": False})))
         if self.path == "/api/albums" and self.command == "GET":
             return self.respond(200, [])
         return self.respond(200, {"res": "pong"})
@@ -173,12 +178,12 @@ def inbox_trial(worker, folder, peer):
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
     env["NO_PROXY"] = "127.0.0.1"
 
-    def run(verb, draft=None):
+    def run(verb, draft=None, *, success=True):
         proc = subprocess.run([worker, "--profile", profile, verb], text=True, env=env,
                               input="" if draft is None else json.dumps(draft),
                               capture_output=True, timeout=20)
         assert KEY not in proc.stdout + proc.stderr
-        assert proc.returncode == 0, (verb, proc.stdout, proc.stderr)
+        assert (proc.returncode == 0) == success, (verb, proc.stdout, proc.stderr)
         return json.loads(proc.stdout)
 
     source = {"path": str(media), "mode": "uploadAll", "extensions": [".jpg"]}
@@ -203,7 +208,49 @@ def inbox_trial(worker, folder, peer):
     assert peer.uploads[before:] == [b"first inbox file", b"other inbox file"]
     with closing(sqlite3.connect(profile / "active" / "sync-state.db")) as db:
         assert db.execute("SELECT count(*) FROM sync_entries").fetchone() == (0,)
-    return {"replacementUploadedBeforeDeletion": True, "existingUploadNewFilePreserved": True}
+    # Each scan of the second inbox uses the unmodified product entry point.
+    # The peer can acknowledge a request while the original is unavailable.
+    verified_inbox = folder / "verified"
+    verified_inbox.mkdir()
+    candidate = verified_inbox / "original.jpg"
+    content = b"one irreplaceable synthetic original"
+    candidate.write_bytes(content)
+    run("save", dict(run("describe"), maxAttempts=1,
+                     sources=[dict(source, path=str(verified_inbox), deleteAfterUpload=True)]))
+    receipt = {"id": "synthetic-photo-id"}
+    active = {"id": "synthetic-photo-id", "isTrashed": False}
+    cases = [
+        ("unidentified-success", {}, (200, content), (200, active)),
+        ("padded-asset-id", {"id": " synthetic-photo-id "}, (200, content), (200, active)),
+        ("missing-original", receipt, (404, {}), (200, active)),
+        ("short-original", receipt, (200, content[:-1]), (200, active)),
+        ("long-original", receipt, (200, content + b"!"), (200, active)),
+        ("different-original", receipt, (200, bytes(len(content))), (200, active)),
+        ("missing-detail", receipt, (200, content), (404, {})),
+        ("different-id", receipt, (200, content), (200, dict(active, id="another-id"))),
+        ("in-trash", receipt, (200, content), (200, dict(active, isTrashed=True))),
+    ]
+    for case, upload_receipt, remote_original, remote_detail in cases:
+        peer.upload_receipt, peer.inbox_original, peer.inbox_detail = upload_receipt, remote_original, remote_detail
+        uploads = len(peer.uploads)
+        previous = candidate.stat()
+        result = run("scan", success=False)
+        assert result["failed"] == 1 and result["uploaded"] == 0, (case, result)
+        assert peer.uploads[uploads:] == [content], case
+        assert os.path.samestat(previous, candidate.stat()) and candidate.read_bytes() == content, case
+    del peer.upload_receipt, peer.inbox_original, peer.inbox_detail
+    assert run("scan")["uploaded"] == 1 and not candidate.exists()
+    assert preexisting.read_bytes() == PHOTO
+    run("save", dict(run("describe"), sources=[dict(source, path=str(verified_inbox), deleteAfterUpload=False)]))
+    candidate.write_bytes(content)
+    peer.upload_receipt = {}
+    try:
+        assert run("scan")["uploaded"] == 1 and candidate.read_bytes() == content
+    finally:
+        del peer.upload_receipt
+    return {"replacementUploadedBeforeDeletion": True, "existingUploadNewFilePreserved": True,
+            "unconfirmedOriginalRetained": [case[0] for case in cases],
+            "removedAfterConfirmedOriginal": True, "ordinaryUploadWithoutIdRetainedLocalFile": True}
 
 
 def readiness_trial(worker, folder, peer):

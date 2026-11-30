@@ -253,7 +253,17 @@ def trial(worker, root, peer):
     uploaded_id, = inbox_assets({})
     assert not inbox_assets({"albumIds": [chosen]})
     assert peer.call("GET", "/assets/" + uploaded_id + "/original", headers=headers, raw=True) == inbox_bytes
-    run(inbox_profile, "apply", dict(run(inbox_profile, "describe"), apiKey=limited))
+    # This offline edit retains the upload-only key. Immich can acknowledge an
+    # existing original without granting this worker permission to verify it.
+    without_album = run(inbox_profile, "describe")
+    without_album["sources"][0]["albumName"] = ""
+    run(inbox_profile, "save", without_album)
+    unverified = run(inbox_profile, "scan", success=False)
+    assert unverified["failed"] == 1 and unverified["uploaded"] == 0
+    assert original.read_bytes() == inbox_bytes and inbox_assets({}) == [uploaded_id]
+    resumed = run(inbox_profile, "describe")
+    resumed["sources"][0]["albumName"] = album
+    run(inbox_profile, "apply", dict(resumed, apiKey=limited))
     assert run(inbox_profile, "scan")["uploaded"] == 1 and not original.exists()
     assert run(inbox_profile, "scan")["uploaded"] == 0
     assert inbox_assets({}) == inbox_assets({"albumIds": [chosen]}) == [uploaded_id]
@@ -269,7 +279,8 @@ def trial(worker, root, peer):
             "albumUnassignmentKeptActiveAssetAndOtherMirror": True,
             "independentUploadInboxAndItsServerAssetPreserved": True,
             "remoteTrashRemovedOnlyItsLocalCopy": True, "originalRecoverableFromTrash": True,
-            "inboxKeptUntilAlbumConfirmed": True, "inboxServerOriginalUnchangedAfterRestart": True}
+            "inboxKeptUntilAlbumConfirmed": True, "inboxKeptWhenOriginalReadDenied": True,
+            "inboxServerOriginalUnchangedAfterRestart": True}
 
 
 def main():

@@ -383,6 +383,48 @@ async fn complete_paged_inventory_original_download_and_exact_id_mutations() {
 }
 
 #[tokio::test]
+async fn confirming_an_uploaded_original_requires_the_exact_held_length() {
+    let peer = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/api", peer.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        Exchange::from(&peer)
+            .await
+            .respond("200 OK", "", "long")
+            .await;
+        for body in [
+            "4\r\nlong\r\n0\r\n\r\n",
+            "1\r\na\r\n0\r\n\r\n",
+            "2\r\nok\r\n0\r\n\r\n",
+        ] {
+            let mut request = Exchange::from(&peer).await;
+            assert_eq!(request.method, "GET /api/assets/id/original HTTP/1.1");
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n{body}"
+            );
+            request.socket.write_all(response.as_bytes()).await.unwrap();
+        }
+    });
+    let client = client(&base);
+    for expected_error in [Error::Protocol, Error::Limit, Error::Protocol] {
+        let mut output = Vec::new();
+        assert_eq!(
+            client
+                .download_asset_with_length("id", &mut output, Some(2))
+                .await,
+            Err(expected_error)
+        );
+        assert!(output.len() <= 2);
+    }
+    let mut output = Vec::new();
+    client
+        .download_asset_with_length("id", &mut output, Some(2))
+        .await
+        .unwrap();
+    assert_eq!(output, b"ok");
+    server.await.unwrap();
+}
+
+#[tokio::test]
 async fn incomplete_inventory_download_or_trash_evidence_is_never_accepted() {
     let peer = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}/api", peer.local_addr().unwrap());

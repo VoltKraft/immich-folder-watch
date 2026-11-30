@@ -885,6 +885,7 @@ trait UploadRemote {
         info: UploadInfo<'_>,
     ) -> Result<Option<String>, ifw_http::Error>;
     async fn assign(&self, album: &str, asset: &str) -> Result<(), ifw_http::Error>;
+    async fn active_original_digest(&self, asset: &str, expected: u64) -> Result<String, Failure>;
 }
 
 impl UploadRemote for AccessHttp<'_> {
@@ -898,6 +899,17 @@ impl UploadRemote for AccessHttp<'_> {
     async fn assign(&self, album: &str, asset: &str) -> Result<(), ifw_http::Error> {
         let id = self.ensure_album(album).await?;
         self.add_asset_to_album(&id, asset).await
+    }
+    async fn active_original_digest(&self, asset: &str, expected: u64) -> Result<String, Failure> {
+        let mut digest = repairs::MediaDigest::default();
+        self.download_asset_with_length(asset, &mut digest, Some(expected))
+            .await?;
+        if self.asset_trashed(asset).await? {
+            return Err(reconcile::problem(
+                "Immich returned a trashed asset for the upload",
+            ));
+        }
+        Ok(digest.finish())
     }
 }
 
@@ -916,6 +928,48 @@ async fn assign_album(
         http.assign(album, asset).await?;
     }
     Ok(())
+}
+
+async fn upload_and_confirm(
+    http: &impl UploadRemote,
+    held: Arc<Mutex<VerifiedFile>>,
+    info: UploadInfo<'_>,
+    album: &str,
+    delete_after: bool,
+) -> Result<(Option<String>, Option<String>), Failure> {
+    let expected = info.length;
+    let asset = http.upload(held, info).await?;
+    let cleanup_id = if delete_after {
+        Some(
+            asset
+                .as_deref()
+                .filter(|id| !id.is_empty() && id.trim() == *id)
+                .ok_or_else(|| {
+                    reconcile::problem(
+                        "Immich returned no exact asset ID for the upload; local file retained",
+                    )
+                })?,
+        )
+    } else {
+        None
+    };
+    assign_album(http, album, asset.as_deref()).await?;
+    let original_digest = if let Some(id) = cleanup_id {
+        Some(
+            http.active_original_digest(id, expected)
+                .await
+                .map_err(|error| Failure {
+                    message: format!(
+                        "Could not verify the uploaded original; local file retained: {}",
+                        error.message
+                    ),
+                    retry: error.retry,
+                })?,
+        )
+    } else {
+        None
+    };
+    Ok((asset, original_digest))
 }
 
 async fn process(
@@ -988,27 +1042,38 @@ async fn process(
         created_ticks: created.ticks(),
         modified_ticks: item.fingerprint.modified.ticks(),
     };
-    let asset = progress
+    let (asset, original_digest) = progress
         .transfer(
             TransferDirection::Upload,
             &full,
-            http.upload(Arc::clone(&media), info),
+            upload_and_confirm(http, Arc::clone(&media), info, &album, source.delete_after),
         )
         .await?;
-    assign_album(http, &album, asset.as_deref()).await?;
-    let selected = media
+    let mut selected = media
         .lock()
         .map_err(|_| io::Error::other("upload reader interrupted"))?;
-    if !selected.is_current_entry()?
-        || Fingerprint::read(&selected)? != item.fingerprint
-        || !source.parent(&item.relative)?.same_directory(&parent)?
-        || !source
-            .root
-            .as_ref()
-            .expect("root selected")
-            .same_directory(&Directory::open_root(&source.path)?)?
-    {
+    let still_selected = |file: &VerifiedFile| -> io::Result<bool> {
+        Ok(file.is_current_entry()?
+            && Fingerprint::read(file)? == item.fingerprint
+            && source.parent(&item.relative)?.same_directory(&parent)?
+            && source.check_root(source.root.as_ref().expect("root selected"))?)
+    };
+    if !still_selected(&selected)? {
         return Ok(Outcome::Changed);
+    }
+    let verify_local = |file: &mut VerifiedFile, original: &str| -> Result<(), Failure> {
+        if !file.is_current_single_link()?
+            || repairs::digest(file)? != original
+            || !still_selected(file)?
+        {
+            return Err(reconcile::problem(
+                "The local file or its contents differ from the verified Immich original; local file retained",
+            ));
+        }
+        Ok(())
+    };
+    if let Some(original) = &original_digest {
+        verify_local(&mut selected, original)?;
     }
     let completed = utc(SystemTime::now())?;
     let observed_asset = if source.sync { asset.clone() } else { None };
@@ -1033,7 +1098,18 @@ async fn process(
     // response authorizes the account clock even if committing the row fails.
     committed(storage.try_record_successful_sync(account.to_owned(), completed))?;
     committed(storage.try_upsert_mapping(row))?;
-    if let Some(id) = observed_asset {
+    if let Some(original) = original_digest {
+        // A database commit can stall while an editor changes the bytes in
+        // place and restores the old modification time. Recheck before unlink.
+        verify_local(&mut selected, &original)?;
+        selected.delete_current()?;
+        let key = source
+            .mapping
+            .clone()
+            .file(relative)
+            .map_err(io::Error::other)?;
+        committed(storage.try_delete_mapping(key))?;
+    } else if let Some(id) = observed_asset {
         source.remember_local(
             &item.relative,
             &parent,
@@ -1042,15 +1118,6 @@ async fn process(
             selected.identity(),
             None,
         );
-    }
-    if source.delete_after {
-        selected.delete_current()?;
-        let key = source
-            .mapping
-            .clone()
-            .file(relative)
-            .map_err(io::Error::other)?;
-        committed(storage.try_delete_mapping(key))?;
     }
     Ok(Outcome::Uploaded)
 }

@@ -20,14 +20,30 @@ def main():
     parser.add_argument("checkpoint", type=Path, help="Previously verified Windows checkpoint DVD directory")
     parser.add_argument("powershell", type=Path, help="Original Windows x64 PowerShell 7.7.0 ZIP")
     parser.add_argument("output", type=Path, help="New directory for this immutable disc")
+    parser.add_argument("--worker", type=Path, help="Newer native worker compiler ZIP")
+    parser.add_argument("--worker-sha256", help="Actions digest of the newer compiler ZIP")
+    parser.add_argument("--revision", help="Full Git revision selected for the newer worker")
     args = parser.parse_args()
+    selection = [args.worker, args.worker_sha256, args.revision]
+    if any(selection) and not all(selection):
+        parser.error("Supply --worker, --worker-sha256 and --revision together")
     cert = json.loads((args.checkpoint / "inputs.json").read_bytes())
     assert sha(args.checkpoint / "inputs.iso") == cert["dvdSha256"]
     assert sha(args.powershell) == "7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f"
     args.output.mkdir()
     with tempfile.TemporaryDirectory(dir=args.output) as tmp:
         dvd = Path(tmp)
-        for name in ("runtime.zip", "reader.zip", "immich-folder-watch-worker.exe"):
+        worker = "immich-folder-watch-worker.exe"
+        compiler = cert["workerArchive"]
+        revision = cert["revision"]
+        original_inputs = ["runtime.zip", "reader.zip"]
+        if args.worker:
+            revision, compiler = args.revision, args.worker_sha256
+            imported, _ = MEDIA["extract"](args.worker, compiler, revision, dvd, False)
+            assert imported == worker
+        else:
+            original_inputs.append(worker)
+        for name in original_inputs:
             subprocess.run(["xorriso", "-osirrox", "on", "-indev", args.checkpoint / "inputs.iso",
                             "-extract", "/" + name, dvd / name], stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL, check=True)
@@ -47,7 +63,8 @@ def main():
         (dvd / "run.ps1").write_text(MEDIA["BOOTSTRAP"].replace("windows_guest.py", scripts), encoding="ascii")
         (dvd / "run.cmd").write_bytes(b'@powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0run.ps1"\r\n')
         files = {p.relative_to(dvd).as_posix(): sha(p) for p in sorted(dvd.rglob("*")) if p.is_file()}
-        manifest = {"revision": cert["revision"], "files": files, "checkpointDvdSha256": cert["dvdSha256"]}
+        manifest = {"revision": revision, "files": files, "checkpointDvdSha256": cert["dvdSha256"],
+                    "workerArchiveSha256": compiler}
         (dvd / "inputs.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         iso = args.output / "inputs.iso"
         subprocess.run(["xorriso", "-as", "mkisofs", "-quiet", "-iso-level", "3", "-J", "-R",

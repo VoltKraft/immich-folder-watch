@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Run the Rust desktop prototype from a local archive on Windows x64 and GNOME Linux x64. The native editor and worker support all three sync modes, album changes, connection checks, background operation, per-user startup and transfer history in a separate test profile.
+- Show server connectivity, the last successful transfer time and the queue count in the Rust desktop tray while the editor is closed.
 - Start the private Rust storage worker with the writer already held by the settings editor, preserving exclusion through worker restart.
 - Apply approved settings on a private Windows NTFS profile, retain the original for rollback and restart the worker using the saved account.
 - Preserve the original Windows configuration under a second NTFS name while a private settings change is pending. A fresh writer can inspect or withdraw the reservation.
@@ -55,6 +56,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Capture the shipping worker’s SQLite backups and downloaded bytes around a synthetic transfer, then check its restart and account history on the native reference runners.
 - Restart the shipping worker from a Rust product backup after a synthetic download, upload, deletion or interrupted timestamp repair. Each case checks that the worker received the exact snapshot and retained its database history.
 - Verify that the shipping worker's synthetic peer retains the bytes it received before a database restart and that the worker reconciles the same asset without another upload.
+
+### Fixed
+
+- Preserve the local upload inbox file when Immich acknowledges an upload but the Rust worker cannot verify the returned asset ID, active status and complete original bytes.
 
 ## [3.0.4] - 2026-11-13
 

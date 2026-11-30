@@ -130,6 +130,9 @@ struct Server {
     placements: RefCell<Vec<String>>,
     fail_once: Cell<bool>,
     change_during_upload: RefCell<Option<PathBuf>>,
+    missing_id: Cell<bool>,
+    original: RefCell<Option<Vec<u8>>>,
+    original_requests: RefCell<Vec<String>>,
 }
 
 impl UploadRemote for Server {
@@ -148,13 +151,23 @@ impl UploadRemote for Server {
         if self.fail_once.replace(false) {
             return Err(ifw_http::Error::Status(503));
         }
-        Ok(Some("synthetic-asset".into()))
+        Ok((!self.missing_id.get()).then(|| "synthetic-asset".into()))
     }
 
     async fn assign(&self, name: &str, asset: &str) -> Result<(), ifw_http::Error> {
         assert_eq!(asset, "synthetic-asset");
         self.placements.borrow_mut().push(name.to_owned());
         Ok(())
+    }
+
+    async fn active_original_digest(&self, asset: &str, expected: u64) -> Result<String, Failure> {
+        self.original_requests.borrow_mut().push(asset.to_owned());
+        let original = self.original.borrow();
+        let bytes = original
+            .as_ref()
+            .ok_or_else(|| reconcile::problem("No original"))?;
+        assert_eq!(expected, bytes.len() as u64);
+        Ok(repairs::digest(&mut io::Cursor::new(bytes))?)
     }
 }
 
@@ -167,6 +180,73 @@ fn advance(worker: &mut UploadWorker) {
             }
         }
     }
+}
+
+#[tokio::test]
+async fn cleanup_requires_a_fresh_id_and_matching_original_after_each_restart() {
+    let fixture = Fixture::new();
+    let photo = fixture.0.join("media/photo.jpg");
+    fixture.write("photo.jpg", b"sent");
+    let server = Server::default();
+    for sequence in 1..=3 {
+        let (mut worker, storage) = fixture.start("uploadAll", sequence);
+        worker.sources[0].delete_after = true;
+        worker.sources[0].album.clear();
+        server.missing_id.set(sequence == 1);
+        server.original.replace(Some(if sequence == 2 {
+            b"else".to_vec()
+        } else {
+            b"sent".to_vec()
+        }));
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let report = worker.scan_with(&server).await.unwrap();
+        if sequence < 3 {
+            assert_eq!((report.failed, report.uploaded, report.pending), (1, 0, 0));
+            assert_eq!(fs::read(&photo).unwrap(), b"sent");
+            assert!(fixture.mapping(&storage, "photo.jpg").is_none());
+            assert!(
+                committed(
+                    storage
+                        .handle()
+                        .try_get_last_successful_sync(worker.account.clone())
+                )
+                .unwrap()
+                .is_none()
+            );
+            advance(&mut worker);
+            worker.scan_with(&server).await.unwrap();
+            assert_eq!(server.uploads.borrow().len(), sequence as usize);
+        } else {
+            assert_eq!((report.failed, report.uploaded), (0, 1));
+            assert!(!photo.exists());
+        }
+        storage.shutdown().unwrap();
+    }
+    assert_eq!(
+        &*server.original_requests.borrow(),
+        &["synthetic-asset", "synthetic-asset"]
+    );
+}
+
+#[tokio::test]
+async fn upload_without_cleanup_accepts_an_acknowledgement_without_an_asset_id() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.sources[0].album.clear();
+    let server = Server::default();
+    server.missing_id.set(true);
+    fixture.write("photo.jpg", b"keep");
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let report = worker.scan_with(&server).await.unwrap();
+    assert_eq!((report.failed, report.uploaded), (0, 1));
+    assert!(server.original_requests.borrow().is_empty());
+    assert_eq!(
+        fs::read(fixture.0.join("media/photo.jpg")).unwrap(),
+        b"keep"
+    );
+    storage.shutdown().unwrap();
 }
 
 #[tokio::test]

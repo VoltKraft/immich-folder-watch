@@ -64,8 +64,13 @@ asset ID and transfer history. If the remote inventory fails partway through,
 it preserves files and mappings. A scan with an incomplete sync inventory
 also pauses folders with deletion after upload enabled. Their inboxes resume
 when synchronization can establish ownership again. With deletion after upload
-enabled, a successful upload and any requested album assignment remove the
-local inbox file. Use synthetic originals in that folder. Across sync folders the
+enabled for an upload folder, the worker requests the original by its returned
+asset ID after the upload and any album assignment. It verifies that the
+asset is active and compares the server bytes with the local file before
+removing it. This reads the original back over the network and requires
+permission to read and download the asset. If verification fails, the
+inbox file stays in place and the activity report explains the failure.
+Use synthetic originals in that folder. Across sync folders the
 selected transfer order and download batch size apply to the combined list.
 Review failures in the activity log.
 
