@@ -437,10 +437,10 @@ def check_interrupted_windows_publication(parent, journal, source_snapshot, raw,
     resume = [app, "--resume-publish", area, str(seq), external_id]
     old_id = stage_file_id(active)
 
-    def refused(args, name, reasons):
+    def refused(args, name, reason):
         result = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, timeout=120)
         (area / (name + ".log")).write_bytes(result.stderr)
-        if result.returncode != 1 or result.stdout or not any(reason in result.stderr for reason in reasons):
+        if result.returncode != 1 or result.stdout or reason not in result.stderr:
             raise ValueError(f"Unexpected outcome of {name}: exit {result.returncode}")
 
     with closing(sqlite3.connect(database)) as keeper:
@@ -456,7 +456,7 @@ def check_interrupted_windows_publication(parent, journal, source_snapshot, raw,
         # The CRT reader denies delete sharing on this specific name. The product
         # must leave its complete intent for a fresh process after the rename fails.
         with active.open("rb") as reader:
-            refused([app, "--publish-settings", *startup], "active-held", [b"PublicationUncertain"])
+            refused([app, "--publish-settings", *startup], "active-held", b"PublicationUncertain")
             checked = (area / "checked.yaml").read_bytes()
             approved = hashlib.sha256(checked).hexdigest()
             new_id = stage_file_id(candidate)
@@ -470,7 +470,7 @@ def check_interrupted_windows_publication(parent, journal, source_snapshot, raw,
             record = owner.read()
             # Permit real replacement but deny retirement of its guard. The next
             # process must see the new active file and leave it in place.
-            refused([*resume, approved], "guard-held", [b"InvalidFile", b"PublicationUncertain"])
+            refused([*resume, approved], "guard-held", b"PublicationUncertain")
             if (stage_file_id(active) != new_id or active.read_bytes() != checked or candidate.exists()
                     or stage_file_id(rollback) != old_id or rollback.read_bytes() != raw
                     or rollback.stat().st_nlink != 1 or active.stat().st_nlink != 1
@@ -481,7 +481,7 @@ def check_interrupted_windows_publication(parent, journal, source_snapshot, raw,
                     or any(blocked[key] for key in ("historyCallbacks", "clearCallbacks", "clockCallbacks"))):
                 raise ValueError("Ordinary startup admitted the pending replacement")
         before = reserved_inputs(area)
-        refused([*resume, hashlib.sha256(raw).hexdigest()], "wrong-approval", [b"ConfigApprovalMismatch"])
+        refused([*resume, hashlib.sha256(raw).hexdigest()], "wrong-approval", b"ConfigApprovalMismatch")
         if before != reserved_inputs(area):
             raise ValueError("A stale approval changed a pending replacement")
         confirmed = command([*resume, approved], env, area / "resumed.json")

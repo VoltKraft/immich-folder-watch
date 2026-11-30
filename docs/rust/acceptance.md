@@ -2282,7 +2282,9 @@ The checked names in the profile share the same per-sequence prefix.
 
 A fresh owner checks both identities even for identical YAML. It can finish
 an acknowledged decision after a process exit. After replacement it may
-only confirm that replacement. An older approval cannot withdraw a later
+only confirm that replacement. If retiring the guard fails after the active
+file has changed, the caller receives `PublicationUncertain` and can recover
+with the same approval. An older approval cannot withdraw a later
 save. A successfully drained session can reopen the published settings and
 start a worker under its existing lock, with a fresh backup sequence.
 The earlier `IFWORG01` format still authorizes only its original reservation.

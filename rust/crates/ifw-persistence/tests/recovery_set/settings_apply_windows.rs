@@ -21,6 +21,43 @@ fn identity(path: &Path) -> [u8; 24] {
 }
 
 #[test]
+fn a_blocked_guard_rename_reports_the_already_replaced_configuration_for_recovery() {
+    use ifw_persistence::recovery::{CheckpointError, RecoveryError};
+    use std::os::windows::fs::OpenOptionsExt;
+
+    let p = Profile::new();
+    let profile = p.profile();
+    let (mut worker, save) = settings_worker(&p, &p.backups());
+    let generation = worker.backup(2).unwrap();
+    worker
+        .prepare_settings_publication(&generation, &save)
+        .unwrap();
+    let original = identity(&p.config());
+    let candidate = identity(&profile.join(CANDIDATE));
+    let guard = fs::File::options()
+        .read(true)
+        .share_mode(3) // FILE_SHARE_READ | FILE_SHARE_WRITE
+        .open(profile.join(GUARD))
+        .unwrap();
+    let approved = save.proposed_sha256();
+    assert!(matches!(
+        worker.complete_settings_publication(2, approved),
+        Err(CheckpointError::Recovery(
+            RecoveryError::PublicationUncertain
+        ))
+    ));
+    drop(worker);
+    assert_eq!(identity(&p.config()), candidate);
+    assert_eq!(identity(&profile.join(ROLLBACK)), original);
+    assert!(PrivateProfileWriter::acquire(&profile).is_err());
+    drop(guard);
+    let confirmed = resume_settings_publication(&profile, &p.backups(), 2, ID, approved).unwrap();
+    assert_eq!(confirmed.generation, generation);
+    assert_eq!(identity(&p.config()), candidate);
+    assert_eq!(fs::read(profile.join(ROLLBACK)).unwrap(), CONFIG);
+}
+
+#[test]
 fn a_fresh_owner_finishes_the_witness_or_the_unacknowledged_ntfs_replacement() {
     for already_replaced in [false, true] {
         let p = Profile::new();

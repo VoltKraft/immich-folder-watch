@@ -232,6 +232,24 @@ impl Intent {
             config: self.stage.proposed,
         }
     }
+
+    // Once a transition has occurred, a failed readback leaves the caller
+    // responsible for reconciling the recorded operation under its writer lock.
+    fn confirm_transition(
+        &self,
+        dir: &Directory,
+        names: &Names,
+        decision: Decision,
+        configuration: Configuration,
+    ) -> Result<(), RecoveryError> {
+        if self.decision(dir, names).ok() == Some(decision)
+            && self.configuration(dir, names).ok() == Some(configuration)
+        {
+            Ok(())
+        } else {
+            Err(RecoveryError::PublicationUncertain)
+        }
+    }
 }
 
 impl RecoveryDestination {
@@ -413,11 +431,7 @@ impl RecoveryDestination {
             }
             // A process may have lost the acknowledgement of the replacement.
             // Match both single-link survivors before retiring this exact guard.
-            if intent.configuration(dir, &names)? != Configuration::Replaced
-                || intent.decision(dir, &names)? != Decision::Pending
-            {
-                return Err(RecoveryError::PublicationUncertain);
-            }
+            intent.confirm_transition(dir, &names, Decision::Pending, Configuration::Replaced)?;
             dir.rename_link_noreplace(
                 OsStr::new(GUARD),
                 &names.receipt,
@@ -425,18 +439,16 @@ impl RecoveryDestination {
                 PROFILE_ENTRY_LIMIT,
                 intent.files.receipt,
             )
-            .map_err(rename_error)?;
+            // Even failure to open the guard for its own rename now follows a
+            // confirmed replacement of config.yaml.
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
         } else if decision != Decision::Applied || current != Configuration::Replaced {
             return Err(RecoveryError::WrongGeneration);
         }
         writer
             .check_current()
-            .map_err(|_| RecoveryError::InvalidDirectory)?;
-        if intent.decision(dir, &names)? != Decision::Applied
-            || intent.configuration(dir, &names)? != Configuration::Replaced
-        {
-            return Err(RecoveryError::PublicationUncertain);
-        }
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
+        intent.confirm_transition(dir, &names, Decision::Applied, Configuration::Replaced)?;
         Ok(intent.applied())
     }
 
@@ -496,11 +508,12 @@ impl RecoveryDestination {
                 )
                 .map_err(|_| RecoveryError::PublicationUncertain)?;
             }
-            if intent.configuration(dir, names)? != Configuration::Original
-                || intent.decision(dir, names)? != Decision::Withdrawing
-            {
-                return Err(RecoveryError::PublicationUncertain);
-            }
+            intent.confirm_transition(
+                dir,
+                names,
+                Decision::Withdrawing,
+                Configuration::Original,
+            )?;
             dir.withdraw_linked_witness(
                 &names.withdrawn,
                 guard,
@@ -511,12 +524,8 @@ impl RecoveryDestination {
         }
         writer
             .check_current()
-            .map_err(|_| RecoveryError::InvalidDirectory)?;
-        if intent.decision(dir, names)? != Decision::Withdrawn
-            || intent.configuration(dir, names)? != Configuration::Original
-        {
-            return Err(RecoveryError::WrongGeneration);
-        }
+            .map_err(|_| RecoveryError::PublicationUncertain)?;
+        intent.confirm_transition(dir, names, Decision::Withdrawn, Configuration::Original)?;
         Ok(intent.stage.generation)
     }
 }
