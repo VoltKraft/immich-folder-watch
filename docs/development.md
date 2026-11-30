@@ -893,8 +893,12 @@ Each compares every extracted Rust file with its original Git blob and checks
 which files have semantic information for that target. Every source needs
 exactly one coverage row. The Windows configuration must analyze the NTFS
 configuration path adapter, and both configurations must analyze the watch-source
-validator. The standalone GUI and
-QA probes under `tools/rust-qa/` are outside this scan. Platform runtime and
+validator. It also analyzes the ordinary product desktop under `rust/desktop`.
+The stager verifies the desktop lock and each resolved Cargo package against
+the reviewed GUI source directory for the target. It supplies the selected
+text-engine sources, fonts and icons before extraction. The worker retains
+its own verified directory source and its HTTP transport patch. Standalone
+QA probes under `tools/rust-qa/` provide separate native validation. Platform runtime and
 filesystem evidence comes from the native assessment workflows.
 [Workflow](../.github/workflows/rust-codeql.yaml) · [Native evidence](rust/acceptance.md#native-evidence-matrix).
 
@@ -915,8 +919,9 @@ To reproduce a scan on Linux x64, download the official `codeql-bundle-linux64.t
 Use an isolated Rustup environment with 1.99.0, `rust-src` and the selected
 target installed. Supply the bundle path, target, fresh output directory and
 full checkout revision. The script checks the bundle's SHA-256 before
-unpacking it. It prepares the reviewed SQLite source and checks its target
-features and original notices before running extraction with Cargo offline.
+unpacking it. It prepares the reviewed workspace and desktop inputs, verifies
+the target-specific desktop metadata with frozen Cargo resolution and runs
+extraction offline.
 [Official bundle](https://github.com/github/codeql-action/releases/tag/codeql-bundle-v2.27.5) · [Analysis script](../tools/codeql-rust/scan.sh).
 
 ```bash

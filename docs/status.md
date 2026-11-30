@@ -44,8 +44,11 @@ selection. Updated native compiler and runtime evidence is still due.
 [Offline source comparison](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
 The [earlier CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46415542901)
 covered all 157 source paths with incomplete macro expansion in two Linux and
-three Windows files. Work to stage the standalone desktop's reviewed sources
-and re-run both configurations is in progress.
+three Windows files. With the reviewed standalone desktop sources,
+CodeQL's extractor diagnostics on the same revision (`f49a54c`) report
+157 successful files and zero semantic extraction errors in each configuration.
+Each extracted product file matches its Git blob. The security-extended query
+results are being checked separately.
 
 ## Current Rust implementation goal
 
