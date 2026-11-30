@@ -2,14 +2,56 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
-The connection editor now clears superseded permission results when an edit
-changes the URL, replacement API key, HTTP policy or required album and sync
-permissions. A read-only check can finish while you continue editing.
-Save and Apply keeps its draft locked during validation. A saved check now
-accepts the revision from the editor. On Linux the older SHA was rejected
-before opening a TCP connection, and the current SHA returned ten permission
-rows from the private peer. The two existing local packages below precede
-this change.
+Extract the entire archive and launch the desktop executable as a normal user.
+Both local packages contain the worker, notices, instructions and compiler
+receipts for `660cb1df9a72e54da937725585012669216bf88d`.
+
+| Platform | Archive under `artifacts/rust/prototype/660cb1d/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `0eba8a74828ca15cf5ab88e7bd3697028d90bf62642b080f5e701e3656bc7a6c` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `78263b092c7ddf4015794e15db67d471a6cadc61a29fb4b6872697109a9c26a7` |
+
+The editor clears permission results after a change to the URL, key, HTTP
+policy or permissions required by the folders. It accepts edits during a
+read-only connection check. A saved check with an outdated configuration
+revision made zero TCP connections. The current revision reached the peer
+and returned all ten rows.
+
+On GNOME Shell 51.1 with Wayland, the ordinary packaged editor opened
+the native folder chooser and uploaded a synthetic PNG to an isolated
+Immich 3.4.2 instance. After a normal restart the same single original
+was byte-identical. Four independent desktop sessions covered this journey,
+tray and autostart, permissions and startup settings. The packaged worker
+passed 14 scenarios, including the real server. The Linux workspace passed
+360 tests, the private TLS fixtures four more and the desktop six unit tests.
+The receipt is `artifacts/rust/prototype/660cb1d/linux-verification.json`
+(SHA-256 `d9cffa89f8b93124324c505da976cfee2b256921a4e52ebd831149fd62c3a40f`).
+
+On the local Windows Server 2025 x64 VM with 2048 MiB RAM, the native editor
+cleared the previous result when the API key changed during a live permission
+check. The private peer observed both drafts. After the delayed response,
+the editor still showed that the new key needed checking, and a fresh check
+reported the new key's rejection. The active watcher kept its PID and the YAML
+kept its original hash. Both interactive GUI sessions exited normally.
+All 13 guest worker test groups passed, including a 257-photo folder, restart
+with pending uploads and both sides of the saved-revision check. All 14
+native watcher tests passed. A standard user verified the unpacked ZIP,
+opened the default profile twice and quit normally. The VM shut down and
+released its slot. The Windows receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-660cb1d/verified.json`
+(SHA-256 `18cf9d8b32b47d938c5df193198d42476440f5d6836f515b3acb559b43ab0543`).
+
+Use synthetic media and a separate test account. The prototype retains the
+remote original after a local deletion outside its 256 held observations per
+source. In the other direction, a permanently deleted asset that returns
+HTTP 404 retains its local original and mapping. Separate single-album
+trials on Windows and Linux verified the file identity, bytes, full SQLite
+row and account clock after this refusal. With scoped credentials on Immich 3.4.2, remote
+changes can wait for the configured batch interval. Migration of an installed
+profile and the broader platform matrix remain release-candidate work.
+[Launch instructions and known limits](rust/prototype.md) ·
+[Permission results](rust/acceptance.md#permission-results-in-the-x64-prototype-editor) ·
+[Purged asset trial](../tools/rust-qa/prototype/purged_asset.py).
 
 ### Native packages at `9c115b9`
 
