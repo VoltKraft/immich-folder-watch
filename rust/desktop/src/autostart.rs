@@ -27,6 +27,9 @@ mod platform {
     type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
     const RECEIPT: &[u8] = b"GNOME Background portal confirmed autostart v1\n";
     pub(super) fn status(profile: &Path) -> Result<bool> {
+        if !Path::new("/.flatpak-info").exists() {
+            return portable::status(profile);
+        }
         let path = profile.join("active/autostart-requested");
         match fs::symlink_metadata(&path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
@@ -41,6 +44,9 @@ mod platform {
     }
 
     pub(super) fn set(profile: &Path, enabled: bool) -> Result<bool> {
+        if !Path::new("/.flatpak-info").exists() {
+            return portable::set(profile, enabled);
+        }
         let prior = status(profile)?;
         let exe = std::env::current_exe()?;
         let command = vec![
@@ -82,10 +88,9 @@ mod platform {
         const OBJECT: &str = "/org/freedesktop/portal/desktop";
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let bus = Connection::session().await?;
-        let owner = fdo::DBusProxy::new(&bus)
-            .await?
-            .get_name_owner(SERVICE.try_into()?)
-            .await?;
+        let daemon = fdo::DBusProxy::new(&bus).await?;
+        daemon.start_service_by_name(SERVICE.try_into()?, 0).await?;
+        let owner = daemon.get_name_owner(SERVICE.try_into()?).await?;
         let sender = bus
             .unique_name()
             .ok_or("missing session bus identity")?
@@ -139,6 +144,113 @@ mod platform {
         Ok(bool::try_from(options.remove("autostart").ok_or(
             "Background portal omitted the autostart decision",
         )?)?)
+    }
+
+    // The unpacked application has no installed portal identity. GNOME reads
+    // this per-user XDG entry at login. A sandboxed install uses the portal.
+    mod portable {
+        use super::{Path, Result, fs, io};
+        use std::{
+            env,
+            io::Write,
+            os::unix::fs::OpenOptionsExt,
+            path::PathBuf,
+            sync::atomic::{AtomicU64, Ordering},
+        };
+
+        fn entry_path() -> Result<PathBuf> {
+            let config = env::var_os("XDG_CONFIG_HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
+                .filter(|p| p.is_absolute())
+                .ok_or("No per-user GNOME configuration directory")?;
+            Ok(config.join("autostart/immich-folder-watch-prototype.desktop"))
+        }
+
+        fn argument(path: &Path) -> Result<String> {
+            let value = path.to_str().ok_or("Startup paths must be valid UTF-8")?;
+            if value.chars().any(char::is_control) {
+                return Err("A startup path contains a control character".into());
+            }
+            let mut quoted = String::from("\"");
+            for ch in value.chars() {
+                if matches!(ch, '"' | '\\' | '$' | '`') {
+                    quoted.push('\\');
+                }
+                if ch == '%' {
+                    quoted.push('%');
+                }
+                quoted.push(ch);
+            }
+            quoted.push('"');
+            // Exec quoting is decoded after the desktop-entry string escapes.
+            Ok(quoted.replace('\\', "\\\\"))
+        }
+
+        fn contents(profile: &Path) -> Result<String> {
+            let program = argument(&env::current_exe()?)?;
+            let profile = argument(profile)?;
+            Ok(format!(
+                "[Desktop Entry]\nType=Application\nName=Immich Folder Watch (Rust prototype)\nExec={program} --background --profile {profile}\nTerminal=false\n"
+            ))
+        }
+
+        fn matches(path: &Path, expected: &str) -> Result<bool> {
+            match fs::symlink_metadata(path) {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+                Ok(m)
+                    if m.is_file()
+                        && m.len() == expected.len() as u64
+                        && fs::read(path)? == expected.as_bytes() =>
+                {
+                    Ok(true)
+                }
+                Ok(_) => Err(
+                    "The existing GNOME startup entry belongs to another executable or profile"
+                        .into(),
+                ),
+                Err(e) => Err(e.into()),
+            }
+        }
+
+        pub(super) fn status(profile: &Path) -> Result<bool> {
+            matches(&entry_path()?, &contents(profile)?)
+        }
+
+        pub(super) fn set(profile: &Path, enabled: bool) -> Result<bool> {
+            let path = entry_path()?;
+            let expected = contents(profile)?;
+            if matches(&path, &expected)? == enabled {
+                return Ok(enabled);
+            }
+            let parent = path.parent().ok_or("Missing startup directory")?;
+            if enabled {
+                fs::create_dir_all(parent)?;
+                static NEXT: AtomicU64 = AtomicU64::new(1);
+                let staged = parent.join(format!(
+                    ".ifw-{}-{}.tmp",
+                    std::process::id(),
+                    NEXT.fetch_add(1, Ordering::Relaxed)
+                ));
+                let mut file = fs::OpenOptions::new()
+                    .create_new(true)
+                    .write(true)
+                    .mode(0o600)
+                    .open(&staged)?;
+                let publish = (|| -> io::Result<()> {
+                    file.write_all(expected.as_bytes())?;
+                    file.sync_all()?;
+                    fs::hard_link(&staged, &path)
+                })();
+                fs::remove_file(staged)?;
+                publish?;
+            } else {
+                fs::remove_file(&path)?;
+            }
+            fs::File::open(parent)?.sync_all()?;
+            matches(&path, &expected)
+        }
     }
 }
 

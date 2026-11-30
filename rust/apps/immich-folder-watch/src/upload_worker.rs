@@ -491,15 +491,17 @@ impl Source {
     }
 
     fn album_for(&self, relative: &Path) -> String {
-        if self.sync && self.album.is_empty() && relative.components().count() > 1 {
-            if let Some(name) = relative.components().next() {
-                let key = Path::new(name.as_os_str());
-                return self
-                    .album_names
-                    .get(&reconcile::key(key))
-                    .cloned()
-                    .unwrap_or_else(|| key.to_string_lossy().into_owned());
-            }
+        if self.sync
+            && self.album.is_empty()
+            && relative.components().count() > 1
+            && let Some(name) = relative.components().next()
+        {
+            let key = Path::new(name.as_os_str());
+            return self
+                .album_names
+                .get(&reconcile::key(key))
+                .cloned()
+                .unwrap_or_else(|| key.to_string_lossy().into_owned());
         }
         self.album.clone()
     }
@@ -815,6 +817,7 @@ async fn process(
             &id,
             item.fingerprint,
             selected.identity(),
+            None,
         );
     }
     if source.delete_after {

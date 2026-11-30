@@ -279,3 +279,26 @@ fn directory_globs_are_anchored_and_double_star_matches_zero_or_more_segments() 
         assert_eq!(glob(pattern, value, true), expected, "{pattern} {value}");
     }
 }
+
+#[test]
+fn stored_sync_paths_follow_every_selected_directory_and_the_current_album() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start("sync", 1);
+    let source = &mut worker.sources[0];
+    let nested = Path::new("Family/cache/2026/photo.jpg");
+    let selected = Path::new("Family/summer/2026/photo.jpg");
+    assert!(!source.selects_sync_mapping(selected, "Test"));
+    assert!(source.selects_sync_mapping(Path::new("photo.jpg"), "Test"));
+    source.recursive = true;
+    source.album.clear();
+    source
+        .album_names
+        .insert(reconcile::key(Path::new("Family")), "Family".into());
+    assert!(!source.selects_sync_mapping(nested, "Family"));
+    assert!(source.selects_sync_mapping(selected, "Family"));
+    assert!(!source.selects_sync_mapping(selected, "Previous album"));
+    assert!(!source.selects_sync_mapping(Path::new("Family/../photo.jpg"), "Family"));
+    source.album_names.clear();
+    assert!(!source.selects_sync_mapping(selected, "Family"));
+    storage.shutdown().unwrap();
+}

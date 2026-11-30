@@ -27,17 +27,6 @@ pub(super) fn problem(message: &str) -> Failure {
 }
 
 fn media_name(name: &str) -> bool {
-    if name.is_empty()
-        || name.trim().is_empty()
-        || name == "."
-        || name == ".."
-        || name
-            .bytes()
-            .any(|c| c == 0 || c == b'/' || c == b'\\' || c.is_ascii_control())
-        || name.to_ascii_lowercase().starts_with(".ifw-internal-")
-    {
-        return false;
-    }
     #[cfg(windows)]
     {
         if name.ends_with([' ', '.']) || name.contains(['<', '>', ':', '"', '|', '?', '*']) {
@@ -62,7 +51,13 @@ fn media_name(name: &str) -> bool {
             return false;
         }
     }
-    true
+    !name.trim().is_empty()
+        && name != "."
+        && name != ".."
+        && !name
+            .bytes()
+            .any(|c| c == b'/' || c == b'\\' || c.is_ascii_control())
+        && !name.to_ascii_lowercase().starts_with(".ifw-internal-")
 }
 
 pub(super) fn key(path: &Path) -> PathBuf {
@@ -121,9 +116,41 @@ fn append_album(
 }
 
 impl Source {
+    pub(super) fn selects_sync_file(&self, path: &Path) -> bool {
+        (self.recursive || path.components().count() == 1)
+            && path
+                .components()
+                .all(|part| matches!(part, Component::Normal(_)))
+            && path
+                .parent()
+                .into_iter()
+                .flat_map(Path::ancestors)
+                .filter(|parent| !parent.as_os_str().is_empty())
+                .all(|parent| self.filter.directory(parent))
+            && self.filter.file(path)
+    }
+
+    pub(super) fn selects_sync_mapping(&self, path: &Path, album: &str) -> bool {
+        if !self.selects_sync_file(path) {
+            return false;
+        }
+        let mut parts = path.components();
+        if self.album.is_empty()
+            && let Some(folder) = parts.next()
+            && parts.next().is_some()
+        {
+            return self
+                .album_names
+                .get(&key(Path::new(folder.as_os_str())))
+                .is_some_and(|name| name == album);
+        }
+        self.album == album
+    }
+
     /// Fetch every selected album and search page before admitting local uploads.
     /// A missing configured album can be created by a new upload. It never
     /// establishes absence of assets that belonged to that album.
+    #[allow(clippy::too_many_arguments)]
     pub(super) async fn reconcile(
         &mut self,
         http: &AccessHttp<'_>,
@@ -136,7 +163,6 @@ impl Source {
     ) -> Result<bool, Failure> {
         let root = self.held_root()?;
         self.release_unlinked_files()?;
-        self.recover_times(storage)?;
         let albums = http.list_albums().await?;
         let mut paths = HashMap::new();
         let mut ids = HashSet::new();
@@ -200,6 +226,9 @@ impl Source {
             }
         }
         self.album_names = paths;
+        if self.album.is_empty() || flat_found {
+            self.recover_times(storage)?;
+        }
         let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
         let now = utc(SystemTime::now())?;
         let tombstones: HashSet<_> = rows
@@ -236,16 +265,7 @@ impl Source {
         {
             if let Some(id) = row.asset_id.as_deref() {
                 let path = Path::new(&row.relative_path);
-                if (self.recursive || path.components().count() == 1)
-                    && path.components().all(|c| matches!(c, Component::Normal(_)))
-                    && path
-                        .parent()
-                        .into_iter()
-                        .flat_map(Path::ancestors)
-                        .all(|p| self.filter.directory(p))
-                    && self.filter.file(path)
-                    && self.album_for(path) == row.album_name
-                {
+                if self.selects_sync_mapping(path, &row.album_name) {
                     album_mappings
                         .entry((id, &row.album_name))
                         .and_modify(|entry| *entry = None)
@@ -287,7 +307,17 @@ impl Source {
         for remote in files {
             let canonical = key(&remote.path);
             let row = mappings.get(&canonical);
-            if !self.filter.file(&remote.path) {
+            if !self.selects_sync_mapping(&remote.path, &remote.album) {
+                continue;
+            }
+            if row.is_some_and(|r| {
+                !self.selects_sync_mapping(Path::new(&r.relative_path), &r.album_name)
+            }) {
+                self.blocked.insert(canonical);
+                report.error(
+                    &self.path.join(&remote.path),
+                    "local mapping belongs to the previous sync selection; both originals retained",
+                );
                 continue;
             }
             if tombstones.contains(&remote.asset.id)
@@ -361,9 +391,11 @@ impl Source {
             .filter(|r| r.status == EntryStatus::Synchronized)
         {
             let relative = Path::new(&row.relative_path);
-            if row.asset_id.as_ref().is_some_and(|id| !ids.contains(id))
-                && self.filter.file(relative)
-            {
+            if !self.selects_sync_mapping(relative, &row.album_name) {
+                self.blocked.insert(key(relative));
+                continue;
+            }
+            if row.asset_id.as_ref().is_some_and(|id| !ids.contains(id)) {
                 if self.album.is_empty() || flat_found {
                     let result = self.confirm_remote_delete(http, storage, &root, row).await;
                     if let Err(error) = result {
@@ -430,6 +462,7 @@ impl Source {
                         &remote.asset.id,
                         Fingerprint::read(&held)?,
                         held.identity(),
+                        Some(&mut held),
                     );
                 }
                 return Ok(false);
@@ -519,6 +552,7 @@ impl Source {
             &remote.asset.id,
             fingerprint,
             identity,
+            None,
         );
         Ok(true)
     }
@@ -596,6 +630,9 @@ impl Source {
             .asset_id
             .as_deref()
             .ok_or_else(|| problem("local deletion has no asset mapping"))?;
+        if !witness.matches_trash_original(http).await? {
+            return Err(self.reject_restored_file(&canonical));
+        }
         tombstone(storage, row, &self.path)?;
         if current.entry_present(name)?
             || !self.parent(relative)?.same_directory(&current)?

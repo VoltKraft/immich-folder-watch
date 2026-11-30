@@ -41,6 +41,7 @@ class Peer(BaseHTTPRequestHandler):
         if self.headers.get("x-api-key") != KEY:
             return self.reply(401, {})
         if self.path == "/api/albums":
+            self.server.album_reads = getattr(self.server, "album_reads", 0) + 1
             return self.reply(200, [{"id": key, "albumName": val} for key, val in list(self.server.albums.items())])
         parts = self.path.split("/")
         if parts[1:3] == ["api", "assets"] and len(parts) in (4, 5):
@@ -177,6 +178,16 @@ def trial(worker, folder, peer):
     assert second["uploaded"] == second["downloaded"] == 0 and second["failed"] == 0, second
     assert rows() == expected and peer.uploads == [NEW]
 
+    peer.albums["winter"] = "Winter"
+    peer.assets["remote-id"]["trashed"] = True
+    changed = dict(call("describe"), sources=[dict(draft["sources"][0], albumName="Winter")])
+    call("save", changed)
+    call("scan")
+    assert (media / "remote.jpg").read_bytes() == EXISTING and rows() == expected
+    assert peer.details == [] and peer.trash == []
+    peer.assets["remote-id"]["trashed"] = False
+    call("save", dict(call("describe"), sources=draft["sources"]))
+
     watch = subprocess.Popen([*argv, "watch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                              stderr=subprocess.PIPE, text=True, env=env)
     reports = queue.Queue()
@@ -256,9 +267,11 @@ def folder_trial(worker, folder, peer):
         with closing(sqlite3.connect(profile / "active" / "sync-state.db")) as db:
             return db.execute(sql).fetchone()[0]
 
-    call("save", dict(call("describe"), serverUrl=f"http://127.0.0.1:{peer.server_port}/api",
+    draft = dict(call("describe"), serverUrl=f"http://127.0.0.1:{peer.server_port}/api",
          allowInsecureHttp=True, apiKey=KEY, batchIntervalSeconds=1, sources=[{
-             "path": str(media), "mode": "sync", "albumName": "", "extensions": [".jpg"]}]))
+             "path": str(media), "mode": "sync", "albumName": "", "extensions": [".jpg"],
+             "excludeDirectories": ["Hidden"]}])
+    call("save", draft)
     initial = call("scan")
     assert initial["downloaded"] == 1 and (media / "Ocean" / "water.jpg").read_bytes() == EXISTING
     clock = one("SELECT last_successful_sync_utc FROM sync_account_status")
@@ -279,6 +292,22 @@ def folder_trial(worker, folder, peer):
                    (row["account_scope"], row["source_key"], row["relative_path_key"], json.dumps(repair)))
         db.commit()
     peer.assets["water"].update(created=target_time, modified=target_time)
+    # A queued repair and an old mapping must respect the new source settings
+    # even when the exact original has since entered the remote trash.
+    water = media / "Ocean" / "water.jpg"
+    previous_time = water.stat().st_mtime_ns
+    detail_count = len(peer.details)
+    peer.assets["water"]["trashed"] = True
+    for edit in ({"excludeDirectories": ["Ocean"]}, {"albumName": "Foreign"},
+                 {"excludeFileNames": ["water.jpg"]}, {"extensions": [".png"]}):
+        call("save", dict(call("describe"), sources=[dict(draft["sources"][0], **edit)]))
+        call("scan")
+        assert water.read_bytes() == EXISTING and water.stat().st_mtime_ns == previous_time
+        assert one("SELECT status FROM sync_entries WHERE asset_id='water'") == 0
+        assert one("SELECT count(*) FROM sync_timestamp_repairs") == 1
+        assert len(peer.details) == detail_count and peer.originals == ["water"]
+    peer.assets["water"]["trashed"] = False
+    call("save", dict(call("describe"), sources=draft["sources"]))
     assert call("scan")["downloaded"] == 0
     assert int((media / "Ocean" / "water.jpg").stat().st_mtime) == 1580961906
     assert one("SELECT count(*) FROM sync_timestamp_repairs") == 0
@@ -333,6 +362,15 @@ def folder_trial(worker, folder, peer):
         assert peer.albums["owned-2"] == "Owned conflict" and peer.albums["taken"] == "Occupied"
         assert peer.renames == [("owned-1", "Moved")] and peer.removals == ["owned-1"]
         assert one("SELECT count(*) FROM owned_albums") == 0
+        (media / "Keep album").mkdir()
+        observe(lambda _: peer.albums.get("owned-3") == "Keep album")
+        (media / "Keep album").rename(folder / "outside")
+        observe(lambda _: one("SELECT count(*) FROM owned_albums") == 0)
+        peer.albums["ocean"] = "Hidden"
+        start = peer.album_reads
+        observe(lambda r: peer.album_reads >= start + 2 and r["failed"] == 0)
+        assert peer.albums["owned-3"] == "Keep album" and peer.removals == ["owned-1"]
+        assert (media / "Sea" / "water.jpg").read_bytes() == EXISTING and not (media / "Hidden").exists()
         watch.stdin.write("stop\n")
         watch.stdin.flush()
         assert watch.wait(timeout=15) == 0, watch.stderr.read()
@@ -343,7 +381,8 @@ def folder_trial(worker, folder, peer):
     return {"ownershipMoves": peer.renames, "ownershipRemovals": peer.removals,
             "remoteRenamePreservedBytes": (media / "Sea" / "water.jpg").read_bytes() == EXISTING,
             "existingAlbumsPreserved": True, "conflictingRenameRefused": True, "interruptedRepairResumed": True,
-            "timestampsRepairedWithoutMediaGET": True, "transferClockPreserved": True}
+            "timestampsRepairedWithoutMediaGET": True, "transferClockPreserved": True,
+            "outOfScopeFilesMappingsAndRepairsPreserved": True}
 
 
 def main():
@@ -356,6 +395,7 @@ def main():
         server.creates, server.renames, server.removals, server.originals = [], [], [], []
         server.assets = {"remote-id": {"name": "remote.jpg", "bytes": EXISTING, "album": COLLECTION, "trashed": False}}
         server.broken = False
+        server.album_reads = 0
         server.trash, server.details, server.uploads = [], [], []
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()

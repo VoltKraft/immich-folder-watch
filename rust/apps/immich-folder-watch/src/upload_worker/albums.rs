@@ -79,7 +79,7 @@ impl Source {
 
     #[allow(clippy::too_many_arguments)]
     async fn folder_changes(
-        &self,
+        &mut self,
         http: &AccessHttp<'_>,
         storage: &StorageHandle,
         root: &Directory,
@@ -171,7 +171,10 @@ impl Source {
                     ))?;
                 }
             } else {
-                if !self.check_album_root(root)? || root.entry_present(prior.as_os_str())? {
+                if !Directory::observation_is_unlinked(&held.pin)?
+                    || !self.check_album_root(root)?
+                    || root.entry_present(prior.as_os_str())?
+                {
                     continue;
                 }
                 // Delete the collection only; never trash its assets as a group.
@@ -204,7 +207,11 @@ impl Source {
                 continue;
             };
             let dest = checked_dir_name(new_name)?;
-            if prior == &dest || renamed_ids.contains(id) {
+            if prior == &dest
+                || renamed_ids.contains(id)
+                || !self.filter.directory(prior)
+                || !self.filter.directory(&dest)
+            {
                 continue;
             }
             if remote.iter().any(|(other, n)| {
@@ -241,7 +248,20 @@ impl Source {
                 name(prior)?.into(),
                 id.clone(),
             ))?;
-            root.rename_child_directory_noreplace(prior.as_os_str(), dest.as_os_str(), &held.pin)?;
+            // NTFS may refuse to rename a directory while handles to its
+            // descendants remain open. Only the directory witness authorizes
+            // this rename. Observe its files again at their new paths.
+            let prefix = key(prior);
+            self.confirmed.retain(|path, _| !path.starts_with(&prefix));
+            self.missing_since
+                .retain(|path, _| !path.starts_with(&prefix));
+            root.rename_child_directory_noreplace(prior.as_os_str(), dest.as_os_str(), &held.pin)
+                .map_err(|error| {
+                    io::Error::new(
+                        error.kind(),
+                        format!("renaming local album directory: {error}"),
+                    )
+                })?;
             changed = true;
             self.rekey_folder(storage, prior, &dest, new_name)?;
             if owned && matches_current(root, &dest, &held.pin)? {
@@ -286,14 +306,17 @@ impl Source {
             if entry.kind != EntryKind::File {
                 return Ok(false);
             }
-            let Some(row) = rows.get(&key(&prior.join(&entry.name))) else {
+            let relative = prior.join(&entry.name);
+            let Some(row) = rows.get(&key(&relative)) else {
                 return Ok(false);
             };
+            if !self.selects_sync_mapping(&relative, &row.album_name) {
+                return Ok(false);
+            }
             let fp = Fingerprint::read(&child.open_file(&entry.name)?)?;
             if row.status != EntryStatus::Synchronized
                 || row.file_size != fp.size
                 || row.last_write_time_utc != fp.modified
-                || row.album_name != prior.to_string_lossy()
             {
                 return Ok(false);
             }
@@ -318,6 +341,11 @@ impl Source {
                 continue;
             }
             let target = new.join(tail);
+            if !self.selects_sync_mapping(relative, &row.album_name)
+                || !self.selects_sync_file(&target)
+            {
+                continue;
+            }
             let label = target
                 .to_str()
                 .ok_or_else(|| io::Error::other("invalid renamed mapping path"))?;

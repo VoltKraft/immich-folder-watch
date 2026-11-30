@@ -7,7 +7,7 @@ use ifw_persistence::{
     repair_model::{PathMode, ValidatedRepair},
 };
 use sha2::{Digest, Sha256};
-use std::io::{Read, Seek};
+use std::io::{Read, Seek, Write};
 
 fn matches_time(actual: UtcTicks, desired: UtcTicks) -> bool {
     desired
@@ -16,24 +16,44 @@ fn matches_time(actual: UtcTicks, desired: UtcTicks) -> bool {
         .is_some_and(|delta| delta < 20_000_000)
 }
 
-fn digest(file: &mut VerifiedFile) -> io::Result<String> {
+#[derive(Default)]
+pub(super) struct MediaDigest(Sha256);
+
+impl Write for MediaDigest {
+    fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+        self.0.update(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl MediaDigest {
+    pub(super) fn finish(self) -> String {
+        use std::fmt::Write;
+        let mut text = String::with_capacity(64);
+        for byte in self.0.finalize() {
+            write!(text, "{byte:02X}").expect("writing to String");
+        }
+        text
+    }
+}
+
+pub(super) fn digest(file: &mut VerifiedFile) -> io::Result<String> {
     file.rewind()?;
-    let mut sha = Sha256::new();
+    let mut sha = MediaDigest::default();
     let mut buffer = [0; 64 * 1024];
     loop {
         match file.read(&mut buffer) {
             Ok(0) => break,
-            Ok(n) => sha.update(&buffer[..n]),
+            Ok(n) => sha.write_all(&buffer[..n])?,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) => return Err(e),
         }
     }
-    use std::fmt::Write;
-    let mut text = String::with_capacity(64);
-    for byte in sha.finalize() {
-        write!(text, "{byte:02X}").expect("writing to String");
-    }
-    Ok(text)
+    Ok(sha.finish())
 }
 
 pub(super) fn raw(row: &SyncEntry) -> io::Result<RawEntry> {
@@ -64,7 +84,10 @@ impl Source {
             |_| None,
         ))?;
         for repair in repairs {
-            self.finish_time_repair(storage, repair)?;
+            let entry = repair.original_entry();
+            if self.selects_sync_mapping(Path::new(entry.relative_path()), entry.album_name()) {
+                self.finish_time_repair(storage, repair)?;
+            }
         }
         Ok(())
     }

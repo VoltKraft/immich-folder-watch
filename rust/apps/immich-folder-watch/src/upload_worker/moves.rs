@@ -10,6 +10,7 @@ pub(super) struct ConfirmedLocal {
     pub(super) parent: Option<File>,
     pub(super) fingerprint: Fingerprint,
     pub(super) asset: String,
+    restored_digest: Option<String>,
 }
 
 enum FileState {
@@ -22,9 +23,32 @@ impl ConfirmedLocal {
     pub(super) fn was_unlinked(&self) -> bool {
         matches!(self.file, FileState::Removed)
     }
+
+    /// A persisted mapping proves the old size and time only. Before using a
+    /// newly observed file to trash that asset, compare the saved local hash
+    /// to the bytes of the exact original that Immich would move to trash.
+    pub(super) async fn matches_trash_original(
+        &self,
+        http: &AccessHttp<'_>,
+    ) -> Result<bool, Failure> {
+        let Some(expected) = &self.restored_digest else {
+            return Ok(true);
+        };
+        let mut digest = super::repairs::MediaDigest::default();
+        http.download_asset(&self.asset, &mut digest).await?;
+        Ok(digest.finish() == *expected)
+    }
 }
 
 impl Source {
+    pub(super) fn reject_restored_file(&mut self, key: &Path) -> Failure {
+        self.confirmed.remove(key);
+        self.missing_since.remove(key);
+        problem(
+            "restored local file differs from the mapped Immich original; remote original retained",
+        )
+    }
+
     pub(super) fn remember_local(
         &mut self,
         path: &Path,
@@ -32,6 +56,7 @@ impl Source {
         asset: &str,
         fingerprint: Fingerprint,
         identity: FileIdentity,
+        restored_file: Option<&mut VerifiedFile>,
     ) {
         let canonical = key(path);
         if let Some(prior) = self.confirmed.get_mut(&canonical) {
@@ -69,6 +94,20 @@ impl Source {
             }
             None => None,
         };
+        let restored_digest = match restored_file {
+            Some(held) => {
+                let Ok(digest) = super::repairs::digest(held) else {
+                    return;
+                };
+                if !held.is_current_single_link().unwrap_or(false)
+                    || Fingerprint::read(held).ok() != Some(fingerprint)
+                {
+                    return;
+                }
+                Some(digest)
+            }
+            None => None,
+        };
         self.confirmed.insert(
             canonical,
             ConfirmedLocal {
@@ -76,6 +115,7 @@ impl Source {
                 parent: parent_pin,
                 fingerprint,
                 asset: asset.into(),
+                restored_digest,
             },
         );
     }
@@ -109,7 +149,10 @@ impl Source {
                 continue;
             };
             let old = Path::new(&row.relative_path);
-            if !remote_locations.contains_key(&prior.asset) || entry_present(root, old)? {
+            if !self.selects_sync_mapping(old, &row.album_name)
+                || !remote_locations.contains_key(&prior.asset)
+                || entry_present(root, old)?
+            {
                 continue;
             }
             if missing.insert(held.identity().to_bytes(), row).is_some() {
@@ -154,7 +197,7 @@ impl Source {
                 ));
             }
             let asset = &prior.asset;
-            if self.filter.file(&dest) {
+            if self.selects_sync_file(&dest) {
                 let target_album = self.album_for(&dest);
                 let target = dest
                     .to_str()
@@ -199,6 +242,9 @@ impl Source {
                     return Err(problem(
                         "filtered rename has ambiguous ownership; remote original retained",
                     ));
+                }
+                if !prior.matches_trash_original(http).await? {
+                    return Err(self.reject_restored_file(&canonical));
                 }
                 let original =
                     ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;

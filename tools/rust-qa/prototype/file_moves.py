@@ -61,7 +61,7 @@ def trial(worker, directory, server):
     (media / "B").mkdir()
     server.albums = {"a": "A", "b": "B"}
     server.assets = {asset: {"name": asset + ".jpg", "bytes": ("synthetic " + asset).encode(),
-                             "members": {"a"}, "trashed": False} for asset in ("photo", "filter", "foreign")}
+                             "members": {"a"}, "trashed": False} for asset in ("photo", "filter", "foreign", "stale")}
     server.originals, server.uploads, server.deletes = [], [], []
     server.attempts = 0
     server.refuse_assignment = True
@@ -118,11 +118,24 @@ def trial(worker, directory, server):
     call("save", dict(call("describe"), serverUrl=f"http://127.0.0.1:{server.server_port}/api",
                       allowInsecureHttp=True, apiKey=KEY, batchIntervalSeconds=1, sources=[
                           {"path": str(media), "mode": "sync", "albumName": "", "extensions": [".jpg"]}]))
-    assert call("scan")["downloaded"] == 3
+    assert call("scan")["downloaded"] == 4
     source, renamed, moved = (Path("A/photo.jpg"), Path("A/caption.jpg"), Path("B/caption.jpg"))
     initial = mappings()[source]
     assert initial[0] == "photo" and initial[2:] == ("A", 1, 0)
+    # A backup program can restore a different file with the old length and
+    # modification time while the watcher is closed.
+    stale = media / "A/stale.jpg"
+    saved = directory / "original.jpg"
+    stamp = stale.stat()
+    stale.rename(saved)
+    stale.write_bytes(b"?" * stamp.st_size)
+    os.utime(stale, ns=(stamp.st_atime_ns, stamp.st_mtime_ns))
     with watching() as observe:
+        stale.unlink()
+        observe(lambda r: any("differs from the mapped Immich original" in e for e in r["errors"]))
+        assert not server.deletes and mappings()[Path("A/stale.jpg")][-1] == 0
+        saved.rename(stale)
+        observe(lambda r: not r["failed"])
         (media / source).rename(media / renamed)
         observe(lambda r: not r["failed"] and mappings().get(renamed) == initial)
     assert call("scan")["downloaded"] == 0
@@ -166,7 +179,7 @@ def trial(worker, directory, server):
     return {"renamedWithoutUpload": True, "mappingRowidPreserved": True, "restartPreservedName": True,
             "failedAssignmentPreservedMapping": True, "priorMembershipRetained": True,
             "filteredRenameTrashed": True, "ambiguousFilteredRenamePreserved": True,
-            "sameLengthTimestampReplacementRefused": True}
+            "sameLengthTimestampReplacementRefused": True, "replacementAcrossRestartKeptRemoteOriginal": True}
 
 
 def main():

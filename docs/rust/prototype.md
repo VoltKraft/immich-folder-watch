@@ -27,6 +27,11 @@ database in `active` and its backups in the sibling `backups` directory.
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.
 
+Choose a media folder outside the prototype profile. The worker refuses a
+source containing the profile or located inside it. Saving retains the
+original settings in the private backup directory. If another editor replaces
+the settings while the connection is being checked, reload the draft.
+
 For two-way sync, choose `sync` and enter an album name to synchronize a flat
 folder with that album. Leave the album name empty to map immediate
 subdirectories to albums and root media to unassigned assets. Start watching
@@ -35,7 +40,10 @@ asset ID and transfer history. If the remote inventory fails partway through,
 it preserves files and mappings. Review failures in the activity log.
 
 The Settings page controls the application language, log settings, startup and
-manual update check. The update check links to the project's stable GitHub
+manual update check. Enabling startup registers the extracted desktop and
+its selected profile for the current user. Disable it before moving the
+executables. The unpacked GNOME application uses an XDG autostart entry and
+Windows uses a Startup shortcut. The update check links to the project's stable GitHub
 release, which currently belongs to the shipping .NET application. Closing
 the editor keeps background monitoring active. Open the program again to show
 the current session. Quit stops its worker.
@@ -62,6 +70,8 @@ timestamp repair and recoverable deletions in disposable storage.
 
 ```sh
 python3 -B tools/rust-qa/prototype/sync_flow.py /absolute/path/to/immich-folder-watch-worker
+python3 -B tools/rust-qa/prototype/file_moves.py /absolute/path/to/immich-folder-watch-worker
+python3 -B tools/rust-qa/prototype/settings_races.py /absolute/path/to/immich-folder-watch-worker
 ```
 
 On an isolated Immich 3.4.2 server the ordinary Linux worker verified its ten
@@ -70,9 +80,25 @@ the identical original to a second private profile. Subsequent scans of both
 profiles preserved the single asset. With the ten scoped permissions Immich
 3.4.2 refuses a WebSocket session. Periodic synchronization continues with
 that key. A separate disposable account key with the server's `all` permission
-received a remote upload through `/api/socket.io/` in under one second with a
+received a remote upload through `/api/socket.io/` in under two seconds with a
 120-second scan interval. The prototype supports both the current server
 endpoint and a same-origin legacy polling endpoint.
+
+The [server fixture](../../tools/rust-qa/prototype/immich_server.py) runs this
+trial with disposable volumes on an internal Docker network on Linux.
+
+## Prototype limitations
+
+Automatic propagation of a local deletion to the Immich trash requires an
+observed file removal and an unambiguous mapping. The worker retains the
+server original if multiple sources or album memberships make attribution
+uncertain. A live source observes up to 256 individual file identities for
+moves and local deletions. After a restart the worker checks the original
+bytes before propagating a deletion from a newly observed file. A missing
+file at startup cannot by itself authorize removal of the server copy.
+
+Use a separate test profile throughout. Migration of an installed .NET
+profile and recovery after abrupt machine loss are still under qualification.
 
 The repository [status record](../status.md) tracks the observed desktop results,
 remaining features and platform checks. The prototype does not select a stable

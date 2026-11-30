@@ -266,6 +266,12 @@ impl Directory {
         Ok(selected.identity == self.directory_identity()?)
     }
 
+    /// Distinguish removal from a move outside the selected watch tree.
+    pub fn observation_is_unlinked(observation: &File) -> io::Result<bool> {
+        native::info(observation)?.require(EntryKind::Directory)?;
+        native::is_unlinked(observation)
+    }
+
     /// Rename the selected child directory within its held watch root, preserving
     /// an occupied destination and checking the still-live identity witness.
     pub fn rename_child_directory_noreplace(
