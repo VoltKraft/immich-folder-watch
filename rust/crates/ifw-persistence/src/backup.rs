@@ -14,6 +14,7 @@ use std::time::Duration;
 pub enum BackupError {
     Source(SnapshotError),
     UnsupportedPath,
+    UnsafeJournal,
     PrivateRootRequired,
     Collision,
     Busy,
@@ -28,6 +29,7 @@ impl fmt::Display for BackupError {
         match self {
             Self::Source(error) => error.fmt(f),
             Self::UnsupportedPath => f.write_str("expected an ordinary absolute database path"),
+            Self::UnsafeJournal => f.write_str("the database journal requires inspection"),
             Self::PrivateRootRequired => f.write_str("expected a stable private backup directory"),
             Self::Collision => f.write_str("backup destination already exists"),
             Self::Busy => f.write_str("SQLite backup was busy"),
@@ -138,7 +140,7 @@ fn vacant(path: &Path) -> Result<(), BackupError> {
     }
 }
 
-pub(super) fn check_source_files(path: &Path, need_wal: bool) -> Result<(), BackupError> {
+pub(super) fn source_companions(path: &Path) -> Result<[bool; 3], BackupError> {
     ordinary_path(path)?;
     let meta = fs::symlink_metadata(path).map_err(|_| SnapshotError::Unavailable)?;
     if !regular(&meta) {
@@ -155,7 +157,12 @@ pub(super) fn check_source_files(path: &Path, need_wal: bool) -> Result<(), Back
             Err(e) => return Err(e.into()),
         }
     }
-    if companions[0] != need_wal || companions[1] != need_wal {
+    Ok(companions)
+}
+
+pub(super) fn check_source_files(path: &Path, need_wal: bool) -> Result<(), BackupError> {
+    let [wal, shm, _] = source_companions(path)?;
+    if wal != need_wal || shm != need_wal {
         return Err(SnapshotError::Unavailable.into());
     }
     Ok(())

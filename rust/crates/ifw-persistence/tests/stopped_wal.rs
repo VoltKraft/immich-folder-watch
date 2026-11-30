@@ -1,0 +1,366 @@
+//! All source connections are stopped before selection. The test owns the
+//! directory and excludes other writers. The Rust lease alone cannot stop a
+//! shipping process from restarting or prove an imported file set is complete.
+use ifw_persistence::{
+    SnapshotError,
+    backup::BackupError,
+    config_file::{ActiveConfigFile, ConfigFileError, PrivateProfileWriter},
+    config_yaml::LegacyTextProfile,
+    initialization::{InitializationError, InitializationFailure, SourceJournal, SourceOutcome},
+    recovery::verify_generation,
+};
+use rusqlite::{Connection, OpenFlags, config::DbConfig, types::Value};
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+    sync::atomic::{AtomicUsize, Ordering},
+};
+
+#[cfg(unix)]
+const SQL: &str = include_str!("../../../tests/fixtures/legacy/linux/sqlite/sensitive.sql");
+#[cfg(windows)]
+const SQL: &str = include_str!("../../../tests/fixtures/legacy/windows/sqlite/sensitive.sql");
+const CONFIG: &[u8] = b"# synthetic shipping profile\r\npaths: []\r\n";
+const PROFILE_ID: [u8; 32] = [0x6f; 32];
+const ACCOUNT: &str = "29975cc6cf48f8943e4321a7c8cf9e3db160d3f68c7331bda0c2b3650c9beb13";
+const NEW_CLOCK: &str = "2026-04-25T17:16:15.7654321+00:00";
+const SIBLINGS: [&str; 5] = [
+    "config.yaml",
+    "sync-state.db",
+    "sync-state.db-wal",
+    "sync-state.db-shm",
+    "sync-state.db-journal",
+];
+
+fn private_directory(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(path)
+    }
+    #[cfg(windows)]
+    {
+        fs::create_dir(path)
+    }
+}
+
+struct Profile(PathBuf);
+
+impl Profile {
+    fn new() -> Self {
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        loop {
+            let root = std::env::temp_dir().join(format!(
+                "ifw-stopped-wal-{}-{}-Média #%25",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            match private_directory(&root) {
+                Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
+                result => result.unwrap(),
+            }
+            let p = Self(root);
+            private_directory(&p.profile()).unwrap();
+            private_directory(&p.backups()).unwrap();
+            fs::write(p.profile().join("config.yaml"), CONFIG).unwrap();
+            let db = Connection::open(p.database()).unwrap();
+            db.execute_batch(SQL).unwrap();
+            let mode: String = db
+                .query_one("PRAGMA journal_mode=WAL", [], |r| r.get(0))
+                .unwrap();
+            assert_eq!(mode, "wal");
+            drop(db);
+            let bytes = fs::read(p.database()).unwrap();
+            assert_eq!(&bytes[18..20], &[2, 2]);
+            for sibling in &SIBLINGS[2..] {
+                assert!(!p.profile().join(sibling).try_exists().unwrap());
+            }
+            return p;
+        }
+    }
+
+    fn profile(&self) -> PathBuf {
+        self.0.join("shipping-profile")
+    }
+
+    fn database(&self) -> PathBuf {
+        self.profile().join("sync-state.db")
+    }
+
+    fn backups(&self) -> PathBuf {
+        self.0.join("backups")
+    }
+
+    fn family(&self) -> Vec<Option<Vec<u8>>> {
+        SIBLINGS
+            .iter()
+            .map(|name| match fs::read(self.profile().join(name)) {
+                Ok(bytes) => Some(bytes),
+                Err(e) if e.kind() == io::ErrorKind::NotFound => None,
+                Err(e) => panic!("reading {name}: {e}"),
+            })
+            .collect()
+    }
+
+    fn leave_committed_wal(&self) {
+        let db = Connection::open(self.database()).unwrap();
+        db.set_db_config(DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE, true)
+            .unwrap();
+        db.execute_batch("PRAGMA wal_autocheckpoint=0").unwrap();
+        assert_eq!(db.execute(
+            "UPDATE sync_account_status SET last_successful_sync_utc = ?1 WHERE account_scope = ?2",
+            [NEW_CLOCK, ACCOUNT],
+        ).unwrap(), 1);
+        db.close().unwrap();
+        assert!(
+            fs::metadata(self.profile().join("sync-state.db-wal"))
+                .unwrap()
+                .len()
+                > 32
+        );
+        assert!(
+            fs::metadata(self.profile().join("sync-state.db-shm"))
+                .unwrap()
+                .len()
+                > 0
+        );
+    }
+
+    fn copy_state(&self, name: &str, include_wal: bool) -> State {
+        let root = self.0.join(name);
+        private_directory(&root).unwrap();
+        let copy = root.join("sync-state.db");
+        fs::copy(self.database(), &copy).unwrap();
+        if include_wal {
+            for name in &SIBLINGS[2..4] {
+                fs::copy(self.profile().join(name), root.join(name)).unwrap();
+            }
+        }
+        State::read(&copy)
+    }
+
+    fn admit(&self, selected: SourceJournal) -> Result<PathBuf, InitializationError> {
+        let lease = PrivateProfileWriter::acquire(&self.profile()).unwrap();
+        let (original, _) =
+            ActiveConfigFile::open(lease.directory(), LegacyTextProfile::IcuUnicode15_1).unwrap();
+        let (receipt, storage) =
+            lease.initialize_storage(&original, selected, &self.backups(), 17, PROFILE_ID)?;
+        assert!(matches!(
+            PrivateProfileWriter::acquire(&self.profile()),
+            Err(ConfigFileError::Io(io::ErrorKind::WouldBlock))
+        ));
+        drop(storage);
+        Ok(receipt.backup_path)
+    }
+
+    fn check_generation(&self, path: &Path, expected: &State) {
+        let generation = verify_generation(&self.backups(), 17, PROFILE_ID).unwrap();
+        assert_eq!(generation.layout.user_version, 1);
+        assert_eq!(
+            fs::read(path.with_file_name("config.yaml")).unwrap(),
+            CONFIG
+        );
+        assert_eq!(
+            fs::read(self.profile().join("config.yaml")).unwrap(),
+            CONFIG
+        );
+        assert_eq!(&State::read(path), expected);
+        assert_eq!(&State::read(&self.database()), expected);
+    }
+}
+
+impl Drop for Profile {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+#[derive(Debug, PartialEq)]
+struct State {
+    clock: String,
+    rows: Vec<Vec<Vec<Value>>>,
+}
+
+impl State {
+    fn read(path: &Path) -> Self {
+        let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        let clock = db
+            .query_one(
+                "SELECT last_successful_sync_utc FROM sync_account_status WHERE account_scope = ?1",
+                [ACCOUNT],
+                |r| r.get(0),
+            )
+            .unwrap();
+        let mut rows = Vec::new();
+        for name in [
+            "sync_account_status",
+            "sync_entries",
+            "owned_albums",
+            "sync_timestamp_repairs",
+        ] {
+            let mut query = db
+                .prepare(&format!("SELECT rowid, * FROM {name} ORDER BY rowid"))
+                .unwrap();
+            let fields = query.column_count();
+            let records = query
+                .query_map([], |row| (0..fields).map(|i| row.get(i)).collect())
+                .unwrap()
+                .collect::<Result<Vec<_>, _>>()
+                .unwrap();
+            assert!(!records.is_empty());
+            rows.push(records);
+        }
+        Self { clock, rows }
+    }
+}
+
+#[test]
+fn last_shipping_close_seals_the_original_yaml_and_wal_database_then_reopens_its_rows() {
+    let p = Profile::new();
+    let expected = p.copy_state("independent-reader", false);
+    let before = p.family();
+    let journal = SourceJournal::detect(&p.database()).unwrap();
+    assert_eq!(journal, SourceJournal::QuiescentWal);
+    assert_eq!(p.family(), before);
+    let snapshot = p.admit(journal).unwrap();
+    p.check_generation(&snapshot, &expected);
+}
+
+#[test]
+fn paired_wal_preserves_a_committed_account_clock_absent_from_the_main_file() {
+    let p = Profile::new();
+    p.leave_committed_wal();
+    let older = p.copy_state("main-only-control", false);
+    let latest = p.copy_state("logical-source-control", true);
+    assert_ne!(older.clock, NEW_CLOCK);
+    assert_eq!(latest.clock, NEW_CLOCK);
+    assert_eq!(older.rows[1..], latest.rows[1..]);
+    let before = p.family();
+    let journal = SourceJournal::detect(&p.database()).unwrap();
+    assert_eq!(journal, SourceJournal::Wal);
+    assert_eq!(p.family(), before);
+    let snapshot = p.admit(journal).unwrap();
+    p.check_generation(&snapshot, &latest);
+}
+
+#[test]
+fn an_older_closed_wal_database_retains_its_pre_migration_layout_in_the_sealed_pair() {
+    let p = Profile::new();
+    let previous = p.copy_state("independent-reader", false);
+    Connection::open(p.database())
+        .unwrap()
+        .execute_batch("DROP TABLE sync_account_status; PRAGMA user_version=0")
+        .unwrap();
+    assert!(p.family()[2..].iter().all(Option::is_none));
+    let journal = SourceJournal::detect(&p.database()).unwrap();
+    assert_eq!(journal, SourceJournal::QuiescentWal);
+    let path = p.admit(journal).unwrap();
+    let generation = verify_generation(&p.backups(), 17, PROFILE_ID).unwrap();
+    assert_eq!(generation.layout.user_version, 0);
+    assert!(!generation.layout.has_account_status);
+    assert_eq!(
+        fs::read(path.with_file_name("config.yaml")).unwrap(),
+        CONFIG
+    );
+    let saved = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert_eq!(
+        saved
+            .query_one("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+    assert_eq!(
+        saved
+            .query_one(
+                "SELECT count(*) FROM sqlite_schema WHERE name='sync_account_status'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+        0
+    );
+    let expected_clock: String = saved.query_one(
+        "SELECT max(last_synchronized_at_utc) FROM sync_entries WHERE account_scope=?1 AND status=0",
+        [ACCOUNT], |r| r.get(0),
+    ).unwrap();
+    let current =
+        Connection::open_with_flags(p.database(), OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+    assert_eq!(
+        current
+            .query_one("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        1
+    );
+    drop(current);
+    let after = State::read(&p.database());
+    assert_eq!(after.clock, expected_clock);
+    assert_eq!(after.rows[1..], previous.rows[1..]);
+}
+
+#[test]
+fn refusal_preserves_the_closed_source_and_the_reserved_backup() {
+    for (case, expected_cause) in [
+        (
+            "occupied",
+            InitializationFailure::Backup(BackupError::Collision),
+        ),
+        (
+            "unknown-version",
+            InitializationFailure::Source(SnapshotError::UnsupportedVersion(99)),
+        ),
+        (
+            "unknown-catalog",
+            InitializationFailure::Source(SnapshotError::UnsupportedSchema),
+        ),
+    ] {
+        let p = Profile::new();
+        let occupied = p.backups().join("ifw-backup-0000000000000011");
+        match case {
+            "occupied" => {
+                private_directory(&occupied).unwrap();
+                fs::write(occupied.join("existing"), b"keep").unwrap();
+            }
+            "unknown-version" => Connection::open(p.database())
+                .unwrap()
+                .execute_batch("PRAGMA user_version=99")
+                .unwrap(),
+            "unknown-catalog" => Connection::open(p.database())
+                .unwrap()
+                .execute_batch("CREATE TABLE unknown_table(value INTEGER)")
+                .unwrap(),
+            _ => unreachable!(),
+        }
+        let before = p.family();
+        assert!(before[2..].iter().all(Option::is_none));
+        let journal = SourceJournal::detect(&p.database()).unwrap();
+        assert_eq!(journal, SourceJournal::QuiescentWal);
+        let error = p.admit(journal).unwrap_err();
+        assert_eq!(error.cause, expected_cause, "{case}");
+        assert_eq!(error.outcome, SourceOutcome::Unchanged, "{case}");
+        assert!(error.backup_path.is_none(), "{case}");
+        assert_eq!(p.family(), before, "{case}");
+        if case == "occupied" {
+            assert_eq!(fs::read(occupied.join("existing")).unwrap(), b"keep");
+            assert_eq!(fs::read_dir(&occupied).unwrap().count(), 1);
+        } else {
+            assert!(!occupied.try_exists().unwrap(), "{case}");
+        }
+    }
+}
+
+#[test]
+fn incomplete_companions_are_refused_even_if_the_database_was_previously_selected() {
+    for missing in ["sync-state.db-wal", "sync-state.db-shm"] {
+        let p = Profile::new();
+        let closed = SourceJournal::detect(&p.database()).unwrap();
+        p.leave_committed_wal();
+        fs::remove_file(p.profile().join(missing)).unwrap();
+        let before = p.family();
+        assert!(SourceJournal::detect(&p.database()).is_err());
+        let error = p.admit(closed).unwrap_err();
+        assert_eq!(error.outcome, SourceOutcome::Unchanged);
+        assert!(error.backup_path.is_none());
+        assert_eq!(p.family(), before);
+        assert_eq!(fs::read_dir(p.backups()).unwrap().count(), 0);
+    }
+}

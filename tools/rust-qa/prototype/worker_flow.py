@@ -62,7 +62,7 @@ class Peer(BaseHTTPRequestHandler):
 
 
 def trial(worker, folder, peer):
-    profile, media = folder / "profile", folder / "media"
+    profile, media = folder / "Média #100% profile", folder / "media"
     media.mkdir()
     argv = [str(worker), "--profile", str(profile)]
     environment = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
@@ -139,10 +139,29 @@ def trial(worker, folder, peer):
     changed = dict(saved, apiKey="", sources=[dict(saved["sources"][0], mode="uploadAll")])
     reopened = call("save", changed)
     assert reopened["hasApiKey"]
+    # The shipping .NET store leaves a WAL-format main database after its
+    # last ordinary connection closes. Inspecting the clock must not create
+    # companions before the next worker seals the original state.
+    database = profile / "active/sync-state.db"
+    with closing(sqlite3.connect(database)) as db:
+        assert db.execute("PRAGMA journal_mode=WAL").fetchone() == ("wal",)
+    with database.open("rb") as source:
+        assert source.read(20)[18:20] == b"\x02\x02"
+    companions = [database.with_name(database.name + suffix) for suffix in ("-wal", "-shm")]
+    assert all(not path.exists() for path in companions)
+    assert call("describe")["lastSuccessfulSync"] == after_exit["lastSuccessfulSync"]
+    assert all(not path.exists() for path in companions)
     after = call("scan")
     assert after["unchanged"] == 1 and after["uploaded"] == 0 and after["lastSuccessfulSync"]
     assert after_exit["lastSuccessfulSync"] == after["lastSuccessfulSync"]
     assert peer.uploads == [PHOTO]
+    with closing(sqlite3.connect(database)) as reader:
+        reader.execute("BEGIN")
+        assert reader.execute("SELECT count(*) FROM sync_entries").fetchone() == (1,)
+        assert all(path.is_file() for path in companions)
+        assert call("describe")["lastSuccessfulSync"] == after_exit["lastSuccessfulSync"]
+    extended["walRestart"] = {"stoppedClockReadKeptSidecarsAbsent": True,
+                              "activeWalClockMatched": True, "duplicateUploads": 0}
     if "activity" in original:
         logs = call("describe")["activity"]
         entries = "\n".join(logs)

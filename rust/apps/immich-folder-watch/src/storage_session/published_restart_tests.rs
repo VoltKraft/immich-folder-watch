@@ -73,7 +73,7 @@ struct Publication {
     applied: AppliedSettings,
 }
 
-fn published(observe_writer: impl Fn(&Path)) -> Publication {
+fn published(journal: SourceJournal, observe_writer: impl Fn(&Path)) -> Publication {
     let fixture = Fixture::new();
     for child in ["profile", "backups"] {
         create_private_directory(&fixture.0.join(child)).unwrap();
@@ -92,20 +92,33 @@ fn published(observe_writer: impl Fn(&Path)) -> Publication {
         .unwrap();
     // Populate the same four-table shipping fixture used by the persistence oracle.
     let python = if cfg!(windows) { "python" } else { "python3" };
+    let mode = match journal {
+        SourceJournal::Rollback => "delete",
+        SourceJournal::QuiescentWal => "wal",
+        SourceJournal::Wal => panic!("the fixture closes its only SQLite connection"),
+    };
     let setup = Command::new(python).args(["-I", "-c", r#"
 import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
+    assert db.execute("PRAGMA journal_mode=" + sys.argv[5]).fetchone() == (sys.argv[5],)
     db.executescript(sys.argv[2])
     db.execute("INSERT INTO owned_albums VALUES (?, ?, ?, ?)", (sys.argv[3], sys.argv[4], "prior", "prior-id"))
-"#]).arg(profile.join("sync-state.db")).arg(SQL).arg(&account).arg(SOURCE).status().unwrap();
+db.close()
+"#]).arg(profile.join("sync-state.db")).arg(SQL).arg(&account).arg(SOURCE).arg(mode).status().unwrap();
     assert!(setup.success());
     let lease = PrivateProfileWriter::acquire(&profile).unwrap();
+    assert_eq!(
+        SourceJournal::detect(&profile.join("sync-state.db")).unwrap(),
+        journal
+    );
+    assert!(!profile.join("sync-state.db-wal").try_exists().unwrap());
+    assert!(!profile.join("sync-state.db-shm").try_exists().unwrap());
     observe_writer(&profile);
     let session = StorageSession::start_with_writer(
         StartupProfile {
             directory: &profile,
             backup_root: &backups,
-            journal: SourceJournal::Rollback,
+            journal,
             sequence: 1,
             profile_id: PROFILE_ID,
             approved_config_sha256: approved,
@@ -211,7 +224,9 @@ fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
         account,
         drained,
         applied,
-    } = published(|directory| peer_observes(directory, "writer busy"));
+    } = published(SourceJournal::Rollback, |directory| {
+        peer_observes(directory, "writer busy")
+    });
     let profile = fixture.0.join("profile");
     let mut status = Vec::new();
     let clock = Cell::new(0);
@@ -273,6 +288,57 @@ fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
     );
     session.shutdown().unwrap();
     peer_observes(&profile, "writer available");
+}
+
+#[test]
+fn published_settings_restart_a_closed_wal_profile_with_its_new_account_clock() {
+    let Publication {
+        fixture,
+        saved,
+        account,
+        drained,
+        applied,
+        ..
+    } = published(SourceJournal::QuiescentWal, |_| {});
+    let profile = fixture.0.join("profile");
+    assert_eq!(fs::read(profile.join("config.yaml")).unwrap(), saved);
+    assert!(
+        fs::metadata(profile.join("sync-state.db-wal"))
+            .unwrap()
+            .len()
+            > 32
+    );
+    assert!(profile.join("sync-state.db-shm").is_file());
+    let expected_clock = UtcTicks::from_ticks(123).unwrap();
+    let mut clocks = Vec::new();
+    let next = drained
+        .restart_after_publication(
+            &applied,
+            3,
+            |time| clocks.push(time),
+            || UtcTicks::from_ticks(124).unwrap(),
+        )
+        .unwrap();
+    assert_eq!(clocks, [None, Some(expected_clock)]);
+    assert_eq!(next.account_scope(), account);
+    assert_eq!(
+        next.handle()
+            .try_get_last_successful_sync(account)
+            .unwrap()
+            .wait()
+            .unwrap(),
+        Some(expected_clock)
+    );
+    let backups = fixture.0.join("backups");
+    assert_eq!(
+        verify_generation(&backups, 2, PROFILE_ID).unwrap(),
+        applied.generation
+    );
+    assert_eq!(
+        verify_generation(&backups, 3, PROFILE_ID).unwrap().config,
+        applied.config
+    );
+    next.shutdown().unwrap();
 }
 
 fn assert_start_refuses(
@@ -355,7 +421,7 @@ fn failed_publication_restart_preserves_the_saved_configuration_and_original_bac
         drained,
         applied,
         ..
-    } = published(|_| {});
+    } = published(SourceJournal::Rollback, |_| {});
     let mut status = Vec::new();
     // The pre-save generation occupies this sequence. The new startup must fail
     // before revocation and must never start the old account.
@@ -389,7 +455,7 @@ fn a_forged_receipt_cannot_restart_another_drain() {
         drained,
         mut applied,
         ..
-    } = published(|_| {});
+    } = published(SourceJournal::Rollback, |_| {});
     applied.config.bytes += 1;
     let failure = drained.restart_after_publication(
         &applied,

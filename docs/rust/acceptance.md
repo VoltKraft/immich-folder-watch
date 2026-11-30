@@ -66,6 +66,39 @@ The table tracks formal release-candidate gates. The portable x64 prototype
 already exercises uploads, bidirectional sync and both desktop interfaces
 while their full stage evaluations are pending. RW-08 is outside this goal.
 
+### Opening the original database after a clean WAL shutdown
+
+The shipping .NET store requests SQLite WAL mode. After an orderly last
+close the main file can still use WAL format with no WAL or shared index.
+The ordinary Rust worker classifies this case inside its private writer
+lease. It checks both journal format bytes, the regular file identity and
+the associated names. A lone WAL or shared index requires inspection.
+Callers must establish that the profile is complete and quiescent. A main
+file separated from a lost WAL cannot establish the latest committed state.
+[Shipping store](../../src/ImmichFolderWatch.Core/Services/SqliteSyncStateStore.cs) ·
+[SQLite WAL file lifetime](https://sqlite.org/wal.html#the_wal_file).
+
+For a clean close, the initializer reads the original through an immutable
+SQLite connection. It verifies the catalog and integrity and saves the
+full original through the backup API. The profile initializer also seals
+the approved YAML and manifest before the writable open can create sidecars.
+Under the ensuing write reservation it rechecks the original file identity,
+layout, row IDs and values in all present shipping tables against the backup.
+An existing WAL and shared index follow the ordinary WAL reader so a
+transaction committed only in the WAL is included. After a settings change
+the retained writer checks which WAL files remain before the worker restarts.
+[Initializer](../../rust/crates/ifw-persistence/src/initialization/stopped_wal.rs) ·
+[SQLite immutable reads](https://sqlite.org/uri.html#recognized_query_parameters).
+
+The [integration tests](../../rust/crates/ifw-persistence/tests/stopped_wal.rs)
+cover clean v0/v1, a newer transfer clock in the WAL, an occupied backup
+sequence, incomplete sidecars, unknown catalogs and future versions.
+The [worker journey](../../tools/rust-qa/prototype/worker_flow.py) checks
+the clock before startup, file retention, the same transfer after restart,
+and the editor response while a separate connection reads the active WAL.
+These operations use exclusively controlled synthetic profiles. The
+installed .NET writer still needs exclusion across upgrades and rollback.
+
 ### Portable x64 inbox protection and tray status
 
 The two portable archives use `0184a2370ce0d5fe4850fc4cbf9d50348df3015c`.

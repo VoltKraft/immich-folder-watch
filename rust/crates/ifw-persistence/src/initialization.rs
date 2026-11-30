@@ -1,4 +1,5 @@
 //! Initialize a known existing shipping database after sealing its original SQLite view.
+pub(crate) mod stopped_wal;
 use crate::{
     SnapshotError,
     backup::{self, BackupError, PinnedBackup},
@@ -32,6 +33,8 @@ pub enum SourceJournal {
     Rollback,
     /// Active WAL mode with the original ordinary WAL and SHM available.
     Wal,
+    /// An exclusively controlled, fully checkpointed WAL database with neither companion.
+    QuiescentWal,
 }
 
 /// The original layout and the closed, published backup from this invocation.
@@ -214,6 +217,22 @@ impl PublishedProfileRestart {
                 RecoveryError::WrongGeneration,
             )));
         }
+        // The previous writer has closed under this same lease. An initial
+        // sidecar-free WAL can now have committed frames or be checkpointed
+        // again. Keep the journal family while selecting its current view.
+        let journal = match journal {
+            SourceJournal::Rollback => SourceJournal::Rollback,
+            SourceJournal::Wal | SourceJournal::QuiescentWal => {
+                let database = self.writer.profile().logical_path().join("sync-state.db");
+                let observed = SourceJournal::detect(&database)
+                    .map_err(source_failure)
+                    .map_err(before)?;
+                if observed == SourceJournal::Rollback {
+                    return Err(before(InitializationFailure::UnsafeJournal));
+                }
+                observed
+            }
+        };
         initialize_selected_profile(
             ProfileOwnership::Leased(self.writer),
             journal,
@@ -470,6 +489,7 @@ pub enum InitializationFailure {
     Busy,
     Database,
     UnsafeJournal,
+    SourceChanged,
     ReadOnly,
 }
 
@@ -483,6 +503,9 @@ impl fmt::Display for InitializationFailure {
             Self::Busy => out.write_str("SQLite initialization was busy"),
             Self::Database => out.write_str("SQLite initialization failed"),
             Self::UnsafeJournal => out.write_str("the source journal requires separate admission"),
+            Self::SourceChanged => {
+                out.write_str("the database no longer matches its selected backup")
+            }
             Self::ReadOnly => out.write_str("the source database opened read-only"),
         }
     }
@@ -529,6 +552,7 @@ fn source_failure(error: BackupError) -> InitializationFailure {
     match error {
         BackupError::Source(cause) => InitializationFailure::Source(cause),
         BackupError::Busy => InitializationFailure::Busy,
+        BackupError::UnsafeJournal => InitializationFailure::UnsafeJournal,
         other => InitializationFailure::Backup(other),
     }
 }
@@ -562,6 +586,10 @@ fn abort(
 
 fn admit_journal(source: &Path, journal: SourceJournal) -> Result<(), InitializationFailure> {
     backup::check_source_files(source, journal == SourceJournal::Wal).map_err(source_failure)?;
+    require_finalized_journal(source).map_err(source_failure)
+}
+
+fn require_finalized_journal(source: &Path) -> Result<(), BackupError> {
     // On this admitted, single-database profile SQLite finalizes a rollback
     // journal by deleting it, truncating it, or zeroing the first 28 bytes.
     // Opening a writable connection against a hot journal could recover the
@@ -570,18 +598,18 @@ fn admit_journal(source: &Path, journal: SourceJournal) -> Result<(), Initializa
     let mut file = match fs::File::open(path) {
         Ok(file) => file,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(()),
-        Err(_) => return Err(InitializationFailure::UnsafeJournal),
+        Err(_) => return Err(BackupError::UnsafeJournal),
     };
     let len = file
         .metadata()
-        .map_err(|_| InitializationFailure::UnsafeJournal)?
+        .map_err(|_| BackupError::UnsafeJournal)?
         .len()
         .min(28) as usize;
     let mut header = [0; 28];
     file.read_exact(&mut header[..len])
-        .map_err(|_| InitializationFailure::UnsafeJournal)?;
+        .map_err(|_| BackupError::UnsafeJournal)?;
     if header != [0; 28] {
-        return Err(InitializationFailure::UnsafeJournal);
+        return Err(BackupError::UnsafeJournal);
     }
     Ok(())
 }
@@ -601,7 +629,7 @@ fn open_writer(source: &Path, journal: SourceJournal) -> Result<Connection, Init
     let mode: String = db.query_one("PRAGMA main.journal_mode", [], |r| r.get(0))?;
     let allowed = match journal {
         SourceJournal::Rollback => matches!(mode.as_str(), "delete" | "truncate" | "persist"),
-        SourceJournal::Wal => mode == "wal",
+        SourceJournal::Wal | SourceJournal::QuiescentWal => mode == "wal",
     };
     if !allowed || sync < 2 {
         return Err(InitializationFailure::UnsafeJournal);
@@ -621,6 +649,7 @@ fn backup_reserved(
     let pin = match journal {
         SourceJournal::Rollback => PreMigrationBackup::open_rollback(source),
         SourceJournal::Wal => PreMigrationBackup::open(source),
+        SourceJournal::QuiescentWal => return Err(InitializationFailure::UnsafeJournal),
     }
     .map_err(source_failure)?;
     if pin.layout() != previous {
@@ -676,8 +705,9 @@ fn extend_schema(tx: &Transaction<'_>, layout: ExistingLayout) -> rusqlite::Resu
 /// Back up one admitted v0/v1 database and initialize its missing shipping tables.
 ///
 /// The caller owns the private profile, all ancestor names and aliases, and the
-/// established journal family throughout this call. For WAL the caller admits a
-/// live WAL and SHM. Windows requires single-link provenance for the database
+/// established journal family throughout this call. For live WAL the caller admits a
+/// WAL and SHM. For quiescent WAL the original owner has closed all connections
+/// normally and both companions are absent. Windows requires single-link provenance for the database
 /// and sidecars. The backup destination follows [`PinnedBackup::save`].
 /// An application taking over a live profile must separately exclude old workers
 /// and their re-entry. This storage operation holds a SQLite writer reservation.
@@ -903,6 +933,15 @@ fn initialize(
     recovery::require_current_settings_profile(profile)
         .map_err(|error| before(InitializationFailure::Profile(error)))?;
     admit_journal(source, journal).map_err(before)?;
+    if journal == SourceJournal::QuiescentWal {
+        return stopped_wal::initialize(
+            profile,
+            source,
+            private_backup_root,
+            sequence,
+            seal_generation,
+        );
+    }
     // Inspect through a read-only connection before opening a writer. Keep its
     // read transaction until reservation, then obtain a fresh view under the
     // reservation because WAL writers could have committed since this first read.
@@ -934,12 +973,17 @@ fn initialize(
             Some(result.backup_path),
         ));
     }
+    commit_layout(tx, &result)?;
+    Ok((result, InitializedWriter(writer)))
+}
+
+fn commit_layout(tx: Transaction<'_>, result: &Initialization) -> Result<(), InitializationError> {
     // Keep the transaction object through COMMIT errors to check the rollback.
     if let Err(error) =
         extend_schema(&tx, result.previous).and_then(|()| tx.execute_batch("COMMIT"))
     {
-        return Err(abort(tx, error.into(), Some(result.backup_path)));
+        return Err(abort(tx, error.into(), Some(result.backup_path.clone())));
     }
     drop(tx);
-    Ok((result, InitializedWriter(writer)))
+    Ok(())
 }

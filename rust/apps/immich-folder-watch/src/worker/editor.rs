@@ -23,8 +23,13 @@ pub(super) fn hex(bytes: [u8; 32]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
-pub fn describe(profile: &Profile, doc: &DecodedConfig) -> Result<Value> {
+pub fn describe(
+    profile: &Profile,
+    doc: &DecodedConfig,
+    writer: Option<&PrivateProfileWriter>,
+) -> Result<Value> {
     let last = match doc.sync_account_scope() {
+        Ok(scope) if let Some(owner) = writer => owner.read_profile_clock(&scope)?,
         Ok(scope) => ifw_persistence::account_history::read_profile_clock(
             &ConfigDirectory::open(&profile.live)?,
             &scope,
@@ -259,8 +264,8 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
             checked.settings(),
             super::activity::Event::SettingsSaved,
         );
-        describe(profile, &reopened)
+        describe(profile, &reopened, Some(&lock))
     } else {
-        describe(profile, &doc)
+        describe(profile, &doc, Some(&lock))
     }
 }

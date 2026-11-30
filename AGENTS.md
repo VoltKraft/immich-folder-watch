@@ -204,6 +204,8 @@ to reconcile project decisions, defaults, and recorded state.
   Before initializing an older SQLite layout, use the [pre-migration backup](docs/rust/acceptance.md#rw-03-backup-before-initializing-an-older-profile)
   on the admitted database and verify its original version and optional tables.
   For [initialization of existing databases](tools/rust-qa/storage/README.md#initialization-of-existing-databases),
+  compare a [clean last WAL close](docs/rust/acceptance.md#opening-the-original-database-after-a-clean-wal-shutdown)
+  with an account clock committed only in an existing WAL. For older schemas,
   compare both Rust starts and their backups with the shipping initializer, including the account clock after a metadata-only edit.
   For [paired recovery](tools/rust-qa/storage/README.md#restoring-the-configuration-and-database-together),
   pass the digest of the independently validated YAML bytes to the initializer.

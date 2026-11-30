@@ -1,5 +1,10 @@
 //! Per-account completion times for successful transfers on an admitted shipping v1 profile.
-use crate::{SnapshotError, pre_migration::v1_catalog, schema};
+use crate::{
+    SnapshotError,
+    config_file::{ConfigDirectory, PrivateProfileWriter},
+    pre_migration::v1_catalog,
+    schema,
+};
 use ifw_legacy::timestamp::UtcTicks;
 use rusqlite::{Connection, ErrorCode, Transaction, TransactionBehavior};
 use std::fmt;
@@ -152,14 +157,50 @@ pub fn get_last_successful_sync(
 }
 
 /// Read the account clock while a separate process may own the prototype worker.
-/// The caller owns the stable private directory and uses rollback journaling.
+/// The caller controls the private directory and has no other SQLite connection
+/// to this file in this process. A closed WAL is read under the writer lease
+/// without creating sidecars. An active owner can temporarily delay that read.
 pub fn read_profile_clock(
-    profile: &crate::config_file::ConfigDirectory,
+    profile: &ConfigDirectory,
     scope: &str,
 ) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
+    profile_clock(profile, scope, None)
+}
+
+impl PrivateProfileWriter {
+    /// Read the saved account clock before returning an editor response under
+    /// this writer lease. The editor has closed all its SQLite connections.
+    pub fn read_profile_clock(
+        &self,
+        scope: &str,
+    ) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
+        self.check_current()?;
+        profile_clock(self.profile(), scope, Some(self))
+    }
+}
+
+fn profile_clock(
+    profile: &ConfigDirectory,
+    scope: &str,
+    owner: Option<&PrivateProfileWriter>,
+) -> Result<Option<UtcTicks>, Box<dyn std::error::Error>> {
+    use crate::initialization::{SourceJournal, stopped_wal};
     use rusqlite::OpenFlags;
     let path = profile.logical_path().join("sync-state.db");
-    crate::backup::check_source_files(&path, false)?;
+    if SourceJournal::observe_files(&path)? == SourceJournal::QuiescentWal {
+        let acquired;
+        let owner = match owner {
+            Some(owner) => owner,
+            None => {
+                acquired = PrivateProfileWriter::acquire_selected(profile)?;
+                &acquired
+            }
+        };
+        let mut reader = stopped_wal::open_immutable(&path)?;
+        let clock = get_last_successful_sync(&mut reader, scope)?;
+        owner.check_current()?;
+        return Ok(clock);
+    }
     let mut reader = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_ONLY

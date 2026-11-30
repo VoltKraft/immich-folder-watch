@@ -82,6 +82,23 @@ of existing profiles, rollback after intervening changes, remaining native
 target qualifications and independent reviews. Windows ARM64 desktop
 tests and other Linux desktops follow the first x64 delivery.
 
+## Installed-profile migration following the portable x64 delivery
+
+The ordinary worker now recognizes a cleanly closed SQLite WAL profile
+and an existing WAL with committed transactions. It preserves the original
+YAML and database before opening a closed WAL for writing. The editor
+reads the saved clock without creating sidecars, including after saving
+settings under its existing writer lock. The portable packages above
+identify the earlier delivery. [WAL startup and evidence](rust/acceptance.md#opening-the-original-database-after-a-clean-wal-shutdown).
+
+On Fedora x64 the native workspace passed 355 regular tests. The worker
+opened a profile whose name contains Unicode, a percent sign and a number
+sign. It retained the transfer time and sent one upload across the two
+starts. The earlier `0184a23` editor created sidecars when it inspected
+the closed WAL. The new editor left both names absent. The worker receipt
+at `artifacts/rust/rw03-stopped-wal-x64/worker-special-path.json` has
+SHA-256 `96cc4a825c5120a2c1fdeba221d63a20374fec3e6d0a6f1cda438ee207027c7b`.
+
 ## Earlier x64 prototype with independent sources and GNOME folder labels
 
 The [portable Rust prototype](rust/prototype.md) at `77977c7` predates the

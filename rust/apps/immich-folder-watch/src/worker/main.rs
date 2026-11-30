@@ -169,7 +169,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     }
     let (_, doc) = profile.configuration()?;
     if verb == "describe" {
-        return emit(editor::describe(profile, &doc)?);
+        return emit(editor::describe(profile, &doc, None)?);
     }
     let digest = doc.original_sha256();
     if options
@@ -219,7 +219,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         StartupProfile {
             directory: &profile.live,
             backup_root: &profile.backups,
-            journal: SourceJournal::Rollback,
+            journal: SourceJournal::detect(&profile.live.join("sync-state.db"))?,
             sequence: utc.ticks(),
             profile_id: profile.id,
             approved_config_sha256: digest,
