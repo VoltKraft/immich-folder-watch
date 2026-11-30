@@ -1,24 +1,65 @@
 # Project Status
 
-The [first Rust prototype](rust/prototype.md) has local x64 test archives for
-Windows and GNOME Linux at `d592d65`. Each contains the native desktop and
-worker, their matching compiler receipts, notices, checksums and Git revision.
-Both tested archives are under `artifacts/rust/prototype/d592d65/`.
+The [first Rust prototype](rust/prototype.md) has portable Windows x64
+and GNOME Linux x64 builds at `549db5ffff642fa3fbe07f41f0403fcb5dd4110c`.
+Each archive contains the ordinary desktop, its worker, compiler receipts,
+notices and checksums. Extract the entire archive into one directory and
+start the desktop with a separate test profile.
 
-| Native system | Local package results |
+| Local archive under `artifacts/rust/prototype/549db5f/` | SHA-256 |
 | --- | --- |
-| GNOME Shell 51.1, Wayland | Two Ubuntu 24.04 x64 builds of the earlier `26238a2` produced byte-identical archives. The extracted pair transferred media in all three modes. The portal folder picker returned the selected path with spaces. Autostart enabled and disabled, the scan completion notification came from the editor, and reopening in German preserved the saved folder and transfer history. Close kept the worker active and Quit stopped it. The GUI requires Vulkan and glibc 2.39. |
-| Local Windows Server 2025 Desktop Experience x64 | The standard-user worker passed default proxy detection, upload, download, restart, album moves, timestamp repair, file readiness, multi-source ownership checks and three settings conflicts on NTFS. The native desktop kept its window across Close and reopen, verified both Startup shortcut states, and quit from the Explorer tray. Explorer reported a balloon show for the requested scan. The guest extracted the final ZIP, verified every checksum, launched the desktop without arguments, created a new default profile and quit with exit code 0. |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `66eefc9a3689f39b43fc0dffe0a0078c83ac7dec4744439ce15d4b89c112c568` |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `5b3d21e9cd94af57f7e904b4fddec9718bad586de55aef11da877d0550d4db2c` |
 
-On both hosts the worker waited for busy files, gave a later file its own
-timeout and used the configured log directory. It preserved unrelated files
-and mappings after a filter or album change and retained server originals
-when a second album, overlapping root or incomplete inventory made deletion
-ambiguous. The packaged Linux worker ran against an [isolated Immich 3.4.2
-server](../tools/rust-qa/prototype/immich_server.py). It uploaded and downloaded
-the identical PNG, produced no duplicate after restart, received a WebSocket
-event in 1.139 seconds with a 120-second scan interval, and removed only the
-matching local copy after remote trash. Immich retained its recoverable bytes.
+The Ubuntu 24.04 x64 package passed eleven worker scenarios and ran on
+GNOME Shell 51.1 with Wayland. The ordinary editor exercised all three
+modes, opened a native folder picker and its session log, showed live
+progress, changed autostart, sent a desktop notification and reopened
+in German. Two rejected live edits kept the original configuration in use.
+In eleven album cases the worker checked the remote membership and
+preserved local changes, including later writes through the original open
+file. Confirmed album removal retains the file under
+`.ifw-internal-album-removals/<generation>/` beside its previous location.
+When a watched root was replaced, the Linux kernel released the old watches.
+The packaged worker also recovered from exhausting its native directory budget.
+The desktop requires Vulkan and glibc 2.39. The offline Rust workspace tests
+on Fedora x64 passed 337 tests with four private TLS tests ignored.
+The native Linux x64 realtime workflow passed its format and lint checks,
+37 HTTP unit tests, 17 access checks and 76 loopback transport scenarios.
+
+On Windows Server 2025 Desktop Experience, a standard user extracted the ZIP,
+verified every checksum and launched it without arguments. The default profile
+reopened and Quit returned exit code zero. Tests on NTFS exercised all eleven
+album cases. A second edit through a previously opened handle reached the file
+in the recovery folder. Live connection checks kept the original watcher running,
+the editor opened its log directory in Explorer, and the native tray reopened
+the same window. A scan notification reached Explorer. During concurrent
+removal of 255 synthetic directories the initial observer rejected a transient
+Win32 file-not-found result. A corrected observer captured it, verified the
+next uploaded bytes and saw a clean scan with two unchanged files and the
+same single native registration. Both observations used the same executable.
+The combined guest report in
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-549db5f/verified.json`
+has SHA-256 `bbb496c5d050d594a69aded9f65a31b6d601a587ce0f5d80e74b1f1fc124731b`.
+The VM used 3072 MiB of RAM. GitHub supplied the
+[desktop compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46434065603)
+and [worker compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46434065606).
+
+At `cc8e020`, both desktops exercised live configuration changes and global
+download ordering. A failed inventory retained a nested original through
+three scans. A new local copy created during a download prevented a remote
+trash request until the copy was withdrawn. In the Windows guest the standard
+user also started that extracted package without arguments.
+
+An isolated Immich 3.4.2 server accepted a PNG from the packaged Linux
+worker and returned an identical original to a second profile. Restarting
+both profiles left one server asset. With a 120-second scan interval a
+WebSocket notification delivered a new asset in 1.211 seconds. Removing
+one album membership preserved the other mirror and the active server
+original. Trashing the remote asset removed the matching local copy while
+Immich retained its recoverable bytes. An inbox configured for removal
+after upload kept its local file until the server confirmed album placement.
+[Real server fixture](../tools/rust-qa/prototype/immich_server.py).
 
 The `d592d65` worker preserves separate database rows and original bytes for
 `Straße.jpg` and `Strasse.jpg` on both hosts. Save records the original and
@@ -44,18 +85,21 @@ until a permitted retry assigned the same asset ID. A restarted scan found
 one server original with its initial bytes. [Real server fixture](../tools/rust-qa/prototype/immich_server.py).
 
 The [release candidate requirements](project.md#m-rust-implementation-20261114)
-remain open. Two independent Fedora x64 offline resolutions at `d09bab4`
-reproduced all 20 selected inputs and both Windows source indexes. All four
-combined package graphs, lockfiles and third-party notices matched the prior
-selection. Updated native compiler and runtime evidence is still due.
-[Offline source comparison](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+remain open. On Fedora x64 two independent, offline resolutions at
+`549db5f` reproduced the same 20 input files and both Windows source
+indexes. Only the first-party source lists changed. Two builds from fresh
+compiler directories also reproduced the performance worker and all 19 Git
+source identities. [Offline source comparison](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
 The [earlier CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46415542901)
 covered all 157 source paths with incomplete macro expansion in two Linux and
 three Windows files. With the reviewed standalone desktop sources,
 CodeQL's extractor diagnostics on the same revision (`f49a54c`) report
 157 successful files and zero semantic extraction errors in each configuration.
-Each extracted product file matches its Git blob. The security-extended query
-results are being checked separately.
+Each extracted product file matches its Git blob. On both configurations all
+40 queries and 20 security rules completed. Linux reproduced the same two
+HTTP Digest proxy findings. Windows had zero alerts. The Windows analysis
+needed 6000 MB for four of its statistics and quality queries. These memory
+figures apply to static analysis on the host. The Windows test VM uses 3072 MiB.
 
 ## Current Rust implementation goal
 

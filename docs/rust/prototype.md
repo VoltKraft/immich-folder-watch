@@ -63,7 +63,9 @@ across batches. The worker keeps a local SQLite record of the
 asset ID and transfer history. If the remote inventory fails partway through,
 it preserves files and mappings. A scan with an incomplete sync inventory
 also pauses folders with deletion after upload enabled. Their inboxes resume
-when synchronization can establish ownership again. Across sync folders the
+when synchronization can establish ownership again. With deletion after upload
+enabled, a successful upload and any requested album assignment remove the
+local inbox file. Use synthetic originals in that folder. Across sync folders the
 selected transfer order and download batch size apply to the combined list.
 Review failures in the activity log.
 
@@ -78,14 +80,19 @@ can enter its path in the address bar. To recover a photo, copy it to a
 folder outside the watch sources. Restoring it directly inside a watched
 folder can schedule another upload. The asset and its other album memberships
 remain in Immich. A file edited since download or an album first seen after
-restart needs a fresh observation.
+restart needs a fresh observation. If an upload-only source or a source that
+maps subfolders to albums is also configured, the worker keeps the local file
+in place when its album membership changes. This includes a separate upload
+inbox on the same account.
 
 The Settings page controls the application language, log settings, startup and
 manual update check. Enabling startup registers the extracted desktop and
 its selected profile for the current user. Disable it before moving the
 executables. The unpacked GNOME application uses an XDG autostart entry and
-Windows uses a Startup shortcut. The update check links to the project's stable GitHub
-release, which currently belongs to the shipping .NET application. Closing
+Windows uses a Startup shortcut. Run the update check manually in Settings.
+Its link opens the project's stable GitHub release, which currently belongs
+to the shipping .NET application. The Windows tray tooltip shows the program
+name. Open the overview for connection status, last transfer and progress. Closing
 the editor keeps background monitoring active. Open the program again to show
 the current session. Quit stops its worker. Open logs shows the GNOME session
 log, opens the selected file log directory or launches Windows Event Viewer

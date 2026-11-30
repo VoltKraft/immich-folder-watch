@@ -1,5 +1,6 @@
 """Observe real filesystem wakeups, recursive coverage and periodic fallback in the worker."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -161,9 +162,39 @@ def directory_budget(worker, temp, peer):
         assert peer.uploads[-1] == b"large tree media"
         for child in children[1:]:
             child.rmdir()
-        recovered = monitor.wait(lambda r: r["nativeWatchSources"] == 1)
-        assert recovered["nativeWatchRegistrations"] == 1
-        if os.name != "nt":
+        windows_recovery = {}
+        if os.name == "nt":
+            # A scan already enumerating those directories can meet a removed entry.
+            # Only that exact source and Win32 status are eligible for this observation.
+            prior_uploads = peer.uploads.copy()
+            sentinel = b"new payload after trimming the Windows directory tree"
+            (children[0] / "trimmed-tree.jpg").write_bytes(sentinel)
+            transient_errors = []
+
+            def received_sentinel(report):
+                assert (report["nativeWatchSources"], report["nativeWatchRegistrations"],
+                        report["periodicOnlySources"]) == (1, 1, 0), report
+                if report["failed"]:
+                    assert report["failed"] == 1 and len(report["errors"]) == 1, report
+                    message = report["errors"][0]
+                    assert message.startswith(f"{media}: ") and message.endswith("(os error 2)"), report
+                    assert not report["uploaded"] and not report["downloaded"], report
+                    transient_errors.append(message)
+                    return False
+                return report["uploaded"] == 1
+
+            monitor.wait(received_sentinel, deadline=15, allow_errors=True)
+            assert peer.uploads == [*prior_uploads, sentinel]
+            settled = monitor.wait(lambda r: not r["pending"] and r["unchanged"] >= 2, deadline=10)
+            assert (settled["nativeWatchSources"], settled["nativeWatchRegistrations"],
+                    settled["periodicOnlySources"], settled["uploaded"]) == (1, 1, 0, 0), settled
+            assert not settled["errors"] and not settled["nativeWatchWarnings"], settled
+            windows_recovery = {"transientRemovalErrors": transient_errors,
+                                "postTrimPayloadSha256": hashlib.sha256(peer.uploads[-1]).hexdigest(),
+                                "settledUnchanged": settled["unchanged"], "originalRootRegistrations": 1}
+        else:
+            recovered = monitor.wait(lambda r: r["nativeWatchSources"] == 1)
+            assert recovered["nativeWatchRegistrations"] == 1
             original = {media.stat().st_ino, children[0].stat().st_ino}
             assert original <= registered_inodes(monitor.child.pid)
             for child in children[1:]:
@@ -176,7 +207,7 @@ def directory_budget(worker, temp, peer):
         monitor.close()
     return {"directoriesIncludingRoot": 257, "initialNative": expected,
             "allMediaObserved": True, "nativeAfterReducingTree": True,
-            "retiredOverLimitRegistration": os.name != "nt"}
+            "retiredOverLimitRegistration": os.name != "nt", **windows_recovery}
 
 
 def unavailable_worker(worker, temp, peer):
