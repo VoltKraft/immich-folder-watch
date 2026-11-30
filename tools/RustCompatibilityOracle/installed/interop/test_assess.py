@@ -322,7 +322,8 @@ class IdentityTests(unittest.TestCase):
 
     def test_publication_sources_select_the_measured_native_worker(self):
         self.assertEqual(set(SETTINGS_PUBLICATION_HOSTED_WORKERS), {'aarch64', 'x86_64'})
-        for name in ('SETTINGS_PUBLICATION_SOURCES', 'WINDOWS_STAGE_WITNESS_SOURCES'):
+        for name in ('SETTINGS_PUBLICATION_SOURCES', 'WINDOWS_STAGE_WITNESS_SOURCES',
+                     'WINDOWS_ORIGINAL_WITNESS_SOURCES'):
             manifest = name.encode('ascii')
             with self.subTest(profile=name), patch('assess.' + name, hashlib.sha256(manifest).hexdigest()):
                 for arch, measured in SETTINGS_PUBLICATION_HOSTED_WORKERS.items():

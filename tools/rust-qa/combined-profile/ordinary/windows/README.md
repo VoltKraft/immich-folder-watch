@@ -134,7 +134,11 @@ Compared with `1a9bce5`, each of the three project inventories changed only
 the Git digest of `rust/crates/safe-fs/src/windows.rs`. The four Cargo
 graphs, locks, renderer archives and notices retained their previous bytes.
 The measured Fedora x64 worker built in an empty target directory also
-matched the previous worker executable.
+matched the previous worker executable. At `6f62fab` both native Ubuntu
+compiler archives also matched their respective earlier worker and GUI
+executables byte for byte. The installed observer accepts the new source
+manifest with the measured executable for each architecture.
+[Original Ubuntu archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46329148149).
 
 ## Native Windows ARM64 editor and combined storage trial
 

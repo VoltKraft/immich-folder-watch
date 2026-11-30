@@ -151,7 +151,7 @@ def worker_digest(manifest, arch, hosted):
             SETTINGS_DISCARD_SOURCES: SETTINGS_DISCARD_HOSTED_WORKERS,
             SETTINGS_PUBLICATION_SOURCES: SETTINGS_PUBLICATION_HOSTED_WORKERS,
             WINDOWS_STAGE_WITNESS_SOURCES: SETTINGS_PUBLICATION_HOSTED_WORKERS,
-            WINDOWS_ORIGINAL_WITNESS_SOURCES: {},
+            WINDOWS_ORIGINAL_WITNESS_SOURCES: SETTINGS_PUBLICATION_HOSTED_WORKERS,
         }.get(source, HOSTED_WORKERS)
         require(arch in workers, 'The matching native Ubuntu worker must be measured first')
         return workers[arch]
