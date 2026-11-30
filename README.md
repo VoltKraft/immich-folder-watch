@@ -224,6 +224,7 @@ settings, and deletion behavior for each mode.
 - [Development](./docs/development.md)
 - [Project brief and selected scope](./docs/project.md)
 - [Project status and next action](./docs/status.md)
+- [Run the local Rust prototype on Windows x64 and GNOME Linux x64](./docs/rust/prototype.md)
 - [Rust rewrite and migration plan](./docs/rust-rewrite-plan.md)
 - [Reusable Rust desktop standard](./docs/rust-desktop-standard.md)
 - [Rust implementation acceptance record](./docs/rust/acceptance.md)

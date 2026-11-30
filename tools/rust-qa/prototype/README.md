@@ -24,7 +24,8 @@ The `--ubuntu` build reconstructs the Ubuntu 24.04.5 x64 native compiler
 userspace from the local base image and its 108 original compiler packages
 under `artifacts/rust/gui-noble-native`. It checks their SHA-256 values
 and compiles offline with Bubblewrap. The host compiler option also works
-by omitting `--ubuntu`. The two variants have separate build caches. Read
+by omitting `--ubuntu`. Each variant keeps separate desktop and worker
+compiler caches because their reviewed source directories differ. Read
 the archive's README for each executable's GLIBC imports and linked libraries.
 
 To verify the archive and exercise the shipped pair on a private GNOME
@@ -36,10 +37,14 @@ tar -xzf "$out/immich-folder-watch-linux-x64.tar.gz" -C "$trial"
 bin="$trial/immich-folder-watch-linux-x64"
 (cd "$bin" && sha256sum -c SHA256SUMS)
 python3 -B tools/rust-qa/prototype/gnome_desktop.py \
-  --exe "$bin/immich-folder-watch" --output "$out/gnome" --check-autostart
+  --exe "$bin/immich-folder-watch" --output "$out/gnome" --check-autostart --check-chooser
 ```
 
 The native harness uses GNOME Shell, PipeWire, WirePlumber, GStreamer, the
 Mutter RemoteDesktop and ScreenCast interfaces, Python GObject bindings
 with AT-SPI, and Pillow. It starts disposable services, profiles and local
 HTTP peers. The JSON report records the hashes of the two tested executables.
+The native chooser trial uses the GNOME FileChooser portal backend. It
+selects a directory with spaces, checks the returned edit and saves it.
+The scan completion notification is correlated to the running editor's
+process ID on the private session bus.

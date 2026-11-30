@@ -268,7 +268,13 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
             raise AssertionError(f'Field did not accept keyboard input: {name}')
         def snapshot(name):
             picture(name)
-            result = [(n.get_role_name(), n.get_name()) for n in nodes()]
+            def current_tree():
+                try:
+                    return [(n.get_role_name(), n.get_name()) for n in nodes()]
+                except GLib.Error:
+                    # The native chooser can leave the accessibility bus during enumeration.
+                    return None
+            result = wait_for(current_tree, name + ' accessible controls')
             assert all(token not in json.dumps(result) for token in (KEY, sync_flow.KEY))
             reports[name] = result
             (output / 'screens.json').write_text(json.dumps(reports, indent=2), encoding='utf-8')

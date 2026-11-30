@@ -1,22 +1,37 @@
 # Project Status
 
 The [first Rust prototype](rust/prototype.md) has local x64 test archives for
-Windows and GNOME Linux. At `8848c47` both archives contain the native desktop
-and worker, original notices, checksums and Git revision.
+Windows and GNOME Linux at `26238a2`. Each contains the native desktop and
+worker, their matching compiler receipts, original notices, checksums and Git
+revision. Both archives live under `artifacts/rust/prototype/26238a2/`.
 
-| Native system | Result at `8848c47` |
+| Native system | Result at `26238a2` |
 | --- | --- |
-| GNOME Shell 51.1, Wayland | Ran the extracted Ubuntu 24.04 x64 pair. The editor applied settings, preserved them after a rejected key, transferred in all three modes, retained an active worker after Close, reopened in German, and created and removed the requested XDG login entry. The GUI requires glibc 2.39 and Vulkan. |
-| Local Windows Server 2025 Desktop Experience x64 | Both programs ran as a standard user in the offline VM. Default proxy detection, upload, download, restart, nine file identity and rename cases, three settings conflicts and recovery after interrupted timestamp repair passed. Explorer reopened the same editor, Quit exited cleanly and the Startup shortcut selected the correct executable and profile. |
+| GNOME Shell 51.1, Wayland | Two Ubuntu 24.04 x64 builds produced byte-identical archives. The extracted pair transferred media in all three modes. The portal folder picker returned the selected path with spaces. Autostart enabled and disabled, the scan completion notification came from the editor, and reopening in German preserved the saved folder and transfer history. Close kept the worker active and Quit stopped it. The GUI requires Vulkan and glibc 2.39. |
+| Local Windows Server 2025 Desktop Experience x64 | The standard-user worker passed default proxy detection, upload, download, restart, album moves, timestamp repair, file readiness, multi-source ownership checks and three settings conflicts on NTFS. The native desktop kept its window across Close and reopen, verified both Startup shortcut states, and quit from the Explorer tray. Explorer reported a balloon show for the requested scan. The guest extracted the final ZIP, verified every checksum, launched the desktop without arguments, created a new default profile and quit with exit code 0. |
 
-Both workers preserved out-of-scope files and database mappings after a filter
-or album change. The local Windows guest reproduced the previous album rename
-failure and passed the corrected operation. The [official Immich 3.4.2
-trial](../tools/rust-qa/prototype/immich_server.py) verified original PNG bytes,
-one album member, duplicate prevention after restart and WebSocket delivery.
-After moving one asset to the remote trash, the local receiver removed only
-its matching copy and the original bytes remained recoverable on Immich.
-The active goal retains the [release candidate requirements](project.md#m-rust-implementation-20261114).
+On both hosts the worker waited for busy files, gave a later file its own
+timeout and used the configured log directory. It preserved unrelated files
+and mappings after a filter or album change and retained server originals
+when a second album, overlapping root or incomplete inventory made deletion
+ambiguous. The packaged Linux worker ran against an [isolated Immich 3.4.2
+server](../tools/rust-qa/prototype/immich_server.py). It uploaded and downloaded
+the identical PNG, produced no duplicate after restart, received a WebSocket
+event within one second with a 120-second scan interval, and removed only the
+matching local copy after remote trash. Immich retained its recoverable bytes.
+
+The [release candidate requirements](project.md#m-rust-implementation-20261114)
+remain open. The older GUI qualification graph still pins a previous revision
+of the first-party YAML reader. Replacing only its revision and source digest
+in the x64 resolver report reproduces the previous reference hash across all
+155 packages. The [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46415542901)
+covered all 157 source paths. Macro expansion was incomplete in two Linux
+files and three Windows files. Stage the reviewed GUI sources and verify the
+standalone desktop manifest before repeating extraction. The reports contain the two deferred Linux
+HTTP Digest alerts and no Windows alerts. The cross-target combined build checks this historical graph
+before compilation. Refresh the source-bound GUI and combined evidence for the
+release candidate. [GUI run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46407717429)
+· [Combined run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46412533376).
 
 ## Current Rust implementation goal
 

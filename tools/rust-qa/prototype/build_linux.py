@@ -81,20 +81,24 @@ def build(args, source, work, revision, env):
     rust = source / 'rust'
     options = ['--frozen', '--release', '--target', TARGET, '--jobs', str(args.jobs)]
     cargo = str(CACHE / 'toolchain/bin/cargo')
+    for unit in ('desktop', 'worker'):
+        (args.target_dir / unit).mkdir(exist_ok=True)
     if args.ubuntu:
         system = ubuntu_build.compile(CACHE, work, source, args.target_dir, registry, inputs, options, revision)
     else:
         system = {'name': 'native host'}
         run([cargo, 'build', *options, '--manifest-path', str(rust / 'desktop/Cargo.toml'),
              '--config', 'source.crates-io.replace-with="reviewed-gui"',
-             '--config', 'source.reviewed-gui.directory=' + json.dumps(str(registry))], source, env)
-        run([cargo, 'build', *options, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker'], rust, env)
+             '--config', 'source.reviewed-gui.directory=' + json.dumps(str(registry))],
+            source, {**env, 'CARGO_TARGET_DIR': str(args.target_dir / 'desktop')})
+        run([cargo, 'build', *options, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker'],
+            rust, {**env, 'CARGO_TARGET_DIR': str(args.target_dir / 'worker')})
     results = {}
     imports = {}
-    for name in ['immich-folder-watch', 'immich-folder-watch-worker']:
+    for unit, name in [('desktop', 'immich-folder-watch'), ('worker', 'immich-folder-watch-worker')]:
         path = work / name
         subprocess.run(['strip', '--strip-all', '-o', str(path),
-                        str(args.target_dir / TARGET / 'release' / name)], check=True)
+                        str(args.target_dir / unit / TARGET / 'release' / name)], check=True)
         path.chmod(0o755)
         results[name] = {'sha256': sha(path), 'mode': oct(stat.S_IMODE(path.stat().st_mode))}
         symbols = subprocess.check_output(['readelf', '--version-info', str(path)], text=True)

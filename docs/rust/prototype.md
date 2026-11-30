@@ -27,6 +27,10 @@ database in `active` and its backups in the sibling `backups` directory.
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.
 
+To change folders, the connection or settings during monitoring, use Stop watching
+on the overview. Apply the changes and start watching again. The overview shows
+the completed scan totals. A failed download stays pending for the next scan.
+
 Choose a media folder outside the prototype profile. The worker refuses a
 source containing the profile or located inside it. Saving retains the
 original settings in the private backup directory. If another editor replaces
@@ -96,10 +100,14 @@ observed file removal and an unambiguous mapping. The worker retains the
 server original if multiple sources or album memberships make attribution
 uncertain. Multiple nonoverlapping folders on one volume can propagate local
 deletions when each targets a distinct album and the other sources have no
-pending changes or conflicting mappings. A live source observes up to 256 individual file identities for
-moves and local deletions. After a restart the worker checks the original
+pending changes or conflicting mappings. A live source observes up to 256
+individual file identities for moves and local deletions. After a restart the worker checks the original
 bytes before propagating a deletion from a newly observed file. A missing
 file at startup cannot by itself authorize removal of the server copy.
+
+A source that maps subfolders to albums accepts up to 512 eligible immediate
+subdirectories. Downloads reserve 1 GiB of free space. Some scan totals and
+technical log messages appear in English with the German interface selected.
 
 Use a separate test profile throughout. Migration of an installed .NET
 profile and recovery after abrupt machine loss are still under qualification.
