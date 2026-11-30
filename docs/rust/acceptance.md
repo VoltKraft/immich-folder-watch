@@ -64,6 +64,40 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 
 RW-08 is outside this goal. Success at an earlier row does not complete the goal.
 
+### Local x64 prototype with independent sources and GNOME portal paths
+
+At `77977c7` the portable worker used two flat mirrors and an independent
+active upload inbox on an isolated Immich 3.4.2 server. Removing one album
+membership moved just its local mirror to the recovery directory. The other
+mirror, server original, inbox photo and its separate server asset kept
+their original bytes. The six additional Linux filesystem trials checked
+late file and directory binds, a flat sync alias, a second volume reached
+through a directory or file, and a 129-level tree. The worker retained the
+originals on ambiguity. A stable unsafe peer caused zero repeat downloads
+of the full original. The native Windows run exercises the same ordinary
+operations on NTFS, including a directory junction.
+[Ordinary worker cases](../../tools/rust-qa/prototype/album_unassign.py) ·
+[Isolated server trial](../../tools/rust-qa/prototype/immich_server.py).
+
+The packaged GNOME desktop showed the original host directory for a Documents
+grant and reopened the same label after restart. The selected grant stayed in
+YAML. Fedora 45 Documents 1.22.1 returned ENOSYS for a shared lock and the
+worker explained the refusal. An explicit second selection of the original
+host directory transferred the file. With the qualified private Documents
+service the worker transferred identical bytes directly through the grant.
+Both trials used the same desktop and worker. The observer waited for the
+draft to change before saving the second selection because the on-screen
+label is identical in both cases.
+[GNOME grant trial](../../tools/rust-qa/prototype/README.md#gnome-documents-portal-folder-labels).
+
+The real-server receipt `artifacts/rust/prototype/77977c7/end-to-end/immich_server.json`
+has SHA-256 `417b61f0f3aa9251ac1ad40c956673b6e90f78dbaa47fb345da877d83f8db9c7`.
+The two GNOME service runs in `gnome-documents/verified.json` have combined
+receipt SHA-256 `8f2227a685a9c15e7e2cf78f3408638f34afabacf82cc87dbd152ac982ede1b6`.
+The [project status](../status.md) identifies both portable archives and the
+standard-user Windows guest report. Distribution of a patched system portal
+and migration of installed .NET profiles remain separate decisions and gates.
+
 ### Deferred Windows ARM64 tests
 
 On 2026-11-28 the user authorized work on independent Rust components while a

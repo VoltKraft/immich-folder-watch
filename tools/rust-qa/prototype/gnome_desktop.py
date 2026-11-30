@@ -447,6 +447,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 # The user must select the direct host folder explicitly.
                 click('Folders')
                 choose_folder(nested, nested)
+                # The readable label is identical before and after this selection.
+                # Wait until the picker has actually replaced the last saved grant.
+                control('Unsaved changes', ('label',))
                 click('Save changes')
                 control('Configuration saved', ('label',), prefix=True)
                 saved_path(nested)

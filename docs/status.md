@@ -1,6 +1,53 @@
 # Project Status
 
-The current [portable Rust prototype](rust/prototype.md) is `76381e6`.
+The current [portable Rust prototype](rust/prototype.md) is `77977c7`.
+Extract the entire archive into one directory, start the desktop as your
+normal user and select an isolated Immich test account and media folder.
+The desktop creates its own prototype profile.
+
+| Local archive under `artifacts/rust/prototype/77977c7/` | SHA-256 |
+| --- | --- |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `44f1b80278fb604fd391f50610e98c7732973ec9fc3987a2502dae25f948fc17` |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `eca47d221a8069830193f4733022a5d9520bd21d8f3f952b74df37e328eb4be6` |
+
+The same commit passed eleven packaged Linux worker scenarios, a full GNOME
+Wayland desktop trial and fourteen album cases. On Immich 3.4.2, removing
+one membership from two mirrored albums preserved the other mirror, the
+server original and an active independent upload inbox. On Windows Server
+2025 the extracted package ran as a standard user in the local 3072 MiB
+guest. Its desktop, native watcher, Explorer, tray and three sync modes
+passed on the first full run. An optional three-case DVD initially lacked
+a Python test helper. The corrected DVD passed all three cases with the
+same worker. The ordinary workers on both hosts sealed settings and
+SQLite before and after a recoverable deletion. The shipping .NET readers
+reopened both generations.
+
+GNOME showed the original folder name on reopening and kept the selected
+Documents grant in YAML. Fedora 45's stock Documents 1.22.1 refused a shared
+lock. The worker explained how to select the original folder directly, and
+the subsequent upload succeeded. With the private locking-capable Documents
+service the same package uploaded directly through the grant. The host
+package distribution decision remains open.
+[Paired folder checks and native results](rust/acceptance.md#local-x64-prototype-with-independent-sources-and-gnome-portal-paths).
+
+The Windows report `artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-77977c7/verified.json`
+has SHA-256 `fa31085e191189abc2066c6e214f8f24eb588cd52c07796c22bf5aa044fa62b4`. The Linux recovery and GNOME
+reports are retained beside its package. Fedora x64 passed 345 Rust
+workspace checks with four private TLS tests ignored. Two independent
+offline resolutions and recorder builds reproduced the historical source
+selections at this revision; their receipt is in
+`artifacts/rust/prototype-77977c7-selection-01/source-replay.json`.
+
+For a release candidate, writable handover of an installed .NET profile
+and rollback after intervening changes still need native evidence. Windows
+high-contrast colors, ARM and additional desktops remain open. The two
+Linux HTTP Digest proxy findings remain open by user decision. Use a private
+test profile for these packages. [Prototype limits](rust/prototype.md#prototype-limitations).
+
+## Earlier checkpoint and deletion build
+
+The [portable Rust prototype](rust/prototype.md) at `76381e6` added
+paired recovery for ordinary transfers and deletions.
 Extract the complete archive for your system and start the desktop with a
 private test profile. The packages contain the desktop, worker, notices,
 compiler receipts and SHA-256 checksums.
@@ -38,8 +85,8 @@ confirmed a 120-second tombstone with the same row ID and account clock.
 
 In this build a separate upload inbox or a source mapping subfolders to
 albums keeps a local file in place when it disappears from a named album.
-The immediate x64 follow-up is to distinguish independent sources and to
-show the original folder name when GNOME returns a document grant.
+The subsequent `77977c7` build qualifies independent sources and displays
+the original folder name when GNOME returns a document grant.
 Windows high-contrast colors remain open. [Prototype limitations](rust/prototype.md#prototype-limitations).
 
 The full release candidate remains open. A later storage milestone is
