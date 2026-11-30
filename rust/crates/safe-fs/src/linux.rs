@@ -597,6 +597,37 @@ impl Directory {
         child: &Directory,
         destination: &OsStr,
     ) -> Result<(), PublishError> {
+        require_private(&self.0.file).map_err(PublishError::BeforeRename)?;
+        self.rename_owned_child(source, child, destination)
+    }
+
+    /// Publish an owner-only staging directory with one no-replace rename. The
+    /// caller controls same-user writers and has verified the parent ancestry.
+    /// A sticky parent protects our owned source in a shared directory.
+    pub fn publish_staged_directory(
+        &self,
+        source: &OsStr,
+        child: &Directory,
+        destination: &OsStr,
+    ) -> Result<(), PublishError> {
+        let parent = stat_handle(&self.0.file, 0xb).map_err(PublishError::BeforeRename)?;
+        // SAFETY: geteuid takes no pointers.
+        if (parent.uid != 0 && parent.uid != unsafe { geteuid() })
+            || (parent.mode & 0o022 != 0 && parent.mode & 0o1000 == 0)
+        {
+            return Err(PublishError::BeforeRename(denied(
+                "staging parent permits another user to move the source",
+            )));
+        }
+        self.rename_owned_child(source, child, destination)
+    }
+
+    fn rename_owned_child(
+        &self,
+        source: &OsStr,
+        child: &Directory,
+        destination: &OsStr,
+    ) -> Result<(), PublishError> {
         use PublishError::{AfterRename, BeforeRename, RenameOutcomeUnknown};
         super::validate_child(source).map_err(BeforeRename)?;
         super::validate_child(destination).map_err(BeforeRename)?;
@@ -604,7 +635,6 @@ impl Directory {
             return Err(BeforeRename(denied("private directory names must differ")));
         }
         let parent = &self.0.file;
-        require_private(parent).map_err(BeforeRename)?;
         require_private(&child.0.file).map_err(BeforeRename)?;
         if self.entry_present(destination).map_err(BeforeRename)? {
             return Err(BeforeRename(io::ErrorKind::AlreadyExists.into()));

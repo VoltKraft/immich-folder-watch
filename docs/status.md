@@ -2,6 +2,13 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Abrupt guest loss after the installed-profile switch
+
+The next native trial covers two interruption points on each x64 guest. The
+first is an acknowledged import of a retired .NET test profile. The second
+is a checkpoint after the imported profile has uploaded another file. Verify
+the registered destination, both mappings and duplicate count after reboot.
+
 ### Installed-profile switch on x64
 
 The Linux x64 package at `b559a55` is

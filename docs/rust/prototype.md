@@ -233,7 +233,10 @@ The destination must be separate from the watched folders.
    Keep the Flatpak command-line tools installed for the Rust startup check.
 3. From the extracted Rust package run the appropriate pair of commands below.
    Import finishes before the desktop starts monitoring. Repeating the import
-   for the same destination returns its existing receipt.
+   for the same destination returns its existing receipt. If the machine or
+   importer stops during the switch, run the same import command again after
+   restarting. Keep the original data, the chosen destination and any
+   `ifw-import-*` staging directory in place until the import succeeds.
 
 Windows PowerShell:
 

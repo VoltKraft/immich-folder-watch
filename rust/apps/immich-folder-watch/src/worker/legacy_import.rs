@@ -75,13 +75,16 @@ pub(super) fn check_imported(root: &ConfigDirectory) -> Result<PathBuf> {
             .ok_or("invalid import destination")?,
     );
     let source = shipping::installed_package_profile()?;
+    let parent_path = destination.parent().ok_or("Missing import parent.")?;
+    let name = destination.file_name().ok_or("Missing import name.")?;
+    let parent = ConfigDirectory::open(parent_path)?;
     if claimed != record
         || record["version"] != 1
         || record["source"] != json!(source)
         || record["destinationId"] != json!(root.directory().directory_identity()?.to_bytes())
         || !root
             .directory()
-            .same_directory(&Directory::open_root(destination)?)?
+            .same_directory(&parent.directory().open_directory(name)?)?
     {
         return Err("The selected directory does not own this installed-profile handover.".into());
     }
@@ -89,6 +92,9 @@ pub(super) fn check_imported(root: &ConfigDirectory) -> Result<PathBuf> {
     let selected = ConfigDirectory::open(&source)?;
     let donor = LegacyImport::open(&selected, profile::TEXT)?;
     check_generation(&record, &donor)?;
+    // A previous importer may have exited after the rename and before flushing
+    // its parent. The ordinary editor can be the first process to see that name.
+    profile::sync_directory(parent_path, parent.directory())?;
     Ok(source)
 }
 
@@ -120,12 +126,18 @@ fn publish_selected(parent: &ConfigDirectory, destination: &Path, record: &Value
     {
         return Err("The reserved import directory changed. Keep it for recovery.".into());
     }
-    drop(held);
-    directory.rename_child_directory_noreplace(stage, name, &witness)?;
+    #[cfg(target_os = "linux")]
+    directory.publish_staged_directory(stage, &held, name)?;
+    #[cfg(windows)]
+    {
+        drop(held);
+        directory.rename_child_directory_noreplace(stage, name, &witness)?;
+        profile::sync_directory(parent.logical_path(), directory)?;
+    }
     if !Directory::open_root(destination)?.matches_observation(&witness)? {
         return Err("The imported profile changed before admission.".into());
     }
-    profile::sync_directory(parent.logical_path(), directory)
+    Ok(())
 }
 
 pub(super) fn import(selected: &Path, destination: &Path) -> Result<Value> {
@@ -189,6 +201,12 @@ pub(super) fn import(selected: &Path, destination: &Path) -> Result<Value> {
     }
     let lease = PrivateProfileWriter::acquire(&store_path)?;
     let store = lease.directory();
+    if !store.same_directory(&store_base.directory().open_directory(store_name)?)? {
+        return Err("The import registry changed before handover.".into());
+    }
+    // The registry can be on a different filesystem from the writable copy.
+    // An existing name can also belong to a previous, interrupted creation.
+    profile::sync_directory(store_parent, store_base.directory())?;
     let parent = ConfigDirectory::open(parent_path)?;
     if store.entry_present(OsStr::new(CLAIM))? {
         let record = read_record(store, CLAIM)?;
@@ -196,6 +214,7 @@ pub(super) fn import(selected: &Path, destination: &Path) -> Result<Value> {
             return Err("An installed-profile handover already exists for this user. Open its original destination.".into());
         }
         check_generation(&record, &donor)?;
+        profile::sync_directory(&store_path, store)?;
         if !parent.directory().entry_present(name)? {
             // Recover loss of the importing process after its durable reservation.
             publish_selected(&parent, &destination, &record)?;

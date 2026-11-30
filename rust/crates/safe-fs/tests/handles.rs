@@ -525,6 +525,65 @@ fn private_child_rename_preserves_occupied_destinations_and_requires_the_origina
 
 #[cfg(target_os = "linux")]
 #[test]
+fn import_publishes_only_the_held_private_stage_under_a_protected_parent() {
+    use std::os::unix::fs::PermissionsExt;
+    let fixture = Synthetic::new();
+    let parent = fixture.root();
+    let stage = OsStr::new("import-stage");
+    let target = OsStr::new("portable");
+    let other = OsStr::new("other");
+    let held = parent.create_private_directory_new(stage).unwrap();
+    let occupied = parent.create_private_directory_new(other).unwrap();
+    let mode = |path, bits| fs::set_permissions(path, fs::Permissions::from_mode(bits)).unwrap();
+    mode(fixture.0.clone(), 0o777);
+    assert!(matches!(
+        parent.publish_staged_directory(stage, &held, target),
+        Err(PublishError::BeforeRename(_))
+    ));
+    mode(fixture.0.clone(), 0o755);
+    mode(fixture.0.join(stage), 0o755);
+    assert!(
+        parent
+            .publish_staged_directory(stage, &held, target)
+            .is_err()
+    );
+    mode(fixture.0.join(stage), 0o700);
+    assert!(
+        parent
+            .publish_staged_directory(stage, &occupied, target)
+            .is_err()
+    );
+    assert!(
+        parent
+            .publish_staged_directory(stage, &held, other)
+            .is_err()
+    );
+    assert!(
+        parent
+            .open_directory(other)
+            .unwrap()
+            .same_directory(&occupied)
+            .unwrap()
+    );
+    parent
+        .publish_staged_directory(stage, &held, target)
+        .unwrap();
+    mode(fixture.0.clone(), 0o1777);
+    parent
+        .publish_staged_directory(target, &held, stage)
+        .unwrap();
+    assert!(
+        parent
+            .open_directory(stage)
+            .unwrap()
+            .same_directory(&held)
+            .unwrap()
+    );
+    assert!(!parent.entry_present(target).unwrap());
+}
+
+#[cfg(target_os = "linux")]
+#[test]
 fn private_exchange_swaps_single_link_identities_in_the_held_directories() {
     use std::os::unix::fs::DirBuilderExt;
     for separate_parent in [false, true] {
