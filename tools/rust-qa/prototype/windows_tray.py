@@ -220,7 +220,7 @@ function Owned-Icon([IntPtr]$owner,[uint32]$explorerProcessId){
         $at=[Windows.Automation.TreeWalker]::RawViewWalker.GetParent($at)
     }
 }
-function Overflow-Icon([uint32]$explorerProcessId){
+function Overflow-Button([uint32]$explorerProcessId,$hit){
     foreach($class in @('NotifyIconOverflowWindow','TopLevelWindowForOverflowXamlIsland')){
         $window=[ProductTray]::Owned($explorerProcessId,$class)
         if($window -eq [IntPtr]::Zero -or -not [ProductTray]::IsWindowVisible($window)){continue}
@@ -232,6 +232,14 @@ function Overflow-Icon([uint32]$explorerProcessId){
         if($buttons.Count -ne 1){continue}
         $rect=$buttons[0].Current.BoundingRectangle
         if($rect.Width -le 0 -or $rect.Height -le 0){continue}
+        if($hit -and -not $rect.Contains([double]$hit.X,[double]$hit.Y)){continue}
+        return $buttons[0]
+    }
+}
+function Overflow-Icon([uint32]$explorerProcessId) {
+    $button=Overflow-Button $explorerProcessId $null
+    if($button){
+        $rect=$button.Current.BoundingRectangle
         $point=[ProductTray+Pt]::new()
         $point.X=[int]($rect.Left+$rect.Width/2); $point.Y=[int]($rect.Top+$rect.Height/2)
         return $point
@@ -246,12 +254,27 @@ function Find-ProductIcon {
     }
     return $point
 }
-function Read-HiddenTip([string]$pattern) {
+function Match-TrayTip([string]$text,[string]$pattern,[string]$surface) {
+    $normalized=[regex]::Replace($text,'\s+',' ').Trim()
+    # Explorer's XAML accessibility name can prefix the current tooltip with
+    # the original registration title. Only the last complete product title
+    # can attest the current status after this particular worker transition.
+    $last=$normalized.LastIndexOf('Immich Folder Watch ',[StringComparison]::Ordinal)
+    if($last -lt 0){return}
+    $current=$normalized.Substring($last)
+    if($current -cmatch $pattern){
+        # The guest COM1 harness can encode its outer JSON as ASCII.
+        $encoded=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text))
+        $tipObservations.Add(@{surface=$surface; explorer=$explorer; raw=$text; rawUtf8Base64=$encoded; current=$current})
+        return $current
+    }
+}
+function Read-TrayTip([string]$pattern,[bool]$visible) {
     $point=Find-ProductIcon
     if(-not [ProductTray]::Hover($point,$explorer)){throw 'The pointer did not hit the Explorer icon surface'}
     return Until {
-        if(-not [ProductTray]::IsWindow($hwnd) -or [ProductTray]::IsWindowVisible($hwnd) -or [ProductTray]::Pid($hwnd) -ne $proc.Id){
-            throw 'The retained product editor must stay hidden while reading the Explorer tooltip'
+        if(-not [ProductTray]::IsWindow($hwnd) -or [ProductTray]::IsWindowVisible($hwnd) -ne $visible -or [ProductTray]::Pid($hwnd) -ne $proc.Id){
+            throw 'The retained product editor changed its visibility or ownership while reading the Explorer tooltip'
         }
         $at=[Windows.Automation.AutomationElement]::FromPoint([Windows.Point]::new($point.X,$point.Y))
         $product=$false
@@ -261,11 +284,21 @@ function Read-HiddenTip([string]$pattern) {
             if(-not $current.IsOffscreen){
                 foreach($text in @($current.Name,$current.HelpText)){
                     if($text -like 'Immich Folder Watch*'){$product=$true}
-                    $normalized=[regex]::Replace([string]$text,'\s+',' ').Trim()
-                    if($normalized -cmatch $pattern){return $normalized}
+                    $matched=Match-TrayTip $text $pattern 'element at pointer'
+                    if($matched){return $matched}
                 }
             }
             $at=[Windows.Automation.TreeWalker]::RawViewWalker.GetParent($at)
+        }
+        # On Server 2025, FromPoint can identify the XAML overflow island itself.
+        # Its UIA button still exposes the icon text and its on-screen rectangle.
+        $button=Overflow-Button $explorer $point
+        if($button){
+            $product=$true
+            foreach($text in @($button.Current.Name,$button.Current.HelpText)){
+                $matched=Match-TrayTip $text $pattern 'overflow button at pointer'
+                if($matched){return $matched}
+            }
         }
         if($product){
             # Classic Explorer can expose the text on its visible tooltip instead of its button.
@@ -273,8 +306,10 @@ function Read-HiddenTip([string]$pattern) {
             if($tip -ne [IntPtr]::Zero -and [ProductTray]::IsWindowVisible($tip)){
                 $popup=[Windows.Automation.AutomationElement]::FromHandle($tip).Current
                 foreach($text in @($popup.Name,$popup.HelpText)){
-                    $normalized=[regex]::Replace([string]$text,'\s+',' ').Trim()
-                    if($popup.ProcessId -eq $explorer -and -not $popup.IsOffscreen -and $normalized -cmatch $pattern){return $normalized}
+                    if($popup.ProcessId -eq $explorer -and -not $popup.IsOffscreen){
+                        $matched=Match-TrayTip $text $pattern 'visible Explorer tooltip'
+                        if($matched){return $matched}
+                    }
                 }
             }
         }
@@ -306,18 +341,23 @@ try {
     $hwnd=Until {$proc.Refresh(); if($proc.HasExited){throw "GUI exited before showing its window ($($proc.ExitCode))"}
         if($proc.MainWindowTitle -eq 'Immich Folder Watch' -and $proc.MainWindowHandle -ne 0){$proc.MainWindowHandle}} 'the visible editor' 40
     $receiver=Until {$h=[ProductTray]::Owned($proc.Id,'ImmichFolderWatch.Prototype.Tray'); if($h -ne [IntPtr]::Zero){$h}} 'the hidden tray receiver'
-    if(-not $proc.CloseMainWindow()){throw 'Original window rejected close'}
-    $null=Until { [ProductTray]::IsWindow($hwnd) -and -not [ProductTray]::IsWindowVisible($hwnd) } 'the retained hidden HWND'
     $tips=@{}
+    $tipObservations=[System.Collections.Generic.List[object]]::new()
     if($env:IFW_TRAY_MARKERS){
         $prefix='^Immich Folder Watch Server Connection: OK Last Sync: '
         $empty=[char]0x2014
-        $tips.idleTip=Read-HiddenTip ($prefix + $empty + ' Queue: 0$')
+        $tips.visibleTip=Read-TrayTip ($prefix + $empty + ' Queue: 0$') $true
+    }
+    if(-not $proc.CloseMainWindow()){throw 'Original window rejected close'}
+    $null=Until { [ProductTray]::IsWindow($hwnd) -and -not [ProductTray]::IsWindowVisible($hwnd) } 'the retained hidden HWND'
+    if($env:IFW_TRAY_MARKERS){
+        $tips.idleTip=Read-TrayTip ($prefix + $empty + ' Queue: 0$') $false
         [IO.File]::WriteAllBytes((Join-Path $env:IFW_TRAY_MEDIA 'tray.jpg'),[Text.Encoding]::ASCII.GetBytes($env:IFW_TRAY_PAYLOAD))
         $null=Until {Test-Path -LiteralPath (Join-Path $env:IFW_TRAY_MARKERS 'received')} 'the held authenticated upload' 25
-        $tips.activeTip=Read-HiddenTip ($prefix + $empty + ' Queue: 1$')
+        $tips.activeTip=Read-TrayTip ($prefix + $empty + ' Queue: 1$') $false
         [IO.File]::WriteAllText((Join-Path $env:IFW_TRAY_MARKERS 'release'),'1')
-        $tips.completedTip=Read-HiddenTip ($prefix + '\d{2}:\d{2} UTC Queue: 0$')
+        $tips.completedTip=Read-TrayTip ($prefix + '\d{2}:\d{2} UTC Queue: 0$') $false
+        $tips.explorerTipObservations=$tipObservations.ToArray()
     }
     $quiet=Start-Process -FilePath $env:IFW_TRAY_GUI -ArgumentList ($profileArgs + '--background') -PassThru
     if(-not $quiet.WaitForExit(10000) -or $quiet.ExitCode -ne 0){throw 'Secondary background launch failed'}
@@ -337,7 +377,7 @@ try {
       secondaryPid=$second.Id;quietSecondaryPid=$quiet.Id;retainedAfterClose=$true;
       ordinarySecondaryReopened=$true;backgroundSecondaryStayedHidden=$true;nativeMenuOpen=$true;
       nativeMenuQuit=$true;exit=$proc.ExitCode}
-    ($result + $tips) | ConvertTo-Json -Compress
+    ($result + $tips) | ConvertTo-Json -Depth 4 -Compress
 } finally {
     [ProductTray]::Restore($saved)
     $null=[ProductTray]::SetThreadDpiAwarenessContext($before)

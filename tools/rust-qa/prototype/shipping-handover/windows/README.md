@@ -65,3 +65,18 @@ also retained their hashes. ACPI shutdown released the 3072 MiB guest slot.
 Retained evidence is under
 `artifacts/rust/local-windows-server-2025-x64/20261130/installed-handover-77977c7/test04/`.
 The ZIP SHA-256 is `852bcb5ce2899da920e3049ce52d962745f42a1f8c4361b1b7648a820272a6f6`.
+
+## Windows x64 result for 0184a23
+
+The final worker for this prototype run had SHA-256
+`efbc948254b2838c81faa72c2da896b018b790d6337902d30a4fbf9d1039c35e`.
+The guest restored its post-correction generation `639316533625966646`.
+Installed WPF processes 4924 and 2492 each checked the remote album and exited
+with code 0 through their own tray. Their shipping readbacks showed the same
+three mappings and account clock, `639316533747363018` ticks. The new 44-byte
+original was downloaded once. Both readbacks preserved the corrected media
+file, the outstanding tombstone, and the earlier Rust generations.
+
+The host replayed the original guest ZIP under
+`artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-0184a23/handover/`.
+Its SHA-256 is `f1b7122229b5972bbc0fb62c2284ffafde9e2dc28cd75d68a502a2a55860970f`.

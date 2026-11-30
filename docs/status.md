@@ -40,6 +40,10 @@ The product and ordinary package receipts are in
 Their respective SHA-256 values are
 `7768b9825ff3e76991a4cac604f2e3dbcdc53088bf60a5fe11b468ad6b6d2d33`
 and `8145e323197334c66cfe3e84aac5a5decbbdc3881b46d5079ec0bdc05ad9ebae`.
+The separate UTF-8 capture preserved both complete Explorer titles and
+matched the post-upload time to SQLite again. The guest shut down and
+released its 3072 MiB slot. The consolidated `verified.json` in that
+directory has SHA-256 `1d8dc11a46bcc58af5933e17ad006d61263c57c173ec1ba38100661fe5cd7b47`.
 
 All eleven packaged Linux worker scenarios passed. The real isolated Immich
 3.4.2 server verified complete transfer bytes, realtime delivery, recoverable
