@@ -1,0 +1,63 @@
+# Resume a Rust checkpoint with the installed WPF desktop
+
+Run this trial on the [disposable Windows x64 guest](../../../windows-local/README.md).
+Use a new OS and UEFI overlay of the offline Server 2025 test installation, its
+standard `ifw-test` console account and the single 3072 MiB guest slot.
+Stage the release's original 3.0.4 x64 MSI as `shipping.msi` alongside
+[install.ps1](install.ps1) on a read-only DVD. Run that script from the VM's
+administrator console. It verifies the release asset hash, invokes Windows
+Installer, checks the installed executable and returns the installation
+receipt on COM1. Sign out of the administrator session.
+
+For the standard user's test DVD, supply the previously verified checkpoint
+input directory (with `inputs.json` and `inputs.iso`), the original Windows
+x64 PowerShell 7.7.0 ZIP, and a new output directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/disc.py \
+  "$checkpoint_inputs" "$powershell_zip" "$new_disc"
+```
+
+On the standard user's console, insert the new read-only DVD and run its
+`run.cmd`. The trial requires an absent default application folder, the original
+installed image and both writers stopped. The [shared trial](../handover.py)
+reopens the packaged worker's recovered configuration and SQLite database in
+the installed desktop. The Windows launcher checks the real profile location,
+selects Quit from each process's own tray menu and waits for normal exit.
+Both native process identities, Quit receipts, database generations and the
+installed profile after shutdown are included in the guest evidence ZIP.
+The isolated profile moves to this evidence directory after the writers exit.
+
+On COM1, collect the `IFW-PROTOTYPE` JSON record whose file hashes match the
+DVD manifest. Decode `result.evidenceZip`, verify its SHA-256 against
+`result.evidenceSha256`, and inspect `result.json` in the returned archive.
+Shut the VM down and verify that its QEMU process has released the guest slot.
+
+Place the decoded ZIP and the JSON receipt (without the base64 field) beside
+the disc as `guest-evidence.zip` and `guest.json`. Replay the retained WPF
+receipts, final SQLite rows, original media bytes and the donor hashes on the host.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/verify.py "$new_disc"
+```
+
+## Windows x64 result for 77977c7
+
+The original 3.0.4 x64 MSI installed with exit code 0 on the offline
+Server 2025 guest. Its SHA-256 was
+`419938c3fec0c113bf0f33dbf1a9bd4a6748df1e7930acb20fec5fc3f265a187`.
+Windows reported its Authenticode status as `NotSigned`. Both launches
+used the installed WPF executable with SHA-256
+`b8354424bd6c6eba133bb7939ce0de42afbe234bcbb77853b30c25dd645f8675`.
+
+The first WPF process resumed generation `639316522355184084` and downloaded
+the new 44-byte remote original. On the second launch the stored account clock
+still read `639316522396725012` ticks and all three mapping rows matched the
+first clean exit. Both processes exited with code 0 after a native click on
+command 3 of their own tray menus. The corrected media file retained its NTFS
+identity and timestamps. The original Rust checkpoints and deleted-file witness
+also retained their hashes. ACPI shutdown released the 3072 MiB guest slot.
+
+Retained evidence is under
+`artifacts/rust/local-windows-server-2025-x64/20261130/installed-handover-77977c7/test04/`.
+The ZIP SHA-256 is `852bcb5ce2899da920e3049ce52d962745f42a1f8c4361b1b7648a820272a6f6`.

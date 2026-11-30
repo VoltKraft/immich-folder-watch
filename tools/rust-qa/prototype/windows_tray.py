@@ -121,6 +121,14 @@ public static class ProductTray {
     EnumWindows(delegate(IntPtr h,IntPtr unused) {if(Pid(h)==pid && Class(h)==cls) {found=h; return false;}return true;},IntPtr.Zero);
     return found;
   }
+  public static IntPtr VisibleTooltip(uint pid) {
+    IntPtr found=IntPtr.Zero;
+    EnumWindows(delegate(IntPtr h,IntPtr unused) {
+      if(Pid(h)==pid && Class(h)=="tooltips_class32" && IsWindowVisible(h)){found=h;return false;}
+      return true;
+    },IntPtr.Zero);
+    return found;
+  }
   public static string MenuState(uint pid) {
     var result=new StringBuilder();
     EnumWindows(delegate(IntPtr h,IntPtr unused) {
@@ -261,7 +269,7 @@ function Read-HiddenTip([string]$pattern) {
         }
         if($product){
             # Classic Explorer can expose the text on its visible tooltip instead of its button.
-            $tip=[ProductTray]::Owned($explorer,'tooltips_class32')
+            $tip=[ProductTray]::VisibleTooltip($explorer)
             if($tip -ne [IntPtr]::Zero -and [ProductTray]::IsWindowVisible($tip)){
                 $popup=[Windows.Automation.AutomationElement]::FromHandle($tip).Current
                 foreach($text in @($popup.Name,$popup.HelpText)){

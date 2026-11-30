@@ -64,6 +64,39 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 
 RW-08 is outside this goal. Success at an earlier row does not complete the goal.
 
+### Installed .NET desktop resumes a current Rust checkpoint on x64
+
+The portable Rust worker at `77977c7` uploaded a photo, downloaded a second
+photo, moved the first asset to recoverable trash after its observed local
+deletion, and repaired the surviving download's timestamps after a remote
+date edit. It sealed settings and SQLite together after that last scan.
+The account clock and both mapping row IDs survived the repair. The observer
+checked the state through the shipping readers, copied the selected pair
+into a private installed profile, and added one new remote original to the
+same loopback API fixture.
+
+| Installed 3.0.4 desktop | Evidence on the disposable x64 system |
+| --- | --- |
+| Linux Flatpak | The signature of OSTree commit `abeebe13b83cc4b8246fb4a8715daddce7f3dd4bf52861ae4ca33b06755104da` and the visible X11 process identified the shipping application. Both starts kept the repaired file's modification time at `1623931994000000000` Unix nanoseconds. The first start advanced the account clock to `639316519919932016` ticks. |
+| Windows Server 2025 Desktop Experience | Windows Installer installed the original release MSI, whose SHA-256 matched the published asset. The MSI reports Authenticode `NotSigned`. WPF opened the restored profile twice under the standard test account. Both processes exited with code 0 through the Explorer tray. The first start advanced the account clock to `639316522396725012` ticks. The VM was shut down and released its 3072 MiB slot. |
+
+Both installed desktops downloaded the new 44-byte original exactly once.
+The second start preserved all three mappings and the first start's updated
+clock. The observers verified the original database and repaired file
+identities, the tombstone, the unchanged synthetic media and server bytes,
+and the original checkpoint. This covers a fresh copy of the latest
+checkpoint after a controlled stop. Replacing an existing installed
+profile under a cross-session writer lock and reconciling an older state
+after intervening local or server changes remain open.
+[Linux procedure](../../tools/rust-qa/prototype/shipping-handover/README.md) ·
+[Windows procedure](../../tools/rust-qa/prototype/shipping-handover/windows/README.md).
+
+The Linux evidence is `artifacts/rust/prototype/77977c7/linux-x64/handover-04/result.json`
+(SHA-256 `48d13d6ebe090cee38d26b7a3cb9ac88d538cbdb97375fd857291a36833943aa`).
+The Windows receipt and the returned file archive are in
+`artifacts/rust/local-windows-server-2025-x64/20261130/installed-handover-77977c7/test04`.
+The archive has SHA-256 `852bcb5ce2899da920e3049ce52d962745f42a1f8c4361b1b7648a820272a6f6`.
+
 ### Local x64 prototype with independent sources and GNOME portal paths
 
 At `77977c7` the portable worker used two flat mirrors and an independent

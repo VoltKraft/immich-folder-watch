@@ -43,8 +43,17 @@ The Windows ARM64 feasibility job also rejected an unused mutable binding
 in a test-only directory builder. The Unix permission setup now owns that
 binding. The release-candidate CI matrix remains open.
 
-For a release candidate, writable handover of an installed .NET profile
-and rollback after intervening changes still need native evidence. Windows
+The installed 3.0.4 desktops on Linux x64 and Windows x64 both resumed
+a copy of the latest checkpoint after Rust uploaded, downloaded, sent an
+asset to recoverable trash and corrected the surviving photo's timestamps.
+Each downloaded one new original exactly once and reopened the same three
+mappings and account clock after Quit. The Windows MSI was identified by
+its release digest and the Linux Flatpak by its OSTree signature.
+[Installed writable restart results](rust/acceptance.md#installed-net-desktop-resumes-a-current-rust-checkpoint-on-x64).
+
+For a release candidate, switching an existing installed profile under
+exclusive writer ownership and rollback after intervening changes still
+need native evidence. Windows
 high-contrast colors, ARM and additional desktops remain open. The two
 Linux HTTP Digest proxy findings remain open by user decision. Use a private
 test profile for these packages. [Prototype limits](rust/prototype.md#prototype-limitations).

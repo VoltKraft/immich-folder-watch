@@ -16,3 +16,7 @@ python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
 The launcher installs the original Flatpak inside a new user installation with private mount, network and process namespaces, X11 and D-Bus. It verifies the signed OSTree commit, compares the visible window process to the installed apphost and uses the editor's Quit button for each exit. `inputs.json` identifies the release, public key, original prototype executable and fixture source archive. `result.json` contains both process observations, the checked receipts, network requests and SQLite rows. The signing and desktop logs and the final synthetic writable profile are retained alongside the report.
 
 This is a loopback Immich API fixture. The separate [Immich server trial](../immich_server.py) exercises an actual server deployment. The Linux handover uses X11 to identify and quit the original Avalonia editor. The [GNOME test](../gnome_desktop.py) exercises the Rust desktop under Wayland.
+
+## Windows x64
+
+The [Windows VM procedure](windows/README.md) exercises the same checkpoint with the original installed WPF application on the disposable console.
