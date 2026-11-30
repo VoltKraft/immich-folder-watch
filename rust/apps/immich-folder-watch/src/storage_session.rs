@@ -109,7 +109,6 @@ pub struct StorageSession {
 }
 
 struct ActiveSession {
-    #[cfg(target_os = "linux")]
     journal: SourceJournal,
     account_scope: String,
     text_profile: LegacyTextProfile,
@@ -126,14 +125,12 @@ pub struct QuiescedStorage {
 }
 
 /// A restart refusal leaves the saved settings and its rollback generation in place.
-#[cfg(target_os = "linux")]
 #[derive(Debug)]
 pub enum RestartSettingsError {
     Publication(CheckpointError),
     Startup(StorageStartError),
 }
 
-#[cfg(target_os = "linux")]
 impl fmt::Display for RestartSettingsError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -143,7 +140,6 @@ impl fmt::Display for RestartSettingsError {
     }
 }
 
-#[cfg(target_os = "linux")]
 impl std::error::Error for RestartSettingsError {}
 
 impl QuiescedStorage {
@@ -151,7 +147,6 @@ impl QuiescedStorage {
     /// drain's original profile lock. Use a fresh sequence for the normal startup
     /// backup. Failure closes the drained session and leaves the saved settings
     /// and their rollback generation available for inspection or a later startup.
-    #[cfg(target_os = "linux")]
     pub fn restart_after_publication(
         self,
         applied: &ifw_persistence::recovery::AppliedSettings,
@@ -245,13 +240,12 @@ impl QuiescedStorage {
         self.worker.reserve_settings_publication(generation, save)
     }
 
-    #[cfg(target_os = "linux")]
     pub(super) fn publish_settings(
         &mut self,
         generation: &VerifiedGeneration,
         save: &PreparedConfigSave,
     ) -> Result<ifw_persistence::recovery::AppliedSettings, CheckpointError> {
-        self.worker.reserve_settings_publication(generation, save)?;
+        self.worker.prepare_settings_publication(generation, save)?;
         self.worker
             .complete_settings_publication(generation.sequence, save.proposed_sha256())
     }
@@ -336,7 +330,7 @@ impl StorageSession {
         (initialization, writer): (Initialization, ProfileStorage<InitializedWriter>),
         account: String,
         text_profile: LegacyTextProfile,
-        _journal: SourceJournal,
+        journal: SourceJournal,
         mut report_last_sync: impl FnMut(Option<UtcTicks>),
         now: impl FnOnce() -> UtcTicks,
     ) -> Result<Self, StorageStartError> {
@@ -363,8 +357,7 @@ impl StorageSession {
                 session: ActiveSession {
                     account_scope: account,
                     text_profile,
-                    #[cfg(target_os = "linux")]
-                    journal: _journal,
+                    journal,
                     initialization,
                     albums,
                     expired_tombstones,
@@ -444,5 +437,5 @@ impl StorageSession {
     }
 }
 
-#[cfg(all(test, target_os = "linux"))]
+#[cfg(test)]
 mod published_restart_tests;

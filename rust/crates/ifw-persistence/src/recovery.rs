@@ -21,14 +21,16 @@ use std::{
 #[cfg(target_os = "linux")]
 mod settings_publish;
 #[cfg(target_os = "linux")]
-pub use settings_publish::{
-    AppliedSettings, resume_settings_publication, withdraw_settings_publication,
-};
+pub use settings_publish::{resume_settings_publication, withdraw_settings_publication};
 
 #[cfg(windows)]
 mod settings_original;
 #[cfg(windows)]
-pub use settings_original::{inspect_settings_original, withdraw_settings_publication};
+pub use settings_original::inspect_settings_original;
+#[cfg(windows)]
+mod settings_publish_windows;
+#[cfg(windows)]
+pub use settings_publish_windows::{resume_settings_publication, withdraw_settings_publication};
 
 mod restore;
 pub use restore::restore_profile_copy;
@@ -98,6 +100,13 @@ impl From<io::Error> for RecoveryError {
 pub struct RecoveryFile {
     pub bytes: u64,
     pub sha256: [u8; 32],
+}
+
+/// The sealed rollback generation and the configuration installed by its approved edit.
+#[derive(Debug, Eq, PartialEq)]
+pub struct AppliedSettings {
+    pub generation: VerifiedGeneration,
+    pub config: RecoveryFile,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -315,12 +324,10 @@ impl RecoveryDestination {
         })
     }
 
-    #[cfg(target_os = "linux")]
     pub(super) fn path(&self) -> &Path {
         &self.path
     }
 
-    #[cfg(target_os = "linux")]
     pub(super) fn profile_id(&self) -> [u8; 32] {
         self.profile_id
     }
@@ -452,6 +459,17 @@ impl PrivateDirectory {
         Ok(())
     }
 
+    fn create_member(&self, name: &str) -> Result<File, RecoveryError> {
+        #[cfg(windows)]
+        {
+            create_private_child(&self.directory, OsStr::new(name))
+        }
+        #[cfg(target_os = "linux")]
+        {
+            create_private(&self.path.join(name))
+        }
+    }
+
     fn member(&self, name: &str) -> Result<VerifiedFile, RecoveryError> {
         let file = self
             .directory
@@ -499,13 +517,22 @@ fn create_private(path: &Path) -> Result<File, RecoveryError> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    options.open(path).map_err(|error| {
-        if error.kind() == io::ErrorKind::AlreadyExists {
-            RecoveryError::IncompleteSet
-        } else {
-            RecoveryError::Io
-        }
-    })
+    options.open(path).map_err(private_create_error)
+}
+
+fn private_create_error(error: io::Error) -> RecoveryError {
+    if error.kind() == io::ErrorKind::AlreadyExists {
+        RecoveryError::IncompleteSet
+    } else {
+        RecoveryError::Io
+    }
+}
+
+#[cfg(windows)]
+fn create_private_child(directory: &Directory, name: &OsStr) -> Result<File, RecoveryError> {
+    directory
+        .create_private_file_noreplace(name)
+        .map_err(private_create_error)
 }
 
 fn transfer(

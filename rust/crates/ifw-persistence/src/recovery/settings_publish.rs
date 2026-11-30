@@ -1,8 +1,8 @@
 //! Publish an approved configuration on a private Linux profile with an excluded legacy writer.
 use super::{
-    AdmittedConfig, CONFIG, CheckpointError, MANIFEST_LEN, PrivateDirectory, RecoveryDestination,
-    RecoveryError, RecoveryFile, VerifiedGeneration, check_bytes, create_private, require_private,
-    single_link, sync_directory, verify_generation,
+    AdmittedConfig, AppliedSettings, CONFIG, CheckpointError, MANIFEST_LEN, PrivateDirectory,
+    RecoveryDestination, RecoveryError, RecoveryFile, VerifiedGeneration, check_bytes,
+    create_private, require_private, single_link, sync_directory, verify_generation,
 };
 use crate::{
     backup::reserve_directory,
@@ -22,15 +22,6 @@ const EXCHANGE: &str = "exchange.yaml";
 const MEMBERS: [&str; 2] = [INTENT, EXCHANGE];
 const MAGIC: &[u8; 8] = b"IFWAPL01";
 const RECORD_LEN: usize = 8 + MANIFEST_LEN + 8 + 32 + 6 * 24;
-
-/// The rollback generation and the YAML installed by the completed exchange.
-/// This records a publication. Starting a new worker requires normal account
-/// selection and revocation of the previous worker's album authority.
-#[derive(Debug, Eq, PartialEq)]
-pub struct AppliedSettings {
-    pub generation: VerifiedGeneration,
-    pub config: RecoveryFile,
-}
 
 struct Intent {
     applied: AppliedSettings,

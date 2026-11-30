@@ -1,8 +1,8 @@
 //! A private, independently verifiable settings copy beside a sealed checkpoint.
 use super::{
     AdmittedConfig, MANIFEST_LEN, PrivateDirectory, RecoveryDestination, RecoveryError,
-    RecoveryFile, VerifiedGeneration, check_bytes, create_private, measure_bytes, require_private,
-    single_link, sync_directory, verify_generation,
+    RecoveryFile, VerifiedGeneration, check_bytes, measure_bytes, require_private, single_link,
+    sync_directory, verify_generation,
 };
 use crate::{backup::reserve_directory, config_yaml::PreparedConfigSave};
 use safe_fs::{Directory, FileIdentity, VerifiedFile};
@@ -124,8 +124,7 @@ impl RecoveryDestination {
         sync_directory(&self.path)?;
         let stage = PrivateDirectory::child(&self.directory, &self.path, &name)?;
         stage.inventory(&[])?;
-        let proposed_path = stage.path.join(PROPOSED);
-        let mut output = create_private(&proposed_path)?;
+        let mut output = stage.create_member(PROPOSED)?;
         let id = FileIdentity::from_file(&output)?;
         output.write_all(save.yaml())?;
         output.sync_all()?;
@@ -136,14 +135,14 @@ impl RecoveryDestination {
             OsStr::new(WITNESS),
         )?;
         #[cfg(unix)]
-        std::fs::hard_link(&proposed_path, stage.path.join(WITNESS))?;
+        std::fs::hard_link(stage.path.join(PROPOSED), stage.path.join(WITNESS))?;
         let (_held, _witness) = pair(&stage, PROPOSED, id.to_bytes())?;
         stage.sync()?;
         let proposed = RecoveryFile {
             bytes: save.yaml().len() as u64,
             sha256: Sha256::digest(save.yaml()).into(),
         };
-        let mut receipt = create_private(&stage.path.join(RECEIPT))?;
+        let mut receipt = stage.create_member(RECEIPT)?;
         let bytes = record(generation, &proposed, id);
         receipt.write_all(&bytes)?;
         receipt.sync_all()?;

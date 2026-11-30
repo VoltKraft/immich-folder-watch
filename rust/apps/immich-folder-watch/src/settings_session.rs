@@ -134,11 +134,10 @@ impl BackedUpSettingsApply<'_, '_> {
         self.prepared.save.proposed_sha256()
     }
 
-    /// Apply the checked YAML to the current private Linux profile. The host has
+    /// Apply the checked YAML to the private profile (local NTFS on Windows). The host has
     /// drained and excluded all legacy writers. Keep the rollback generation and
     /// published digest for recovery. After success reopen the editor and restart
     /// the worker using the new configuration. The old worker stays drained.
-    #[cfg(target_os = "linux")]
     pub fn publish(self) -> Result<ifw_persistence::recovery::AppliedSettings, CheckpointError> {
         let prepared = self
             .prepared

@@ -56,6 +56,12 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+The private NTFS replacement and held-file creation at `c135d0d` produced
+the same 20 files in two independent offline four-target resolutions.
+Their receipt SHA-256 is `55a4eb18486c956ac0bd42cb174f6d2eeb7f0ac99b7e03c29eb6c58a0bb10706`.
+Since `f0f463e`, only the three project inventories changed. Each records
+the updated `safe-fs/src/lib.rs` and `safe-fs/src/windows.rs`.
+
 For a legitimate change to projected first-party inputs, run the existing four-target
 [ordinary resolver](../run.py) on native Linux x64. Keep its complete result and record the SHA-256
 of its original `receipt.json`. Generate the proposed index with

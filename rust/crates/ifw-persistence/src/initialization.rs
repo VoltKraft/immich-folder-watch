@@ -168,17 +168,15 @@ impl<T> fmt::Debug for ContinueFailure<T> {
     }
 }
 
-/// A verified, still-current Linux settings publication and its original writer lock.
+/// A verified, still-current settings publication and its original writer lock.
 /// The previous SQLite connection has closed. The original private backup root and
 /// the exact published edit remain pinned through creation of the replacement worker.
-#[cfg(target_os = "linux")]
 pub struct PublishedProfileRestart {
     writer: std::sync::Arc<PrivateProfileWriter>,
     destination: RecoveryDestination,
     applied: recovery::AppliedSettings,
 }
 
-#[cfg(target_os = "linux")]
 impl PublishedProfileRestart {
     pub fn writer(&self) -> &PrivateProfileWriter {
         &self.writer
@@ -231,7 +229,6 @@ impl ProfileStorage<StorageShutdown> {
     /// Close this drain's SQLite connection after verifying a completed publication.
     /// The existing lock is moved to the next startup. A pending decision or a
     /// receipt from another drain cannot initiate or complete a publication here.
-    #[cfg(target_os = "linux")]
     pub fn close_for_published_restart(
         self,
         applied: &recovery::AppliedSettings,
@@ -390,10 +387,34 @@ impl ProfileStorage<StorageShutdown> {
             .map_err(CheckpointError::Recovery)
     }
 
-    /// Complete the recorded Linux publication using this writer's original lock.
+    /// Record approval for an actual configuration replacement under this drain.
+    /// Windows records a separate live-volume candidate and the original NTFS
+    /// rollback link. The original-only Windows reservation remains withdrawable
+    /// through its existing API and cannot authorize a replacement.
+    pub fn prepare_settings_publication(
+        &mut self,
+        generation: &VerifiedGeneration,
+        save: &PreparedConfigSave,
+    ) -> Result<(), CheckpointError> {
+        #[cfg(target_os = "linux")]
+        {
+            self.reserve_settings_publication(generation, save)
+        }
+        #[cfg(windows)]
+        {
+            let ProfileOwnership::Leased(owner) = &self.profile else {
+                return Err(CheckpointError::WriterLeaseRequired);
+            };
+            owner.check_current().map_err(CheckpointError::Profile)?;
+            self.recovery
+                .prepare_ntfs_application(owner, &mut self.config, generation, save)
+                .map_err(CheckpointError::Recovery)
+        }
+    }
+
+    /// Complete the recorded publication using this writer's original lock.
     /// The previous logical worker stays drained after replacement. The host must
     /// reopen the editor and start the new settings before resuming synchronization.
-    #[cfg(target_os = "linux")]
     pub fn complete_settings_publication(
         &self,
         sequence: u64,

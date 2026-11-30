@@ -357,6 +357,8 @@ to reconcile project decisions, defaults, and recorded state.
   with the sealed SQLite generation. Recover only the independently selected transaction.
   For a [private Windows original reservation](docs/rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile),
   verify the original file ID, receipt and single-link readback after withdrawal.
+  For [Windows settings publication](docs/rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile),
+  verify both native file identities, the private receipt and the same-lock worker restart.
   For an [abrupt Linux guest restart](tools/rust-qa/storage/publication-powercut/README.md),
   use the signed disposable guest and the original Ubuntu compiler archive.
   Compare the acknowledged snapshot with generation 402 after the next boot.

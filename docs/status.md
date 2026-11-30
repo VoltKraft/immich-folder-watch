@@ -10,6 +10,12 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
+The RW-03 private Windows settings path now prepares its candidate on the
+profile volume, preserves the original and can restart the worker under the
+same lock. The native storage comparison covers both SQLite journal modes
+and failures before and after the active name changes. Native results for
+this implementation are pending. [Application receipt and recovery](rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile).
+
 RW-03 can reserve the original Windows configuration and safely withdraw
 that particular save after every original reader has exited. In native
 Windows x64 and ARM64 storage trials at `25249dd`, fresh processes verified
@@ -19,9 +25,8 @@ place. On the local x64 VM at `5304299` all 262 workspace tests and the
 four separate TLS and permission checks passed. Windows ARM64 passed
 264 native tests. Fedora and both Ubuntu targets passed 291 tests each.
 A separate local NTFS trial replaced the active name through its held
-directory and preserved the rollback ID after every reader closed. The
-next product step binds the new active file to the application receipt
-and restarts its worker.
+directory and preserved the rollback ID after every reader closed. That trial established the replacement flags
+used by the private Windows application path.
 [NTFS reservation and evidence](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile).
 
 At `a1e11e5` Windows x64 and ARM64 each passed all 18 native file-handle

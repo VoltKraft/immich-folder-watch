@@ -6,18 +6,36 @@ use ifw_persistence::{
 use std::{
     cell::Cell,
     fs,
-    os::unix::fs::{DirBuilderExt, MetadataExt},
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::{AtomicU64, Ordering},
 };
 
+#[cfg(target_os = "linux")]
 const SQL: &str = include_str!("../../../../tests/fixtures/legacy/linux/sqlite/sensitive.sql");
+#[cfg(windows)]
+const SQL: &str = include_str!("../../../../tests/fixtures/legacy/windows/sqlite/insensitive.sql");
 const ORIGINAL: &[u8] =
     b"immich: {serverApiUrl: 'https://original.invalid/api', apiKey: first-synthetic}\n";
 const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
 const PROFILE_ID: [u8; 32] = [77; 32];
+#[cfg(target_os = "linux")]
 const SOURCE: &str = "/ifw-published-restart/media";
+
+#[cfg(windows)]
+const SOURCE: &str = r"C:\IFW-PUBLISHED-RESTART\MEDIA";
+
+fn create_private_directory(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(path)
+    }
+    #[cfg(windows)]
+    {
+        fs::create_dir(path)
+    }
+}
 
 struct Fixture(PathBuf);
 
@@ -30,7 +48,7 @@ impl Fixture {
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
-            match fs::DirBuilder::new().mode(0o700).create(&p) {
+            match create_private_directory(&p) {
                 Ok(()) => return Self(p),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => continue,
                 Err(e) => panic!("private test directory: {e}"),
@@ -58,10 +76,7 @@ struct Publication {
 fn published() -> Publication {
     let fixture = Fixture::new();
     for child in ["profile", "backups"] {
-        fs::DirBuilder::new()
-            .mode(0o700)
-            .create(fixture.0.join(child))
-            .unwrap();
+        create_private_directory(&fixture.0.join(child)).unwrap();
     }
     let profile = fixture.0.join("profile");
     let backups = fixture.0.join("backups");
@@ -76,7 +91,8 @@ fn published() -> Publication {
         .sync_account_scope()
         .unwrap();
     // Populate the same four-table shipping fixture used by the persistence oracle.
-    let setup = Command::new("python3").args(["-I", "-c", r#"
+    let python = if cfg!(windows) { "python" } else { "python3" };
+    let setup = Command::new(python).args(["-I", "-c", r#"
 import sqlite3, sys
 with sqlite3.connect(sys.argv[1]) as db:
     db.executescript(sys.argv[2])
@@ -125,7 +141,9 @@ fn assert_lock_held(directory: &Path) {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn has_open_fd_for(path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
     let file = fs::metadata(path).unwrap();
     fs::read_dir("/proc/self/fd").unwrap().any(|entry| {
         // Other tests may close an unrelated descriptor during enumeration.
@@ -157,6 +175,7 @@ fn published_restart_keeps_the_writer_and_runs_startup_for_the_saved_account() {
             3,
             |time| {
                 assert_lock_held(&profile);
+                #[cfg(target_os = "linux")]
                 assert_eq!(
                     has_open_fd_for(&profile.join("sync-state.db")),
                     time.is_some()

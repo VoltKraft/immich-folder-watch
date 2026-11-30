@@ -1,7 +1,7 @@
 //! Keep a recoverable name for the admitted configuration on a private NTFS profile.
 use super::{
     AdmittedConfig, CONFIG, RecoveryDestination, RecoveryError, VerifiedGeneration, check_bytes,
-    create_private, measure_bytes, require_private, single_link,
+    create_private_child, measure_bytes, require_private, single_link,
 };
 use crate::{
     config_file::{PrivateProfileWriter, SETTINGS_TRANSACTION_RESERVATION as GUARD},
@@ -18,7 +18,7 @@ use std::{
 const ROLLBACK: &str = "ifw-rollback.yaml";
 const MAGIC: &[u8; 8] = b"IFWORG01";
 // The canonical NTFS spelling check enumerates the controlled profile.
-const PROFILE_ENTRY_LIMIT: usize = 4096;
+pub(super) const PROFILE_ENTRY_LIMIT: usize = 4096;
 const RECORD_LEN: usize = 8 + super::MANIFEST_LEN + 32 + 7 * 24;
 
 fn record_name(sequence: u64) -> String {
@@ -29,13 +29,15 @@ fn live_receipt_name(sequence: u64) -> String {
     format!("ifw-original-{sequence:016x}.receipt")
 }
 
-fn read_receipt(receipt: &mut safe_fs::VerifiedFile) -> Result<[u8; RECORD_LEN], RecoveryError> {
+pub(super) fn read_receipt<const N: usize>(
+    receipt: &mut safe_fs::VerifiedFile,
+) -> Result<[u8; N], RecoveryError> {
     require_private(&receipt.metadata()?)?;
-    if receipt.metadata()?.len() != RECORD_LEN as u64 {
+    if receipt.metadata()?.len() != N as u64 {
         return Err(RecoveryError::InvalidManifest);
     }
     receipt.rewind()?;
-    let mut bytes = [0; RECORD_LEN];
+    let mut bytes = [0; N];
     receipt.read_exact(&mut bytes)?;
     Ok(bytes)
 }
@@ -75,6 +77,7 @@ impl RecoveryDestination {
         generation: &VerifiedGeneration,
         save: &PreparedConfigSave,
     ) -> Result<(), RecoveryError> {
+        writer.directory().require_local_ntfs()?;
         let (_, database) = self.check_publication_input(writer, admitted, generation, save)?;
         let name = record_name(generation.sequence);
         let profile = writer.directory();
@@ -93,7 +96,7 @@ impl RecoveryDestination {
             return Err(RecoveryError::WrongGeneration);
         }
         let original = admitted.file.identity().to_bytes();
-        let mut file = create_private(&writer.profile().logical_path().join(anchor))?;
+        let mut file = create_private_child(profile, anchor)?;
         let receipt_id = FileIdentity::from_file(&file)?;
         let record = self.original_record(
             writer,
@@ -106,10 +109,10 @@ impl RecoveryDestination {
         file.write_all(&record)?;
         file.sync_all()?;
         let mut named = profile.open_single_link_file(anchor)?;
-        if named.identity() != receipt_id || read_receipt(&mut named)?[..] != record {
+        if named.identity() != receipt_id || read_receipt::<RECORD_LEN>(&mut named)?[..] != record {
             return Err(RecoveryError::InvalidManifest);
         }
-        let mut receipt = create_private(&self.path.join(&name))?;
+        let mut receipt = create_private_child(&self.directory, OsStr::new(&name))?;
         receipt.write_all(&record)?;
         receipt.sync_all()?;
         if self.read_original_record(generation.sequence)?[..] != record {
@@ -141,18 +144,19 @@ impl RecoveryDestination {
         let mut receipt = self
             .directory
             .open_single_link_file(OsStr::new(&record_name(sequence)))?;
-        let bytes = read_receipt(&mut receipt)?;
+        let bytes = read_receipt::<RECORD_LEN>(&mut receipt)?;
         single_link(&receipt)?;
         Ok(bytes)
     }
 
-    fn check_original(
+    pub(super) fn check_original(
         &self,
         writer: &PrivateProfileWriter,
         sequence: u64,
         approved: [u8; 32],
         withdraw: bool,
     ) -> Result<VerifiedGeneration, RecoveryError> {
+        writer.directory().require_local_ntfs()?;
         self.check_directory()?;
         self.require_separate_backup(writer.directory())?;
         let (stage, proposed_id) = self.checked_stage_identity(sequence)?;
@@ -192,7 +196,9 @@ impl RecoveryDestination {
             }
             profile.open_single_link_file(anchor)?
         };
-        if receipt.identity().to_bytes() != receipt_id || read_receipt(&mut receipt)? != record {
+        if receipt.identity().to_bytes() != receipt_id
+            || read_receipt::<RECORD_LEN>(&mut receipt)? != record
+        {
             return Err(RecoveryError::InvalidManifest);
         }
         if pinned {
@@ -264,18 +270,4 @@ pub fn inspect_settings_original(
     approved: [u8; 32],
 ) -> Result<VerifiedGeneration, CheckpointError> {
     recover_original(profile, backup_root, sequence, profile_id, approved, false)
-}
-
-/// Withdraw an NTFS reservation while the admitted original is still active.
-/// Recheck the original single-link configuration on return. Preserve the stage
-/// and receipt, including when confirming a previous withdrawal. Requires the
-/// same private ownership and independent selection as inspection.
-pub fn withdraw_settings_publication(
-    profile: &Path,
-    backup_root: &Path,
-    sequence: u64,
-    profile_id: [u8; 32],
-    approved: [u8; 32],
-) -> Result<VerifiedGeneration, CheckpointError> {
-    recover_original(profile, backup_root, sequence, profile_id, approved, true)
 }

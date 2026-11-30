@@ -2098,8 +2098,8 @@ Windows publication remain open. The separate [NTFS comparison](rw02-cross-sessi
 identifies the tested sharing and replacement flags on the local x64 VM.
 The [Windows original reservation](#reserving-the-original-configuration-on-a-private-ntfs-profile)
 binds the real writer and configuration handles before replacement.
-The remaining live publication must verify the new active object and keep
-the retired original reachable after every reader closes.
+The [private NTFS apply](#applying-checked-settings-on-a-private-windows-profile)
+also binds the replacement and the surviving original after its readers close.
 
 #### Reserving the original configuration on a private NTFS profile
 
@@ -2227,9 +2227,10 @@ tests and the application example after the missing seek trait was imported.
 The independent review of the corrected private reservation identified no
 remaining blocking source defect within its ownership and restart contract.
 
-This operation covers reservation and withdrawal before Windows replaces
-the active YAML. The actual replacement, recovery after replacement,
-power-loss durability and installed-profile cutover remain open.
+This original-only operation covers reservation and withdrawal before Windows
+replaces the active YAML. The separately versioned application operation below
+authorizes a specific replacement. Installed-profile admission and power-loss
+durability remain open.
 
 #### Replacing a two-link original through its held NTFS directory
 
@@ -2249,11 +2250,43 @@ The fixture used information class 65 and the replace and POSIX flags on
 one local NTFS volume. The self-contained
 `artifacts/rust/local-windows-server-2025-x64/20261130/ntfs-relative-replacement-01/qualified-inputs-and-evidence.zip`
 has SHA-256 `54f5b4b56458d6ed61e41b8cad37917cdcd9a1088e01b4b3fe43037080a6a3f9`.
-The remaining product work is to bind a candidate on the live volume to
-the application receipt and reconcile both sides of replacement before
-restarting the worker. Power-loss and installed-profile cutover remain open.
+The product now uses this NTFS operation under the private publication
+contract below. Power-loss and installed-profile cutover remain open.
 [Windows file information classes](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/ne-wdm-_file_information_class) ·
 [Rename structure and sharing flags](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information).
+
+#### Applying checked settings on a private Windows profile
+
+The settings session publishes the approved YAML after the original worker
+has drained and sealed a generation. The host owns the private directories
+and their ancestors, excludes other writers and supplies the profile ID,
+sequence and approved digest independently. The profile must reside on
+local NTFS. The backup directory may be on a separate volume that supports
+the private staging and backup operations.
+
+The backup root contains the sealed YAML and SQLite generation, checked
+proposal and `ifw-apply-<sequence>.manifest` (16 lowercase hexadecimal
+digits). Its 372-byte `IFWAPW01` record holds the 132-byte generation,
+proposal length and SHA-256, followed by eight 24-byte native identities.
+In order these identify the profile directory, backup directory, writer
+lock, admitted database, staged proposal, live receipt, original YAML and
+new YAML. The new YAML is copied onto the profile volume and read back.
+The checked names in the profile share the same per-sequence prefix.
+
+| State | Active YAML and rollback | Approval |
+| --- | --- | --- |
+| Prepared | The candidate has its own ID. The rollback name links to the original. | `.receipt` and `settings-transactions` name the same record. The guard is created first. |
+| Replaced, awaiting confirmation | `config.yaml` has the candidate ID. The rollback name holds the original ID and bytes. | The guard still blocks ordinary startup. |
+| Applied | Both survivors have one link each. The candidate name is absent. | The guard has been renamed to `.applied` and still shares the receipt ID. |
+| Withdrawn before replacement | The active original and the uninstalled candidate each have one name. | The receipt was renamed to `.withdrawn` before removal of the rollback link and guard. |
+
+A fresh owner checks both identities even for identical YAML. It can finish
+an acknowledged decision after a process exit. After replacement it may
+only confirm that replacement. An older approval cannot withdraw a later
+save. A successfully drained session can reopen the published settings and
+start a worker under its existing lock, with a fresh backup sequence.
+The earlier `IFWORG01` format still authorizes only its original reservation.
+See the [native storage checks](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
 
 #### Linux configuration replacement after process termination
 

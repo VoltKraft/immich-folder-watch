@@ -357,7 +357,10 @@ For the Windows private settings recovery test, retain the approved digest
 and sequence from the first process. Run inspection and withdrawal in fresh
 processes against the same private NTFS profile and backup root. The
 [reservation format and ordering](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile)
-identify the expected files before and after withdrawal.
+identify the expected files before and after withdrawal. For a checked apply,
+exercise the original reader on both sides of NTFS replacement and restart
+the worker under its held lock. Keep the [application receipt](rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile)
+with both YAML generations and the shipping SQLite readbacks.
 
 The product library in `rust/apps/immich-folder-watch` composes local settings
 validation with the server reachability and API key checks. Its

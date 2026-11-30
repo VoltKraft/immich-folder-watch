@@ -13,18 +13,19 @@ WINDOWS_ONLY = {
     "rust/crates/desktop-platform-log/src/windows.rs",
     "rust/crates/ifw-http/src/windows_settings.rs",
     "rust/crates/ifw-persistence/src/recovery/settings_original.rs",
+    "rust/crates/ifw-persistence/src/recovery/settings_publish_windows.rs",
+    "rust/crates/ifw-persistence/tests/recovery_set/settings_apply_windows.rs",
     "rust/crates/ifw-persistence/tests/recovery_set/settings_original_windows.rs",
 }
 LINUX_ONLY = {
     "rust/apps/immich-folder-watch/src/linux_launch_path.rs",
     "rust/apps/immich-folder-watch/src/linux_legacy.rs",
-    "rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs",
     "rust/crates/ifw-http/src/digest_proxy.rs",
     "rust/crates/ifw-persistence/src/recovery/settings_publish.rs",
     "rust/crates/ifw-persistence/tests/recovery_set/settings_publish.rs",
     "rust/crates/safe-fs/src/linux.rs",
 }
-TRACKED = WINDOWS_ONLY | LINUX_ONLY | {SHARED_PATH}
+TRACKED = WINDOWS_ONLY | LINUX_ONLY | {SHARED_PATH, "rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs"}
 
 
 class SemanticCoverageTests(unittest.TestCase):
@@ -38,7 +39,7 @@ class SemanticCoverageTests(unittest.TestCase):
                 report = header + "".join(csv_rows)
                 self.assertEqual(read_coverage(io.StringIO(report), TRACKED, target), rows)
 
-                for name in LINUX_ONLY:
+                for name in TRACKED:
                     other = "active" if name in skipped else "cfg-skipped"
                     with self.subTest(path=name), self.assertRaises(ValueError):
                         read_coverage(io.StringIO(report.replace(f"{name},{rows[name]}", f"{name},{other}")), TRACKED, target)

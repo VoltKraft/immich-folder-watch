@@ -324,7 +324,6 @@ fn recover_original(
     Ok(())
 }
 
-#[cfg(target_os = "linux")]
 fn publish_settings(
     area: &Path,
     startup: StartupProfile<'_>,
@@ -433,7 +432,6 @@ fn publish_settings(
     Ok(())
 }
 
-#[cfg(target_os = "linux")]
 fn print_publication(applied: &ifw_persistence::recovery::AppliedSettings) {
     println!(
         "{{\"sequence\":{},\"original\":{:?},\"published\":{:?},\"snapshot\":{:?}}}",
@@ -444,7 +442,6 @@ fn print_publication(applied: &ifw_persistence::recovery::AppliedSettings) {
     );
 }
 
-#[cfg(target_os = "linux")]
 fn reopen_published(directory: &str, approved: &str) -> Result<(), Box<dyn Error>> {
     // Independent SHA-256 reference for the fixed synthetic URL, newline and API key.
     const EDITED_SCOPE: &str = "00e240ac122c8bca6703a16802ec51b52407f72ad2e69cb8380c9c9f7b0f589f";
@@ -471,7 +468,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     {
         return recover_original(mode, directory, sequence, id, approved);
     }
-    #[cfg(target_os = "linux")]
     if let [mode, directory, sequence, id, approved] = supplied.as_slice()
         && mode == "--resume-publish"
     {
@@ -486,7 +482,6 @@ fn main() -> Result<(), Box<dyn Error>> {
         print_publication(&result);
         return Ok(());
     }
-    #[cfg(target_os = "linux")]
     if let [mode, directory, approved] = supplied.as_slice()
         && mode == "--reopen-published"
     {
@@ -511,13 +506,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         Some((flag, rest))
             if matches!(
                 flag.as_str(),
-                "--contend" | "--reserved-start" | "--reserve-at-clear"
-            ) || (cfg!(target_os = "linux")
-                && matches!(
-                    flag.as_str(),
-                    "--publish-settings" | "--publish-and-restart"
-                ))
-                || (cfg!(windows) && flag == "--reserve-original") =>
+                "--contend"
+                    | "--reserved-start"
+                    | "--reserve-at-clear"
+                    | "--publish-settings"
+                    | "--publish-and-restart"
+            ) || (cfg!(windows) && flag == "--reserve-original") =>
         {
             (Some(flag.as_str()), rest)
         }
@@ -565,7 +559,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     if mode == Some("--reserve-original") {
         return reserve_original(area, startup_profile(sequence), cutoff);
     }
-    #[cfg(target_os = "linux")]
     if matches!(mode, Some("--publish-settings" | "--publish-and-restart")) {
         return publish_settings(
             area,

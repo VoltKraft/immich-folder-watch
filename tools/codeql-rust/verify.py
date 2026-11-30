@@ -16,6 +16,8 @@ CFG_SKIPPED = {
         "crates/desktop-platform-log/src/windows.rs",
         "crates/ifw-http/src/windows_settings.rs",
         "crates/ifw-persistence/src/recovery/settings_original.rs",
+        "crates/ifw-persistence/src/recovery/settings_publish_windows.rs",
+        "crates/ifw-persistence/tests/recovery_set/settings_apply_windows.rs",
         "crates/ifw-persistence/tests/recovery_set/settings_original_windows.rs",
         "crates/safe-fs/src/legacy_config_path.rs",
         "crates/safe-fs/src/windows.rs",
@@ -23,7 +25,6 @@ CFG_SKIPPED = {
     "x86_64-pc-windows-msvc": {
         "apps/immich-folder-watch/src/linux_launch_path.rs",
         "apps/immich-folder-watch/src/linux_legacy.rs",
-        "apps/immich-folder-watch/src/storage_session/published_restart_tests.rs",
         "crates/ifw-http/src/digest_proxy.rs",
         "crates/ifw-persistence/src/recovery/settings_publish.rs",
         "crates/ifw-persistence/tests/recovery_set/settings_publish.rs",

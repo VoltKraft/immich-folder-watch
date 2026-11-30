@@ -7,6 +7,7 @@ from pathlib import Path
 import shutil
 import sqlite3
 import stat
+import subprocess
 
 from evidence import sha256, write_json
 from product_initialization import ROOT, RUNTIME_VERSION, comparable, standalone, state
@@ -111,8 +112,13 @@ def check_reserved_start(app, area, journal, phase, external_id, approved, accou
 
 
 def stage_file_id(path):
+    with path.open("rb") as file:
+        return held_file_id(file)
+
+
+def held_file_id(file):
     if os.name != "nt":
-        meta = path.stat()
+        meta = os.fstat(file.fileno())
         return (os.major(meta.st_dev) << 32) | os.minor(meta.st_dev), meta.st_ino
     # The NTFS fixture's full volume serial and 128-bit file ID are available by handle.
     import ctypes
@@ -122,9 +128,8 @@ def stage_file_id(path):
     get_info.argtypes = [wintypes.HANDLE, ctypes.c_int, wintypes.LPVOID, wintypes.DWORD]
     get_info.restype = wintypes.BOOL
     data = ctypes.create_string_buffer(24)
-    with path.open("rb") as file:
-        if not get_info(msvcrt.get_osfhandle(file.fileno()), 18, data, len(data)):
-            raise ctypes.WinError(ctypes.get_last_error())
+    if not get_info(msvcrt.get_osfhandle(file.fileno()), 18, data, len(data)):
+        raise ctypes.WinError(ctypes.get_last_error())
     return int.from_bytes(data.raw[:8], "little"), int.from_bytes(data.raw[8:], "little")
 
 
@@ -395,7 +400,108 @@ def check_windows_original(parent, journal, source_snapshot, raw, account, app, 
                           "file-inventories", "active", "sealed")}}
 
 
-def check_linux_publication(parent, journal, source_snapshot, raw, account, app, verifier, csharp, identity, env):
+def open_publication_control(path):
+    if os.name != "nt":
+        return path.open("rb")
+    import _winapi
+    import msvcrt
+    # The observer follows the original object through replacement. Python's
+    # ordinary CRT reader on Windows would deny delete sharing on config.yaml.
+    handle = _winapi.CreateFile(str(path), 0x80000000, 7, 0, 3, 0, 0)
+    try:
+        fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
+    except OSError:
+        _winapi.CloseHandle(handle)
+        raise
+    return os.fdopen(fd, "rb")
+
+
+def check_interrupted_windows_publication(parent, journal, source_snapshot, raw, account, app, env):
+    area = marked(parent / "interrupted-publication")
+    profile = marked(area / "profile")
+    (area / "backups").mkdir()
+    for name in ("Média", "second"):
+        (profile / name).mkdir()
+    active = profile / "config.yaml"
+    active.write_bytes(raw)
+    database = profile / "sync-state.db"
+    shutil.copyfile(standalone(source_snapshot), database)
+    seq = 402
+    prefix = f"ifw-apply-{seq:016x}"
+    rollback, candidate = (profile / (prefix + tail) for tail in (".rollback.yaml", ".candidate.yaml"))
+    guard = profile / "settings-transactions"
+    archive = profile / (prefix + ".applied")
+    receipt = profile / (prefix + ".receipt")
+    external_id = hashlib.sha256(f"synthetic-interrupted-publish/{journal}".encode()).hexdigest()
+    startup = [area, journal, "2", external_id, sha256(active), account]
+    resume = [app, "--resume-publish", area, str(seq), external_id]
+    old_id = stage_file_id(active)
+
+    def refused(args, name, reasons):
+        result = subprocess.run(args, cwd=ROOT, env=env, capture_output=True, timeout=120)
+        (area / (name + ".log")).write_bytes(result.stderr)
+        if result.returncode != 1 or result.stdout or not any(reason in result.stderr for reason in reasons):
+            raise ValueError(f"Unexpected outcome of {name}: exit {result.returncode}")
+
+    with closing(sqlite3.connect(database)) as keeper:
+        if keeper.execute(f"PRAGMA journal_mode={journal}").fetchone() != (journal,):
+            raise ValueError("Unexpected journal for the interrupted NTFS save")
+        if journal == "wal":
+            keeper.execute("PRAGMA wal_autocheckpoint=0")
+            keeper.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        main_digest = sha256(database)
+        set_size(keeper, 747)
+        if journal == "wal" and (sha256(database) != main_digest or Path(str(database) + "-wal").stat().st_size <= 32):
+            raise ValueError("Expected the interrupted-save marker in the committed WAL")
+        # The CRT reader denies delete sharing on this specific name. The product
+        # must leave its complete intent for a fresh process after the rename fails.
+        with active.open("rb") as reader:
+            refused([app, "--publish-settings", *startup], "active-held", [b"PublicationUncertain"])
+            checked = (area / "checked.yaml").read_bytes()
+            approved = hashlib.sha256(checked).hexdigest()
+            new_id = stage_file_id(candidate)
+            if (checked == raw or stage_file_id(active) != old_id or stage_file_id(rollback) != old_id
+                    or reader.read() != raw or candidate.read_bytes() != checked or new_id == old_id
+                    or active.stat().st_nlink != 2 or not receipt.samefile(guard) or archive.exists()):
+                raise ValueError("Refused native replacement changed the original or lost its recovery intent")
+        if stage_file_id(active) != old_id:
+            raise ValueError("Closing the denying reader changed the live file")
+        with guard.open("rb") as owner:
+            record = owner.read()
+            # Permit real replacement but deny retirement of its guard. The next
+            # process must see the new active file and leave it in place.
+            refused([*resume, approved], "guard-held", [b"InvalidFile", b"PublicationUncertain"])
+            if (stage_file_id(active) != new_id or active.read_bytes() != checked or candidate.exists()
+                    or stage_file_id(rollback) != old_id or rollback.read_bytes() != raw
+                    or rollback.stat().st_nlink != 1 or active.stat().st_nlink != 1
+                    or not receipt.samefile(guard) or sha256(receipt) != hashlib.sha256(record).hexdigest()):
+                raise ValueError("The lost guard acknowledgement did not preserve the replaced configuration")
+            blocked = command([app, "--reserved-start", *startup], env, area / "reserved-start.json")
+            if (blocked["refused"] != "settings-transaction-reservation-present"
+                    or any(blocked[key] for key in ("historyCallbacks", "clearCallbacks", "clockCallbacks"))):
+                raise ValueError("Ordinary startup admitted the pending replacement")
+        before = reserved_inputs(area)
+        refused([*resume, hashlib.sha256(raw).hexdigest()], "wrong-approval", [b"ConfigApprovalMismatch"])
+        if before != reserved_inputs(area):
+            raise ValueError("A stale approval changed a pending replacement")
+        confirmed = command([*resume, approved], env, area / "resumed.json")
+        repeated = command([*resume, approved], env, area / "repeated.json")
+        snapshot = area / f"backups/ifw-backup-{seq:016x}/snapshot.db"
+        control = area / "live-control.db"
+        with closing(sqlite3.connect(control)) as target:
+            keeper.backup(target)
+        if (confirmed != repeated or confirmed["sequence"] != seq
+                or bytes(confirmed["published"]).hex() != approved or bytes(confirmed["original"]).hex() != sha256(rollback)
+                or bytes(confirmed["snapshot"]).hex() != sha256(snapshot) or state(snapshot) != state(control)
+                or guard.exists() or not receipt.samefile(archive) or receipt.read_bytes() != record
+                or stage_file_id(active) != new_id or stage_file_id(rollback) != old_id):
+            raise ValueError("Fresh recovery did not confirm both identities, the sealed database and the active YAML")
+    return {"sequence": seq, "originalId": old_id, "candidateId": new_id, "approved": approved,
+            "receipt": sha256(receipt), "rollback": sha256(rollback), "snapshot": sha256(snapshot),
+            "errors": {name: sha256(area / (name + ".log")) for name in ("active-held", "guard-held", "wrong-approval")}}
+
+
+def check_publication(parent, journal, source_snapshot, raw, account, app, verifier, csharp, identity, env):
     # Give this exchange its own mutable profile. The preceding stages, discards
     # and continued sessions retain their original config and sealed generations.
     area = marked(parent / "publication")
@@ -413,8 +519,10 @@ def check_linux_publication(parent, journal, source_snapshot, raw, account, app,
     size = 742
     edited_account = hashlib.sha256(b"https://edited.example.invalid/api\nsynthetic-edited-key").hexdigest()
     baseline = area / "checkpoint-control.db"
-    with config.open("rb") as original, closing(sqlite3.connect(source)) as keeper:
-        original_id = stage_file_id(config)
+    with open_publication_control(config) as original, closing(sqlite3.connect(source)) as keeper:
+        original_id = held_file_id(original)
+        if original_id != stage_file_id(config):
+            raise ValueError("The control did not open the active configuration")
         if keeper.execute(f"PRAGMA journal_mode={journal}").fetchone() != (journal,):
             raise ValueError("Unexpected journal for the publication trial")
         if journal == "wal":
@@ -431,8 +539,9 @@ def check_linux_publication(parent, journal, source_snapshot, raw, account, app,
         approved = hashlib.sha256(raw).hexdigest()
         applied = command([app, "--publish-and-restart", area, journal, "2", profile_id, approved, account],
                           env, area / "applied.json")
-        retained = profile / f"ifw-applied-{seq:016x}" / "exchange.yaml"
-        if (not os.path.samestat(os.fstat(original.fileno()), retained.stat()) or original.read() != raw
+        retained = (profile / f"ifw-apply-{seq:016x}.rollback.yaml" if os.name == "nt"
+                    else profile / f"ifw-applied-{seq:016x}" / "exchange.yaml")
+        if (held_file_id(original) != stage_file_id(retained) or original.read() != raw
                 or retained.read_bytes() != raw or original_id == stage_file_id(config)
                 or config.stat().st_nlink != 1 or retained.stat().st_nlink != 1):
             raise ValueError("Publication lost the original held file or did not exchange the active entry")
@@ -460,6 +569,10 @@ def check_linux_publication(parent, journal, source_snapshot, raw, account, app,
     restarted = inspect_generation(area, restarted_seq, profile_id, verifier, env,
                                    {**receipt, "backup": restart_snapshot}, state_before, checked)
 
+    confirmed = command([app, "--resume-publish", area, str(seq), profile_id, published], env, area / "confirmed.json")
+    if (confirmed != applied or not retained.is_file() or stage_file_id(retained) != original_id
+            or retained.read_bytes() != raw or retained.stat().st_nlink != 1):
+        raise ValueError("Fresh recovery did not confirm the same save and surviving rollback file")
     reopened = command([app, "--reopen-published", area, published], env, area / "rust-editor.json")
     if reopened != {"sha256": published, "accountMatched": True}:
         raise ValueError("The fresh Rust editor did not load the published account")
@@ -473,7 +586,8 @@ def check_linux_publication(parent, journal, source_snapshot, raw, account, app,
     rollback = marked(area / "shipping-rollback")
     shutil.copyfile(snapshot, rollback / "sync-state.db")
     shutil.copyfile(generation / "config.yaml", rollback / "config.yaml")
-    shipping = command([*csharp, "--read-recovery-profile", rollback, "sensitive"], env, area / "shipping-rollback.json")
+    case_mode = "insensitive" if os.name == "nt" else "sensitive"
+    shipping = command([*csharp, "--read-recovery-profile", rollback, case_mode], env, area / "shipping-rollback.json")
     if (any(shipping[k] != v for k, v in identity.items()) or shipping["bytes"] != size or shipping["history"] != COMPLETED
             or shipping["language"] != "DE" or shipping["sources"] != 2 or shipping["entries"] != 2
             or state(rollback / "sync-state.db") != state_before
@@ -623,10 +737,11 @@ def run(output, app, verifier, assembly, dotnet, env, os_name, arch):
         cases[journal] = {"profileId": external_id, "configSha256": approved["sha256"],
                           "generations": generations, "reservationChecks": reservation_checks, "settingsStages": stages,
                           "settingsDiscards": discards, "continuedAfterDiscard": continuations}
-        if os_name == "linux":
-            cases[journal]["publication"] = check_linux_publication(
-                area, journal, post / "snapshot.db", raw, account, app, verifier, csharp, identity, env)
+        cases[journal]["publication"] = check_publication(
+            area, journal, post / "snapshot.db", raw, account, app, verifier, csharp, identity, env)
         if os_name == "windows":
+            cases[journal]["interruptedPublication"] = check_interrupted_windows_publication(
+                area, journal, post / "snapshot.db", raw, account, app, env)
             cases[journal]["originalReservation"] = check_windows_original(
                 area, journal, post / "snapshot.db", raw, account, app, verifier, csharp, identity, env)
     if any(sha256(file) != programs[file.name] for file in (app, verifier, assembly, core)):

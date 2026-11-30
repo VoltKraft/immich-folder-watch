@@ -6,6 +6,10 @@ mod settings_publish;
 #[path = "recovery_set/settings_original_windows.rs"]
 mod settings_original_windows;
 
+#[cfg(windows)]
+#[path = "recovery_set/settings_apply_windows.rs"]
+mod settings_apply_windows;
+
 #[path = "recovery_set/settings_discard.rs"]
 mod settings_discard;
 
@@ -65,29 +69,34 @@ fn private_directory(path: &Path) -> io::Result<()> {
 struct Profile(PathBuf);
 impl Profile {
     fn new() -> Self {
+        Self::new_in(&std::env::temp_dir())
+    }
+
+    fn reserve(parent: &Path) -> Self {
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         loop {
-            let path = std::env::temp_dir().join(format!(
+            let path = parent.join(format!(
                 "ifw-recovery-{}-{}",
                 std::process::id(),
                 NEXT.fetch_add(1, Ordering::Relaxed)
             ));
             match private_directory(&path) {
-                Ok(()) => {
-                    let p = Self(path);
-                    private_directory(&p.profile()).unwrap();
-                    private_directory(&p.backups()).unwrap();
-                    fs::write(p.config(), CONFIG).unwrap();
-                    Connection::open(p.database())
-                        .unwrap()
-                        .execute_batch(SQL)
-                        .unwrap();
-                    return p;
-                }
+                Ok(()) => return Self(path),
                 Err(error) if error.kind() == ErrorKind::AlreadyExists => continue,
                 Err(error) => panic!("private recovery fixture: {error}"),
             }
         }
+    }
+    fn new_in(parent: &Path) -> Self {
+        let p = Self::reserve(parent);
+        private_directory(&p.profile()).unwrap();
+        private_directory(&p.backups()).unwrap();
+        fs::write(p.config(), CONFIG).unwrap();
+        Connection::open(p.database())
+            .unwrap()
+            .execute_batch(SQL)
+            .unwrap();
+        p
     }
     fn profile(&self) -> PathBuf {
         self.0.join("profile")
