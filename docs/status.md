@@ -26,6 +26,21 @@ result is `artifacts/rust/prototype/5418da6/gnome-import/result.json`
 The Linux workspace passed 372 tests and all four opt-in TLS tests passed
 separately. Clippy passed for the product and filesystem crates.
 
+The Ubuntu 24.04 x64 guest used separate ext4 filesystems for the per-user
+registry and the destination, with a donor created by the signed GNOME
+Flatpak. The host killed the running VM after each acknowledgement. Across
+three boots the worker reopened the registered destination, refused a second
+one, and restored checkpoint `639316745695204858`. Its four SQLite tables
+and row IDs matched the live database. The acknowledged account clock, the
+two original media identities and both mappings survived. The next scan
+reported two unchanged photos and zero uploads. An independent replay matched
+the host's acknowledgements with both guest receipts. The native result is
+`artifacts/rust/prototype/5418da6/linux-x64/import-powercut-xysj1a61/result.json`
+(SHA-256 `05317fc1283d89a2c036e49deefb3ba5a53fc01b052821c6a91f950a2b326430`).
+The preliminary guest exited before import because its Flatpak inventory
+failed. The passing run used the installed Ubuntu packages and a private
+D-Bus session. [Linux cold-boot procedure](../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md).
+
 ### Installed-profile switch on x64
 
 The Linux x64 package at `b559a55` is

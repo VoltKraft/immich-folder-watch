@@ -32,6 +32,14 @@ The ordinary Rust desktop opens the imported profile under GNOME Wayland, automa
 
 While the returning .NET desktop still runs, the fixture uninstalls its Flatpak. It launches Rust with a separate XDG runtime whose `flatpak ps` inventory is empty. The running .NET desktop must still block the Rust scan. After the desktop quits, the replaced source generation must also block that scan. `inputs.json` identifies both Rust executables, the signed release and the test sources. `result.json` records the installed apphost, both GNOME processes and their watchers, the database rows and the recovery receipt. The protected original and the returned shipping generation are under `run/retired-source` and `run/resumed-profile`.
 
+The import trial also runs a second copy of the retired donor in a private
+home. A test-only shared library returns an I/O error when the packaged worker
+flushes one selected directory. It checks refusal at creation of the registry,
+publication of the claim, its retry, the final rename, the import retry with
+a visible destination, and an ordinary desktop profile read. Once writes
+succeed again, the original directory identity and claim must match. See the
+[cold-boot trial](powercut-linux/README.md) for the corresponding guest stops.
+
 ### Switching a running Flatpak deployment
 
 To follow the shipping-created database through both the update and the return to 3.0.4, use the [same-profile procedure](same-profile.md). It checks the second transfer in the returned WAL.
