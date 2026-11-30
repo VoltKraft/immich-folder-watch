@@ -117,7 +117,17 @@ python3 -IB tools/rust-qa/prototype/checkpoint_deletion.py /path/to/immich-folde
 The observer moves the uploaded file out of the watched folder, retains
 a separate copy of its bytes, and removes the original. It compares the
 exact trash request, tombstone lifetime, account clock and unchanged control
-file across the two exports.
+file across the two exports. Add `--repair-dates` to edit the surviving photo's
+remote timestamps. The normal worker corrects the local file and seals a
+third generation. The observer checks the file identity, the original bytes,
+the transfer history and the physical mapping row in that generation.
+The [installed desktop trial](shipping-handover/README.md) resumes a disposable
+copy, downloads another original and restarts the shipping application.
+
+For background tray status, add `--check-tray` to the GNOME desktop trial.
+It observes the application's StatusNotifierItem while the editor is closed,
+holds an upload to inspect the queue, and compares the completed time with
+the persistent account clock.
 
 ## Named album mirrors with an independent source
 

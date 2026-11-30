@@ -197,7 +197,8 @@ def exercise(report, inputs):
                     errors["editor"] = str(exc)
             try:
                 if inputs.get("tray"):
-                    report["gui"] = runpy.run_path(str(HERE / "windows_tray.py"))["trial"](work / GUI, work / "tray-profile")
+                    report["gui"] = runpy.run_path(str(HERE / "windows_tray.py"))["trial"](
+                        work / GUI, work / "tray-profile", inputs.get("connectionTools", False))
                 else:
                     report["gui"] = observe_gui(work / GUI, work / "gui-profile")
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:

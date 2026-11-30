@@ -5,11 +5,13 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::mpsc::TrySendError;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use zbus::{
     Connection,
     connection::Builder,
     fdo, interface,
+    object_server::SignalEmitter,
     zvariant::{ObjectPath, OwnedValue},
 };
 
@@ -69,7 +71,9 @@ impl Application {
         self.control.send(command)
     }
 }
-struct Item(Actions);
+const ITEM_PATH: &str = "/StatusNotifierItem";
+type Pixmap = (i32, i32, &'static [u8]);
+struct Item(Actions, Arc<Mutex<String>>);
 #[interface(name = "org.kde.StatusNotifierItem")]
 impl Item {
     #[zbus(property)]
@@ -89,7 +93,7 @@ impl Item {
         "Active"
     }
     #[zbus(property)]
-    fn icon_pixmap(&self) -> Vec<(i32, i32, &'static [u8])> {
+    fn icon_pixmap(&self) -> Vec<Pixmap> {
         let mut input = include_bytes!("../../../tools/rust-qa/gui/src/tray-icon.argb").as_slice();
         [16, 22, 32, 48, 64]
             .into_iter()
@@ -100,6 +104,17 @@ impl Item {
             })
             .collect()
     }
+    #[zbus(property(emits_changed_signal = "false"))]
+    fn tool_tip(&self) -> (&'static str, Vec<Pixmap>, &'static str, String) {
+        (
+            "",
+            Vec::new(),
+            "Immich Folder Watch",
+            self.1.lock().expect("tray tooltip").clone(),
+        )
+    }
+    #[zbus(signal)]
+    async fn new_tool_tip(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
     #[zbus(property)]
     fn menu(&self) -> ObjectPath<'static> {
         ObjectPath::from_static_str_unchecked(menu::PATH)
@@ -118,6 +133,7 @@ impl Item {
 }
 
 pub(crate) struct Primary {
+    tooltip: Arc<Mutex<String>>,
     language: std::sync::Arc<std::sync::Mutex<(u32, bool)>>,
     appearance: std::sync::Arc<std::sync::Mutex<appearance::Appearance>>,
     last_appearance: Option<appearance::Appearance>,
@@ -126,6 +142,26 @@ pub(crate) struct Primary {
     _connection: Connection,
 }
 impl Primary {
+    pub(crate) fn set_tooltip(&self, text: String) {
+        let mut tooltip = self.tooltip.lock().expect("tray tooltip");
+        if *tooltip == text {
+            return;
+        }
+        *tooltip = text;
+        drop(tooltip);
+        let bus = self._connection.clone();
+        self._connection
+            .executor()
+            .spawn(
+                async move {
+                    if let Ok(emitter) = SignalEmitter::new(&bus, ITEM_PATH) {
+                        let _ = Item::new_tool_tip(&emitter).await;
+                    }
+                },
+                "tray tooltip change",
+            )
+            .detach();
+    }
     pub(crate) fn notify(&self, body: &'static str, problem: bool) {
         let bus = self._connection.clone();
         bus.executor()
@@ -213,6 +249,10 @@ async fn election(
     });
     let name = format!("io.github.voltkraft.ImmichFolderWatch.Prototype.p{hash:016x}");
     let action = Actions(control.clone());
+    let tooltip = Arc::new(Mutex::new(
+        crate::model::TrayStatus::new(crate::language::system_german(), None, false, None, 0)
+            .text(),
+    ));
     let language =
         std::sync::Arc::new(std::sync::Mutex::new((1, crate::language::system_german())));
     let connection = Builder::session()?
@@ -225,7 +265,7 @@ async fn election(
             },
         )?
         .serve_at(menu::PATH, menu::Menu(action.clone(), language.clone()))?
-        .serve_at("/StatusNotifierItem", Item(action))?
+        .serve_at(ITEM_PATH, Item(action, tooltip.clone()))?
         .build()
         .await?;
     match connection
@@ -274,6 +314,7 @@ async fn election(
     .ok();
     let watcher = watcher::Watcher::start(&connection, control, name).await;
     Ok(Some(Primary {
+        tooltip,
         language,
         appearance,
         last_appearance: None,

@@ -1,5 +1,66 @@
 use serde_json::{Map, Value, json};
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct TrayStatus {
+    pub german: bool,
+    pub reachable: Option<bool>,
+    pub checking: bool,
+    pub pending: u64,
+    last_minute_utc: Option<(u8, u8)>,
+}
+
+impl TrayStatus {
+    pub(crate) fn new(
+        german: bool,
+        reachable: Option<bool>,
+        checking: bool,
+        stamp: Option<&str>,
+        pending: u64,
+    ) -> Self {
+        // The worker serializes its account clock as an ISO timestamp in UTC.
+        let last_minute_utc = stamp.and_then(|value| {
+            let value = value.strip_suffix("+00:00")?;
+            let (_, time) = value.split_once('T')?;
+            let mut parts = time.split(':');
+            let hour = parts.next()?.parse::<u8>().ok()?;
+            let minute = parts.next()?.parse::<u8>().ok()?;
+            (hour < 24 && minute < 60).then_some((hour, minute))
+        });
+        Self {
+            german,
+            reachable,
+            checking,
+            pending,
+            last_minute_utc,
+        }
+    }
+
+    pub(crate) fn text(self) -> String {
+        let labels = if self.german {
+            ("Server-Verbindung", "Letzter Sync", "Warteschlange")
+        } else {
+            ("Server Connection", "Last Sync", "Queue")
+        };
+        let state = match (self.reachable, self.checking, self.german) {
+            (Some(true), _, _) => "OK",
+            (Some(false), _, true) => "Fehler",
+            (Some(false), _, false) => "Error",
+            (None, true, true) => "Prüfe…",
+            (None, true, false) => "Checking…",
+            (None, false, true) => "Unbekannt",
+            (None, false, false) => "Unknown",
+        };
+        let time = self.last_minute_utc.map_or_else(
+            || "—".to_owned(),
+            |(hour, minute)| format!("{hour:02}:{minute:02} UTC"),
+        );
+        format!(
+            "{}: {state}\n{}: {time}\n{}: {}",
+            labels.0, labels.1, labels.2, self.pending
+        )
+    }
+}
+
 /// Keep new configuration fields and the original revision intact when editing a known field.
 /// The backend withholds the stored key. A blank replacement preserves it during Save.
 #[derive(Default)]
@@ -105,6 +166,38 @@ pub fn media_summary(report: &Value) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tray_uses_account_time_and_localized_worker_state() {
+        let stamp = Some("2026-11-30T18:07:58.0000000+00:00");
+        let status = TrayStatus::new(false, Some(true), false, stamp, 23);
+        assert_eq!(
+            status.text(),
+            "Server Connection: OK\nLast Sync: 18:07 UTC\nQueue: 23"
+        );
+        assert_eq!(
+            status,
+            TrayStatus::new(
+                false,
+                Some(true),
+                false,
+                Some("2026-11-30T18:07:59.1234567+00:00"),
+                23
+            )
+        );
+        assert_eq!(
+            TrayStatus::new(true, Some(false), false, stamp, 0).text(),
+            "Server-Verbindung: Fehler\nLetzter Sync: 18:07 UTC\nWarteschlange: 0"
+        );
+        assert_eq!(
+            TrayStatus::new(true, None, true, None, 0).text(),
+            "Server-Verbindung: Prüfe…\nLetzter Sync: —\nWarteschlange: 0"
+        );
+        assert_eq!(
+            TrayStatus::default().text(),
+            "Server Connection: Unknown\nLast Sync: —\nQueue: 0"
+        );
+    }
 
     #[test]
     fn ordinary_save_retains_the_revision_future_settings_and_original_server_key() {

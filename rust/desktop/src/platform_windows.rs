@@ -13,7 +13,7 @@ use std::{
     os::windows::io::OwnedHandle,
     path::Path,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc,
     },
@@ -27,8 +27,17 @@ pub(crate) struct Primary {
     window: Arc<AtomicUsize>,
     available: Arc<AtomicBool>,
     german: Arc<AtomicBool>,
+    tooltip: Arc<Mutex<String>>,
 }
 impl Primary {
+    pub(crate) fn set_tooltip(&self, text: String) {
+        let mut tooltip = self.tooltip.lock().expect("tray tooltip");
+        if *tooltip != text {
+            *tooltip = text;
+            drop(tooltip);
+            tray::wake(self.window.load(Ordering::Acquire));
+        }
+    }
     pub(crate) fn notify(&self, body: &'static str, problem: bool) {
         if self.tray_available() {
             tray::notify(self.window.load(Ordering::Acquire), body, problem);
@@ -75,6 +84,9 @@ fn election(profile: &Path, background: bool, control: Control) -> io::Result<Op
     let available = Arc::new(AtomicBool::new(false));
     let window = Arc::new(AtomicUsize::new(0));
     let german = Arc::new(AtomicBool::new(instance::german()));
+    let tooltip = Arc::new(Mutex::new(
+        crate::model::TrayStatus::new(german.load(Ordering::Relaxed), None, false, None, 0).text(),
+    ));
     let (ready, started) = mpsc::sync_channel(1);
     let owner = tray::Owner {
         stop: stop.clone(),
@@ -82,6 +94,7 @@ fn election(profile: &Path, background: bool, control: Control) -> io::Result<Op
         available: available.clone(),
         window: window.clone(),
         german: german.clone(),
+        tooltip: tooltip.clone(),
         control,
     };
     let thread = thread::Builder::new()
@@ -98,6 +111,7 @@ fn election(profile: &Path, background: bool, control: Control) -> io::Result<Op
         available,
         window,
         german,
+        tooltip,
     };
     started
         .recv()

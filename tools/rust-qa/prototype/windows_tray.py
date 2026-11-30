@@ -1,17 +1,83 @@
 """Observe retained editor activation and physical Explorer menu input in the disposable console."""
+import hashlib
+from http.server import ThreadingHTTPServer
+import json
 import os
 from pathlib import Path
 import runpy
+import sqlite3
+import subprocess
+import threading
+import time
+from contextlib import closing
 
 
-def trial(program, profile):
+def trial(program, profile, live_status=False):
     host = runpy.run_path(str(Path(__file__).with_name("windows_guest.py")))
     host["preflight"]()
     program, profile = Path(program).resolve(), Path(profile).resolve()
     if program.name != "immich-folder-watch.exe" or profile.parent != program.parent or profile.exists():
         raise ValueError("Expected the staged prototype and a new sibling disposable profile")
     env = {**os.environ, "IFW_TRAY_GUI": str(program), "IFW_TRAY_PROFILE": str(profile)}
-    return host["run_ps"](SCRIPT, timeout=150, env=env)
+    if not live_status:
+        return host["run_ps"](SCRIPT, timeout=150, env=env)
+    fixture = runpy.run_path(str(Path(__file__).with_name("worker_flow.py")))
+    media = profile.with_name("tray-media")
+    markers = profile.with_name("tray-observer")
+    media.mkdir()
+    markers.mkdir()
+    payload = b"synthetic local original while the editor is hidden"
+    worker = program.with_name(host["WORKER"])
+    env = {k: v for k, v in env.items() if not k.lower().endswith("_proxy")}
+    env.update(NO_PROXY="127.0.0.1", IFW_TRAY_MARKERS=str(markers), IFW_TRAY_MEDIA=str(media),
+               IFW_TRAY_PAYLOAD=payload.decode("ascii"))
+
+    def command(action, draft=None):
+        result = subprocess.run([worker, "--profile", profile, action], env=env, check=True,
+                                text=True, encoding="utf-8", capture_output=True, timeout=20,
+                                input=json.dumps(draft) if draft else None)
+        return json.loads(result.stdout)
+
+    class Uploads(list):
+        def append(self, data):
+            super().append(data)
+            (markers / "received").write_bytes(b"1")
+            deadline = time.monotonic() + 45
+            while not (markers / "release").exists():
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Explorer did not expose its active transfer")
+                time.sleep(0.05)
+
+    class TrayPeer(fixture["Peer"]):
+        def do_GET(self):
+            if self.path == "/api/server/ping" and self.headers.get("x-api-key") == fixture["KEY"]:
+                self.server.pings += 1
+            super().do_GET()
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), TrayPeer) as peer:
+        peer.uploads, peer.pings, peer.rejected_key_requests = Uploads(), 0, 0
+        thread = threading.Thread(target=peer.serve_forever, daemon=True)
+        thread.start()
+        try:
+            draft = command("describe")
+            command("save", dict(draft, serverUrl=f"http://127.0.0.1:{peer.server_port}/api", apiKey=fixture["KEY"],
+                                 allowInsecureHttp=True, localization=dict(draft["localization"], language="en"),
+                                 batchIntervalSeconds=1, maxAttempts=1,
+                                 sources=[{"path": str(media), "mode": "uploadAll", "extensions": [".jpg"]}]))
+            result = host["run_ps"](SCRIPT, timeout=205, env=env)
+            with closing(sqlite3.connect((profile / "active/sync-state.db").as_uri() + "?mode=ro", uri=True)) as db:
+                clock, = db.execute("SELECT last_successful_sync_utc FROM sync_account_status").fetchone()
+                assert db.execute("SELECT count(*) FROM sync_account_status").fetchone() == (1,)
+            minute = clock.split("T")[1][:5] + " UTC"
+            expected = f"Immich Folder Watch Server Connection: OK Last Sync: {minute} Queue: 0"
+            assert result["completedTip"] == expected and command("describe")["lastSuccessfulSync"] == clock
+            assert peer.pings >= 1 and peer.uploads == [payload] and (media / "tray.jpg").read_bytes() == payload
+            return {**result, "profileClockUtc": clock, "authenticatedPings": peer.pings,
+                    "multipartSha256": hashlib.sha256(payload).hexdigest()}
+        finally:
+            (markers / "release").touch(exist_ok=True)
+            peer.shutdown()
+            thread.join()
 
 
 SCRIPT = r'''
@@ -102,6 +168,9 @@ public static class ProductTray {
     v[0].Mouse.Flags=right?16u:4u;
     if(SendInput(1,v,Marshal.SizeOf(typeof(Input)))!=1)throw new Win32Exception();
   }
+  public static bool Hover(Pt p, uint pid) {
+    return Pid(WindowFromPoint(p))==pid && SetCursorPos(p.X,p.Y) && Pid(WindowFromPoint(p))==pid;
+  }
   public static void Restore(Pt p) {SetCursorPos(p.X,p.Y);}
 }
 "@
@@ -160,14 +229,52 @@ function Overflow-Icon([uint32]$explorerProcessId){
         return $point
     }
 }
+function Find-ProductIcon {
+    $point=Owned-Icon $receiver $explorer
+    if(-not $point){$point=Overflow-Icon $explorer}
+    if(-not $point){
+        Show-Overflow $bar $explorer
+        $point=Until { $icon=Owned-Icon $receiver $explorer; if($icon){return $icon};Overflow-Icon $explorer } 'the product icon in Explorer'
+    }
+    return $point
+}
+function Read-HiddenTip([string]$pattern) {
+    $point=Find-ProductIcon
+    if(-not [ProductTray]::Hover($point,$explorer)){throw 'The pointer did not hit the Explorer icon surface'}
+    return Until {
+        if(-not [ProductTray]::IsWindow($hwnd) -or [ProductTray]::IsWindowVisible($hwnd) -or [ProductTray]::Pid($hwnd) -ne $proc.Id){
+            throw 'The retained product editor must stay hidden while reading the Explorer tooltip'
+        }
+        $at=[Windows.Automation.AutomationElement]::FromPoint([Windows.Point]::new($point.X,$point.Y))
+        $product=$false
+        for($i=0;$i -lt 8 -and $at;$i++){
+            $current=$at.Current
+            if($current.ProcessId -ne $explorer){break}
+            if(-not $current.IsOffscreen){
+                foreach($text in @($current.Name,$current.HelpText)){
+                    if($text -like 'Immich Folder Watch*'){$product=$true}
+                    $normalized=[regex]::Replace([string]$text,'\s+',' ').Trim()
+                    if($normalized -cmatch $pattern){return $normalized}
+                }
+            }
+            $at=[Windows.Automation.TreeWalker]::RawViewWalker.GetParent($at)
+        }
+        if($product){
+            # Classic Explorer can expose the text on its visible tooltip instead of its button.
+            $tip=[ProductTray]::Owned($explorer,'tooltips_class32')
+            if($tip -ne [IntPtr]::Zero -and [ProductTray]::IsWindowVisible($tip)){
+                $popup=[Windows.Automation.AutomationElement]::FromHandle($tip).Current
+                foreach($text in @($popup.Name,$popup.HelpText)){
+                    $normalized=[regex]::Replace([string]$text,'\s+',' ').Trim()
+                    if($popup.ProcessId -eq $explorer -and -not $popup.IsOffscreen -and $normalized -cmatch $pattern){return $normalized}
+                }
+            }
+        }
+    } "the live Explorer tooltip matching $pattern" 22
+}
 function Select-Tray([uint32]$command){
     for($attempt=0;$attempt -lt 3;$attempt++){
-        $point=Owned-Icon $receiver $explorer
-        if(-not $point){$point=Overflow-Icon $explorer}
-        if(-not $point){
-            Show-Overflow $bar $explorer
-            $point=Until { $icon=Owned-Icon $receiver $explorer; if($icon){return $icon};Overflow-Icon $explorer } 'the product icon in Explorer'
-        }
+        $point=Find-ProductIcon
         [ProductTray]::Click($point,$explorer,$true)
         try {
             $position=Until {
@@ -193,6 +300,17 @@ try {
     $receiver=Until {$h=[ProductTray]::Owned($proc.Id,'ImmichFolderWatch.Prototype.Tray'); if($h -ne [IntPtr]::Zero){$h}} 'the hidden tray receiver'
     if(-not $proc.CloseMainWindow()){throw 'Original window rejected close'}
     $null=Until { [ProductTray]::IsWindow($hwnd) -and -not [ProductTray]::IsWindowVisible($hwnd) } 'the retained hidden HWND'
+    $tips=@{}
+    if($env:IFW_TRAY_MARKERS){
+        $prefix='^Immich Folder Watch Server Connection: OK Last Sync: '
+        $empty=[char]0x2014
+        $tips.idleTip=Read-HiddenTip ($prefix + $empty + ' Queue: 0$')
+        [IO.File]::WriteAllBytes((Join-Path $env:IFW_TRAY_MEDIA 'tray.jpg'),[Text.Encoding]::ASCII.GetBytes($env:IFW_TRAY_PAYLOAD))
+        $null=Until {Test-Path -LiteralPath (Join-Path $env:IFW_TRAY_MARKERS 'received')} 'the held authenticated upload' 25
+        $tips.activeTip=Read-HiddenTip ($prefix + $empty + ' Queue: 1$')
+        [IO.File]::WriteAllText((Join-Path $env:IFW_TRAY_MARKERS 'release'),'1')
+        $tips.completedTip=Read-HiddenTip ($prefix + '\d{2}:\d{2} UTC Queue: 0$')
+    }
     $quiet=Start-Process -FilePath $env:IFW_TRAY_GUI -ArgumentList ($profileArgs + '--background') -PassThru
     if(-not $quiet.WaitForExit(10000) -or $quiet.ExitCode -ne 0){throw 'Secondary background launch failed'}
     Start-Sleep -Milliseconds 400
@@ -207,10 +325,11 @@ try {
     $null=Until {[ProductTray]::IsWindowVisible($hwnd)} 'Open from native menu'
     Select-Tray 3
     if(-not $proc.WaitForExit(15000) -or $proc.ExitCode -ne 0){throw 'Native Quit did not drain the desktop'}
-    @{pid=$proc.Id;hwnd=$hwnd.ToInt64();receiver=$receiver.ToInt64();explorer=$explorer;
+    $result=@{pid=$proc.Id;hwnd=$hwnd.ToInt64();receiver=$receiver.ToInt64();explorer=$explorer;
       secondaryPid=$second.Id;quietSecondaryPid=$quiet.Id;retainedAfterClose=$true;
       ordinarySecondaryReopened=$true;backgroundSecondaryStayedHidden=$true;nativeMenuOpen=$true;
-      nativeMenuQuit=$true;exit=$proc.ExitCode} | ConvertTo-Json -Compress
+      nativeMenuQuit=$true;exit=$proc.ExitCode}
+    ($result + $tips) | ConvertTo-Json -Compress
 } finally {
     [ProductTray]::Restore($saved)
     $null=[ProductTray]::SetThreadDpiAwarenessContext($before)

@@ -10,7 +10,7 @@ use std::{
     },
     path::PathBuf,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicBool, AtomicUsize, Ordering},
         mpsc::{SyncSender, TrySendError},
     },
@@ -87,6 +87,12 @@ pub(super) fn dismiss_menu(window: usize) {
         // A stop event is already set. Release the modal popup on its own thread.
         let _ =
             unsafe { PostMessageW(Some(HWND(window as _)), WM_CANCELMODE, WPARAM(0), LPARAM(0)) };
+    }
+}
+
+pub(super) fn wake(window: usize) {
+    if window != 0 {
+        let _ = unsafe { PostMessageW(Some(HWND(window as _)), WM_NULL, WPARAM(0), LPARAM(0)) };
     }
 }
 
@@ -209,18 +215,25 @@ impl Receiver {
     fn remove(&self) {
         let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &self.base()) };
     }
-    fn register(&self, image: HICON) -> bool {
+    fn tooltip(&self, text: &str) -> NOTIFYICONDATAW {
         let mut data = self.base();
-        data.uFlags = NIF_MESSAGE | NIF_TIP | NIF_ICON | NIF_SHOWTIP;
+        data.uFlags = NIF_TIP | NIF_SHOWTIP;
+        let mut offset = 0;
+        for ch in "Immich Folder Watch\n".chars().chain(text.chars()) {
+            let end = offset + ch.len_utf16();
+            if end >= data.szTip.len() {
+                break;
+            }
+            ch.encode_utf16(&mut data.szTip[offset..end]);
+            offset = end;
+        }
+        data
+    }
+    fn register(&self, image: HICON, text: &str) -> bool {
+        let mut data = self.tooltip(text);
+        data.uFlags |= NIF_MESSAGE | NIF_ICON;
         data.uCallbackMessage = CALLBACK;
         data.hIcon = image;
-        for (unit, c) in data
-            .szTip
-            .iter_mut()
-            .zip("Immich Folder Watch".encode_utf16())
-        {
-            *unit = c;
-        }
         // Set version 4 after every successful NIM_ADD. Retire a partial registration.
         unsafe {
             if !Shell_NotifyIconW(NIM_ADD, &data).as_bool() {
@@ -325,6 +338,7 @@ pub(super) struct Owner {
     pub(super) available: Arc<AtomicBool>,
     pub(super) window: Arc<AtomicUsize>,
     pub(super) german: Arc<AtomicBool>,
+    pub(super) tooltip: Arc<Mutex<String>>,
     pub(super) control: Control,
 }
 impl Owner {
@@ -372,7 +386,8 @@ impl Owner {
             HANDLE(self.stop.as_raw_handle()),
             HANDLE(self.open.as_raw_handle()),
         ];
-        let mut registered = receiver.register(image.0);
+        let mut applied = self.tooltip.lock().expect("tray tooltip").clone();
+        let mut registered = receiver.register(image.0, &applied);
         self.available.store(registered, Ordering::Release);
         let _ = ready.send(());
         let mut pending = VecDeque::new();
@@ -428,10 +443,21 @@ impl Owner {
                 }
             }
             let was = registered;
+            let updated = {
+                let desired = self.tooltip.lock().expect("tray tooltip");
+                let changed = applied != *desired;
+                if changed {
+                    applied.clone_from(&desired);
+                }
+                changed
+            };
             if RESTORE.replace(false) {
                 receiver.remove();
-                registered = receiver.register(image.0);
+                registered = receiver.register(image.0, &applied);
                 last_registration = Instant::now();
+            } else if registered && updated {
+                registered =
+                    unsafe { Shell_NotifyIconW(NIM_MODIFY, &receiver.tooltip(&applied)) }.as_bool();
             } else if last_registration.elapsed()
                 >= Duration::from_secs(if registered { 5 } else { 1 })
             {
@@ -443,7 +469,7 @@ impl Owner {
                         unsafe { Shell_NotifyIconW(NIM_MODIFY, &receiver.base()) }.as_bool();
                 } else {
                     receiver.remove();
-                    registered = receiver.register(image.0);
+                    registered = receiver.register(image.0, &applied);
                 }
             }
             if was != registered {

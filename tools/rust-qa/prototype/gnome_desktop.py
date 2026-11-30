@@ -41,6 +41,12 @@ class DesktopPeer(Peer):
         return self.respond(400, {})
 
     def dispatch(self):
+        if getattr(self.server, 'tray_offline', False) and self.path in ('/api/server/ping', '/api/server-info/ping', '/api/server-info'):
+            return self.respond(503, {})
+        if self.command == 'POST' and self.path == '/api/assets' and getattr(self.server, 'hold_upload', False):
+            self.server.upload_started.set()
+            if not self.server.release_upload.wait(20):
+                return self.respond(503, {})
         if self.headers.get('x-api-key') == 'valid-during-initial-check-only':
             if self.path == '/api/server/ping':
                 self.server.transient_checks += 1
@@ -68,7 +74,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -521,12 +527,44 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 return False
         wait_for(editor_unmapped, 'original GNOME window to close')
         assert app.poll() is None and worker_pid() == initial_worker
+        if check_tray:
+            from gnome_tray import Tooltip
+            tooltip = Tooltip(bus, first_pid)
+            stack.callback(tooltip.close)
+            def observe(lines, description, timeout=40):
+                def match():
+                    value = tooltip.read()
+                    return value if all(re.fullmatch(pattern, line) for pattern, line in zip(lines, value, strict=True)) else None
+                return wait_for(match, description, timeout)
+            online = ['Server Connection: OK', 'Last Sync: —', 'Queue: 0']
+            tray = {'online': observe(online, 'initial saved connection in the hidden tray')}
+            changes_before = tooltip.updates
+            peer.tray_offline = True
+            tray['offline'] = observe(['Server Connection: Error', *online[1:]], 'unreachable saved server in the tray')
+            peer.tray_offline = False
+            tray['reconnected'] = observe(online, 'reconnected saved server in the tray')
+            peer.upload_started, peer.release_upload = threading.Event(), threading.Event()
+            peer.hold_upload = True
+            try:
+                (media / 'sample.jpg').write_bytes(PHOTO)
+                assert peer.upload_started.wait(15)
+                tray['uploading'] = observe([*online[:2], 'Queue: 1'], 'active hidden upload in the tray', 10)
+            finally:
+                peer.hold_upload = False
+                peer.release_upload.set()
+            finished = ['Server Connection: OK', r'Last Sync: [0-2][0-9]:[0-5][0-9] UTC', 'Queue: 0']
+            tray['transferred'] = observe(finished, 'committed hidden transfer in the tray')
+            state = json.loads(subprocess.check_output([str(worker), '--profile', str(profile), 'describe']))
+            assert tray['transferred'][1] == 'Last Sync: ' + state['lastSuccessfulSync'].split('T')[1][:5] + ' UTC'
+            tray['updateSignals'] = tooltip.updates - changes_before
+            assert tray['updateSignals'] >= 4 and editor_unmapped() and worker_pid() == initial_worker
         secondary = subprocess.run([str(exe), '--profile', str(profile)], timeout=12, check=True)
         assert secondary.returncode == 0
         control('Stop watching', ('button',))
         assert app.pid == first_pid and worker_pid() == initial_worker
         snapshot('reopenedWhileWatching')
-        (media / 'sample.jpg').write_bytes(PHOTO)
+        if not check_tray:
+            (media / 'sample.jpg').write_bytes(PHOTO)
         wait_for(lambda: peer.uploads, 'uploaded file', 30)
         control('1 uploaded', ('label',), prefix=True)
         snapshot('uploaded')
@@ -692,6 +730,11 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         control('Sprache', ('combo box',))
         control('Nach Updates suchen', ('button',))
         snapshot('settingsGerman')
+        if check_tray:
+            german = Tooltip(bus, app.pid)
+            stack.callback(german.close)
+            tray['afterGermanRestart'] = german.read()
+            assert [line.partition(':')[0] for line in tray['afterGermanRestart']] == ['Server-Verbindung', 'Letzter Sync', 'Warteschlange']
         click('Beenden')
         assert app.wait(timeout=10) == 0
         summary = {'sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (exe, worker)},
@@ -710,6 +753,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                    'germanAfterRestart': True, 'scanNotification': completed_notice}
         if check_autostart:
             summary['confirmedXdgAutostartEnableDisable'] = True
+        if check_tray:
+            summary['hiddenTrayStatus'] = tray
         if chooser_result:
             summary['folderChooser'] = chooser_result
         (output / 'result.json').write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
@@ -722,6 +767,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--check-autostart', action='store_true', help='exercise the unpacked GNOME login entry')
     parser.add_argument('--check-chooser', action='store_true', help='select a directory through the real GNOME portal')
+    parser.add_argument('--check-tray', action='store_true', help='observe live connection and transfer status on the native tray item while hidden')
     parser.add_argument('--check-grant-label', action='store_true', help='exercise a real Documents grant, then reopen its display path')
     parser.add_argument('--patched-documents', type=Path,
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
@@ -729,7 +775,7 @@ def main():
     args = parser.parse_args()
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser, args.check_grant_label, args.patched_documents)
+                             args.check_chooser, args.check_grant_label, args.patched_documents, args.check_tray)
     if args.patched_documents and not args.check_grant_label:
         parser.error('--patched-documents requires --check-grant-label')
     args.output.mkdir(parents=True, exist_ok=True)
@@ -748,6 +794,8 @@ def main():
             cmd.append('--check-autostart')
         if args.check_chooser:
             cmd.append('--check-chooser')
+        if args.check_tray:
+            cmd.append('--check-tray')
         if args.check_grant_label:
             cmd.append('--check-grant-label')
         if args.patched_documents:
@@ -762,7 +810,7 @@ def main():
             service.write_text(f'[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec={launcher}\n')
             cmd.extend(['--patched-documents', str(binary)])
         with (args.output / 'private-session.log').open('w') as log:
-            subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=180)
+            subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=280 if args.check_tray else 180)
 
 
 if __name__ == '__main__':

@@ -1,5 +1,5 @@
 use crate::controller::{self, Action, Event, Running};
-use crate::model::{Draft, media_summary};
+use crate::model::{Draft, TrayStatus, media_summary};
 use crate::platform::{Command, Desktop};
 use desktop_lifecycle::{DesktopLifecycle, HostCommand, TrayAvailability};
 use eframe::egui::{self, Ui};
@@ -61,6 +61,8 @@ pub struct App {
     show_log: bool,
     last_access: Option<Value>,
     saved_url_check: Option<bool>,
+    pending: u64,
+    last_tray_status: Option<TrayStatus>,
     transfer: Option<String>,
     active_transfer: Option<controller::LiveTransfer>,
     sync_error: Option<(String, Option<(u64, u64)>)>,
@@ -117,6 +119,8 @@ impl App {
             show_log: false,
             last_access: None,
             saved_url_check: None,
+            pending: 0,
+            last_tray_status: None,
             transfer: None,
             active_transfer: None,
             sync_error: None,
@@ -352,10 +356,38 @@ impl App {
             let command = self.lifecycle.background_stopped();
             self.host(ctx, command);
         }
+        self.update_tray();
+    }
+
+    fn update_tray(&mut self) {
+        let checking = self
+            .running
+            .iter()
+            .chain(&self.inspection)
+            .any(|run| run.action == Action::Check);
+        let pending = self
+            .active_transfer
+            .as_ref()
+            .map_or(self.pending, |transfer| transfer.total - transfer.processed);
+        let status = TrayStatus::new(
+            self.german(),
+            self.saved_url_check,
+            checking,
+            self.last_sync.as_deref(),
+            pending,
+        );
+        if self.last_tray_status != Some(status) {
+            self.desktop.primary.set_german(status.german);
+            self.desktop.primary.set_tooltip(status.text());
+            self.last_tray_status = Some(status);
+        }
     }
     fn finished(&mut self, ctx: &egui::Context, action: Action, result: Result<(), String>) {
         self.running = None;
         self.active_transfer = None;
+        if matches!(action, Action::Watch | Action::Scan) {
+            self.pending = 0;
+        }
         self.stopping = false;
         let after_watch = if action == Action::Watch {
             self.after_watch.take()
@@ -534,6 +566,7 @@ impl App {
             }
             Action::Scan | Action::Watch => {
                 self.watch_start_error = None;
+                self.pending = report["pending"].as_u64().unwrap_or_default();
                 if let Some(stamp) = report["lastSuccessfulSync"].as_str() {
                     self.last_sync = Some(stamp.into());
                 }
@@ -1214,7 +1247,6 @@ impl eframe::App for App {
         let german = self.german();
         ui.ctx()
             .data_mut(|d| d.insert_temp(egui::Id::unique("editor-german"), german));
-        self.desktop.primary.set_german(german);
         #[cfg(target_os = "linux")]
         self.desktop.primary.apply_appearance(ui.ctx());
         if ui.input(|i| i.viewport().close_requested()) && !self.allow_close {

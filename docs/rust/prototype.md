@@ -93,8 +93,11 @@ its selected profile for the current user. Disable it before moving the
 executables. The unpacked GNOME application uses an XDG autostart entry and
 Windows uses a Startup shortcut. Run the update check manually in Settings.
 Its link opens the project's stable GitHub release, which currently belongs
-to the shipping .NET application. The Windows tray tooltip shows the program
-name. Open the overview for connection status, last transfer and progress. Closing
+to the shipping .NET application. Hover over the Windows tray icon to see
+the saved server's connection status, the time of the last successful
+transfer in UTC and the queue count. The same status is available to GNOME
+extensions that display StatusNotifierItem tooltips. During a transfer the
+count includes the current file. Closing
 the editor keeps background monitoring active. Open the program again to show
 the current session. Quit stops its worker. Open logs shows the GNOME session
 log, opens the selected file log directory or launches Windows Event Viewer
