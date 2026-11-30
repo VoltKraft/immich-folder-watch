@@ -126,6 +126,16 @@ previous selection. The Fedora inventory worker's source receipt includes
 the same updated file. Its executable matched the original Fedora worker
 used for the installed Flatpak check at `fc86f79` byte for byte.
 
+For the original settings witness on Windows at `f0f463e`, two independent
+offline Cargo directories reproduced all 20 files of the four-target selection.
+Both receipts have SHA-256
+`0faa35be399f537087f27a7970b403f394e37a6c00792fb2d9cd24b69e56aa4b`.
+Compared with `1a9bce5`, each of the three project inventories changed only
+the Git digest of `rust/crates/safe-fs/src/windows.rs`. The four Cargo
+graphs, locks, renderer archives and notices retained their previous bytes.
+The measured Fedora x64 worker built in an empty target directory also
+matched the previous worker executable.
+
 ## Native Windows ARM64 editor and combined storage trial
 
 The ARM64 selection from the same original Fedora receipt has 251 normal/build package
