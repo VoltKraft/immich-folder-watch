@@ -142,6 +142,19 @@ class ArchiveTransfers(unittest.TestCase):
             opening.assert_not_called()
         self.assertEqual(self.path.read_bytes(), b"changed cache")
 
+    def test_500_and_502_are_terminal_without_the_package_opt_in(self):
+        for status in (500, 502):
+            for alternate in (None, "https://ports.ubuntu.com/ubuntu-ports/pool/main/f/fixture/fixture.deb"):
+                error = HTTPError(self.url, status, "archive error", {}, BytesIO())
+                with (self.subTest(status=status, alternate=alternate),
+                      patch("inputs.urllib.request.urlopen", side_effect=[error]) as opening,
+                      patch("inputs.time.sleep") as delay, self.assertRaises(HTTPError) as failed):
+                    fetch(self.url, self.path, self.digest, True, len(self.body), fallback_url=alternate)
+                self.assertIs(failed.exception, error)
+                opening.assert_called_once_with(self.url, timeout=60)
+                delay.assert_not_called()
+                self.assertFalse(self.path.exists())
+
 
 class Controls(unittest.TestCase):
     def test_failed_comparisons_preserve_their_own_evidence_and_allow_the_remaining_services(self):

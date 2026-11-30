@@ -41,8 +41,10 @@ class PlasmaPackageFetch(unittest.TestCase):
         for native, arch, host, root, status in (
             ("arm64", "arm64", "ports.ubuntu.com", "ubuntu-ports", 504),
             ("arm64", "all", "ports.ubuntu.com", "ubuntu-ports", 503),
+            ("arm64", "arm64", "ports.ubuntu.com", "ubuntu-ports", 502),
             ("amd64", "amd64", "archive.ubuntu.com", "ubuntu", 504),
             ("amd64", "all", "archive.ubuntu.com", "ubuntu", 503),
+            ("amd64", "amd64", "archive.ubuntu.com", "ubuntu", 500),
         ):
             with self.subTest(native=native, package_architecture=arch, primary_status=status):
                 pool = f"pool/universe/f/fixture/fixture_1+test~1_{arch}.deb"
@@ -68,11 +70,14 @@ class PlasmaPackageFetch(unittest.TestCase):
         snapshot, _ = self.urls()
         scenarios = [
             ([self.status(snapshot), RemoteDisconnected(), self.status(snapshot)], HTTPError),
+            ([self.status(snapshot, 500), RemoteDisconnected(), self.status(snapshot, 502)], HTTPError),
             ([self.status(snapshot + "?another"), self.status(snapshot), self.status(snapshot)], HTTPError),
+            ([self.status(snapshot, 502), self.status(snapshot + "?redirect", 500), self.status(snapshot, 503)], HTTPError),
             ([self.status("https://other.invalid/package")], HTTPError),
             ([self.status(snapshot, 404)], HTTPError),
             ([self.status(snapshot, 403)], HTTPError),
-            ([self.status(snapshot, 502)], HTTPError),
+            ([self.status(snapshot, 501)], HTTPError),
+            ([self.status(snapshot, 500), self.status(snapshot, 404)], HTTPError),
             ([URLError("connection failed")], URLError),
             ([self.status(snapshot), self.status(snapshot), self.status(snapshot, **{"Retry-After": "3600"})], HTTPError),
             ([addinfourl(BytesIO(self.body), {}, "https://other.invalid/package", 200)], ValueError),
@@ -102,6 +107,14 @@ class PlasmaPackageFetch(unittest.TestCase):
                         self.acquire()
                     self.assertEqual(self.open.call_count, len(errors) + 1)
                     self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_primary_can_recover_from_a_single_server_error(self):
+        snapshot, _ = self.urls()
+        self.open.side_effect = [self.status(snapshot, 502), addinfourl(BytesIO(self.body), {}, snapshot, 200)]
+        self.assertEqual(self.acquire().read_bytes(), self.body)
+        self.assertEqual(self.open.call_args_list, [call(snapshot, timeout=60)] * 2)
+        self.sleep.assert_called_once_with(1)
+        self.report.assert_not_called()
 
     def test_cache_size_and_offline_misses_make_no_network_requests(self):
         with self.assertRaises(ValueError):

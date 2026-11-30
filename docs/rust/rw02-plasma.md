@@ -289,8 +289,8 @@ original index entries.
 [First acquisition](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982/attempts/1) ·
 [Second acquisition](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46146597982/attempts/2).
 
-Three qualifying HTTP 503 or 504 responses from the requested snapshot
-URL allow a download of the same binary pool member from the official
+For frozen Plasma packages, three HTTP 500, 502, 503 or 504 responses
+from the requested snapshot URL allow a download of the same member from the official
 Ubuntu archive for amd64 or Ubuntu Ports for ARM64. A corrupt or wrong-sized file
 fails verification before it enters the cache. The cached file must also
 match the signed size and SHA-256 on offline replay.
@@ -304,6 +304,18 @@ and reopened it from the offline cache. The 5,509,584 bytes matched the
 reviewed SHA-256 `e51da453336650d813fb53add65820329d2b5b8aee84efe0e2d5495292134f1e`.
 [Original native job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46338582954/job/141584588704) ·
 [Ubuntu package pool](https://archive.ubuntu.com/ubuntu/pool/universe/k/kwin/).
+
+At `aa7c895`, the snapshot returned HTTP 502 for the ARM64 `kinit` package
+and HTTP 500 for the amd64 `libappstreamqt5-3` package. Both physical
+Plasma menu tests were skipped. A transfer replay simulated each observed
+status on the original snapshot and fetched both actual packages from
+their matching Ubuntu pools. Their lengths and SHA-256 digests matched
+the pinned entries, including on offline readback. The later snapshot
+requests also returned both intact packages. The extra retry statuses
+apply only to the reviewed Plasma downloads. The transfer receipt is
+`artifacts/rust/rw03-ntfs-plasma-aa7c895/snapshot-acquisition-readback.json`
+(SHA-256 `17ef17c6152619cede439076dbcdae4242dd711af6452e6bafb66380fe0540f4`).
+[Original x64 and ARM64 jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46341707721).
 
 Run `46149741404` at `0397d58` reconstructed the complete desktop on
 each native host. All 696 x64 and 691 ARM64 packages came from the dated

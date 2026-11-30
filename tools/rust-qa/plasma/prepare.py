@@ -52,7 +52,7 @@ def fetch_package(entry, *, arch, snapshot, cache, acquire):
         raise ValueError("Expected a reviewed Ubuntu main/universe binary package")
     fallback = UBUNTU_PACKAGE_POOLS[arch] + quote(pool, safe="/+~")
     return fetch(snapshot_url(snapshot, pool), cache / Path(pool).name, entry["SHA256"], acquire,
-                 int(entry["Size"]), exact_size=True, fallback_url=fallback)
+                 int(entry["Size"]), exact_size=True, fallback_url=fallback, fallback_statuses=(500, 502, 503, 504))
 
 
 def prepare(output, cache, acquire):

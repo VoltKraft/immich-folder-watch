@@ -64,14 +64,15 @@ def retry_delay(header, attempt):
     return max(attempt, seconds)
 
 
-def fetch(url, path, digest, download, max_bytes=16_000_000, *, exact_size=False, fallback_url=None):
-    """Use the optional alternate URL only after every primary attempt returned 503 or 504 for the requested URL."""
+def fetch(url, path, digest, download, max_bytes=16_000_000, *, exact_size=False, fallback_url=None,
+          fallback_statuses=(503, 504)):
+    """Use the alternate only after every primary request returned an eligible status at the exact URL."""
     if (path.is_file() and not path.is_symlink() and (not exact_size or path.stat().st_size == max_bytes)
             and sha(path) == digest):
         return path
     if path.exists() or path.is_symlink() or not download:
         raise ValueError(f"Missing or changed checked input {path.name}")
-    retry_statuses = (503, 504) if fallback_url else (503,)
+    retry_statuses = fallback_statuses if fallback_url else (503,)
     for attempt in range(1, CONNECTION_ATTEMPTS + 1):
         delay = attempt
         try:
