@@ -37,6 +37,11 @@ workspace checks with four private TLS tests ignored. Two independent
 offline resolutions and recorder builds reproduced the historical source
 selections at this revision; their receipt is in
 `artifacts/rust/prototype-77977c7-selection-01/source-replay.json`.
+The two supplemental Windows x64 compiler jobs at `77977c7` rejected
+stale filesystem-source hashes. The corrected indexes are in `2c5f6a1`.
+The Windows ARM64 feasibility job also rejected an unused mutable binding
+in a test-only directory builder. The Unix permission setup now owns that
+binding. The release-candidate CI matrix remains open.
 
 For a release candidate, writable handover of an installed .NET profile
 and rollback after intervening changes still need native evidence. Windows
