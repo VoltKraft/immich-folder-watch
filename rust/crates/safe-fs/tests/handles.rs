@@ -9,6 +9,44 @@ mod support;
 use support::Synthetic;
 
 #[cfg(windows)]
+#[test]
+fn private_file_creation_uses_the_held_parent_and_never_replaces_an_occupied_name() {
+    let fixture = Synthetic::new();
+    fs::create_dir(fixture.0.join("backup")).unwrap();
+    let root = fixture.root();
+    let backup = root.open_directory(OsStr::new("backup")).unwrap();
+    let name = OsStr::new("ifw-apply-0001.candidate.yaml");
+    let mut output = backup.create_private_file_noreplace(name).unwrap();
+    let id = FileIdentity::from_file(&output).unwrap();
+    output.write_all(b"approved").unwrap();
+    output.sync_all().unwrap();
+    assert!(!root.entry_present(name).unwrap());
+    for occupied in [name, OsStr::new("IFW-APPLY-0001.CANDIDATE.YAML")] {
+        assert_eq!(
+            backup
+                .create_private_file_noreplace(occupied)
+                .unwrap_err()
+                .kind(),
+            std::io::ErrorKind::AlreadyExists
+        );
+    }
+    assert!(
+        backup
+            .create_private_file_noreplace(OsStr::new(r"..\elsewhere"))
+            .is_err()
+    );
+    assert!(
+        backup
+            .create_private_file_noreplace(OsStr::new("bad:stream"))
+            .is_err()
+    );
+    drop(output);
+    let original = backup.open_single_link_file(name).unwrap();
+    assert_eq!(original.identity(), id);
+    assert_eq!(std::io::read_to_string(original).unwrap(), "approved");
+}
+
+#[cfg(windows)]
 mod witnessed_replacement {
     use super::*;
     use std::os::windows::fs::OpenOptionsExt;

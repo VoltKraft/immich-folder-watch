@@ -625,6 +625,39 @@ impl Directory {
         Ok(())
     }
 
+    /// Create one generated ASCII filename relative to the held private
+    /// directory. The caller controls the directory, its ACL and contents.
+    /// Existing names and aliases are preserved. The returned file supports
+    /// writing, flushing and identity checks; an error after creation can
+    /// leave the new file for inspection.
+    pub fn create_private_file_noreplace(&self, name: &OsStr) -> io::Result<File> {
+        super::validate_child(name)?;
+        if !name
+            .as_encoded_bytes()
+            .iter()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
+        {
+            return Err(denied("expected a generated ASCII filename"));
+        }
+        let file = open_relative(
+            &self.0.file,
+            name,
+            0x40000000 | READ_ATTRIBUTES, // GENERIC_WRITE and readable file identity
+            SHARE_ALL,
+            FILE_CREATE,
+            FILE_NON_DIRECTORY_FILE,
+        )
+        .and_then(public_handle)?;
+        let created = info(&file)?;
+        if created.kind != EntryKind::File
+            || created.links != 1
+            || self.single_link_identity(name)? != created.identity
+        {
+            return Err(denied("new private file changed during creation"));
+        }
+        Ok(file)
+    }
+
     /// Give a retained original a second canonical name in its private parent.
     /// The caller controls the entries, file contents and both names until this
     /// returns. On error inspect both entries before attempting recovery.
