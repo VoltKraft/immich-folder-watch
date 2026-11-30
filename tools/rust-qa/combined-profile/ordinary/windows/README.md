@@ -55,6 +55,14 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `245af6b`, two offline Fedora x64 resolutions produced the same 20
+selection files and receipt `264db7fad826bb74639e6f314580285b42241aafe98cd79c4a8c4cbc8d19cc0e`.
+Relative to `77977c7`, each of the three project inventories contains new
+hashes for `safe-fs/src/{lib,linux,windows}.rs`. These files supply native
+file change times for the prototype upload queue. Both native performance
+worker builds had SHA-256 `f4ce39a88729f2fe75939ada004d85f41a2d6777d45a58ada521dec6a047cbb0`.
+The comparison is in `artifacts/rust/upload-new-stop-source-selection-01/source-replay.json`.
+
 Two Fedora x64 offline resolutions at `d09bab4` qualified the desktop and worker
 sources from `3770011`. One used the retained registry directory and the other
 reconstructed the registry from reviewed archives. All 20 selected files matched.
