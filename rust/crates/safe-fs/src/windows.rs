@@ -417,6 +417,44 @@ pub(super) fn open_entry_for_metadata(parent: &File, name: &OsStr) -> io::Result
     open_relative(parent, name, READ_ATTRIBUTES, SHARE_ALL, FILE_OPEN, 0)
 }
 
+pub(super) fn observe_child_file(parent: &File, name: &OsStr) -> io::Result<File> {
+    let file = open_entry_for_metadata(parent, name)?;
+    let normalized = final_name(&file, 4)?;
+    if internal_name(&normalized) || Path::new(&normalized).file_name() != Some(name) {
+        return Err(denied(
+            "media observation requires the enumerated file name",
+        ));
+    }
+    Ok(file)
+}
+
+pub(super) fn is_unlinked(file: &File) -> io::Result<bool> {
+    #[derive(Default)]
+    #[repr(C)]
+    struct StandardInfo {
+        allocation_size: i64,
+        end_of_file: i64,
+        links: u32,
+        delete_pending: u8,
+        directory: u8,
+    }
+    let mut status = StandardInfo::default();
+    // SAFETY: FileStandardInfo accepts this FILE_STANDARD_INFO layout and the
+    // handle remains valid for the entire synchronous query.
+    if unsafe {
+        GetFileInformationByHandleEx(
+            file.as_raw_handle(),
+            1,
+            (&mut status as *mut StandardInfo).cast(),
+            size_of::<StandardInfo>() as u32,
+        )
+    } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(status.links == 0 || (status.links == 1 && status.delete_pending != 0))
+}
+
 pub(super) fn read_pinned(pin: &File) -> io::Result<File> {
     reopen_pinned(pin, 0x80000000)
 }

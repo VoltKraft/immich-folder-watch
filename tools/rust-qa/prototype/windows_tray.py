@@ -98,29 +98,29 @@ function Until([scriptblock]$check,[string]$step,[int]$seconds=12){
     do { $value= & $check; if($value){return $value};Start-Sleep -Milliseconds 100 } while([DateTime]::UtcNow -lt $deadline)
     throw "Timed out observing $step"
 }
-function Show-Overflow([IntPtr]$bar, [uint32]$shellId){
+function Show-Overflow([IntPtr]$bar, [uint32]$explorerProcessId){
     $root=[Windows.Automation.AutomationElement]::FromHandle($bar)
     foreach($name in @('Show hidden icons','Show hidden icons.','Ausgeblendete Symbole einblenden','Ausgeblendete Symbole anzeigen')){
         $cond=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$name)
-        $matches=@($root.FindAll([Windows.Automation.TreeScope]::Descendants,$cond) | Where-Object {
-          $_.Current.ProcessId -eq $shellId -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled -and
+        $buttons=@($root.FindAll([Windows.Automation.TreeScope]::Descendants,$cond) | Where-Object {
+          $_.Current.ProcessId -eq $explorerProcessId -and -not $_.Current.IsOffscreen -and $_.Current.IsEnabled -and
           $_.Current.ControlType -eq [Windows.Automation.ControlType]::Button })
-        if($matches.Count -ne 1){continue}
+        if($buttons.Count -ne 1){continue}
         $provider=$null
-        if($matches[0].TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$provider)){
+        if($buttons[0].TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$provider)){
             if($provider.Current.ExpandCollapseState -eq [Windows.Automation.ExpandCollapseState]::Collapsed){$provider.Expand()}; return
         }
-        if($matches[0].TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$provider)){$provider.Invoke();return}
-        if($matches[0].TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$provider)){$provider.Toggle();return}
+        if($buttons[0].TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$provider)){$provider.Invoke();return}
+        if($buttons[0].TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$provider)){$provider.Toggle();return}
     }
     throw 'Original Explorer did not expose a unique enabled overflow control'
 }
-function Owned-Icon([IntPtr]$owner,[uint32]$shellId){
+function Owned-Icon([IntPtr]$owner,[uint32]$explorerProcessId){
     $pt=[ProductTray+Pt]::new()
-    if(-not [ProductTray]::IconPoint($owner,$shellId,[ref]$pt)){return}
+    if(-not [ProductTray]::IconPoint($owner,$explorerProcessId,[ref]$pt)){return}
     $at=[Windows.Automation.AutomationElement]::FromPoint([Windows.Point]::new($pt.X,$pt.Y))
     for($i=0;$i -lt 8 -and $at;$i++){
-        if($at.Current.ProcessId -ne $shellId){return}
+        if($at.Current.ProcessId -ne $explorerProcessId){return}
         if(-not $at.Current.IsOffscreen -and ($at.Current.Name -like 'Immich Folder Watch*' -or $at.Current.HelpText -like 'Immich Folder Watch*')){return $pt}
         $at=[Windows.Automation.TreeWalker]::RawViewWalker.GetParent($at)
     }

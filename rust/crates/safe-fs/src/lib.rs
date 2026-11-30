@@ -85,6 +85,24 @@ pub struct FileIdentity {
     file: u128,
 }
 
+/// Pins a single ordinary file while allowing its owner to rename or unlink it.
+pub struct FileObservation {
+    file: File,
+    identity: FileIdentity,
+}
+
+impl FileObservation {
+    pub fn identity(&self) -> FileIdentity {
+        self.identity
+    }
+
+    /// A moved file still has a link. A pending Windows deletion can finish
+    /// only after all observers release their handles.
+    pub fn is_unlinked(&self) -> io::Result<bool> {
+        native::is_unlinked(&self.file)
+    }
+}
+
 impl FileIdentity {
     /// Identify a regular file through the caller's already open handle.
     pub fn from_file(file: &File) -> io::Result<Self> {
@@ -224,6 +242,22 @@ impl Directory {
         let file = native::observe_child_directory(&self.0.file, name)?;
         native::info(&file)?.require(EntryKind::Directory)?;
         Ok(file)
+    }
+
+    /// Pin the enumerated ordinary filename with metadata-only access. Reject
+    /// hard links, reparse points, NTFS alternate spellings and replaced entries.
+    pub fn observe_child_file(&self, name: &OsStr) -> io::Result<FileObservation> {
+        validate_child(name)?;
+        let file = native::observe_child_file(&self.0.file, name)?;
+        let object = native::info(&file)?;
+        object.require(EntryKind::File)?;
+        if object.links != 1 || object.identity != self.single_link_identity(name)? {
+            return Err(denied("expected the same single-link media file"));
+        }
+        Ok(FileObservation {
+            file,
+            identity: object.identity,
+        })
     }
 
     pub fn matches_observation(&self, observation: &File) -> io::Result<bool> {

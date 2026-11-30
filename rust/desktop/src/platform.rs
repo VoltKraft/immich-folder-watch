@@ -2,7 +2,7 @@
 use eframe::egui;
 use std::path::PathBuf;
 use std::sync::{
-    Arc, OnceLock,
+    Arc, Mutex,
     mpsc::{self, Receiver, SyncSender, TrySendError},
 };
 
@@ -17,14 +17,19 @@ pub(crate) enum Command {
 #[derive(Clone)]
 pub(crate) struct Control {
     send: SyncSender<Command>,
-    wake: Arc<OnceLock<egui::Context>>,
+    main_thread: std::thread::Thread,
+    wake: Arc<Mutex<Option<egui::Context>>>,
 }
 impl Control {
-    pub(crate) fn send(&self, command: Command) -> Result<(), TrySendError<Command>> {
-        let result = self.send.try_send(command);
-        if let Some(ctx) = self.wake.get() {
+    pub(crate) fn notify(&self) {
+        self.main_thread.unpark();
+        if let Some(ctx) = self.wake.lock().expect("desktop repaint state").as_ref() {
             ctx.request_repaint();
         }
+    }
+    pub(crate) fn send(&self, command: Command) -> Result<(), TrySendError<Command>> {
+        let result = self.send.try_send(command);
+        self.notify();
         result
     }
 }
@@ -36,7 +41,7 @@ use crate::platform_windows as native;
 pub(crate) struct Desktop {
     pub(crate) primary: native::Primary,
     pub(crate) commands: Receiver<Command>,
-    control: Control,
+    pub(crate) control: Control,
 }
 impl Desktop {
     pub(crate) fn elect(
@@ -46,6 +51,7 @@ impl Desktop {
         let (send, commands) = mpsc::sync_channel(32);
         let control = Control {
             send,
+            main_thread: std::thread::current(),
             wake: Arc::default(),
         };
         Ok(
@@ -57,7 +63,7 @@ impl Desktop {
         )
     }
     pub(crate) fn attach(&mut self, cc: &eframe::CreationContext<'_>) {
-        let _ = self.control.wake.set(cc.egui_ctx.clone());
+        *self.control.wake.lock().expect("desktop repaint state") = Some(cc.egui_ctx.clone());
         self.primary.attach(cc);
     }
 }

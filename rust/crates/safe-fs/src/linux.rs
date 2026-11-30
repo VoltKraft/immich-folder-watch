@@ -261,6 +261,12 @@ pub(super) fn open_entry_for_metadata(parent: &File, name: &OsStr) -> io::Result
     open_at(parent, name, O_PATH)
 }
 
+pub(super) use open_entry_for_metadata as observe_child_file;
+
+pub(super) fn is_unlinked(file: &File) -> io::Result<bool> {
+    Ok(info(file)?.links == 0)
+}
+
 pub(super) fn entry_info(parent: &File, name: &OsStr) -> io::Result<ObjectInfo> {
     info(&open_entry_for_metadata(parent, name)?)
 }

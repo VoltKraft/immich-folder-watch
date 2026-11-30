@@ -30,15 +30,16 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 #[cfg(feature = "realtime")]
 pub type Socket = WebSocketStream<reqwest::Upgraded>;
 
+#[derive(Clone)]
 pub struct Transport {
     api: Url,
     #[cfg(feature = "realtime")]
     endpoint: Url,
     client: Client,
-    tls_proxy: Option<TunnelProxy>,
+    tls_proxy: Option<std::sync::Arc<TunnelProxy>>,
     #[cfg(feature = "realtime")]
     plaintext_proxy: Option<Url>,
-    plaintext_credentials: Option<crate::plaintext_proxy::Credentials>,
+    plaintext_credentials: Option<std::sync::Arc<crate::plaintext_proxy::Credentials>>,
     header: header::HeaderValue,
     #[cfg(feature = "realtime")]
     pub namespace: String,
@@ -231,7 +232,10 @@ fn shipping_path(mut path: &str) -> String {
     out
 }
 
-fn http_client(allow_http: bool, roots: Option<&[Certificate]>) -> reqwest::ClientBuilder {
+pub(crate) fn http_client(
+    allow_http: bool,
+    roots: Option<&[Certificate]>,
+) -> reqwest::ClientBuilder {
     let base = Client::builder()
         .tls_backend_rustls()
         .http1_only()
@@ -410,11 +414,28 @@ impl Transport {
             namespace,
             header,
             client,
-            tls_proxy,
-            plaintext_credentials,
+            tls_proxy: tls_proxy.map(std::sync::Arc::new),
+            plaintext_credentials: plaintext_credentials.map(std::sync::Arc::new),
             #[cfg(feature = "realtime")]
             plaintext_proxy,
         })
+    }
+
+    #[cfg(feature = "realtime")]
+    pub(crate) fn immich_socket(&self) -> Self {
+        let mut modern = self.clone();
+        modern.endpoint = self.api.clone();
+        // A parsed HTTP(S) URL always has hierarchical path segments.
+        modern
+            .endpoint
+            .path_segments_mut()
+            .expect("HTTP API path")
+            .pop_if_empty()
+            .extend(["socket.io", ""]);
+        modern.endpoint.set_query(None);
+        modern.endpoint.set_fragment(None);
+        modern.namespace = "/".into();
+        modern
     }
 
     #[cfg(feature = "realtime")]
@@ -572,7 +593,7 @@ impl Transport {
                 CONNECT_TIMEOUT,
                 crate::plaintext_proxy::websocket(
                     relay,
-                    self.plaintext_credentials.as_ref(),
+                    self.plaintext_credentials.as_deref(),
                     request.build()?,
                     accept,
                 ),

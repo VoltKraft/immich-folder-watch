@@ -1,5 +1,5 @@
 //! Launch only the worker installed beside this application. Credentials travel in the save pipe.
-use eframe::egui;
+use crate::platform::Control;
 use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
@@ -10,6 +10,7 @@ use std::thread;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Describe,
+    Updates,
     Save,
     Apply,
     Check,
@@ -20,6 +21,7 @@ impl Action {
     pub fn name(self) -> &'static str {
         match self {
             Self::Describe => "describe",
+            Self::Updates => "updates",
             Self::Save => "save",
             Self::Apply => "apply",
             Self::Check => "check",
@@ -57,7 +59,7 @@ pub fn start(
     profile: Option<PathBuf>,
     action: Action,
     draft: Option<Value>,
-    ctx: egui::Context,
+    wake: Control,
 ) -> Running {
     let (send, events) = mpsc::sync_channel(16);
     let (stop, until_stopped) = mpsc::channel();
@@ -70,10 +72,10 @@ pub fn start(
             draft,
             (stop_on_exit, until_stopped),
             &send,
-            &ctx,
+            &wake,
         );
         let _ = send.send(Event::Finished(result));
-        ctx.request_repaint();
+        wake.notify();
     });
     Running {
         action,
@@ -89,7 +91,7 @@ fn run(
     draft: Option<Value>,
     stop: (mpsc::Sender<()>, Receiver<()>),
     send: &SyncSender<Event>,
-    ctx: &egui::Context,
+    wake: &Control,
 ) -> Result<(), String> {
     let (stop_request, stopped) = stop;
     let mut command = Command::new(worker);
@@ -154,7 +156,7 @@ fn run(
             if send.send(Event::Report(value)).is_err() {
                 break;
             }
-            ctx.request_repaint();
+            wake.notify();
         } else if report.replace(value).is_some() {
             protocol_error = Some("The worker returned multiple results for one command".into());
             break;
@@ -176,7 +178,7 @@ fn run(
             && let Some(result) = report.take()
         {
             let _ = send.send(Event::Report(result));
-            ctx.request_repaint();
+            wake.notify();
         }
         return Err(if diagnostic.is_empty() {
             format!("Worker exited with {status}")
@@ -189,7 +191,7 @@ fn run(
     }
     if let Some(report) = report {
         let _ = send.send(Event::Report(report));
-        ctx.request_repaint();
+        wake.notify();
     } else if action != Action::Watch {
         return Err("Worker exited without reporting its result".into());
     }

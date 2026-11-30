@@ -20,6 +20,7 @@ use std::{
 };
 
 mod albums;
+mod moves;
 mod reconcile;
 mod repairs;
 #[cfg(test)]
@@ -112,7 +113,7 @@ struct Source {
     sync: bool,
     sync_ready: bool,
     blocked: HashSet<PathBuf>,
-    confirmed: HashMap<PathBuf, (Option<std::fs::File>, Fingerprint)>,
+    confirmed: HashMap<PathBuf, moves::ConfirmedLocal>,
     albums: ifw_persistence::worker::AlbumSession,
     folders: Option<HashMap<PathBuf, albums::ObservedFolder>>,
     server_folders: HashMap<String, PathBuf>,
@@ -703,7 +704,7 @@ async fn process(
     http: &impl UploadRemote,
     storage: &StorageHandle,
     account: &str,
-    source: &Source,
+    source: &mut Source,
     item: &Candidate,
 ) -> Result<Outcome, Failure> {
     let relative = item
@@ -785,6 +786,7 @@ async fn process(
         return Ok(Outcome::Changed);
     }
     let completed = utc(SystemTime::now())?;
+    let observed_asset = if source.sync { asset.clone() } else { None };
     let row = ValidatedEntry::from_raw(
         RawEntry {
             account_scope: Some(account.to_owned()),
@@ -806,6 +808,15 @@ async fn process(
     // response authorizes the account clock even if committing the row fails.
     committed(storage.try_record_successful_sync(account.to_owned(), completed))?;
     committed(storage.try_upsert_mapping(row))?;
+    if let Some(id) = observed_asset {
+        source.remember_local(
+            &item.relative,
+            &parent,
+            &id,
+            item.fingerprint,
+            selected.identity(),
+        );
+    }
     if source.delete_after {
         selected.delete_current()?;
         let key = source

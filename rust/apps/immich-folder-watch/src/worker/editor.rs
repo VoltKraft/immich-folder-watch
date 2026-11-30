@@ -95,7 +95,10 @@ fn candidate(doc: &DecodedConfig, edit: &Value, profile: &Path) -> Result<Vec<u8
             retry[field] = v.clone();
         }
     }
-    let replacement = required(edit, "apiKey")?;
+    let replacement = match edit.get("apiKey") {
+        Some(_) => required(edit, "apiKey")?,
+        None => "",
+    };
     let key = if replacement.is_empty() {
         settings.immich.expose_api_key()
     } else {

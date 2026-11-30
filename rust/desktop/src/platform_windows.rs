@@ -3,6 +3,10 @@
 mod instance;
 mod tray;
 
+pub(crate) fn system_german() -> bool {
+    instance::german()
+}
+
 use crate::platform::Control;
 use std::{
     io,
@@ -25,6 +29,11 @@ pub(crate) struct Primary {
     german: Arc<AtomicBool>,
 }
 impl Primary {
+    pub(crate) fn notify(&self, body: &'static str, problem: bool) {
+        if self.tray_available() {
+            tray::notify(self.window.load(Ordering::Acquire), body, problem);
+        }
+    }
     pub(crate) fn attach(&mut self, _cc: &eframe::CreationContext<'_>) {}
     pub(crate) fn tray_available(&self) -> bool {
         self.available.load(Ordering::Acquire)

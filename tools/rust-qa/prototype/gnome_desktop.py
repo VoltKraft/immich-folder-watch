@@ -16,6 +16,10 @@ from worker_flow import KEY, PHOTO, Peer
 
 
 class DesktopPeer(Peer):
+    def log_request(self, code='-', size='-'):
+        key = self.headers.get('x-api-key', '')
+        with self.server.http_log.open('a') as out:
+            print(self.command, self.path.split('?')[0], code, len(key), key == KEY, file=out)
     def album(self):
         body = self.rfile.read(int(self.headers.get('Content-Length', '0')))
         if self.headers.get('x-api-key') != KEY:
@@ -36,7 +40,7 @@ class DesktopPeer(Peer):
         if self.path in ('/api/albums', '/api/albums/test-album/assets'):
             self.album()
         else:
-            self.request()
+            Peer.do_GET(self)
 
     do_GET = do_POST = do_PUT = dispatch
 
@@ -78,6 +82,7 @@ def private_trial(exe, output, work):
         stack.callback(lambda: [stop(c) for c in reversed(children)])
         peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), DesktopPeer))
         peer.uploads, peer.albums, peer.assignments = [], [], []
+        peer.http_log = output / "peer.log"
         threading.Thread(target=peer.serve_forever, daemon=True).start()
         stack.callback(peer.shutdown)
         url = f'http://127.0.0.1:{peer.server_port}/api'
@@ -278,6 +283,38 @@ def private_trial(exe, output, work):
         click('Overview')
         click('Start watching')
         control('0 uploaded', ('label',), prefix=True)
+        def worker_pid():
+            for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
+                try:
+                    children_ids = child_list.read_text().split()
+                except FileNotFoundError:
+                    continue
+                for pid in children_ids:
+                    try:
+                        p = Path('/proc') / pid
+                        if (p / 'exe').resolve().name == 'immich-folder-watch-worker' and (p / 'cmdline').read_bytes().endswith(b'watch\0'):
+                            return int(pid)
+                    except FileNotFoundError:
+                        continue
+            return None
+        initial_worker = wait_for(worker_pid, 'actual watch process')
+        first_pid = app.pid
+        key(0xffe9, True)
+        tap(0xffc1)
+        key(0xffe9, False)
+        def editor_unmapped():
+            try:
+                return all(n.get_role_name() != 'frame' for n in nodes())
+            except GLib.Error:
+                # AT-SPI can retire a frame between enumeration and the follow-up query.
+                return False
+        wait_for(editor_unmapped, 'original GNOME window to close')
+        assert app.poll() is None and worker_pid() == initial_worker
+        secondary = subprocess.run([str(exe), '--profile', str(profile)], timeout=12, check=True)
+        assert secondary.returncode == 0
+        control('Stop watching', ('button',))
+        assert app.pid == first_pid and worker_pid() == initial_worker
+        snapshot('reopenedWhileWatching')
         (media / 'sample.jpg').write_bytes(PHOTO)
         wait_for(lambda: peer.uploads, 'uploaded file', 30)
         control('1 uploaded', ('label',), prefix=True)
@@ -285,7 +322,8 @@ def private_trial(exe, output, work):
         assert peer.uploads == [PHOTO]
         click('Stop watching')
         control('Watching stopped', ('label',))
-        stop(app)
+        click('Quit')
+        assert app.wait(timeout=10) == 0
         app = run([str(exe), '--profile', str(profile)], 'desktop-reopened.log')
         control('Profile opened')
         control('Last successful sync:', ('label',), prefix=True)
@@ -300,6 +338,7 @@ def private_trial(exe, output, work):
         summary = {'sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (exe, worker)},
                    'desktop': subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
                    'protocol': 'Wayland', 'virtualMonitor': '1024x768', 'newAssetRequests': len(peer.uploads),
+                   'desktopPidAcrossClose': first_pid, 'workerPidAcrossClose': initial_worker, 'gracefulQuit': True,
                    'uploadedBytes': len(PHOTO), 'albumAssignments': peer.assignments, 'savedFolderReopened': True, 'scanAfterRestart': True}
         (output / 'result.json').write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
         print(json.dumps(summary))

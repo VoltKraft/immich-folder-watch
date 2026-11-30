@@ -28,9 +28,13 @@ impl Page {
 pub struct App {
     desktop: Desktop,
     lifecycle: DesktopLifecycle,
+    recreate_on_hide: bool,
+    pub(crate) suspended: bool,
     restart_after_watch: bool,
     auto_watch: bool,
     worker: PathBuf,
+    updates: Option<serde_json::Value>,
+    notifications: crate::notifications::Notifications,
     profile: Option<PathBuf>,
     page: Page,
     draft: Option<Draft>,
@@ -65,6 +69,8 @@ impl App {
         lifecycle.tray_result(desktop.primary.tray_available());
         let mut app = Self {
             worker,
+            updates: None,
+            notifications: Default::default(),
             profile,
             page: Page::Overview,
             draft: None,
@@ -74,6 +80,8 @@ impl App {
             running: None,
             desktop,
             lifecycle,
+            recreate_on_hide: false,
+            suspended: false,
             restart_after_watch: false,
             auto_watch: background,
             stopping: false,
@@ -94,7 +102,7 @@ impl App {
         app
     }
 
-    fn start(&mut self, ctx: &egui::Context, action: Action) {
+    fn start(&mut self, _ctx: &egui::Context, action: Action) {
         if self.running.is_some() {
             return;
         }
@@ -114,6 +122,7 @@ impl App {
         };
         self.status = match action {
             Action::Describe => "Opening profile…",
+            Action::Updates => "Checking for updates…",
             Action::Save => "Saving configuration…",
             Action::Apply => "Checking access and applying configuration…",
             Action::Check => "Checking the saved connection…",
@@ -128,7 +137,7 @@ impl App {
             self.profile.clone(),
             action,
             payload,
-            ctx.clone(),
+            self.desktop.control.clone(),
         ));
     }
     fn notice(&mut self, text: String, error: bool) {
@@ -208,6 +217,20 @@ impl App {
                     self.stopping = false;
                     match result {
                         Err(e) => {
+                            let german = self.german();
+                            match action {
+                                Action::Watch => {
+                                    self.notifications
+                                        .watch(true, german, &self.desktop.primary)
+                                }
+                                Action::Scan => {
+                                    self.notifications.scan(true, german, &self.desktop.primary)
+                                }
+                                Action::Apply | Action::Check => self
+                                    .notifications
+                                    .access_failed(german, &self.desktop.primary),
+                                _ => {}
+                            }
                             self.notice(e, true);
                         }
                         Ok(()) => {
@@ -240,8 +263,34 @@ impl App {
             }
         }
     }
+    fn german(&self) -> bool {
+        let choice = self
+            .draft
+            .as_ref()
+            .and_then(|d| d.document.get("localization"))
+            .and_then(|v| v["language"].as_str());
+        match choice {
+            Some("de") => true,
+            Some("en") => false,
+            _ => crate::language::system_german(),
+        }
+    }
     fn report(&mut self, action: Action, report: Value) {
+        let german = self.german();
         match action {
+            Action::Updates => {
+                let available = report["available"].as_bool().unwrap_or(false);
+                self.notice(
+                    if available {
+                        "Update available"
+                    } else {
+                        "No update available"
+                    }
+                    .into(),
+                    false,
+                );
+                self.updates = Some(report);
+            }
             Action::Describe | Action::Save | Action::Apply => match Draft::read(report) {
                 Ok(draft) => {
                     self.selected = self
@@ -297,6 +346,10 @@ impl App {
                         }
                     }
                 }
+                if !ok {
+                    self.notifications
+                        .access_failed(german, &self.desktop.primary);
+                }
                 self.notice(message, !ok);
             }
             Action::Scan | Action::Watch => {
@@ -311,6 +364,16 @@ impl App {
                         self.add_log(message.into());
                         failed = true;
                     }
+                }
+                match action {
+                    Action::Watch => {
+                        self.notifications
+                            .watch(failed, german, &self.desktop.primary)
+                    }
+                    Action::Scan => self
+                        .notifications
+                        .scan(failed, german, &self.desktop.primary),
+                    _ => {}
                 }
                 self.notice(summary, failed);
             }
@@ -329,15 +392,43 @@ impl App {
                 && !d.sources().is_empty()
         })
     }
+    pub(crate) fn mapped(&mut self, cc: &eframe::CreationContext<'_>, wayland: bool) {
+        self.recreate_on_hide = wayland;
+        self.allow_close = false;
+        self.desktop.attach(cc);
+    }
+    pub(crate) fn wait_hidden(&mut self, ctx: &egui::Context) -> bool {
+        while self.suspended && self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Finished {
+            self.receive(ctx);
+            while let Ok(command) = self.desktop.commands.try_recv() {
+                self.command(ctx, command);
+            }
+            if self.suspended && self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Finished
+            {
+                std::thread::park();
+            }
+        }
+        self.lifecycle.shutdown() != desktop_lifecycle::Shutdown::Finished
+    }
     fn host(&mut self, ctx: &egui::Context, command: Option<HostCommand>) {
         use egui::ViewportCommand as Window;
         match command {
             Some(HostCommand::ShowAndFocus) => {
+                if self.suspended {
+                    self.suspended = false;
+                    return;
+                }
                 ctx.send_viewport_cmd(Window::Visible(true));
                 ctx.send_viewport_cmd(Window::Minimized(false));
                 ctx.send_viewport_cmd(Window::Focus);
             }
             Some(HostCommand::Hide) => {
+                if self.recreate_on_hide {
+                    self.suspended = true;
+                    self.allow_close = true;
+                    ctx.send_viewport_cmd(Window::Close);
+                    return;
+                }
                 if self.lifecycle.tray() == TrayAvailability::Available {
                     ctx.send_viewport_cmd(Window::Visible(false));
                 } else {
@@ -355,7 +446,9 @@ impl App {
             }
             Some(HostCommand::ExitEventLoop) => {
                 self.allow_close = true;
-                ctx.send_viewport_cmd(Window::Close);
+                if !self.suspended {
+                    ctx.send_viewport_cmd(Window::Close);
+                }
             }
             None => {}
         }
@@ -395,20 +488,23 @@ impl App {
     }
     fn overview(&mut self, ui: &mut Ui) {
         let Some(draft) = &self.draft else {
-            if self.running.is_none() && ui.button("Open profile again").clicked() {
+            if self.running.is_none() && ui.button(tr(ui, "Open profile again")).clicked() {
                 self.start(ui.ctx(), Action::Describe);
             }
             return;
         };
         let count = draft.sources().len();
         let server = draft.document["serverUrl"].as_str().unwrap_or_default();
-        ui.label(if server.is_empty() {
-            "No Immich server configured"
-        } else {
-            server
-        });
+        ui.label(tr(
+            ui,
+            if server.is_empty() {
+                "No Immich server configured"
+            } else {
+                server
+            },
+        ));
         if count > 0 {
-            ui.label(format!("Watched folders: {count}"));
+            ui.label(format!("{}: {count}", tr(ui, "Watched folders")));
         }
         let has_connection = draft
             .document
@@ -417,10 +513,10 @@ impl App {
             .unwrap_or(false)
             && !server.is_empty();
         ui.add_space(8.0);
-        if !has_connection && ui.button("Set up connection").clicked() {
+        if !has_connection && ui.button(tr(ui, "Set up connection")).clicked() {
             self.page = Page::Connection;
         }
-        if count == 0 && ui.button("Add watched folder").clicked() {
+        if count == 0 && ui.button(tr(ui, "Add watched folder")).clicked() {
             self.add_folder();
         }
         let watch = self
@@ -430,25 +526,25 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             if watch {
                 if ui
-                    .add_enabled(!self.stopping, egui::Button::new("Stop watching"))
+                    .add_enabled(!self.stopping, egui::Button::new(tr(ui, "Stop watching")))
                     .clicked()
                 {
                     self.stop();
                 }
-                if ui.button("Minimize").clicked() {
+                if ui.button(tr(ui, "Minimize")).clicked() {
                     ui.ctx()
                         .send_viewport_cmd(egui::ViewportCommand::Minimized(true));
                 }
             } else {
                 let ready = self.running.is_none() && !self.dirty && has_connection && count > 0;
                 if ui
-                    .add_enabled(ready, egui::Button::new("Start watching"))
+                    .add_enabled(ready, egui::Button::new(tr(ui, "Start watching")))
                     .clicked()
                 {
                     self.start(ui.ctx(), Action::Watch);
                 }
                 if ui
-                    .add_enabled(ready, egui::Button::new("Scan once"))
+                    .add_enabled(ready, egui::Button::new(tr(ui, "Scan once")))
                     .clicked()
                 {
                     self.start(ui.ctx(), Action::Scan);
@@ -456,18 +552,18 @@ impl App {
             }
         });
         if let Some(stamp) = &self.last_sync {
-            ui.label(format!("Last successful sync: {stamp}"));
+            ui.label(format!("{}: {stamp}", tr(ui, "Last successful sync")));
         }
         if let Some(summary) = &self.transfer {
             ui.add_space(8.0);
-            ui.strong("Last scan");
+            ui.strong(tr(ui, "Last scan"));
             ui.label(summary);
         }
         ui.add_space(16.0);
         ui.separator();
-        ui.heading("Activity log");
+        ui.heading(tr(ui, "Activity log"));
         for line in self.log.iter().rev() {
-            ui.label(line);
+            ui.label(tr(ui, line));
         }
     }
     fn add_folder(&mut self) {
@@ -478,21 +574,21 @@ impl App {
         }
     }
     fn folders(&mut self, ui: &mut Ui, frame: &eframe::Frame) {
-        if ui.button("Add folder").clicked() {
+        if ui.button(tr(ui, "Add folder")).clicked() {
             self.add_folder();
         }
         let Some(draft) = &mut self.draft else {
             return;
         };
         if draft.sources().is_empty() {
-            ui.label("No folders configured");
+            ui.label(tr(ui, "No folders configured"));
             return;
         }
         ui.add_space(6.0);
         for (index, source) in draft.sources().iter().enumerate() {
             let path = source["path"].as_str().unwrap_or_default();
             let label = if path.is_empty() { "New folder" } else { path };
-            ui.selectable_value(&mut self.selected, Some(index), label);
+            ui.selectable_value(&mut self.selected, Some(index), tr(ui, label));
         }
         let Some(index) = self.selected else {
             return;
@@ -514,7 +610,7 @@ impl App {
                 "Full path to a folder",
                 false,
             );
-            if ui.button("Choose folder…").clicked() {
+            if ui.button(tr(ui, "Choose folder…")).clicked() {
                 self.picker = Some((index, crate::picker::start(frame, ui.ctx().clone())));
             }
             self.dirty |= text_field(ui, source, "albumName", "Immich album", "Album name", false);
@@ -541,13 +637,13 @@ impl App {
                 source.insert("deleteAfterUpload".into(), json!(false));
                 self.dirty = true;
             }
-            ui.collapsing("File filters", |ui| {
+            ui.collapsing(tr(ui, "File filters"), |ui| {
                 self.dirty |= list_field(ui, source, "extensions", "File extensions");
                 self.dirty |= list_field(ui, source, "excludeDirectories", "Excluded folders");
                 self.dirty |= list_field(ui, source, "excludeFileNames", "Excluded filenames");
             });
             ui.add_space(10.0);
-            if ui.button("Remove from watched folders").clicked() {
+            if ui.button(tr(ui, "Remove from watched folders")).clicked() {
                 self.remove_prompt = true;
             }
         });
@@ -564,7 +660,7 @@ impl App {
             "https://immich.example.com/api",
             false,
         );
-        let label = ui.label("API key");
+        let label = ui.label(tr(ui, "API key"));
         let hint = if draft
             .document
             .get("hasApiKey")
@@ -580,7 +676,7 @@ impl App {
                 egui::TextEdit::singleline(&mut draft.replacement_key)
                     .id_salt("credential-field")
                     .password(true)
-                    .hint_text(hint)
+                    .hint_text(tr(ui, hint))
                     .desired_width(f32::INFINITY),
             )
             .labelled_by(label.id)
@@ -593,11 +689,14 @@ impl App {
         );
         ui.add_space(12.0);
         if ui
-            .button(if self.dirty {
-                "Save and apply"
-            } else {
-                "Check saved connection"
-            })
+            .button(tr(
+                ui,
+                if self.dirty {
+                    "Save and apply"
+                } else {
+                    "Check saved connection"
+                },
+            ))
             .clicked()
         {
             if self.dirty {
@@ -616,7 +715,7 @@ impl App {
             if ui
                 .add_enabled(
                     self.autostart_request.is_none(),
-                    egui::Checkbox::new(&mut checked, "Start in background at login"),
+                    egui::Checkbox::new(&mut checked, tr(ui, "Start in background at login")),
                 )
                 .changed()
             {
@@ -630,7 +729,7 @@ impl App {
             if ui
                 .add_enabled(
                     self.autostart_request.is_none(),
-                    egui::Button::new("Check login startup again"),
+                    egui::Button::new(tr(ui, "Check login startup again")),
                 )
                 .clicked()
             {
@@ -638,12 +737,65 @@ impl App {
             }
         }
         if self.autostart_request.is_some() {
-            ui.label("Checking login startup…");
+            ui.label(tr(ui, "Checking login startup…"));
         }
 
         let Some(draft) = &mut self.draft else {
             return;
         };
+        if let Some(locale) = draft
+            .document
+            .get_mut("localization")
+            .and_then(Value::as_object_mut)
+        {
+            self.dirty |= choice(
+                ui,
+                locale,
+                "language",
+                "Language",
+                &[
+                    ("auto", "System default"),
+                    ("en", "English"),
+                    ("de", "Deutsch"),
+                ],
+            );
+        }
+        if let Some(log) = draft
+            .document
+            .get_mut("logging")
+            .and_then(Value::as_object_mut)
+        {
+            self.dirty |= choice(
+                ui,
+                log,
+                "level",
+                "Log level",
+                &[
+                    ("Trace", "Trace"),
+                    ("Debug", "Debug"),
+                    ("Information", "Information"),
+                    ("Warning", "Warning"),
+                    ("Error", "Error"),
+                    ("Critical", "Critical"),
+                    ("None", "None"),
+                ],
+            );
+            let system = if cfg!(windows) {
+                ("eventLog", "Windows Event Log")
+            } else {
+                ("journald", "Journal")
+            };
+            self.dirty |= choice(
+                ui,
+                log,
+                "target",
+                "Log target",
+                &[system, ("file", "Log file")],
+            );
+            if log.get("target").and_then(Value::as_str) == Some("file") {
+                self.dirty |= text_field(ui, log, "logDirectory", "Log directory", "", false);
+            }
+        }
         self.dirty |= choice(
             ui,
             &mut draft.document,
@@ -671,7 +823,7 @@ impl App {
                 continue;
             };
             ui.horizontal_wrapped(|ui| {
-                let label = ui.label(label);
+                let label = ui.label(tr(ui, label));
                 if ui
                     .add(egui::DragValue::new(&mut value).range(1..=i32::MAX))
                     .labelled_by(label.id)
@@ -683,7 +835,7 @@ impl App {
             });
         }
         ui.add_space(12.0);
-        ui.strong("Profile directory");
+        ui.strong(tr(ui, "Profile directory"));
         let path = self
             .profile
             .as_ref()
@@ -697,6 +849,44 @@ impl App {
             })
             .unwrap_or_else(|| "Default prototype profile".into());
         ui.label(path);
+        ui.separator();
+        ui.strong(tr(ui, "Updates"));
+        if ui.button(tr(ui, "Check for updates")).clicked() {
+            self.start(ui.ctx(), Action::Updates);
+        }
+        if let Some(update) = &self.updates {
+            for (name, field) in [
+                ("Current version", "currentVersion"),
+                ("Latest version", "latestVersion"),
+            ] {
+                if let Some(value) = update[field].as_str() {
+                    ui.label(format!("{}: {value}", tr(ui, name)));
+                }
+            }
+        }
+        if ui.link(tr(ui, "Open project releases")).clicked() {
+            let url = self
+                .updates
+                .as_ref()
+                .and_then(|v| v["releaseUrl"].as_str())
+                .filter(|s| {
+                    s.starts_with("https://github.com/VoltKraft/immich-folder-watch/releases/tag/")
+                })
+                .unwrap_or("https://github.com/VoltKraft/immich-folder-watch/releases");
+            let opener = if cfg!(windows) {
+                "explorer.exe"
+            } else {
+                "xdg-open"
+            };
+            match std::process::Command::new(opener).arg(url).spawn() {
+                Ok(mut browser) => {
+                    std::thread::spawn(move || {
+                        let _ = browser.wait();
+                    });
+                }
+                Err(e) => self.notice(e.to_string(), true),
+            }
+        }
     }
 }
 
@@ -709,6 +899,12 @@ impl eframe::App for App {
     }
 
     fn ui(&mut self, ui: &mut Ui, frame: &mut eframe::Frame) {
+        let german = self.german();
+        ui.ctx()
+            .data_mut(|d| d.insert_temp(egui::Id::unique("editor-german"), german));
+        self.desktop.primary.set_german(german);
+        #[cfg(target_os = "linux")]
+        self.desktop.primary.apply_appearance(ui.ctx());
         if ui.input(|i| i.viewport().close_requested()) && !self.allow_close {
             ui.ctx()
                 .send_viewport_cmd(egui::ViewportCommand::CancelClose);
@@ -723,7 +919,7 @@ impl eframe::App for App {
                     Page::Connection,
                     Page::Settings,
                 ] {
-                    ui.selectable_value(&mut self.page, page, page.title());
+                    ui.selectable_value(&mut self.page, page, tr(ui, page.title()));
                 }
             });
             ui.add_space(4.0);
@@ -735,28 +931,28 @@ impl eframe::App for App {
                     ui.spinner();
                 }
                 if self.error {
-                    ui.colored_label(ui.visuals().error_fg_color, &self.status);
+                    ui.colored_label(ui.visuals().error_fg_color, tr(ui, &self.status));
                 } else {
-                    ui.label(&self.status);
+                    ui.label(tr(ui, &self.status));
                 }
                 if self.dirty {
-                    ui.strong("Unsaved changes");
+                    ui.strong(tr(ui, "Unsaved changes"));
                 }
                 if ui
                     .add_enabled(
                         self.dirty && self.running.is_none() && self.picker.is_none(),
-                        egui::Button::new("Save changes"),
+                        egui::Button::new(tr(ui, "Save changes")),
                     )
                     .clicked()
                 {
                     self.start(ui.ctx(), Action::Save);
                 }
-                if ui.button("Quit").clicked() {
+                if ui.button(tr(ui, "Quit")).clicked() {
                     self.command(ui.ctx(), Command::Quit);
                 }
                 if self.error
                     && self.running.is_none()
-                    && ui.button("Reload saved profile").clicked()
+                    && ui.button(tr(ui, "Reload saved profile")).clicked()
                 {
                     if self.dirty {
                         self.reload_prompt = true;
@@ -772,7 +968,7 @@ impl eframe::App for App {
                 .id_salt(self.page.title())
                 .show(ui, |ui| {
                     ui.spacing_mut().item_spacing.y = 7.0;
-                    ui.heading(self.page.title());
+                    ui.heading(tr(ui, self.page.title()));
                     ui.add_space(6.0);
                     if self.page == Page::Overview {
                         self.overview(ui);
@@ -782,7 +978,10 @@ impl eframe::App for App {
                             .as_ref()
                             .is_some_and(|r| r.action == Action::Watch)
                         {
-                            ui.label("Stop watching on the Overview tab to edit this profile.");
+                            ui.label(tr(
+                                ui,
+                                "Stop watching on the Overview tab to edit this profile.",
+                            ));
                         }
                         ui.add_enabled_ui(
                             self.running.is_none() && self.picker.is_none() && self.draft.is_some(),
@@ -798,11 +997,11 @@ impl eframe::App for App {
         });
         if self.remove_prompt {
             egui::Modal::new(egui::Id::unique("remove-folder")).show(ui.ctx(), |ui| {
-                ui.heading("Remove watched folder?");
-                ui.label("Saving this change stops synchronization for this folder. Your local files stay in place.");
+                ui.heading(tr(ui,"Remove watched folder?"));
+                ui.label(tr(ui,"Saving this change stops synchronization for this folder. Your local files stay in place."));
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Keep folder").clicked() { self.remove_prompt = false; }
-                    if ui.button("Remove folder").clicked() {
+                    if ui.button(tr(ui,"Keep folder")).clicked() { self.remove_prompt = false; }
+                    if ui.button(tr(ui,"Remove folder")).clicked() {
                         if let (Some(draft), Some(index)) = (&mut self.draft, self.selected) {
                             draft.sources_mut().remove(index);
                             self.selected = (!draft.sources().is_empty()).then(|| index.min(draft.sources().len() - 1)); self.dirty = true;
@@ -814,12 +1013,12 @@ impl eframe::App for App {
         }
         if self.reload_prompt {
             egui::Modal::new(egui::Id::unique("reload-profile")).show(ui.ctx(), |ui| {
-                ui.heading("Discard unsaved changes?");
+                ui.heading(tr(ui, "Discard unsaved changes?"));
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Keep editing").clicked() {
+                    if ui.button(tr(ui, "Keep editing")).clicked() {
                         self.reload_prompt = false;
                     }
-                    if ui.button("Reload saved settings").clicked() {
+                    if ui.button(tr(ui, "Reload saved settings")).clicked() {
                         self.reload_prompt = false;
                         self.start(ui.ctx(), Action::Describe);
                     }
@@ -828,12 +1027,12 @@ impl eframe::App for App {
         }
         if self.close_prompt {
             egui::Modal::new(egui::Id::unique("quit")).show(ui.ctx(), |ui| {
-                ui.heading("Discard unsaved changes and quit?");
+                ui.heading(tr(ui, "Discard unsaved changes and quit?"));
                 ui.horizontal_wrapped(|ui| {
-                    if ui.button("Keep editing").clicked() {
+                    if ui.button(tr(ui, "Keep editing")).clicked() {
                         self.close_prompt = false;
                     }
-                    if ui.button("Discard and quit").clicked() {
+                    if ui.button(tr(ui, "Discard and quit")).clicked() {
                         self.close_prompt = false;
                         let action = self.lifecycle.request_quit();
                         self.host(ui.ctx(), action);
@@ -855,12 +1054,12 @@ fn text_field(
     let Some(Value::String(text)) = object.get_mut(key) else {
         return false;
     };
-    let label = ui.label(label);
+    let label = ui.label(tr(ui, label));
     ui.add(
         egui::TextEdit::singleline(text)
             .id_salt(key)
             .password(password)
-            .hint_text(hint)
+            .hint_text(tr(ui, hint))
             .desired_width(f32::INFINITY),
     )
     .labelled_by(label.id)
@@ -871,7 +1070,7 @@ fn toggle(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &str) 
     let Some(Value::Bool(value)) = object.get_mut(key) else {
         return false;
     };
-    ui.checkbox(value, label).changed()
+    ui.checkbox(value, tr(ui, label)).changed()
 }
 
 fn choice(
@@ -889,12 +1088,12 @@ fn choice(
         .find(|(entry, _)| *entry == value.as_str())
         .map_or(value.as_str(), |(_, title)| *title);
     let mut changed = false;
-    egui::ComboBox::from_label(label)
-        .selected_text(selected)
+    egui::ComboBox::from_label(tr(ui, label))
+        .selected_text(tr(ui, selected))
         .show_ui(ui, |ui| {
             for &(entry, title) in choices {
                 if ui
-                    .selectable_label(entry == value.as_str(), title)
+                    .selectable_label(entry == value.as_str(), tr(ui, title))
                     .clicked()
                     && entry != value.as_str()
                 {
@@ -918,14 +1117,14 @@ fn list_field(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &s
             .collect::<Vec<_>>()
             .join("\n")
     });
-    let label = ui.label(label);
+    let label = ui.label(tr(ui, label));
     let field = ui
         .add(
             egui::TextEdit::multiline(&mut text)
                 .id_salt(key)
                 .desired_rows(2)
                 .desired_width(f32::INFINITY)
-                .hint_text("One entry per line"),
+                .hint_text(tr(ui, "One entry per line")),
         )
         .labelled_by(label.id);
     if field.changed() {
@@ -942,4 +1141,11 @@ fn list_field(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &s
         ui.data_mut(|d| d.remove::<String>(id));
     }
     field.changed()
+}
+
+fn tr<'a>(ui: &Ui, text: &'a str) -> &'a str {
+    let german = ui
+        .data(|d| d.get_temp::<bool>(egui::Id::unique("editor-german")))
+        .unwrap_or(false);
+    crate::language::text(german, text)
 }

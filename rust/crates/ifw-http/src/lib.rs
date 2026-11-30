@@ -7,6 +7,7 @@ mod digest_proxy;
 mod plaintext_proxy;
 #[cfg(feature = "realtime")]
 pub mod realtime;
+pub mod releases;
 #[cfg(feature = "realtime")]
 pub mod transport;
 #[cfg(not(feature = "realtime"))]

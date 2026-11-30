@@ -1,15 +1,26 @@
 # Project Status
 
 The first delivery is the [functional Rust prototype for Windows x64 and
-GNOME x64](project.md#first-functional-rust-prototype). The [native desktop
-and worker](rust/prototype.md) now have ordinary product entry points. On
-Fedora x64 the worker saved a watch folder, checked ten permissions against
-a loopback peer, uploaded the synthetic photo once and reopened its SQLite
-mapping after restart. A second scan sent no duplicate request. The editor
-also opened its private profile in a separate GNOME Shell Wayland session.
-Windows compilation and the corresponding guest trials are pending.
-Bidirectional sync, desktop lifecycle and the complete prototype acceptance
-still require integration and native evidence.
+GNOME x64](project.md#first-functional-rust-prototype). The [desktop and
+worker](rust/prototype.md) are paired executables. On GNOME 51.1 Wayland the
+ordinary editor rejected invalid credentials without rewriting settings,
+applied valid settings, uploaded through the worker, reopened the saved
+folder and transfer time, and rescanned without a duplicate. In the private
+Windows Server 2025 VM the two native executables at `11ea7d6` opened all
+four pages and completed upload, download and restart using a temporary
+direct proxy route. The guest restored the original Windows settings.
+
+At `cd10cd0` the Linux worker passed two-way sync, guarded trash, incomplete
+inventory, owned-album rename and removal, interrupted timestamp repair and
+repeat scans. A separate test against an isolated official Immich 3.4.2
+instance verified ten permission checks, exactly one album member, byte-equal
+upload and download, and both restarted profiles. On the local Windows VM the same worker passed those folder and recovery
+checks with the original default proxy settings. It refused a configured PAC
+before contacting an origin. At a subsequent Linux working revision the real
+Immich WebSocket delivered a change within one second, using the server's
+required socket permission. GNOME reopened the editor with the same process
+and watching worker after Close. Windows retained tray and the complete latest
+paired desktop remain under native test. The release candidate retains its broader platform requirements.
 
 ## Current Rust implementation goal
 

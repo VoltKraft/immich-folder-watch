@@ -23,7 +23,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|scan|watch\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nWatch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|scan|watch|updates\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nWatch stops on a line containing stop or when stdin closes.";
 
 fn emit(value: Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
@@ -171,16 +171,25 @@ async fn command(profile: &Profile, verb: &str) -> Result<()> {
     let (end_realtime, realtime_ended) = tokio::sync::oneshot::channel::<()>();
     let subscription = async {
         if use_realtime {
+            let available = std::cell::Cell::new(None);
             // Every hint starts the same full, checked reconciliation as a periodic scan.
-            ifw_http::realtime::supervise(
+            ifw_http::realtime::supervise_immich(
                 http.realtime_transport(),
                 &refresh,
                 async {
                     let _ = realtime_ended.await;
                 },
-                Duration::from_secs(1),
-                Duration::from_secs(60),
-                &|_| {},
+                &|event| {
+                    use ifw_http::realtime::Observation::*;
+                    let connected = match event {
+                        Connected => true,
+                        NamespaceRejected | ServerDisconnected | PeerClosed | Lost(_) => false,
+                        _ => return,
+                    };
+                    if available.replace(Some(connected)) != Some(connected) {
+                        record(profile, settings, activity::Event::Realtime { connected });
+                    }
+                },
             )
             .await;
         }
@@ -293,10 +302,20 @@ async fn run() -> Result<()> {
     if args.next().is_some()
         || !matches!(
             verb.as_str(),
-            "describe" | "save" | "apply" | "check" | "scan" | "watch"
+            "describe" | "save" | "apply" | "check" | "scan" | "watch" | "updates"
         )
     {
         return Err(USAGE.into());
+    }
+    if verb == "updates" {
+        let current = env!("CARGO_PKG_VERSION");
+        let release = ifw_http::releases::latest(current)
+            .await
+            .map_err(|e| format!("Could not check the project's latest stable release: {e}"))?;
+        return emit(
+            json!({"currentVersion": current, "latestVersion": release.version,
+                           "releaseUrl": release.url, "available": release.newer}),
+        );
     }
     command(&Profile::open(&profile)?, &verb).await
 }

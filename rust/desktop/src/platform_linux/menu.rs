@@ -18,10 +18,13 @@ enum PropertyError {
     ZBus(zbus::Error),
 }
 
-pub(super) struct Menu(pub(super) Actions);
+pub(super) struct Menu(
+    pub(super) Actions,
+    pub(super) std::sync::Arc<std::sync::Mutex<(u32, bool)>>,
+);
 impl Menu {
     fn snapshot(&self) -> (u32, bool) {
-        (1, false)
+        *self.1.lock().expect("tray menu labels")
     }
     fn properties(id: i32, names: &[&str], german: bool) -> Properties {
         let props = match id {
@@ -155,4 +158,18 @@ impl Menu {
         revision: u32,
         parent: i32,
     ) -> zbus::Result<()>;
+}
+
+pub(super) fn language_changed(bus: &zbus::Connection, revision: u32) {
+    let conn = bus.clone();
+    bus.executor()
+        .spawn(
+            async move {
+                if let Ok(emitter) = SignalEmitter::new(&conn, PATH) {
+                    let _ = Menu::layout_updated(&emitter, revision, 0).await;
+                }
+            },
+            "tray language change",
+        )
+        .detach();
 }

@@ -40,6 +40,48 @@ pub async fn supervise(
     inventory_period: Duration,
     observe: &dyn Fn(Observation),
 ) {
+    supervise_routes(
+        transport,
+        None,
+        refresh,
+        shutdown,
+        initial_retry,
+        inventory_period,
+        observe,
+    )
+    .await;
+}
+
+/// Current Immich servers accept a direct WebSocket below the API path. A
+/// same-origin deployment can also expose the older Socket.IO polling route.
+pub async fn supervise_immich(
+    transport: &Transport,
+    refresh: &mpsc::Sender<()>,
+    shutdown: impl Future<Output = ()>,
+    observe: &dyn Fn(Observation),
+) {
+    let native = transport.immich_socket();
+    supervise_routes(
+        transport,
+        Some(&native),
+        refresh,
+        shutdown,
+        Duration::from_secs(1),
+        Duration::from_secs(60),
+        observe,
+    )
+    .await;
+}
+
+async fn supervise_routes(
+    legacy: &Transport,
+    modern: Option<&Transport>,
+    refresh: &mpsc::Sender<()>,
+    shutdown: impl Future<Output = ()>,
+    initial_retry: Duration,
+    inventory_period: Duration,
+    observe: &dyn Fn(Observation),
+) {
     tokio::pin!(shutdown);
     let mut interval = time::interval_at(Instant::now() + inventory_period, inventory_period);
     interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
@@ -60,11 +102,12 @@ pub async fn supervise(
     };
     let (request_stop, mut stopping) = watch::channel(false);
     let connection = async {
-        let mut prefer_websocket = false;
+        let mut selected = modern;
+        let mut prefer_websocket = selected.is_some();
         loop {
             report(Observation::Attempt);
             let error = match session::run(
-                transport,
+                selected.unwrap_or(legacy),
                 refresh,
                 &report,
                 &mut stopping,
@@ -77,6 +120,14 @@ pub async fn supervise(
                 Err(error) => error,
             };
             report(Observation::Lost(error));
+            if selected.is_some()
+                && !previously_connected.get()
+                && matches!(error, Error::Status(200 | 400 | 404 | 405 | 426))
+            {
+                selected = None;
+                prefer_websocket = false;
+                continue;
+            }
             let Some(delay) = retry.get() else {
                 return;
             };

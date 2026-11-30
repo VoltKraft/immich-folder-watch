@@ -76,17 +76,22 @@ def main():
     parser.add_argument("--direct-proxy", action="store_true", help="Temporarily select the direct route in the isolated guest")
     parser.add_argument("--flat-only", action="store_true", help="Run the single-album flow on earlier compiler revisions")
     parser.add_argument("--tray", action="store_true", help="Exercise the retained editor from the real Windows notification area")
+    parser.add_argument("--system-proxy", action="store_true", help="Check Windows default discovery and the diagnostic for a configured PAC")
+    parser.add_argument("--file-moves", action="store_true", help="Exercise local and remote moves on revisions with identity-based reconciliation")
+    parser.add_argument("--desktop-only", action="store_true", help="Repeat desktop observations on the same verified compiler pair")
     a = parser.parse_args()
     selection = [a.revision, a.worker, a.worker_sha256]
     if (a.preflight and any([*selection, a.gui, a.gui_sha256]) or
             not a.preflight and (not all(selection) or not re.fullmatch("[0-9a-f]{40}", a.revision))
-            or bool(a.gui) != bool(a.gui_sha256) or a.tray and not a.gui):
+            or bool(a.gui) != bool(a.gui_sha256) or a.tray and not a.gui
+            or a.system_proxy and (a.direct_proxy or a.preflight) or a.desktop_only and not a.gui):
         parser.error("Choose preflight or supply a worker revision, archive and digest; the GUI archive/digest are optional")
     a.output.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(dir=a.output, prefix="disc-") as temporary:
         disc = Path(temporary)
         record = {"mode": "preflight" if a.preflight else "prototype", "files": {}, "directProxy": a.direct_proxy,
-                  "flatOnly": a.flat_only, "tray": a.tray}
+                  "flatOnly": a.flat_only, "tray": a.tray, "systemProxy": a.system_proxy, "fileMoves": a.file_moves,
+                  "desktopOnly": a.desktop_only}
         if not a.preflight:
             pairs = [(a.worker, a.worker_sha256, False)]
             if a.gui:
@@ -95,10 +100,12 @@ def main():
                 name, expected = extract(archive, checksum, a.revision, disc, gui)
                 record["files"][name] = expected
             record.update(revision=a.revision, workerArchive=a.worker_sha256, guiArchive=a.gui_sha256)
-        for script in ["worker_flow.py", "sync_flow.py", "windows_guest.py", *(["windows_tray.py"] if a.tray else [])]:
+        for script in ["worker_flow.py", "sync_flow.py", "windows_guest.py",
+                       *(["windows_tray.py", "windows_editor.py"] if a.tray else []),
+                       *(["file_moves.py"] if a.file_moves else [])]:
             shutil.copyfile(HERE / script, disc / script)
             record["files"][script] = digest(disc / script)
-        if a.direct_proxy:
+        if a.direct_proxy or a.system_proxy:
             for script in ["windows_system_fixture.py", "verify.py"]:
                 shutil.copyfile(HERE.parent / "realtime" / script, disc / script)
                 record["files"][script] = digest(disc / script)

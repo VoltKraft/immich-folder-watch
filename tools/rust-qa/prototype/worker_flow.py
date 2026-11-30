@@ -16,6 +16,7 @@ from pathlib import Path
 
 
 KEY = "synthetic-prototype-test-key"
+INVALID_KEY = "synthetic-rejected-draft"
 PHOTO = b"\xff\xd8synthetic prototype photo\xff\xd9"
 
 
@@ -34,6 +35,8 @@ class Peer(BaseHTTPRequestHandler):
     def request(self):
         body = self.rfile.read(int(self.headers.get("Content-Length", 0)))
         if self.headers.get("x-api-key") != KEY and self.path != "/api/server/ping":
+            if self.headers.get("x-api-key") == INVALID_KEY:
+                self.server.rejected_key_requests += 1
             return self.respond(401, {})
         if self.command == "POST" and self.path == "/api/assets":
             message = email.message_from_bytes(
@@ -63,7 +66,7 @@ def trial(worker, folder, peer):
     def call(action, payload=None, *, ok=True):
         completed = subprocess.run([*argv, action], text=True, capture_output=True,
                                    input=json.dumps(payload) if payload is not None else "", env=environment, timeout=40)
-        assert KEY not in completed.stdout + completed.stderr
+        assert all(key not in completed.stdout + completed.stderr for key in (KEY, INVALID_KEY))
         assert (completed.returncode == 0) == ok, (action, completed.stderr, completed.stdout)
         return json.loads(completed.stdout if ok else completed.stderr)
 
@@ -75,6 +78,14 @@ def trial(worker, folder, peer):
     assert saved["revision"] != original["revision"] and saved["hasApiKey"]
     assert call("describe") == saved
     assert "reload" in call("save", draft, ok=False)["error"]
+    extended = {}
+    if "activity" in original:
+        configuration = profile / "active/config.yaml"
+        prior = configuration.read_bytes()
+        rejected = call("apply", dict(saved, apiKey=INVALID_KEY, maxBatchSize=11), ok=False)
+        assert peer.rejected_key_requests > 0 and "preserved" in rejected["error"]
+        assert configuration.read_bytes() == prior and call("describe")["revision"] == saved["revision"]
+        extended["rejectedApplyPreservedYaml"] = True
     result = call("check")
     assert result["ok"] and len(result["permissions"]) == 10
     watch = subprocess.Popen([*argv, "watch"], env=environment, stdin=subprocess.PIPE,
@@ -121,13 +132,20 @@ def trial(worker, folder, peer):
     assert after["unchanged"] == 1 and after["uploaded"] == 0 and after["lastSuccessfulSync"]
     assert after_exit["lastSuccessfulSync"] == after["lastSuccessfulSync"]
     assert peer.uploads == [PHOTO]
+    if "activity" in original:
+        logs = call("describe")["activity"]
+        entries = "\n".join(logs)
+        assert all(msg in entries for msg in ("Settings saved.", "Connection check passed.",
+                   "Folder monitoring started.", "Folder monitoring stopped.", "Scan finished. Uploaded 1"))
+        assert all(value not in entries for value in (KEY, INVALID_KEY, "sample.jpg", str(media)))
+        extended["persistedActivityLines"] = len(logs)
     with closing(sqlite3.connect(profile / "active/sync-state.db")) as db:
         assert db.execute("select relative_path,asset_id,file_size from sync_entries").fetchall() == [
             ("sample.jpg", "synthetic-photo-id", len(PHOTO))
         ]
     return {"accessPermissions": len(result["permissions"]), "uploadsObserved": len(peer.uploads),
             "originalBytesMatched": True, "restart": after, "staleSaveRejected": True,
-            "competingWriterRejected": True}
+            "competingWriterRejected": True, **extended}
 
 
 def main():
@@ -136,6 +154,7 @@ def main():
     args = parser.parse_args()
     with ThreadingHTTPServer(("127.0.0.1", 0), Peer) as peer, tempfile.TemporaryDirectory() as temp:
         peer.uploads = []
+        peer.rejected_key_requests = 0
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
         thread.start()
         try:

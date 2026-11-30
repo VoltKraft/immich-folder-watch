@@ -53,7 +53,13 @@ unsafe extern "system" fn procedure(window: HWND, msg: u32, w: WPARAM, l: LPARAM
     }
     if msg == CALLBACK && (l.0 as u32 >> 16) == ID {
         match l.0 as u32 & 0xffff {
-            v if v == NIN_SELECT || v == NIN_SELECT + 1 || v == WM_LBUTTONDBLCLK => OPEN.set(true),
+            v if v == NIN_SELECT
+                || v == NIN_SELECT + 1
+                || v == WM_LBUTTONDBLCLK
+                || v == NIN_BALLOONUSERCLICK =>
+            {
+                OPEN.set(true)
+            }
             WM_CONTEXTMENU => MENU.set(true),
             _ => (),
         }
@@ -68,6 +74,34 @@ pub(super) fn dismiss_menu(window: usize) {
         // A stop event is already set. Release the modal popup on its own thread.
         let _ =
             unsafe { PostMessageW(Some(HWND(window as _)), WM_CANCELMODE, WPARAM(0), LPARAM(0)) };
+    }
+}
+
+pub(super) fn notify(window: usize, body: &str, problem: bool) {
+    if window == 0 {
+        return;
+    }
+    let mut data = NOTIFYICONDATAW {
+        cbSize: size_of::<NOTIFYICONDATAW>() as u32,
+        hWnd: HWND(window as _),
+        uID: ID,
+        uFlags: NIF_INFO,
+        dwInfoFlags: if problem { NIIF_WARNING } else { NIIF_INFO } | NIIF_RESPECT_QUIET_TIME,
+        ..Default::default()
+    };
+    for (dest, unit) in data
+        .szInfoTitle
+        .iter_mut()
+        .zip("Immich Folder Watch".encode_utf16())
+    {
+        *dest = unit;
+    }
+    for (dest, unit) in data.szInfo.iter_mut().zip(body.encode_utf16()) {
+        *dest = unit;
+    }
+    // The existing Explorer item is identified by its owner's HWND and icon ID.
+    if !unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) }.as_bool() {
+        eprintln!("Explorer did not accept a desktop notification.");
     }
 }
 

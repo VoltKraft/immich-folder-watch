@@ -184,15 +184,18 @@ Windows connection settings. This fixture saves the active WinINet options,
 sets the proxy flags through WinINet, and verifies their restoration. It runs
 HTTP and HTTPS sessions directly, through a named proxy, with literal,
 wildcard and `<local>` bypasses, with protocol-specific endpoints, and with
-a competing environment proxy. The PAC and WPAD controls expect an explicit
-`AutomaticProxy` result and zero requests. An unhandled manual proxy chain
+a competing environment proxy. With auto-detection enabled on the offline
+guest, WinHTTP reports that it could not discover a script. Both HTTP and HTTPS
+then use the direct route. An explicit PAC URL returns `AutomaticProxy` before
+the first origin request. An unhandled manual proxy chain
 returns `SystemProxy`. The reference covers a single named relay, lowercase
 `http=` and `https=`, exact and wildcard host entries and `<local>`. Other protocol
 groups, mixed-case scheme labels and multi-server failover are unqualified. The probe reads the active connection when creating
 the transport. Live refresh and failover between multiple proxies remain open.
 
 The binary forbids unsafe Rust. Its separate Windows-only library wraps
-`WinHttpGetIEProxyConfigForCurrentUser` and the IP Helper unicast table for
+`WinHttpGetIEProxyConfigForCurrentUser`, `WinHttpDetectAutoProxyConfigUrl`
+and the IP Helper unicast table for
 `<local>`. The caller owns each returned UTF-16 string and releases it
 with `GlobalFree`. IP Helper allocates its table for release with `FreeMibTable`.
 The bindings use the previously reviewed `windows-sys` 0.61.2 archive and its

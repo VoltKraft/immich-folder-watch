@@ -20,6 +20,9 @@ pub enum Event {
     },
     WatchStarted,
     WatchStopped,
+    Realtime {
+        connected: bool,
+    },
     Scan {
         uploaded: usize,
         downloaded: usize,
@@ -42,6 +45,14 @@ impl Event {
             }
             Self::WatchStarted => (3, Level::Information, "Folder monitoring started.".into()),
             Self::WatchStopped => (4, Level::Information, "Folder monitoring stopped.".into()),
+            Self::Realtime { connected: true } => {
+                (7, Level::Debug, "Realtime connection established.".into())
+            }
+            Self::Realtime { connected: false } => (
+                7,
+                Level::Information,
+                "Realtime connection unavailable. Periodic synchronization remains active.".into(),
+            ),
             Self::Scan {
                 uploaded,
                 downloaded,

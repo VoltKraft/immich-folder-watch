@@ -135,6 +135,7 @@ impl Source {
         report: &mut ScanReport,
     ) -> Result<bool, Failure> {
         let root = self.held_root()?;
+        self.release_unlinked_files()?;
         self.recover_times(storage)?;
         let albums = http.list_albums().await?;
         let mut paths = HashMap::new();
@@ -210,6 +211,55 @@ impl Source {
             .into_iter()
             .map(|row| (key(Path::new(&row.relative_path)), row))
             .collect();
+        self.confirmed.retain(|path, prior| {
+            mappings.get(path).is_some_and(|r| {
+                r.status == EntryStatus::Synchronized && r.asset_id.as_ref() == Some(&prior.asset)
+            })
+        });
+        let mut locations = HashMap::<String, usize>::new();
+        for remote in &files {
+            *locations.entry(remote.asset.id.clone()).or_default() += 1;
+        }
+        if self
+            .reconcile_moves(http, storage, &root, &mappings, &locations, single_source)
+            .await?
+        {
+            report.pending += 1;
+            return Ok(false);
+        }
+        // Immich retains its original filename after a local rename. A sole
+        // persisted mapping in the same album continues to own its local name.
+        let mut album_mappings: HashMap<(&str, &str), Option<&Path>> = HashMap::new();
+        for row in mappings
+            .values()
+            .filter(|r| r.status == EntryStatus::Synchronized)
+        {
+            if let Some(id) = row.asset_id.as_deref() {
+                let path = Path::new(&row.relative_path);
+                if (self.recursive || path.components().count() == 1)
+                    && path.components().all(|c| matches!(c, Component::Normal(_)))
+                    && path
+                        .parent()
+                        .into_iter()
+                        .flat_map(Path::ancestors)
+                        .all(|p| self.filter.directory(p))
+                    && self.filter.file(path)
+                    && self.album_for(path) == row.album_name
+                {
+                    album_mappings
+                        .entry((id, &row.album_name))
+                        .and_modify(|entry| *entry = None)
+                        .or_insert(Some(path));
+                }
+            }
+        }
+        for remote in &mut files {
+            if let Some(Some(path)) =
+                album_mappings.get(&(remote.asset.id.as_str(), remote.album.as_str()))
+            {
+                remote.path = path.to_path_buf();
+            }
+        }
         let mut names = HashMap::<PathBuf, usize>::new();
         for remote in &files {
             *names.entry(key(&remote.path)).or_default() += 1;
@@ -222,10 +272,6 @@ impl Source {
                 .cmp(&b.asset.created.or(b.asset.modified));
             (if oldest { dates } else { dates.reverse() }).then(a.path.cmp(&b.path))
         });
-        let mut locations = HashMap::<String, usize>::new();
-        for remote in &files {
-            *locations.entry(remote.asset.id.clone()).or_default() += 1;
-        }
         let mut mapped_ids = HashMap::<String, usize>::new();
         for row in mappings
             .values()
@@ -235,11 +281,6 @@ impl Source {
                 *mapped_ids.entry(id.clone()).or_default() += 1;
             }
         }
-        self.confirmed.retain(|path, _| {
-            mappings
-                .get(path)
-                .is_some_and(|r| r.status == EntryStatus::Synchronized)
-        });
         self.missing_since
             .retain(|path, _| self.confirmed.contains_key(path));
         let mut stable_local = None;
@@ -349,7 +390,10 @@ impl Source {
         remote: &RemoteFile,
         row: Option<&SyncEntry>,
     ) -> Result<bool, Failure> {
-        let name = OsStr::new(&remote.asset.filename);
+        let name = remote
+            .path
+            .file_name()
+            .ok_or_else(|| problem("mapping has no filename"))?;
         if !self.check_root(root)? {
             return Err(problem("watch root changed during inventory"));
         }
@@ -361,12 +405,13 @@ impl Source {
                 "mapped local file is missing; remote original retained",
             ));
         }
-        let parent = match remote.path.parent().and_then(Path::file_name) {
-            Some(folder) => root.ensure_directory(folder)?,
-            None => root.clone(),
+        let parent = match (row, remote.path.parent().and_then(Path::file_name)) {
+            (None, Some(folder)) => root.ensure_directory(folder)?,
+            _ => self.parent(&remote.path)?,
         };
         let existing;
         let published;
+        let identity;
         let fingerprint = if parent.entry_present(name)? {
             let mut held = parent.open_file(name)?;
             if let Some(row) = row.filter(|r| r.status == EntryStatus::Synchronized) {
@@ -379,7 +424,13 @@ impl Source {
                     && held.is_current_entry()?
                 {
                     self.correct_times(storage, &remote.asset, row, &mut held)?;
-                    self.remember_local(&remote.path, &parent, Fingerprint::read(&held)?);
+                    self.remember_local(
+                        &remote.path,
+                        &parent,
+                        &remote.asset.id,
+                        Fingerprint::read(&held)?,
+                        held.identity(),
+                    );
                 }
                 return Ok(false);
             }
@@ -405,6 +456,7 @@ impl Source {
                 ));
             }
             existing = held;
+            identity = existing.identity();
             if !existing.is_current_entry()? {
                 return Err(problem("existing file changed before recording the match"));
             }
@@ -431,7 +483,7 @@ impl Source {
                 return Err(problem("destination changed while downloading"));
             }
             published = stage.hold_identity()?;
-            let identity = safe_fs::FileIdentity::from_file(&published)?;
+            identity = safe_fs::FileIdentity::from_file(&published)?;
             stage.publish().map_err(io::Error::other)?;
             if identity != parent.single_link_identity(name)? {
                 return Err(problem("published download changed identity"));
@@ -461,32 +513,14 @@ impl Source {
         .map_err(io::Error::other)?;
         committed(storage.try_record_successful_sync(account.into(), completion))?;
         committed(storage.try_upsert_mapping(row))?;
-        self.remember_local(&remote.path, &parent, fingerprint);
+        self.remember_local(
+            &remote.path,
+            &parent,
+            &remote.asset.id,
+            fingerprint,
+            identity,
+        );
         Ok(true)
-    }
-
-    fn remember_local(&mut self, path: &Path, parent: &Directory, fingerprint: Fingerprint) {
-        let witness = match path.parent().and_then(Path::file_name) {
-            Some(name) => {
-                let Some(root) = &self.root else {
-                    return;
-                };
-                let Ok(held) = root.observe_child_directory(name) else {
-                    return;
-                };
-                if !parent.matches_observation(&held).unwrap_or(false) {
-                    return;
-                }
-                Some(held)
-            }
-            None => None,
-        };
-        let path = key(path);
-        // Store only a bounded set of live parent witnesses for destructive
-        // propagation. Unwitnessed disappearances remain explicit conflicts.
-        if self.confirmed.contains_key(&path) || self.confirmed.len() < 256 {
-            self.confirmed.insert(path, (witness, fingerprint));
-        }
     }
 
     fn local_changes_settled(
@@ -519,14 +553,15 @@ impl Source {
     ) -> Result<bool, Failure> {
         let relative = Path::new(&row.relative_path);
         let canonical = key(relative);
-        let Some((original, fingerprint)) = self.confirmed.get(&canonical) else {
+        let Some(witness) = self.confirmed.get(&canonical) else {
             return Err(problem(
                 "local absence was not observed in this session; remote original retained",
             ));
         };
         if !settled
-            || fingerprint.size != row.file_size
-            || fingerprint.modified != row.last_write_time_utc
+            || !witness.was_unlinked()
+            || witness.fingerprint.size != row.file_size
+            || witness.fingerprint.modified != row.last_write_time_utc
         {
             return Err(problem(
                 "other changes, sources or memberships make local deletion ambiguous; remote original retained",
@@ -537,7 +572,7 @@ impl Source {
             .file_name()
             .ok_or_else(|| problem("mapping has no leaf"))?;
         if !self.check_root(root)?
-            || !match original {
+            || !match &witness.parent {
                 Some(pin) => current.matches_observation(pin)?,
                 None => root.same_directory(&current)?,
             }
@@ -640,12 +675,12 @@ impl Source {
         Ok(())
     }
 
-    fn check_root(&self, held: &Directory) -> io::Result<bool> {
+    pub(super) fn check_root(&self, held: &Directory) -> io::Result<bool> {
         held.same_directory(&Directory::open_root(&self.path)?)
     }
 }
 
-fn tombstone(storage: &StorageHandle, row: &SyncEntry, source: &Path) -> io::Result<()> {
+pub(super) fn tombstone(storage: &StorageHandle, row: &SyncEntry, source: &Path) -> io::Result<()> {
     let completed = utc(SystemTime::now())?;
     let expiry =
         UtcTicks::from_ticks(completed.ticks() + 120 * 10_000_000).map_err(io::Error::other)?;

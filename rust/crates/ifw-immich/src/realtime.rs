@@ -96,7 +96,9 @@ fn decode(text: &str, polling: bool) -> Result<EnginePacket<'_>, FrameError> {
 pub fn signals_remote_change(event: &str) -> bool {
     matches!(
         event,
-        "on_upload_success"
+        "AssetUploadReadyV2"
+            | "AssetEditReadyV2"
+            | "on_upload_success"
             | "on_asset_trash"
             | "on_asset_delete"
             | "on_asset_update"

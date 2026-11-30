@@ -4,13 +4,16 @@
 mod app;
 mod autostart;
 mod controller;
+mod language;
 mod model;
+mod notifications;
 mod picker;
 mod platform;
 #[cfg(target_os = "linux")]
 mod platform_linux;
 #[cfg(windows)]
 mod platform_windows;
+mod window;
 
 use eframe::egui;
 use std::path::PathBuf;
@@ -35,7 +38,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .or_else(platform::profile_path)
         .ok_or("No per-user data directory")?;
     let path = std::path::absolute(path)?;
-    let Some(mut desktop) = platform::Desktop::elect(&path, background)? else {
+    let Some(desktop) = platform::Desktop::elect(&path, background)? else {
         return Ok(());
     };
     let visible = !background || !desktop.primary.tray_available();
@@ -44,31 +47,47 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     } else {
         "immich-folder-watch-worker"
     });
-    let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_visible(visible)
-            .with_title("Immich Folder Watch")
-            .with_app_id("immich-folder-watch-prototype")
-            .with_inner_size([820.0, 630.0])
-            .with_min_inner_size([420.0, 350.0]),
-        persist_window: false,
-        ..Default::default()
-    };
-    eframe::run_native(
-        "Immich Folder Watch",
-        options,
-        Box::new(move |cc| {
-            desktop.attach(cc);
-            install_fonts(&cc.egui_ctx);
-            Ok(Box::new(app::App::new(
-                cc.egui_ctx.clone(),
-                worker,
-                Some(path),
-                desktop,
-                background,
-            )))
-        }),
-    )?;
+    let initial = egui::Context::default();
+    let mut app = app::App::new(initial.clone(), worker, Some(path), desktop, background);
+    app.suspended = !visible;
+    let app = std::rc::Rc::new(std::cell::RefCell::new(app));
+    loop {
+        if !app.borrow_mut().wait_hidden(&initial) {
+            break;
+        }
+        let mut options = eframe::NativeOptions {
+            viewport: egui::ViewportBuilder::default()
+                .with_title("Immich Folder Watch")
+                .with_app_id("immich-folder-watch-prototype")
+                .with_inner_size([820., 630.])
+                .with_min_inner_size([420., 350.]),
+            persist_window: false,
+            ..Default::default()
+        };
+        let mailbox = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        #[cfg(target_os = "linux")]
+        window::configure_surface(&mut options, mailbox.clone());
+        let state = app.clone();
+        eframe::run_native(
+            "Immich Folder Watch",
+            options,
+            Box::new(move |cc| {
+                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                let wayland = cc
+                    .window_handle()
+                    .is_ok_and(|h| matches!(h.as_raw(), RawWindowHandle::Wayland(_)));
+                state.borrow_mut().mapped(cc, wayland);
+                install_fonts(&cc.egui_ctx);
+                Ok(Box::new(window::Window(
+                    state,
+                    wayland && mailbox.load(std::sync::atomic::Ordering::Acquire),
+                )))
+            }),
+        )?;
+        if !app.borrow().suspended {
+            break;
+        }
+    }
     Ok(())
 }
 

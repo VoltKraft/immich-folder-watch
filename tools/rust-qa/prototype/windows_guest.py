@@ -1,6 +1,7 @@
 """Run the native prototype worker journey and observe its sibling GUI on the offline QA console."""
 import ctypes
 import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 import platform
@@ -10,6 +11,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -67,6 +69,9 @@ def observe_gui(program, profile):
       $root=[Windows.Automation.AutomationElement]::FromHandle($hwnd)
       $rootState=$root.Current
       if ($rootState.ProcessId -ne $p.Id -or $rootState.IsOffscreen -or $rootState.BoundingRectangle.Width -le 0) {throw 'Editor window is not visible'}
+      $width=$rootState.BoundingRectangle.Width
+      $height=$rootState.BoundingRectangle.Height
+      $title=$p.MainWindowTitle
       function Wait-Named([string]$name, [switch]$enabled) {
         $selector=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name)
         $end=(Get-Date).AddSeconds(14)
@@ -89,10 +94,64 @@ def observe_gui(program, profile):
       }
       if (-not $p.WaitForExit(10000)) {throw 'Ordinary Quit failed'}
       if ($p.ExitCode -ne 0) {throw "GUI exited with $($p.ExitCode)"}
-      @{hwnd=$hwnd.ToInt64();pid=$p.Id;title=$rootState.Name;controls=$controls;
-        width=$rootState.BoundingRectangle.Width;height=$rootState.BoundingRectangle.Height;exit=$p.ExitCode} | ConvertTo-Json -Compress
+      @{hwnd=$hwnd.ToInt64();pid=$p.Id;title=$title;controls=$controls;
+        width=$width;height=$height;exit=$p.ExitCode} | ConvertTo-Json -Compress
     } finally { if (-not $p.HasExited) {$p.Kill(); $p.WaitForExit(10000) | Out-Null} }
     """, env=env)
+
+
+def configured_pac(worker, profile):
+    settings = runpy.run_path(str(HERE / "windows_system_fixture.py"))["Connection"]()
+    original = settings.settings()
+    if not (original[0] & 8) or original[3]:
+        raise RuntimeError("Expected the guest's default automatic discovery setting")
+
+    class Receiver(BaseHTTPRequestHandler):
+        def handle(self):
+            self.connection.settimeout(3)
+            try:
+                first = self.rfile.readline(4096).split(b" ")
+                self.server.connections.append("pac" if first[1:2] == [b"/fixture.pac"] else "other")
+            except OSError:
+                self.server.connections.append("empty")
+
+    env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
+
+    def invoke(verb, payload=None):
+        return subprocess.run([worker, "--profile", profile, verb], env=env, capture_output=True, text=True,
+                              input=json.dumps(payload) if payload else "", timeout=40)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Receiver) as server:
+        server.connections = []
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            endpoint = f"http://127.0.0.1:{server.server_port}"
+            opened = invoke("describe")
+            opened.check_returncode()
+            media = profile.with_name("pac-media")
+            media.mkdir()
+            draft = dict(json.loads(opened.stdout), serverUrl=endpoint + "/api", allowInsecureHttp=True,
+                         apiKey="synthetic-windows-routing-test",
+                         sources=[{"path": str(media), "mode": "uploadNew", "extensions": [".jpg"]}])
+            saved = invoke("save", draft)
+            saved.check_returncode()
+            settings.settings([5, None, None, endpoint + "/fixture.pac"])
+            checked = invoke("check")
+            error = json.loads(checked.stderr)["error"]
+            if checked.returncode == 0 or "HTTPS_PROXY" not in error or "automatic proxy script" not in error:
+                raise RuntimeError(f"Expected an actionable PAC diagnostic, received {checked.returncode}")
+        finally:
+            settings.settings(original)
+            server.shutdown()
+            thread.join()
+        current = settings.settings()
+        if server.connections or [v or None for v in original] != [v or None for v in current]:
+            raise RuntimeError(f"PAC connections {server.connections}; changed setting indices "
+                               f"{[n for n,(a,b) in enumerate(zip(original,current)) if (a or None) != (b or None)]}; "
+                               f"observed flags {original[0]} -> {current[0]}")
+    return {"defaultAutoDetection": True, "configuredPacReported": True, "originAndPacConnections": 0,
+            "settingsRestored": True}
 
 
 def exercise(report, inputs):
@@ -103,7 +162,15 @@ def exercise(report, inputs):
                 shutil.copyfile(HERE / name, work / name)
         env = {**os.environ, "TEMP": temporary, "TMP": temporary}
         errors = {}
-        for script, name in [("worker_flow.py", "worker"), ("sync_flow.py", "sync")]:
+        if inputs.get("systemProxy"):
+            try:
+                report["systemProxy"] = configured_pac(work / WORKER, work / "pac-profile")
+            except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                errors["systemProxy"] = str(exc)
+        scripts = [] if inputs.get("desktopOnly") else [("worker_flow.py", "worker"), ("sync_flow.py", "sync")]
+        if inputs.get("fileMoves"):
+            scripts.append(("file_moves.py", "fileMoves"))
+        for script, name in scripts:
             try:
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []
                 result = subprocess.run([sys.executable, "-IB", HERE / script, work / WORKER, *extra],
@@ -114,6 +181,12 @@ def exercise(report, inputs):
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors[name] = str(exc)
         if GUI in inputs["files"]:
+            if inputs.get("tray"):
+                try:
+                    report["editor"] = runpy.run_path(str(HERE / "windows_editor.py"))["trial"](
+                        work / GUI, work / WORKER, work / "editor-profile")
+                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                    errors["editor"] = str(exc)
             try:
                 if inputs.get("tray"):
                     report["gui"] = runpy.run_path(str(HERE / "windows_tray.py"))["trial"](work / GUI, work / "tray-profile")

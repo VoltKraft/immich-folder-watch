@@ -91,34 +91,33 @@ def exercise(subject, result):
             contexts, result["certificates"] = make_trust(directory)
             other = f"127.0.0.1:{redirect.server_port}"
             for scheme in ("http", "https"):
-                for mode in ("direct", "manual", "bypass", "wildcard", "local", "protocol", "environment-first"):
+                for mode in ("direct", "manual", "bypass", "wildcard", "local", "protocol", "environment-first", "wpad-without-script"):
                     def configure(endpoint):
                         relay = endpoint.removeprefix("http://")
                         named = f"http={relay};https={other}" if scheme == "http" else f"http={other};https={relay}"
                         cases = {"direct": [1, None, None, None], "manual": [3, relay, None, None],
                                  "bypass": [3, relay, "127.0.0.1", None], "wildcard": [3, relay, "127.0.*", None],
                                  "local": [3, relay, "<local>", None], "protocol": [3, named, None, None],
-                                 "environment-first": [3, other, None, None]}
+                                 "environment-first": [3, other, None, None], "wpad-without-script": [9, None, None, None]}
                         settings.settings(cases[mode])
                         return {f"{scheme.upper()}_PROXY": endpoint} if mode == "environment-first" else {}
-                    direct = mode in ("direct", "bypass", "wildcard", "local")
+                    direct = mode in ("direct", "bypass", "wildcard", "local", "wpad-without-script")
                     wire_case = f"{scheme}-proxy" + ("-bypass" if direct else "")
                     if scheme == "http":
                         observed = run_http_proxy_scenario(subject, "windows", wire_case, directory, redirect, configure)
                     else:
                         observed = run_proxy_scenario(subject, "windows", wire_case, directory, contexts, redirect, configure)
                     result["cases"][f"{scheme}-{mode}"] = observed
-            # The adapter recognizes automatic configuration explicitly, without
-            # performing discovery, contacting a PAC server or authenticating.
-            for mode, config in [("pac", [5, None, None, f"http://{other}/fixture.pac"]), ("wpad", [9, None, None, None])]:
-                settings.settings(config)
-                with peer("tls") as origin:
-                    proc = subprocess.run([subject, f"https://127.0.0.1:{origin.server_port}/api", "https-windows-system-proxy",
-                                           "-", "300", "100", "100", f"http://{other}"],
-                                          env=proxy_environment(directory), capture_output=True, text=True, timeout=8)
-                    assert proc.returncode == 1 and proc.stderr.strip() == "AutomaticProxy" and not proc.stdout
-                    assert not origin.accepted_connections and not redirect.accepted_connections
-                    result["cases"][mode] = {"selection": "AutomaticProxy", "originConnections": 0, "relayConnections": 0}
+            # An explicitly configured script requires per-URL PAC evaluation.
+            # Neither the PAC server nor the origin receives credentials.
+            settings.settings([5, None, None, f"http://{other}/fixture.pac"])
+            with peer("tls") as origin:
+                proc = subprocess.run([subject, f"https://127.0.0.1:{origin.server_port}/api", "https-windows-system-proxy",
+                                       "-", "300", "100", "100", f"http://{other}"],
+                                      env=proxy_environment(directory), capture_output=True, text=True, timeout=8)
+                assert proc.returncode == 1 and proc.stderr.strip() == "AutomaticProxy" and not proc.stdout
+                assert not origin.accepted_connections and not redirect.accepted_connections
+                result["cases"]["pac"] = {"selection": "AutomaticProxy", "originConnections": 0, "relayConnections": 0}
     finally:
         settings.settings(original)
         current = settings.settings()

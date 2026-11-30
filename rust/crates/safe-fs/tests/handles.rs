@@ -1338,3 +1338,64 @@ fn delete_current_refuses_a_replacement_and_a_second_link() {
     assert!(!path.exists());
     assert_eq!(fs::read(&prior).unwrap(), b"original");
 }
+
+#[test]
+fn file_observation_survives_rename_and_distinguishes_unlink_replacement_and_alias() {
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let original = fixture.0.join("photo.jpg");
+    let renamed = fixture.0.join("other.jpg");
+    fs::write(&original, b"media").unwrap();
+    let pin = root.observe_child_file(OsStr::new("photo.jpg")).unwrap();
+    fs::rename(&original, &renamed).unwrap();
+    assert!(!pin.is_unlinked().unwrap());
+    assert_eq!(
+        pin.identity(),
+        root.single_link_identity(OsStr::new("other.jpg")).unwrap()
+    );
+    fs::write(&original, b"media").unwrap();
+    assert_ne!(
+        pin.identity(),
+        root.single_link_identity(OsStr::new("photo.jpg")).unwrap()
+    );
+    fs::hard_link(&renamed, fixture.0.join("alias.jpg")).unwrap();
+    assert!(root.observe_child_file(OsStr::new("alias.jpg")).is_err());
+    assert!(root.observe_child_file(OsStr::new("other.jpg")).is_err());
+    fs::remove_file(fixture.0.join("alias.jpg")).unwrap();
+    fs::remove_file(&renamed).unwrap();
+    assert!(pin.is_unlinked().unwrap());
+    drop(pin);
+    assert!(!renamed.exists());
+    assert_eq!(fs::read(original).unwrap(), b"media");
+}
+
+#[cfg(windows)]
+#[test]
+fn file_observation_rejects_an_ntfs_short_filename() {
+    use std::os::windows::ffi::{OsStrExt, OsStringExt};
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetShortPathNameW(path: *const u16, short: *mut u16, capacity: u32) -> u32;
+    }
+    let fixture = Synthetic::new();
+    let filename = OsStr::new("ordinary media for short-name comparison.jpg");
+    let path = fixture.0.join(filename);
+    fs::write(&path, b"media").unwrap();
+    let units: Vec<_> = path.as_os_str().encode_wide().chain([0]).collect();
+    let mut output = vec![0; 32768];
+    // SAFETY: units is NUL-terminated and output owns the entire indicated buffer.
+    let n = unsafe { GetShortPathNameW(units.as_ptr(), output.as_mut_ptr(), output.len() as u32) }
+        as usize;
+    assert!(n > 0 && n < output.len());
+    let short = std::path::PathBuf::from(std::ffi::OsString::from_wide(&output[..n]));
+    let alias = short.file_name().unwrap();
+    if alias == filename {
+        assert_ne!(
+            std::env::var_os("IFW_RUST_REQUIRE_WINDOWS_SHORT_NAME").as_deref(),
+            Some(OsStr::new("1"))
+        );
+        return;
+    }
+    assert!(fixture.root().observe_child_file(alias).is_err());
+    assert!(fixture.root().observe_child_file(filename).is_ok());
+}

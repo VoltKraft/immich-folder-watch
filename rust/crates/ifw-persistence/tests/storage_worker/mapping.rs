@@ -46,6 +46,73 @@ fn controls(db: &Connection) -> [Vec<Vec<Value>>; 3] {
 }
 
 #[test]
+fn move_mapping_rolls_back_busy_commit_and_rejects_stale_or_occupied_targets() {
+    for (mode, schema) in [
+        (MappingPathMode::Sensitive, native_fixture!("sensitive.sql")),
+        (
+            MappingPathMode::Insensitive,
+            native_fixture!("insensitive.sql"),
+        ),
+    ] {
+        let fixture = Database::with_sql(schema);
+        let db = fixture.open();
+        db.pragma_update(None, "journal_mode", "DELETE").unwrap();
+        db.busy_timeout(Duration::ZERO).unwrap();
+        let reader = fixture.open();
+        let worker = StorageWorker::start_with_path_mode(db, mode).unwrap();
+        let handle = worker.handle();
+        let original = || encode(mapping("move test account", "original.jpg"));
+        let target = |name| {
+            let mut raw = mapping("move test account", name);
+            raw.album_name = Some("destination".into());
+            raw.last_synchronized_at_utc = tick(4);
+            encode(raw)
+        };
+        let attempt = |from, to| handle.try_move_mapping(from, to).unwrap().wait();
+        handle
+            .try_upsert_mapping(original())
+            .unwrap()
+            .wait()
+            .unwrap();
+        handle
+            .try_upsert_mapping(target("occupied.jpg"))
+            .unwrap()
+            .wait()
+            .unwrap();
+        let old_rows = state_rows(&reader, "sync_entries");
+        let other_tables = controls(&reader);
+        let rowid = |name| {
+            reader
+                .query_one(
+                    "SELECT rowid FROM sync_entries WHERE account_scope='move test account'
+            AND relative_path=?",
+                    [name],
+                    |r| r.get::<_, i64>(0),
+                )
+                .unwrap()
+        };
+        let original_id = rowid("original.jpg");
+        reader.execute_batch("BEGIN").unwrap();
+        assert_eq!(state_rows(&reader, "sync_entries"), old_rows);
+        assert_eq!(
+            attempt(original(), target("new.jpg")),
+            Err(ReceiptError::History(HistoryError::Busy))
+        );
+        reader.execute_batch("ROLLBACK").unwrap();
+        assert_eq!(state_rows(&reader, "sync_entries"), old_rows);
+        assert!(attempt(original(), target("occupied.jpg")).is_err());
+        let mut stale = mapping("move test account", "original.jpg");
+        stale.last_synchronized_at_utc = tick(3);
+        assert!(attempt(encode(stale), target("new.jpg")).is_err());
+        assert_eq!(state_rows(&reader, "sync_entries"), old_rows);
+        attempt(original(), target("new.jpg")).unwrap();
+        assert_eq!(rowid("new.jpg"), original_id);
+        assert_eq!(controls(&reader), other_tables);
+        assert_eq!(worker.shutdown().unwrap().failed_writes, 3);
+    }
+}
+
+#[test]
 fn upserts_preserve_physical_identity_and_keep_transfer_clocks_and_pending_journals() {
     for (mode, schema) in [
         (MappingPathMode::Sensitive, native_fixture!("sensitive.sql")),

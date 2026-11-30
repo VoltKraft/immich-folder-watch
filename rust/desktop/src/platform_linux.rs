@@ -13,6 +13,8 @@ use zbus::{
     zvariant::{ObjectPath, OwnedValue},
 };
 
+mod appearance;
+mod appearance_style;
 mod menu;
 mod watcher;
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
@@ -116,11 +118,75 @@ impl Item {
 }
 
 pub(crate) struct Primary {
+    language: std::sync::Arc<std::sync::Mutex<(u32, bool)>>,
+    appearance: std::sync::Arc<std::sync::Mutex<appearance::Appearance>>,
+    last_appearance: Option<appearance::Appearance>,
+    _appearance_monitor: Option<appearance::Monitor>,
     watcher: watcher::Watcher,
     _connection: Connection,
 }
 impl Primary {
-    pub(crate) fn attach(&mut self, _cc: &eframe::CreationContext<'_>) {}
+    pub(crate) fn notify(&self, body: &'static str, problem: bool) {
+        let bus = self._connection.clone();
+        bus.executor()
+            .spawn(
+                {
+                    let bus = bus.clone();
+                    async move {
+                        let hints = HashMap::from([(
+                            "urgency",
+                            zbus::zvariant::Value::from(if problem { 1u8 } else { 0u8 }),
+                        )]);
+                        let args = (
+                            "Immich Folder Watch",
+                            0u32,
+                            "folder-pictures",
+                            "Immich Folder Watch",
+                            body,
+                            Vec::<&str>::new(),
+                            hints,
+                            -1i32,
+                        );
+                        if bus
+                            .call_method(
+                                Some("org.freedesktop.Notifications"),
+                                "/org/freedesktop/Notifications",
+                                Some("org.freedesktop.Notifications"),
+                                "Notify",
+                                &args,
+                            )
+                            .await
+                            .is_err()
+                        {
+                            eprintln!(
+                                "The desktop notification service did not accept a notification."
+                            );
+                        }
+                    }
+                },
+                "prototype desktop notification",
+            )
+            .detach();
+    }
+    pub(crate) fn attach(&mut self, cc: &eframe::CreationContext<'_>) {
+        self.last_appearance = None;
+        self.apply_appearance(&cc.egui_ctx);
+    }
+    pub(crate) fn apply_appearance(&mut self, ctx: &eframe::egui::Context) {
+        let state = *self.appearance.lock().expect("desktop appearance");
+        if self.last_appearance != Some(state) {
+            appearance_style::apply(ctx, state);
+            self.last_appearance = Some(state);
+        }
+    }
+    pub(crate) fn set_german(&self, german: bool) {
+        let mut state = self.language.lock().expect("tray menu labels");
+        if state.1 != german {
+            state.0 = state.0.wrapping_add(1);
+            state.1 = german;
+            menu::language_changed(&self._connection, state.0);
+        }
+    }
     pub(crate) fn tray_available(&self) -> bool {
         self.watcher.available.load(Ordering::Acquire)
     }
@@ -147,6 +213,8 @@ async fn election(
     });
     let name = format!("io.github.voltkraft.ImmichFolderWatch.Prototype.p{hash:016x}");
     let action = Actions(control.clone());
+    let language =
+        std::sync::Arc::new(std::sync::Mutex::new((1, crate::language::system_german())));
     let connection = Builder::session()?
         .method_timeout(Duration::from_secs(3))
         .serve_at(
@@ -156,7 +224,7 @@ async fn election(
                 profile: profile.clone(),
             },
         )?
-        .serve_at(menu::PATH, menu::Menu(action.clone()))?
+        .serve_at(menu::PATH, menu::Menu(action.clone(), language.clone()))?
         .serve_at("/StatusNotifierItem", Item(action))?
         .build()
         .await?;
@@ -196,8 +264,20 @@ async fn election(
         Err(error) => return Err(error.into()),
         Ok(_) => return Err("Unexpected desktop election result".into()),
     }
+    let appearance = std::sync::Arc::new(std::sync::Mutex::new(appearance::Appearance::default()));
+    let state = appearance.clone();
+    let wake = control.clone();
+    let appearance_monitor = appearance::Monitor::start(move |value| {
+        *state.lock().expect("desktop appearance") = value;
+        wake.notify();
+    })
+    .ok();
     let watcher = watcher::Watcher::start(&connection, control, name).await;
     Ok(Some(Primary {
+        language,
+        appearance,
+        last_appearance: None,
+        _appearance_monitor: appearance_monitor,
         watcher,
         _connection: connection,
     }))

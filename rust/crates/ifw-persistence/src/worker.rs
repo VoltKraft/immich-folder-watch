@@ -118,6 +118,7 @@ enum Job {
     RevokeAlbums(String, Reply<usize>),
     Albums(Box<albums::Job>),
     UpsertMapping(ValidatedEntry, Reply<()>),
+    MoveMapping(Box<(ValidatedEntry, ValidatedEntry)>, Reply<()>),
     DeleteMapping(MappingFile, Reply<bool>),
     WriteRepair(Box<repair_write::Write>, Reply<()>),
 }
@@ -170,6 +171,16 @@ impl StorageHandle {
     /// metadata change or tombstone preserves the account's completion clock.
     pub fn try_upsert_mapping(&self, entry: ValidatedEntry) -> Result<Receipt<()>, SubmitError> {
         self.try_submit(|reply| Job::UpsertMapping(entry, reply))
+    }
+
+    /// Move the exact synchronized mapping to a vacant name in the same source
+    /// while retaining its rowid, transfer history and unrelated memberships.
+    pub fn try_move_mapping(
+        &self,
+        expected: ValidatedEntry,
+        target: ValidatedEntry,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| Job::MoveMapping(Box::new((expected, target)), reply))
     }
 
     /// Delete the selected database mapping, returning whether it existed.
@@ -499,6 +510,14 @@ impl StorageWorker {
                             reply,
                             crate::mapping::upsert(db, &entry, mode, &mut proof, &mut read_proof),
                         ),
+                        Job::MoveMapping(entries, reply) => {
+                            proof = None;
+                            read_proof = None;
+                            write_result(
+                                reply,
+                                crate::mapping::relocate(db, &entries.0, &entries.1, mode),
+                            )
+                        }
                     };
                     if failed_write {
                         *failed_writes = failed_writes.saturating_add(1);

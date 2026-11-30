@@ -1,4 +1,5 @@
 //! Single-mapping writes on an admitted, initialized shipping profile.
+mod relocate;
 use crate::{
     SnapshotError,
     account_history::{HistoryError, begin_history, require_durable_journal},
@@ -9,6 +10,7 @@ use crate::{
     repair_store::RepairError,
 };
 use ifw_legacy::casing::ReferenceCaseMap;
+pub(super) use relocate::relocate;
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use std::sync::LazyLock;
 
