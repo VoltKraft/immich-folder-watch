@@ -22,7 +22,7 @@ from unittest.mock import Mock, patch
 from assess import (EXPECTED_WORKER, FEDORA_45_WORKER, HOSTED_WORKERS, PROFILE_LOCK_HOSTED_WORKERS,
                     SETTINGS_DISCARD_HOSTED_WORKERS, SETTINGS_PUBLICATION_HOSTED_WORKERS,
                     SETTINGS_RESERVATION_HOSTED_WORKERS, SETTINGS_STAGE_HOSTED_WORKERS,
-                    gui_source_snapshot,
+                    WINDOWS_SETTINGS_APPLY_HOSTED_WORKERS, gui_source_snapshot,
                     inventory_inputs, verify_paths, verify_siblings, worker_digest)
 from installed_backup import build_input, open_database_handle, snapshot
 from shipping_upload import empty_permission_probe, endpoint_tuple, FILENAME, IMAGE, multipart_image, verify_asset_posts
@@ -332,6 +332,17 @@ class IdentityTests(unittest.TestCase):
                         self.assertNotEqual(measured, SETTINGS_DISCARD_HOSTED_WORKERS[arch])
                 with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
                     worker_digest(manifest, 'riscv64', True)
+
+    def test_windows_settings_apply_sources_select_separate_native_ubuntu_workers(self):
+        manifest = b'windows settings apply sources'
+        with patch('assess.WINDOWS_SETTINGS_APPLY_SOURCES', hashlib.sha256(manifest).hexdigest()):
+            self.assertEqual(set(WINDOWS_SETTINGS_APPLY_HOSTED_WORKERS), {'aarch64', 'x86_64'})
+            self.assertEqual(len(set(WINDOWS_SETTINGS_APPLY_HOSTED_WORKERS.values())), 2)
+            for arch, measured in WINDOWS_SETTINGS_APPLY_HOSTED_WORKERS.items():
+                self.assertEqual(worker_digest(manifest, arch, True), measured)
+                self.assertNotEqual(measured, SETTINGS_PUBLICATION_HOSTED_WORKERS[arch])
+            with self.assertRaisesRegex(RuntimeError, 'matching native Ubuntu worker'):
+                worker_digest(manifest, 'riscv64', True)
 
     def test_installed_worker_must_match_the_gui_binary_and_reviewed_sources(self):
         with TemporaryDirectory() as tmp:

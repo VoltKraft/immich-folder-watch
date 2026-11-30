@@ -13,8 +13,12 @@ The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-impleme
 The RW-03 private Windows settings path now prepares its candidate on the
 profile volume, preserves the original and can restart the worker under the
 same lock. The native storage comparison covers both SQLite journal modes
-and failures before and after the active name changes. Native results for
-this implementation are pending. [Application receipt and recovery](rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile).
+and failures before and after the active name changes. Windows ARM64 at
+`86b95dc` exposed a misleading diagnostic when Windows held the confirmation
+guard. The correction at `a2a725f` passed 291 regular tests on Fedora and
+both Ubuntu architectures. Both CodeQL targets covered 120 sources and
+completed 40 queries. Linux retained the two open Digest findings and
+Windows reported zero. Native Windows verification of the correction is in progress. [Application receipt and recovery](rust/acceptance.md#applying-checked-settings-on-a-private-windows-profile).
 
 RW-03 can reserve the original Windows configuration and safely withdraw
 that particular save after every original reader has exited. In native
@@ -75,7 +79,7 @@ Two Ubuntu x64 guests at `3c89efc` recovered an acknowledged settings save
 after abrupt termination, one in each SQLite journal mode. The next boot
 confirmed both generations. A separate offline read of each ext4 disk
 verified the SQLite schema and row IDs, both configurations and all six
-recorded identities. Installed-profile migration and Windows Save and Apply
+recorded identities. Installed-profile migration and durability during the exchange
 remain open. [Storage trials and scope](rust/acceptance.md#applying-checked-settings-on-a-private-linux-profile).
 
 Fedora and both Ubuntu architectures passed 291 regular workspace tests at

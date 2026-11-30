@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates mappings](#rw-03-ordinary-file-mapping-writes) and [reads a source or a single file](#rw-03-source-and-file-mapping-reads). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates mappings](#rw-03-ordinary-file-mapping-writes) and [reads a source or a single file](#rw-03-source-and-file-mapping-reads). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check and can publish an approved change on [private Linux](#applying-checked-settings-on-a-private-linux-profile) and [private Windows](#applying-checked-settings-on-a-private-windows-profile) profiles. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -1085,6 +1085,13 @@ original report is
 
 #### Linux Digest proxy findings
 
+At `a2a725f` both CodeQL configurations covered 120 Rust sources and ran
+40 queries with zero analysis errors. The Linux results at lines 28 and 29
+of `digest_proxy.rs` matched both original fingerprints. Windows reported
+zero findings. Both Digest algorithms stay supported and the two Linux
+findings remain open for acceptance.
+[Linux and Windows reports](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339969903).
+
 At `25249dd`, `5304299` and `a1e11e5` each configuration covered all 118 Rust source
 files and executed 40 queries. Both original Linux findings retained their
 SARIF fingerprints. Windows reported zero findings. The November 29 decision
@@ -2093,8 +2100,7 @@ and `offline-result.json` (SHA-256 `5848762d0562402307394e2fda7b992325373ce65b38
 The host remained powered and the guest device numbering was stable.
 [Abrupt guest shutdown and offline disk comparison](../../tools/rust-qa/storage/publication-powercut/README.md).
 
-Installed-profile admission, power loss during the exchange and general
-Windows publication remain open. The separate [NTFS comparison](rw02-cross-session.md#retaining-the-original-reader-across-an-ntfs-settings-replacement)
+Installed-profile admission and power loss during the exchange remain open. The separate [NTFS comparison](rw02-cross-session.md#retaining-the-original-reader-across-an-ntfs-settings-replacement)
 identifies the tested sharing and replacement flags on the local x64 VM.
 The [Windows original reservation](#reserving-the-original-configuration-on-a-private-ntfs-profile)
 binds the real writer and configuration handles before replacement.
@@ -2289,6 +2295,30 @@ save. A successfully drained session can reopen the published settings and
 start a worker under its existing lock, with a fresh backup sequence.
 The earlier `IFWORG01` format still authorizes only its original reservation.
 See the [native storage checks](../../tools/rust-qa/storage/README.md#starting-and-restarting-application-storage).
+
+At `86b95dc` the native ARM64 storage trial found a diagnostic error after
+replacement. A reader held `settings-transactions` without delete sharing.
+The worker kept the approved YAML at the active name, the original at the
+rollback name and the guard intact, but reported `InvalidFile`. A fresh
+process completed the save in both DELETE and WAL mode. At `a2a725f` the
+product reports `PublicationUncertain` if it cannot retire the guard after
+confirming the replacement. This gives the caller a specific recovery action
+before it restarts the worker.
+[Original ARM64 storage archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46338582770/artifacts/15342315848).
+
+The installed Linux interop observer accepts the three worker executables
+measured with this change. On Fedora x64 the installed Rust tray restarted
+its inventory worker and quit, then the signed 3.0.4 app reopened. On both
+Ubuntu architectures the original worker tracked the changed inventory
+while its GUI was hidden, then drained on Quit. The ARM64 Plasma menu also
+replaced the worker (PID 100 to 280). The x64 Plasma guest could not be
+reconstructed in this run because the Ubuntu snapshot returned HTTP 503.
+The jobs retained the separate desktop and worker results. All three
+binaries were refused by the preceding observer and accepted after pinning
+their native receipts. The archive comparison is
+`artifacts/rust/rw03-ntfs-application-workers/verified.json` (SHA-256
+`e992f094ad491966f7cdb0070466e144158df61023de3d0c10f356148549ce8e`).
+[Native Ubuntu worker and menu observations](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46338582954).
 
 #### Linux configuration replacement after process termination
 
