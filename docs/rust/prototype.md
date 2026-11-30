@@ -68,10 +68,17 @@ selected transfer order and download batch size apply to the combined list.
 Review failures in the activity log.
 
 While the same watcher is running, removing an asset from its named Immich
-album also removes the matching local copy when the watcher can still
-verify the album ID, file identity and original contents. The asset remains
-in Immich, including its membership in other albums. A file edited since the
-download or an album first seen after restart needs a fresh observation.
+album takes the matching local copy out of the watched file list when the
+watcher can still verify the album ID, file identity and original contents.
+It retains that file under its original name in
+`.ifw-internal-album-removals/<generation>/` next to its previous location.
+The prototype keeps these recovery files until you remove them yourself.
+In GNOME Files press Ctrl+H to show the folder. In Windows Explorer you
+can enter its path in the address bar. To recover a photo, copy it to a
+folder outside the watch sources. Restoring it directly inside a watched
+folder can schedule another upload. The asset and its other album memberships
+remain in Immich. A file edited since download or an album first seen after
+restart needs a fresh observation.
 
 The Settings page controls the application language, log settings, startup and
 manual update check. Enabling startup registers the extracted desktop and
@@ -85,8 +92,9 @@ log, opens the selected file log directory or launches Windows Event Viewer
 according to the logging target. The overview updates server reachability
 every 30 seconds while monitoring.
 
-The worker supports `describe`, `save`, `apply`, `check`, `check-draft`, `scan`, `watch` and
-`updates`.
+The worker supports `describe`, `save`, `apply`, `check`, `check-draft`,
+`inspect-connection`, `scan`, `watch` and `updates`. Use
+`inspect-connection` for an edited URL and key before a folder is configured.
 It reads a settings edit as JSON on standard input. Use the revision from
 `describe` when saving. A blank replacement key keeps the existing key.
 Use `watch --expect-revision HASH` to bind monitoring to the saved revision.

@@ -335,6 +335,50 @@ impl Directory {
 }
 
 impl VerifiedFile {
+    /// Retain the same inode, including future writes through existing handles,
+    /// under its original filename in a fresh, excluded recovery directory.
+    pub fn retain_after_album_removal(&self) -> io::Result<()> {
+        let parent = &self.parent.0.file;
+        if !self.is_current_single_link()? {
+            return Err(denied("media identity changed before album removal"));
+        }
+        let area_name = OsStr::new(super::staging::ALBUM_RECOVERY);
+        let area = ensure_directory(parent, area_name)?;
+        require_private(&area)?;
+        check_entry(parent, area_name, &area)?;
+        let name = super::staging::album_recovery_generation()?;
+        let recovery = create_private_directory(&area, &name)?;
+        let leaf = CString::new(self.name.as_bytes())?;
+        if let Err(error) = rename_noreplace(parent, &leaf, &recovery, &leaf) {
+            // Removing only an empty directory preserves a potentially committed rename.
+            let _ = unlink_private(&area, &name, &recovery, 0x200);
+            return Err(error);
+        }
+        let verify = || {
+            let moved = entry_info(&recovery, &self.name)?;
+            if moved.links != 1 || !info(&self.file)?.agrees_with_entry(self.identity, &moved) {
+                return Err(denied("media identity changed during album removal"));
+            }
+            check_entry(&area, &name, &recovery)?;
+            check_entry(parent, area_name, &area)
+        };
+        if let Err(error) = verify() {
+            // A different public entry may have won the race to the initial
+            // rename. Never unlink it or overwrite a newly occupied public name.
+            if rename_noreplace(&recovery, &leaf, parent, &leaf).is_err() {
+                return Err(io::Error::other(format!(
+                    "inspect the original name and the recovery folder .ifw-internal-album-removals/{}",
+                    name.to_string_lossy()
+                )));
+            }
+            let _ = unlink_private(&area, &name, &recovery, 0x200);
+            return Err(error);
+        }
+        recovery.sync_all()?;
+        area.sync_all()?;
+        parent.sync_all()
+    }
+
     /// Remove only the still-selected single-link media file after a confirmed transfer.
     /// Move the public name into a private directory before authorizing its unlink.
     pub fn delete_current(&self) -> io::Result<()> {
@@ -558,14 +602,19 @@ pub(super) fn random_bytes() -> io::Result<[u8; 16]> {
 
 fn private_directory(parent: &File) -> io::Result<(OsString, File)> {
     let name = transaction_name()?;
+    let file = create_private_directory(parent, &name)?;
+    Ok((name, file))
+}
+
+fn create_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     let c_name = CString::new(name.as_bytes())?;
     // SAFETY: both parent and name are live until the synchronous call returns.
     if unsafe { mkdirat(parent.as_raw_fd(), c_name.as_ptr(), 0o700) } != 0 {
         return Err(io::Error::last_os_error());
     }
-    let file = open_directory(parent, &name)?;
+    let file = open_directory(parent, name)?;
     require_private(&file)?;
-    Ok((name, file))
+    Ok(file)
 }
 
 fn require_private(directory: &File) -> io::Result<()> {

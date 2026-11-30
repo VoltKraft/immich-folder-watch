@@ -704,9 +704,7 @@ impl RenameName {
 }
 
 impl VerifiedFile {
-    /// Mark the exact single-link media object for deletion through its native
-    /// handle. Exclude rename/replacement while confirming the acquired identity.
-    pub fn delete_current(&self) -> io::Result<()> {
+    fn current_deletion_handle(&self) -> io::Result<File> {
         let deletion = open_relative(
             &self.parent.0.file,
             &self.name,
@@ -720,7 +718,45 @@ impl VerifiedFile {
         if selected.links != 1 || !info(&self.file)?.agrees_with_entry(self.identity, &selected) {
             return Err(denied("media identity changed before deletion"));
         }
-        mark_delete(&deletion)
+        Ok(deletion)
+    }
+
+    /// Mark the exact single-link media object for deletion through its native
+    /// handle. Exclude rename/replacement while confirming the acquired identity.
+    pub fn delete_current(&self) -> io::Result<()> {
+        mark_delete(&self.current_deletion_handle()?)
+    }
+
+    /// Rename the held object into a fresh excluded directory. Shared writers
+    /// continue writing to that recoverable original even after this returns.
+    pub fn retain_after_album_removal(&self) -> io::Result<()> {
+        let selected = self.current_deletion_handle()?;
+        let leaf = RenameName::new(&self.name)?;
+        const FILE_OPEN_IF: u32 = 3;
+        let area = open_relative(
+            &self.parent.0.file,
+            OsStr::new(super::staging::ALBUM_RECOVERY),
+            DIRECTORY_ACCESS,
+            SHARE_READ_WRITE,
+            FILE_OPEN_IF,
+            FILE_DIRECTORY_FILE,
+        )?;
+        info(&area)?.require(EntryKind::Directory)?;
+        let recovery = open_relative(
+            &area,
+            &super::staging::album_recovery_generation()?,
+            DIRECTORY_ACCESS | DELETE,
+            SHARE_READ_WRITE,
+            FILE_CREATE,
+            FILE_DIRECTORY_FILE,
+        )?;
+        info(&recovery)?.require(EntryKind::Directory)?;
+        if let Err(error) = set_entry_name(&selected, &recovery, leaf, NameOperation::Rename) {
+            // NTFS refuses to remove a nonempty directory after an uncertain rename.
+            let _ = mark_delete(&recovery);
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Flush the existing bytes of a caller-owned private NTFS settings file.

@@ -58,17 +58,26 @@ impl WatchSources {
             .sum();
         let now = Instant::now();
         for (source, slot) in worker.sources.iter_mut().zip(&mut self.slots) {
-            if slot
-                .armed
-                .as_ref()
-                .is_some_and(|(w, _)| !w.snapshot().requires_registration)
-                || slot.retry.is_some_and(|after| now < after)
-            {
+            if slot.retry.is_some_and(|after| now < after) {
                 continue;
             }
             let old = slot.armed.as_ref().map_or(0, |v| v.1);
             let available = MAX_REGISTERED_DIRECTORIES - (occupied - old);
-            match register(source, available, &self.wake) {
+            // The kernel can still see a healthy inode when an unwatched ancestor
+            // is renamed. Revalidate the configured name before keeping that lease.
+            let result = match source.held_root() {
+                Ok(_)
+                    if slot
+                        .armed
+                        .as_ref()
+                        .is_some_and(|(watch, _)| !watch.snapshot().requires_registration) =>
+                {
+                    continue;
+                }
+                Ok(root) => register(source, &root, available, &self.wake),
+                Err(error) => Err(error),
+            };
+            match result {
                 Ok((watch, cost)) => {
                     // Start and confirm the replacement before retiring the old provider.
                     slot.armed = Some((watch, cost));
@@ -78,6 +87,10 @@ impl WatchSources {
                     slot.failure = None;
                 }
                 Err(error) => {
+                    // Stop and join the obsolete provider. Events in the detached
+                    // tree must not keep scheduling inventories during the retry.
+                    slot.armed = None;
+                    occupied -= old;
                     slot.retry = Some(now + RETRY_AFTER_FAILURE);
                     slot.failure = Some(error.to_string());
                 }
@@ -118,15 +131,15 @@ impl WatchSources {
 
 fn register(
     source: &mut Source,
+    root: &Directory,
     available: usize,
     wake: &Sender<()>,
 ) -> io::Result<(Watch, usize)> {
     if available == 0 {
         return Err(io::Error::other("native watch directory limit reached"));
     }
-    let root = source.held_root()?;
     #[cfg(target_os = "linux")]
-    let children = descendants(source, &root, available - 1)?;
+    let children = descendants(source, root, available - 1)?;
     #[cfg(windows)]
     let children: Vec<Directory> = Vec::new(); // One kernel subtree request covers descendants.
     let scope = if source.recursive {
@@ -143,8 +156,8 @@ fn register(
     })?;
     #[cfg(target_os = "linux")]
     if source.recursive {
-        let second = descendants(source, &root, available - 1)?;
-        if !watch.confirm_directory_set(&root, Some(&second))? {
+        let second = descendants(source, root, available - 1)?;
+        if !watch.confirm_directory_set(root, Some(&second))? {
             return Err(io::Error::other("watch tree changed during registration"));
         }
     }

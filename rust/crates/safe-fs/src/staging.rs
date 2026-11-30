@@ -140,6 +140,13 @@ pub(super) fn transaction_name() -> io::Result<OsString> {
     Ok(format!(".ifw-internal-{:032x}", u128::from_be_bytes(random)).into())
 }
 
+pub(super) const ALBUM_RECOVERY: &str = ".ifw-internal-album-removals";
+
+pub(super) fn album_recovery_generation() -> io::Result<OsString> {
+    let random = u128::from_be_bytes(native::random_bytes()?);
+    Ok(format!("{random:032x}").into())
+}
+
 #[derive(Debug)]
 struct OpenStage {
     file: File,

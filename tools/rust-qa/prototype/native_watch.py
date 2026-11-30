@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import re
 import runpy
 import subprocess
 import tempfile
@@ -39,13 +40,13 @@ class Monitor:
             self.reports.put(json.loads(line))
         self.reports.put(None)
 
-    def wait(self, accept, deadline=12):
+    def wait(self, accept, deadline=12, *, allow_errors=False):
         end = time.monotonic() + deadline
         while True:
             report = self.reports.get(timeout=max(0, end - time.monotonic()))
             if report is None:
                 raise AssertionError(self.child.stderr.read())
-            assert not report["failed"], report
+            assert allow_errors or not report["failed"], report
             if accept(report):
                 return report
 
@@ -162,11 +163,20 @@ def directory_budget(worker, temp, peer):
             child.rmdir()
         recovered = monitor.wait(lambda r: r["nativeWatchSources"] == 1)
         assert recovered["nativeWatchRegistrations"] == 1
+        if os.name != "nt":
+            original = {media.stat().st_ino, children[0].stat().st_ino}
+            assert original <= registered_inodes(monitor.child.pid)
+            for child in children[1:]:
+                child.mkdir()
+            monitor.wait(lambda r: r["periodicOnlySources"] == 1 and any(
+                "tree limit" in message for message in r["nativeWatchWarnings"]))
+            assert not original & registered_inodes(monitor.child.pid)
         monitor.stop(eof=True)
     finally:
         monitor.close()
     return {"directoriesIncludingRoot": 257, "initialNative": expected,
-            "allMediaObserved": True, "nativeAfterReducingTree": True}
+            "allMediaObserved": True, "nativeAfterReducingTree": True,
+            "retiredOverLimitRegistration": os.name != "nt"}
 
 
 def unavailable_worker(worker, temp, peer):
@@ -187,6 +197,72 @@ def unavailable_worker(worker, temp, peer):
             "providerDiagnostics": first["nativeWatchWarnings"]}
 
 
+def registered_inodes(pid):
+    found = set()
+    for entry in (Path("/proc") / str(pid) / "fdinfo").iterdir():
+        try:
+            info = entry.read_text()
+        except FileNotFoundError:
+            continue
+        found.update(int(value, 16) for value in re.findall(r"^inotify wd:\w+ ino:([0-9a-f]+) ", info, re.M))
+    return found
+
+
+def detached_root(worker, temp, peer):
+    ancestor, detached, sentinel = temp / "parent", temp / "detached", temp / "sentinel"
+    root = ancestor / "watched"
+    (root / "nested").mkdir(parents=True)
+    sentinel.mkdir()
+    media_inodes = {root.stat().st_ino, (root / "nested").stat().st_ino}
+    alive = sentinel.stat().st_ino
+    monitor = Monitor(worker, temp / "replacement-profile", [source(root, True), source(sentinel, False)], 90, peer)
+    try:
+        monitor.wait(lambda r: r["nativeWatchSources"] == 2)
+        assert media_inodes | {alive} <= registered_inodes(monitor.child.pid)
+        before = list(peer.uploads)
+        ancestor.rename(detached)
+        root.mkdir(parents=True)
+        (root / "replacement.jpg").write_bytes(b"unauthorized replacement")
+        (sentinel / "wake.tmp").write_bytes(b"wake full inventory")
+        loss = monitor.wait(lambda r: r["failed"] > 0, allow_errors=True)
+        remaining = registered_inodes(monitor.child.pid)
+        assert (loss["nativeWatchSources"], loss["periodicOnlySources"]) == (1, 1), {
+            "report": loss, "detachedKernelWatches": len(media_inodes & remaining),
+            "sentinelArmed": alive in remaining}
+        assert not media_inodes & remaining and alive in remaining, remaining
+        # Discard any final hints queued before retirement; the detached tree cannot wake a new scan.
+        while True:
+            try:
+                monitor.reports.get(timeout=0.65)
+            except queue.Empty:
+                break
+        (detached / "watched/nested/return.jpg").write_bytes(b"restored root media")
+        for value in range(6):
+            (detached / "watched/ignored.tmp").write_bytes(bytes([value]))
+            time.sleep(0.1)
+        try:
+            unexpected = monitor.reports.get(timeout=0.9)
+        except queue.Empty:
+            pass
+        else:
+            raise AssertionError(f"Detached tree woke the worker: {unexpected}")
+        assert before == peer.uploads
+        ancestor.rename(temp / "preserved replacement")
+        detached.rename(ancestor)
+        time.sleep(5.1)
+        (sentinel / "wake.tmp").write_bytes(b"retry original")
+        recovered = monitor.wait(lambda r: r["uploaded"] == 1 and r["nativeWatchSources"] == 2)
+        assert recovered["nativeWatchRegistrations"] == 3
+        assert media_inodes | {alive} <= registered_inodes(monitor.child.pid)
+        assert peer.uploads == [*before, b"restored root media"]
+        assert (temp / "preserved replacement/watched/replacement.jpg").read_bytes() == b"unauthorized replacement"
+        monitor.stop(eof=False)
+    finally:
+        monitor.close()
+    return {"retiredKernelWatches": len(media_inodes), "sentinelRemainedArmed": True,
+            "detachedActivitySilent": True, "replacementPreserved": True, "originalRegistrationRecovered": True}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
@@ -204,8 +280,10 @@ def main():
                 results = {"unavailable": unavailable_worker(worker, root, peer)}
             else:
                 results = {"native": observed_worker(worker, root, peer),
-                           "fallback": limited_worker(worker, root, peer),
-                           "largeTree": directory_budget(worker, root, peer)}
+                           "fallback": limited_worker(worker, root, peer)}
+                if os.name != "nt":
+                    results["detachedRoot"] = detached_root(worker, root, peer)
+                results["largeTree"] = directory_budget(worker, root, peer)
             print(json.dumps(results, indent=2))
         finally:
             peer.shutdown()

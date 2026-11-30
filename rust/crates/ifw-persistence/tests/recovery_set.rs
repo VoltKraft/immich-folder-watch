@@ -158,7 +158,9 @@ fn an_unflushable_ntfs_backup_directory_does_not_consume_the_sequence() {
         .custom_flags(0x02000000) // FILE_FLAG_BACKUP_SEMANTICS opens the directory itself.
         .open(fixture.backups())
         .unwrap();
-    let refused = fixture.initialize(SourceJournal::Rollback, 1, ID).unwrap_err();
+    let refused = fixture
+        .initialize(SourceJournal::Rollback, 1, ID)
+        .unwrap_err();
     assert_eq!(refused.outcome, SourceOutcome::Unchanged);
     assert_eq!(fs::read(fixture.database()).unwrap(), original);
     assert_eq!(fs::read_dir(fixture.backups()).unwrap().count(), 0);

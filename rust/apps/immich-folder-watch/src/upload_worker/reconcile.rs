@@ -1392,13 +1392,19 @@ impl Source {
         if http.asset_trashed(id).await? != trashed {
             return Err(problem("remote asset state changed; local file retained"));
         }
+        if super::repairs::digest(&mut held)? != original.finish() {
+            return Err(problem(
+                "remote original or local file changed; local file retained",
+            ));
+        }
         if let Some(album) = album {
+            // A large local file can take time to hash. Recheck membership and
+            // destination occupancy after that read before retiring the name.
             self.confirm_album_absence(http, album, id, relative)
                 .await?;
             others.check_flat_roots(root)?;
         }
-        if super::repairs::digest(&mut held)? != original.finish()
-            || Fingerprint::read(&held)? != first
+        if Fingerprint::read(&held)? != first
             || !held.is_current_single_link()?
             || !self.check_root(root)?
             || !self.parent(relative)?.same_directory(&parent)?
@@ -1418,7 +1424,11 @@ impl Source {
                     "watch root or local file changed before removal",
                 ));
             }
-            held.delete_current()
+            if album.is_some() {
+                held.retain_after_album_removal()
+            } else {
+                held.delete_current()
+            }
         };
         if let Err(error) = remove() {
             committed(storage.try_upsert_mapping(previous))?;
