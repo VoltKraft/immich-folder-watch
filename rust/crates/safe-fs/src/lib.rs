@@ -92,6 +92,12 @@ pub struct FileObservation {
 }
 
 impl FileObservation {
+    /// Borrow the original bytes of an observation made from a verified reader.
+    /// A metadata-only observation has no guaranteed read access.
+    pub fn reader(&self) -> impl Read + Seek + '_ {
+        &self.file
+    }
+
     pub fn identity(&self) -> FileIdentity {
         self.identity
     }
@@ -514,6 +520,14 @@ impl FileLock {
 }
 
 impl VerifiedFile {
+    /// Retain the selected read handle while releasing its directory chain.
+    pub fn into_readable_observation(self) -> FileObservation {
+        FileObservation {
+            file: self.file,
+            identity: self.identity,
+        }
+    }
+
     fn require_current_pair_member(&self) -> io::Result<()> {
         if !self.current_info()?.is_some_and(|info| info.links == 2) {
             return Err(denied("hard-link pair changed during inspection"));

@@ -104,11 +104,26 @@ struct Observation {
     state: State,
 }
 
+struct Unreadable {
+    since: Instant,
+    baseline_only: bool,
+}
+
+fn readiness_error(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+    ) || (error.kind() == io::ErrorKind::PermissionDenied && error.raw_os_error().is_some())
+        || (cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)))
+}
+
 struct Source {
     path: PathBuf,
     mapping: MappingSource,
     root: Option<Directory>,
     baseline: bool,
+    ready_timeout: Duration,
+    unreadable: HashMap<PathBuf, Unreadable>,
     upload_new: bool,
     sync: bool,
     sync_ready: bool,
@@ -250,6 +265,10 @@ impl UploadWorker {
                 mapping,
                 root: None,
                 baseline: false,
+                ready_timeout: Duration::from_secs(
+                    settings.watch.file_ready_timeout_seconds as u64,
+                ),
+                unreadable: HashMap::new(),
                 upload_new: source.sync_mode() == "uploadNew",
                 sync: source.sync_mode() == "sync",
                 sync_ready: false,
@@ -294,8 +313,12 @@ impl UploadWorker {
     /// files and handles one batch after debounce, rechecking the same open file.
     pub async fn scan(&mut self, http: &AccessHttp<'_>) -> io::Result<ScanReport> {
         let mut report = ScanReport::default();
-        let single_source = self.sources.len() == 1;
-        for source in self.sources.iter_mut().filter(|s| s.sync) {
+        for index in 0..self.sources.len() {
+            let (before, rest) = self.sources.split_at_mut(index);
+            let (source, after) = rest.split_first_mut().expect("source at the current index");
+            if !source.sync {
+                continue;
+            }
             source.sync_ready = false;
             source.blocked.clear();
             match source
@@ -305,7 +328,7 @@ impl UploadWorker {
                     &self.account,
                     self.batch,
                     self.oldest_first,
-                    single_source,
+                    reconcile::OtherSources { before, after },
                     &mut report,
                 )
                 .await
@@ -429,13 +452,42 @@ impl Source {
         }
         let now = Instant::now();
         self.files.retain(|path, _| inventory.contains_key(path));
+        self.unreadable
+            .retain(|path, _| inventory.contains_key(path));
         for (relative, fingerprint) in inventory {
+            let initial = !self.baseline && self.upload_new;
+            let fingerprint = match fingerprint {
+                Ok(value) => value,
+                Err(error) => {
+                    let wait = self
+                        .unreadable
+                        .entry(relative.clone())
+                        .or_insert(Unreadable {
+                            since: now,
+                            baseline_only: initial,
+                        });
+                    if readiness_error(&error)
+                        && now.duration_since(wait.since) < self.ready_timeout
+                    {
+                        report.pending += 1;
+                    } else if readiness_error(&error) {
+                        report.error(
+                            &self.path.join(relative),
+                            &format!("file readiness timed out: {error}"),
+                        );
+                    } else {
+                        report.error(&self.path.join(relative), &error.to_string());
+                    }
+                    continue;
+                }
+            };
+            let baseline_only = self
+                .unreadable
+                .remove(&relative)
+                .map_or(initial, |w| w.baseline_only);
             if self.blocked.contains(&reconcile::key(&relative)) {
                 continue;
             }
-            let Some(fingerprint) = fingerprint else {
-                continue;
-            };
             let observed = self
                 .files
                 .entry(relative.clone())
@@ -444,7 +496,7 @@ impl Source {
                     state: State::Waiting {
                         due: now + DEBOUNCE,
                         attempts: 0,
-                        baseline_only: !self.baseline && self.upload_new,
+                        baseline_only,
                     },
                 });
             if observed.fingerprint != fingerprint {
@@ -513,7 +565,7 @@ impl Source {
         &self,
         storage: &StorageHandle,
         root: &Directory,
-        inventory: &HashMap<PathBuf, Option<Fingerprint>>,
+        inventory: &HashMap<PathBuf, io::Result<Fingerprint>>,
     ) -> io::Result<()> {
         let budget = MappingReadBudget {
             max_rows: SCAN_LIMIT,
@@ -548,7 +600,7 @@ impl Source {
         parent: &Path,
         depth: usize,
         remaining: &mut usize,
-        found: &mut HashMap<PathBuf, Option<Fingerprint>>,
+        found: &mut HashMap<PathBuf, io::Result<Fingerprint>>,
         report: &mut ScanReport,
     ) -> io::Result<()> {
         if depth > 128 {
@@ -574,10 +626,7 @@ impl Source {
                     let selected = directory
                         .open_file(&entry.name)
                         .and_then(|f| Fingerprint::read(&f));
-                    if let Err(error) = &selected {
-                        report.error(&self.path.join(&relative), &error.to_string());
-                    }
-                    found.insert(relative, selected.ok());
+                    found.insert(relative, selected);
                 }
                 _ => {}
             }

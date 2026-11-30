@@ -41,7 +41,7 @@ impl MediaDigest {
     }
 }
 
-pub(super) fn digest(file: &mut VerifiedFile) -> io::Result<String> {
+pub(super) fn digest(file: &mut (impl Read + Seek)) -> io::Result<String> {
     file.rewind()?;
     let mut sha = MediaDigest::default();
     let mut buffer = [0; 64 * 1024];

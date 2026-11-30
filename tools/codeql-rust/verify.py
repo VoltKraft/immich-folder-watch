@@ -13,6 +13,9 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[2]
 CFG_SKIPPED = {
     "x86_64-unknown-linux-gnu": {
+        "desktop/src/platform_windows.rs",
+        "desktop/src/platform_windows/instance.rs",
+        "desktop/src/platform_windows/tray.rs",
         "crates/desktop-platform-log/src/windows.rs",
         "crates/ifw-http/src/windows_settings.rs",
         "crates/ifw-persistence/src/recovery/settings_original.rs",
@@ -23,6 +26,11 @@ CFG_SKIPPED = {
         "crates/safe-fs/src/windows.rs",
     },
     "x86_64-pc-windows-msvc": {
+        "desktop/src/platform_linux.rs",
+        "desktop/src/platform_linux/appearance.rs",
+        "desktop/src/platform_linux/appearance_style.rs",
+        "desktop/src/platform_linux/menu.rs",
+        "desktop/src/platform_linux/watcher.rs",
         "apps/immich-folder-watch/src/linux_launch_path.rs",
         "apps/immich-folder-watch/src/linux_legacy.rs",
         "crates/ifw-http/src/digest_proxy.rs",

@@ -261,7 +261,7 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
         sync_directory(&profile.live, lock.directory())?;
         super::record(
             profile,
-            reopened.settings(),
+            checked.settings(),
             super::activity::Event::SettingsSaved,
         );
         describe(profile, &reopened)

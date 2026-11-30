@@ -84,6 +84,7 @@ fn record(
         &profile.live,
         settings.logging.target(),
         settings.logging.level(),
+        &settings.logging.log_directory,
         event,
     )
     .is_err()

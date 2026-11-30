@@ -608,12 +608,11 @@ impl App {
                 "path",
                 "Local folder",
                 "Full path to a folder",
-                false,
             );
             if ui.button(tr(ui, "Choose folder…")).clicked() {
                 self.picker = Some((index, crate::picker::start(frame, ui.ctx().clone())));
             }
-            self.dirty |= text_field(ui, source, "albumName", "Immich album", "Album name", false);
+            self.dirty |= text_field(ui, source, "albumName", "Immich album", "Album name");
             self.dirty |= choice(
                 ui,
                 source,
@@ -658,7 +657,6 @@ impl App {
             "serverUrl",
             "Immich API URL",
             "https://immich.example.com/api",
-            false,
         );
         let label = ui.label(tr(ui, "API key"));
         let hint = if draft
@@ -793,7 +791,7 @@ impl App {
                 &[system, ("file", "Log file")],
             );
             if log.get("target").and_then(Value::as_str) == Some("file") {
-                self.dirty |= text_field(ui, log, "logDirectory", "Log directory", "", false);
+                self.dirty |= text_field(ui, log, "logDirectory", "Log directory", "");
             }
         }
         self.dirty |= choice(
@@ -1049,7 +1047,6 @@ fn text_field(
     key: &str,
     label: &str,
     hint: &str,
-    password: bool,
 ) -> bool {
     let Some(Value::String(text)) = object.get_mut(key) else {
         return false;
@@ -1058,7 +1055,6 @@ fn text_field(
     ui.add(
         egui::TextEdit::singleline(text)
             .id_salt(key)
-            .password(password)
             .hint_text(tr(ui, hint))
             .desired_width(f32::INFINITY),
     )

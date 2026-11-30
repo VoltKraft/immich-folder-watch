@@ -9,6 +9,7 @@ import queue
 import runpy
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -29,6 +30,8 @@ class Peer(flow["Peer"]):
         if self.headers.get("x-api-key") != KEY or query["page"] != 1:
             return self.reply(403, {})
         album = None if query.get("isNotInAlbum") else query["albumIds"][0]
+        if album is not None and album == getattr(self.server, "unavailable_album", None):
+            return self.reply(503, {})
         items = [{"id": key, "originalFileName": val["name"], "fileCreatedAt": flow["CREATED"],
                   "fileModifiedAt": flow["MODIFIED"]} for key, val in self.server.assets.items()
                  if not val["trashed"] and album in val["members"]]
@@ -49,9 +52,11 @@ class Peer(flow["Peer"]):
         if self.headers.get("x-api-key") != KEY:
             return self.reply(401, {})
         self.server.deletes.append((self.path, body))
-        if self.path != "/api/assets" or body != {"ids": ["filter"], "force": False}:
+        ids = body.get("ids", [])
+        if (self.path != "/api/assets" or len(ids) != 1 or ids[0] not in self.server.allowed_trash
+                or body != {"ids": ids, "force": False}):
             return self.reply(400, {})
-        self.server.assets["filter"]["trashed"] = True
+        self.server.assets[ids[0]]["trashed"] = True
         self.reply(200, {})
 
 
@@ -62,8 +67,9 @@ def trial(worker, directory, server):
     server.albums = {"a": "A", "b": "B"}
     server.assets = {asset: {"name": asset + ".jpg", "bytes": ("synthetic " + asset).encode(),
                              "members": {"a"}, "trashed": False} for asset in ("photo", "filter", "foreign", "stale")}
-    server.originals, server.uploads, server.deletes = [], [], []
+    server.originals, server.uploads, server.deletes, server.details = [], [], [], []
     server.attempts = 0
+    server.allowed_trash = {"filter"}
     server.refuse_assignment = True
     argv = [str(worker), "--profile", str(profile)]
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
@@ -120,6 +126,20 @@ def trial(worker, directory, server):
                           {"path": str(media), "mode": "sync", "albumName": "", "extensions": [".jpg"]}]))
     assert call("scan")["downloaded"] == 4
     source, renamed, moved = (Path("A/photo.jpg"), Path("A/caption.jpg"), Path("B/caption.jpg"))
+    unchanged_without_read = None
+    if sys.platform == "linux":
+        # With strictatime or relatime, reading bytes advances an atime older
+        # than mtime. Check a real read first so a noatime mount cannot pass.
+        path = media / source
+        stamps = (1_000_000_000, path.stat().st_mtime_ns)
+        os.utime(path, ns=stamps)
+        with path.open("rb") as control:
+            assert control.read(1)
+        if path.stat().st_atime_ns != stamps[0]:
+            os.utime(path, ns=stamps)
+            assert call("scan")["downloaded"] == 0
+            assert path.stat().st_atime_ns == stamps[0], "unchanged restart read media contents"
+            unchanged_without_read = True
     initial = mappings()[source]
     assert initial[0] == "photo" and initial[2:] == ("A", 1, 0)
     # A backup program can restore a different file with the old length and
@@ -176,10 +196,97 @@ def trial(worker, directory, server):
         observe(lambda r: not r["failed"])
     assert not server.uploads and set(server.assets["photo"]["members"]) == {"a", "b"}
     assert mappings()[moved] == target and call("scan")["downloaded"] == 0
+
+    left, right = directory / "left", directory / "right"
+    left.mkdir()
+    right.mkdir()
+    server.albums = {"a": "A", "b": "B", "elsewhere": "Outside configured sources"}
+    server.assets = {k: {"name": k + ".jpg", "bytes": ("multi " + k).encode(),
+                         "members": {"a"}, "trashed": False}
+                     for k in ("unique", "extension", "shared", "cross", "unverified", "nested", "dual")}
+    server.assets["shared"]["members"].add("elsewhere")
+    server.assets["dual"]["members"].add("b")
+    server.allowed_trash = {"unique", "extension"}
+    server.deletes.clear()
+
+    def select(other=None):
+        paths = [(left, "A")]
+        if other is not None:
+            paths.append((other, "B"))
+        call("save", dict(call("describe"), sources=[
+            {"path": str(path), "mode": "sync", "albumName": title, "extensions": [".jpg"]}
+            for path, title in paths]))
+
+    select()
+    assert call("scan")["downloaded"] == 7
+    with watching() as observe:
+        (left / "shared.jpg").rename(left / "shared.txt")
+        observe(lambda r: any("other sources or albums make deletion ambiguous" in e for e in r["errors"]))
+        assert not server.deletes
+        (left / "shared.txt").rename(left / "shared.jpg")
+        observe(lambda r: not r["failed"])
+
+    select(right)
+    with watching() as observe:
+        initial = mappings()[Path("unique.jpg")]
+        (left / "unique.jpg").rename(left / "new-name.jpg")
+        observe(lambda r: not r["failed"] and mappings().get(Path("new-name.jpg")) == initial)
+        (left / "new-name.jpg").unlink()
+        observe(lambda _: server.assets["unique"]["trashed"])
+        (left / "extension.jpg").rename(left / "extension.txt")
+        observe(lambda _: server.assets["extension"]["trashed"])
+
+        # The other root retains its original mapping after a remote removal
+        # from album B. Sole current server membership cannot override that row.
+        server.assets["dual"]["members"].remove("b")
+        (left / "dual.jpg").rename(left / "dual.txt")
+        observe(lambda r: any("other sources or albums make deletion ambiguous" in e for e in r["errors"]))
+        assert not server.assets["dual"]["trashed"] and (right / "dual.jpg").is_file()
+        (left / "dual.txt").rename(left / "dual.jpg")
+        server.assets["dual"]["members"].add("b")
+        observe(lambda r: not r["failed"])
+
+        shared = left / "shared.jpg"
+        timestamp = shared.stat()
+        shared.unlink()
+        observe(lambda r: any("other sources or albums make deletion ambiguous" in e for e in r["errors"]))
+        assert not server.assets["shared"]["trashed"] and mappings()[Path("shared.jpg")][-1] == 0
+        shared.write_bytes(server.assets["shared"]["bytes"])
+        os.utime(shared, ns=(timestamp.st_atime_ns, timestamp.st_mtime_ns))
+        observe(lambda r: not r["failed"])
+
+        server.unavailable_album = "elsewhere"
+        (left / "unverified.jpg").rename(left / "unverified.txt")
+        observe(lambda r: any("503" in e for e in r["errors"]))
+        assert not server.assets["unverified"]["trashed"]
+        (left / "unverified.txt").rename(left / "unverified.jpg")
+        server.unavailable_album = None
+        observe(lambda r: not r["failed"])
+
+        (left / "cross.jpg").rename(right / "cross.jpg")
+        observe(lambda r: any("local deletion ambiguous" in e for e in r["errors"]))
+        assert not server.assets["cross"]["trashed"] and mappings()[Path("cross.jpg")][-1] == 0
+        (right / "cross.jpg").rename(left / "cross.jpg")
+        observe(lambda r: not r["failed"])
+
+    inner = left / "inner"
+    inner.mkdir()
+    select(inner)
+    with watching() as observe:
+        (left / "nested.jpg").rename(left / "nested.txt")
+        observe(lambda r: any("other sources or albums make deletion ambiguous" in e for e in r["errors"]))
+        assert not server.assets["nested"]["trashed"] and mappings()[Path("nested.jpg")][-1] == 0
+    assert [r[1]["ids"] for r in server.deletes] == [["unique"], ["extension"]]
     return {"renamedWithoutUpload": True, "mappingRowidPreserved": True, "restartPreservedName": True,
             "failedAssignmentPreservedMapping": True, "priorMembershipRetained": True,
             "filteredRenameTrashed": True, "ambiguousFilteredRenamePreserved": True,
-            "sameLengthTimestampReplacementRefused": True, "replacementAcrossRestartKeptRemoteOriginal": True}
+            "sameLengthTimestampReplacementRefused": True, "replacementAcrossRestartKeptRemoteOriginal": True,
+            "unchangedRestartWithoutFileRead": unchanged_without_read,
+            "multiSourceRenameAndTrash": True, "multiSourceFilteredRenameTrashed": True,
+            "unconfiguredSecondMembershipRetained": True, "singleFlatSecondMembershipRetained": True,
+            "failedMembershipInventoryRetained": True,
+            "otherSourceMappingRetained": True,
+            "crossSourceMoveRetained": True, "overlappingSourceRetained": True}
 
 
 def main():

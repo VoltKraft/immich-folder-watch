@@ -259,12 +259,14 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         source = (WORKFLOWS / compiler).read_text()
         commands = re.findall(r"^          python -B (.+)$", source, re.M)
         self.assertEqual(commands, [
+            "tools/rust-qa/workspace_sources.py $env:NATIVE_TARGET --fetch --output (Join-Path $out.FullName 'sources.json') | Out-Null",
             "tools/rust-qa/instance/cross-session/build_msi_endpoint.py $env:NATIVE_TARGET",
             "tools/rust-qa/windows-local/workspace.py build artifacts/rust/local-vm-inputs/workspace",
             "tools/rust-qa/realtime/run.py $env:NATIVE_TARGET --build-only --output artifacts/rust/local-vm-inputs/realtime",
         ])
         gui = (WORKFLOWS / gui_compiler).read_text()
         self.assertEqual(re.findall(r"^          python -B (.+)$", gui, re.M), [
+            "tools/rust-qa/gui/prototype_build.py",
             "tools/rust-qa/build-gui-probe.py $env:NATIVE_TARGET --local-x64-inputs artifacts/rust/local-vm-inputs/gui",
         ])
         combined = (WORKFLOWS / combined_compiler).read_text()
@@ -277,7 +279,9 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         ])
         tray = (WORKFLOWS / tray_compiler).read_text()
         paired_filters = re.findall(r"^      - '(.*)'$", gui.split("  workflow_dispatch:", 1)[0], re.M)
-        self.assertEqual(paired_filters, re.findall(r"^      - '(.*)'$", tray.split("  workflow_dispatch:", 1)[0], re.M))
+        self.assertEqual(paired_filters.count("rust/desktop/**"), 1)
+        self.assertEqual([p for p in paired_filters if p != "rust/desktop/**"],
+                         re.findall(r"^      - '(.*)'$", tray.split("  workflow_dispatch:", 1)[0], re.M))
         for required in ("tools/rust-qa/yaml/**", "tools/rust-qa/performance/worker/**",
                          "tools/rust-qa/windows-cpu-paint/**", "tools/rust-qa/gui/**",
                          ".github/workflows/rust-windows-x64-combined-build.yaml",

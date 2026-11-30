@@ -61,6 +61,19 @@ unsafe extern "system" fn procedure(window: HWND, msg: u32, w: WPARAM, l: LPARAM
                 OPEN.set(true)
             }
             WM_CONTEXTMENU => MENU.set(true),
+            event @ (NIN_BALLOONSHOW | NIN_BALLOONHIDE | NIN_BALLOONTIMEOUT) => {
+                if std::env::var_os("IFW_OBSERVE_NOTIFICATION").as_deref()
+                    == Some(std::ffi::OsStr::new("1"))
+                {
+                    use std::io::Write;
+                    let state = match event {
+                        NIN_BALLOONSHOW => "shown",
+                        NIN_BALLOONHIDE => "hidden",
+                        _ => "timed out",
+                    };
+                    let _ = writeln!(std::io::stderr().lock(), "Explorer notification: {state}");
+                }
+            }
             _ => (),
         }
         return LRESULT(0);

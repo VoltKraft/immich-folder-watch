@@ -139,6 +139,17 @@ def trial(worker, folder, peer):
                    "Folder monitoring started.", "Folder monitoring stopped.", "Scan finished. Uploaded 1"))
         assert all(value not in entries for value in (KEY, INVALID_KEY, "sample.jpg", str(media)))
         extended["persistedActivityLines"] = len(logs)
+        selected = folder / "selected log folder" / "daily"
+        call("save", dict(reopened, logging=dict(reopened["logging"], target="file", logDirectory=str(selected))))
+        assert call("check")["ok"]
+        log, = selected.glob("immich-folder-watch-*.log")
+        output = log.read_text(encoding="utf-8")
+        assert "Settings saved." in output and "Connection check passed." in output
+        assert all(value not in output for value in (KEY, INVALID_KEY, str(media)))
+        log.write_text("Unrelated test file\n", encoding="utf-8")
+        assert call("check")["ok"] and log.read_text(encoding="utf-8") == "Unrelated test file\n"
+        assert "Configured log directory unavailable" in call("describe")["activity"][-1]
+        extended["configuredFileLogAndFallback"] = True
     with closing(sqlite3.connect(profile / "active/sync-state.db")) as db:
         assert db.execute("select relative_path,asset_id,file_size from sync_entries").fetchall() == [
             ("sample.jpg", "synthetic-photo-id", len(PHOTO))
@@ -146,6 +157,91 @@ def trial(worker, folder, peer):
     return {"accessPermissions": len(result["permissions"]), "uploadsObserved": len(peer.uploads),
             "originalBytesMatched": True, "restart": after, "staleSaveRejected": True,
             "competingWriterRejected": True, **extended}
+
+
+def readiness_trial(worker, folder, peer):
+    """Hold one synthetic file across real scans and observe the upload peer."""
+    from contextlib import contextmanager
+    if os.name != "nt" and os.geteuid() == 0:
+        return {"observed": False, "reason": "root bypasses POSIX read permissions"}
+    folder.mkdir()
+    media = folder / "media"
+    media.mkdir()
+    photo = media / "busy.jpg"
+    photo.write_bytes(PHOTO)
+    argv = [str(worker), "--profile", str(folder / "profile")]
+    env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
+    env["NO_PROXY"] = "127.0.0.1"
+
+    @contextmanager
+    def busy():
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+            create = kernel.CreateFileW
+            create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, wintypes.LPVOID,
+                               wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
+            create.restype = wintypes.HANDLE
+            kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+            handle = create(str(photo), 0x80000000, 0, None, 3, 0x80, None)
+            if handle == wintypes.HANDLE(-1).value:
+                raise ctypes.WinError(ctypes.get_last_error())
+            try:
+                yield
+            finally:
+                assert kernel.CloseHandle(handle)
+        else:
+            mode = photo.stat().st_mode & 0o777
+            photo.chmod(0)
+            try:
+                yield
+            finally:
+                photo.chmod(mode)
+
+    def configure(mode):
+        get = subprocess.run([*argv, "describe"], capture_output=True, text=True, env=env, check=True)
+        draft = dict(json.loads(get.stdout), serverUrl=f"http://127.0.0.1:{peer.server_port}/api",
+                     allowInsecureHttp=True, apiKey=KEY, fileReadyTimeoutSeconds=4,
+                     sources=[{"path": str(media), "mode": mode, "extensions": [".jpg"]}])
+        subprocess.run([*argv, "save"], input=json.dumps(draft), capture_output=True, text=True, env=env, check=True)
+
+    def scan(release):
+        with busy():
+            run = subprocess.Popen([*argv, "scan"], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, env=env)
+            try:
+                if release:
+                    # Spawning a child that immediately fails on the first open
+                    # must not count as having waited for the file.
+                    try:
+                        run.wait(timeout=1.5)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    else:
+                        raise AssertionError(("scan ended while file was locked", run.communicate()))
+                else:
+                    run.wait(timeout=12)
+            except BaseException:
+                run.kill()
+                run.communicate()
+                raise
+        stdout, stderr = run.communicate(timeout=12)
+        assert (run.returncode == 0) == release, (stdout, stderr)
+        return json.loads(stdout)
+
+    uploads = len(peer.uploads)
+    configure("uploadNew")
+    baseline = scan(release=True)
+    assert baseline["unchanged"] == 1 and len(peer.uploads) == uploads, baseline
+    configure("uploadAll")
+    start = time.monotonic()
+    expired = scan(release=False)
+    assert time.monotonic() - start >= 4 and len(peer.uploads) == uploads, expired
+    assert expired["failed"] == 1 and any("readiness timed out" in e for e in expired["errors"]), expired
+    completed = scan(release=True)
+    assert completed["uploaded"] == 1 and completed["failed"] == 0, completed
+    assert peer.uploads[uploads:] == [PHOTO]
+    return {"observed": True, "uploadNewBaselinePreserved": True, "timeoutReported": True, "uploadedAfterRelease": True}
 
 
 def main():
@@ -158,7 +254,9 @@ def main():
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
         thread.start()
         try:
-            print(json.dumps(trial(args.worker.resolve(), Path(temp), peer), indent=2))
+            result = trial(args.worker.resolve(), Path(temp), peer)
+            result["fileReadiness"] = readiness_trial(args.worker.resolve(), Path(temp) / "readiness", peer)
+            print(json.dumps(result, indent=2))
         finally:
             peer.shutdown()
             thread.join()

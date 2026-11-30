@@ -10,18 +10,20 @@ pub(super) struct ConfirmedLocal {
     pub(super) parent: Option<File>,
     pub(super) fingerprint: Fingerprint,
     pub(super) asset: String,
-    restored_digest: Option<String>,
 }
 
 enum FileState {
-    Present(FileObservation),
-    Removed,
+    Present {
+        observation: FileObservation,
+        restored: bool,
+    },
+    Removed(Option<String>),
     Replaced,
 }
 
 impl ConfirmedLocal {
     pub(super) fn was_unlinked(&self) -> bool {
-        matches!(self.file, FileState::Removed)
+        matches!(self.file, FileState::Removed(_))
     }
 
     /// A persisted mapping proves the old size and time only. Before using a
@@ -31,16 +33,36 @@ impl ConfirmedLocal {
         &self,
         http: &AccessHttp<'_>,
     ) -> Result<bool, Failure> {
-        let Some(expected) = &self.restored_digest else {
-            return Ok(true);
+        let expected = match &self.file {
+            FileState::Present {
+                observation,
+                restored: true,
+            } => super::repairs::digest(&mut observation.reader())?,
+            FileState::Removed(Some(digest)) => digest.clone(),
+            FileState::Replaced => return Ok(false),
+            _ => return Ok(true),
         };
         let mut digest = super::repairs::MediaDigest::default();
         http.download_asset(&self.asset, &mut digest).await?;
-        Ok(digest.finish() == *expected)
+        Ok(digest.finish() == expected)
     }
 }
 
 impl Source {
+    fn observe_parent(&self, path: &Path, parent: &Directory) -> io::Result<Option<File>> {
+        let Some(dir) = path.parent().filter(|p| !p.as_os_str().is_empty()) else {
+            return Ok(None);
+        };
+        let name = dir
+            .file_name()
+            .ok_or_else(|| io::Error::other("invalid media parent"))?;
+        let pin = self.parent(dir)?.observe_child_directory(name)?;
+        if !parent.matches_observation(&pin)? {
+            return Err(io::Error::other("media parent changed during observation"));
+        }
+        Ok(Some(pin))
+    }
+
     pub(super) fn reject_restored_file(&mut self, key: &Path) -> Failure {
         self.confirmed.remove(key);
         self.missing_since.remove(key);
@@ -56,14 +78,15 @@ impl Source {
         asset: &str,
         fingerprint: Fingerprint,
         identity: FileIdentity,
-        restored_file: Option<&mut VerifiedFile>,
+        restored_file: Option<VerifiedFile>,
     ) {
         let canonical = key(path);
         if let Some(prior) = self.confirmed.get_mut(&canonical) {
             if prior.asset == asset && prior.fingerprint == fingerprint {
                 // Another object with the same length and timestamp does not
                 // inherit the authority of the original file observation.
-                if !matches!(&prior.file, FileState::Present(pin) if pin.identity() == identity) {
+                if !matches!(&prior.file, FileState::Present{observation, ..} if observation.identity() == identity)
+                {
                     prior.file = FileState::Replaced;
                 }
                 return;
@@ -78,54 +101,53 @@ impl Source {
         if file.identity() != identity {
             return;
         }
-        let parent_pin = match path.parent().filter(|dir| !dir.as_os_str().is_empty()) {
-            Some(dir) => {
-                let Some(name) = dir.file_name() else { return };
-                let Ok(pin) = self
-                    .parent(dir)
-                    .and_then(|p| p.observe_child_directory(name))
-                else {
-                    return;
-                };
-                if !parent.matches_observation(&pin).unwrap_or(false) {
-                    return;
-                }
-                Some(pin)
-            }
-            None => None,
+        let Ok(parent_pin) = self.observe_parent(path, parent) else {
+            return;
         };
-        let restored_digest = match restored_file {
+        let restored = restored_file.is_some();
+        let observation = match restored_file {
             Some(held) => {
-                let Ok(digest) = super::repairs::digest(held) else {
-                    return;
-                };
                 if !held.is_current_single_link().unwrap_or(false)
-                    || Fingerprint::read(held).ok() != Some(fingerprint)
+                    || Fingerprint::read(&held).ok() != Some(fingerprint)
                 {
                     return;
                 }
-                Some(digest)
+                held.into_readable_observation()
             }
-            None => None,
+            None => file,
         };
         self.confirmed.insert(
             canonical,
             ConfirmedLocal {
-                file: FileState::Present(file),
+                file: FileState::Present {
+                    observation,
+                    restored,
+                },
                 parent: parent_pin,
                 fingerprint,
                 asset: asset.into(),
-                restored_digest,
             },
         );
     }
 
     pub(super) fn release_unlinked_files(&mut self) -> io::Result<()> {
         for witness in self.confirmed.values_mut() {
-            if let FileState::Present(file) = &witness.file
-                && file.is_unlinked()?
+            if let FileState::Present {
+                observation,
+                restored,
+            } = &witness.file
+                && observation.is_unlinked()?
             {
-                witness.file = FileState::Removed;
+                // NTFS finishes a pending deletion after the last handle closes.
+                // Read a restored original here while its file handle still exists.
+                witness.file = if *restored {
+                    match super::repairs::digest(&mut observation.reader()) {
+                        Ok(digest) => FileState::Removed(Some(digest)),
+                        Err(_) => FileState::Replaced,
+                    }
+                } else {
+                    FileState::Removed(None)
+                };
             }
         }
         Ok(())
@@ -138,11 +160,14 @@ impl Source {
         root: &Directory,
         mappings: &HashMap<PathBuf, SyncEntry>,
         remote_locations: &HashMap<String, usize>,
-        single_source: bool,
+        others: super::reconcile::OtherSources<'_>,
     ) -> Result<bool, Failure> {
         let mut missing = HashMap::new();
         for (canonical, prior) in &self.confirmed {
-            let FileState::Present(held) = &prior.file else {
+            let FileState::Present {
+                observation: held, ..
+            } = &prior.file
+            else {
                 continue;
             };
             let Some(row) = mappings.get(canonical) else {
@@ -181,7 +206,7 @@ impl Source {
             };
             let unchanged = || -> io::Result<bool> {
                 Ok(old_parent_matches
-                    && matches!(&prior.file, FileState::Present(pin) if pin.identity() == file.identity())
+                    && matches!(&prior.file, FileState::Present{observation, ..} if observation.identity() == file.identity())
                     && self.check_root(root)?
                     && self.parent(old)?.same_directory(&old_parent)?
                     && !entry_present(root, old)?
@@ -198,6 +223,7 @@ impl Source {
             }
             let asset = &prior.asset;
             if self.selects_sync_file(&dest) {
+                let parent_pin = self.observe_parent(&dest, &parent)?;
                 let target_album = self.album_for(&dest);
                 let target = dest
                     .to_str()
@@ -231,6 +257,12 @@ impl Source {
                 let original =
                     ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
                 committed(storage.try_move_mapping(original, entry))?;
+                let mut moved = self
+                    .confirmed
+                    .remove(&canonical)
+                    .expect("held move observation");
+                moved.parent = parent_pin;
+                self.confirmed.insert(key(&dest), moved);
             } else {
                 let count = mappings
                     .values()
@@ -238,7 +270,7 @@ impl Source {
                         r.status == EntryStatus::Synchronized && r.asset_id.as_ref() == Some(asset)
                     })
                     .count();
-                if !single_source || count != 1 || remote_locations.get(asset) != Some(&1) {
+                if count != 1 || remote_locations.get(asset) != Some(&1) {
                     return Err(problem(
                         "filtered rename has ambiguous ownership; remote original retained",
                     ));
@@ -246,6 +278,7 @@ impl Source {
                 if !prior.matches_trash_original(http).await? {
                     return Err(self.reject_restored_file(&canonical));
                 }
+                others.check_trash(http, storage, self, root, row).await?;
                 let original =
                     ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
                 tombstone(storage, row, &self.path)?;
@@ -260,8 +293,8 @@ impl Source {
                     committed(storage.try_upsert_mapping(original))?;
                     return Err(error);
                 }
+                self.confirmed.remove(&canonical);
             }
-            self.confirmed.remove(&canonical);
             self.missing_since.remove(&canonical);
             return Ok(true); // Refresh the remote inventory after each committed move.
         }

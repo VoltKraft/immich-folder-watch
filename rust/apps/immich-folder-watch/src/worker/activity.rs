@@ -5,7 +5,7 @@ use safe_fs::{Directory, EntryKind, FileIdentity, VerifiedFile};
 use std::ffi::OsStr;
 use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const HEADER: &[u8] = b"Immich Folder Watch prototype activity v1\n";
@@ -105,9 +105,6 @@ fn now() -> io::Result<String> {
 }
 
 fn system_record(target: &str, record: &Record<'_>) -> io::Result<()> {
-    if target.eq_ignore_ascii_case("file") {
-        return Ok(());
-    }
     #[cfg(target_os = "linux")]
     if target.eq_ignore_ascii_case("journald") {
         use std::os::unix::net::UnixStream;
@@ -153,9 +150,48 @@ fn select_file(dir: &Directory, name: &OsStr) -> io::Result<VerifiedFile> {
     Ok(file)
 }
 
-/// Append an event to the selected profile's daily activity file and the configured
-/// system sink. If the latter is unavailable, the file records the fallback.
-pub fn record(live: &Path, target: &str, minimum_level: &str, event: Event) -> io::Result<()> {
+fn append_line(directory: &Directory, path: &Path, name: &str, line: &[u8]) -> io::Result<()> {
+    let held = select_file(directory, OsStr::new(name))?;
+    // The writable open cannot create or truncate. Its identity must equal the regular,
+    // single-link entry already admitted through the held directory before any write.
+    let mut file = OpenOptions::new()
+        .read(true)
+        .append(true)
+        .open(path.join(name))?;
+    if FileIdentity::from_file(&file)? != held.identity() || !held.is_current_single_link()? {
+        return Err(io::Error::other("Activity file changed during open"));
+    }
+    file.write_all(line)?;
+    file.flush()
+}
+
+fn open_log_directory(path: &Path) -> io::Result<Directory> {
+    let mut missing = Vec::new();
+    let mut current = path;
+    let mut dir = loop {
+        match Directory::open_root(current) {
+            Ok(dir) => break dir,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => {
+                missing.push(current.file_name().ok_or(e)?);
+                current = current.parent().ok_or(io::ErrorKind::NotFound)?;
+            }
+            Err(e) => return Err(e),
+        }
+    };
+    for name in missing.into_iter().rev() {
+        dir = dir.ensure_directory(name)?;
+    }
+    Ok(dir)
+}
+
+/// Keep a bounded readback in the profile, independently of the selected log destination.
+pub fn record(
+    live: &Path,
+    target: &str,
+    minimum_level: &str,
+    log_path: &str,
+    event: Event,
+) -> io::Result<()> {
     let (event_id, level, mut message) = event.fields();
     if !enabled(level, minimum_level) {
         return Ok(());
@@ -163,16 +199,6 @@ pub fn record(live: &Path, target: &str, minimum_level: &str, event: Event) -> i
     let time = now()?;
     let directory = Directory::open_root(live)?.ensure_directory(OsStr::new(LOG_DIR))?;
     let name = format!("immich-folder-watch-{}.log", time[..10].replace('-', ""));
-    let held = select_file(&directory, OsStr::new(&name))?;
-    // The writable open cannot create or truncate. Its identity must equal the regular,
-    // single-link entry already admitted through the held directory before any write.
-    let mut file = OpenOptions::new()
-        .read(true)
-        .append(true)
-        .open(live.join(LOG_DIR).join(name))?;
-    if FileIdentity::from_file(&file)? != held.identity() || !held.is_current_single_link()? {
-        return Err(io::Error::other("Activity file changed during open"));
-    }
     let category = "Worker";
     let record = Record {
         level,
@@ -180,7 +206,25 @@ pub fn record(live: &Path, target: &str, minimum_level: &str, event: Event) -> i
         event_id,
         message: &message,
     };
-    if system_record(target, &record).is_err() {
+    if target.eq_ignore_ascii_case("file") {
+        let path = if log_path.is_empty() {
+            live.join("logs")
+        } else {
+            PathBuf::from(log_path)
+        };
+        let write = || -> io::Result<()> {
+            let sink = open_log_directory(&path)?;
+            if !sink.same_directory(&directory)? {
+                let mut line = Vec::new();
+                record.write_file(&mut line, &time)?;
+                append_line(&sink, &path, &name, &line)?;
+            }
+            Ok(())
+        };
+        if write().is_err() {
+            message.push_str(" Configured log directory unavailable. Saved in this profile.");
+        }
+    } else if system_record(target, &record).is_err() {
         message.push_str(" System log unavailable. Saved in this profile.");
     }
     let mut line = Vec::new();
@@ -191,8 +235,7 @@ pub fn record(live: &Path, target: &str, minimum_level: &str, event: Event) -> i
         message: &message,
     }
     .write_file(&mut line, &time)?;
-    file.write_all(&line)?;
-    file.flush()
+    append_line(&directory, &live.join(LOG_DIR), &name, &line)
 }
 
 fn date_file(name: &str) -> bool {
@@ -279,13 +322,14 @@ mod tests {
     fn recent_activity_survives_reopen_filters_and_reports_a_failed_target() {
         let p = Private::new();
         assert!(recent(&p.0).unwrap().is_empty());
-        record(&p.0, "file", "Error", Event::WatchStarted).unwrap();
+        record(&p.0, "file", "Error", "", Event::WatchStarted).unwrap();
         assert!(recent(&p.0).unwrap().is_empty());
-        record(&p.0, "file", "Information", Event::SettingsSaved).unwrap();
+        record(&p.0, "file", "Information", "", Event::SettingsSaved).unwrap();
         record(
             &p.0,
             "unavailable",
             "Warning",
+            "",
             Event::ConnectionChecked { passed: false },
         )
         .unwrap();
@@ -309,12 +353,12 @@ mod tests {
         let other = p.0.join("other");
         std::fs::write(&other, b"unrelated content").unwrap();
         std::fs::hard_link(&other, &chosen).unwrap();
-        assert!(record(&p.0, "file", "Information", Event::SettingsSaved).is_err());
+        assert!(record(&p.0, "file", "Information", "", Event::SettingsSaved).is_err());
         assert!(recent(&p.0).is_err());
         assert_eq!(std::fs::read(&other).unwrap(), b"unrelated content");
         std::fs::remove_file(&chosen).unwrap();
         std::fs::write(&chosen, b"unrecognized format").unwrap();
-        assert!(record(&p.0, "file", "Information", Event::SettingsSaved).is_err());
+        assert!(record(&p.0, "file", "Information", "", Event::SettingsSaved).is_err());
         assert_eq!(std::fs::read(&chosen).unwrap(), b"unrecognized format");
     }
 }

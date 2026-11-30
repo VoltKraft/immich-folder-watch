@@ -13,6 +13,103 @@ const READ_SOURCE: MappingReadBudget = MappingReadBudget {
     max_bytes: 64 << 20,
 };
 
+#[derive(Clone, Copy)]
+pub(super) struct OtherSources<'a> {
+    pub(super) before: &'a [Source],
+    pub(super) after: &'a [Source],
+}
+
+impl OtherSources<'_> {
+    /// For multiple flat sync roots, require one live filesystem and exactly one
+    /// album membership. A cross-volume copy followed by unlink has no stable
+    /// file identity at the destination and cannot prove a local deletion.
+    pub(super) async fn check_trash(
+        self,
+        http: &AccessHttp<'_>,
+        storage: &StorageHandle,
+        source: &Source,
+        root: &Directory,
+        row: &SyncEntry,
+    ) -> Result<(), Failure> {
+        let asset = row
+            .asset_id
+            .as_deref()
+            .ok_or_else(|| problem("missing asset identity"))?;
+        let ambiguous =
+            || problem("other sources or albums make deletion ambiguous; remote original retained");
+        if source.album.is_empty() && !(self.before.is_empty() && self.after.is_empty()) {
+            return Err(ambiguous());
+        }
+        let selected = key(&std::fs::canonicalize(&source.path)?);
+        let volume = root.directory_identity()?.to_bytes();
+        for peer in self.before.iter().chain(self.after) {
+            let Some(held) = &peer.root else {
+                return Err(ambiguous());
+            };
+            let other = key(&std::fs::canonicalize(&peer.path)?);
+            if !peer.sync
+                || peer.album.is_empty()
+                || peer.album == source.album
+                || selected.starts_with(&other)
+                || other.starts_with(&selected)
+                || !peer.check_root(held)?
+                || root.same_directory(held)?
+                || held.directory_identity()?.to_bytes()[..8] != volume[..8]
+            {
+                return Err(ambiguous());
+            }
+            let rows =
+                committed(storage.try_get_source_entries(peer.mapping.clone(), READ_SOURCE))?;
+            if rows
+                .iter()
+                .any(|row| row.asset_id.as_deref().is_none_or(|id| id == asset))
+            {
+                return Err(ambiguous());
+            }
+            let rows = rows
+                .into_iter()
+                .map(|row| (key(Path::new(&row.relative_path)), row))
+                .collect();
+            if !peer.local_changes_settled(held, &rows)? {
+                return Err(ambiguous());
+            }
+        }
+        // An asset can have another membership even if its second album has
+        // no configured source and therefore no local mapping.
+        let mut matched = row.album_name.is_empty()
+            && http
+                .unassigned_assets()
+                .await?
+                .iter()
+                .any(|r| r.id == asset);
+        let mut remaining = SCAN_LIMIT;
+        let albums = http.list_albums().await?;
+        if !row.album_name.is_empty()
+            && albums
+                .iter()
+                .filter(|(_, name)| name == &row.album_name)
+                .count()
+                != 1
+        {
+            return Err(ambiguous());
+        }
+        for (id, name) in albums {
+            let rows = http.album_assets(&id).await?;
+            remaining = remaining.checked_sub(rows.len()).ok_or_else(ambiguous)?;
+            if rows.iter().any(|row| row.id == asset) {
+                if matched || name != row.album_name {
+                    return Err(ambiguous());
+                }
+                matched = true;
+            }
+        }
+        if !matched {
+            return Err(ambiguous());
+        }
+        Ok(())
+    }
+}
+
 struct RemoteFile {
     path: PathBuf,
     album: String,
@@ -158,7 +255,7 @@ impl Source {
         account: &str,
         batch: usize,
         oldest: bool,
-        single_source: bool,
+        others: OtherSources<'_>,
         report: &mut ScanReport,
     ) -> Result<bool, Failure> {
         let root = self.held_root()?;
@@ -250,7 +347,7 @@ impl Source {
             *locations.entry(remote.asset.id.clone()).or_default() += 1;
         }
         if self
-            .reconcile_moves(http, storage, &root, &mappings, &locations, single_source)
+            .reconcile_moves(http, storage, &root, &mappings, &locations, others)
             .await?
         {
             report.pending += 1;
@@ -346,9 +443,7 @@ impl Source {
             }) && !entry_present(&root, &remote.path)?
             {
                 self.blocked.insert(canonical.clone());
-                let unique = single_source
-                    && locations[&remote.asset.id] == 1
-                    && mapped_ids[&remote.asset.id] == 1;
+                let unique = locations[&remote.asset.id] == 1 && mapped_ids[&remote.asset.id] == 1;
                 if unique && stable_local.is_none() {
                     stable_local = Some(self.local_changes_settled(&root, &mappings)?);
                 }
@@ -359,6 +454,7 @@ impl Source {
                         &root,
                         row,
                         unique && stable_local == Some(true),
+                        others,
                     )
                     .await
                 {
@@ -462,7 +558,7 @@ impl Source {
                         &remote.asset.id,
                         Fingerprint::read(&held)?,
                         held.identity(),
-                        Some(&mut held),
+                        Some(held),
                     );
                 }
                 return Ok(false);
@@ -568,7 +664,7 @@ impl Source {
         self.inventory(root, Path::new(""), 0, &mut budget, &mut files, &mut report)?;
         Ok(report.failed == 0
             && files.iter().all(|(p, f)| {
-                let Some(fingerprint) = f else { return false };
+                let Ok(fingerprint) = f else { return false };
                 mappings.get(&key(p)).is_some_and(|r| {
                     r.status == EntryStatus::Synchronized
                         && r.file_size == fingerprint.size
@@ -584,6 +680,7 @@ impl Source {
         root: &Directory,
         row: &SyncEntry,
         settled: bool,
+        others: OtherSources<'_>,
     ) -> Result<bool, Failure> {
         let relative = Path::new(&row.relative_path);
         let canonical = key(relative);
@@ -633,6 +730,7 @@ impl Source {
         if !witness.matches_trash_original(http).await? {
             return Err(self.reject_restored_file(&canonical));
         }
+        others.check_trash(http, storage, self, root, row).await?;
         tombstone(storage, row, &self.path)?;
         if current.entry_present(name)?
             || !self.parent(relative)?.same_directory(&current)?
