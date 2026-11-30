@@ -61,11 +61,11 @@ The [product parity requirements](rust-rewrite-plan.md) define the rest of
 the feature scope.
 
 The installed-profile switch on Windows x64 and Linux x64 GNOME preserves the
-old settings and synchronization state in a writable Rust copy. The next
-prototype check is recovery after abrupt guest loss. Stop each guest once the
-import is acknowledged and again after a later transfer checkpoint. On restart
-verify that the same destination opens, the original and new asset mappings
-survive, and the next scan sends neither photo again.
+old settings and synchronization state in a writable Rust copy. Its recovery
+check covers abrupt guest loss once the import is acknowledged and again
+after a later transfer checkpoint. On restart the same destination must open,
+the original and new asset mappings must survive, and the next scan must send
+neither photo again.
 [Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
 
 Known cosmetic defects and platform-specific refinements can accompany the

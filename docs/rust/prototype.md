@@ -361,8 +361,10 @@ native filesystem wakeups. Every configured folder participates in periodic
 scans. Downloads reserve 1 GiB of free space. Some scan totals and
 technical log messages appear in English with the German interface selected.
 
-Use a separate test profile throughout. Recovery after abrupt machine loss is
-still under qualification.
+Use a separate test profile throughout. On Windows x64 and Linux x64 the
+imported profile recovered after abrupt guest stops immediately following the
+import and a later transfer checkpoint. A power cut while an upload is still
+in progress remains untested on the imported profile.
 When GNOME supplies a Documents portal grant, the folder editor displays
 the original folder path if the portal can identify it. The settings keep
 the grant for future access. Some Documents portal versions lack shared

@@ -35,6 +35,29 @@ loss across every cutover step and the wider release-candidate platform matrix
 remain open. [Operator instructions](prototype.md#switch-from-the-installed-net-application) ·
 [Native receipts and package hashes](../status.md#installed-profile-switch-on-x64).
 
+### Recovery of the imported profile after an acknowledged operation
+
+The `5418da6` Linux worker recovered the acknowledged import and a later
+transfer checkpoint across two abrupt stops of an Ubuntu x64 VM. The
+registry and the writable destination were on separate ext4 filesystems.
+The host kept the import receipt and the selected checkpoint across boots.
+The restored database contained both expected asset IDs and the exact
+acknowledged account clock. The next scan sent zero uploads. The signed
+Flatpak donor and the ordinary GNOME Wayland desktop were also exercised
+together on this binary revision. Six targeted directory flush failures
+were refused before the same imported directory was successfully reopened.
+[Receipts and checksums](../status.md#abrupt-guest-loss-after-the-installed-profile-switch)
+· [Linux guest procedure](../../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md).
+
+The Windows Server 2025 x64 guest also recovered after both acknowledged
+operations. The ordinary packaged editor reopened the imported profile after
+the second stop. Both scans found the old and new photos unchanged and the
+peer received no duplicate. The host retained the selected checkpoint across
+the stop and verified its sequence, profile ID and both digests. Each of the
+four abrupt stops across the two platforms used a cleanly retired donor.
+Interruption with an upload in flight needs its own native trial.
+[Windows guest procedure](../../tools/rust-qa/prototype/shipping-handover/windows/README.md#power-loss-after-the-acknowledged-import-and-the-first-rust-transfer).
+
 ## Baseline and provenance
 
 The retained ordinary x64 editor at `4176ed7` passed all eleven WPF limits on

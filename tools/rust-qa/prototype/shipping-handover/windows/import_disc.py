@@ -17,7 +17,8 @@ sha = MEDIA['digest']
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('stage', choices=['seed', 'installed', 'remove', 'switch', 'reinstall', 'rollback'])
+    parser.add_argument('stage', choices=['seed', 'installed', 'remove', 'switch', 'reinstall', 'rollback',
+                                          'cut-import', 'cut-transfer', 'recover-transfer'])
     parser.add_argument('output', type=Path)
     parser.add_argument('--revision')
     parser.add_argument('--worker', type=Path)
@@ -27,6 +28,7 @@ def main():
     parser.add_argument('--package', type=Path, help='Portable Windows ZIP built from the same revision')
     parser.add_argument('--powershell', type=Path)
     parser.add_argument('--msi', type=Path)
+    parser.add_argument('--previous-ack', type=Path, help='Host serial receipt from the preceding abrupt stop')
     args = parser.parse_args()
     args.output.mkdir()
     with tempfile.TemporaryDirectory(dir=args.output) as tmp:
@@ -42,11 +44,24 @@ def main():
             MEDIA['extract'](args.worker, args.worker_sha256, args.revision, dvd, False)
             if args.gui:
                 MEDIA['extract'](args.gui, args.gui_sha256, args.revision, dvd, True)
-            if args.stage == 'switch':
+            if args.stage in ('switch', 'cut-import'):
                 if not args.package or not args.gui:
                     parser.error('Supply the portable ZIP and both compiler archives for the switch')
                 shutil.copyfile(args.package, dvd / 'prototype.zip')
             sources = [HERE / 'import_trial.py', PROTO / 'worker_flow.py', PROTO / 'windows_guest.py']
+            power = args.stage in ('cut-import', 'cut-transfer', 'recover-transfer')
+            if power:
+                if not args.gui:
+                    parser.error('Supply the corresponding GUI compiler archive')
+                if args.stage != 'cut-import':
+                    if not args.previous_ack:
+                        parser.error('Supply the serial receipt captured before the preceding cut')
+                    receipt = json.loads(args.previous_ack.read_bytes())
+                    prior = 'cut-import' if args.stage == 'cut-transfer' else 'cut-transfer'
+                    if receipt['stage'] != prior or receipt['revision'] != args.revision:
+                        parser.error('Previous acknowledgement belongs to a different phase or build')
+                    shutil.copyfile(args.previous_ack, dvd / 'previous.json')
+                sources.append(HERE / 'powercut_guest.py')
             if args.stage == 'seed':
                 if not args.powershell or sha(args.powershell) != '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f':
                     parser.error('Supply the original Windows x64 PowerShell 7.7.0 ZIP')
@@ -58,7 +73,10 @@ def main():
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
             entry = str((HERE / 'import_trial.py').relative_to(REPO)).replace('/', '\\')
-            (dvd / 'run.ps1').write_text(MEDIA['BOOTSTRAP'].replace('windows_guest.py', entry), encoding='ascii')
+            if power:
+                shutil.copyfile(HERE / 'powercut.ps1', dvd / 'run.ps1')
+            else:
+                (dvd / 'run.ps1').write_text(MEDIA['BOOTSTRAP'].replace('windows_guest.py', entry), encoding='ascii')
         (dvd / 'run.cmd').write_bytes(b'@powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0run.ps1"\r\n')
         manifest = dict(stage=args.stage, revision=args.revision,
                         files={p.relative_to(dvd).as_posix():sha(p) for p in sorted(dvd.rglob('*')) if p.is_file()})

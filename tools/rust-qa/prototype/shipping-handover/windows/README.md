@@ -151,3 +151,67 @@ is `artifacts/rust/local-windows-server-2025-x64/20261130/installed-profile-impo
 (SHA-256 `2921ce3dc8daa3763391180e203a2c93764a7123aedd45c281bc0017b98acb83`).
 The initial .NET upload is in `installed-profile-import-01/seed/guest.json`
 under the same date.
+
+### Power loss after the acknowledged import and the first Rust transfer
+
+Use a fresh offline copy of the clean installed-WPF seed above. Remove the
+MSI inside the copy and shut it down normally. Retain the seed, its serial
+receipt and the MSI removal receipt. Use the resulting overlay as the
+read-only parent of the first power-cut boot. The test needs the local
+standard-user console, its existing `console.py` adapter, the shared VM slot
+and three consecutive 2048 MiB Windows x64 boots.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+pair=(--revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha" --gui "$gui_zip" --gui-sha256 "$gui_sha")
+python3 -B "$tests/import_disc.py" cut-import "$out/cut-import" "${pair[@]}" --package "$portable_zip"
+python3 -B "$tests/powercut_host.py" "$out/cut-import" "$retired_overlay_control"
+python3 -B "$tests/import_disc.py" cut-transfer "$out/cut-transfer" "${pair[@]}" --previous-ack "$out/cut-import/ack.json"
+python3 -B "$tests/powercut_host.py" "$out/cut-transfer" "$out/cut-import/runtime-control"
+python3 -B "$tests/import_disc.py" recover-transfer "$out/recover-transfer" "${pair[@]}" --previous-ack "$out/cut-transfer/ack.json"
+python3 -B "$tests/powercut_host.py" "$out/recover-transfer" "$out/cut-transfer/runtime-control"
+```
+
+On each boot, use the phase's runtime controls to select the disposable
+standard account, then run `D:\run.cmd` from its read-only DVD. The host
+supervisor accepts only the native result bound to that DVD. It records
+the acknowledgement on the host and sends SIGKILL to its own QEMU child.
+Both writable devices use direct I/O and honor guest flushes. Each
+restart writes to a new child of the preceding, preserved disk.
+
+Windows Server can show its unexpected-shutdown tracker on the next
+sign-in. If the second abrupt stop opens Windows Recovery Environment,
+select **Continue** to boot the installed Windows Server normally.
+
+The second boot checks both import receipts before opening the product.
+The first scan must reuse the WPF mapping. A separate local peer accepts
+one new original before the second cut. The third boot compares both
+originals and their NTFS identities, the new mapping and clock, the
+host-selected recovery generation and its two digests. Two further worker
+scans and an ordinary desktop launch must produce zero additional uploads.
+
+Replay the three boot receipts and the two host cut records against the
+previously captured shipping seed, the selected ZIP and each DVD.
+
+```sh
+python3 -B "$tests/verify_powercut.py" "$out" "$wpf_seed_receipt" "$portable_zip"
+```
+
+### Native Windows x64 result for 5418da6
+
+The 2048 MiB Windows Server 2025 x64 guest recovered the original WPF
+handover after the host cut power 38.3 ms after observing import success.
+The first scan reused the original mapping. The host cut power again 37.0 ms
+after observing the new upload and checkpoint. The next boot recovered
+sequence `639316747790252066`, its profile ID and both selected hashes.
+The original donor YAML, SQLite database and both media files retained their
+NTFS identities and contents. Two further worker scans and the visible
+desktop generated zero repeated uploads. The editor quit normally and the
+guest released the VM slot after ACPI shutdown.
+
+The tested ZIP has SHA-256
+`7ade8e3c4be61d8c18e04083da49cf89f27aa62d957e396af6ca8a8f317f5b2c`.
+The host replay at
+`artifacts/rust/local-windows-server-2025-x64/20261130/installed-profile-powercut-01/verified.json`
+has SHA-256
+`8329d571f9201b44d1f60eeeb949fa85bd8e1e11d471eef0c0396657556951ee`.

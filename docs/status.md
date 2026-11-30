@@ -41,6 +41,35 @@ The preliminary guest exited before import because its Flatpak inventory
 failed. The passing run used the installed Ubuntu packages and a private
 D-Bus session. [Linux cold-boot procedure](../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md).
 
+The Windows ZIP is
+`artifacts/rust/prototype/5418da6/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `7ade8e3c4be61d8c18e04083da49cf89f27aa62d957e396af6ca8a8f317f5b2c`).
+On the local Windows Server 2025 x64 VM with 2048 MiB RAM, the host stopped
+QEMU after the successful import and again after the first new upload and
+checkpoint. The third boot reopened checkpoint `639316747790252066` with
+its original profile ID, YAML and database digests. The retained .NET files
+and both photos kept their NTFS identities and contents. Two scans and a
+normal editor launch sent zero repeat uploads. On the third boot Windows
+Recovery offered Continue, which resumed the normal OS boot. The editor
+quit normally and the guest shut down. Independent replay of the three boot receipts and two
+cut records passed. The native result is
+`artifacts/rust/local-windows-server-2025-x64/20261130/installed-profile-powercut-01/verified.json`
+(SHA-256 `8329d571f9201b44d1f60eeeb949fa85bd8e1e11d471eef0c0396657556951ee`).
+[Windows cold-boot procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#power-loss-after-the-acknowledged-import-and-the-first-rust-transfer).
+
+Both tested interruption points passed on both x64 platforms. The next
+recovery case for the prototype is a server-accepted upload interrupted
+before the imported profile has recorded its local mapping. Automatic
+installer migration and the wider release-candidate checks remain open.
+
+The Windows builds for the two packaged executables passed on GitHub at
+`5418da6`; the runtime trials ran locally. The initial x64 combined and tray
+compiler checks rejected the old filesystem source digests. Both offline
+resolutions reproduced the updated indexes at `3801795`.
+[Source comparison](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+An auxiliary ARM64 feasibility build reported existing Windows-only
+`unused_mut` diagnostics in `profile.rs` and `activity.rs`.
+
 ### Installed-profile switch on x64
 
 The Linux x64 package at `b559a55` is
