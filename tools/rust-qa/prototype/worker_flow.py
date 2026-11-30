@@ -74,11 +74,17 @@ def trial(worker, folder, peer):
     draft = dict(original, serverUrl=f"http://127.0.0.1:{peer.server_port}/api", allowInsecureHttp=True,
                  apiKey=KEY, batchIntervalSeconds=1,
                  sources=[{"path": str(media), "mode": "uploadNew", "extensions": [".jpg"]}])
+    extended = {}
+    if "inspect-connection" in subprocess.check_output([worker, "--help"], text=True, env=environment):
+        empty_config = (profile / "active/config.yaml").read_bytes()
+        first_check = call("inspect-connection", dict(draft, sources=[]))
+        assert first_check["ok"] and len(first_check["permissions"]) == 10
+        assert (profile / "active/config.yaml").read_bytes() == empty_config and not call("describe")["hasApiKey"]
+        extended["verifiedBeforeSelectingFolder"] = True
     saved = call("save", draft)
     assert saved["revision"] != original["revision"] and saved["hasApiKey"]
     assert call("describe") == saved
     assert "reload" in call("save", draft, ok=False)["error"]
-    extended = {}
     if "activity" in original:
         configuration = profile / "active/config.yaml"
         prior = configuration.read_bytes()

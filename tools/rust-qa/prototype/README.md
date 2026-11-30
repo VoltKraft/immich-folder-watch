@@ -73,3 +73,47 @@ worker invocation of [windows_media.py](windows_media.py). The guest writes
 the three watcher PIDs, reopened source count and payload hashes to
 `liveApply` in its serial result. Use `--download-order` on the same media
 to exercise both download orders and overlapping sources.
+
+For builds whose desktop starts its watcher with `--connection-status`,
+include `--live-apply --connection-tools`. The Windows observer checks both
+an invalid and a valid edited key while holding the original watcher process
+and comparing the saved configuration digest. It expands the last permission
+result and verifies that Explorer opens the selected private log directory.
+Add `--native-worker` to the DVD to exercise the native file watcher, online
+and offline status changes, removal of an asset from a single album and
+operation progress across three batches.
+
+## Native filesystem wakeups in the ordinary worker
+
+Run the private worker trial with the helper and worker from the same revision.
+It tests existing and newly created subdirectories, file bursts, source filters,
+periodic transfers above the native provider limit, explicit Stop and stdin EOF.
+
+```sh
+python3 -IB tools/rust-qa/prototype/native_watch.py /path/to/immich-folder-watch-worker
+```
+
+On Linux, an isolated UID can exercise inotify even when the desktop account
+has exhausted its watch quota. The following variant uses the locally available
+pinned x64 Python image. It runs with a read-only root, no capabilities, a
+private temporary directory and loopback as its only network interface. The
+report records the hashes of the tested executable and both fixture files.
+
+```sh
+python3 -IB tools/rust-qa/prototype/native_watch_container.py /path/to/immich-folder-watch-worker
+```
+
+If the host already refuses native registration, use `native_watch.py` with
+`--expect-no-native` to observe the OS error and a successful periodic transfer
+without altering system limits. On the Windows x64 test VM, use
+`python -IB native_watch.py immich-folder-watch-worker.exe` with
+`worker_flow.py` beside the fixture.
+
+The product uses the [qualified native providers](../../../docs/rust/rw02-watch-events.md)
+under [safe-fs](../../../rust/crates/safe-fs/src/watch.rs). Linux binds inotify
+to the held root and eligible child directories, then verifies a second
+enumeration. Windows binds a dedicated asynchronous handle to the held
+root and uses a kernel subtree request. Both send coalesced wakeups to the
+ordinary, handle-verified scan. The worker holds at most 16 subscriptions
+covering up to 256 registered directories. Extra sources and trees beyond
+the Linux registration limit still receive the configured periodic scan.

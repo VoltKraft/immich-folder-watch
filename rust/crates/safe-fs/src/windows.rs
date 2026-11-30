@@ -203,6 +203,15 @@ fn check_nt(status: i32) -> io::Result<()> {
 }
 
 pub(super) fn open_root(path: &Path) -> io::Result<File> {
+    open_root_with_flags(path, 0)
+}
+
+pub(super) fn open_notification_root(path: &Path) -> io::Result<File> {
+    const FILE_FLAG_OVERLAPPED: u32 = 0x4000_0000;
+    open_root_with_flags(path, FILE_FLAG_OVERLAPPED)
+}
+
+fn open_root_with_flags(path: &Path, flags: u32) -> io::Result<File> {
     let Some(Component::Prefix(prefix)) = path.components().next() else {
         return Err(denied("a Windows drive or UNC root is required"));
     };
@@ -215,7 +224,7 @@ pub(super) fn open_root(path: &Path) -> io::Result<File> {
     let directory = OpenOptions::new()
         .access_mode(DIRECTORY_ACCESS)
         .share_mode(SHARE_READ_WRITE)
-        .custom_flags(BACKUP_SEMANTICS | OPEN_REPARSE_POINT)
+        .custom_flags(BACKUP_SEMANTICS | OPEN_REPARSE_POINT | flags)
         .open(path)?;
     if path.file_name().is_some() {
         public_handle(directory)

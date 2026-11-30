@@ -267,10 +267,13 @@ def trial(worker, folder, peer):
         peer.broken = False
         observe(lambda report: report["failed"] == 0)
 
-        # An album membership change alone carries no authority to remove a local original.
+        # A same-name replacement cannot inherit the old album's deletion authority.
+        prior_albums = peer.albums
+        peer.albums = {("replacement" if key == COLLECTION else key): title for key, title in prior_albums.items()}
         peer.assets["remote-id"]["album"] = None
         observe(lambda report: "remote-id" in peer.details and report["failed"] > 0)
         assert (media / "remote.jpg").read_bytes() == EXISTING and rows() == expected
+        peer.albums = prior_albums
         peer.assets["remote-id"]["album"] = COLLECTION
         observe(lambda report: report["failed"] == 0)
 
@@ -289,7 +292,7 @@ def trial(worker, folder, peer):
             watch.wait()
     return {"uploaded": 1, "downloaded": 1, "liveUploadAndDownloadProgress": True,
             "duplicateTransfersAfterRestart": 0,
-            "incompleteInventoryPreservedBoth": True, "albumMembershipLossPreservedOriginal": True,
+            "incompleteInventoryPreservedBoth": True, "sameNameReplacementPreservedOriginal": True,
             "trashRequests": peer.trash, "tombstones": len(rows()), "restoredTimestamp": expected_time}
 
 

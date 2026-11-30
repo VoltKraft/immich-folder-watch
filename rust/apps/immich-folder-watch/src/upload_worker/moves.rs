@@ -10,6 +10,7 @@ pub(super) struct ConfirmedLocal {
     pub(super) parent: Option<File>,
     pub(super) fingerprint: Fingerprint,
     pub(super) asset: String,
+    pub(super) observed_album_id: Option<String>,
 }
 
 enum FileState {
@@ -22,6 +23,10 @@ enum FileState {
 }
 
 impl ConfirmedLocal {
+    pub(super) fn identifies(&self, identity: FileIdentity) -> bool {
+        matches!(&self.file, FileState::Present { observation, .. } if observation.identity() == identity)
+    }
+
     pub(super) fn was_unlinked(&self) -> bool {
         matches!(self.file, FileState::Removed(_))
     }
@@ -126,6 +131,7 @@ impl Source {
                 parent: parent_pin,
                 fingerprint,
                 asset: asset.into(),
+                observed_album_id: None,
             },
         );
     }

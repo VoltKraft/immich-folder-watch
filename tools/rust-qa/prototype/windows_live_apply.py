@@ -13,7 +13,7 @@ import threading
 HERE = Path(__file__).resolve().parent
 
 
-def trial(gui, worker, profile):
+def trial(gui, worker, profile, connection_tools=False):
     gui, worker = Path(gui).resolve(strict=True), Path(worker).resolve(strict=True)
     if gui.name != "immich-folder-watch.exe" or worker != gui.with_name("immich-folder-watch-worker.exe"):
         raise ValueError("Select the ordinary Windows desktop and its adjacent worker executable")
@@ -65,12 +65,17 @@ def trial(gui, worker, profile):
             configured = dict(original, serverUrl=api, apiKey=fixture["KEY"], allowInsecureHttp=True,
                               localization=dict(original["localization"], language="en"),
                               sources=[{"path": str(old), "mode": "uploadNew", "extensions": [".jpg"]}])
+            logs = profile.with_name("selected-logs")
+            if connection_tools:
+                logs.mkdir()
+                configured["logging"] = dict(original["logging"], target="file", logDirectory=str(logs))
             saved = invoke("save", configured)
             initial_digest = hashlib.sha256((profile / "active/config.yaml").read_bytes()).hexdigest()
             env = {**os.environ, "IFW_EDITOR_EXE": str(gui), "IFW_LIVE_REOPEN": "no",
                 "IFW_EDITOR_PROFILE": str(profile), "IFW_EDITOR_BAD": fixture["INVALID_KEY"],
                 "IFW_EDITOR_GOOD": fixture["KEY"], "IFW_EDITOR_PRIOR": initial_digest,
-                "IFW_OLD_FOLDER": str(old), "IFW_NEW_FOLDER": str(added), "IFW_RECEIPTS": str(receipts)}
+                "IFW_OLD_FOLDER": str(old), "IFW_NEW_FOLDER": str(added), "IFW_RECEIPTS": str(receipts),
+                "IFW_CONNECTION_TOOLS": "yes" if connection_tools else "no", "IFW_LOG_DIRECTORY": str(logs)}
             result = host["run_ps"](script, env=env, timeout=210)
             reopened = invoke("describe")
             second_start = host["run_ps"](script, env={**env, "IFW_LIVE_REOPEN": "yes"}, timeout=100)
@@ -90,7 +95,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("desktop", type=Path)
     parser.add_argument("worker", type=Path)
+    parser.add_argument("--connection-tools", action="store_true", help="Check edited permissions and the selected log directory with the connection-status watcher")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
-        report = trial(args.desktop.resolve(strict=True), args.worker.resolve(strict=True), Path(directory) / "profile")
+        report = trial(args.desktop.resolve(strict=True), args.worker.resolve(strict=True), Path(directory) / "profile",
+                       args.connection_tools)
     print(json.dumps(report, indent=2))

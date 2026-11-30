@@ -28,6 +28,24 @@ impl<'a> AccessHttp<'a> {
         &self.transport
     }
 
+    /// Check the shipping worker's reachability routes without reading media or changing permissions.
+    pub async fn server_reachable(&self) -> bool {
+        for route in [
+            AccessRequest::ServerPing,
+            AccessRequest::ServerInfoPing,
+            AccessRequest::ServerInfo,
+        ] {
+            if self
+                .response(route)
+                .await
+                .is_ok_and(|response| response.status().is_success())
+            {
+                return true;
+            }
+        }
+        false
+    }
+
     fn product_url(&self, segments: &[&str]) -> Result<Url, Error> {
         if !self.target.expose_api_key().is_ascii()
             || segments.iter().any(|s| {

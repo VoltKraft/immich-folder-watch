@@ -20,6 +20,29 @@ pub(super) struct OtherSources<'a> {
 }
 
 impl OtherSources<'_> {
+    fn check_flat_roots(self, root: &Directory) -> Result<(), Failure> {
+        for peer in self.before.iter().chain(self.after) {
+            let Some(held) = peer.root.as_ref() else {
+                return Err(problem(
+                    "another source is unavailable; local copy retained",
+                ));
+            };
+            // Distinct flat roots cannot address the same single-link file. A recursive
+            // or upload source could address it through a bind mount or another spelling.
+            if !peer.sync
+                || peer.album.is_empty()
+                || !peer.sync_inventory_complete
+                || !peer.check_root(held)?
+                || root.same_directory(held)?
+            {
+                return Err(problem(
+                    "other watch sources make album removal ambiguous; local copy retained",
+                ));
+            }
+        }
+        Ok(())
+    }
+
     fn owns_mapping(self, source: &Source, row: &SyncEntry) -> bool {
         self.before.iter().chain(self.after).any(|peer| {
             peer.sync
@@ -233,22 +256,6 @@ impl Plan {
     }
 }
 
-#[cfg(test)]
-mod planning_tests {
-    use super::*;
-
-    #[test]
-    fn aggregate_budget_accepts_the_boundary_and_rejects_a_later_source() {
-        let mut entries = Budget::default();
-        assert!(entries.add(SCAN_LIMIT - 1, 0).is_ok());
-        assert!(entries.add(1, 0).is_ok());
-        assert!(entries.add(1, 0).is_err());
-        let mut bytes = Budget::default();
-        assert!(bytes.add(0, READ_SOURCE.max_bytes - 1).is_ok());
-        assert!(bytes.add(0, 1).is_ok());
-        assert!(bytes.add(0, usize::MAX).is_err());
-    }
-}
 enum PullOutcome {
     Downloaded,
     Existing,
@@ -416,6 +423,11 @@ impl UploadWorker {
         let mut comparison_slots =
             (0..comparisons).map(|index| (index + comparisons - start) % comparisons);
         let mut position = 0;
+        let mut operation = TransferCounts {
+            direction: TransferDirection::Download,
+            processed: 0,
+            total: candidates,
+        };
         let mut available = self.batch;
         for item in pulls {
             let source = &mut self.sources[item.source];
@@ -425,6 +437,7 @@ impl UploadWorker {
                 observer,
                 position,
                 candidates,
+                operation,
             };
             let allow_comparison = item.compare_existing
                 && comparison_slots
@@ -448,6 +461,9 @@ impl UploadWorker {
                 }
                 Err(error) => Err(error),
             };
+            if !item.remote.present && !matches!(&result, Ok(PullOutcome::Deferred)) {
+                operation.processed += 1;
+            }
             match result {
                 Ok(PullOutcome::Downloaded) => report.downloaded += 1,
                 Ok(PullOutcome::Existing) => continue,
@@ -455,6 +471,9 @@ impl UploadWorker {
                 Err(error) => report.error(&source.path.join(&item.remote.path), &error.message),
             }
             source.blocked.insert(source.path_key(&item.remote.path));
+        }
+        if operation.processed != 0 {
+            self.last_operation = Some(operation);
         }
         claimed
     }
@@ -496,7 +515,13 @@ impl UploadWorker {
                             .await
                     }
                     DeleteKind::MissingRemote => source
-                        .confirm_remote_delete(http, &self.storage, &root, &row)
+                        .confirm_remote_delete(
+                            http,
+                            &self.storage,
+                            &root,
+                            &row,
+                            OtherSources { before, after },
+                        )
                         .await
                         .map(|_| true),
                 }
@@ -810,6 +835,14 @@ impl Source {
             flat_found,
             complete,
         } = inventory;
+        self.flat_album_id = if complete && flat_found {
+            albums
+                .iter()
+                .find(|(_, name)| *name == self.album)
+                .map(|(id, _)| id.clone())
+        } else {
+            None
+        };
         if self.album.is_empty() {
             let changed = allow_changes
                 && self
@@ -1028,14 +1061,16 @@ impl Source {
                     && held.is_current_entry()?
                 {
                     self.correct_times(storage, &remote.asset, row, &mut held)?;
+                    let identity = held.identity();
                     self.remember_local(
                         &remote.path,
                         &parent,
                         &remote.asset.id,
                         Fingerprint::read(&held)?,
-                        held.identity(),
+                        identity,
                         Some(held),
                     );
+                    self.observe_album_membership(remote, identity);
                 }
                 return Ok(PullOutcome::Existing);
             }
@@ -1139,11 +1174,22 @@ impl Source {
             identity,
             None,
         );
+        self.observe_album_membership(remote, identity);
         Ok(if present {
             PullOutcome::Existing
         } else {
             PullOutcome::Downloaded
         })
+    }
+
+    fn observe_album_membership(&mut self, remote: &RemoteFile, identity: safe_fs::FileIdentity) {
+        let key = self.path_key(&remote.path);
+        if let Some(witness) = self.confirmed.get_mut(&key)
+            && witness.asset == remote.asset.id
+            && witness.identifies(identity)
+        {
+            witness.observed_album_id.clone_from(&self.flat_album_id);
+        }
     }
 
     fn local_changes_settled(
@@ -1251,27 +1297,54 @@ impl Source {
         Ok(true)
     }
 
+    /// Re-read the unique album ID and every page. A new occupant of the same
+    /// destination also prevents removal of the current file.
+    async fn confirm_album_absence(
+        &self,
+        http: &AccessHttp<'_>,
+        album_id: &str,
+        asset_id: &str,
+        relative: &Path,
+    ) -> Result<(), Failure> {
+        let albums = http.list_albums().await?;
+        let mut matches = albums.iter().filter(|(_, name)| *name == self.album);
+        if matches.next().map(|(id, _)| id.as_str()) != Some(album_id) || matches.next().is_some() {
+            return Err(problem(
+                "the selected album changed identity; local copy retained",
+            ));
+        }
+        let key = self.path_key(relative);
+        if http
+            .album_assets(album_id)
+            .await?
+            .iter()
+            .any(|asset| asset.id == asset_id || self.path_key(Path::new(&asset.filename)) == key)
+        {
+            return Err(problem(
+                "album membership or destination changed; local copy retained",
+            ));
+        }
+        Ok(())
+    }
+
     async fn confirm_remote_delete(
         &mut self,
         http: &AccessHttp<'_>,
         storage: &StorageHandle,
         root: &Directory,
         row: &SyncEntry,
+        others: OtherSources<'_>,
     ) -> Result<(), Failure> {
         let relative = Path::new(&row.relative_path);
         let id = row
             .asset_id
             .as_deref()
             .ok_or_else(|| problem("remote deletion has no asset mapping"))?;
-        if !http.asset_trashed(id).await? {
-            return Err(problem(
-                "asset left the selected album but is not in the trash; local file retained",
-            ));
-        }
+        let trashed = http.asset_trashed(id).await?;
         if !entry_present(root, relative)? {
-            if !self.check_root(root)? {
+            if !trashed || !self.check_root(root)? {
                 return Err(problem(
-                    "watch root changed before recording the missing remote asset",
+                    "missing local file or changed watch root; mapping retained",
                 ));
             }
             tombstone(storage, row, &self.path)?;
@@ -1288,31 +1361,70 @@ impl Source {
                 "local file changed since synchronization; local copy retained",
             ));
         }
-        // Prove the exact bytes are still available in the remote trash. This
-        // also protects an unrelated local replacement with identical metadata.
-        let mut comparison = Compare {
-            file: &mut held,
-            different: false,
+        let key = self.path_key(relative);
+        let album = if trashed {
+            None
+        } else {
+            let album = self.flat_album_id.as_deref().ok_or_else(|| {
+                problem(
+                    "asset is active and no unique flat album was observed; local file retained",
+                )
+            })?;
+            if !self.confirmed.get(&key).is_some_and(|w| {
+                w.asset == id
+                    && w.observed_album_id.as_deref() == Some(album)
+                    && w.fingerprint == first
+                    && w.identifies(held.identity())
+            }) {
+                return Err(problem(
+                    "original file and album membership were not observed together; local file retained",
+                ));
+            }
+            others.check_flat_roots(root)?;
+            self.confirm_album_absence(http, album, id, relative)
+                .await?;
+            Some(album)
         };
-        http.download_asset(id, &mut comparison).await?;
-        if comparison.file.read(&mut [0; 1])? != 0
-            || !http.asset_trashed(id).await?
+        // The server must still hold the whole original. Hash the held local file
+        // after the network checks, including when an editor restores its old mtime.
+        let mut original = super::repairs::MediaDigest::default();
+        http.download_asset(id, &mut original).await?;
+        if http.asset_trashed(id).await? != trashed {
+            return Err(problem("remote asset state changed; local file retained"));
+        }
+        if let Some(album) = album {
+            self.confirm_album_absence(http, album, id, relative)
+                .await?;
+            others.check_flat_roots(root)?;
+        }
+        if super::repairs::digest(&mut held)? != original.finish()
             || Fingerprint::read(&held)? != first
             || !held.is_current_single_link()?
             || !self.check_root(root)?
             || !self.parent(relative)?.same_directory(&parent)?
         {
             return Err(problem(
-                "trash membership or local original changed; local file retained",
+                "remote original or local file changed; local file retained",
             ));
         }
         let previous = ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
         tombstone(storage, row, &self.path)?;
-        if let Err(error) = held.delete_current() {
+        let remove = || -> io::Result<()> {
+            if !self.check_root(root)?
+                || !self.parent(relative)?.same_directory(&parent)?
+                || Fingerprint::read(&held)? != first
+            {
+                return Err(io::Error::other(
+                    "watch root or local file changed before removal",
+                ));
+            }
+            held.delete_current()
+        };
+        if let Err(error) = remove() {
             committed(storage.try_upsert_mapping(previous))?;
             return Err(error.into());
         }
-        self.confirmed.remove(&self.path_key(relative));
+        self.confirmed.remove(&key);
         Ok(())
     }
 
@@ -1391,5 +1503,22 @@ impl Write for Compare<'_> {
     }
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod planning_tests {
+    use super::*;
+
+    #[test]
+    fn aggregate_budget_accepts_the_boundary_and_rejects_a_later_source() {
+        let mut entries = Budget::default();
+        assert!(entries.add(SCAN_LIMIT - 1, 0).is_ok());
+        assert!(entries.add(1, 0).is_ok());
+        assert!(entries.add(1, 0).is_err());
+        let mut bytes = Budget::default();
+        assert!(bytes.add(0, READ_SOURCE.max_bytes - 1).is_ok());
+        assert!(bytes.add(0, 1).is_ok());
+        assert!(bytes.add(0, usize::MAX).is_err());
     }
 }

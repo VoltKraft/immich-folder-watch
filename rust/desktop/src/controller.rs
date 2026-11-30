@@ -14,6 +14,7 @@ pub enum Action {
     Save,
     Apply,
     CheckDraft,
+    CheckBeforeApply,
     Check,
     Scan,
     Watch,
@@ -25,7 +26,8 @@ impl Action {
             Self::Updates => "updates",
             Self::Save => "save",
             Self::Apply => "apply",
-            Self::CheckDraft => "check-draft",
+            Self::CheckDraft => "inspect-connection",
+            Self::CheckBeforeApply => "check-draft",
             Self::Check => "check",
             Self::Scan => "scan",
             Self::Watch => "watch",
@@ -36,6 +38,7 @@ impl Action {
 pub enum Event {
     Report(Value),
     Transfer(Option<LiveTransfer>),
+    Reachable(bool),
     Finished(Result<(), String>),
 }
 
@@ -48,8 +51,8 @@ pub enum Input {
 pub struct LiveTransfer {
     pub label: &'static str,
     pub path: String,
-    pub position: u64,
-    pub candidates: u64,
+    pub processed: u64,
+    pub total: u64,
 }
 
 impl LiveTransfer {
@@ -62,14 +65,16 @@ impl LiveTransfer {
         let path = value["path"].as_str()?;
         let position = value["position"].as_u64()?;
         let candidates = value["candidates"].as_u64()?;
-        if path.is_empty() || position == 0 || position > candidates {
+        let processed = value["operation"]["processed"].as_u64()?;
+        let total = value["operation"]["total"].as_u64()?;
+        if path.is_empty() || position == 0 || position > candidates || processed >= total {
             return None;
         }
         Some(Self {
             label,
             path: path.to_owned(),
-            position,
-            candidates,
+            processed,
+            total,
         })
     }
 }
@@ -146,6 +151,9 @@ fn run(
     if transfers {
         command.arg("--progress");
     }
+    if action == Action::Watch {
+        command.arg("--connection-status");
+    }
     if let Input::WatchRevision(revision) = &request {
         command.args(["--expect-revision", revision]);
     }
@@ -197,7 +205,14 @@ fn run(
             protocol_error = Some("The worker response is missing its result".into());
             break;
         }
-        if transfers && let Some(transfer) = value.get("transfer") {
+        if action == Action::Watch
+            && let Some(online) = value["serverReachable"].as_bool()
+        {
+            if send.send(Event::Reachable(online)).is_err() {
+                break;
+            }
+            wake.notify();
+        } else if transfers && let Some(transfer) = value.get("transfer") {
             let active = if transfer.is_null() {
                 None
             } else if let Some(active) = LiveTransfer::read(transfer) {
@@ -232,7 +247,7 @@ fn run(
         .join()
         .map_err(|_| "Worker input stopped unexpectedly")??;
     if !status.success() {
-        if matches!(action, Action::Scan | Action::Check)
+        if matches!(action, Action::Scan | Action::Check | Action::CheckDraft)
             && let Some(result) = report.take()
         {
             let _ = send.send(Event::Report(result));

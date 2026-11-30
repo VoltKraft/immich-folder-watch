@@ -428,6 +428,21 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
         control('Connection check passed', ('label',), prefix=True)
         assert worker_pid() == initial_worker
         type_field('API key', 'rejected-live-key')
+        click('Check edited connection')
+        control('Immich did not accept', ('label',), prefix=True)
+        assert worker_pid() == initial_worker
+        assert (profile / 'active/config.yaml').read_bytes() == previous_config
+        type_field('API key', KEY)
+        click('Check edited connection')
+        control('Connection check passed', ('label',), prefix=True)
+        assert worker_pid() == initial_worker
+        assert (profile / 'active/config.yaml').read_bytes() == previous_config
+        click('Last permission check')
+        control('asset.upload', ('label',), prefix=True)
+        click('Open logs')
+        control('Close log', ('button',))
+        click('Close log')
+        type_field('API key', 'rejected-live-key')
         click('Save and apply')
         control('Immich did not accept', ('label',), prefix=True)
         assert (profile / 'active/config.yaml').read_bytes() == previous_config
@@ -541,7 +556,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
                 assert gate.started[kind].wait(15)
                 control(label, ('label',))
                 control(str(both / filename), ('label',))
-                control('File in this pass', ('label',), prefix=True)
+                counter = control('(', ('label',), prefix=True).get_name()
+                processed, total = map(int, counter.removeprefix('(').removesuffix(')').split(' of '))
+                assert 0 <= processed < total, (kind, counter)
                 snapshot('active-' + kind)
                 gate.resume[kind].set()
         finally:
@@ -574,12 +591,13 @@ def private_trial(exe, output, work, check_autostart, check_chooser):
                    'desktopPidAcrossClose': first_pid, 'workerPidAcrossClose': initial_worker, 'gracefulQuit': True,
                    'uploadedBytes': len(PHOTO), 'albumAssignments': peer.assignments, 'savedFolderReopened': True,
                    'freshProfileIdle': True, 'foregroundWatch': True, 'explicitStop': True,
-                   'connectionCheckKeptWatching': True, 'rejectedLiveApplyKeptWatching': True, 'previousWatchRestoredAfterSecondRefusal': True,
+                   'connectionCheckKeptWatching': True, 'editedConnectionCheckedWithoutSaving': True, 'sessionLogOpened': True,
+                   'rejectedLiveApplyKeptWatching': True, 'previousWatchRestoredAfterSecondRefusal': True,
                    'newFolderAfterLiveApply': True, 'savedSettingsRestartFailureShown': True,
                    'staleRevisionWatchRefused': True,
                    'activityAfterRestart': True, 'uploadAllAfterRestart': True, 'scanAfterRestart': True,
                    'twoWayUploadedBytes': len(sync_flow.NEW), 'twoWayDownloadedBytes': len(sync_flow.EXISTING),
-                   'liveFileProgress': ['download', 'upload'],
+                   'liveFileProgress': ['download', 'upload'], 'activeOperationCounts': True,
                    'germanAfterRestart': True, 'scanNotification': completed_notice}
         if check_autostart:
             summary['confirmedXdgAutostartEnableDisable'] = True

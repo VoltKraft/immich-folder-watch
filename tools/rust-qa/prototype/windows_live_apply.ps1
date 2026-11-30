@@ -19,12 +19,19 @@ public static class NativeWatchArguments {
 '@
 function Watch-Child {
     $expected=Join-Path (Split-Path $env:IFW_EDITOR_EXE -Parent) 'immich-folder-watch-worker.exe'
+    $revision=(Get-FileHash -Algorithm SHA256 -LiteralPath (Join-Path $env:IFW_EDITOR_PROFILE 'active\config.yaml')).Hash.ToLowerInvariant()
     $items=@(Get-CimInstance Win32_Process -Filter ("ParentProcessId = "+$proc.Id) | Where-Object {
         if($_.ExecutablePath -ine $expected -or -not $_.CommandLine){return $false}
         $tokens=[NativeWatchArguments]::Read($_.CommandLine)
-        return $tokens.Length -eq 5 -and $tokens[0] -ieq $expected -and
+        $revisionArg=5
+        if($env:IFW_CONNECTION_TOOLS -eq 'yes'){
+            if($tokens.Length -ne 8 -or $tokens[5] -cne '--connection-status'){return $false}
+            $revisionArg=6
+        }
+        return $tokens.Length -eq ($revisionArg+2) -and $tokens[0] -ieq $expected -and
             $tokens[1] -ceq '--profile' -and $tokens[2] -ieq $env:IFW_EDITOR_PROFILE -and
-            $tokens[3] -ceq 'watch' -and $tokens[4] -ceq '--progress'
+            $tokens[3] -ceq 'watch' -and $tokens[4] -ceq '--progress' -and
+            $tokens[$revisionArg] -ceq '--expect-revision' -and $tokens[$revisionArg+1] -ceq $revision
     })
     if($items.Count -gt 1){throw 'Observed multiple watchers owned by the same editor'}
     if($items.Count){return [int]$items[0].ProcessId}
@@ -54,6 +61,46 @@ function Probe-Upload([string]$folder,[string]$sample) {
         throw "Original multipart bytes did not reach the peer for $sample"
     }
 }
+function Test-ConnectionTools {
+    $config=Join-Path $env:IFW_EDITOR_PROFILE 'active\config.yaml'
+    foreach($key in @($env:IFW_EDITOR_BAD,$env:IFW_EDITOR_GOOD)){
+        Type-Key $key
+        Click-Control 'Check edited connection' 'Button'
+        if($key -ceq $env:IFW_EDITOR_BAD){$null=Find-Control 'Immich did not accept'}
+        else{$null=Find-Control 'Connection check passed'}
+        if((Get-FileHash -Algorithm SHA256 -LiteralPath $config).Hash -ine $env:IFW_EDITOR_PRIOR -or $first.HasExited -or (Watch-Child) -ne $first.Id){
+            throw 'The edited connection check modified the active settings or displaced the running watcher'
+        }
+    }
+    Click-Control 'Last permission check'
+    $permission=(Find-Control 'asset.upload').Current.Name
+    if($permission -notlike 'asset.upload*Passed'){throw "Unexpected upload permission state: $permission"}
+    Click-Control 'Last permission check'
+    $shell=New-Object -ComObject Shell.Application
+    function Find-LogWindow {
+        foreach($window in $shell.Windows()){
+            try {
+                if([IO.Path]::GetFileName($window.FullName) -ieq 'explorer.exe' -and $window.Document.Folder.Self.Path -ieq $env:IFW_LOG_DIRECTORY){return $window}
+            } catch [System.Runtime.InteropServices.COMException] {}
+        }
+    }
+    if(Find-LogWindow){throw 'Selected log directory was already open in Explorer'}
+    Click-Control 'Open logs' 'Button'
+    $limit=(Get-Date).AddSeconds(15)
+    $window=$null
+    do {$window=Find-LogWindow;if(-not $window){Start-Sleep -Milliseconds 180}} until ($window -or (Get-Date) -ge $limit)
+    if(-not $window){throw 'Explorer did not open the selected private log directory'}
+    $explorerHandle=[int64]$window.HWND
+    if($explorerHandle -eq 0 -or -not $window.Visible){throw 'Selected Explorer window was not visible'}
+    $window.Quit()
+    $activation=New-Object -ComObject WScript.Shell
+    $limit=(Get-Date).AddSeconds(10)
+    do {
+        if(-not [NativeEditor]::Active($proc.Id)){$null=$activation.AppActivate($proc.Id);Start-Sleep -Milliseconds 200}
+    } until ([NativeEditor]::Active($proc.Id) -or (Get-Date) -ge $limit)
+    if(-not [NativeEditor]::Active($proc.Id)){throw 'Editor did not regain foreground after closing the private log window'}
+    return @{failedDraftKeptWatch=$true;passedDraftKeptWatch=$true;permission=$permission;logDirectoryOpened=$true;explorerHwnd=$explorerHandle}
+}
 $held=@()
 try {
     $phase='normal start'
@@ -75,6 +122,8 @@ try {
     Probe-Upload $env:IFW_OLD_FOLDER 'automatic-start'
     $phase='rejected live settings'
     Click-Control 'Connection'
+    $details=$null
+    if($env:IFW_CONNECTION_TOOLS -eq 'yes'){$details=Test-ConnectionTools}
     Type-Key $env:IFW_EDITOR_BAD
     Click-Control 'Save and apply' 'Button'
     $null=Find-Control 'Immich did not accept'
@@ -125,7 +174,7 @@ try {
     $exit=[NativeEditor]::ExitCode($heldProcess,12000)
     if($exit -ne 0){throw 'Nonzero ordinary Quit'}
     @{editorPid=$proc.Id;foregroundWatch=$first.Id;retainedWatchAfterFirstRefusal=$first.Id;restoredWatch=$restored.Id;
-      appliedWatch=$replacement.Id;oldSettingsPreserved=$true;explicitStop=$true;quitExit=$exit} | ConvertTo-Json -Compress
+      appliedWatch=$replacement.Id;oldSettingsPreserved=$true;explicitStop=$true;quitExit=$exit;connectionTools=$details} | ConvertTo-Json -Compress
 } finally {
     foreach($entry in $held){$entry.Dispose()}
     [NativeEditor]::Restore($cursor)

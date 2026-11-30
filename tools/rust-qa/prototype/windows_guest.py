@@ -72,26 +72,25 @@ def observe_gui(program, profile):
       $width=$rootState.BoundingRectangle.Width
       $height=$rootState.BoundingRectangle.Height
       $title=$p.MainWindowTitle
-      function Wait-Named([string]$name, [switch]$enabled) {
-        $selector=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name)
+      function Wait-Named([string[]]$names, [switch]$enabled) {
         $end=(Get-Date).AddSeconds(14)
         do {
-          $candidate=$root.FindFirst([Windows.Automation.TreeScope]::Descendants,$selector)
-          if ($candidate -and -not $candidate.Current.IsOffscreen -and (-not $enabled -or $candidate.Current.IsEnabled)) {return $candidate}
+          foreach($name in $names){
+            $selector=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, $name)
+            $candidate=$root.FindFirst([Windows.Automation.TreeScope]::Descendants,$selector)
+            if ($candidate -and -not $candidate.Current.IsOffscreen -and (-not $enabled -or $candidate.Current.IsEnabled)) {return $candidate}
+          }
           Start-Sleep -Milliseconds 150
         } while ((Get-Date) -lt $end)
-        throw "Missing visible editor control $name"
+        throw "Missing visible editor control $($names -join ' / ')"
       }
       $controls=@()
-      foreach ($name in @('Overview','Folders','Connection','Settings')) {
-        $entry=Wait-Named $name
+      foreach ($names in @(@('Overview',([char]0x00dc+'bersicht')),@('Folders','Ordner'),@('Connection','Verbindung'),@('Settings','Einstellungen'))) {
+        $entry=Wait-Named $names
         $controls += $entry.Current.Name
       }
-      if (-not $p.CloseMainWindow()) {throw 'Ordinary close request failed'}
-      if (-not $p.WaitForExit(1000)) {
-        $quit=Wait-Named 'Quit' -enabled
-        $quit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-      }
+      $quit=Wait-Named @('Quit','Beenden') -enabled
+      $quit.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
       if (-not $p.WaitForExit(10000)) {throw 'Ordinary Quit failed'}
       if ($p.ExitCode -ne 0) {throw "GUI exited with $($p.ExitCode)"}
       @{hwnd=$hwnd.ToInt64();pid=$p.Id;title=$title;controls=$controls;
@@ -168,6 +167,9 @@ def exercise(report, inputs):
             scripts.extend([("download_order.py", "downloadOrder"), ("overlap_delete.py", "overlapDelete")])
         if inputs.get("settingsRaces"):
             scripts.append(("settings_races.py", "settingsRaces"))
+        if inputs.get("nativeWorker"):
+            scripts.extend([("connection_status.py", "connectionStatus"), ("album_unassign.py", "albumUnassign"),
+                            ("native_watch.py", "nativeWatch"), ("operation_progress.py", "operationProgress")])
         for script, name in scripts:
             try:
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []
@@ -182,7 +184,7 @@ def exercise(report, inputs):
             if inputs.get("liveApply"):
                 try:
                     report["liveApply"] = runpy.run_path(str(HERE / "windows_live_apply.py"))["trial"](
-                        work / GUI, work / WORKER, work / "watch-edits")
+                        work / GUI, work / WORKER, work / "watch-edits", inputs.get("connectionTools", False))
                 except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                     errors["liveApply"] = str(exc)
             if inputs.get("tray") and not inputs.get("menuOnly"):

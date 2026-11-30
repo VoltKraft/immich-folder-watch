@@ -10,7 +10,7 @@ use ifw_persistence::{config_file::PrivateProfileWriter, initialization::SourceJ
 use immich_folder_watch::{
     check_apply_access_http,
     storage_session::{StartupProfile, StorageSession, UtcTicks},
-    upload_worker::{ActiveTransfer, UploadWorker},
+    upload_worker::{ActiveTransfer, TransferCounts, UploadWorker, WatchSources},
 };
 use profile::Profile;
 use serde_json::{Value, json};
@@ -23,7 +23,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|scan|watch|updates\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Use watch --expect-revision HASH to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --connection-status to watch to receive server reachability. Use watch --expect-revision HASH to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 fn emit(value: Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
@@ -49,30 +49,37 @@ async fn check_access(
 ) -> Result<(bool, Value)> {
     let verified = check_apply_access_http(draft, exists, env!("CARGO_PKG_VERSION"))
         .await
-        .map_err(|error| match error {
-            immich_folder_watch::ApplyCheckError::TransportSetup(cause) => cause.to_string(),
-            immich_folder_watch::ApplyCheckError::LocalSettings(errors) => errors
-                .first()
-                .map(ToString::to_string)
-                .unwrap_or_else(|| "Invalid settings".into()),
-            immich_folder_watch::ApplyCheckError::UnresolvedServer(_) => {
-                "Invalid Immich server address".into()
-            }
-            immich_folder_watch::ApplyCheckError::Cancelled(_) => {
-                "Immich access check cancelled".into()
-            }
-        })?;
-    let result = verified.result();
+        .map_err(access_error)?;
+    Ok(format_access(verified.result()))
+}
+
+fn access_error(error: immich_folder_watch::ApplyCheckError<'_>) -> String {
+    match error {
+        immich_folder_watch::ApplyCheckError::TransportSetup(cause) => cause.to_string(),
+        immich_folder_watch::ApplyCheckError::LocalSettings(errors) => errors
+            .first()
+            .map(ToString::to_string)
+            .unwrap_or_else(|| "Invalid settings".into()),
+        immich_folder_watch::ApplyCheckError::UnresolvedServer(_) => {
+            "Invalid Immich server address".into()
+        }
+        immich_folder_watch::ApplyCheckError::Cancelled(_) => {
+            "Immich access check cancelled".into()
+        }
+    }
+}
+
+fn format_access(result: &ifw_immich::access::AccessCheckResult) -> (bool, Value) {
     let ok = result.url.state == CheckState::Passed
         && result.api_key.state == CheckState::Passed
         && result.blocking_errors().next().is_none();
     let permissions: Vec<_> = result.permission_results.iter().map(|p|
             json!({"name": p.permission_name, "state": format!("{:?}", p.outcome.state), "required": p.blocks_config_verification})).collect();
-    Ok((
+    (
         ok,
         json!({"ok":ok, "url":format!("{:?}",result.url.state),
         "apiKeyState":format!("{:?}",result.api_key.state), "permissions":permissions}),
-    ))
+    )
 }
 
 fn record(
@@ -97,10 +104,11 @@ async fn command(
     profile: &Profile,
     verb: &str,
     progress: bool,
+    connection_status: bool,
     expected: Option<&str>,
 ) -> Result<()> {
-    if verb == "check-draft" {
-        return emit(editor::check_draft(profile).await?);
+    if matches!(verb, "check-draft" | "inspect-connection") {
+        return editor::check_draft(profile, verb == "inspect-connection").await;
     }
     if matches!(verb, "save" | "apply") {
         return emit(editor::save(profile, verb == "apply").await?);
@@ -185,6 +193,22 @@ async fn command(
             .any(|s| s.sync_mode() == "sync");
     let (refresh, mut hints) = tokio::sync::mpsc::channel(1);
     let (end_realtime, realtime_ended) = tokio::sync::oneshot::channel::<()>();
+    let (end_status, status_ended) = tokio::sync::oneshot::channel::<()>();
+    let monitor = async {
+        if connection_status {
+            let check_periodically = async {
+                let mut timer = tokio::time::interval(Duration::from_secs(30));
+                timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+                loop {
+                    timer.tick().await;
+                    if emit(json!({"serverReachable":http.server_reachable().await})).is_err() {
+                        break;
+                    }
+                }
+            };
+            tokio::select! { _ = status_ended => (), _ = check_periodically => () }
+        }
+    };
     let subscription = async {
         if use_realtime {
             let available = std::cell::Cell::new(None);
@@ -212,20 +236,41 @@ async fn command(
     };
     let scans = async {
         let _end_realtime = end_realtime;
+        let _end_status = end_status;
+        let mut watches = (verb == "watch").then(|| WatchSources::new(&worker, refresh.clone()));
         let mut uploaded = 0;
         let mut downloaded = 0;
         let mut one_shot_failure = false;
+        let mut last_file_errors = std::collections::BTreeSet::new();
         let ready_timeout = Duration::from_secs(settings.watch.file_ready_timeout_seconds as u64);
         let mut deadline = tokio::time::Instant::now() + ready_timeout;
         loop {
+            let started = tokio::time::Instant::now();
+            let inventories = watches.as_mut().map(|w| w.begin_scan(&mut worker));
             let report = if progress {
                 worker.scan_with_progress(&http, &report_transfer).await?
             } else {
                 worker.scan(&http).await?
             };
+            for inventory in inventories.into_iter().flatten() {
+                inventory.finish(report.failed == 0);
+            }
             if let Some(file_deadline) = report.readiness_deadline {
                 deadline = deadline.max(tokio::time::Instant::from_std(file_deadline));
             }
+            let file_errors: std::collections::BTreeSet<_> = report
+                .errors
+                .iter()
+                .map(|error| activity::diagnostic(error, settings.immich.expose_api_key()))
+                .collect();
+            for message in file_errors.difference(&last_file_errors) {
+                record(
+                    profile,
+                    settings,
+                    activity::Event::FileFailed(message.clone()),
+                );
+            }
+            last_file_errors = file_errors;
             if report.uploaded + report.downloaded + report.failed > 0
                 || verb == "scan" && report.pending == 0
             {
@@ -253,11 +298,19 @@ async fn command(
             let done =
                 verb == "scan" && (report.pending == 0 || tokio::time::Instant::now() >= deadline);
             if verb == "watch" || done {
-                emit(
-                    json!({"uploaded": if done {uploaded} else {report.uploaded}, "downloaded":if done {downloaded} else {report.downloaded}, "unchanged":report.unchanged,
+                let mut summary = json!({"uploaded": if done {uploaded} else {report.uploaded}, "downloaded":if done {downloaded} else {report.downloaded}, "unchanged":report.unchanged,
                 "pending":report.pending, "failed":report.failed, "errors":report.errors,
-                "lastSuccessfulSync":last.map(|v| v.format_sql())}),
-                )?;
+                "lastSuccessfulSync":last.map(|v| v.format_sql())});
+                summary["operation"] = report.operation.map(operation_json).into();
+                summary["syncError"] = report.sync_error.into();
+                if let Some(watches) = &watches {
+                    let (active, periodic_only) = watches.coverage();
+                    summary["nativeWatchSources"] = active.into();
+                    summary["periodicOnlySources"] = periodic_only.into();
+                    summary["nativeWatchRegistrations"] = watches.registrations().into();
+                    summary["nativeWatchWarnings"] = watches.warnings().collect::<Vec<_>>().into();
+                }
+                emit(summary)?;
             }
             if done {
                 one_shot_failure = report.failed != 0 || report.pending != 0;
@@ -272,7 +325,15 @@ async fn command(
                 tokio::select! {
                     biased;
                     _ = &mut stopped => break,
-                    Some(()) = hints.recv(), if use_realtime => {},
+                    Some(()) = hints.recv() => {
+                        // Bound full scans during a burst. Stop still wins during the debounce.
+                        tokio::select! {
+                            biased;
+                            _ = &mut stopped => break,
+                            _ = tokio::time::sleep_until(started + Duration::from_millis(250)) => {},
+                        }
+                        let _ = hints.try_recv();
+                    },
                     _ = tokio::time::sleep(delay) => {},
                 }
             } else {
@@ -281,7 +342,7 @@ async fn command(
         }
         Ok::<_, Box<dyn Error>>(one_shot_failure)
     };
-    let (result, ()) = tokio::join!(scans, subscription);
+    let (result, (), ()) = tokio::join!(scans, subscription, monitor);
     if verb == "watch" {
         record(profile, settings, activity::Event::WatchStopped);
     }
@@ -306,6 +367,13 @@ async fn main() {
     }
 }
 
+fn operation_json(counts: TransferCounts) -> serde_json::Value {
+    json!({"direction": match counts.direction {
+        ifw_legacy::TransferDirection::Upload => "upload",
+        ifw_legacy::TransferDirection::Download => "download",
+    }, "processed": counts.processed, "total": counts.total})
+}
+
 fn report_transfer(active: Option<ActiveTransfer<'_>>) {
     let transfer = active.map(|item| {
         json!({
@@ -316,6 +384,7 @@ fn report_transfer(active: Option<ActiveTransfer<'_>>) {
             "path": item.path.to_string_lossy(),
             "position": item.position,
             "candidates": item.candidates,
+            "operation": operation_json(item.operation),
         })
     });
     // A disconnected observer cannot change whether the in-flight request commits.
@@ -340,6 +409,8 @@ async fn run() -> Result<()> {
         .ok_or(USAGE)?;
     let progress = matches!(verb.as_str(), "scan" | "watch")
         && args.next_if(|value| value == "--progress").is_some();
+    let connection_status =
+        verb == "watch" && args.next_if(|v| v == "--connection-status").is_some();
     let expected = if verb == "watch" && args.next_if(|v| v == "--expect-revision").is_some() {
         Some(
             args.next()
@@ -352,7 +423,15 @@ async fn run() -> Result<()> {
     if args.next().is_some()
         || !matches!(
             verb.as_str(),
-            "describe" | "save" | "apply" | "check" | "check-draft" | "scan" | "watch" | "updates"
+            "describe"
+                | "save"
+                | "apply"
+                | "check"
+                | "check-draft"
+                | "inspect-connection"
+                | "scan"
+                | "watch"
+                | "updates"
         )
     {
         return Err(USAGE.into());
@@ -371,6 +450,7 @@ async fn run() -> Result<()> {
         &Profile::open(&profile)?,
         &verb,
         progress,
+        connection_status,
         expected.as_deref(),
     )
     .await

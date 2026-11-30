@@ -20,11 +20,14 @@ database in `active` and its backups in the sibling `backups` directory.
 2. Open Folders, add the private media directory, select its extensions and
    choose a mode. Save keeps an offline draft on disk. Apply first checks the
    edited connection and required permissions and keeps the previous settings
-   if the check fails. Connection also offers a separate check.
-3. For `uploadNew`, choose Start watching on the overview, then add a test
-   photo. For `uploadAll`, place the photo in the folder first, then choose
-   Scan once. For `sync`, add a second test photo to the selected album in
-   Immich while monitoring and check that its original appears locally.
+   if the check fails. To inspect permissions before saving, select Check
+   edited connection and expand Last permission check. The current watcher
+   continues with its saved settings during this check.
+3. For `uploadNew`, wait for monitoring to start on the overview, then add a
+   test photo. Start watching resumes a paused session. For `uploadAll`,
+   place the photo in the folder before monitoring begins. For `sync`, add a
+   second test photo to the selected album in Immich while monitoring and
+   check that its original appears locally.
 4. Confirm the upload in the test account, stop the worker and reopen the
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.
@@ -55,13 +58,20 @@ subdirectories to albums and root media to unassigned assets. Start watching
 to pick up subsequent edits. During a media transfer the overview shows the
 direction, full file path and position in the current candidate list. A
 candidate can already be synchronized. The final scan totals count completed
-transfers. The worker keeps a local SQLite record of the
+transfers. The processed/total indicator also tracks the current operation
+across batches. The worker keeps a local SQLite record of the
 asset ID and transfer history. If the remote inventory fails partway through,
 it preserves files and mappings. A scan with an incomplete sync inventory
 also pauses folders with deletion after upload enabled. Their inboxes resume
 when synchronization can establish ownership again. Across sync folders the
 selected transfer order and download batch size apply to the combined list.
 Review failures in the activity log.
+
+While the same watcher is running, removing an asset from its named Immich
+album also removes the matching local copy when the watcher can still
+verify the album ID, file identity and original contents. The asset remains
+in Immich, including its membership in other albums. A file edited since the
+download or an album first seen after restart needs a fresh observation.
 
 The Settings page controls the application language, log settings, startup and
 manual update check. Enabling startup registers the extracted desktop and
@@ -70,7 +80,10 @@ executables. The unpacked GNOME application uses an XDG autostart entry and
 Windows uses a Startup shortcut. The update check links to the project's stable GitHub
 release, which currently belongs to the shipping .NET application. Closing
 the editor keeps background monitoring active. Open the program again to show
-the current session. Quit stops its worker.
+the current session. Quit stops its worker. Open logs shows the GNOME session
+log, opens the selected file log directory or launches Windows Event Viewer
+according to the logging target. The overview updates server reachability
+every 30 seconds while monitoring.
 
 The worker supports `describe`, `save`, `apply`, `check`, `check-draft`, `scan`, `watch` and
 `updates`.
@@ -81,6 +94,8 @@ A line containing `stop`, or closing standard input, ends a watch session.
 Pass `--progress` after `scan` or `watch` for newline-delimited JSON events.
 A `transfer` object identifies the in-flight request. A null value clears it
 when the request ends. The scan result carries the committed totals and errors.
+Add `--connection-status` to a watch after any `--progress` option to receive
+a separate `serverReachable` boolean at the desktop's interval.
 
 ## Native checks
 
@@ -103,6 +118,8 @@ with the selected .NET ordinal case rules.
 python3 -B tools/rust-qa/prototype/sync_flow.py /absolute/path/to/immich-folder-watch-worker
 python3 -B tools/rust-qa/prototype/file_moves.py /absolute/path/to/immich-folder-watch-worker
 python3 -B tools/rust-qa/prototype/settings_races.py /absolute/path/to/immich-folder-watch-worker
+python3 -B tools/rust-qa/prototype/album_unassign.py /absolute/path/to/immich-folder-watch-worker
+python3 -B tools/rust-qa/prototype/operation_progress.py /absolute/path/to/immich-folder-watch-worker
 ```
 
 On an isolated Immich 3.4.2 server the ordinary Linux worker verified its ten
@@ -137,7 +154,10 @@ bytes before propagating a deletion from a newly observed file. A missing
 file at startup cannot by itself authorize removal of the server copy.
 
 A source that maps subfolders to albums accepts up to 512 eligible immediate
-subdirectories. Downloads reserve 1 GiB of free space. Some scan totals and
+subdirectories. The combined remote inventory allows 100,000 entries and
+64 MiB of estimated record data per pass. The first 16 sources can request
+native filesystem wakeups. Every configured folder participates in periodic
+scans. Downloads reserve 1 GiB of free space. Some scan totals and
 technical log messages appear in English with the German interface selected.
 
 Use a separate test profile throughout. Migration of an installed .NET

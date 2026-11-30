@@ -87,6 +87,10 @@ fn validate_connection<'a>(
     if !errors.is_empty() {
         return Err(ApplyCheckError::LocalSettings(errors));
     }
+    Ok(connection_parameters(draft))
+}
+
+fn connection_parameters(draft: &RuntimeConfig) -> (PermissionRequirements, AccessTarget<'_>) {
     let model = draft.settings();
     let sources = &model.watch.sources;
     let requirements = PermissionRequirements::new(
@@ -98,7 +102,31 @@ fn validate_connection<'a>(
         model.immich.expose_api_key(),
         model.immich.allow_insecure_http(),
     );
-    Ok((requirements, target))
+    (requirements, target)
+}
+
+/// Inspect the connection before a folder has been selected. The result carries
+/// no authorization to apply or save the draft.
+pub async fn inspect_connection_http<'a>(
+    draft: &'a RuntimeConfig,
+    product_version: &str,
+) -> Result<AccessCheckResult, ApplyCheckError<'a>> {
+    let errors: Vec<_> = draft
+        .server_url_error()
+        .map_err(ApplyCheckError::UnresolvedServer)?
+        .into_iter()
+        .map(LocalConfigError::Server)
+        .chain(draft.api_key_error().map(LocalConfigError::ApiKey))
+        .collect();
+    if !errors.is_empty() {
+        return Err(ApplyCheckError::LocalSettings(errors));
+    }
+    let (requirements, target) = connection_parameters(draft);
+    let mut transport = ifw_http::AccessHttp::for_system(target, product_version)
+        .map_err(ApplyCheckError::TransportSetup)?;
+    ifw_immich::access::check_access(target, requirements, &mut transport)
+        .await
+        .map_err(ApplyCheckError::Cancelled)
 }
 
 async fn check_validated_connection<'a>(

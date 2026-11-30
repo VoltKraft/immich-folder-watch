@@ -1,4 +1,4 @@
-//! Structured activity for a selected prototype profile. Events accept no user-supplied text.
+//! Structured activity and bounded, single-line diagnostics for a selected profile.
 use desktop_platform_log::{Level, Record};
 use ifw_legacy::timestamp::UtcTicks;
 use safe_fs::{Directory, EntryKind, FileIdentity, VerifiedFile};
@@ -31,6 +31,7 @@ pub enum Event {
         failed: usize,
     },
     OperationFailed,
+    FileFailed(String),
 }
 
 impl Event {
@@ -74,8 +75,28 @@ impl Event {
                 )
             }
             Self::OperationFailed => (6, Level::Error, "Worker operation failed.".into()),
+            Self::FileFailed(detail) => (8, Level::Error, detail),
         }
     }
+}
+
+pub fn diagnostic(text: &str, api_key: &str) -> String {
+    let redacted = if api_key.is_empty() {
+        std::borrow::Cow::Borrowed(text)
+    } else {
+        std::borrow::Cow::Owned(text.replace(api_key, "[redacted]"))
+    };
+    redacted
+        .chars()
+        .take(8192)
+        .map(|c| {
+            if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') {
+                ' '
+            } else {
+                c
+            }
+        })
+        .collect()
 }
 
 fn enabled(level: Level, minimum: &str) -> bool {
@@ -272,11 +293,18 @@ pub fn recent(live: &Path) -> io::Result<Vec<String>> {
         file.seek(SeekFrom::Start(start))?;
         let mut bytes = Vec::new();
         file.take(length - start).read_to_end(&mut bytes)?;
-        let tail = std::str::from_utf8(&bytes).map_err(io::Error::other)?;
-        let mut rows = tail.split_inclusive('\n');
-        if start > HEADER.len() as u64 {
-            rows.next();
-        }
+        // The bounded read may begin halfway through a filename's UTF-8 code point.
+        let bytes = if start > HEADER.len() as u64 {
+            bytes
+                .splitn(2, |byte| *byte == b'\n')
+                .nth(1)
+                .unwrap_or_default()
+        } else {
+            &bytes
+        };
+        let rows = std::str::from_utf8(bytes)
+            .map_err(io::Error::other)?
+            .split_inclusive('\n');
         lines.extend(
             rows.rev()
                 .filter(|s| s.ends_with('\n'))
@@ -316,6 +344,21 @@ mod tests {
         fn drop(&mut self) {
             std::fs::remove_dir_all(&self.0).unwrap();
         }
+    }
+
+    #[test]
+    fn reopened_log_discards_a_partial_unicode_prefix_and_redacts_diagnostics() {
+        let p = Private::new();
+        let path = p.0.join(LOG_DIR);
+        std::fs::create_dir(&path).unwrap();
+        let mut data = HEADER.to_vec();
+        data.extend_from_slice("ä".as_bytes());
+        data.extend(std::iter::repeat_n(b'x', TAIL_BYTES as usize - 5));
+        data.extend_from_slice(b"\nok\n");
+        std::fs::write(path.join("immich-folder-watch-20000101.log"), &data).unwrap();
+        assert_eq!(recent(&p.0).unwrap(), ["ok"]);
+        let detail = diagnostic("media/a\nÄ secret\u{2028}key", "secret");
+        assert_eq!(detail, "media/a Ä [redacted] key");
     }
 
     #[test]

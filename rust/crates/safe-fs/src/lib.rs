@@ -24,6 +24,7 @@ mod native;
 
 mod staging;
 pub use staging::{Download, PublishError};
+pub mod watch;
 
 #[cfg(windows)]
 mod legacy_config_path;

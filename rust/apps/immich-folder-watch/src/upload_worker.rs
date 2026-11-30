@@ -1,4 +1,4 @@
-//! Polling upload worker for an admitted settings and storage session.
+//! Media reconciliation for an admitted settings and storage session.
 //! Media operations always start at the held watch root. Stored paths only select rows.
 use crate::storage_session::StorageSession;
 use ifw_http::{AccessHttp, UploadInfo};
@@ -23,6 +23,8 @@ mod albums;
 mod moves;
 mod reconcile;
 mod repairs;
+mod watch;
+pub use watch::WatchSources;
 #[cfg(test)]
 mod tests;
 
@@ -33,6 +35,14 @@ const READ_ONE: MappingReadBudget = MappingReadBudget {
     max_bytes: 1 << 20,
 };
 
+/// Completed attempts and currently known work for a single transfer operation.
+#[derive(Clone, Copy, Debug)]
+pub struct TransferCounts {
+    pub direction: TransferDirection,
+    pub processed: usize,
+    pub total: usize,
+}
+
 /// The current media request and its position in the ordered candidate list.
 /// A candidate may already be synchronized or become ineligible before transfer.
 pub struct ActiveTransfer<'a> {
@@ -40,6 +50,7 @@ pub struct ActiveTransfer<'a> {
     pub path: &'a Path,
     pub position: usize,
     pub candidates: usize,
+    pub operation: TransferCounts,
 }
 
 type ProgressObserver<'a> = &'a (dyn Fn(Option<ActiveTransfer<'_>>) + Sync);
@@ -48,6 +59,7 @@ struct CandidateProgress<'a> {
     observer: ProgressObserver<'a>,
     position: usize,
     candidates: usize,
+    operation: TransferCounts,
 }
 
 impl CandidateProgress<'_> {
@@ -62,6 +74,7 @@ impl CandidateProgress<'_> {
             path,
             position: self.position,
             candidates: self.candidates,
+            operation: self.operation,
         }));
         let result = request.await;
         (self.observer)(None);
@@ -77,6 +90,8 @@ pub struct ScanReport {
     pub pending: usize,
     pub failed: usize,
     pub errors: Vec<String>,
+    pub operation: Option<TransferCounts>,
+    pub sync_error: Option<String>,
     /// The latest deadline of an individual file first seen busy, including
     /// the stability check after its read handle becomes available.
     pub readiness_deadline: Option<Instant>,
@@ -91,6 +106,11 @@ impl ScanReport {
     }
 
     fn error(&mut self, path: &Path, error: &str) {
+        self.sync_error = Some(format!("{}: {error}", path.display()));
+        self.report_failure(path, error);
+    }
+
+    fn report_failure(&mut self, path: &Path, error: &str) {
         self.failed += 1;
         if self.errors.len() < 100 {
             self.errors.push(format!("{}: {error}", path.display()));
@@ -180,6 +200,7 @@ struct Source {
     albums: ifw_persistence::worker::AlbumSession,
     folders: Option<HashMap<PathBuf, albums::ObservedFolder>>,
     server_folders: HashMap<String, PathBuf>,
+    flat_album_id: Option<String>,
     missing_since: HashMap<PathBuf, Instant>,
     album_names: HashMap<PathBuf, String>,
     delete_after: bool,
@@ -280,6 +301,9 @@ pub struct UploadWorker {
     sources: Vec<Source>,
     oldest_first: bool,
     comparison_cursor: usize,
+    last_operation: Option<TransferCounts>,
+    last_error: Option<(TransferDirection, String)>,
+    continued_upload: Option<(usize, Option<String>)>,
     batch: usize,
     retries: u32,
     base_delay: Duration,
@@ -328,6 +352,7 @@ impl UploadWorker {
                 albums: storage.albums().clone(),
                 folders: None,
                 server_folders: HashMap::new(),
+                flat_album_id: None,
                 missing_since: HashMap::new(),
                 album_names: HashMap::new(),
                 recursive: if source.sync_mode() == "sync" {
@@ -355,6 +380,9 @@ impl UploadWorker {
             sources,
             oldest_first: settings.watch.transfer_order() == "oldestFirst",
             comparison_cursor: 0,
+            last_operation: None,
+            last_error: None,
+            continued_upload: None,
             batch: settings.watch.max_batch_size as usize,
             retries: settings.retry.max_attempts as u32,
             base_delay: Duration::from_millis(settings.retry.base_delay_milliseconds as u64),
@@ -375,6 +403,16 @@ impl UploadWorker {
     ) -> io::Result<ScanReport> {
         let mut report = ScanReport::default();
         let claimed = self.sync_downloads(http, &mut report, observer).await;
+        if let Some(error) = report.sync_error.take() {
+            self.last_error = Some((TransferDirection::Download, error));
+        } else if report.downloaded != 0
+            || self
+                .last_error
+                .as_ref()
+                .is_some_and(|(origin, _)| *origin == TransferDirection::Download)
+        {
+            self.last_error = None;
+        }
         self.scan_uploads(http, report, observer, &claimed).await
     }
 
@@ -413,6 +451,9 @@ impl UploadWorker {
                 report.error(&source.path, &error.to_string());
             }
         }
+        if let Some(error) = report.sync_error.take() {
+            self.last_error = Some((TransferDirection::Upload, error));
+        }
         // A newly pulled path may also be visible through another configured root.
         ready.retain(|item| {
             let source = &self.sources[item.source];
@@ -434,8 +475,18 @@ impl UploadWorker {
         });
         let mut transfers = 0;
         let candidates = ready.len();
+        let continuation = self.continued_upload.take();
+        let mut show_upload = continuation.is_some();
+        let (processed, mut error_message) = continuation.unwrap_or_default();
+        let mut operation = TransferCounts {
+            direction: TransferDirection::Upload,
+            processed,
+            total: processed.saturating_add(candidates),
+        };
+        let mut deferred = false;
         for (index, candidate) in ready.into_iter().enumerate() {
             if transfers >= self.batch {
+                deferred = true;
                 report.pending += 1;
                 continue;
             }
@@ -444,6 +495,7 @@ impl UploadWorker {
                 observer,
                 position: index + 1,
                 candidates,
+                operation,
             };
             let result = process(
                 http,
@@ -454,6 +506,9 @@ impl UploadWorker {
                 &progress,
             )
             .await;
+            operation.processed = operation.processed.saturating_add(1);
+            // A pass containing only already synchronized mappings is idle.
+            show_upload |= !matches!(&result, Ok(Outcome::Unchanged));
             let observation = source
                 .files
                 .get_mut(&candidate.relative)
@@ -479,6 +534,7 @@ impl UploadWorker {
                 Err(error) => {
                     transfers += 1;
                     report.error(&source.path.join(&candidate.relative), &error.message);
+                    error_message.clone_from(&report.sync_error);
                     let attempt = candidate.attempts + 1;
                     if error.retry && attempt < self.retries {
                         let delay = self
@@ -497,6 +553,17 @@ impl UploadWorker {
                 }
             }
         }
+        if candidates != 0 && show_upload {
+            self.last_operation = Some(operation);
+            self.last_error = error_message
+                .clone()
+                .map(|e| (TransferDirection::Upload, e));
+        }
+        if deferred {
+            self.continued_upload = Some((operation.processed, error_message));
+        }
+        report.operation = self.last_operation;
+        report.sync_error = self.last_error.as_ref().map(|(_, e)| e.clone());
         Ok(report)
     }
 }
@@ -600,7 +667,7 @@ impl Source {
                     });
                 }
                 State::Waiting { .. } => report.pending += 1,
-                State::Failed(error) => report.error(&self.path.join(relative), error),
+                State::Failed(error) => report.report_failure(&self.path.join(relative), error),
                 State::Done => report.unchanged += 1,
             }
         }

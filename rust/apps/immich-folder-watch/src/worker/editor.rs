@@ -170,15 +170,18 @@ fn read_edit() -> Result<Value> {
     serde_json::from_slice(&input).map_err(|_| "invalid editor JSON".into())
 }
 
-async fn verify(checked: &ifw_persistence::config_yaml::RuntimeConfig) -> Result<()> {
+async fn access_report(checked: &ifw_persistence::config_yaml::RuntimeConfig) -> Result<Value> {
     let errors = checked
         .local_errors(super::exists)
         .map_err(|_| "invalid server URL")?;
     if let Some(first) = errors.first() {
         return Err(first.to_string().into());
     }
-    let (ok, result) = super::check_access(checked).await?;
-    if !ok {
+    Ok(super::check_access(checked).await?.1)
+}
+
+fn require_access(result: &Value) -> Result<()> {
+    if result["ok"] != true {
         let missing: Vec<_> = result["permissions"]
             .as_array()
             .into_iter()
@@ -200,16 +203,26 @@ async fn verify(checked: &ifw_persistence::config_yaml::RuntimeConfig) -> Result
 }
 
 /// Check a live editor draft while the previous worker still owns the writer.
-pub async fn check_draft(profile: &Profile) -> Result<Value> {
+pub async fn check_draft(profile: &Profile, connection_only: bool) -> Result<()> {
     let edit = read_edit()?;
     let (_, doc) = profile.configuration()?;
     let proposed = candidate(&doc, &edit, &profile.live)?;
     let checked = decode_with_profile(&proposed, TEXT)?
         .into_editable()?
         .runtime_settings(&profile.live)?;
-    profile.check_sources(&checked)?;
-    verify(&checked).await?;
-    Ok(json!({"ok":true}))
+    let report = if connection_only {
+        let result =
+            immich_folder_watch::inspect_connection_http(&checked, env!("CARGO_PKG_VERSION"))
+                .await
+                .map_err(super::access_error)?;
+        super::format_access(&result).1
+    } else {
+        profile.check_sources(&checked)?;
+        access_report(&checked).await?
+    };
+    let decision = require_access(&report);
+    super::emit(report)?;
+    decision
 }
 
 pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
@@ -229,7 +242,7 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
         .runtime_settings(&profile.live)?;
     profile.check_sources(&checked)?;
     if verify_access {
-        verify(&checked).await?;
+        require_access(&access_report(&checked).await?)?;
     }
     if read_held(&mut original)? != original_data {
         return Err("configuration changed before saving".into());

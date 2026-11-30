@@ -55,12 +55,18 @@ pub struct App {
     reload_prompt: bool,
     status: String,
     error: bool,
+    show_key: bool,
+    show_log: bool,
+    last_access: Option<Value>,
+    saved_url_check: Option<bool>,
     transfer: Option<String>,
     active_transfer: Option<controller::LiveTransfer>,
+    sync_error: Option<(String, Option<(u64, u64)>)>,
     last_sync: Option<String>,
     autostart: Option<Result<bool, String>>,
     autostart_request: Option<std::sync::mpsc::Receiver<Result<bool, String>>>,
     log: VecDeque<String>,
+    previous_log: Vec<String>,
 }
 
 impl App {
@@ -103,29 +109,36 @@ impl App {
             reload_prompt: false,
             status: String::new(),
             error: false,
+            show_key: false,
+            show_log: false,
+            last_access: None,
+            saved_url_check: None,
             transfer: None,
             active_transfer: None,
+            sync_error: None,
             last_sync: None,
             autostart: None,
             autostart_request: None,
             log: VecDeque::new(),
+            previous_log: Vec::new(),
         };
         app.start(&ctx, Action::Describe);
         app
     }
 
     fn start(&mut self, _ctx: &egui::Context, action: Action) {
-        let inspect_while_watching =
-            matches!(action, Action::Apply | Action::Check | Action::Updates)
-                && self.watching()
-                && !self.stopping;
+        let inspect_while_watching = matches!(
+            action,
+            Action::Apply | Action::Check | Action::CheckDraft | Action::Updates
+        ) && self.watching()
+            && !self.stopping;
         if self.inspection.is_some() || (self.running.is_some() && !inspect_while_watching) {
             return;
         }
         if action == Action::Apply {
             self.apply_note = None;
         }
-        let payload = if matches!(action, Action::Save | Action::Apply) {
+        let payload = if matches!(action, Action::Save | Action::Apply | Action::CheckDraft) {
             let Some(draft) = &self.draft else {
                 return;
             };
@@ -157,7 +170,10 @@ impl App {
             Action::Describe => "Opening profile…",
             Action::Updates => "Checking for updates…",
             Action::Save => "Saving configuration…",
-            Action::Apply | Action::CheckDraft => "Checking access and applying configuration…",
+            Action::Apply | Action::CheckBeforeApply => {
+                "Checking access and applying configuration…"
+            }
+            Action::CheckDraft => "Checking the edited connection…",
             Action::Check => "Checking the saved connection…",
             Action::Scan => "Scanning watched folders…",
             Action::Watch => "Watching folders…",
@@ -166,7 +182,7 @@ impl App {
         self.error = false;
         self.stopping = false;
         let request = if inspect_while_watching && action == Action::Apply {
-            Action::CheckDraft
+            Action::CheckBeforeApply
         } else {
             action
         };
@@ -195,8 +211,13 @@ impl App {
             .is_some_and(|r| r.action == Action::Watch)
     }
     fn add_log(&mut self, text: String) {
-        if self.log.len() == 120 {
+        if self.log.len() == 500 {
             self.log.pop_front();
+        }
+        let mut text = text;
+        if let Some((end, _)) = text.char_indices().nth(8192) {
+            text.truncate(end);
+            text.push('…');
         }
         self.log.push_back(text);
     }
@@ -222,7 +243,7 @@ impl App {
             let action = check.action;
             let result = match check.events.try_recv() {
                 Ok(Event::Finished(result)) => result,
-                Ok(Event::Report(value)) if action != Action::CheckDraft => {
+                Ok(Event::Report(value)) if action != Action::CheckBeforeApply => {
                     self.report(action, value);
                     self.apply_note = Some((self.status.clone(), self.error));
                     continue;
@@ -238,7 +259,7 @@ impl App {
                 break;
             }
             match result {
-                Ok(()) if action != Action::CheckDraft => {}
+                Ok(()) if action != Action::CheckBeforeApply => {}
                 Ok(()) if self.watching() && !self.stopping => {
                     self.after_watch = Some(Action::Apply);
                     self.stop();
@@ -302,6 +323,7 @@ impl App {
         while let Some(running) = self.running.as_ref() {
             let action = running.action;
             match running.events.try_recv() {
+                Ok(Event::Reachable(online)) => self.saved_url_check = Some(online),
                 Ok(Event::Transfer(active)) => self.active_transfer = active,
                 Ok(Event::Report(value)) => self.report(action, value),
                 Ok(Event::Finished(result)) => {
@@ -349,7 +371,7 @@ impl App {
                             .watch(true, german, &self.desktop.primary);
                     }
                     Action::Scan => self.notifications.scan(true, german, &self.desktop.primary),
-                    Action::Apply | Action::Check => {
+                    Action::Apply | Action::Check | Action::CheckDraft => {
                         self.notifications
                             .access_failed(german, &self.desktop.primary);
                         if action == Action::Apply {
@@ -378,7 +400,8 @@ impl App {
                     }
                 }
                 Action::Describe if first_open && self.configured() => {
-                    self.start(ctx, Action::Watch)
+                    self.start(ctx, Action::Watch);
+                    self.start(ctx, Action::Check);
                 }
                 Action::Apply if !self.dirty && !self.paused && self.configured() => {
                     self.watch_start_error =
@@ -405,7 +428,7 @@ impl App {
     fn report(&mut self, action: Action, report: Value) {
         let german = self.german();
         match action {
-            Action::CheckDraft => {}
+            Action::CheckBeforeApply => {}
             Action::Updates => {
                 let available = report["available"].as_bool().unwrap_or(false);
                 self.notice(
@@ -434,9 +457,11 @@ impl App {
                         && let Some(lines) =
                             draft.document.get("activity").and_then(Value::as_array)
                     {
-                        for line in lines.iter().filter_map(Value::as_str) {
-                            self.add_log(line.to_owned());
-                        }
+                        self.previous_log = lines
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned)
+                            .collect();
                     }
                     if action == Action::Apply {
                         self.apply_note = Some((
@@ -447,6 +472,9 @@ impl App {
                         self.apply_note = None;
                     }
                     self.draft = Some(draft);
+                    self.show_key = false;
+                    self.last_access = None;
+                    self.saved_url_check = (action == Action::Apply).then_some(true);
                     self.dirty = false;
                     self.notice(
                         if action == Action::Describe {
@@ -462,8 +490,11 @@ impl App {
                 }
                 Err(e) => self.notice(e.into(), true),
             },
-            Action::Check => {
+            Action::Check | Action::CheckDraft => {
                 let ok = report["ok"].as_bool() == Some(true);
+                if action == Action::Check {
+                    self.saved_url_check = Some(report["url"] == "Passed");
+                }
                 let mut message = if ok {
                     "Connection check passed"
                 } else {
@@ -487,12 +518,19 @@ impl App {
                         .access_failed(german, &self.desktop.primary);
                 }
                 self.notice(message, !ok);
+                self.last_access = Some(report);
             }
             Action::Scan | Action::Watch => {
                 self.watch_start_error = None;
                 if let Some(stamp) = report["lastSuccessfulSync"].as_str() {
                     self.last_sync = Some(stamp.into());
                 }
+                self.sync_error = report["syncError"].as_str().map(|error| {
+                    let counts = report["operation"]["processed"]
+                        .as_u64()
+                        .zip(report["operation"]["total"].as_u64());
+                    (error.to_owned(), counts)
+                });
                 let summary = media_summary(&report);
                 self.transfer = Some(summary.clone());
                 let mut failed = report["failed"].as_u64().unwrap_or_default() > 0;
@@ -647,6 +685,16 @@ impl App {
         if count > 0 {
             ui.label(format!("{}: {count}", tr(ui, "Watched folders")));
         }
+        if let Some(reachable) = self.saved_url_check {
+            ui.label(tr(
+                ui,
+                if reachable {
+                    "Server reachable"
+                } else {
+                    "Server unreachable"
+                },
+            ));
+        }
         let has_connection = draft
             .document
             .get("hasApiKey")
@@ -698,11 +746,19 @@ impl App {
             ui.strong(tr(ui, active.label));
             ui.label(&active.path);
             ui.label(format!(
-                "{} {}/{}",
-                tr(ui, "File in this pass"),
-                active.position,
-                active.candidates
+                "({} {} {})",
+                active.processed,
+                tr(ui, "of"),
+                active.total
             ));
+        } else if let Some((error, counts)) = &self.sync_error {
+            ui.strong(tr(ui, "Sync error"));
+            ui.label(error);
+            if let Some((processed, total)) = counts {
+                ui.label(format!("({processed} {} {total})", tr(ui, "of")));
+            }
+        } else {
+            ui.label(tr(ui, "Inactive"));
         }
         if let Some(stamp) = &self.last_sync {
             ui.label(format!("{}: {stamp}", tr(ui, "Last successful sync")));
@@ -715,7 +771,13 @@ impl App {
         ui.add_space(16.0);
         ui.separator();
         ui.heading(tr(ui, "Activity log"));
-        for line in self.log.iter().rev() {
+        for line in self
+            .log
+            .iter()
+            .rev()
+            .chain(self.previous_log.iter().rev())
+            .take(120)
+        {
             ui.label(tr(ui, line));
         }
     }
@@ -820,7 +882,7 @@ impl App {
             .add(
                 egui::TextEdit::singleline(&mut draft.replacement_key)
                     .id_salt("credential-field")
-                    .password(true)
+                    .password(!self.show_key)
                     .hint_text(tr(ui, hint))
                     .desired_width(f32::INFINITY),
             )
@@ -850,7 +912,69 @@ impl App {
                 self.start(ui.ctx(), Action::Check);
             }
         }
+        if self.dirty && ui.button(tr(ui, "Check edited connection")).clicked() {
+            self.start(ui.ctx(), Action::CheckDraft);
+        }
+        ui.checkbox(&mut self.show_key, tr(ui, "Show entered API key"));
+        if let Some(result) = &self.last_access {
+            ui.collapsing(tr(ui, "Last permission check"), |ui| {
+                if let Some(permissions) = result["permissions"].as_array() {
+                    for permission in permissions {
+                        if let (Some(name), Some(state)) =
+                            (permission["name"].as_str(), permission["state"].as_str())
+                        {
+                            ui.label(format!("{} · {}", name, tr(ui, state)));
+                        }
+                    }
+                }
+            });
+        }
     }
+    fn open_logs(&mut self) {
+        let (Some(draft), Some(profile)) = (&self.draft, &self.profile) else {
+            return;
+        };
+        let logging = &draft.document["logging"];
+        let default_target = if cfg!(windows) {
+            "eventLog"
+        } else {
+            "journald"
+        };
+        let target = logging["target"].as_str().unwrap_or(default_target);
+        let mut command = if target.eq_ignore_ascii_case("file") {
+            let directory = match logging["logDirectory"].as_str() {
+                None | Some("") => profile.join("active").join("logs"),
+                Some(value) => PathBuf::from(value),
+            };
+            if !directory.is_absolute() || !directory.is_dir() {
+                self.notice("Log directory unavailable".into(), true);
+                return;
+            }
+            let mut open = std::process::Command::new(if cfg!(windows) {
+                "explorer.exe"
+            } else {
+                "xdg-open"
+            });
+            open.arg(directory);
+            open
+        } else if cfg!(windows) && target.eq_ignore_ascii_case("eventLog") {
+            let mut viewer = std::process::Command::new("eventvwr.exe");
+            viewer.arg("/c:Immich Folder Watch");
+            viewer
+        } else {
+            self.show_log = true;
+            return;
+        };
+        match command.spawn() {
+            Ok(mut viewer) => {
+                std::thread::spawn(move || {
+                    let _ = viewer.wait();
+                });
+            }
+            Err(error) => self.notice(error.to_string(), true),
+        }
+    }
+
     fn settings(&mut self, ui: &mut Ui) {
         if self.autostart.is_none() && self.autostart_request.is_none() {
             self.query_autostart(ui.ctx(), None);
@@ -939,6 +1063,10 @@ impl App {
             );
             if log.get("target").and_then(Value::as_str) == Some("file") {
                 self.dirty |= text_field(ui, log, "logDirectory", "Log directory", "");
+                if ui.button(tr(ui, "Use default log directory")).clicked() {
+                    log.insert("logDirectory".into(), Value::String(String::new()));
+                    self.dirty = true;
+                }
             }
         }
         self.dirty |= choice(
@@ -1116,6 +1244,12 @@ impl eframe::App for App {
                 if ui.button(tr(ui, "Quit")).clicked() {
                     self.command(ui.ctx(), Command::Quit);
                 }
+                if ui
+                    .add_enabled(self.draft.is_some(), egui::Button::new(tr(ui, "Open logs")))
+                    .clicked()
+                {
+                    self.open_logs();
+                }
                 if self.error
                     && self.running.is_none()
                     && ui.button(tr(ui, "Reload saved profile")).clicked()
@@ -1184,6 +1318,26 @@ impl eframe::App for App {
                     }
                 });
             });
+        }
+        if self.show_log {
+            let title = crate::language::text(self.german(), "Session log");
+            let mut close = false;
+            egui::Window::new(title)
+                .id(egui::Id::unique("session-log"))
+                .open(&mut self.show_log)
+                .default_width(590.0)
+                .default_height(340.0)
+                .show(ui.ctx(), |ui| {
+                    close = ui.button(tr(ui, "Close log")).clicked();
+                    egui::ScrollArea::both()
+                        .stick_to_bottom(true)
+                        .show(ui, |ui| {
+                            for line in &self.log {
+                                ui.label(tr(ui, line));
+                            }
+                        });
+                });
+            self.show_log &= !close;
         }
         if self.close_prompt {
             egui::Modal::new(egui::Id::unique("quit")).show(ui.ctx(), |ui| {

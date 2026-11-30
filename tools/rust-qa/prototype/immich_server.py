@@ -64,6 +64,63 @@ class Peer:
             return body if raw or not body else json.loads(body)
 
 
+def album_unassignment(worker, root, peer, run, env, headers, asset, content):
+    profile = root / "album-removal-profile"
+    mirrors = [root / "mirror-one", root / "mirror-two"]
+    albums = []
+    sources = []
+    for folder in mirrors:
+        folder.mkdir()
+        album = peer.call("POST", "/albums", {"albumName": folder.name}, headers)
+        albums.append(album["id"])
+        joined, = peer.call("PUT", "/albums/" + album["id"] + "/assets", {"ids": [asset["id"]]}, headers)
+        assert joined["id"] == asset["id"] and joined["success"], joined
+        sources.append({"mode": "sync", "path": str(folder), "albumName": folder.name, "extensions": [".png"]})
+    draft = dict(run(profile, "describe"), serverUrl=peer.url, allowInsecureHttp=True, apiKey=headers["x-api-key"],
+                 batchIntervalSeconds=1, sources=sources)
+    run(profile, "apply", draft)
+    copies = [folder / asset["originalFileName"] for folder in mirrors]
+    with subprocess.Popen([worker, "--profile", profile, "watch"], text=True, env=env, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.PIPE) as watch:
+        reports = queue.Queue()
+
+        def read():
+            for line in watch.stdout:
+                reports.put(json.loads(line))
+            reports.put(None)
+
+        reader = threading.Thread(target=read, daemon=True)
+        reader.start()
+        try:
+            report = reports.get(timeout=30)
+            assert report and report["downloaded"] == 2 and report["failed"] == 0, report
+            assert all(file.read_bytes() == content for file in copies)
+            removed, = peer.call("DELETE", "/albums/" + albums[0] + "/assets", {"ids": [asset["id"]]}, headers)
+            assert removed["id"] == asset["id"] and removed["success"], removed
+            deadline = time.monotonic() + 30
+            while copies[0].exists():
+                report = reports.get(timeout=max(.01, deadline - time.monotonic()))
+                assert report and report["failed"] == 0 and time.monotonic() < deadline, report
+            assert copies[1].read_bytes() == content
+        finally:
+            if watch.poll() is None:
+                watch.stdin.write("stop\n")
+                watch.stdin.flush()
+            try:
+                assert watch.wait(timeout=10) == 0, watch.stderr.read()
+            finally:
+                if watch.poll() is None:
+                    watch.kill()
+                    watch.wait()
+                reader.join(timeout=5)
+    for i, album in enumerate(albums):
+        result = peer.call("POST", "/search/metadata", {"albumIds": [album], "page": 1}, headers)
+        assert [item["id"] for item in result["assets"]["items"]] == ([asset["id"]] if i else [])
+    info = peer.call("GET", "/assets/" + asset["id"], headers=headers)
+    assert info["id"] == asset["id"] and not info["isTrashed"]
+    assert peer.call("GET", "/assets/" + asset["id"] + "/original", headers=headers, raw=True) == content
+
+
 def trial(worker, root, peer):
     creds = {"email": "prototype@tests.invalid", "password": secrets.token_urlsafe(32)}
     peer.call("POST", "/auth/admin-sign-up", dict(creds, name="Disposable prototype test"))
@@ -150,6 +207,10 @@ def trial(worker, root, peer):
     assert (src / "first.png").read_bytes() == picture
     assert peer.call("GET", "/assets/" + first["id"] + "/original", headers=headers, raw=True) == picture
 
+    current = peer.call("POST", "/search/metadata", {"albumIds": [chosen], "page": 1}, headers)
+    second_asset, = (row for row in current["assets"]["items"] if row["originalFileName"] == "second.png")
+    album_unassignment(worker, root, peer, run, env, headers, second_asset, second)
+
     # An upload can succeed while the requested album membership is refused.
     # Keep the local inbox original until the server accepts the complete operation.
     inbox_profile, inbox = root / "inbox-profile", root / "inbox"
@@ -186,6 +247,7 @@ def trial(worker, root, peer):
             "workerSha256": digest,
             "permissionChecks": 10, "sameBytesAtServerAndReceiver": True, "duplicateAfterRestart": False,
             "watchScanIntervalSeconds": 120, "realtimeDeliverySeconds": round(elapsed, 3),
+            "albumUnassignmentKeptActiveAssetAndOtherMirror": True,
             "remoteTrashRemovedOnlyItsLocalCopy": True, "originalRecoverableFromTrash": True,
             "inboxKeptUntilAlbumConfirmed": True, "inboxServerOriginalUnchangedAfterRestart": True}
 
