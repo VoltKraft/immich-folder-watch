@@ -20,6 +20,15 @@ pub(super) struct OtherSources<'a> {
 }
 
 impl OtherSources<'_> {
+    fn owns_mapping(self, source: &Source, row: &SyncEntry) -> bool {
+        self.before.iter().chain(self.after).any(|peer| {
+            peer.sync
+                && peer.root.is_some()
+                && source.root_path == peer.root_path
+                && peer.selects_sync_mapping(Path::new(&row.relative_path), &row.album_name)
+        })
+    }
+
     /// For multiple flat sync roots, require one live filesystem and exactly one
     /// album membership. A cross-volume copy followed by unlink has no stable
     /// file identity at the destination and cannot prove a local deletion.
@@ -111,6 +120,395 @@ struct RemoteFile {
     path: PathBuf,
     album: String,
     asset: RemoteAsset,
+    present: bool,
+}
+
+pub(super) struct Inventory {
+    root: Directory,
+    albums: Vec<(String, String)>,
+    paths: HashMap<PathBuf, String>,
+    files: Vec<RemoteFile>,
+    ids: HashSet<String>,
+    flat_found: bool,
+    complete: bool,
+}
+
+impl RemoteFile {
+    fn bytes(&self) -> usize {
+        256 + self.path.as_os_str().len()
+            + self.album.len()
+            + self.asset.id.len()
+            + self.asset.filename.len()
+    }
+}
+
+struct Pull {
+    source: usize,
+    remote: RemoteFile,
+    rowid: Option<i64>,
+    compare_existing: bool,
+}
+
+enum DeleteKind {
+    MissingLocal { unique: bool },
+    MissingRemote,
+}
+struct DeleteCheck {
+    source: usize,
+    path: PathBuf,
+    rowid: i64,
+    asset_id: Option<String>,
+    synchronized_at: UtcTicks,
+    kind: DeleteKind,
+}
+
+#[derive(Default)]
+struct Budget {
+    count: usize,
+    bytes: usize,
+}
+impl Budget {
+    fn exceeded(&self) -> bool {
+        self.count > SCAN_LIMIT || self.bytes > READ_SOURCE.max_bytes
+    }
+    fn add(&mut self, count: usize, bytes: usize) -> Result<(), Failure> {
+        self.count = self.count.saturating_add(count);
+        self.bytes = self.bytes.saturating_add(bytes);
+        if self.exceeded() {
+            return Err(problem("combined sync inventory exceeds its size limit"));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct Plan {
+    pulls: Vec<Pull>,
+    deletes: Vec<DeleteCheck>,
+    budget: Budget,
+}
+
+impl Plan {
+    fn pull(
+        &mut self,
+        source: usize,
+        root: &Path,
+        remote: RemoteFile,
+        row: Option<&SyncEntry>,
+    ) -> Result<(), Failure> {
+        self.budget.add(
+            1,
+            remote.bytes() + root.as_os_str().len() + remote.path.as_os_str().len(),
+        )?;
+        let compare_existing =
+            remote.present && row.is_none_or(|r| r.status != EntryStatus::Synchronized);
+        self.pulls.push(Pull {
+            source,
+            remote,
+            rowid: row.map(|r| r.rowid),
+            compare_existing,
+        });
+        Ok(())
+    }
+
+    fn deletion(
+        &mut self,
+        source: usize,
+        row: &SyncEntry,
+        kind: DeleteKind,
+    ) -> Result<(), Failure> {
+        self.budget.add(
+            1,
+            160 + row.relative_path.len() + row.asset_id.as_ref().map_or(0, String::len),
+        )?;
+        self.deletes.push(DeleteCheck {
+            source,
+            path: PathBuf::from(&row.relative_path),
+            rowid: row.rowid,
+            asset_id: row.asset_id.clone(),
+            synchronized_at: row.last_synchronized_at_utc,
+            kind,
+        });
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod planning_tests {
+    use super::*;
+
+    #[test]
+    fn aggregate_budget_accepts_the_boundary_and_rejects_a_later_source() {
+        let mut entries = Budget::default();
+        assert!(entries.add(SCAN_LIMIT - 1, 0).is_ok());
+        assert!(entries.add(1, 0).is_ok());
+        assert!(entries.add(1, 0).is_err());
+        let mut bytes = Budget::default();
+        assert!(bytes.add(0, READ_SOURCE.max_bytes - 1).is_ok());
+        assert!(bytes.add(0, 1).is_ok());
+        assert!(bytes.add(0, usize::MAX).is_err());
+    }
+}
+enum PullOutcome {
+    Downloaded,
+    Existing,
+    Deferred,
+}
+
+impl UploadWorker {
+    pub(super) async fn sync_downloads(
+        &mut self,
+        http: &AccessHttp<'_>,
+        report: &mut ScanReport,
+        observer: ProgressObserver<'_>,
+    ) -> HashMap<PathBuf, usize> {
+        for source in &mut self.sources {
+            source.sync_ready = false;
+            source.sync_inventory_complete = false;
+            source.blocked.clear();
+        }
+        let mut inventories = Vec::new();
+        let mut inventory_budget = Budget::default();
+        let mut complete = true;
+        for (index, source) in self.sources.iter_mut().enumerate().filter(|(_, s)| s.sync) {
+            match source
+                .remote_inventory(http, report, &mut inventory_budget)
+                .await
+            {
+                Ok(inventory) => {
+                    complete &=
+                        inventory.complete && (source.album.is_empty() || inventory.flat_found);
+                    inventories.push((index, inventory));
+                }
+                Err(error) => {
+                    complete = false;
+                    report.error(&source.path, &error.message);
+                    if inventory_budget.exceeded() {
+                        return HashMap::new();
+                    }
+                }
+            }
+        }
+        // Bind mounts or alternate Windows spellings can identify the same directory.
+        let mut identities = HashMap::new();
+        for source in &mut self.sources {
+            if let Some(held) = &source.root {
+                match held.directory_identity() {
+                    Ok(identity) => {
+                        let shared = identities
+                            .entry(identity.to_bytes())
+                            .or_insert_with(|| source.root_path.clone());
+                        source.root_path.clone_from(shared);
+                    }
+                    Err(error) => {
+                        complete = false;
+                        report.error(&source.path, &error.to_string());
+                    }
+                }
+            }
+        }
+        let roots: Vec<_> = self
+            .sources
+            .iter()
+            .map(|s| s.path_key(&s.root_path))
+            .collect();
+        let mut plan = Plan::default();
+        for (index, inventory) in inventories {
+            let (before, rest) = self.sources.split_at_mut(index);
+            let (source, after) = rest.split_first_mut().expect("inventoried source");
+            let separate = !roots.iter().enumerate().any(|(i, peer)| {
+                i != index && (roots[index].starts_with(peer) || peer.starts_with(&roots[index]))
+            });
+            let pulls = plan.pulls.len();
+            let deletes = plan.deletes.len();
+            let fully_listed =
+                inventory.complete && (source.album.is_empty() || inventory.flat_found);
+            match source
+                .prepare_pulls(
+                    index,
+                    inventory,
+                    complete && separate,
+                    http,
+                    &self.storage,
+                    OtherSources { before, after },
+                    &mut plan,
+                    report,
+                )
+                .await
+            {
+                Ok(ready) => {
+                    source.sync_ready = ready;
+                    source.sync_inventory_complete = ready && fully_listed;
+                }
+                Err(error) => {
+                    plan.pulls.truncate(pulls);
+                    plan.deletes.truncate(deletes);
+                    complete = false;
+                    report.error(&source.path, &error.message);
+                    if plan.budget.exceeded() {
+                        for source in &mut self.sources {
+                            source.sync_ready = false;
+                            source.sync_inventory_complete = false;
+                        }
+                        return HashMap::new();
+                    }
+                }
+            }
+        }
+        let claimed = self.run_pulls(plan.pulls, http, report, observer).await;
+        if complete && !plan.deletes.is_empty() {
+            // Transfers may have taken time since the peer roots were listed.
+            for source in self.sources.iter().filter(|s| s.sync) {
+                let current = source
+                    .root
+                    .as_ref()
+                    .is_some_and(|root| source.check_root(root).unwrap_or(false));
+                if !current {
+                    report.error(
+                        &source.path,
+                        "a sync root changed after inventory; deletions deferred",
+                    );
+                    return claimed;
+                }
+            }
+            self.run_deletion_checks(plan.deletes, http, report).await;
+        }
+        claimed
+    }
+
+    async fn run_pulls(
+        &mut self,
+        mut pulls: Vec<Pull>,
+        http: &AccessHttp<'_>,
+        report: &mut ScanReport,
+        observer: ProgressObserver<'_>,
+    ) -> HashMap<PathBuf, usize> {
+        // Stable ties retain the source, album and asset enumeration order.
+        pulls.sort_by(|a, b| {
+            let a = a.remote.asset.created.or(a.remote.asset.modified);
+            let b = b.remote.asset.created.or(b.remote.asset.modified);
+            a.is_none().cmp(&b.is_none()).then_with(|| {
+                if self.oldest_first {
+                    a.cmp(&b)
+                } else {
+                    b.cmp(&a)
+                }
+            })
+        });
+        let mut claimed = HashMap::new();
+        pulls.retain(|item| {
+            let source = &self.sources[item.source];
+            if let std::collections::hash_map::Entry::Vacant(entry) =
+                claimed.entry(source.destination_key(&item.remote.path))
+            {
+                entry.insert(item.source);
+                true
+            } else {
+                false
+            }
+        });
+        let candidates = pulls.iter().filter(|item| !item.remote.present).count();
+        // Comparisons stream full originals too. Rotate their independent allowance
+        // so recurring mismatches cannot starve later local files or new downloads.
+        let comparisons = pulls.iter().filter(|item| item.compare_existing).count();
+        let start = self.comparison_cursor.checked_rem(comparisons).unwrap_or(0);
+        self.comparison_cursor = start + self.batch.min(comparisons);
+        let mut comparison_slots =
+            (0..comparisons).map(|index| (index + comparisons - start) % comparisons);
+        let mut position = 0;
+        let mut available = self.batch;
+        for item in pulls {
+            let source = &mut self.sources[item.source];
+            let root = source.root.as_ref().expect("inventoried root").clone();
+            position += usize::from(!item.remote.present);
+            let progress = CandidateProgress {
+                observer,
+                position,
+                candidates,
+            };
+            let allow_comparison = item.compare_existing
+                && comparison_slots
+                    .next()
+                    .is_some_and(|slot| slot < self.batch);
+            let result = match source.planned_row(&self.storage, &item.remote.path, item.rowid) {
+                Ok(row) => {
+                    source
+                        .pull_file(
+                            http,
+                            &self.storage,
+                            &self.account,
+                            &root,
+                            &item.remote,
+                            row.as_ref(),
+                            &progress,
+                            &mut available,
+                            allow_comparison,
+                        )
+                        .await
+                }
+                Err(error) => Err(error),
+            };
+            match result {
+                Ok(PullOutcome::Downloaded) => report.downloaded += 1,
+                Ok(PullOutcome::Existing) => continue,
+                Ok(PullOutcome::Deferred) => report.pending += 1,
+                Err(error) => report.error(&source.path.join(&item.remote.path), &error.message),
+            }
+            source.blocked.insert(source.path_key(&item.remote.path));
+        }
+        claimed
+    }
+
+    async fn run_deletion_checks(
+        &mut self,
+        deletes: Vec<DeleteCheck>,
+        http: &AccessHttp<'_>,
+        report: &mut ScanReport,
+    ) {
+        for item in deletes {
+            let (before, rest) = self.sources.split_at_mut(item.source);
+            let (source, after) = rest.split_first_mut().expect("inventoried source");
+            let root = source.root.as_ref().expect("inventoried root").clone();
+            let result = async {
+                let row = source
+                    .planned_row(&self.storage, &item.path, Some(item.rowid))?
+                    .ok_or_else(|| problem("missing mapped deletion"))?;
+                if row.status != EntryStatus::Synchronized
+                    || row.asset_id != item.asset_id
+                    || row.last_synchronized_at_utc != item.synchronized_at
+                    || !source.check_root(&root)?
+                {
+                    return Err(problem(
+                        "mapping or watch root changed before deletion; originals retained",
+                    ));
+                }
+                match item.kind {
+                    DeleteKind::MissingLocal { unique } => {
+                        source
+                            .confirm_local_delete(
+                                http,
+                                &self.storage,
+                                &root,
+                                &row,
+                                unique,
+                                OtherSources { before, after },
+                            )
+                            .await
+                    }
+                    DeleteKind::MissingRemote => source
+                        .confirm_remote_delete(http, &self.storage, &root, &row)
+                        .await
+                        .map(|_| true),
+                }
+            }
+            .await;
+            match result {
+                Ok(true) => (),
+                Ok(false) => report.pending += 1,
+                Err(error) => report.error(&source.path.join(&item.path), &error.message),
+            }
+        }
+    }
 }
 
 pub(super) fn problem(message: &str) -> Failure {
@@ -192,28 +590,41 @@ pub(super) fn checked_dir_name(name: &str) -> Result<PathBuf, Failure> {
     Ok(PathBuf::from(text))
 }
 
-fn append_album(
-    files: &mut Vec<RemoteFile>,
-    ids: &mut HashSet<String>,
-    folder: &Path,
-    album: &str,
-    assets: Vec<RemoteAsset>,
-) -> Result<(), Failure> {
-    if files.len().saturating_add(assets.len()) > SCAN_LIMIT {
-        return Err(problem("remote source inventory exceeds its size limit"));
-    }
-    for asset in assets {
-        if !media_name(&asset.filename) {
-            return Err(problem("remote asset has an unsafe filename"));
+impl Inventory {
+    fn append_album(
+        &mut self,
+        source: &Source,
+        folder: &Path,
+        album: &str,
+        assets: Vec<RemoteAsset>,
+        budget: &mut Budget,
+    ) -> Result<(), Failure> {
+        if self.files.len().saturating_add(assets.len()) > SCAN_LIMIT {
+            return Err(problem("remote source inventory exceeds its size limit"));
         }
-        ids.insert(asset.id.clone());
-        files.push(RemoteFile {
-            path: folder.join(&asset.filename),
-            album: album.to_owned(),
-            asset,
-        });
+        for asset in assets {
+            if !media_name(&asset.filename) {
+                return Err(problem("remote asset has an unsafe filename"));
+            }
+            let path = folder.join(&asset.filename);
+            // Include the separate ID index and the owned album/path strings in the scan-wide bound.
+            budget.add(
+                1,
+                304 + path.as_os_str().len()
+                    + album.len()
+                    + 2 * asset.id.len()
+                    + asset.filename.len(),
+            )?;
+            self.ids.insert(asset.id.clone());
+            self.files.push(RemoteFile {
+                present: source.selects_sync_file(&path) && entry_present(&self.root, &path)?,
+                path,
+                album: album.to_owned(),
+                asset,
+            });
+        }
+        Ok(())
     }
-    Ok(())
 }
 
 impl Source {
@@ -234,6 +645,29 @@ impl Source {
         {
             path.to_owned()
         }
+    }
+
+    pub(super) fn destination_key(&self, relative: &Path) -> PathBuf {
+        self.path_key(&self.root_path.join(relative))
+    }
+
+    fn planned_row(
+        &self,
+        storage: &StorageHandle,
+        path: &Path,
+        rowid: Option<i64>,
+    ) -> Result<Option<SyncEntry>, Failure> {
+        let text = path
+            .to_str()
+            .ok_or_else(|| problem("invalid remote destination path"))?;
+        let key = self.mapping.clone().file(text).map_err(io::Error::other)?;
+        let row = committed(storage.try_get_mapping(key, READ_ONE))?;
+        if row.as_ref().map(|r| r.rowid) != rowid {
+            return Err(problem(
+                "the file mapping changed after the remote inventory",
+            ));
+        }
+        Ok(row)
     }
 
     pub(super) fn index_mappings(
@@ -284,41 +718,47 @@ impl Source {
         self.album == album
     }
 
-    /// Fetch every selected album and search page before admitting local uploads.
-    /// A missing configured album can be created by a new upload. It never
-    /// establishes absence of assets that belonged to that album.
-    #[allow(clippy::too_many_arguments)]
-    pub(super) async fn reconcile(
+    /// Record initial destination presence while each fully listed album is admitted.
+    /// A failed page never establishes absence for a destructive operation.
+    async fn remote_inventory(
         &mut self,
         http: &AccessHttp<'_>,
-        storage: &StorageHandle,
-        account: &str,
-        batch: usize,
-        oldest: bool,
-        others: OtherSources<'_>,
         report: &mut ScanReport,
-        observer: ProgressObserver<'_>,
-    ) -> Result<bool, Failure> {
+        budget: &mut Budget,
+    ) -> Result<Inventory, Failure> {
         let root = self.held_root()?;
         self.release_unlinked_files()?;
         let albums = http.list_albums().await?;
-        let mut paths = HashMap::new();
-        let mut ids = HashSet::new();
-        let mut files = Vec::new();
-        let mut flat_found = false;
+        for (id, name) in &albums {
+            budget.add(0, 64 + id.len() + name.len())?;
+        }
+        let mut inventory = Inventory {
+            root,
+            albums: Vec::new(),
+            paths: HashMap::new(),
+            files: Vec::new(),
+            ids: HashSet::new(),
+            flat_found: false,
+            complete: true,
+        };
         if self.album.is_empty() {
-            append_album(
-                &mut files,
-                &mut ids,
-                Path::new(""),
-                "",
-                http.unassigned_assets().await?,
-            )?;
+            match http.unassigned_assets().await {
+                Ok(assets) => inventory.append_album(self, Path::new(""), "", assets, budget)?,
+                Err(error) => {
+                    inventory.complete = false;
+                    report.error(&self.path, &error.to_string());
+                }
+            }
         }
         for (id, name) in &albums {
             let folder = if self.album.is_empty() {
                 let folder = checked_dir_name(name)?;
-                if paths.insert(self.path_key(&folder), name.clone()).is_some() {
+                budget.add(0, 80 + folder.as_os_str().len() + name.len())?;
+                if inventory
+                    .paths
+                    .insert(self.path_key(&folder), name.clone())
+                    .is_some()
+                {
                     return Err(problem(
                         "multiple Immich albums select the same local directory",
                     ));
@@ -331,24 +771,50 @@ impl Source {
                 if *name != self.album {
                     continue;
                 }
-                if flat_found {
+                if inventory.flat_found {
                     return Err(problem("multiple Immich albums match the configured name"));
                 }
-                flat_found = true;
+                inventory.flat_found = true;
                 PathBuf::new()
             };
-            append_album(
-                &mut files,
-                &mut ids,
-                &folder,
-                name,
-                http.album_assets(id).await?,
-            )?;
+            match http.album_assets(id).await {
+                Ok(assets) => inventory.append_album(self, &folder, name, assets, budget)?,
+                Err(error) => {
+                    inventory.complete = false;
+                    report.error(&self.path.join(folder), &error.to_string());
+                }
+            }
         }
+        inventory.albums = albums;
+        Ok(inventory)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    async fn prepare_pulls(
+        &mut self,
+        index: usize,
+        inventory: Inventory,
+        allow_changes: bool,
+        http: &AccessHttp<'_>,
+        storage: &StorageHandle,
+        others: OtherSources<'_>,
+        plan: &mut Plan,
+        report: &mut ScanReport,
+    ) -> Result<bool, Failure> {
+        let Inventory {
+            root,
+            albums,
+            paths,
+            mut files,
+            ids,
+            flat_found,
+            complete,
+        } = inventory;
         if self.album.is_empty() {
-            let changed = self
-                .manage_folders(http, storage, &root, &albums, report)
-                .await?;
+            let changed = allow_changes
+                && self
+                    .manage_folders(http, storage, &root, &albums, report)
+                    .await?;
             let current = if changed {
                 http.list_albums().await?
             } else {
@@ -364,7 +830,7 @@ impl Source {
             }
         }
         self.album_names = paths;
-        if self.album.is_empty() || flat_found {
+        if complete && (self.album.is_empty() || flat_found) {
             self.recover_times(storage)?;
         }
         let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
@@ -384,9 +850,10 @@ impl Source {
         for remote in &files {
             *locations.entry(remote.asset.id.clone()).or_default() += 1;
         }
-        if self
-            .reconcile_moves(http, storage, &root, &mappings, &locations, others)
-            .await?
+        if allow_changes
+            && self
+                .reconcile_moves(http, storage, &root, &mappings, &locations, others)
+                .await?
         {
             report.pending += 1;
             return Ok(false);
@@ -411,7 +878,9 @@ impl Source {
         for remote in &mut files {
             if let Some(Some(path)) =
                 album_mappings.get(&(remote.asset.id.as_str(), remote.album.as_str()))
+                && remote.path != *path
             {
+                remote.present = entry_present(&root, path)?;
                 remote.path = path.to_path_buf();
             }
         }
@@ -419,14 +888,6 @@ impl Source {
         for remote in &files {
             *names.entry(self.path_key(&remote.path)).or_default() += 1;
         }
-        files.sort_by(|a, b| {
-            let dates = a
-                .asset
-                .created
-                .or(a.asset.modified)
-                .cmp(&b.asset.created.or(b.asset.modified));
-            (if oldest { dates } else { dates.reverse() }).then(a.path.cmp(&b.path))
-        });
         let mut mapped_ids = HashMap::<String, usize>::new();
         for row in mappings
             .values()
@@ -438,22 +899,19 @@ impl Source {
         }
         self.missing_since
             .retain(|path, _| self.confirmed.contains_key(path));
-        let mut stable_local = None;
-        let candidates = files.len();
-        for (index, remote) in files.into_iter().enumerate() {
+        for remote in files {
             let canonical = self.path_key(&remote.path);
             let row = mappings.get(&canonical);
             if !self.selects_sync_mapping(&remote.path, &remote.album) {
                 continue;
             }
-            if row.is_some_and(|r| {
-                !self.selects_sync_mapping(Path::new(&r.relative_path), &r.album_name)
-            }) {
+            if let Some(row) = row
+                .filter(|r| !self.selects_sync_mapping(Path::new(&r.relative_path), &r.album_name))
+            {
                 self.blocked.insert(canonical);
-                report.error(
-                    &self.path.join(&remote.path),
-                    "local mapping belongs to the previous sync selection; both originals retained",
-                );
+                if !others.owns_mapping(self, row) {
+                    report.error(&self.path.join(&remote.path), "local mapping belongs to the previous sync selection; both originals retained");
+                }
                 continue;
             }
             if tombstones.contains(&remote.asset.id)
@@ -483,48 +941,18 @@ impl Source {
             {
                 self.blocked.insert(canonical.clone());
                 let unique = locations[&remote.asset.id] == 1 && mapped_ids[&remote.asset.id] == 1;
-                if unique && stable_local.is_none() {
-                    stable_local = Some(self.local_changes_settled(&root, &mappings)?);
-                }
-                match self
-                    .confirm_local_delete(
-                        http,
-                        storage,
-                        &root,
-                        row,
-                        unique && stable_local == Some(true),
-                        others,
-                    )
-                    .await
-                {
-                    Ok(true) => (),
-                    Ok(false) => report.pending += 1,
-                    Err(err) => report.error(&self.path.join(&remote.path), &err.message),
+                if allow_changes {
+                    plan.deletion(index, row, DeleteKind::MissingLocal { unique })?;
+                } else {
+                    report.error(
+                        &self.path.join(&remote.path),
+                        "other sources or albums make deletion ambiguous; remote original retained",
+                    );
                 }
                 continue;
             }
             self.missing_since.remove(&canonical);
-            if report.downloaded >= batch && row.is_none() {
-                report.pending += 1;
-                self.blocked.insert(self.path_key(&remote.path));
-                continue;
-            }
-            let progress = CandidateProgress {
-                observer,
-                position: index + 1,
-                candidates,
-            };
-            match self
-                .pull_file(http, storage, account, &root, &remote, row, &progress)
-                .await
-            {
-                Ok(true) => report.downloaded += 1,
-                Ok(false) => (),
-                Err(error) => {
-                    self.blocked.insert(self.path_key(&remote.path));
-                    report.error(&self.path.join(&remote.path), &error.message);
-                }
-            }
+            plan.pull(index, &self.root_path, remote, row)?;
         }
         for row in mappings
             .values()
@@ -536,21 +964,15 @@ impl Source {
                 continue;
             }
             if row.asset_id.as_ref().is_some_and(|id| !ids.contains(id)) {
-                if self.album.is_empty() || flat_found {
-                    let result = self.confirm_remote_delete(http, storage, &root, row).await;
-                    if let Err(error) = result {
-                        report.error(&self.path.join(relative), &error.message);
-                    }
+                if allow_changes && (self.album.is_empty() || flat_found) {
+                    plan.deletion(index, row, DeleteKind::MissingRemote)?;
                 } else {
-                    report.error(
-                        &self.path.join(relative),
-                        "configured album is missing; mapping retained",
-                    );
+                    report.error(&self.path.join(relative), "missing album, incomplete or overlapping inventory; local original retained");
                 }
                 self.blocked.insert(self.path_key(relative));
             }
         }
-        Ok(true)
+        Ok(complete)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -563,7 +985,9 @@ impl Source {
         remote: &RemoteFile,
         row: Option<&SyncEntry>,
         progress: &CandidateProgress<'_>,
-    ) -> Result<bool, Failure> {
+        available: &mut usize,
+        allow_comparison: bool,
+    ) -> Result<PullOutcome, Failure> {
         let name = remote
             .path
             .file_name()
@@ -583,10 +1007,16 @@ impl Source {
             (None, Some(folder)) => root.ensure_directory(folder)?,
             _ => self.parent(&remote.path)?,
         };
+        let present = parent.entry_present(name)?;
+        if present != remote.present {
+            return Err(problem(
+                "local filename changed since remote inventory; both originals retained",
+            ));
+        }
         let existing;
         let published;
         let identity;
-        let fingerprint = if parent.entry_present(name)? {
+        let fingerprint = if present {
             let mut held = parent.open_file(name)?;
             if let Some(row) = row.filter(|r| r.status == EntryStatus::Synchronized) {
                 if row.asset_id.as_deref() != Some(&remote.asset.id) {
@@ -607,10 +1037,13 @@ impl Source {
                         Some(held),
                     );
                 }
-                return Ok(false);
+                return Ok(PullOutcome::Existing);
             }
             // The first inventory may find a user's unrelated file with the same
             // name. Only an exact streamed comparison can adopt the remote ID.
+            if !allow_comparison {
+                return Ok(PullOutcome::Deferred);
+            }
             let mut comparison = Compare {
                 file: &mut held,
                 different: false,
@@ -637,7 +1070,11 @@ impl Source {
             }
             before
         } else {
+            if *available == 0 {
+                return Ok(PullOutcome::Deferred);
+            }
             let mut stage = parent.begin_download(name)?;
+            *available -= 1;
             let result = progress
                 .transfer(
                     TransferDirection::Download,
@@ -690,7 +1127,9 @@ impl Source {
             &self.path,
         )
         .map_err(io::Error::other)?;
-        committed(storage.try_record_successful_sync(account.into(), completion))?;
+        if !present {
+            committed(storage.try_record_successful_sync(account.into(), completion))?;
+        }
         committed(storage.try_upsert_mapping(row))?;
         self.remember_local(
             &remote.path,
@@ -700,7 +1139,11 @@ impl Source {
             identity,
             None,
         );
-        Ok(true)
+        Ok(if present {
+            PullOutcome::Existing
+        } else {
+            PullOutcome::Downloaded
+        })
     }
 
     fn local_changes_settled(
@@ -729,7 +1172,7 @@ impl Source {
         storage: &StorageHandle,
         root: &Directory,
         row: &SyncEntry,
-        settled: bool,
+        unique: bool,
         others: OtherSources<'_>,
     ) -> Result<bool, Failure> {
         let relative = Path::new(&row.relative_path);
@@ -739,7 +1182,7 @@ impl Source {
                 "local absence was not observed in this session; remote original retained",
             ));
         };
-        if !settled
+        if !unique
             || !witness.was_unlinked()
             || witness.fingerprint.size != row.file_size
             || witness.fingerprint.modified != row.last_write_time_utc
@@ -781,6 +1224,14 @@ impl Source {
             return Err(self.reject_restored_file(&canonical));
         }
         others.check_trash(http, storage, self, root, row).await?;
+        // Another source's transfer or the membership checks may have taken time.
+        // A newly copied/renamed local file makes trashing the original ambiguous.
+        let latest = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
+        if !self.local_changes_settled(root, &self.index_mappings(latest)?)? {
+            return Err(problem(
+                "other sources or albums make deletion ambiguous; remote original retained",
+            ));
+        }
         tombstone(storage, row, &self.path)?;
         if current.entry_present(name)?
             || !self.parent(relative)?.same_directory(&current)?
@@ -818,6 +1269,11 @@ impl Source {
             ));
         }
         if !entry_present(root, relative)? {
+            if !self.check_root(root)? {
+                return Err(problem(
+                    "watch root changed before recording the missing remote asset",
+                ));
+            }
             tombstone(storage, row, &self.path)?;
             return Ok(());
         }

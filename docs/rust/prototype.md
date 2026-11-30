@@ -21,8 +21,10 @@ database in `active` and its backups in the sibling `backups` directory.
    choose a mode. Save keeps an offline draft on disk. Apply first checks the
    edited connection and required permissions and keeps the previous settings
    if the check fails. Connection also offers a separate check.
-3. For `uploadNew`, start watching before adding the test photo. For
-   `uploadAll`, place the photo in the folder before starting a scan.
+3. For `uploadNew`, choose Start watching on the overview, then add a test
+   photo. For `uploadAll`, place the photo in the folder first, then choose
+   Scan once. For `sync`, add a second test photo to the selected album in
+   Immich while monitoring and check that its original appears locally.
 4. Confirm the upload in the test account, stop the worker and reopen the
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.
@@ -55,7 +57,11 @@ direction, full file path and position in the current candidate list. A
 candidate can already be synchronized. The final scan totals count completed
 transfers. The worker keeps a local SQLite record of the
 asset ID and transfer history. If the remote inventory fails partway through,
-it preserves files and mappings. Review failures in the activity log.
+it preserves files and mappings. A scan with an incomplete sync inventory
+also pauses folders with deletion after upload enabled. Their inboxes resume
+when synchronization can establish ownership again. Across sync folders the
+selected transfer order and download batch size apply to the combined list.
+Review failures in the activity log.
 
 The Settings page controls the application language, log settings, startup and
 manual update check. Enabling startup registers the extracted desktop and

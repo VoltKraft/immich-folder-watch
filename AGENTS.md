@@ -24,7 +24,10 @@ for the prototype's folder, upload, download and restart checks. Build the
 [Linux pair from its Git revision](tools/rust-qa/prototype/README.md) and run the
 Windows pair from the same commit on the local VM. Use the
 [isolated Immich server fixture](tools/rust-qa/prototype/immich_server.py)
-to verify real transfer bytes and recoverable trash.
+to verify real transfer bytes and recoverable trash. Exercise the
+[cross-source download order](tools/rust-qa/prototype/download_order.py) and
+[overlapping folders and concurrent changes](tools/rust-qa/prototype/overlap_delete.py)
+with the packaged worker on both x64 systems.
 RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
 Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
 `main` retains the shipping .NET baseline until a separately selected integration.

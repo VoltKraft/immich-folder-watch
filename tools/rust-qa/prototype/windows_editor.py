@@ -9,7 +9,7 @@ import threading
 from http.server import ThreadingHTTPServer
 
 HERE = Path(__file__).resolve().parent
-SCRIPT = r"""
+EDITOR_HOST = r"""
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -TypeDefinition @"
@@ -45,6 +45,10 @@ public static class NativeEditor {
         if(!Active(pid))throw new InvalidOperationException("Lost foreground editor");
         var input=new Input {Type=1,Key=new Key {Vk=vk,Scan=scan,Flags=flags}};
         if(SendInput(1,new[]{input},Marshal.SizeOf(typeof(Input)))!=1)throw new InvalidOperationException("Keyboard input failed");
+    }
+    public static void Paste(uint pid) {
+        KeyEvent(pid,17,0,0);KeyEvent(pid,65,0,0);KeyEvent(pid,65,0,2);
+        KeyEvent(pid,86,0,0);KeyEvent(pid,86,0,2);KeyEvent(pid,17,0,2);
     }
     public static void Replace(uint pid,string text) {
         KeyEvent(pid,17,0,0);KeyEvent(pid,65,0,0);KeyEvent(pid,65,0,2);KeyEvent(pid,17,0,2);
@@ -121,6 +125,9 @@ function Type-Key([string]$value) {
     [NativeEditor]::Replace($proc.Id,$value)
     Start-Sleep -Milliseconds 180
 }
+"""
+
+SCRIPT = EDITOR_HOST + r"""
 $services=@{}
 $startupLink=$null
 $shortcutOriginallyAbsent=$false

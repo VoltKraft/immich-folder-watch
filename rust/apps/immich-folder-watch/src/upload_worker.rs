@@ -167,12 +167,14 @@ struct Source {
     path: PathBuf,
     mapping: MappingSource,
     root: Option<Directory>,
+    root_path: PathBuf,
     baseline: bool,
     ready_timeout: Duration,
     unreadable: HashMap<PathBuf, Unreadable>,
     upload_new: bool,
     sync: bool,
     sync_ready: bool,
+    sync_inventory_complete: bool,
     blocked: HashSet<PathBuf>,
     confirmed: HashMap<PathBuf, moves::ConfirmedLocal>,
     albums: ifw_persistence::worker::AlbumSession,
@@ -277,6 +279,7 @@ pub struct UploadWorker {
     account: String,
     sources: Vec<Source>,
     oldest_first: bool,
+    comparison_cursor: usize,
     batch: usize,
     retries: u32,
     base_delay: Duration,
@@ -307,6 +310,7 @@ impl UploadWorker {
                 .mapping_source(&source.path)
                 .map_err(io::Error::other)?;
             sources.push(Source {
+                root_path: path.clone(),
                 path,
                 mapping,
                 root: None,
@@ -318,6 +322,7 @@ impl UploadWorker {
                 upload_new: source.sync_mode() == "uploadNew",
                 sync: source.sync_mode() == "sync",
                 sync_ready: false,
+                sync_inventory_complete: false,
                 blocked: HashSet::new(),
                 confirmed: HashMap::new(),
                 albums: storage.albums().clone(),
@@ -349,6 +354,7 @@ impl UploadWorker {
             account: account.to_owned(),
             sources,
             oldest_first: settings.watch.transfer_order() == "oldestFirst",
+            comparison_cursor: 0,
             batch: settings.watch.max_batch_size as usize,
             retries: settings.retry.max_attempts as u32,
             base_delay: Duration::from_millis(settings.retry.base_delay_milliseconds as u64),
@@ -368,37 +374,13 @@ impl UploadWorker {
         observer: &(dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
     ) -> io::Result<ScanReport> {
         let mut report = ScanReport::default();
-        for index in 0..self.sources.len() {
-            let (before, rest) = self.sources.split_at_mut(index);
-            let (source, after) = rest.split_first_mut().expect("source at the current index");
-            if !source.sync {
-                continue;
-            }
-            source.sync_ready = false;
-            source.blocked.clear();
-            match source
-                .reconcile(
-                    http,
-                    &self.storage,
-                    &self.account,
-                    self.batch,
-                    self.oldest_first,
-                    reconcile::OtherSources { before, after },
-                    &mut report,
-                    observer,
-                )
-                .await
-            {
-                Ok(ready) => source.sync_ready = ready,
-                Err(error) => report.error(&source.path, &error.message),
-            }
-        }
-        self.scan_uploads(http, report, observer).await
+        let claimed = self.sync_downloads(http, &mut report, observer).await;
+        self.scan_uploads(http, report, observer, &claimed).await
     }
 
     #[cfg(test)]
     async fn scan_with(&mut self, http: &impl UploadRemote) -> io::Result<ScanReport> {
-        self.scan_uploads(http, ScanReport::default(), &|_| {})
+        self.scan_uploads(http, ScanReport::default(), &|_| {}, &HashMap::new())
             .await
     }
 
@@ -407,16 +389,37 @@ impl UploadWorker {
         http: &impl UploadRemote,
         mut report: ScanReport,
         observer: ProgressObserver<'_>,
+        claimed: &HashMap<PathBuf, usize>,
     ) -> io::Result<ScanReport> {
         let mut ready = Vec::new();
+        let incomplete_sync = self
+            .sources
+            .iter()
+            .any(|s| s.sync && !s.sync_inventory_complete);
         for (index, source) in self.sources.iter_mut().enumerate() {
             if source.sync && !source.sync_ready {
+                continue;
+            }
+            // An unavailable source also hides physical overlap through aliases or mounts.
+            // Resume destructive inbox work as soon as every sync inventory is available.
+            if source.delete_after && incomplete_sync {
+                report.error(
+                    &source.path,
+                    "sync inventory is incomplete; upload and local removal deferred",
+                );
                 continue;
             }
             if let Err(error) = source.collect(&self.storage, index, &mut ready, &mut report) {
                 report.error(&source.path, &error.to_string());
             }
         }
+        // A newly pulled path may also be visible through another configured root.
+        ready.retain(|item| {
+            let source = &self.sources[item.source];
+            claimed
+                .get(&source.destination_key(&item.relative))
+                .is_none_or(|owner| *owner == item.source)
+        });
         ready.sort_by(|left, right| {
             let modified = left.fingerprint.modified.cmp(&right.fingerprint.modified);
             (left.attempts != 0)
@@ -612,6 +615,13 @@ impl Source {
                 return Err(io::Error::other("configured watch root changed identity"));
             }
         } else {
+            let spelling = std::fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
+            self.root_path = self.path_key(&spelling);
+            if !self.check_root(&current)? {
+                return Err(io::Error::other(
+                    "configured watch root changed during admission",
+                ));
+            }
             self.root = Some(current);
         }
         Ok(self.root.as_ref().expect("watch root was admitted").clone())

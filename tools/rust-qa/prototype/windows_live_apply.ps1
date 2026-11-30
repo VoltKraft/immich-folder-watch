@@ -1,0 +1,136 @@
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class NativeWatchArguments {
+    [DllImport("shell32.dll", CharSet=CharSet.Unicode, SetLastError=true)]
+    static extern IntPtr CommandLineToArgvW(string command, out int count);
+    [DllImport("kernel32.dll")] static extern IntPtr LocalFree(IntPtr ptr);
+    public static string[] Read(string command) {
+        int count;
+        IntPtr buffer=CommandLineToArgvW(command,out count);
+        if(buffer==IntPtr.Zero)throw new InvalidOperationException("Cannot read watch process arguments");
+        try {
+            string[] result=new string[count];
+            for(int i=0;i<count;i++)result[i]=Marshal.PtrToStringUni(Marshal.ReadIntPtr(buffer,i*IntPtr.Size));
+            return result;
+        } finally {LocalFree(buffer);}
+    }
+}
+'@
+function Watch-Child {
+    $expected=Join-Path (Split-Path $env:IFW_EDITOR_EXE -Parent) 'immich-folder-watch-worker.exe'
+    $items=@(Get-CimInstance Win32_Process -Filter ("ParentProcessId = "+$proc.Id) | Where-Object {
+        if($_.ExecutablePath -ine $expected -or -not $_.CommandLine){return $false}
+        $tokens=[NativeWatchArguments]::Read($_.CommandLine)
+        return $tokens.Length -eq 5 -and $tokens[0] -ieq $expected -and
+            $tokens[1] -ceq '--profile' -and $tokens[2] -ieq $env:IFW_EDITOR_PROFILE -and
+            $tokens[3] -ceq 'watch' -and $tokens[4] -ceq '--progress'
+    })
+    if($items.Count -gt 1){throw 'Observed multiple watchers owned by the same editor'}
+    if($items.Count){return [int]$items[0].ProcessId}
+    return 0
+}
+function Await-Watch([int]$old) {
+    $limit=(Get-Date).AddSeconds(16)
+    do {
+        $pidFound=Watch-Child
+        if($pidFound -gt 0 -and $pidFound -ne $old){
+            $held=Get-Process -Id $pidFound
+            $null=$held.Handle
+            return $held
+        }
+        Start-Sleep -Milliseconds 180
+    } until ((Get-Date) -ge $limit)
+    throw "Did not find the new watch at $phase"
+}
+function Probe-Upload([string]$folder,[string]$sample) {
+    $path=Join-Path $folder ($sample+'.jpg')
+    $bytes=[System.Text.Encoding]::ASCII.GetBytes($sample)
+    [IO.File]::WriteAllBytes($path,$bytes)
+    $ack=Join-Path $env:IFW_RECEIPTS $sample
+    $limit=(Get-Date).AddSeconds(30)
+    while(-not [IO.File]::Exists($ack) -and (Get-Date) -lt $limit){Start-Sleep -Milliseconds 120}
+    if(-not [IO.File]::Exists($ack) -or [Convert]::ToBase64String([IO.File]::ReadAllBytes($ack)) -cne [Convert]::ToBase64String($bytes)){
+        throw "Original multipart bytes did not reach the peer for $sample"
+    }
+}
+$held=@()
+try {
+    $phase='normal start'
+    $null=Find-Control 'Stop watching' 'Button'
+    $first=Await-Watch 0
+    $held+=@($first)
+    $null=Find-Control '0 uploaded'
+    if($env:IFW_LIVE_REOPEN -eq 'yes'){
+        Probe-Upload $env:IFW_NEW_FOLDER 'foreground-reopen'
+        Click-Control 'Stop watching' 'Button'
+        if(-not $first.WaitForExit(10000)){throw 'Watcher remained alive on the second explicit stop'}
+        $null=Find-Control 'Watching stopped'
+        Click-Control 'Quit' 'Button'
+        $exit=[NativeEditor]::ExitCode($heldProcess,12000)
+        if($exit -ne 0){throw 'Reopened editor did not quit cleanly'}
+        @{editorPid=$proc.Id;watchPid=$first.Id;explicitStop=$true;quitExit=$exit} | ConvertTo-Json -Compress
+        return
+    }
+    Probe-Upload $env:IFW_OLD_FOLDER 'automatic-start'
+    $phase='rejected live settings'
+    Click-Control 'Connection'
+    Type-Key $env:IFW_EDITOR_BAD
+    Click-Control 'Save and apply' 'Button'
+    $null=Find-Control 'Immich did not accept'
+    $config=Join-Path $env:IFW_EDITOR_PROFILE 'active\config.yaml'
+    if((Get-FileHash -Algorithm SHA256 -LiteralPath $config).Hash -ine $env:IFW_EDITOR_PRIOR -or (Watch-Child) -ne $first.Id -or $first.HasExited){
+        throw 'The first rejected edit displaced the original watcher or modified the original configuration'
+    }
+    $phase='second permission check'
+    Type-Key 'valid-during-initial-check-only'
+    Click-Control 'Save and apply' 'Button'
+    $limit=(Get-Date).AddSeconds(30)
+    while(-not (Test-Path (Join-Path $env:IFW_RECEIPTS 'second-check')) -and (Get-Date) -lt $limit){Start-Sleep -Milliseconds 150}
+    if(-not (Test-Path (Join-Path $env:IFW_RECEIPTS 'second-check'))){throw 'Second permission check did not reach the peer'}
+    $null=Find-Control 'Immich did not accept'
+    if((Get-FileHash -Algorithm SHA256 -LiteralPath $config).Hash -ine $env:IFW_EDITOR_PRIOR){throw 'Second check altered stored settings'}
+    if(-not $first.WaitForExit(10000)){throw 'The previous watcher did not exit before writer validation'}
+    Click-Control 'Overview'
+    $null=Find-Control 'Stop watching' 'Button'
+    $restored=Await-Watch $first.Id
+    $held+=@($restored)
+    $null=Find-Control '0 uploaded'
+    Probe-Upload $env:IFW_OLD_FOLDER 'restored-settings'
+    $phase='live source change'
+    Click-Control 'Connection'
+    Type-Key $env:IFW_EDITOR_GOOD
+    Click-Control 'Folders'
+    Click-Control 'Add folder' 'Button'
+    Click-Control 'Local folder' 'Edit'
+    $field=Find-Control 'Local folder' 'Edit'
+    if(-not $field.Current.HasKeyboardFocus){throw 'New path editor is not focused'}
+    Add-Type -AssemblyName System.Windows.Forms
+    [Windows.Forms.Clipboard]::SetText($env:IFW_NEW_FOLDER)
+    [NativeEditor]::Paste($proc.Id)
+    Start-Sleep -Milliseconds 250
+    Click-Control 'Save and apply' 'Button'
+    $null=Find-Control 'Connection verified and configuration applied'
+    if(-not $restored.WaitForExit(10000)){throw 'Old revision continued after the new settings were published'}
+    Click-Control 'Overview'
+    $null=Find-Control 'Stop watching' 'Button'
+    $replacement=Await-Watch $restored.Id
+    $held+=@($replacement)
+    $null=Find-Control '0 uploaded'
+    Probe-Upload $env:IFW_NEW_FOLDER 'new-source-data'
+    Click-Control 'Stop watching' 'Button'
+    if(-not $replacement.WaitForExit(10000)){throw 'Replacement watcher did not stop'}
+    $null=Find-Control 'Watching stopped'
+    Click-Control 'Quit' 'Button'
+    $exit=[NativeEditor]::ExitCode($heldProcess,12000)
+    if($exit -ne 0){throw 'Nonzero ordinary Quit'}
+    @{editorPid=$proc.Id;foregroundWatch=$first.Id;retainedWatchAfterFirstRefusal=$first.Id;restoredWatch=$restored.Id;
+      appliedWatch=$replacement.Id;oldSettingsPreserved=$true;explicitStop=$true;quitExit=$exit} | ConvertTo-Json -Compress
+} finally {
+    foreach($entry in $held){$entry.Dispose()}
+    [NativeEditor]::Restore($cursor)
+    $null=[NativeEditor]::SetThreadDpiAwarenessContext($prior)
+    if(-not $proc.HasExited){$proc.Kill();$null=$proc.WaitForExit(12000)}
+    $identity.Dispose()
+}
+

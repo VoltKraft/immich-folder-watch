@@ -1,0 +1,96 @@
+"""Observe foreground watch startup, rejected live edits and uploads from a newly applied source."""
+import argparse
+import hashlib
+from http.server import ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import runpy
+import subprocess
+import tempfile
+import threading
+
+HERE = Path(__file__).resolve().parent
+
+
+def trial(gui, worker, profile):
+    gui, worker = Path(gui).resolve(strict=True), Path(worker).resolve(strict=True)
+    if gui.name != "immich-folder-watch.exe" or worker != gui.with_name("immich-folder-watch-worker.exe"):
+        raise ValueError("Select the ordinary Windows desktop and its adjacent worker executable")
+    editor = runpy.run_path(str(HERE / "windows_editor.py"))
+    script = editor["EDITOR_HOST"] + (HERE / "windows_live_apply.ps1").read_text(encoding="utf-8")
+    host = runpy.run_path(str(HERE / "windows_guest.py"))
+    host["preflight"]()
+    fixture = runpy.run_path(str(HERE / "worker_flow.py"))
+    old, added, receipts = (profile.with_name(name) for name in ("known-source", "added-source", "peer-receipts"))
+    for directory in (old, added, receipts):
+        directory.mkdir()
+    expected = [b"automatic-start", b"restored-settings", b"new-source-data", b"foreground-reopen"]
+
+    class Uploads(list):
+        def append(self, body):
+            super().append(body)
+            if body in expected:
+                ack = receipts / body.decode("ascii")
+                tmp = ack.with_suffix(".tmp")
+                tmp.write_bytes(body)
+                tmp.replace(ack)
+
+    class LivePeer(fixture["Peer"]):
+        def dispatch(self):
+            if self.headers.get("x-api-key") == "valid-during-initial-check-only":
+                if self.path == "/api/server/ping":
+                    self.server.transient += 1
+                    if self.server.transient == 2:
+                        (receipts / "second-check").write_text("2")
+                if self.server.transient == 1:
+                    self.headers.replace_header("x-api-key", fixture["KEY"])
+            return super().request()
+
+        do_GET = do_POST = do_PATCH = do_PUT = do_DELETE = dispatch
+
+    def invoke(action, draft=None):
+        cmd = [worker, "--profile", profile, action]
+        result = subprocess.run(cmd, input=json.dumps(draft) if draft is not None else "", capture_output=True,
+                                text=True, encoding="utf8", check=True, timeout=30)
+        return json.loads(result.stdout)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), LivePeer) as peer:
+        peer.uploads, peer.rejected_key_requests, peer.transient = Uploads(), 0, 0
+        thread = threading.Thread(target=peer.serve_forever, daemon=True)
+        thread.start()
+        try:
+            api = f"http://127.0.0.1:{peer.server_port}/api"
+            original = invoke("describe")
+            configured = dict(original, serverUrl=api, apiKey=fixture["KEY"], allowInsecureHttp=True,
+                              localization=dict(original["localization"], language="en"),
+                              sources=[{"path": str(old), "mode": "uploadNew", "extensions": [".jpg"]}])
+            saved = invoke("save", configured)
+            initial_digest = hashlib.sha256((profile / "active/config.yaml").read_bytes()).hexdigest()
+            env = {**os.environ, "IFW_EDITOR_EXE": str(gui), "IFW_LIVE_REOPEN": "no",
+                "IFW_EDITOR_PROFILE": str(profile), "IFW_EDITOR_BAD": fixture["INVALID_KEY"],
+                "IFW_EDITOR_GOOD": fixture["KEY"], "IFW_EDITOR_PRIOR": initial_digest,
+                "IFW_OLD_FOLDER": str(old), "IFW_NEW_FOLDER": str(added), "IFW_RECEIPTS": str(receipts)}
+            result = host["run_ps"](script, env=env, timeout=210)
+            reopened = invoke("describe")
+            second_start = host["run_ps"](script, env={**env, "IFW_LIVE_REOPEN": "yes"}, timeout=100)
+            if not (peer.uploads == expected and peer.transient == 2 and peer.rejected_key_requests
+                    and reopened["revision"] != saved["revision"] and invoke("check")["ok"]
+                    and [Path(item["path"]) for item in reopened["sources"]] == [old, added]):
+                raise RuntimeError("Receiver or reopened profile differs from the observed Windows source settings")
+            return {**result, "secondStart": second_start, "reopenedSources": len(reopened["sources"]), "peerRefusedKey": True,
+                    "checkedTwice": True, "multipartSha256": [hashlib.sha256(payload).hexdigest() for payload in peer.uploads]}
+        finally:
+            peer.shutdown()
+            thread.join()
+
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("desktop", type=Path)
+    parser.add_argument("worker", type=Path)
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory() as directory:
+        report = trial(args.desktop.resolve(strict=True), args.worker.resolve(strict=True), Path(directory) / "profile")
+    print(json.dumps(report, indent=2))

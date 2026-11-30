@@ -54,3 +54,22 @@ It replaces a previously uploaded synthetic file with another of the same size
 and modification time before reopening in `uploadNew` mode. The peer reads
 the replacement bytes before the worker removes that file. An unrelated
 pre-existing photo stays in the inbox.
+
+On the disposable Windows x64 standard-user desktop, the live settings test
+opens a configured profile normally and observes each child worker through
+its executable, parent PID, native arguments and held process handle. The
+private HTTP peer checks which file contents arrive after rejected and
+accepted edits. A second normal desktop launch uploads another file from
+the newly saved source and stops its watcher through the visible control.
+Run it with the matching compiler executables and the
+prototype test scripts from the same revision.
+
+```powershell
+python -IB tools/rust-qa/prototype/windows_live_apply.py .\immich-folder-watch.exe .\immich-folder-watch-worker.exe
+```
+
+For read-only test media, add `--live-apply` to the ordinary desktop and
+worker invocation of [windows_media.py](windows_media.py). The guest writes
+the three watcher PIDs, reopened source count and payload hashes to
+`liveApply` in its serial result. Use `--download-order` on the same media
+to exercise both download orders and overlapping sources.

@@ -164,6 +164,8 @@ def exercise(report, inputs):
         scripts = [] if inputs.get("desktopOnly") else [("worker_flow.py", "worker"), ("sync_flow.py", "sync")]
         if inputs.get("fileMoves"):
             scripts.append(("file_moves.py", "fileMoves"))
+        if inputs.get("downloadOrder"):
+            scripts.extend([("download_order.py", "downloadOrder"), ("overlap_delete.py", "overlapDelete")])
         if inputs.get("settingsRaces"):
             scripts.append(("settings_races.py", "settingsRaces"))
         for script, name in scripts:
@@ -177,6 +179,12 @@ def exercise(report, inputs):
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors[name] = str(exc)
         if GUI in inputs["files"]:
+            if inputs.get("liveApply"):
+                try:
+                    report["liveApply"] = runpy.run_path(str(HERE / "windows_live_apply.py"))["trial"](
+                        work / GUI, work / WORKER, work / "watch-edits")
+                except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                    errors["liveApply"] = str(exc)
             if inputs.get("tray") and not inputs.get("menuOnly"):
                 try:
                     report["editor"] = runpy.run_path(str(HERE / "windows_editor.py"))["trial"](
