@@ -616,7 +616,7 @@ impl Directory {
         {
             return Err(io::Error::new(
                 io::ErrorKind::Unsupported,
-                "private rollback witnesses require a local NTFS volume",
+                "private settings transactions require a local NTFS volume",
             ));
         }
         Ok(())
@@ -718,6 +718,78 @@ impl Directory {
         Ok(())
     }
 
+    /// Replace the active file through its held NTFS parent while a second
+    /// canonical name retains the original. The caller owns the namespace
+    /// and file contents exclusively, supplies the approved native identities
+    /// and keeps its writer lock through reconciliation. Existing readers of
+    /// the original retain that object. Inspect all three names after a
+    /// submitted rename fails or its result cannot be confirmed.
+    pub fn replace_witnessed_original(
+        &self,
+        candidate: &OsStr,
+        active: &OsStr,
+        rollback: &OsStr,
+        entry_limit: usize,
+        candidate_id: [u8; 24],
+        original_id: [u8; 24],
+    ) -> Result<(), PublishError> {
+        use PublishError::{AfterRename, BeforeRename, RenameOutcomeUnknown};
+
+        super::validate_child(candidate).map_err(BeforeRename)?;
+        let spelling = candidate.as_encoded_bytes();
+        if !spelling.is_ascii()
+            || spelling.eq_ignore_ascii_case(active.as_encoded_bytes())
+            || spelling.eq_ignore_ascii_case(rollback.as_encoded_bytes())
+            || candidate_id == original_id
+        {
+            return Err(BeforeRename(denied(
+                "expected a distinct private candidate",
+            )));
+        }
+        self.require_local_ntfs().map_err(BeforeRename)?;
+        let (_original, retained) = self
+            .open_linked_pair_with_candidate(
+                active,
+                rollback,
+                entry_limit,
+                original_id,
+                Some(candidate),
+            )
+            .map_err(BeforeRename)?;
+        let source = open_relative(
+            &self.0.file,
+            candidate,
+            DELETE | READ_ATTRIBUTES,
+            SHARE_ALL,
+            FILE_OPEN,
+            FILE_NON_DIRECTORY_FILE,
+        )
+        .and_then(public_handle)
+        .map_err(BeforeRename)?;
+        let selected = info(&source).map_err(BeforeRename)?;
+        if selected.kind != EntryKind::File
+            || selected.links != 1
+            || selected.identity.to_bytes() != candidate_id
+        {
+            return Err(BeforeRename(denied(
+                "private replacement candidate changed",
+            )));
+        }
+        let name = RenameName::new(active).map_err(BeforeRename)?;
+        set_entry_name(&source, &self.0.file, name, NameOperation::Replace)
+            .map_err(RenameOutcomeUnknown)?;
+        drop(source);
+        if self.entry_present(candidate).map_err(AfterRename)?
+            || self.single_link_identity(active).map_err(AfterRename)? != selected.identity
+            || !retained.is_current_single_link().map_err(AfterRename)?
+        {
+            return Err(AfterRename(denied(
+                "could not confirm both settings files after replacement",
+            )));
+        }
+        Ok(())
+    }
+
     /// Add a witness for the held single-link file in this private staging directory.
     /// The caller controls both names and file contents and verifies the resulting
     /// pair before recording it. An occupied witness is preserved. On error leave
@@ -753,8 +825,9 @@ impl Directory {
 
 #[repr(u32)]
 enum NameOperation {
-    Rename = 10, // FileRenameInformation
-    Link = 11,   // FileLinkInformation
+    Rename = 10,  // FileRenameInformation
+    Link = 11,    // FileLinkInformation
+    Replace = 65, // FileRenameInformationEx
 }
 
 fn set_entry_name(
@@ -773,9 +846,14 @@ fn set_entry_name(
     // SAFETY: record is pointer-aligned and large enough for the native header
     // and the counted UTF-16 flexible array. FILE_LINK_INFORMATION and
     // FILE_RENAME_INFORMATION share this layout on both supported 64-bit targets.
-    // The zeroed ReplaceIfExists field forbids replacing an existing entry.
+    // Only FileRenameInformationEx uses the full flags field. The ordinary
+    // rename and link classes use a zero ReplaceIfExists byte.
     // Target and source handles outlive this synchronous operation.
     let status = unsafe {
+        if matches!(operation, NameOperation::Replace) {
+            // FILE_RENAME_REPLACE_IF_EXISTS | FILE_RENAME_POSIX_SEMANTICS
+            (&raw mut (*header).flags).write(3);
+        }
         (&raw mut (*header).root).write(destination.as_raw_handle());
         (&raw mut (*header).name_bytes).write(u32::from(name_bytes));
         ptr::copy_nonoverlapping(text.as_ptr(), raw.add(offset).cast::<u16>(), text.len());

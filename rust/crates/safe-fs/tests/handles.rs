@@ -9,6 +9,139 @@ mod support;
 use support::Synthetic;
 
 #[cfg(windows)]
+mod witnessed_replacement {
+    use super::*;
+    use std::os::windows::fs::OpenOptionsExt;
+
+    const CANDIDATE: &str = "ifw-candidate.yaml";
+    const ACTIVE: &str = "config.yaml";
+    const ROLLBACK: &str = "ifw-rollback.yaml";
+
+    fn prepare(fixture: &Synthetic) -> (FileIdentity, FileIdentity) {
+        let root = fixture.root();
+        fs::write(fixture.0.join(CANDIDATE), b"approved").unwrap();
+        fs::write(fixture.0.join(ACTIVE), b"original").unwrap();
+        let candidate = root.single_link_identity(CANDIDATE.as_ref()).unwrap();
+        let original = root.single_link_identity(ACTIVE.as_ref()).unwrap();
+        // This generic operation also creates a real two-link control on SMB.
+        let file = File::open(fixture.0.join(ACTIVE)).unwrap();
+        root.link_private_file_noreplace(&file, ACTIVE.as_ref(), ROLLBACK.as_ref())
+            .unwrap();
+        (candidate, original)
+    }
+
+    fn assert_pending(fixture: &Synthetic, candidate: FileIdentity, original: FileIdentity) {
+        let root = fixture.root();
+        let proposal = root.open_single_link_file(CANDIDATE.as_ref()).unwrap();
+        assert_eq!(proposal.identity(), candidate);
+        assert_eq!(std::io::read_to_string(proposal).unwrap(), "approved");
+        let (active, rollback) = root
+            .open_linked_pair(ACTIVE.as_ref(), ROLLBACK.as_ref(), 3, original.to_bytes())
+            .unwrap();
+        assert_eq!(std::io::read_to_string(active).unwrap(), "original");
+        assert_eq!(std::io::read_to_string(rollback).unwrap(), "original");
+    }
+
+    #[test]
+    fn replacement_preserves_the_witness_after_the_active_reader_exits() {
+        let fixture = Synthetic::new();
+        let (candidate, original) = prepare(&fixture);
+        {
+            let root = fixture.root();
+            let replace = || {
+                root.replace_witnessed_original(
+                    CANDIDATE.as_ref(),
+                    ACTIVE.as_ref(),
+                    ROLLBACK.as_ref(),
+                    3,
+                    candidate.to_bytes(),
+                    original.to_bytes(),
+                )
+            };
+            if support::smb_fixture_name().is_some() {
+                assert!(matches!(replace(), Err(PublishError::BeforeRename(_))));
+                assert_pending(&fixture, candidate, original);
+                println!("smb_original_replacement_refused=true");
+                return;
+            }
+
+            let deny_delete = |name| {
+                File::options()
+                    .read(true)
+                    .share_mode(3)
+                    .open(fixture.0.join(name))
+                    .unwrap()
+            };
+            let incompatible = deny_delete(ACTIVE);
+            let Err(PublishError::RenameOutcomeUnknown(error)) = replace() else {
+                panic!("expected a sharing violation on the submitted rename");
+            };
+            assert_eq!(error.raw_os_error(), Some(32));
+            assert_pending(&fixture, candidate, original);
+            drop(incompatible);
+
+            let reader = root.open_file(ACTIVE.as_ref()).unwrap();
+            let rollback = deny_delete(ROLLBACK);
+            replace().unwrap();
+            assert_eq!(std::io::read_to_string(reader).unwrap(), "original");
+            assert_eq!(std::io::read_to_string(rollback).unwrap(), "original");
+        }
+        let reopened = fixture.root();
+        assert!(!reopened.entry_present(CANDIDATE.as_ref()).unwrap());
+        let active = reopened.open_single_link_file(ACTIVE.as_ref()).unwrap();
+        let rollback = reopened.open_single_link_file(ROLLBACK.as_ref()).unwrap();
+        assert_eq!(active.identity(), candidate);
+        assert_eq!(rollback.identity(), original);
+        assert_eq!(std::io::read_to_string(active).unwrap(), "approved");
+        assert_eq!(std::io::read_to_string(rollback).unwrap(), "original");
+    }
+
+    #[test]
+    fn replacement_requires_the_canonical_names_approved_ids_and_complete_inventory() {
+        let fixture = Synthetic::new();
+        let (candidate, original) = prepare(&fixture);
+        let root = fixture.root();
+        let replace = |name: &str, limit, pending, old| {
+            root.replace_witnessed_original(
+                name.as_ref(),
+                ACTIVE.as_ref(),
+                ROLLBACK.as_ref(),
+                limit,
+                pending,
+                old,
+            )
+        };
+        let c = candidate.to_bytes();
+        let o = original.to_bytes();
+        for (name, limit, pending, old) in [
+            (CANDIDATE, 2, c, o),
+            ("IFW-CANDIDATE.YAML", 3, c, o),
+            (CANDIDATE, 3, [0; 24], o),
+            (CANDIDATE, 3, c, [0; 24]),
+            (CANDIDATE, 3, o, o),
+        ] {
+            assert!(matches!(
+                replace(name, limit, pending, old),
+                Err(PublishError::BeforeRename(_))
+            ));
+            assert_pending(&fixture, candidate, original);
+        }
+        let pin = File::open(fixture.0.join(CANDIDATE)).unwrap();
+        let alias = OsStr::new("another-candidate");
+        root.link_private_file_noreplace(&pin, CANDIDATE.as_ref(), alias)
+            .unwrap();
+        assert!(matches!(
+            replace(CANDIDATE, 4, c, o),
+            Err(PublishError::BeforeRename(_))
+        ));
+        root.open_linked_pair(CANDIDATE.as_ref(), alias, 4, c)
+            .unwrap();
+        root.open_linked_pair(ACTIVE.as_ref(), ROLLBACK.as_ref(), 4, o)
+            .unwrap();
+    }
+}
+
+#[cfg(windows)]
 #[test]
 fn a_retained_original_survives_reopening_and_withdrawing_its_witness() {
     let fixture = Synthetic::new();

@@ -283,6 +283,19 @@ impl Directory {
         entry_limit: usize,
         expected_id: [u8; 24],
     ) -> io::Result<(VerifiedFile, VerifiedFile)> {
+        self.open_linked_pair_with_candidate(first, second, entry_limit, expected_id, None)
+    }
+
+    // A Windows replacement also needs the candidate's exact spelling in this
+    // bounded inventory. Its single-link identity is checked on the DELETE handle.
+    fn open_linked_pair_with_candidate(
+        &self,
+        first: &OsStr,
+        second: &OsStr,
+        entry_limit: usize,
+        expected_id: [u8; 24],
+        candidate: Option<&OsStr>,
+    ) -> io::Result<(VerifiedFile, VerifiedFile)> {
         validate_child(first)?;
         validate_child(second)?;
         let a = first.as_encoded_bytes();
@@ -291,12 +304,12 @@ impl Directory {
             return Err(denied("expected two distinct canonical ASCII names"));
         }
         let entries = self.entries(entry_limit)?;
-        for name in [first, second] {
+        for name in [first, second].into_iter().chain(candidate) {
             if !entries
                 .iter()
                 .any(|e| e.name == name && e.kind == EntryKind::File)
             {
-                return Err(denied("missing canonical hard-link name"));
+                return Err(denied("missing canonical file name"));
             }
         }
         let first_pin = native::open_entry_for_metadata(&self.0.file, first)?;
