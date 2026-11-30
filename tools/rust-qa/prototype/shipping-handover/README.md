@@ -37,6 +37,20 @@ The run for Rust `0184a23` and Flatpak 1.18.6 is stored in `artifacts/rust/proto
 
 The evidence covers one owner-writable private installation. Flatpak creates a fresh `.ref` for each checkout and passes it to Bubblewrap before the application command. Its installation-level `lock` serializes deployment changes and its separate `repo-lock` protects repository objects. Admission to a shared writable profile additionally requires a trusted predecessor descriptor, coordination of subsequent repair and rollback operations and exclusion of legacy writers from other installations or launch paths. A system-owned deployment needs an owner with permission to open its marker for writing. [Flatpak deployment implementation](https://github.com/flatpak/flatpak/blob/1.18.6/common/flatpak-dir.c) · [Flatpak launch implementation](https://github.com/flatpak/flatpak/blob/1.18.6/common/flatpak-run.c) · [Bubblewrap lock implementation](https://github.com/containers/bubblewrap/blob/main/bubblewrap.c)
 
+## Timing the released desktop's album polling
+
+Run the signed original Flatpak with a synthetic sync mirror and a separate
+upload inbox in the private Linux fixture. The test refuses Socket.IO,
+adds a server original only after the initial album query and observes
+when the desktop pulls it. A new local photo remains queued during this
+pull and reaches the peer on normal Quit. The observer checks both original
+byte streams and the two saved database IDs.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
+  --album-poll --output "$out"
+```
+
 ## Windows x64
 
 The [Windows VM procedure](windows/README.md) exercises the same checkpoint with the original installed WPF application on the disposable console.

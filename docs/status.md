@@ -2,13 +2,46 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
-The worker now schedules a ten-second fallback for idle bidirectional albums
-and treats realtime hints as album work. Pure album checks preserve the local
-upload deadline, pending count and unresolved local failures. With the
-previous packages below, a disconnected 120-second profile made only its
-initial album query during the first 14 seconds. The new Linux development
-worker downloaded the private peer's photo after ten seconds, and a separate
-28-second batch still uploaded its queued file after 28.8 seconds.
+### Native packages at `14ffc19`
+
+Extract the entire archive and open `immich-folder-watch.exe` on Windows or
+`immich-folder-watch` on GNOME. The worker must stay beside the desktop
+executable. Use a separate test account and synthetic photos.
+[First launch and folder modes](rust/prototype.md).
+
+| Platform | Archive under `artifacts/rust/prototype/14ffc19/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `3143e1b43f1c20ed78b2ae5e822eec51d40d29e0105000e5fd2af52ab0d1fab6` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `0853233607d5793173eab71a21f38608016bc33ef9a6bbdbeee8692744b0dabf` |
+
+With an idle 120-second local batch, an album now gets a ten-second poll
+even when the API key cannot connect to the realtime service. Two packaged
+Linux watchers received the same PNG from an isolated Immich 3.4.2 instance.
+The realtime watcher received it 1.463 seconds after the upload started.
+The scoped-key watcher received it 10.861 seconds after its initial album
+inventory. The signed .NET 3.0.4 Flatpak also queried a disconnected album
+at ten seconds. An album-only pass preserves pending local uploads, their
+batch deadline and any unresolved local errors. Native file events can
+still start an earlier full scan.
+[Rust and .NET comparisons](rust/acceptance.md#remote-album-polling-on-a-long-local-batch-interval).
+
+The Ubuntu-built editor and worker ran in three private GNOME Shell 51.1
+Wayland sessions. The editor uploaded a synthetic PNG through the ordinary
+folder chooser and reopened the same unique original after restarting. Both
+languages displayed a rejected local upload through the next album poll.
+Correcting the file cleared the error on the same worker. Tray, autostart,
+notifications and both transfer directions also passed. All 16 packaged
+worker test groups passed. The Linux workspace passed 360 tests, the
+separate TLS fixtures four more and the desktop seven unit tests.
+The receipt is `artifacts/rust/prototype/14ffc19/linux-verification.json`
+(SHA-256 `a275d904351d006c036cf75f3fa21d46fdbf59b1e1f866caaf94e7ab6e0dffeb`).
+
+A local deletion outside the 256 held files per source leaves the Immich
+original intact. The packaged Linux worker preserved row 257 and the active
+asset through two full inventories after that unobserved unlink. A permanently
+purged remote asset returning HTTP 404 keeps its local original and mapping.
+Migration of an installed profile and full release-candidate qualification
+remain open. [Prototype limits](rust/prototype.md#prototype-limitations).
 
 ### Native packages at `660cb1d`
 

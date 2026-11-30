@@ -8,6 +8,13 @@ successive album polls. A profile containing only upload sources provides
 the control. Keep the synthetic mirror and upload inbox outside the first
 16 native registrations to observe the timers independently of filesystem events.
 
+Run `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-album-failure`
+to follow a failed local upload across an album poll. The fixture checks the
+ordinary editor in English and German, the durable error log, notifications
+and a successful correction without restarting the watcher. To observe the
+released .NET desktop with the same long batch interval, use the
+[private Flatpak comparison](shipping-handover/README.md).
+
 To check the permission report in the GNOME editor, run
 `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-permission-draft`.
 The private HTTP peer can hold the last permission request while the user

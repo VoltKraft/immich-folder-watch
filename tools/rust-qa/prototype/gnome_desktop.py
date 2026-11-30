@@ -95,7 +95,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -122,7 +122,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
 
     with ExitStack() as stack:
         stack.callback(lambda: [stop(c) for c in reversed(children)])
-        if not real_server:
+        if check_album_failure:
+            import gnome_album_poll
+            peer, failed_upload = gnome_album_poll.prepare(stack, exe, profile, media)
+        elif not real_server:
             peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), DesktopPeer))
             peer.uploads, peer.albums, peer.assignments = [], [], []
             peer.http_log = output / "peer.log"
@@ -389,6 +392,12 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     except FileNotFoundError:
                         continue
             return None
+        if check_album_failure:
+            from types import SimpleNamespace
+            ui = SimpleNamespace(click=click, select=select, nodes=nodes, worker_pid=worker_pid,
+                                 snapshot=snapshot, wait=wait_for)
+            gnome_album_poll.verify(app, exe, profile, peer, failed_upload, notify_log, output, ui)
+            return
         control('Profile opened')
         time.sleep(2)
         tap(0xff1b)
@@ -992,6 +1001,8 @@ def main():
                         help='check one release query per primary launch and preserve hidden folder preferences across mode changes')
     parser.add_argument('--check-permission-draft', action='store_true',
                         help='verify that permission reports follow the current connection and folder settings')
+    parser.add_argument('--check-album-failure', action='store_true',
+                        help='observe unresolved local uploads between album polls and verify recovery')
     parser.add_argument('--check-grant-label', action='store_true', help='exercise a real Documents grant, then reopen its display path')
     parser.add_argument('--patched-documents', type=Path,
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
@@ -999,7 +1010,9 @@ def main():
     args = parser.parse_args()
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure)
+    if args.check_album_failure and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft):
+        parser.error('--check-album-failure runs its own configured editor and worker')
     if args.check_permission_draft and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings):
         parser.error('--check-permission-draft runs its own folder and connection case')
     if args.check_startup_settings and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server):
@@ -1026,6 +1039,8 @@ def main():
             cmd.append('--check-startup-settings')
         if args.check_permission_draft:
             cmd.append('--check-permission-draft')
+        if args.check_album_failure:
+            cmd.append('--check-album-failure')
         if args.check_autostart:
             cmd.append('--check-autostart')
         if args.check_chooser:

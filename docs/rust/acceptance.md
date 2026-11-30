@@ -66,6 +66,36 @@ The table tracks formal release-candidate gates. The portable x64 prototype
 already exercises uploads, bidirectional sync and both desktop interfaces
 while their full stage evaluations are pending. RW-08 is outside this goal.
 
+### Remote album polling on a long local batch interval
+
+The worker at `660cb1d` queried the test album at startup. When the peer
+refused its Socket.IO routes and added a photo after that query, the photo
+stayed on the server for the next 14 seconds of the 120-second local
+batch interval. A real filesystem wakeup then delivered the same original.
+
+At `14ffc19` the worker schedules album-only pulls every ten seconds while
+idle. A full scan still inventories local files and acknowledges the native
+watch generations it observed. An album-only pass retains the local deadline,
+pending count and unchecked local failure count. It records errors encountered
+during that pass. Native filesystem events can also request a full scan.
+The [timing fixture](../../tools/rust-qa/prototype/remote_poll.py) places
+the synthetic inbox and mirror outside the range of native watch registrations
+to measure each timer independently.
+
+On the packaged Linux worker, two profiles followed one new PNG on an
+isolated Immich 3.4.2 instance. Its realtime-capable key received the photo
+1.463 seconds after the uploader started. The profile with ten scoped permissions
+recorded a refused realtime connection and received identical bytes 10.861
+seconds after its first inventory. The signed .NET 3.0.4 test Flatpak also
+downloaded an original with a refused socket and a 120-second batch interval.
+In a second trial its successful album inventories were 10.060 seconds apart.
+A new file in a separate upload folder remained queued during the album pull.
+The released worker sent its exact bytes on normal Quit. The Rust prototype
+can also wake a full scan on a native local event, and it preserves observed
+pending uploads across a normal Stop.
+[Real-server comparison](../../tools/rust-qa/prototype/immich_server.py) ·
+[Shipping observer](../../tools/rust-qa/prototype/shipping-handover/album_poll.py).
+
 ### Permission results in the x64 prototype editor
 
 The package at `9c115b9` continued to display a successful upload permission

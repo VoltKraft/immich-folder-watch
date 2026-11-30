@@ -80,6 +80,9 @@ def main():
                     report['sameProfile'] = same_profile_trial(root, profile, launch, exe, pins, report)
                 elif pins.get('deploymentSwitch'):
                     deployment_switch.run(root, profile, launch, exe, pins, report)
+                elif pins.get('albumPoll'):
+                    from album_poll import trial as album_poll
+                    report['albumPoll'] = album_poll(root, profile, launch)
                 else:
                     with serving_peer() as peer:
                         report['handover'] = trial(Path('/worker'), Path('/runtime/dotnet'), Path('/reader/StorageReadback.dll'),

@@ -46,6 +46,7 @@ class Peer(DELETION['Peer']):
                           for identifier, row in self.server.assets.items()
                           if row['album'] == FLOW['COLLECTION'] and not row['trashed']]
                 self.server.inventory_reads += 1
+                self.server.inventory_times.append(time.monotonic())
                 return self.reply(200, {'assets': {'items': result, 'nextPage': None}})
             if payload == {'isNotInAlbum': True, 'size': 1}:
                 return self.reply(200, {'assets': {'items': [], 'nextPage': None}})
@@ -80,12 +81,13 @@ class Peer(DELETION['Peer']):
 
 
 @contextmanager
-def serving_peer():
-    with ThreadingHTTPServer(('127.0.0.1', 0), Peer) as peer:
+def serving_peer(handler=Peer):
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as peer:
         peer.assets = {'remote-id': {'name': 'remote.jpg', 'bytes': FLOW['EXISTING'], 'trashed': False, 'album': FLOW['COLLECTION']}}
         peer.albums = {FLOW['COLLECTION']: 'Summer'}
         peer.broken = peer.shipping = False
         peer.inventory_reads = 0
+        peer.inventory_times = []
         for name in ('details', 'uploads', 'originals', 'trash', 'deletions', 'requests', 'renames', 'removals', 'creates', 'rejected_probes', 'unexpected'):
             setattr(peer, name, [])
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
