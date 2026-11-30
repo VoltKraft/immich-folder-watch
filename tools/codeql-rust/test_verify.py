@@ -13,6 +13,8 @@ WINDOWS_ONLY = {
     "rust/desktop/src/platform_windows/tray.rs",
     WINDOWS_PATH,
     "rust/crates/safe-fs/src/windows.rs",
+    "rust/crates/safe-fs/src/watch_windows.rs",
+    "rust/crates/safe-fs/src/watch_windows_overflow_test.rs",
     "rust/crates/desktop-platform-log/src/windows.rs",
     "rust/crates/ifw-http/src/windows_settings.rs",
     "rust/crates/ifw-persistence/src/recovery/settings_original.rs",
@@ -32,6 +34,7 @@ LINUX_ONLY = {
     "rust/crates/ifw-persistence/src/recovery/settings_publish.rs",
     "rust/crates/ifw-persistence/tests/recovery_set/settings_publish.rs",
     "rust/crates/safe-fs/src/linux.rs",
+    "rust/crates/safe-fs/src/watch_linux.rs",
 }
 TRACKED = WINDOWS_ONLY | LINUX_ONLY | {SHARED_PATH, "rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs"}
 

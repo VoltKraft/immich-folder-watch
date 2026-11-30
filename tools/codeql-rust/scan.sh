@@ -10,7 +10,8 @@ target=$2
 work=$(realpath -m "$3")
 revision=$4
 case "$target" in
-    x86_64-unknown-linux-gnu|x86_64-pc-windows-msvc) ;;
+    x86_64-unknown-linux-gnu) analysis_ram=3000 ;;
+    x86_64-pc-windows-msvc) analysis_ram=6000 ;;
     *) echo "Unsupported analysis target $target" >&2; exit 2 ;;
 esac
 root=$(git rev-parse --show-toplevel)
@@ -42,7 +43,7 @@ export CARGO_NET_OFFLINE=true
     --extractor-option="cargo_target=$target" --threads=2 --ram=3000 --common-caches="$work/cache" 2>&1 | tee "$out/extraction.log"
 "$cli" database analyze "$work/db" codeql/rust-queries@0.1.47:codeql-suites/rust-security-extended.qls \
     --format=sarifv2.1.0 --output="$out/results.sarif" --sarif-add-baseline-file-info \
-    --print-diagnostics-summary --no-download --threads=2 --ram=3000 --common-caches="$work/cache" 2>&1 | tee "$out/analysis.log"
+    --print-diagnostics-summary --no-download --threads=2 --ram="$analysis_ram" --common-caches="$work/cache" 2>&1 | tee "$out/analysis.log"
 "$cli" query run "$root/tools/codeql-rust/coverage.ql" --database="$work/db" --output="$work/coverage.bqrs" \
     --threads=2 --ram=3000 --common-caches="$work/cache" --no-default-compilation-cache
 "$cli" bqrs decode "$work/coverage.bqrs" --format=csv --output="$out/coverage.csv"

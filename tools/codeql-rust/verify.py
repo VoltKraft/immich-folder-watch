@@ -24,6 +24,8 @@ CFG_SKIPPED = {
         "crates/ifw-persistence/tests/recovery_set/settings_original_windows.rs",
         "crates/safe-fs/src/legacy_config_path.rs",
         "crates/safe-fs/src/windows.rs",
+        "crates/safe-fs/src/watch_windows.rs",
+        "crates/safe-fs/src/watch_windows_overflow_test.rs",
     },
     "x86_64-pc-windows-msvc": {
         "desktop/src/platform_linux.rs",
@@ -37,6 +39,7 @@ CFG_SKIPPED = {
         "crates/ifw-persistence/src/recovery/settings_publish.rs",
         "crates/ifw-persistence/tests/recovery_set/settings_publish.rs",
         "crates/safe-fs/src/linux.rs",
+        "crates/safe-fs/src/watch_linux.rs",
     },
 }
 # The bundle's resolved security-extended suite. Hash its sorted 20 alert IDs followed
