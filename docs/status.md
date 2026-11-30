@@ -99,6 +99,24 @@ the closed WAL. The new editor left both names absent. The worker receipt
 at `artifacts/rust/rw03-stopped-wal-x64/worker-special-path.json` has
 SHA-256 `96cc4a825c5120a2c1fdeba221d63a20374fec3e6d0a6f1cda438ee207027c7b`.
 
+All four private TLS tests passed separately on the same Fedora test binary.
+The frozen Ubuntu 24.04 release worker at `4807f00` also uploaded the original
+exactly once, reopened its account clock in both WAL states and retained
+the local file on all nine rejected inbox responses. The Fedora test log,
+private TLS runs and Ubuntu compiler and worker receipts are identified in
+`artifacts/rust/rw03-stopped-wal-x64/verified.json` (SHA-256
+`9f6dd4adfa36e0bd1e3c505ea3f1ba96441e27a885d08c60359ca84bba36805f`).
+
+On the local Windows x64 VM the installed WPF image remained launchable
+after MSI's initial process check. Holding the verified executable open
+in the MSI client excluded new launches of that file through both rollback
+and commit. Rollback restored the original file identity and launch worked
+after releasing the handle. A successful replacement removed the old
+registration. The trial used one registered 3.0.4 WPF executable and a
+private successor MSI. The production installer still needs to verify its
+installed components and acquire the profile writer before admitting Rust.
+[Native MSI observations and archive](../tools/rust-qa/instance/cross-session/transaction/image-sharing.md).
+
 ## Earlier x64 prototype with independent sources and GNOME folder labels
 
 The [portable Rust prototype](rust/prototype.md) at `77977c7` predates the

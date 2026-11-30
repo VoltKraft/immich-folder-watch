@@ -66,6 +66,8 @@ has SHA-256
 The trial directory also contains `qmp-memory.json`, the guest serial
 log and `shutdown.json` recording the release of the overlay.
 
-This trial covers a WPF process already running when MSI checks. A user
-launch after that check and writer admission under a production successor
-registration remain open.
+This trial covers a WPF process already running when MSI checks. The
+[installed image sharing trial](image-sharing.md) subsequently exercised
+process creation at the remaining MSI action boundaries, followed the held
+original through rollback and commit, and compared two installer clients.
+Writer admission under a production successor registration remains open.
