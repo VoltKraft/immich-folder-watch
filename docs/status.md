@@ -18,7 +18,10 @@ then separately blocked the confirmation after replacement. Each failure
 reported `PublicationUncertain`. Two fresh processes confirmed the same
 save. The shipping C# readers reopened the active settings and the rollback
 copy. The local guest passed 273 regular tests, Windows ARM64 passed 275
-and Fedora and both Ubuntu targets passed 291 each. CodeQL ran 40 queries
+and Fedora and both Ubuntu targets passed 291 each. With the required delete
+access on a second private NTFS volume, the actual x64 save kept its
+rollback file beside the original profile and the sealed backup on the
+second volume. CodeQL ran 40 queries
 on 120 sources per target. Windows reported zero findings. The two Linux
 Digest findings retained their original fingerprints and still block
 acceptance. Installed-profile cutover and Windows recovery after abrupt

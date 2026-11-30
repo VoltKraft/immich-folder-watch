@@ -2338,6 +2338,18 @@ has SHA-256 `4c7885f75cf8c2e36fec0c1d283bc4b67a4da2bafdeb8258306263da1b9068cf`.
 [Native Windows ARM64 and Ubuntu checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339963285) ·
 [Local x64 compiler inputs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46339963294).
 
+On the local x64 VM the same recovery test executable also published
+settings with the backup on a second NTFS volume. The standard account
+could create files with the fixture's initial device permissions but could
+neither rename nor delete a control file. SQLite then refused the initial
+backup before application. On a second fresh VHD, adding delete access at
+the device allowed both controls and the complete product test to pass.
+The staged and sealed copies stayed on the backup volume. The new active
+YAML and the original rollback file stayed on the profile volume. The
+marker survived and both test VHDs were removed. The paired guest ZIP under
+`artifacts/rust/local-windows-server-2025-x64/20261130/private-ntfs-publication-a2a725f-volume-rights/`
+has SHA-256 `90b3f0dc85b7f9b64f4830affc66de02b19f9eb0539ac3b679f8d07a8112a665`.
+
 The installed Linux interop observer accepts the three worker executables
 measured with this change. On Fedora x64 the installed Rust tray restarted
 its inventory worker and quit, then the signed 3.0.4 app reopened. On both
