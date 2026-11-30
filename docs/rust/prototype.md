@@ -112,6 +112,40 @@ when the request ends. The scan result carries the committed totals and errors.
 Add `--connection-status` to a watch after any `--progress` option to receive
 a separate `serverReachable` boolean at the desktop's interval.
 
+## Recover a saved state after transfers
+
+Stop watching in the desktop before starting a worker command on the same
+profile. For an existing private prototype profile, use the worker from the
+extracted package. On Windows its name ends in `.exe`.
+
+```sh
+./immich-folder-watch-worker --profile /path/to/test-profile scan --checkpoint
+```
+
+After a successful scan the final JSON line contains a `checkpoint` object.
+Keep its decimal `sequence` string, profile ID and the SHA-256 digests for
+the exact settings and database. With `watch --checkpoint`, type `stop`
+and press Enter to obtain the same receipt for transfers committed by that
+session. Pending network transfers may still need another session. The worker
+drains accepted writes and seals both files before issuing a receipt.
+
+```sh
+./immich-folder-watch-worker --profile /path/to/test-profile restore-copy SEQUENCE
+```
+
+Replace `SEQUENCE` with the decimal value from the receipt. The command
+requires the active writer to be stopped. It verifies the selected backup and
+creates a new private `ifw-restored-…` directory directly under the profile.
+The `restoredCopy` result includes its absolute path and both digests. Compare
+them with the original receipt. The directory contains the shipping filenames
+`config.yaml` and `sync-state.db`. The YAML contains the account's API key.
+An occupied destination is preserved. If an export stopped after reserving
+the directory, inspect that directory before trying again.
+
+Use this copy to inspect an earlier state. Your current profile, media and
+Immich account retain their later changes. Switching an installed application
+to an older, writable synchronization state requires a separate handover.
+
 ## Native checks
 
 Run the ordinary worker process, its settings editor protocol and a temporary

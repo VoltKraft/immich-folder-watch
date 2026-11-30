@@ -107,6 +107,16 @@ impl Profile {
                 sync_directory(&path, dir)?;
             }
         }
+        Self::open_existing(&root)
+    }
+
+    /// Read the original marker and both directories without bootstrapping or
+    /// recovering the selected profile. The caller keeps the root pinned.
+    pub(super) fn open_existing(root: &ConfigDirectory) -> Result<Self> {
+        let path = root.logical_path();
+        let dir = root.directory();
+        let live = path.join("active");
+        let backups = path.join("backups");
         let mut signature = Vec::new();
         dir.open_single_link_file(OsStr::new(MARKER))?
             .take(SIGNATURE.len() as u64 + 1)
@@ -116,6 +126,15 @@ impl Profile {
         }
         let active = ConfigDirectory::open(&live)?;
         let backup_directory = ConfigDirectory::open(&backups)?.directory().clone();
+        if !dir
+            .open_directory(OsStr::new("active"))?
+            .same_directory(active.directory())?
+            || !dir
+                .open_directory(OsStr::new("backups"))?
+                .same_directory(&backup_directory)?
+        {
+            return Err("selected prototype directory changed".into());
+        }
         let mut id = [0; 32];
         id[..24].copy_from_slice(&active.directory().directory_identity()?.to_bytes());
         id[24..].copy_from_slice(b"IFW-PV01");

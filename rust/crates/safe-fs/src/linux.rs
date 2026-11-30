@@ -123,6 +123,30 @@ pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     open_at(parent, name, O_DIRECTORY)
 }
 
+pub(super) fn create_private_file(parent: &File, name: &OsStr) -> io::Result<File> {
+    require_private(parent)?;
+    let file = open_at(parent, name, 2 | 0x40 | 0x80)?; // O_RDWR | O_CREAT | O_EXCL
+    let stat = stat_handle(&file, 0xb)?; // type, mode and owner
+    // SAFETY: geteuid takes no pointers and returns this process's effective UID.
+    if stat.mode & 0o170777 != 0o100600 || stat.uid != unsafe { geteuid() } {
+        return Err(denied("private file requires owner-only read/write access"));
+    }
+    Ok(file)
+}
+
+pub(super) fn rename_private_file(
+    file: &VerifiedFile,
+    destination: &OsStr,
+) -> Result<(), PublishError> {
+    let parent = &file.parent.0.file;
+    require_private(parent).map_err(PublishError::BeforeRename)?;
+    let from =
+        CString::new(file.name.as_bytes()).map_err(|e| PublishError::BeforeRename(e.into()))?;
+    let to =
+        CString::new(destination.as_bytes()).map_err(|e| PublishError::BeforeRename(e.into()))?;
+    rename_noreplace(parent, &from, parent, &to).map_err(PublishError::RenameOutcomeUnknown)
+}
+
 pub(super) fn observe_child_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     open_directory(parent, name)
 }
@@ -606,7 +630,7 @@ fn private_directory(parent: &File) -> io::Result<(OsString, File)> {
     Ok((name, file))
 }
 
-fn create_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+pub(super) fn create_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     let c_name = CString::new(name.as_bytes())?;
     // SAFETY: both parent and name are live until the synchronous call returns.
     if unsafe { mkdirat(parent.as_raw_fd(), c_name.as_ptr(), 0o700) } != 0 {

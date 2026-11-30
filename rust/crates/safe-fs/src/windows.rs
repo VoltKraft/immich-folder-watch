@@ -14,6 +14,9 @@ use std::os::windows::io::{AsRawHandle, FromRawHandle, RawHandle};
 use std::path::{Component, Path, Prefix};
 use std::ptr;
 
+#[path = "windows_private_directory.rs"]
+mod private_directory;
+
 const READ_ATTRIBUTES: u32 = 0x80;
 const WRITE_ATTRIBUTES: u32 = 0x100;
 const SYNCHRONIZE: u32 = 0x100000;
@@ -241,6 +244,18 @@ fn open_relative(
     disposition: u32,
     options: u32,
 ) -> io::Result<File> {
+    open_with_security(parent, name, access, share, disposition, options, None)
+}
+
+fn open_with_security(
+    parent: &File,
+    name: &OsStr,
+    access: u32,
+    share: u32,
+    disposition: u32,
+    options: u32,
+    security: Option<&private_directory::Descriptor>,
+) -> io::Result<File> {
     let text: Vec<_> = name.encode_wide().collect();
     let length = u16::try_from(text.len().saturating_mul(2)).map_err(|_| {
         io::Error::new(
@@ -258,7 +273,7 @@ fn open_relative(
         root: parent.as_raw_handle(),
         name: &name,
         attributes: 0x40,
-        security_descriptor: ptr::null(),
+        security_descriptor: security.map_or(ptr::null(), private_directory::Descriptor::as_ptr),
         security_qos: ptr::null(),
     };
     let mut raw = ptr::null_mut();
@@ -283,6 +298,34 @@ fn open_relative(
     check_nt(status)?;
     // SAFETY: a successful synchronous NtCreateFile creates an owned handle.
     Ok(unsafe { File::from_raw_handle(raw) })
+}
+
+pub(super) fn create_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    private_directory::create(parent, name)
+}
+
+pub(super) fn create_private_file(parent: &File, name: &OsStr) -> io::Result<File> {
+    open_relative(
+        parent,
+        name,
+        0x40000000 | READ_ATTRIBUTES, // GENERIC_WRITE and readable file identity
+        SHARE_ALL,
+        FILE_CREATE,
+        FILE_NON_DIRECTORY_FILE,
+    )
+    .and_then(public_handle)
+}
+
+pub(super) fn rename_private_file(
+    file: &VerifiedFile,
+    destination: &OsStr,
+) -> Result<(), PublishError> {
+    let target = RenameName::new(destination).map_err(PublishError::BeforeRename)?;
+    let source = file
+        .current_deletion_handle()
+        .map_err(PublishError::BeforeRename)?;
+    set_entry_name(&source, &file.parent.0.file, target, NameOperation::Rename)
+        .map_err(PublishError::RenameOutcomeUnknown)
 }
 
 pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
@@ -879,39 +922,6 @@ impl Directory {
             return Err(denied("private directory changed during flush"));
         }
         Ok(())
-    }
-
-    /// Create one generated ASCII filename relative to the held private
-    /// directory. The caller controls the directory, its ACL and contents.
-    /// Existing names and aliases are preserved. The returned file supports
-    /// writing, flushing and identity checks; an error after creation can
-    /// leave the new file for inspection.
-    pub fn create_private_file_noreplace(&self, name: &OsStr) -> io::Result<File> {
-        super::validate_child(name)?;
-        if !name
-            .as_encoded_bytes()
-            .iter()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_'))
-        {
-            return Err(denied("expected a generated ASCII filename"));
-        }
-        let file = open_relative(
-            &self.0.file,
-            name,
-            0x40000000 | READ_ATTRIBUTES, // GENERIC_WRITE and readable file identity
-            SHARE_ALL,
-            FILE_CREATE,
-            FILE_NON_DIRECTORY_FILE,
-        )
-        .and_then(public_handle)?;
-        let created = info(&file)?;
-        if created.kind != EntryKind::File
-            || created.links != 1
-            || self.single_link_identity(name)? != created.identity
-        {
-            return Err(denied("new private file changed during creation"));
-        }
-        Ok(file)
     }
 
     /// Give a retained original a second canonical name in its private parent.

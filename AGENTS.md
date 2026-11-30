@@ -30,6 +30,10 @@ to verify real transfer bytes and recoverable trash. Exercise the
 with the packaged worker on both x64 systems. Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.
+For a [post-transfer recovery copy](docs/rust/prototype.md#recover-a-saved-state-after-transfers),
+compare both generations through the [shipping readers](tools/rust-qa/prototype/checkpoint.py).
+Exercise a [Linux bind mount](tools/rust-qa/prototype/checkpoint_mount.py) and the
+inherited NTFS permissions on the local x64 VM.
 RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
 Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
 `main` retains the shipping .NET baseline until a separately selected integration.

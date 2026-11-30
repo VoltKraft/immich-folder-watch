@@ -36,7 +36,7 @@ pub use settings_publish_windows::{
 };
 
 mod restore;
-pub use restore::restore_profile_copy;
+pub use restore::{ProfileRestore, restore_profile_copy};
 mod settings_stage;
 pub(crate) use settings_stage::DiscardRequest;
 pub use settings_stage::{SettingsDiscard, VerifiedSettingsStage, verify_settings_stage};

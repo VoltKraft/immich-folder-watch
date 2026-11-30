@@ -3,6 +3,7 @@
 mod activity;
 mod editor;
 mod profile;
+mod recovery;
 
 use ifw_http::AccessHttp;
 use ifw_immich::access::{CheckState, connection::AccessTarget};
@@ -17,13 +18,72 @@ use serde_json::{Value, json};
 use std::{
     env,
     error::Error,
+    ffi::OsString,
     io::{self, BufRead, Write},
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --connection-status to watch to receive server reachability. Use watch --expect-revision HASH to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nUse describe to open a private prototype profile. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Use watch --expect-revision HASH to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+
+#[derive(Default)]
+struct Options {
+    progress: bool,
+    connection_status: bool,
+    expected_revision: Option<String>,
+    checkpoint: bool,
+}
+
+impl Options {
+    fn parse(verb: &str, mut args: impl Iterator<Item = OsString>) -> Result<Self> {
+        let mut options = Self::default();
+        let scan_or_watch = matches!(verb, "scan" | "watch");
+        while let Some(arg) = args.next() {
+            match arg.to_str() {
+                Some("--progress") if scan_or_watch && !options.progress => options.progress = true,
+                Some("--checkpoint") if scan_or_watch && !options.checkpoint => {
+                    options.checkpoint = true
+                }
+                Some("--connection-status") if verb == "watch" && !options.connection_status => {
+                    options.connection_status = true
+                }
+                Some("--expect-revision")
+                    if verb == "watch" && options.expected_revision.is_none() =>
+                {
+                    options.expected_revision = Some(
+                        args.next()
+                            .and_then(|v| v.into_string().ok())
+                            .ok_or(USAGE)?,
+                    );
+                }
+                _ => return Err(USAGE.into()),
+            }
+        }
+        Ok(options)
+    }
+}
+
+fn restore_sequence(mut args: impl Iterator<Item = OsString>) -> Result<u64> {
+    let value = args
+        .next()
+        .and_then(|v| v.into_string().ok())
+        .ok_or(USAGE)?;
+    let sequence = value.parse::<u64>().map_err(|_| USAGE)?;
+    if sequence == 0 || sequence.to_string() != value || args.next().is_some() {
+        return Err(USAGE.into());
+    }
+    Ok(sequence)
+}
+
+fn checkpoint_sequence(startup: u64, current: u64) -> Result<u64> {
+    // A clock tick can repeat or move backwards while the writer owns the profile.
+    Ok(current.max(
+        startup
+            .checked_add(1)
+            .ok_or("checkpoint sequence exhausted")?,
+    ))
+}
 
 fn emit(value: Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
@@ -100,13 +160,7 @@ fn record(
     }
 }
 
-async fn command(
-    profile: &Profile,
-    verb: &str,
-    progress: bool,
-    connection_status: bool,
-    expected: Option<&str>,
-) -> Result<()> {
+async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> {
     if matches!(verb, "check-draft" | "inspect-connection") {
         return editor::check_draft(profile, verb == "inspect-connection").await;
     }
@@ -118,7 +172,10 @@ async fn command(
         return emit(editor::describe(profile, &doc)?);
     }
     let digest = doc.original_sha256();
-    if expected.is_some_and(|revision| revision != editor::hex(digest)) {
+    if options
+        .expected_revision
+        .is_some_and(|revision| revision != editor::hex(digest))
+    {
         return Err(
             "Saved settings changed before monitoring could start. Reload the profile.".into(),
         );
@@ -195,7 +252,7 @@ async fn command(
     let (end_realtime, realtime_ended) = tokio::sync::oneshot::channel::<()>();
     let (end_status, status_ended) = tokio::sync::oneshot::channel::<()>();
     let monitor = async {
-        if connection_status {
+        if options.connection_status {
             let check_periodically = async {
                 let mut timer = tokio::time::interval(Duration::from_secs(30));
                 timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
@@ -247,7 +304,7 @@ async fn command(
         loop {
             let started = tokio::time::Instant::now();
             let inventories = watches.as_mut().map(|w| w.begin_scan(&mut worker));
-            let report = if progress {
+            let report = if options.progress {
                 worker.scan_with_progress(&http, &report_transfer).await?
             } else {
                 worker.scan(&http).await?
@@ -350,11 +407,24 @@ async fn command(
         record(profile, settings, activity::Event::OperationFailed);
     }
     let one_shot_failure = result?;
-    if session.shutdown()? != 0 {
+    let mut drained = session.quiesce()?;
+    if drained.failed_writes() != 0 {
         return Err("storage worker reported unsuccessful writes".into());
     }
     if one_shot_failure {
         return Err("scan ended with pending or failed files".into());
+    }
+    if options.checkpoint {
+        let sequence = checkpoint_sequence(utc.ticks(), now()?.ticks())?;
+        let sealed = drained.backup(sequence)?;
+        // A reader can start recovery as soon as it receives the receipt.
+        drop(drained);
+        emit(json!({"checkpoint": {
+            "sequence": sealed.sequence.to_string(),
+            "profileId": editor::hex(sealed.profile_id),
+            "configSha256": editor::hex(sealed.config.sha256),
+            "databaseSha256": editor::hex(sealed.snapshot.sha256)
+        }}))?;
     }
     Ok(())
 }
@@ -407,35 +477,24 @@ async fn run() -> Result<()> {
         .next()
         .and_then(|v| v.into_string().ok())
         .ok_or(USAGE)?;
-    let progress = matches!(verb.as_str(), "scan" | "watch")
-        && args.next_if(|value| value == "--progress").is_some();
-    let connection_status =
-        verb == "watch" && args.next_if(|v| v == "--connection-status").is_some();
-    let expected = if verb == "watch" && args.next_if(|v| v == "--expect-revision").is_some() {
-        Some(
-            args.next()
-                .and_then(|v| v.into_string().ok())
-                .ok_or(USAGE)?,
-        )
-    } else {
-        None
-    };
-    if args.next().is_some()
-        || !matches!(
-            verb.as_str(),
-            "describe"
-                | "save"
-                | "apply"
-                | "check"
-                | "check-draft"
-                | "inspect-connection"
-                | "scan"
-                | "watch"
-                | "updates"
-        )
-    {
+    if verb == "restore-copy" {
+        return emit(recovery::restore_copy(&profile, restore_sequence(args)?)?);
+    }
+    if !matches!(
+        verb.as_str(),
+        "describe"
+            | "save"
+            | "apply"
+            | "check"
+            | "check-draft"
+            | "inspect-connection"
+            | "scan"
+            | "watch"
+            | "updates"
+    ) {
         return Err(USAGE.into());
     }
+    let options = Options::parse(&verb, args)?;
     if verb == "updates" {
         let current = env!("CARGO_PKG_VERSION");
         let release = ifw_http::releases::latest(current)
@@ -446,12 +505,71 @@ async fn run() -> Result<()> {
                            "releaseUrl": release.url, "available": release.newer}),
         );
     }
-    command(
-        &Profile::open(&profile)?,
-        &verb,
-        progress,
-        connection_status,
-        expected.as_deref(),
-    )
-    .await
+    command(&Profile::open(&profile)?, &verb, options).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(values: &[&str]) -> impl Iterator<Item = OsString> {
+        values.iter().map(OsString::from)
+    }
+
+    #[test]
+    fn checkpoint_is_an_explicit_scan_or_watch_option() {
+        assert!(!Options::parse("watch", args(&[])).unwrap().checkpoint);
+        assert!(
+            Options::parse("scan", args(&["--progress", "--checkpoint"]))
+                .unwrap()
+                .checkpoint
+        );
+        let options = Options::parse(
+            "watch",
+            args(&[
+                "--checkpoint",
+                "--expect-revision",
+                "test",
+                "--connection-status",
+                "--progress",
+            ]),
+        )
+        .unwrap();
+        assert!(options.checkpoint && options.progress && options.connection_status);
+        assert_eq!(options.expected_revision.as_deref(), Some("test"));
+        assert!(Options::parse("save", args(&["--checkpoint"])).is_err());
+        assert!(Options::parse("scan", args(&["--checkpoint", "--checkpoint"])).is_err());
+        assert!(Options::parse("scan", args(&["--connection-status"])).is_err());
+    }
+
+    #[test]
+    fn selects_a_newer_generation_even_when_the_clock_repeats_or_moves_back() {
+        assert_eq!(checkpoint_sequence(50, 54).unwrap(), 54);
+        assert_eq!(checkpoint_sequence(50, 50).unwrap(), 51);
+        assert_eq!(checkpoint_sequence(50, 45).unwrap(), 51);
+        assert!(checkpoint_sequence(u64::MAX, 0).is_err());
+    }
+
+    #[test]
+    fn restore_selects_exactly_one_canonical_positive_decimal() {
+        assert_eq!(
+            restore_sequence(args(&["18446744073709551615"])).unwrap(),
+            u64::MAX
+        );
+        for value in [
+            "",
+            "0",
+            "01",
+            "+1",
+            "-1",
+            " 1",
+            "1 ",
+            "1.0",
+            "18446744073709551616",
+        ] {
+            assert!(restore_sequence(args(&[value])).is_err(), "{value:?}");
+        }
+        assert!(restore_sequence(args(&[])).is_err());
+        assert!(restore_sequence(args(&["1", "2"])).is_err());
+    }
 }

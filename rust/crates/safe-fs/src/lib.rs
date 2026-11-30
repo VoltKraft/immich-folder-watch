@@ -78,6 +78,19 @@ fn denied(reason: &'static str) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, reason)
 }
 
+fn generated_filename(name: &OsStr) -> io::Result<()> {
+    validate_child(name)?;
+    let bytes = name.as_encoded_bytes();
+    if bytes.ends_with(b".")
+        || !bytes
+            .iter()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+    {
+        return Err(denied("expected a generated ASCII filename"));
+    }
+    Ok(())
+}
+
 /// An OS object identifier is comparable only while the selected object is pinned.
 /// It carries no authority to mutate a file after closing its handle.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -241,6 +254,35 @@ impl Directory {
             native::ensure_directory(&self.0.file, name)?,
             Some(self.clone()),
         )
+    }
+
+    /// Reserve a new child in a caller-controlled parent with stable ancestors.
+    /// Existing entries are never opened as the new directory. On Linux the
+    /// effective user owns a mode-0700 directory. On Windows its protected
+    /// DACL grants inheritable full access to this user, SYSTEM and administrators.
+    /// A failed privacy check can leave an empty directory for inspection.
+    pub fn create_private_directory_new(&self, name: &OsStr) -> io::Result<Self> {
+        validate_child(name)?;
+        Self::from_file(
+            native::create_private_directory(&self.0.file, name)?,
+            Some(self.clone()),
+        )
+    }
+
+    /// Create a new writable file relative to a held, caller-controlled private
+    /// directory. An existing name or alias is preserved. The caller can flush
+    /// the result and keep its identity alive while reopening it for publication.
+    pub fn create_private_file_noreplace(&self, name: &OsStr) -> io::Result<File> {
+        generated_filename(name)?;
+        let file = native::create_private_file(&self.0.file, name)?;
+        let created = native::info(&file)?;
+        if created.kind != EntryKind::File
+            || created.links != 1
+            || self.single_link_identity(name)? != created.identity
+        {
+            return Err(denied("new private file changed during creation"));
+        }
+        Ok(file)
     }
 
     /// Retain an identity witness without preventing a subsequent user rename.
@@ -521,6 +563,59 @@ impl FileLock {
 }
 
 impl VerifiedFile {
+    /// Publish a single-link file at a distinct generated name in its original
+    /// private parent. The caller controls the source name, directory and file
+    /// contents until verification and flushes file data before publication.
+    /// Flush the parent using the platform's directory barrier for durability.
+    pub fn rename_private_noreplace(&self, destination: &OsStr) -> Result<(), PublishError> {
+        use PublishError::{AfterRename, BeforeRename, RenameOutcomeUnknown};
+        generated_filename(&self.name).map_err(BeforeRename)?;
+        generated_filename(destination).map_err(BeforeRename)?;
+        if self
+            .name
+            .as_encoded_bytes()
+            .eq_ignore_ascii_case(destination.as_encoded_bytes())
+        {
+            return Err(BeforeRename(denied("expected distinct private filenames")));
+        }
+        if !self.is_current_single_link().map_err(BeforeRename)? {
+            return Err(BeforeRename(denied(
+                "private source file changed before rename",
+            )));
+        }
+        if self
+            .parent
+            .entry_present(destination)
+            .map_err(BeforeRename)?
+        {
+            return Err(BeforeRename(io::ErrorKind::AlreadyExists.into()));
+        }
+        if let Err(error) = native::rename_private_file(self, destination) {
+            // An ambiguous network result can report a collision after moving the
+            // file. Call it a refusal only if the original is still at its name.
+            if let RenameOutcomeUnknown(cause) = &error
+                && cause.kind() == io::ErrorKind::AlreadyExists
+                && self.is_current_single_link().unwrap_or(false)
+                && self.parent.entry_present(destination).unwrap_or(false)
+            {
+                return Err(BeforeRename(io::ErrorKind::AlreadyExists.into()));
+            }
+            return Err(error);
+        }
+        let held = native::info(&self.file).map_err(AfterRename)?;
+        let target = native::entry_info(&self.parent.0.file, destination).map_err(AfterRename)?;
+        if held.links != 1
+            || target.links != 1
+            || !held.agrees_with_entry(self.identity, &target)
+            || self.parent.entry_present(&self.name).map_err(AfterRename)?
+        {
+            return Err(AfterRename(denied(
+                "private file names changed after publication",
+            )));
+        }
+        Ok(())
+    }
+
     /// Retain the selected read handle while releasing its directory chain.
     pub fn into_readable_observation(self) -> FileObservation {
         FileObservation {
@@ -614,6 +709,131 @@ impl TimeRepairFile {
 #[cfg(test)]
 mod identity_tests {
     use super::*;
+
+    #[test]
+    fn private_file_publication_preserves_collisions_and_follows_the_verified_file() {
+        use std::io::Write;
+        let fixture = test_support::Synthetic::new();
+        let parent = fixture
+            .root()
+            .create_private_directory_new(OsStr::new("output"))
+            .unwrap();
+        let staged = OsStr::new("sync-state.partial");
+        let final_name = OsStr::new("sync-state.db");
+        let mut writing = parent.create_private_file_noreplace(staged).unwrap();
+        writing.write_all(b"sealed database").unwrap();
+        writing.sync_all().unwrap();
+        #[cfg(target_os = "linux")]
+        assert_eq!(
+            std::os::unix::fs::MetadataExt::mode(&writing.metadata().unwrap()) & 0o777,
+            0o600
+        );
+        let identity = FileIdentity::from_file(&writing).unwrap();
+        let held = parent.open_single_link_file(staged).unwrap();
+        assert_eq!(held.identity(), identity);
+        assert_eq!(
+            parent
+                .create_private_file_noreplace(staged)
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        let occupied = OsStr::new("occupied.db");
+        parent
+            .create_private_file_noreplace(occupied)
+            .unwrap()
+            .write_all(b"keep")
+            .unwrap();
+        assert!(
+            matches!(held.rename_private_noreplace(occupied), Err(PublishError::BeforeRename(e)) if e.kind() == io::ErrorKind::AlreadyExists)
+        );
+        assert_eq!(
+            io::read_to_string(parent.open_single_link_file(occupied).unwrap()).unwrap(),
+            "keep"
+        );
+        assert!(held.is_current_single_link().unwrap());
+        assert!(matches!(
+            held.rename_private_noreplace(OsStr::new("../escape")),
+            Err(PublishError::BeforeRename(_))
+        ));
+        held.rename_private_noreplace(final_name).unwrap();
+        assert!(!parent.entry_present(staged).unwrap());
+        let published = parent.open_single_link_file(final_name).unwrap();
+        assert_eq!(published.identity(), identity);
+        assert_eq!(io::read_to_string(published).unwrap(), "sealed database");
+    }
+
+    #[test]
+    fn a_replaced_private_stage_cannot_be_published_by_its_previous_reader() {
+        let fixture = test_support::Synthetic::new();
+        let parent = fixture.root();
+        let source = OsStr::new("original.partial");
+        parent.create_private_file_noreplace(source).unwrap();
+        let old = parent.open_single_link_file(source).unwrap();
+        std::fs::rename(fixture.0.join(source), fixture.0.join("preserved")).unwrap();
+        parent.create_private_file_noreplace(source).unwrap();
+        assert!(matches!(
+            old.rename_private_noreplace(OsStr::new("final.db")),
+            Err(PublishError::BeforeRename(_))
+        ));
+        assert!(!parent.entry_present(OsStr::new("final.db")).unwrap());
+        assert_ne!(parent.single_link_identity(source).unwrap(), old.identity());
+        assert_eq!(
+            parent
+                .single_link_identity(OsStr::new("preserved"))
+                .unwrap(),
+            old.identity()
+        );
+    }
+
+    #[test]
+    fn private_directory_creation_is_exclusive_and_pins_the_selected_child() {
+        let profile = test_support::Synthetic::new();
+        let root = profile.root();
+        let name = OsStr::new("restore");
+        let held = root.create_private_directory_new(name).unwrap();
+        assert!(
+            held.same_directory(&root.open_directory(name).unwrap())
+                .unwrap()
+        );
+        std::fs::write(profile.0.join("restore/witness"), b"preserve").unwrap();
+        assert!(root.create_private_directory_new(name).is_err());
+        assert_eq!(
+            std::fs::read(profile.0.join("restore/witness")).unwrap(),
+            b"preserve"
+        );
+        std::fs::write(profile.0.join("ordinary-file"), b"keep").unwrap();
+        assert!(
+            root.create_private_directory_new(OsStr::new("ordinary-file"))
+                .is_err()
+        );
+        assert_eq!(
+            std::fs::read(profile.0.join("ordinary-file")).unwrap(),
+            b"keep"
+        );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn private_directory_rejects_a_symlink_and_is_owner_only_on_creation() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt, symlink};
+        let profile = test_support::Synthetic::new();
+        let root = profile.root();
+        let held = root
+            .create_private_directory_new(OsStr::new("new"))
+            .unwrap();
+        let meta = held.0.file.metadata().unwrap();
+        assert_eq!(meta.permissions().mode() & 0o777, 0o700);
+        assert_eq!(meta.uid(), std::fs::metadata(&profile.0).unwrap().uid());
+        let alias = profile.0.join("alias");
+        symlink(profile.0.join("new"), &alias).unwrap();
+        assert!(
+            root.create_private_directory_new(OsStr::new("alias"))
+                .is_err()
+        );
+        assert_eq!(std::fs::read_link(alias).unwrap(), profile.0.join("new"));
+        assert!(held.entries(0).unwrap().is_empty());
+    }
 
     #[test]
     fn current_entry_requires_agreement_with_the_live_handle_and_the_acquisition() {
