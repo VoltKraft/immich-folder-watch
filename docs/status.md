@@ -10,12 +10,24 @@ qualification. RW-03 is implementing persistence and the settings checks that pr
 The shipping reference is .NET 3.0.4. [Fixed contract](project.md#m-rust-implementation-20261114) ·
 [Acceptance matrix](rust/acceptance.md#work-package-gates) · [Draft PR 46](https://github.com/VoltKraft/immich-folder-watch/pull/46).
 
-RW-03 implements reservation and withdrawal of the original configuration
-on an exclusively controlled private NTFS profile. The writer links the original
-file under a rollback name and blocks startup with a separate receipt. The new native
-Windows checks are pending. The Linux recovery integration suite passed
-all 29 tests after sharing the publication input checks.
-[Windows reservation and scope](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile).
+RW-03 can reserve the original Windows configuration and safely withdraw
+that particular save after every original reader has exited. In native
+Windows x64 and ARM64 storage trials at `25249dd`, fresh processes verified
+the original file IDs, both SQLite journal modes and four shipping C# reads
+per target. A stale approval for an earlier save left the later guard in
+place. On the local x64 VM at `5304299` all 262 workspace tests and the
+four separate TLS and permission checks passed. Windows ARM64 passed
+264 native tests. Fedora and both Ubuntu targets passed 291 tests each.
+A separate local NTFS trial replaced the active name through its held
+directory and preserved the rollback ID after every reader closed. The
+next product step binds the new active file to the application receipt
+and restarts its worker.
+[NTFS reservation and evidence](rust/acceptance.md#reserving-the-original-configuration-on-a-private-ntfs-profile).
+
+At `5304299` both CodeQL configurations covered 118 source files and
+executed all 40 queries. The two original Linux Digest findings remained
+open with matching fingerprints. Windows had zero findings.
+[CodeQL evidence](rust/acceptance.md#linux-digest-proxy-findings).
 
 RW-03 now creates the second NTFS name of a staged proposal through its
 held file and directory. At `e5978bf` the local Windows x64 VM passed all

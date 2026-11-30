@@ -1085,6 +1085,13 @@ original report is
 
 #### Linux Digest proxy findings
 
+At `25249dd` and `5304299` each configuration covered all 118 Rust source
+files and executed 40 queries. Both original Linux findings retained their
+SARIF fingerprints. Windows reported zero findings. The November 29 decision
+keeps both Digest algorithms supported and both findings open for acceptance.
+[First analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46329730259) ·
+[Corrected test revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331633675).
+
 At `3d82948` and `e5978bf` both configurations again covered 116 Rust
 sources and executed all 40 queries without an analysis error. Both Linux
 results kept the original rule, source locations and SARIF fingerprints
@@ -2088,10 +2095,10 @@ The host remained powered and the guest device numbering was stable.
 Installed-profile admission, power loss during the exchange and general
 Windows publication remain open. The separate [NTFS comparison](rw02-cross-session.md#retaining-the-original-reader-across-an-ntfs-settings-replacement)
 identifies the tested sharing and replacement flags on the local x64 VM.
-The next Windows product check is to bind the file and directory identities
-through the real writer and configuration handles. After replacement the old
-NTFS reader still sees its original inode and the draft name has disappeared.
-Recovery must also find the original after all readers have exited.
+The [Windows original reservation](#reserving-the-original-configuration-on-a-private-ntfs-profile)
+binds the real writer and configuration handles before replacement.
+The remaining live publication must verify the new active object and keep
+the retired original reachable after every reader closes.
 
 #### Reserving the original configuration on a private NTFS profile
 
@@ -2135,9 +2142,92 @@ succeeded. Marking the file read-only caused disposition to return error 5
 and preserved both names. The regression test now checks the original
 reader and the witness reader independently.
 
+At `25249dd` the local Server 2025 x64 guest ran the original application
+storage executable in both DELETE and WAL modes. Eight process IDs covered
+reservation, inspection, withdrawal and confirmation. In each journal mode
+the native directory observer saw guard creation before rollback-link
+creation and rollback-link removal before guard removal. Both original
+file IDs survived with one remaining link. Independent reconstruction
+matched both 340-byte manifests to all seven observed IDs and the sealed
+generation. Four shipping C# reads reopened the active and sealed copies.
+The netless 3072 MiB guest shut down and released the slot. Its
+`artifacts/rust/local-windows-server-2025-x64/20261130/rw03-original-reservation-25249dd-storage/original-reservations-verified.json`
+has SHA-256 `042809e5170e51604a52147232cbc9d6149a34bd8c63d47321699cc681267bf1`.
+[Original x64 compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46329724707/artifacts/15338385365).
+
+On the same disposable x64 guest, `5304299` passed 262 regular tests
+and four separately executed TLS and permission cases across 36 native
+test executables. The corrected sharing test and both reservation tests
+passed. The test certificate was removed and the guest shut down.
+The local `artifacts/rust/local-windows-server-2025-x64/20261130/rw03-original-reservation-5304299-workspace/verified.json`
+has SHA-256 `5c8c9334fe250255e3d47da557eea888c23f26f42305c49d672616eb35e86fea`.
+[Original x64 workspace compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331627407/artifacts/15337644575).
+
+The local x64 guest also ran the ordinary binaries from the `6f62fab`
+combined compiler. SQLite and all five held-file upload cases passed.
+After reopening the filename editor the wgpu build showed 209 changed
+pixels and the CPU build showed 177. Explorer Open, Restart and Quit
+reopened the editor and replaced and stopped the worker. The guest restored
+its original desktop and shut down. Its
+`artifacts/rust/local-windows-server-2025-x64/20261130/ordinary-dual-6f62fab/verified.json`
+has SHA-256 `b501b57192c6c225468c5de8b7e0d3936a1137b0da74b4e7133165f2a4c77820`.
+
+The corrected `5304299` workspace on Windows ARM64 passed 264 native
+tests. These included the two selected-name sharing outcomes and both
+application recovery cases. Native Ubuntu x64 and ARM64 each passed 291
+workspace tests. The ARM64 Windows test log has SHA-256
+`6144325a962287abc7c1d323c35d520ceb9d2c985c22adc3e84540b543baf8ee`.
+[Original ARM64 workspace archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331627451/artifacts/15339540439) ·
+[Native Ubuntu jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46331627451).
+
+The Windows ARM64 storage job at `25249dd` also passed. The original
+archive matched all 435 selected source files. Independent readback
+reconstructed both receipts from the seven native identities, the sealed
+generation and the approved proposal. Fresh processes inspected and
+withdrew each reservation. The four shipping reads preserved all row IDs
+for five mappings, two accounts, an album and a repair in each journal mode.
+The local readback `artifacts/rust/rw03-original-reservation-hosted-25249dd/original-aarch64-pc-windows-msvc.json`
+has SHA-256 `efd9e4ab1cf51fbec42af2cd5177931b5b776bb03b0e7aea2defde869acde4d1`.
+[Original ARM64 storage archive](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46329724659/artifacts/15338582002).
+
+On Fedora x64 the `5304299` workspace passed 291 tests and all 18 native
+checks. The `25249dd` storage comparison covered 32 synthetic
+initializations with 64 generations. The original shipping readback
+passed all 40 assertions, including committed WAL contents. Its
+`artifacts/rust/storage-native/original-reservation-25249dd/result.json`
+has SHA-256 `c452abae142da6e1be6b104ee6270b68525855c86bb97690fd94bf10cf5e45d9`.
+Both Windows targets type-checked the persistence library, its integration
+tests and the application example after the missing seek trait was imported.
+The independent review of the corrected private reservation identified no
+remaining blocking source defect within its ownership and restart contract.
+
 This operation covers reservation and withdrawal before Windows replaces
 the active YAML. The actual replacement, recovery after replacement,
 power-loss durability and installed-profile cutover remain open.
+
+#### Replacing a two-link original through its held NTFS directory
+
+A separate local x64 experiment selected the active name relative to the
+held profile directory. The NTFS original already had its rollback link.
+The private writer kept its existing lock and directory sharing throughout.
+With delete sharing on the active file, replacement installed the native
+ID of the candidate at `config.yaml`, removed the candidate name and
+preserved the old ID and bytes at the rollback name. A fresh process read
+both files after the original readers closed. Denying delete sharing on
+the active name made Windows return error 32 and preserved all three names.
+Denying it on the rollback name allowed replacement and preserved the
+original there. Across the three cases six peer lock attempts were refused
+and three fresh processes acquired the same lock after the owner exited.
+
+The fixture used information class 65 and the replace and POSIX flags on
+one local NTFS volume. The self-contained
+`artifacts/rust/local-windows-server-2025-x64/20261130/ntfs-relative-replacement-01/qualified-inputs-and-evidence.zip`
+has SHA-256 `54f5b4b56458d6ed61e41b8cad37917cdcd9a1088e01b4b3fe43037080a6a3f9`.
+The remaining product work is to bind a candidate on the live volume to
+the application receipt and reconcile both sides of replacement before
+restarting the worker. Power-loss and installed-profile cutover remain open.
+[Windows file information classes](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wdm/ne-wdm-_file_information_class) ·
+[Rename structure and sharing flags](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-_file_rename_information).
 
 #### Linux configuration replacement after process termination
 
