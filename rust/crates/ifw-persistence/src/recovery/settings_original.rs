@@ -11,7 +11,7 @@ use crate::{
 use safe_fs::FileIdentity;
 use std::{
     ffi::OsStr,
-    io::{self, Read, Write},
+    io::{self, Read, Seek, Write},
     path::Path,
 };
 
