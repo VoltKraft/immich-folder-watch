@@ -55,8 +55,24 @@ the second stop. Both scans found the old and new photos unchanged and the
 peer received no duplicate. The host retained the selected checkpoint across
 the stop and verified its sequence, profile ID and both digests. Each of the
 four abrupt stops across the two platforms used a cleanly retired donor.
-Interruption with an upload in flight needs its own native trial.
 [Windows guest procedure](../../tools/rust-qa/prototype/shipping-handover/windows/README.md#power-loss-after-the-acknowledged-import-and-the-first-rust-transfer).
+
+### Upload accepted before the local mapping
+
+The `7599ce2` ordinary worker recovered a server-accepted upload whose
+first response never reached the process. On the local Windows Server 2025
+x64 and Ubuntu x64 guests, the host accepted the full original and stopped
+QEMU before acknowledging the request. On reboot the imported SQLite state
+still matched each stopped .NET donor. The repeated multipart upload received
+the same asset ID, the new
+mapping and account clock survived a further worker restart, and the peer
+saw two bodies for one new asset. The separate real Immich 3.4.2 trial
+verified HTTP 201 and HTTP 200, the original and the album on the server
+in all three sync modes. It also exercised a reply that omitted the ID
+with local deletion enabled. This covers the cut before receipt of the
+response. The account clock and mapping are subsequently written in separate
+transactions.
+[Source revisions, native evidence and package hashes](../status.md#recovering-an-upload-accepted-before-its-local-mapping).
 
 ## Baseline and provenance
 

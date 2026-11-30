@@ -47,7 +47,7 @@ def run():
     checked_seed(seed)
     emit(dict(context, event='ready', platform=native))
     active = DEST / 'active'
-    if stage == 'cut-import':
+    if stage in ('cut-import','cut-accepted'):
         assert not DEST.exists() and not SECOND.exists()
         package = TRIAL['unpack_package']()
         # The installation is an input to the crash trial. Finish writing its members first.
@@ -56,6 +56,10 @@ def run():
                 os.fsync(member.fileno())
         imported = invoke(DEST, 'import-legacy', SOURCE)
         assert not imported['alreadyImported'] and imported['importedProfile']['configSha256'] == seed['files']['config.yaml'][1]
+        if stage == 'cut-accepted':
+            accepted = runpy.run_path(str(Path(__file__).with_name('accepted_guest.py')))
+            accepted['trial'](context, seed, dict(imported=imported, packageSha256=package['sha256']))
+            return
         expect_cut(context, imported=imported, packageSha256=package['sha256'])
     previous = json.loads((DISC / 'previous.json').read_bytes())
     assert previous['boot'] != context['boot'] and previous['seedSha256'] == context['seedSha256']
@@ -69,6 +73,10 @@ def run():
     assert json.loads((registry / 'installed-profile-v1.json').read_bytes()) == record
     assert json.loads((DEST / 'legacy-import.json').read_bytes()) == record
     assert not (DEST.parent / record['stagingName']).exists()
+    if stage == 'recover-accepted':
+        accepted = runpy.run_path(str(Path(__file__).with_name('accepted_guest.py')))
+        accepted['trial'](context, seed, previous)
+        return
     description = invoke(DEST, 'describe')
     assert description['revision'] == seed['revision'] and description['hasApiKey']
     assert description['sources'][0]['path'] == str(MEDIA)

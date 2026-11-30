@@ -21,7 +21,7 @@ def memory():
     return dict(availableMiB=available, **pressure)
 
 
-def arguments(iso, fd):
+def arguments(iso, fd, upload_peer):
     args = ['qemu-system-x86_64', '-name', 'ifw-prototype-qa', '-nodefaults', '-no-user-config',
             '-machine','q35,accel=kvm', '-cpu','host,hv-relaxed=on,hv-vapic=on,hv-spinlocks=0x1fff,hv-time=on',
             '-smp','4', '-m','2048M', '-drive','if=pflash,unit=0,format=qcow2,readonly=on,file='+str(HOST['FIRMWARE']),
@@ -32,11 +32,25 @@ def arguments(iso, fd):
             '-device','qemu-xhci,id=pointusb', '-device','usb-tablet,bus=pointusb.0', '-device','VGA,vgamem_mb=32,xres=1440,yres=900',
             '-device','pcie-root-port,id=rdpbridge,bus=pcie.0,chassis=7', '-display','none', '-nic','none', '-rtc','base=localtime',
             '-qmp','unix:monitor.sock,server=on,wait=off', '-serial','file:serial.log', '-D','qemu.log']
+    if upload_peer:
+        args += ['-serial','unix:peer.sock,server=on,wait=off']
     HOST['SLOT'].validate(args)
     return [*args, '-add-fd', f'fd={fd},set=0,opaque=ifw-guest-slot']
 
 
-def observe(work, out, cfg, child, pidfd):
+def cut(work, out, child, pidfd, receipt):
+    arrival = time.monotonic_ns()
+    stats, = [d['stats'] for d in qmp(work,'query-blockstats') if d.get('device') == 'windows']
+    assert stats['flush_operations'] > 0 and stats['wr_bytes'] > 0
+    save(out/'ack.json', receipt)
+    signal.pidfd_send_signal(pidfd, signal.SIGKILL)
+    sent = time.monotonic_ns()
+    assert child.wait(timeout=15) == -signal.SIGKILL
+    save(out/'cut.json', dict(signal=signal.SIGKILL, observedNs=arrival, sentNs=sent,
+                              childPid=child.pid, diskFlushes=stats['flush_operations']))
+
+
+def observe(work, out, cfg, child, pidfd, upload_peer):
     deadline = time.monotonic() + 1000
     while not (work / 'monitor.sock').is_socket():
         assert child.poll() is None and time.monotonic() < deadline
@@ -51,6 +65,11 @@ def observe(work, out, cfg, child, pidfd):
     print('Ready for the disconnected standard-user console', flush=True)
     offset = 0
     ready = None
+    baseline = None
+    peer = None
+    if upload_peer:
+        cls = runpy.run_path(str(Path(__file__).with_name('accepted_peer.py')))['HostPeer']
+        peer = cls(work, out, cfg, save)
     last_sample = 0
     pressure_samples = 0
     while time.monotonic() < deadline:
@@ -79,25 +98,32 @@ def observe(work, out, cfg, child, pidfd):
                 save(out/'ready.json', ready)
                 continue
             assert ready and ready['boot'] == receipt['boot'] and ready['seedSha256'] == receipt['seedSha256']
-            if cfg['stage'] == 'recover-transfer':
-                assert receipt['event'] == 'recovered' and receipt['repeatedUploads'] == 0
+            if peer and receipt['event'] == 'baseline':
+                assert baseline is None
+                baseline = receipt
+                save(out/'baseline.json', baseline)
+                continue
+            if cfg['stage'] == 'recover-accepted':
+                assert receipt['event'] == 'recovered' and peer.count == 1 and receipt['laterUploadRequests'] == 0
+                assert json.loads((out/'peer-response.json').read_bytes()) == receipt['replies'][0]
+            if cfg['stage'] in ('recover-transfer', 'recover-accepted'):
+                assert receipt['event'] == 'recovered'
+                if not peer:
+                    assert receipt['repeatedUploads'] == 0
                 save(out/'recovered.json', receipt)
                 qmp(work, 'system_powerdown')
                 assert child.wait(timeout=120) == 0
                 return
-            arrival = time.monotonic_ns()
             assert receipt['event'] == 'ack' and receipt['imported']['alreadyImported'] == (cfg['stage'] == 'cut-transfer')
             if cfg['stage'] == 'cut-transfer':
                 assert receipt['scan']['uploaded'] == 1 and receipt['checkpoint']['sequence']
-            stats, = [d['stats'] for d in qmp(work,'query-blockstats') if d.get('device') == 'windows']
-            assert stats['flush_operations'] > 0 and stats['wr_bytes'] > 0
-            save(out/'ack.json', receipt)
-            signal.pidfd_send_signal(pidfd, signal.SIGKILL)
-            sent = time.monotonic_ns()
-            assert child.wait(timeout=15) == -signal.SIGKILL
-            save(out/'cut.json', dict(signal=signal.SIGKILL, observedNs=arrival, sentNs=sent,
-                                       childPid=child.pid, diskFlushes=stats['flush_operations']))
+            cut(work,out,child,pidfd,receipt)
             return
+        if peer:
+            accepted = peer.poll(baseline)
+            if accepted:
+                cut(work,out,child,pidfd,accepted)
+                return
         time.sleep(.01)
     raise TimeoutError('Private Windows console trial timed out')
 
@@ -109,7 +135,8 @@ def main():
     args = parser.parse_args()
     out, parent = args.stage_dir.resolve(strict=True), args.parent_control.resolve(strict=True)
     cfg = json.loads((out/'inputs.json').read_bytes())
-    assert cfg['stage'] in ('cut-import','cut-transfer','recover-transfer')
+    upload_peer = cfg['stage'] in ('cut-accepted','recover-accepted')
+    assert upload_peer or cfg['stage'] in ('cut-import','cut-transfer','recover-transfer')
     assert HOST['digest'](out/'inputs.iso') == cfg['dvdSha256']
     base = Path((parent/'disk-location').read_text()).resolve(strict=True)
     assert base.parent == QA and base.name.startswith('prototype-')
@@ -138,10 +165,10 @@ def main():
         shutil.copyfile(parent/'console.py', control/'console.py')
         subprocess.run(['qemu-img','create','-q','-f','qcow2','-F','qcow2','-b',str(paths[0]),work/'overlay.qcow2'],check=True)
         shutil.copyfile(base/'uefi.qcow2',work/'uefi.qcow2')
-        command = arguments(out/'inputs.iso',fd)
+        command = arguments(out/'inputs.iso',fd,upload_peer)
         save(control/'command.json', command)
         with HOST['supervised_guest'](command,work,cfg['stage'],fd) as (child,pidfd):
-            observe(work,out,cfg,child,pidfd)
+            observe(work,out,cfg,child,pidfd,upload_peer)
         assert before == {str(p): HOST['metadata'](p) for p in paths}
         save(out/'stopped.json',dict(backingsPreserved=True, parent=str(base), observation=cfg['stage']))
 

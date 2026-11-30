@@ -48,6 +48,22 @@ or deletion requests. The native result is
 (SHA-256 `e442a2875cd59004bc73d469e62004250b4dfb1012b4dd99a4b810ba0f6a0ec6`).
 [Cold-boot procedure](../tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md#upload-accepted-before-its-local-mapping).
 
+The corresponding Windows archive is
+`artifacts/rust/prototype/7599ce2/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `97130eaa52bb179d0e89ba07d2d88d44570025d223eeaf3f111c7dc5e8d2933b`).
+On the local Windows Server 2025 x64 VM the host accepted all 68 bytes of
+the new photo, withheld HTTP 201 and cut power. The cold NTFS profile still
+had the shipping WPF mapping and account clock. The host received the same
+photo a second time and returned its original ID as a duplicate. The next
+two scans found both photos unchanged. The GUI exited normally. Its separate
+empty multipart permission probe contained zero photo bytes. The two
+same-process missing-ID controls also passed, with cleanup enabled and
+disabled. The cleanup case fetched the original before removing the file.
+Both guest boots used 2048 MiB. The Windows result is
+`artifacts/rust/local-windows-server-2025-x64/20261201/accepted-before-mapping-03/verified.json`
+(SHA-256 `61006129323b7f3f7cfd233831322de1bc7f0f27a1f3e7dd786c952bb1365727`).
+[Windows cold-boot procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#power-loss-after-the-peer-accepts-an-upload-before-the-local-mapping).
+
 ### Abrupt guest loss after the installed-profile switch
 
 The portable programs at `5418da6` flush the per-user registry's parent

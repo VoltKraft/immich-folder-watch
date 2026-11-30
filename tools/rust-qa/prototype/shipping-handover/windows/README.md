@@ -215,3 +215,53 @@ The host replay at
 `artifacts/rust/local-windows-server-2025-x64/20261130/installed-profile-powercut-01/verified.json`
 has SHA-256
 `8329d571f9201b44d1f60eeeb949fa85bd8e1e11d471eef0c0396657556951ee`.
+
+### Power loss after the peer accepts an upload, before the local mapping
+
+Use the stopped, MSI-retired WPF donor and the same compiler archive and
+portable ZIP arguments as above. Each stage boots a new 2048 MiB Windows
+x64 overlay. The standard account runs its `D:\run.cmd` from the sealed
+test DVD.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+pair=(--revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha" --gui "$gui_zip" --gui-sha256 "$gui_sha")
+python3 -B "$tests/import_disc.py" cut-accepted "$out/cut-accepted" "${pair[@]}" --package "$portable_zip"
+python3 -B "$tests/powercut_host.py" "$out/cut-accepted" "$retired_overlay_control"
+python3 -B "$tests/import_disc.py" recover-accepted "$out/recover-accepted" "${pair[@]}" --previous-ack "$out/cut-accepted/ack.json"
+python3 -B "$tests/powercut_host.py" "$out/recover-accepted" "$out/cut-accepted/runtime-control"
+python3 -B "$tests/verify_accepted.py" "$out" "$wpf_seed_receipt" "$portable_zip"
+```
+
+The packaged worker imports the donor, recognizes the shipping upload and
+finds one new original. Its loopback HTTP endpoint forwards the complete
+multipart body to the host on a second serial port. A separate serial port
+carries the native observations. The VM has no network adapter. The
+[host peer](accepted_peer.py) parses the modern upload, persists the exact
+bytes and its generated asset ID, and withholds the HTTP reply. The
+supervisor then cuts power. The cold boot reads SQLite before invoking the
+worker and checks the old mapping and account clock against WPF. The host
+peer matches the retransmitted original and returns HTTP 200 with the same
+asset ID and `duplicate`. Two further native scans must skip both originals.
+This peer models the current-server responses observed separately with the
+[real Immich fixture](../../accepted_upload.py).
+
+The recovery DVD also exercises an incomplete success reply on two isolated
+album profiles. The first 201 lacks an asset ID. The worker must leave
+the original, mapping and clock untouched. After the duplicate reply
+identifies the asset, the same running watcher assigns it once. With cleanup enabled it
+also verifies the original from the peer before removing the local file.
+
+The Windows Server 2025 x64 trial at `7599ce2` cut its 2048 MiB guest
+31.9 ms after the host committed the full original. The next boot recovered
+the same asset ID from the duplicate response and advanced the account
+clock. The two boots sent two originals and the peer created one asset.
+Two later scans and an ordinary desktop launch sent zero further originals.
+The GUI made one separate empty multipart permission probe. Both missing-ID
+album tests retried inside the same watcher and assigned the asset once.
+The cleanup case read back the original before removing it. Windows shut
+down normally and released the VM slot. The tested ZIP has SHA-256
+`97130eaa52bb179d0e89ba07d2d88d44570025d223eeaf3f111c7dc5e8d2933b`.
+The host replay at
+`artifacts/rust/local-windows-server-2025-x64/20261201/accepted-before-mapping-03/verified.json`
+has SHA-256 `61006129323b7f3f7cfd233831322de1bc7f0f27a1f3e7dd786c952bb1365727`.
