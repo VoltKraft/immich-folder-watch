@@ -83,6 +83,23 @@ Add `--native-worker` to the DVD to exercise the native file watcher, online
 and offline status changes, removal of an asset from a single album and
 operation progress across three batches.
 
+## Read both sides of a recoverable deletion
+
+Use the worker extracted from the portable archive, the .NET runtime and
+the native `StorageReadback.dll` from the shipping comparison. Supply a
+new private output directory for the synthetic media, both sealed generations
+and the two independent C# readbacks.
+
+```sh
+python3 -IB tools/rust-qa/prototype/checkpoint_deletion.py /path/to/immich-folder-watch-worker \
+  --dotnet /path/to/dotnet --reader /path/to/StorageReadback.dll --output /private/new-directory
+```
+
+The observer moves the uploaded file out of the watched folder, retains
+a separate copy of its bytes, and removes the original. It compares the
+exact trash request, tombstone lifetime, account clock and unchanged control
+file across the two exports.
+
 ## Native filesystem wakeups in the ordinary worker
 
 Run the private worker trial with the helper and worker from the same revision.

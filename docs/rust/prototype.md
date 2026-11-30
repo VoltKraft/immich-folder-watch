@@ -216,6 +216,10 @@ technical log messages appear in English with the German interface selected.
 
 Use a separate test profile throughout. Migration of an installed .NET
 profile and recovery after abrupt machine loss are still under qualification.
+On GNOME the folder editor displays the path returned by the chooser,
+including a Documents portal path when the chooser supplies a grant. On
+Windows the portable editor uses its ordinary palette in high-contrast
+mode. Start at login is available under Settings and is initially off.
 
 The repository [status record](../status.md) tracks the observed desktop results,
 remaining features and platform checks. The prototype does not select a stable

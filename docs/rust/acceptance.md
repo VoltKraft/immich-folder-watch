@@ -56,7 +56,7 @@ The [RW-01 feature/lifecycle mapping](rw01-parity.md),
 | --- | --- | --- |
 | RW-01 | Accepted 2026-11-20 | [Four native reference runs and reviewed corpora](rw01-native-reference.md), plus the feature, security and lifecycle cases above |
 | RW-02 | In progress | [Four native filesystem, lifecycle-policy and scalar runs](rw02-filesystem.md#four-native-hosts), [legacy codecs](rw02-legacy.md), [storage and WAL](rw02-storage-inputs.md), [fault recovery](rw02-storage-faults.md), [combined graph and offline relink](rw02-combined-profile.md), [native Windows](rw02-windows-window.md#windows-results-at-ead9fb3), [native Ubuntu](rw02-native-gui.md#ubuntu-native-results-at-ead9fb3) and [realtime transport](rw02-realtime-transport.md). The [Documents grant trials](rw02-portal-noble.md#native-ubuntu-grant-replay-at-e796d30) completed all 110 operations per architecture. The [installed Ubuntu x64 comparison](rw02-portal-noble.md#installed-patch-and-rollback-on-the-same-native-guest) passed upgrade, contention and rollback. The [stack decision](rw02-stack-decision.md) records the remaining native requirements. |
-| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates mappings](#rw-03-ordinary-file-mapping-writes) and [reads a source or a single file](#rw-03-source-and-file-mapping-reads). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check and can publish an approved change on [private Linux](#applying-checked-settings-on-a-private-linux-profile) and [private Windows](#applying-checked-settings-on-a-private-windows-profile) profiles. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. Live admission, recovery after sync, independent safe-fs review and remaining native tests are open. |
+| RW-03 | In progress | The [product adapter](#rw-03-album-ownership-and-repair-records) reads all four v1 tables and exchanges album writes with C# on four native targets. [Repair transaction trials](#rw-03-timestamp-repair-transactions) exercise the pending journal and original mapping. The [pinned WAL backup](#rw-03-product-wal-backup) preserves both committed generations, and the [initializer](#rw-03-initialization-of-existing-databases) holds its SQLite writer reservation across the [legacy backup](#rw-03-backup-before-initializing-an-older-profile), schema changes and one-time history backfill. The [bounded database worker](#rw-03-recording-successful-transfers) records completion times and [expires tombstones](#rw-03-expiration-of-stored-tombstones) on all four targets. The product [inserts and updates mappings](#rw-03-ordinary-file-mapping-writes) and [reads a source or a single file](#rw-03-source-and-file-mapping-reads). Its [application storage session](#rw-03-storage-startup-on-the-initialized-sqlite-connection) starts the worker on the connection that initialized the admitted profile. The [settings session](#holding-the-profile-through-an-application-check) retains the original configuration through a connection check and can publish an approved change on [private Linux](#applying-checked-settings-on-a-private-linux-profile) and [private Windows](#applying-checked-settings-on-a-private-windows-profile) profiles. The [paired recovery API](#rw-03-paired-configuration-and-database-recovery) restores an original configuration and database into a fresh private profile. The [ordinary x64 worker](#paired-recovery-after-ordinary-x64-transfers) exports settings and state after real transfers on a private profile. Installed-profile admission, writable rollback, independent safe-fs review and remaining native results are open. |
 | RW-04 | Not started | RW-03 accepted; all upload modes/order/filter/retry/history and differential protocol/crash evidence |
 | RW-05 | Not started | RW-04 accepted; complete bidirectional reconciliation, repairs, tombstones, realtime and deletion gates |
 | RW-06 | Not started | RW-03 interfaces and RW-05 acceptance; full GUI/DE/EN/accessibility/performance plus isolated second desktop consumer |
@@ -378,6 +378,57 @@ has SHA-256 `1c1c6e962ee9eec80205375d9f1352dd5d5d85c666a7915fab64292b595847d1`.
 The product initializer below now holds this reservation through commit.
 Platform ownership, stable database identity and legacy worker handover
 have independent gates.
+
+### Paired recovery after ordinary x64 transfers
+
+At `76381e6` the packaged worker accepted `scan --checkpoint` and
+`watch --checkpoint` on private x64 Linux and Windows profiles. An ordinary
+upload and download took the SQLite history from zero mappings to two.
+After the worker stopped, a new process exported each selected generation
+with `restore-copy`. Both shipping .NET 10.0.12 readers reopened both
+generations. They reproduced the saved YAML, the list and individual mapping
+reads, the empty repair queue and the account clock at 100 ns resolution.
+The live files, media and sealed originals retained their original bytes.
+[Reproduce the paired transfer trial](../../tools/rust-qa/prototype/checkpoint.py).
+
+Eight recovery cases per host included independent exports with absent live
+files and with malformed live YAML. An unknown profile, a prospective watched
+export path, an interrupted settings transaction, a foreign profile and an
+incomplete generation were refused before any output directory was created.
+On NTFS the new directory had a protected DACL for its owner, SYSTEM and
+Administrators. Both exported files inherited those entries. An additional
+Guests entry granted on the synthetic parent did not reach the copy.
+[Damaged-profile cases](../../tools/rust-qa/prototype/checkpoint_recovery.py) ·
+[NTFS access checks](../../tools/rust-qa/prototype/checkpoint_acl.py).
+
+On Linux two actual bind mounts exposing the profile through a watch source
+blocked export. An unrelated nsfs mount with a non-path kernel root allowed it
+in four fresh trials. The earlier `52bf81d` worker rejected that valid export.
+In a separate trial the server received the upload but SQLite refused the mapping
+write. Stopping the watcher then failed and left only its startup backup.
+[Linux mount test](../../tools/rust-qa/prototype/checkpoint_mount.py).
+
+A separate [recoverable deletion trial](../../tools/rust-qa/prototype/checkpoint_deletion.py)
+used the same two packaged x64 workers. Moving the uploaded original out of
+the watched folder preserved the active Immich asset. After the observer kept
+an independent copy of the bytes and removed the original, the server
+received one trash request for that asset with `force=false`. Both platforms
+exported the before and after generations. C# read back the same mapping
+row ID and asset ID, a tombstone with expiry exactly 120 seconds after the
+deletion, the unchanged account clock and the untouched control file. Neither
+export made an API request. The Linux `checkpoint-deletion/result.json`
+has SHA-256 `84d8f2f84f1fd9e26494198996404fd60af332768c037f82188478f5967fcda5`.
+The Windows `deletion/guest.json` has SHA-256
+`24cdaafeb7110819961cf84661a9ccc12df945a52ada25504e1814359ebf9b3a`.
+
+The Linux receipt `artifacts/rust/prototype/76381e6/checkpoint/checkpoint-result.json`
+has SHA-256 `7c03d1a086e284a905739999a076f5334bea34593128649bba317fcb02598ed6`.
+In `artifacts/rust/local-windows-server-2025-x64/20261130/prototype-win-76381e6/checkpoint/`
+the standard-user report has SHA-256
+`e2087c8942b4d5892e0fb287017f70ca4b119aec7e919fbc86544dd1273efef1` and its raw
+evidence ZIP has SHA-256 `3bed68b046e4f06938d8389b3b5cc963a47d27c5f98e73dd99a248eb210861d1`.
+The private copy can be inspected independently. Resuming an installed
+writer after intervening server or media changes requires separate trials.
 
 ### RW-03 paired configuration and database recovery
 

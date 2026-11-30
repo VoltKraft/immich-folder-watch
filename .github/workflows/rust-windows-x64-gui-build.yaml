@@ -23,7 +23,8 @@ on:
       - 'rust/Cargo.toml'
       - 'rust/crates/desktop-lifecycle/**'
       - 'rust/assets/fonts/**'
-      - 'rust/desktop/**'
+      # Portable packages verify that the desktop and worker came from the same commit.
+      - 'rust/**'
       - 'rust/audit/gui*'
       - 'rust/audit/notices/**'
       - 'rust/toolchain-inputs.json'

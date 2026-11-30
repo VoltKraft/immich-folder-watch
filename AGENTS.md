@@ -33,7 +33,10 @@ with the packaged worker on both x64 systems. Verify [album removal](tools/rust-
 For a [post-transfer recovery copy](docs/rust/prototype.md#recover-a-saved-state-after-transfers),
 compare both generations through the [shipping readers](tools/rust-qa/prototype/checkpoint.py).
 Exercise a [Linux bind mount](tools/rust-qa/prototype/checkpoint_mount.py) and the
-inherited NTFS permissions on the local x64 VM.
+inherited NTFS permissions on the local x64 VM. For a
+[checkpoint after a local deletion](tools/rust-qa/prototype/checkpoint_deletion.py),
+verify the recoverable Immich trash request and read both generations with
+the shipping mapping and account-clock readers.
 RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
 Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
 `main` retains the shipping .NET baseline until a separately selected integration.

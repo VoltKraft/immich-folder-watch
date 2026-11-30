@@ -1,5 +1,57 @@
 # Project Status
 
+The current [portable Rust prototype](rust/prototype.md) is `76381e6`.
+Extract the complete archive for your system and start the desktop with a
+private test profile. The packages contain the desktop, worker, notices,
+compiler receipts and SHA-256 checksums.
+
+| Local archive under `artifacts/rust/prototype/76381e6/` | SHA-256 |
+| --- | --- |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `1bcdcfa6e6cdaf783932a71d1888dfaa98c45acfbdacb4b18226afebf84a3c2b` |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `f4c1ebc183d1ad25b9eb6d5f4425d795b24f09d1b26384d694d1fc1efd897a9e` |
+
+The packaged GNOME Wayland desktop and eleven Linux worker scenarios passed.
+An isolated Immich 3.4.2 server preserved the original after upload,
+returned the same bytes on download and kept one asset after restart.
+The Fedora x64 workspace run passed 344 checks with four private TLS cases
+ignored. A standard user extracted and launched the Windows package in the
+local Windows Server 2025 desktop VM. Its default profile reopened.
+The Windows worker, tray and editor trials passed. The first live editor
+observer timed out looking for Explorer after Open logs. A repeat on the
+same desktop and worker executables identified the Explorer window for the
+private log directory. Connection checks, a rejected live edit and the
+subsequent restart also passed in that repeat.
+
+On both x64 systems the ordinary worker sealed the settings and database
+after an upload and download. Two shipping .NET readers reopened the
+original and later generations. A selected copy remained accessible if the
+live database was missing or the live YAML was malformed. An interrupted
+settings save required inspection. The Linux worker also exported with a
+container network namespace mounted and refused two mounts exposing the
+private profile through a watched directory. Both x64 workers preserved
+the server original while a photo was only moved. After the observer
+removed that original, the worker requested recoverable trash for the
+single asset. A new shipping reader reopened each generation and
+confirmed a 120-second tombstone with the same row ID and account clock.
+[Recovery commands](rust/prototype.md#recover-a-saved-state-after-transfers) ·
+[Native recovery results](rust/acceptance.md#paired-recovery-after-ordinary-x64-transfers).
+
+In this build a separate upload inbox or a source mapping subfolders to
+albums keeps a local file in place when it disappears from a named album.
+The immediate x64 follow-up is to distinguish independent sources and to
+show the original folder name when GNOME returns a document grant.
+Windows high-contrast colors remain open. [Prototype limitations](rust/prototype.md#prototype-limitations).
+
+The full release candidate remains open. A later storage milestone is
+writable handover to the installed application after deletion or timestamp
+repair on a disposable profile. The two HTTP Digest proxy findings remain
+open by user decision. The `ab0f9a8` CodeQL database also missed an expansion
+in the async watch loop. A private source experiment expanded all three
+Tokio selection macros on both configurations. Full analysis of the product
+change is pending. ARM and additional desktops are deferred for the prototype.
+
+## Earlier x64 prototype
+
 The [first Rust prototype](rust/prototype.md) has portable Windows x64
 and GNOME Linux x64 builds at `549db5ffff642fa3fbe07f41f0403fcb5dd4110c`.
 Each archive contains the ordinary desktop, its worker, compiler receipts,

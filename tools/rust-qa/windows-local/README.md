@@ -112,7 +112,9 @@ The ZIP matched the guest's serial SHA-256
 The [x64 GUI compiler](../../../.github/workflows/rust-windows-x64-gui-build.yaml)
 uses the reviewed GUI lockfile, reconstructed source trees and fonts. It
 builds the ordinary GUI and all Cargo test executables for the library,
-application and integration targets. Download both original ZIPs for the
+application and integration targets. Changes to the Rust product sources
+trigger both prototype compilers, including changes confined to the worker.
+The portable package verifies the desktop and worker revision. Download both original ZIPs for the
 same revision and check their Actions digests. The
 `rust-gui-tests-windows-x64-` archive is the input to this guest command.
 

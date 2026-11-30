@@ -279,8 +279,11 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         ])
         tray = (WORKFLOWS / tray_compiler).read_text()
         paired_filters = re.findall(r"^      - '(.*)'$", gui.split("  workflow_dispatch:", 1)[0], re.M)
-        self.assertEqual(paired_filters.count("rust/desktop/**"), 1)
-        self.assertEqual([p for p in paired_filters if p != "rust/desktop/**"],
+        # Both portable archives must exist even for a worker-only source change.
+        worker_filters = re.findall(r"^      - '(.*)'$", source.split("  workflow_dispatch:", 1)[0], re.M)
+        self.assertIn("rust/**", worker_filters)
+        self.assertEqual(paired_filters.count("rust/**"), 1)
+        self.assertEqual([p for p in paired_filters if p != "rust/**"],
                          re.findall(r"^      - '(.*)'$", tray.split("  workflow_dispatch:", 1)[0], re.M))
         for required in ("tools/rust-qa/yaml/**", "tools/rust-qa/performance/worker/**",
                          "tools/rust-qa/windows-cpu-paint/**", "tools/rust-qa/gui/**",
