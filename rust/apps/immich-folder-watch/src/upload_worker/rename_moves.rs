@@ -1,5 +1,5 @@
-//! Session-only evidence for same-directory renames after the open-file budget is full.
-//! These observations can move one SQLite mapping. They cannot authorize media deletion.
+//! Bounded session evidence for mapped files outside the first open-file observations.
+mod unlink;
 use super::moves::LocalFile;
 use super::reconcile::{OtherSources, RemoteFile, problem};
 use super::*;
@@ -13,6 +13,7 @@ struct Witness {
     identity: FileIdentity,
     fingerprint: Fingerprint,
     synchronized: UtcTicks,
+    unlink: Option<unlink::Observation>,
 }
 
 enum Proof {
@@ -84,7 +85,7 @@ impl Witness {
 
     fn charge(path: &Path, asset: &str) -> usize {
         // Include two maximum-size kernel handles, map slots and owned text.
-        768 + path.as_os_str().len() + asset.len()
+        1024 + 2 * path.as_os_str().len() + asset.len()
     }
 }
 
@@ -93,6 +94,7 @@ pub(super) struct Index {
     bytes: usize,
     limit: usize,
     cursor: usize,
+    unlink_pool: unlink::Pool,
 }
 
 impl Index {
@@ -102,6 +104,7 @@ impl Index {
             bytes: 0,
             limit: (32 << 20) / sync_sources.max(1),
             cursor: 0,
+            unlink_pool: unlink::Pool::default(),
         }
     }
 
@@ -122,18 +125,47 @@ impl Index {
         selected: &LocalFile<'_>,
         #[cfg(windows)] window: Option<&safe_fs::watch::RenameWindow>,
     ) {
-        if let Some(previous) = self.entries.get(&key)
+        let Some(name) = path.file_name() else { return };
+        if let Some(previous) = self.entries.get_mut(&key)
             && previous.asset == asset
             && previous.synchronized == synchronized
             && previous.fingerprint == fingerprint
         {
             // Do not rebind a mapping to a replacement. An event-based witness
             // may refresh its mark while the old file is still at its name.
-            if previous.identity != identity || matches!(previous.proof, Proof::Generation { .. }) {
+            if previous.identity != identity {
+                if let Some(obs) = &mut previous.unlink {
+                    obs.reject();
+                }
+                return;
+            }
+            if let Proof::Generation {
+                file,
+                parent: expected_parent,
+            } = &previous.proof
+            {
+                // Re-arm after a move back only for the same file and parent generations.
+                if previous
+                    .unlink
+                    .as_ref()
+                    .is_none_or(unlink::Observation::needs_rearm)
+                {
+                    let _ = selected.on_current(parent, name, |held| {
+                        if held.rename_token()?.as_ref() == Some(file)
+                            && parent.rename_token()?.as_ref() == Some(expected_parent)
+                        {
+                            previous.unlink.take();
+                            previous.unlink = self
+                                .unlink_pool
+                                .observe(parent, path, held, true, fingerprint)
+                                .ok();
+                        }
+                        Ok(())
+                    });
+                }
                 return;
             }
         }
-        let Some(name) = path.file_name() else { return };
         if !self.contains(&key) && self.bytes + Witness::charge(&key, asset) > self.limit {
             return;
         }
@@ -156,7 +188,30 @@ impl Index {
         }) else {
             return;
         };
-        self.remove(&key);
+        // Windows refreshes its native rename mark independently of the continuous unlink pin.
+        let mut unlink = self
+            .remove(&key)
+            .filter(|w| {
+                w.asset == asset
+                    && w.synchronized == synchronized
+                    && w.fingerprint == fingerprint
+                    && w.identity == identity
+            })
+            .and_then(|w| w.unlink);
+        if unlink.is_none() {
+            unlink = selected
+                .on_current(parent, name, |held| {
+                    self.unlink_pool.observe(
+                        parent,
+                        path,
+                        held,
+                        matches!(selected, LocalFile::Restored(_)),
+                        fingerprint,
+                    )
+                })
+                .ok()
+                .flatten();
+        }
         self.insert(
             key,
             Witness {
@@ -165,6 +220,7 @@ impl Index {
                 identity,
                 fingerprint,
                 synchronized,
+                unlink,
             },
         );
     }
@@ -192,6 +248,57 @@ impl Index {
                 false
             }
         });
+        self.unlink_pool.prune();
+    }
+
+    pub(super) fn release_unlinked(&mut self) {
+        for witness in self.entries.values_mut() {
+            if let Some(observation) = &mut witness.unlink {
+                observation.release(witness.fingerprint.size);
+            }
+        }
+    }
+
+    pub(super) fn deletion_digest(
+        &self,
+        key: &Path,
+        row: &SyncEntry,
+        parent: &Directory,
+    ) -> io::Result<Option<Option<&str>>> {
+        match self
+            .entries
+            .get(key)
+            .filter(|w| w.matches(row))
+            .and_then(|w| w.unlink.as_ref())
+        {
+            Some(witness) => witness.removed(parent),
+            None => Ok(None),
+        }
+    }
+
+    pub(super) fn forget(&mut self, key: &Path) {
+        self.remove(key);
+    }
+
+    pub(super) fn saw_name(&mut self, key: &Path) {
+        if let Some(obs) = self.entries.get_mut(key).and_then(|w| w.unlink.as_mut()) {
+            obs.saw_name();
+        }
+    }
+
+    pub(super) fn check_occupant(&mut self, key: &Path, held: &VerifiedFile) {
+        let Some(witness) = self.entries.get_mut(key) else {
+            return;
+        };
+        let Some(obs) = &mut witness.unlink else {
+            return;
+        };
+        if witness.identity != held.identity()
+            || matches!(&witness.proof, Proof::Generation { file, .. }
+                if held.rename_token().ok().flatten().as_ref() != Some(file))
+        {
+            obs.reject();
+        }
     }
 }
 
@@ -401,10 +508,11 @@ impl Source {
                 report.error(&self.path.join(&target), &error.message);
                 continue;
             }
-            let moved = self
+            let mut moved = self
                 .rename_index
                 .remove(&old_key)
                 .expect("verified original witness");
+            moved.unlink = None;
             self.rename_index.insert(dest_key, moved);
             self.missing_since.remove(&old_key);
             return Ok(true);

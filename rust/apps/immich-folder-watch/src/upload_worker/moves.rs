@@ -64,6 +64,18 @@ enum FileState {
 }
 
 impl ConfirmedLocal {
+    pub(super) fn saw_live_name(&mut self) {
+        if self.was_unlinked() {
+            self.file = FileState::Replaced;
+        }
+    }
+
+    pub(super) fn check_occupant(&mut self, identity: FileIdentity) {
+        if !self.identifies(identity) {
+            self.file = FileState::Replaced;
+        }
+    }
+
     pub(super) fn identifies(&self, identity: FileIdentity) -> bool {
         matches!(&self.file, FileState::Present { observation, .. } if observation.identity() == identity)
     }

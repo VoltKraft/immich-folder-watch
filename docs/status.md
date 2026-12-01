@@ -2,6 +2,34 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Local removal in an album with more than 256 photos
+
+The `f283d0e` native packages preserved the 257th asset after a real local
+unlink. The packaged GNOME watcher reported 256 unchanged and one failed entry
+after restart. Its independent Immich 3.4.2 trial verified the original bytes
+of all 257 assets and their album memberships. The Linux controls are under
+`artifacts/rust/prototype/f283d0e/{large-folder-deletion-control,gnome-large-deletion-control,large-deletion-real-immich-control}`.
+The original Windows x64 result on local NTFS is
+`artifacts/rust/local-windows-server-2025-x64/20261201/large-album-f283d0e/product/guest.json`
+(SHA-256 `7750d1740e694e99c1157aeae65383c95776f09b8803cda24a113d622398034d`).
+
+On the local Windows standard account, FileStandardLinkInformation reported
+zero accessible links after the actual last unlink and one accessible link
+when another name still reached the same delete-pending file. The result
+held for DeleteFileW and classic disposition as well as a moved original.
+`artifacts/rust/local-windows-server-2025-x64/20261201/large-album-f283d0e/link-info/guest.json`
+has SHA-256 `4ea763de3842525154f35607411609ffab14a6fc1577bc2a4928d36cd92c45b5`.
+[Native link-count fields](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-file_standard_link_information).
+
+The worker now observes additional files within the existing session index.
+The Linux development executable trashed the exact ID after the last unlink,
+preserved an outside hard link, and rejected a stale confirmation when a new
+file occupied the name during a server interruption. The returned photo's
+size and modification time matched the old row in that control. A separate
+restart with edited contents preserved the remote original after comparing
+its bytes. The local package trials follow the
+[large-folder QA procedure](../tools/rust-qa/prototype/README.md).
+
 ### First .NET import through the desktop
 
 The portable packages at `f283d0e` offer the first .NET profile import on
@@ -104,11 +132,10 @@ in the worker's recovery code. A follow-up scopes its use to the Linux
 branch. The pinned Linux workspace Clippy run passed with warnings denied.
 [Hosted feasibility run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46548148871).
 
-The next x64 synchronization gap is a local deletion in a sync album with
-more than 256 observed files. The prototype currently preserves the remote
-original when the deleted file falls outside its held set. The next trial
-needs a uniquely mapped file outside that set and a rename control on both
-native desktops. [Current deletion behavior](rust/prototype.md#prototype-limitations).
+At this package revision a local deletion outside the first 256 observed
+files still preserved the Immich original. The subsequent
+[large-album trial](#local-removal-in-an-album-with-more-than-256-photos)
+uses a uniquely mapped file and separate rename controls on both desktops.
 
 The `52b44ec` package reopened a confirmed import on both platforms. On a
 fresh GNOME account with a real signed Flatpak 3.0.4 donor and no prior

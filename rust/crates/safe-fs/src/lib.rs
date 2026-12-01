@@ -24,7 +24,13 @@ mod native;
 
 mod staging;
 pub use staging::{Download, PublishError};
+mod unlink;
+#[cfg(target_os = "linux")]
+mod unlink_linux;
+#[cfg(any(windows, test))]
+mod unlink_windows;
 pub mod watch;
+pub use unlink::{UnlinkObserver, UnlinkParent, UnlinkToken};
 
 #[cfg(windows)]
 mod legacy_config_path;
@@ -606,6 +612,11 @@ impl FileLock {
 }
 
 impl VerifiedFile {
+    /// Borrow the already selected file for streaming comparison.
+    pub fn reader(&self) -> impl Read + Seek + '_ {
+        &self.file
+    }
+
     /// Observe a generation-bearing identity without opening the name again.
     pub fn rename_token(&self) -> io::Result<Option<RenameToken>> {
         native::rename_token(&self.file)

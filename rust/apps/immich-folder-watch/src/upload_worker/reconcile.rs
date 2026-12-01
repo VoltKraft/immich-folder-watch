@@ -766,6 +766,7 @@ impl Source {
     ) -> Result<Inventory, Failure> {
         let root = self.held_root()?;
         self.release_unlinked_files()?;
+        self.rename_index.release_unlinked();
         let albums = http.list_albums().await?;
         for (id, name) in &albums {
             budget.add(0, 64 + id.len() + name.len())?;
@@ -961,10 +962,17 @@ impl Source {
                 *mapped_ids.entry(id.clone()).or_default() += 1;
             }
         }
-        self.missing_since
-            .retain(|path, _| self.confirmed.contains_key(path));
+        self.missing_since.retain(|path, _| {
+            self.confirmed.contains_key(path) || self.rename_index.contains(path)
+        });
         for remote in files {
             let canonical = self.path_key(&remote.path);
+            if remote.present {
+                self.rename_index.saw_name(&canonical);
+                if let Some(obs) = self.confirmed.get_mut(&canonical) {
+                    obs.saw_live_name();
+                }
+            }
             if deferred_renames.contains(&canonical) {
                 continue;
             }
@@ -1089,6 +1097,11 @@ impl Source {
         let witness;
         let fingerprint = if present {
             let mut held = parent.open_file(name)?;
+            let key = self.path_key(&remote.path);
+            self.rename_index.check_occupant(&key, &held);
+            if let Some(obs) = self.confirmed.get_mut(&key) {
+                obs.check_occupant(held.identity());
+            }
             if let Some(row) = row.filter(|r| r.status == EntryStatus::Synchronized) {
                 if row.asset_id.as_deref() != Some(&remote.asset.id) {
                     return Err(problem("another remote asset owns the local mapping"));
@@ -1263,31 +1276,43 @@ impl Source {
     ) -> Result<bool, Failure> {
         let relative = Path::new(&row.relative_path);
         let canonical = self.path_key(relative);
-        let Some(witness) = self.confirmed.get(&canonical) else {
-            return Err(problem(
-                "local absence was not observed in this session; remote original retained",
-            ));
-        };
-        if !unique
-            || !witness.was_unlinked()
-            || witness.fingerprint.size != row.file_size
-            || witness.fingerprint.modified != row.last_write_time_utc
-        {
+        if !unique {
             return Err(problem(
                 "other changes, sources or memberships make local deletion ambiguous; remote original retained",
             ));
         }
         let current = self.parent(relative)?;
+        let overflow_digest = if let Some(witness) = self.confirmed.get(&canonical) {
+            if !witness.was_unlinked()
+                || witness.fingerprint.size != row.file_size
+                || witness.fingerprint.modified != row.last_write_time_utc
+                || !match &witness.parent {
+                    Some(pin) => current.matches_observation(pin)?,
+                    None => root.same_directory(&current)?,
+                }
+            {
+                return Err(problem(
+                    "other changes, sources or memberships make local deletion ambiguous; remote original retained",
+                ));
+            }
+            None
+        } else {
+            self.rename_index
+                .deletion_digest(&canonical, row, &current)?
+                .ok_or_else(|| {
+                    problem(
+                        "local absence was not observed in this session; remote original retained",
+                    )
+                })?
+        };
         let name = relative
             .file_name()
             .ok_or_else(|| problem("mapping has no leaf"))?;
-        if !self.check_root(root)?
-            || !match &witness.parent {
-                Some(pin) => current.matches_observation(pin)?,
-                None => root.same_directory(&current)?,
-            }
-            || current.entry_present(name)?
-        {
+        if current.entry_present(name)? {
+            self.rename_index.saw_name(&canonical);
+            return Err(problem("local filename changed during deletion check"));
+        }
+        if !self.check_root(root)? {
             return Err(problem(
                 "directory identity or local filename changed during deletion check",
             ));
@@ -1306,7 +1331,15 @@ impl Source {
             .asset_id
             .as_deref()
             .ok_or_else(|| problem("local deletion has no asset mapping"))?;
-        if !witness.matches_trash_original(http).await? {
+        let matches = if let Some(digest) = overflow_digest {
+            http.active_original_digest(id, row.file_size).await? == digest
+        } else if let Some(witness) = self.confirmed.get(&canonical) {
+            witness.matches_trash_original(http).await?
+        } else {
+            true
+        };
+        if !matches {
+            self.rename_index.forget(&canonical);
             return Err(self.reject_restored_file(&canonical));
         }
         others
@@ -1321,20 +1354,40 @@ impl Source {
             ));
         }
         tombstone(storage, row, &self.path)?;
-        if current.entry_present(name)?
-            || !self.parent(relative)?.same_directory(&current)?
-            || !self.check_root(root)?
-        {
+        let last_check = (|| -> Result<(), Failure> {
+            if current.entry_present(name)? {
+                self.rename_index.saw_name(&canonical);
+                if let Some(obs) = self.confirmed.get_mut(&canonical) {
+                    obs.saw_live_name();
+                }
+                return Err(problem(
+                    "local file changed before sending the trash request",
+                ));
+            }
+            if !self.parent(relative)?.same_directory(&current)?
+                || !self.check_root(root)?
+                || !self.confirmed.contains_key(&canonical)
+                    && self
+                        .rename_index
+                        .deletion_digest(&canonical, row, &current)?
+                        .is_none()
+            {
+                return Err(problem(
+                    "local directory changed before sending the trash request",
+                ));
+            }
+            Ok(())
+        })();
+        if let Err(error) = last_check {
             committed(storage.try_upsert_mapping(previous))?;
-            return Err(problem(
-                "local file or directory changed before sending the trash request",
-            ));
+            return Err(error);
         }
         if let Err(error) = http.trash_asset(id).await {
             committed(storage.try_upsert_mapping(previous))?;
             return Err(error.into());
         }
         self.confirmed.remove(&canonical);
+        self.rename_index.forget(&canonical);
         self.missing_since.remove(&canonical);
         Ok(true)
     }

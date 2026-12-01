@@ -394,12 +394,19 @@ observed file removal and an unambiguous mapping. The worker retains the
 server original if multiple sources or album memberships make attribution
 uncertain. Multiple nonoverlapping folders on one volume can propagate local
 deletions when each targets a distinct album and the other sources have no
-pending changes or conflicting mappings. A live source holds up to 256 file
-handles for observing local deletions. The extra rename observations across
-all sources share a 32 MiB budget. A local deletion outside the held set
-leaves the server original intact. After a restart the worker checks the original
-bytes before propagating a deletion from a newly observed file. A missing
-file at startup cannot by itself authorize removal of the server copy.
+pending changes or conflicting mappings. For larger sources, Linux watches
+the additional files and their parent directories through inotify. On local
+NTFS, Windows keeps the selected files open with sharing enabled and checks
+how many names still refer to each file. Moving a photo out of its folder
+preserves the server original while the same file still exists. Removing the
+last name of that continuously observed file can move the mapped asset to
+the Immich trash. A replacement at the mapped name can cancel this action.
+The additional rename and deletion observations share a 32 MiB index across
+all sources. If the index or a native watch limit is reached, evidence is
+lost, or the file was already missing at startup, the server original is
+retained. A file learned from a previous session requires a content check
+against the exact Immich original before trashing. On Linux this can require
+reading existing local photos when the watcher starts.
 
 For deletion in the opposite direction, leave the photo in the Immich
 trash until the watcher has seen it there. If the photo has already been

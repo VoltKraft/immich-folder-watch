@@ -56,6 +56,14 @@ desktop start, run the [GNOME desktop trial](gnome_desktop.py) with
 `--check-startup-settings`. It observes the release hostname at a refusing
 local proxy.
 
+Run `large_folder_deletion.py /path/to/immich-folder-watch-worker` for the
+257th photo in a live, paginated sync album. Also exercise the separate
+`--move-unlink-guard`, `--replacement-guard` and `--restored-content-guard`
+cases. Check the exact soft-trash request, the surviving rows and originals,
+and the next scan. For the native desktops use `gnome_desktop.py --large-deletion trash`
+or include `windows_media.py --large-folder-deletion trash` in the offline
+VM procedure. The Windows test records the held file's accessible-link count.
+
 When correcting a guide after compilation, pass `--guide-revision` to
 `package.py` with a full descendant commit holding unchanged Rust sources.
 The guide identifies both revisions. The compiler receipts, executables,

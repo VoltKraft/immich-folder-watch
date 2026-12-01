@@ -33,6 +33,9 @@ with the packaged worker on both x64 systems. Verify [album removal](tools/rust-
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
+and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
+against a surviving outside link, a replacement and a restarted watcher.
+Run the rename trial
 with `--guards` on each packaged x64 worker. For folder-mode edits or release
 checks, also exercise `--check-startup-settings` on the private GNOME desktop.
 For permission display changes, use the [delayed GNOME check](tools/rust-qa/prototype/gnome_permissions.py)

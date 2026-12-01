@@ -624,6 +624,10 @@ pub(super) fn change_stamp(file: &File) -> io::Result<[u8; 16]> {
 }
 
 pub(super) fn is_unlinked(file: &File) -> io::Result<bool> {
+    match crate::unlink_windows::last_link_removed(file) {
+        Err(e) if matches!(e.raw_os_error(), Some(1 | 50 | 87 | 124)) => {}
+        result => return result,
+    }
     #[derive(Default)]
     #[repr(C)]
     struct StandardInfo {
@@ -647,7 +651,9 @@ pub(super) fn is_unlinked(file: &File) -> io::Result<bool> {
     {
         return Err(io::Error::last_os_error());
     }
-    Ok(status.links == 0 || (status.links == 1 && status.delete_pending != 0))
+    // Older filesystems may not implement FileStandardLinkInformation.
+    // One remaining link can still be accessible under a different name.
+    Ok(status.links == 0)
 }
 
 pub(super) fn read_pinned(pin: &File) -> io::Result<File> {

@@ -172,6 +172,14 @@ def exercise(report, inputs):
                             ("native_watch.py", "nativeWatch"), ("operation_progress.py", "operationProgress")])
         if inputs.get("largeFolderMoves"):
             scripts.extend([("large_folder_moves.py", "largeFolderMoves"), ("upload_new_stop.py", "uploadNewStop")])
+        if inputs.get("largeFolderDeletion"):
+            directory = work / "name-observation"
+            directory.mkdir()
+            report["ntfsDeleteNames"] = runpy.run_path(str(HERE / "windows_delete_name.py"))["observe"](directory)
+            scripts.extend([("large_folder_deletion.py", "largeFolderDeletion"),
+                            ("large_folder_deletion.py", "largeFolderMoveThenUnlink"),
+                            ("large_folder_deletion.py", "largeFolderReplacement"),
+                            ("large_folder_deletion.py", "largeFolderChangedOriginal")])
         if inputs.get("watchTiming"):
             scripts.extend([("remote_poll.py", "remotePoll"),
                             ("upload_new_final_inventory.py", "uploadNewFinalInventory")])
@@ -182,9 +190,17 @@ def exercise(report, inputs):
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []
                 if name == "largeFolderMoves":
                     extra = ["--guards"]
+                if name == "largeFolderMoveThenUnlink":
+                    extra = ["--move-unlink-guard"]
+                if name == "largeFolderReplacement":
+                    extra = ["--replacement-guard"]
+                if name == "largeFolderChangedOriginal":
+                    extra = ["--restored-content-guard"]
+                if script == "large_folder_deletion.py" and inputs["largeFolderDeletion"] == "preserve":
+                    extra.append("--expect-preserved")
                 result = subprocess.run([sys.executable, "-IB", HERE / script, work / WORKER, *extra],
                                         text=True, encoding="utf-8", capture_output=True, env=env,
-                                        timeout=480 if name == "largeFolderMoves" else 180)
+                                        timeout=480 if script.startswith("large_folder_") else 180)
                 if result.returncode:
                     diagnostic = result.stderr.strip() or result.stdout.strip()
                     raise RuntimeError(diagnostic[-5000:] or f"{script} exited with status {result.returncode}")
@@ -192,6 +208,12 @@ def exercise(report, inputs):
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors[name] = str(exc)
         if GUI in inputs["files"]:
+            if inputs.get("largeFolderDeletion"):
+                try:
+                    report["largeFolderDesktop"] = runpy.run_path(str(HERE / "windows_large_deletion.py"))["trial"](
+                        work / GUI, work / WORKER, work / "desktop-album", inputs["largeFolderDeletion"])
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+                    errors["largeFolderDesktop"] = repr(exc)
             if inputs.get("liveApply"):
                 try:
                     report["liveApply"] = runpy.run_path(str(HERE / "windows_live_apply.py"))["trial"](
