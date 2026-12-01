@@ -54,6 +54,15 @@ The completed report is
 `artifacts/rust/prototype/f283d0e/gnome-guided-import-10/result.json`
 (SHA-256 `88cdff071f1f009e9134a2a65b7087a5ed8c084e2aa725bbb312e37591156e14`).
 
+In a separate GNOME diagnostic, a native pointer press and release reached
+the center of Quit after a refusal. In one run the button activated and
+the dialog closed. In a paired run both the instrumented package source
+and an experimental change to the close handler received the input but
+neither activated the button. Both then exited through D-Bus Quit. The
+experiment did not resolve this intermittent behavior. The diagnostic is
+`artifacts/rust/prototype/f283d0e/gnome-import-close-diagnostic-05/result.json`
+(SHA-256 `6202a5816427757364933f816e1f2fc4f1e3c56ffb69329d9185c0181786cae6`).
+
 The Windows ZIP is
 `artifacts/rust/prototype/f283d0e/windows-x64/immich-folder-watch-windows-x64.zip`
 (SHA-256 `ca008c58baf841c7273744eaca6bbbdaecc0f65658f55e16ac36fb16001036d8`).
