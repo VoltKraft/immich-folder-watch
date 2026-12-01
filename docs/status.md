@@ -4,13 +4,77 @@
 
 ### Removing the 257th photo from an Immich album
 
-The worker now records membership for additional files in the same bounded
-index it uses for observed local moves and deletions. The running Linux
-development worker moved both the first and the 257th file into recovery
-when their membership disappeared. An edited file and a byte-identical
-replacement both stayed at their original path. The earlier packaged worker
-at `8db87c0` retained the 257th file in this trial. Both desktop package
-comparisons are in progress.
+The worker records membership for additional files in the bounded index it
+uses for observed local moves and deletions. When a photo leaves the named
+Immich album, the worker can move the same local file into recovery. An
+edited file or an independent replacement can remain at the watched path.
+In the earlier `8db87c0` package the 257th member remained at that path
+even when the local original was unchanged.
+
+The Ubuntu x64 package built from `5c2d535` is
+`artifacts/rust/prototype/5c2d535/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `d92b63a956f885f1c657f609c4d41169e182434c5eb85f8c7421acdeb409b3d5`).
+The GNOME Shell 51.1 Wayland editor stopped and restarted its watcher.
+The new watcher read the second album page three times after Start, then
+showed 256 unchanged, zero failed and zero pending. The 257th file was in
+its local recovery directory.
+The [seven worker cases](../tools/rust-qa/prototype/large_album_unassign.py)
+checked both ends of the album, a same-timestamp edit, a separate identical
+file, an album recreated under the same name, removal during a stopped
+watcher and late writes through an open handle. No case sent a server
+mutation. See `artifacts/rust/prototype/5c2d535/large-album-unassign/worker-readback.json`
+and `gnome-readback/result.json` in the same directory.
+
+On a private Immich 3.4.2 server the same worker downloaded 257 PNGs in
+two albums. Removing the memberships for SQLite rows 1 and 257 from one
+album moved both original local objects into recovery. The other 255 files
+and mappings stayed in place. All 257 assets remained active, byte-identical
+and present in the second album. Restart transferred zero files and
+reported zero errors. See
+`artifacts/rust/prototype/5c2d535/large-album-unassign/real-immich-first-and-last.json`
+(SHA-256 `3291b2e4abe12131bbe5981d45b8dc32b63fd6d592dba6e5f12a3c6080a8be35`).
+With two local mirrors and an independent active upload inbox on a separate
+private Immich server, removing one membership preserved the other mirror,
+the upload inbox and its server original. See
+`artifacts/rust/prototype/5c2d535/separate-inbox-immich.json`.
+
+After the worker sealed its post-removal checkpoint, the .NET 10.0.12
+readers reopened the restored YAML and SQLite database. They compared
+all 257 individual mappings, the complete source listing, the empty repair
+list and the account clock. Only `photo-256` had a 120-second tombstone.
+See `artifacts/rust/prototype/5c2d535/album-unassign-dotnet/result.json`
+(SHA-256 `9769edd8846eadaf3a5a348272c7b5f485ee8098d65787f2f0becc7f198695d5`).
+The native Linux workspace passed 389 tests and four optional private
+HTTPS cases. Clippy, formatting and the workspace dependency check passed.
+The separate .NET reference tests passed three cases covering a missing
+or recovered album and a watch root changed during deletion.
+
+The Windows x64 package built from the same commit is
+`artifacts/rust/prototype/5c2d535/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `c44bd83eaa379ebd3613fa17db60597cf97e3c73455bfd981f37ef51929c4ff0`).
+The local Windows Server 2025 x64 guest ran both executables from the
+verified package against its private API peer. All seven large-album
+cases and fourteen existing membership cases passed on NTFS. The first
+and 257th files retained their file IDs in recovery. A 28-byte independent
+replacement with the exact original modification time stayed in place.
+The ordinary editor stopped watcher 6104 and started watcher 5132. After
+three fresh second pages, it showed 256 unchanged, zero failed and zero
+pending. The peer received no mutation and served the same original.
+The seven local-deletion regression cases passed with the same worker.
+See `artifacts/rust/local-windows-server-2025-x64/20261201/album-unassign-5c2d535/verified.json`
+(SHA-256 `e598797195aea17af4b45642f103382139a55f5786d7e19c7912e0e9c9f5a70e`).
+The guest shut down normally and released its 2048 MiB allocation.
+Both archives passed their internal checksums for every included file.
+The independent review closed the membership, open-writer and desktop
+restart findings.
+
+The next reproduced x64 prototype gap affects local deletions with
+multiple folder modes. Starting with a named sync mirror, adding two
+separate empty `uploadNew` and `uploadAll` folders caused the same local
+unlink to keep the remote asset. With only the mirror configured, the
+worker sent one recoverable trash request. Both results were reproduced
+with the `8db87c0` and `5c2d535` Linux packages.
+See `artifacts/rust/prototype/5c2d535/mixed-local-removal-control.json`.
 
 ### Local removal in an album with more than 256 photos
 

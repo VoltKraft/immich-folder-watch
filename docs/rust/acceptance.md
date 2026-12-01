@@ -350,7 +350,32 @@ permission to remove the original asset. The native immediate-move
 case checks for the worker's actual file handle at the first successful
 download report and again before moving the file outside.
 [Large-album and Windows controls](../../tools/rust-qa/prototype/large_folder_deletion.py) ·
-[Packages, platform results and remaining x64 case](../status.md#local-removal-in-an-album-with-more-than-256-photos).
+[Packages and platform results](../status.md#local-removal-in-an-album-with-more-than-256-photos).
+
+### Remote membership removal in a 257-photo sync album
+
+The `5c2d535` worker binds the active asset and its named album to the
+observed local file and its parent. A change to the selected album ID
+invalidates earlier membership evidence for that source. Files beyond
+the first 256 use the existing bounded observation index. Recovery opens
+the original single-link file, verifies the complete album inventory and
+compares its bytes with the server original. The final membership read
+and filesystem checks run while the worker still holds that file.
+
+With the Linux x64 package and private Immich 3.4.2, removing the memberships for
+SQLite rows 1 and 257 retained both original local objects under their
+original filenames in recovery. All 257 server originals remained active
+and members of a second album. In a separate GNOME Wayland trial, the
+restarted watcher read three fresh second pages and reported 256 unchanged,
+zero pending and zero failed after the 257th membership was removed.
+The .NET 10.0.12 reader also reopened a restored checkpoint after that removal.
+On the local Windows x64 VM the original NTFS file moved to recovery.
+An independent file matching its bytes, size and timestamp retained its
+own name. The editor started a new worker that read three fresh second
+pages and reported zero failures. Neither desktop issued a server mutation
+for the removal of an album membership.
+[Native package results](../status.md#removing-the-257th-photo-from-an-immich-album) ·
+[Reproduce the trials](../../tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album).
 
 ### Pending uploadNew files after a normal Stop
 
