@@ -124,13 +124,20 @@ def shipping_readback(runtime, assembly, cwd, donor, scope, media, state, attemp
 
     config = check("--read-config-paths", b"ifw-recovery-profile-v1", {"config.yaml": donor / "config.yaml"})
     assert config["sha256"] == sha(donor / "config.yaml")
+    sources = [str(path) for path in media] if isinstance(media, (list, tuple)) else [str(media)]
     for view in ("editing", "normalized"):
-        assert config[view]["sources"] == [str(media)] and config[view]["attempts"] == attempts, config
-    fields = [{k: r[col] for k, col in FIELDS.items()} for r in sorted(state["sync_entries"], key=lambda x: x["relative_path_key"])]
-    cases = [{"account": scope, "source": str(media), "shipping": {"outcome": "list", "value": fields}},
-             {"account": scope, "source": str(media), "operation": "repairs", "shipping": {"outcome": "repairs", "value": []}}]
-    cases.extend({"account": scope, "source": str(media), "relative": row["RelativePath"],
-                  "shipping": {"outcome": "point", "value": row}} for row in fields)
+        assert config[view]["sources"] == sources and config[view]["attempts"] == attempts, config
+    cases = []
+    assert all(r["source_path"] in sources and r["account_scope"] == scope for r in state["sync_entries"])
+    for source in sources:
+        entries = sorted((r for r in state["sync_entries"] if r["source_path"] == source),
+                         key=lambda r: r["relative_path_key"])
+        fields = [{k: r[col] for k, col in FIELDS.items()} for r in entries]
+        cases.append({"account": scope, "source": source, "shipping": {"outcome": "list", "value": fields}})
+        cases.append({"account": scope, "source": source, "operation": "repairs",
+                      "shipping": {"outcome": "repairs", "value": []}})
+        cases.extend({"account": scope, "source": source, "relative": row["RelativePath"],
+                      "shipping": {"outcome": "point", "value": row}} for row in fields)
     physical = donor / "sync-state.db"
     rows = check("--product-source-reads", b"ifw-source-reads-v1", {"cases.json": cases, "csharp.db": physical}, ["native"])
     assert rows["outcomes"] == [case["shipping"]["outcome"] for case in cases]

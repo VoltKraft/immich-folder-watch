@@ -377,6 +377,25 @@ for the removal of an album membership.
 [Native package results](../status.md#removing-the-257th-photo-from-an-immich-album) ·
 [Reproduce the trials](../../tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album).
 
+### Recoverable local deletion with independent upload inboxes
+
+At `91b2f5c` the x64 worker distinguishes a witnessed local deletion from a
+move into an upload inbox or another sync mirror. It checks pending transfers,
+physical directory identities and cross-source asset IDs. When an inbox file
+has the size of the deleted original, the worker compares its held bytes
+with the exact active server asset. It rechecks directory membership and
+file identities after that comparison and the global album inventory.
+
+On Linux x64 the private API peer observed exactly one soft-trash request
+with both inboxes active. The GNOME editor then restarted monitoring with
+three unchanged files and zero failures. A later source change during the
+membership query preserved the original. The shipping .NET readers reopened
+the exported YAML, all four individual mappings, the three source lists and
+the account history. On private Immich 3.4.2 the worker left three assets active
+and all four PNG originals recoverable.
+[Native results](../status.md#local-deletion-with-two-independent-upload-inboxes) ·
+[Reproduce the trials](../../tools/rust-qa/prototype/README.md#local-mirror-deletion-with-independent-upload-inboxes).
+
 ### Pending uploadNew files after a normal Stop
 
 The x64 prototype at `245af6b` retains observed uploads across a regular

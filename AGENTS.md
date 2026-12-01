@@ -32,6 +32,9 @@ with the extracted desktop and confirm one original after restart. Exercise the
 with the packaged worker on both x64 systems. Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.
+For [local deletion with independent upload inboxes](tools/rust-qa/prototype/README.md#local-mirror-deletion-with-independent-upload-inboxes),
+verify the exact soft-trash request and all surviving mappings after restart.
+Exercise copies appearing during the global album query and local comparison.
 For [membership removal in a large album](tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album),
 check the original local file in recovery, edits through an open handle and
 the asset's surviving membership in another Immich album.

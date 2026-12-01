@@ -4,13 +4,48 @@
 
 ### Local deletion with two independent upload inboxes
 
-The `5c2d535` GNOME and Windows x64 desktops reproduced a retained active
-mirror asset after both independent inboxes uploaded successfully. The worker
-now checks each inbox's current files and saved mappings when the last name
-of a witnessed photo is removed from a named sync mirror. An initial Linux
-worker passed eleven private API cases, including independent files, exact
-duplicates, a pending upload and a same-size replacement during the server's
-membership check. The package checks and independent review are in progress.
+The `5c2d535` Windows and GNOME desktops kept the mirror asset active and
+reported a failure even after both independent inboxes had finished uploading.
+The `91b2f5c` worker checks the actual inbox files and mappings before moving
+a witnessed local deletion to the Immich trash. A pending transfer, duplicate
+asset ID or local copy of the exact original protects the server asset.
+
+The Ubuntu x64 package is
+`artifacts/rust/prototype/91b2f5c/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `d63278f6931c7c9a1a77cdb880bbaf0519907ff6ddee38dae96368c93df9f168`).
+All twelve [worker cases](../tools/rust-qa/prototype/mixed_mode_delete.py)
+passed. A new copy in a second mirror during the global album query retained
+the original. An intermediate build sent the trash request during that test.
+The Linux package also retained the asset when a 32 MiB copy entered a
+previously checked inbox during a content comparison, or a bind mount
+exposed the same empty mirror through a second source. With the conflict
+removed, each trial observed one recoverable trash request for the mapped ID.
+The GNOME Shell 51.1 Wayland UI stopped the old watcher and started a new
+one. After three fresh inventories it displayed three unchanged files, zero
+pending and zero failed.
+
+On private Immich 3.4.2, two uploads and two mirror downloads produced four
+distinct mapped IDs. After the local unlink only the selected mirror asset
+was in the trash. The API served all four original PNGs byte-for-byte, and
+a new worker transferred zero files. The .NET 10.0.12 readers reopened the
+restored YAML and SQLite checkpoint, checked all three source lists, four
+individual rows and the account clock, and found a 120-second tombstone
+only for the deleted photo. See `artifacts/rust/prototype/91b2f5c/mixed-mode/`
+and `mixed-checkpoint/result.json` in the same revision directory.
+The native Linux workspace passed 389 tests and four private HTTPS cases.
+Formatting, Clippy, dependency boundaries and three .NET reference tests
+passed. The GNOME first-run, large-album and overlapping-source regressions
+passed. The Windows package from the same commit is undergoing local testing.
+The independent review closed the secondary mirror and content comparison
+findings.
+
+The next reproduced x64 gap affects a named album containing two distinct
+photos with the same original filename. On an empty mirror the Linux
+package reported two errors for `IMG_0001.jpg` after both startup and restart.
+It downloaded the uniquely named control. The .NET reference uses the
+configured transfer order to fill the available name and preserves its mapping.
+See `artifacts/rust/prototype/91b2f5c/duplicate-name-control.json` and the
+[operator notes](rust/prototype.md#prototype-limitations).
 
 ### Removing the 257th photo from an Immich album
 

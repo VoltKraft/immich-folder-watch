@@ -394,6 +394,11 @@ matching local copy and that its original bytes remain recoverable.
 
 ## Prototype limitations
 
+Two distinct assets in the same album can have the same original filename,
+for example when two cameras both produce `IMG_0001.jpg`. With an empty
+mirror the current x64 worker reports a conflict for each asset and leaves
+that filename absent locally. Other uniquely named photos still download.
+
 Automatic propagation of a local deletion to the Immich trash requires an
 observed file removal and an unambiguous mapping. The worker retains the
 server original if multiple sources or album memberships make attribution

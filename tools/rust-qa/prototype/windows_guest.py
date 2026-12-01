@@ -175,6 +175,8 @@ def exercise(report, inputs):
             scripts.extend([("large_folder_moves.py", "largeFolderMoves"), ("upload_new_stop.py", "uploadNewStop")])
         if inputs.get("largeAlbumUnassign"):
             scripts.append(("large_album_unassign.py", "largeAlbumUnassign"))
+        if inputs.get("mixedModeDeletion") and not inputs.get("desktopOnly"):
+            scripts.append(("mixed_mode_delete.py", "mixedModeDeletion"))
         if inputs.get("largeFolderDeletion"):
             directory = work / "name-observation"
             directory.mkdir()
@@ -199,6 +201,8 @@ def exercise(report, inputs):
                     extra = ["--guards"]
                 if name == "largeAlbumUnassign" and inputs["largeAlbumUnassign"] == "preserve":
                     extra = ["--expect-tail-preserved"]
+                if name == "mixedModeDeletion" and inputs["mixedModeDeletion"] == "preserve":
+                    extra = ["--expect-retained"]
                 if name == "largeFolderMoveThenUnlink":
                     extra = ["--move-unlink-guard"]
                 if name == "largeFolderSettledMoveThenUnlink":
@@ -215,9 +219,9 @@ def exercise(report, inputs):
                     extra.append("--expect-preserved")
                 result = subprocess.run([sys.executable, "-IB", HERE / script, work / WORKER, *extra],
                                         text=True, encoding="utf-8", capture_output=True, env=env,
-                                        timeout=480 if script.startswith("large_") else 180)
+                                        timeout=480 if script.startswith("large_") or name == "mixedModeDeletion" else 180)
                 if result.returncode:
-                    if script in ("large_folder_deletion.py", "large_album_unassign.py") and result.stdout.lstrip().startswith("{"):
+                    if script in ("large_folder_deletion.py", "large_album_unassign.py", "mixed_mode_delete.py") and result.stdout.lstrip().startswith("{"):
                         report[name] = json.loads(result.stdout)
                     diagnostic = result.stderr.strip() or result.stdout.strip()
                     raise RuntimeError(diagnostic[-5000:] or f"{script} exited with status {result.returncode}")
@@ -225,6 +229,18 @@ def exercise(report, inputs):
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors[name] = str(exc)
         if GUI in inputs["files"]:
+            if inputs.get("mixedModeDeletion"):
+                mixed = runpy.run_path(str(HERE / "windows_mixed_mode.py"))
+                try:
+                    report["mixedModeDesktop"] = mixed["trial"](work / GUI, work / WORKER, work / "desktop-mixed",
+                                                               inputs["mixedModeDeletion"])
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["mixedModeDesktop"] = traceback.format_exc()
+                try:
+                    report["mixedModeNtfsAliases"] = mixed["ntfs_aliases"](work / WORKER, work / "ntfs-aliases",
+                                                                          inputs["mixedModeDeletion"])
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["mixedModeNtfsAliases"] = traceback.format_exc()
             if inputs.get("largeAlbumUnassign"):
                 try:
                     report["largeAlbumUnassignDesktop"] = runpy.run_path(str(HERE / "windows_large_deletion.py"))["trial"](

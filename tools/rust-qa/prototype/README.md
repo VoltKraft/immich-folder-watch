@@ -282,6 +282,35 @@ The file and directory bind tests introduce the alias while the worker is
 checking the removed membership. A permanent ambiguous source must retain
 the file without fetching the full original repeatedly.
 
+## Local mirror deletion with independent upload inboxes
+
+Run `mixed_mode_delete.py WORKER` against the extracted x64 worker.
+The cases use a named bidirectional mirror, an upload-new inbox and an
+upload-all inbox. They compare SQLite mappings, API requests and the
+surviving files across restart. The independent inputs include a pre-existing
+file in the upload-new inbox and a completed upload that removed its local copy.
+The late-arrival cases change an inbox or a second mirror during the global
+album query. Use `--expect-retained` with the older `5c2d535` worker.
+
+On GNOME run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --mixed-mode-delete trash`.
+For the local Windows x64 guest, build the test media with
+`windows_media.py --mixed-mode-deletion trash` and the matching compiler
+archives. Both desktops stop and restart the watcher through the overview.
+The Windows fixture also exercises a live NTFS hard link and a junction.
+
+Run `mixed_mode_immich.py WORKER --output NEW_RESULT.json` for the
+private Immich 3.4.2 trial. It verifies all four original PNGs through the API.
+To reopen the restored three-source checkpoint, run
+`mixed_mode_checkpoint.py WORKER --dotnet DOTNET --reader StorageReadback.dll --output NEW_DIRECTORY`
+with the qualified .NET runtime and the native shipping reader.
+
+On Linux, `mixed_mode_filesystem.py WORKER copy-during-hash` observes the
+first access to a 32 MiB baseline file. It moves a prepared independent copy
+into the previously inspected inbox while the comparison is running. Use
+`directory-bind` to expose the empty mirror under another selected directory
+in a private mount and network namespace. Each trial removes the conflict and
+checks the ensuing recoverable trash request.
+
 ## Removing a photo from a large Immich album
 
 Run [large_album_unassign.py](large_album_unassign.py) with the extracted
