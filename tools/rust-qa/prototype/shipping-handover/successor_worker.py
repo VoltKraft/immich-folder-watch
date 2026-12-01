@@ -40,12 +40,21 @@ def trial(worker):
         registry = home / ".local/share/immich-folder-watch-imports"
         first_claim = (registry / "installed-profile-v1.json").read_bytes()
         generations = []
+        links = []
         for edit in ("in-place", "replaced-directory"):
             if edit == "replaced-directory":
                 shipping.rename(home / "retained-dotnet")
                 shipping.mkdir(mode=0o700)
             language = "de" if edit == "in-place" else "en"
             yaml.write_text("localization: {language: " + language + "}\n", encoding="utf-8")
+            if edit == "in-place":
+                forbidden = previous / "nested-data"
+                env["XDG_DATA_HOME"] = str(forbidden / "new")
+                confirm(offer(), expected=False)
+                assert not forbidden.exists(), "Confirmation wrote inside the retained Rust profile"
+                data_home = home / "new-user-storage" / "data"
+                env["XDG_DATA_HOME"] = str(data_home)
+                assert not data_home.parent.exists()
             proposal = offer()
             assert not proposal["resume"] and Path(proposal["previousDestination"]) == previous
             pending = Path(proposal["destination"])
@@ -56,6 +65,8 @@ def trial(worker):
                 fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 assert "Stop the previous Rust watcher" in confirm(proposal, expected=False)["error"]
                 assert not pending.exists() and not (previous / "active/settings-transactions").exists()
+            if edit == "in-place":
+                assert pending.parent == data_home and not data_home.parent.exists()
             accepted = confirm(proposal)
             record = accepted["importedProfile"]
             assert record["previousSelection"] == current["selection"]
@@ -67,6 +78,7 @@ def trial(worker):
                 "--background", expected=False)
             assert (pending / "active/config.yaml").read_bytes() == yaml.read_bytes()
             link = registry / ("successor-" + record["previousSelection"] + ".json")
+            links.append(link)
             assert json.loads(link.read_bytes()) == record
             if edit == "in-place":
                 # Reconstruct the on-disk states directly before and after the
@@ -85,8 +97,29 @@ def trial(worker):
             generations.append(dict(donorEdit=edit, selection=accepted["selection"],
                                     formerSelection=current["selection"]))
             previous, current = pending, accepted
+        ordinary = home / "independent-rust"
+        run("--profile", ordinary, "describe")
+
+        def contents():
+            return {p.relative_to(home): (p.stat().st_ino, p.stat().st_mtime_ns,
+                                          p.read_bytes() if p.is_file() else None)
+                    for p in home.rglob("*")}
+
+        for missing in (registry / "installed-profile-v1.json", *links):
+            held = home / "temporary-missing-registration"
+            missing.rename(held)
+            before = contents()
+            for options in ((), ("--offer-import",), ("--background",)):
+                run("select-profile", *options, expected=False)
+            run("--profile", home / "unapproved-import", "import-legacy", shipping, expected=False)
+            assert contents() == before, "A refused launch or import changed the private account"
+            run("--profile", ordinary, "describe")
+            held.rename(missing)
+            assert run("select-profile", "--background")["path"] == str(previous)
         return dict(generations=generations, previousWriterRefused=True, previousTokenRefused=True,
-                    earlierProfilePreserved=True, resumedBeforeRegistryLink=True)
+                    earlierProfilePreserved=True, resumedBeforeRegistryLink=True,
+                    createdReviewedMissingParent=True, refusedParentInsideFormerProfile=True,
+                    disconnectedRootAndIntermediateRefused=True, missingPublishedLinkRefused=True)
 
 
 if __name__ == "__main__":

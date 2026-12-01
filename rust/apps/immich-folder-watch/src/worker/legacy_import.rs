@@ -382,18 +382,18 @@ pub(super) fn import(
             shipping::require_disjoint(private, folder)?;
         }
     }
-    let (offer_claim, confirmed_parent) = if let Some(expected) = expected_offer {
-        let claim = registered()?;
-        let parent = offer::verify(expected, &source, &destination, &donor, claim.as_ref())?;
-        if claim.is_none() && std::fs::symlink_metadata(&destination).is_ok() {
+    let before = registered()?;
+    let confirmed_parent = if let Some(expected) = expected_offer {
+        let parent = offer::verify(expected, &source, &destination, &donor, before.as_ref())?;
+        if before.is_none() && std::fs::symlink_metadata(&destination).is_ok() {
             return Err(
                 "Choose a destination that does not yet exist. Existing profiles are preserved."
                     .into(),
             );
         }
-        (Some(claim), Some(parent.open(parent_path)?))
+        Some(parent)
     } else {
-        (None, None)
+        None
     };
     let store_parent = store_path.parent().ok_or("Missing user data directory.")?;
     if expected_offer.is_some() {
@@ -411,7 +411,7 @@ pub(super) fn import(
         shipping::open_separate(store_parent)?;
     }
     #[cfg(target_os = "linux")]
-    for path in [parent_path, store_parent, &shipping] {
+    for path in [store_parent, &shipping] {
         linux::trusted_directory(path)?;
     }
     let store_base = shipping::open_separate(store_parent)?;
@@ -436,15 +436,19 @@ pub(super) fn import(
     // The registry can be on a different filesystem from the writable copy.
     // An existing name can also belong to a previous, interrupted creation.
     profile::sync_directory(store_parent, store_base.directory())?;
-    let parent = match confirmed_parent {
-        Some(parent) => parent,
-        None => ConfigDirectory::open(parent_path)?,
+    // Missing components belong to the approved destination. Create them only
+    // after checking the registry, retained trees and any earlier writer.
+    let open_parent = || -> Result<ConfigDirectory> {
+        let parent = match &confirmed_parent {
+            Some(confirmed) => confirmed.open(parent_path)?,
+            None => ConfigDirectory::open(parent_path)?,
+        };
+        #[cfg(target_os = "linux")]
+        linux::trusted_directory(parent_path)?;
+        Ok(parent)
     };
     let claim = successor::current(store)?;
-    if offer_claim
-        .as_ref()
-        .is_some_and(|earlier| earlier != &claim)
-    {
+    if claim != before {
         return Err(
             "The registered import changed. Review the current paths before importing.".into(),
         );
@@ -453,6 +457,7 @@ pub(super) fn import(
         if record["destination"] == json!(destination) {
             check_generation(&record, &donor)?;
             profile::sync_directory(&store_path, store)?;
+            let parent = open_parent()?;
             if !parent.directory().entry_present(name)? {
                 publish_selected(&parent, &destination, &record, &mut donor)?;
             }
@@ -485,9 +490,13 @@ pub(super) fn import(
         )?;
         if let Some(next) = former.pending()? {
             check_generation(&next, &donor)?;
-            if next["destination"] != json!(destination)
-                || parent.directory().entry_present(name)?
-            {
+            if next["destination"] != json!(destination) {
+                return Err(
+                    "The staged successor destination changed. Restore it before switching.".into(),
+                );
+            }
+            let parent = open_parent()?;
+            if parent.directory().entry_present(name)? {
                 return Err(
                     "The staged successor destination changed. Restore it before switching.".into(),
                 );
@@ -512,6 +521,7 @@ pub(super) fn import(
     } else {
         None
     };
+    let parent = open_parent()?;
     if parent.directory().entry_present(name)? {
         return Err(
             "Choose a destination that does not yet exist. Existing profiles are preserved.".into(),

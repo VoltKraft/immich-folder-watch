@@ -2,6 +2,7 @@
 use super::*;
 use ifw_persistence::config_file::SETTINGS_TRANSACTION_RESERVATION as FENCE;
 use safe_fs::FileLock;
+use std::collections::BTreeSet;
 
 const LIMIT: usize = 256;
 const KIND: &str = "ifw-retired-import-v1";
@@ -57,19 +58,35 @@ fn check_link(old: &Value, new: &Value) -> Result<()> {
 }
 
 pub(super) fn current(store: &Directory) -> Result<Option<Value>> {
-    if !store.entry_present(OsStr::new(CLAIM))? {
-        return Ok(None);
-    }
-    let mut current = read_record(store, CLAIM)?;
-    loop {
-        let next = key(&current)?;
-        if !store.entry_present(OsStr::new(&next))? {
-            return Ok(Some(current));
+    // A surviving successor still claims the user's installed profile when its
+    // original or intermediate registry entry has been moved out for recovery.
+    let mut links = BTreeSet::new();
+    for entry in store.entries(LIMIT + 16)? {
+        if let Some(name) = entry.name.to_str()
+            && name.starts_with("successor-")
+            && name.ends_with(".json")
+        {
+            links.insert(name.to_owned());
         }
-        let record = read_record(store, &next)?;
-        check_link(&current, &record)?;
-        current = record;
     }
+    let mut current = None;
+    if store.entry_present(OsStr::new(CLAIM))? {
+        let mut record = read_record(store, CLAIM)?;
+        loop {
+            let name = key(&record)?;
+            if !links.remove(&name) {
+                break;
+            }
+            let next = read_record(store, &name)?;
+            check_link(&record, &next)?;
+            record = next;
+        }
+        current = Some(record);
+    }
+    if !links.is_empty() {
+        return Err("The import registry has disconnected successor records. Restore its original and intermediate receipts before starting the desktop.".into());
+    }
+    Ok(current)
 }
 
 pub(super) struct Previous {
