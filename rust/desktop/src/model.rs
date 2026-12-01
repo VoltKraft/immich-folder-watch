@@ -142,9 +142,27 @@ impl Draft {
         {
             return Err("Enter the Immich API URL on the Connection tab.");
         }
-        let mut document = self.document.clone();
-        document.insert("apiKey".into(), Value::String(self.replacement_key.clone()));
-        Ok(Value::Object(document))
+        let mut payload = Value::Object(self.document.clone());
+        payload["apiKey"] = Value::String(self.replacement_key.clone());
+        // The editor keeps the verbatim text of each edited list until the draft
+        // is submitted. Untouched YAML arrays may contain literal punctuation.
+        for source in payload["sources"]
+            .as_array_mut()
+            .expect("checked folder list")
+        {
+            for key in ["extensions", "excludeDirectories", "excludeFileNames"] {
+                if let Some(text) = source[key].as_str() {
+                    source[key] = Value::Array(
+                        text.split(['\r', '\n', ',', ';'])
+                            .map(str::trim)
+                            .filter(|entry| !entry.is_empty())
+                            .map(Value::from)
+                            .collect(),
+                    );
+                }
+            }
+        }
+        Ok(payload)
     }
 
     pub fn save_payload(&self) -> Result<Value, &'static str> {
@@ -298,6 +316,51 @@ mod tests {
         assert_eq!(draft.permission_scope(), (true, true));
         draft.sources_mut()[0]["mode"] = json!("uploadAll");
         assert_eq!(draft.permission_scope(), (true, false));
+    }
+
+    #[test]
+    fn edited_filter_text_uses_shipping_separators_and_keeps_other_lists_intact() {
+        let imported = json!({
+            "path":"/media", "mode":"uploadAll", "extensions":[".jpg"],
+            "excludeDirectories":["Trips,Private"], "excludeFileNames":["Original;name.jpg"]
+        });
+        let report = json!({"revision":"original", "serverUrl":"https://example.invalid/api",
+            "sources":[imported, imported]});
+        let mut draft = Draft::read(report.clone()).unwrap();
+        let edited = " private.jpg, \tpassport.jpg ;\r\n;\n school.jpg\rhome.jpg, ";
+        draft.sources_mut()[0]["excludeFileNames"] = json!(edited);
+        draft.sources_mut()[1]["extensions"] = json!(" .jpg,; .png;\r");
+        draft.sources_mut()[1]["excludeDirectories"] = json!(" \r; Hidden;,,Archive \n");
+        let payload = draft.connection_payload().unwrap();
+        assert_eq!(payload, draft.save_payload().unwrap());
+        assert_eq!(
+            payload["sources"][0]["excludeFileNames"],
+            json!(["private.jpg", "passport.jpg", "school.jpg", "home.jpg"])
+        );
+        assert_eq!(
+            payload["sources"][0]["excludeDirectories"],
+            json!(["Trips,Private"])
+        );
+        assert_eq!(payload["sources"][1]["extensions"], json!([".jpg", ".png"]));
+        assert_eq!(
+            payload["sources"][1]["excludeDirectories"],
+            json!(["Hidden", "Archive"])
+        );
+        assert_eq!(
+            payload["sources"][1]["excludeFileNames"],
+            json!(["Original;name.jpg"])
+        );
+        assert_eq!(draft.sources()[0]["excludeFileNames"], edited);
+        draft.sources_mut().remove(0);
+        assert_eq!(
+            draft.save_payload().unwrap()["sources"][0],
+            payload["sources"][1]
+        );
+        let reloaded = Draft::read(report).unwrap();
+        assert_eq!(
+            reloaded.save_payload().unwrap()["sources"],
+            json!([imported, imported])
+        );
     }
 
     #[test]

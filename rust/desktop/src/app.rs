@@ -1692,17 +1692,22 @@ fn choice(
 }
 
 fn list_field(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &str) -> bool {
-    let Some(Value::Array(values)) = object.get_mut(key) else {
+    use std::borrow::Cow;
+
+    let Some(value) = object.get_mut(key) else {
         return false;
     };
-    let id = ui.make_persistent_id(key);
-    let mut text = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| {
-        values
-            .iter()
-            .filter_map(Value::as_str)
-            .collect::<Vec<_>>()
-            .join("\n")
-    });
+    let mut text = match value {
+        Value::Array(entries) => Cow::Owned(
+            entries
+                .iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join("\n"),
+        ),
+        Value::String(edited) => Cow::Borrowed(edited.as_str()),
+        _ => return false,
+    };
     let label = ui.label(tr(ui, label));
     let field = ui
         .add(
@@ -1710,21 +1715,14 @@ fn list_field(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &s
                 .id_salt(key)
                 .desired_rows(2)
                 .desired_width(f32::INFINITY)
-                .hint_text(tr(ui, "One entry per line")),
+                .hint_text(tr(
+                    ui,
+                    "Separate entries with a new line, comma or semicolon",
+                )),
         )
         .labelled_by(label.id);
     if field.changed() {
-        *values = text
-            .lines()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(|s| Value::String(s.into()))
-            .collect();
-    }
-    if field.has_focus() {
-        ui.data_mut(|d| d.insert_temp(id, text));
-    } else {
-        ui.data_mut(|d| d.remove::<String>(id));
+        *value = Value::String(text.into_owned());
     }
     field.changed()
 }

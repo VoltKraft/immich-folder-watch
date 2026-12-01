@@ -114,7 +114,9 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "No Immich server configured" => "Kein Immich-Server eingerichtet",
         "No folders configured" => "Keine Ordner eingerichtet",
         "Oldest first" => "Älteste zuerst",
-        "One entry per line" => "Ein Eintrag je Zeile",
+        "Separate entries with a new line, comma or semicolon" => {
+            "Einträge mit Zeilenumbruch, Komma oder Semikolon trennen"
+        }
         "Open profile again" => "Profil erneut öffnen",
         "Opening profile…" => "Profil wird geöffnet…",
         "Permanently delete local files after verified upload" => {
