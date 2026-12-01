@@ -2,6 +2,149 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Uploading a photo watched by a parent and a child folder
+
+At `57ffd9e`, two nested `uploadAll` sources posted the shared photo twice
+and created two local mappings. A request to delete after upload in just one
+source could remove the local original. The GNOME and NTFS controls, and
+both source orders against Immich 3.4.2, reproduced this behavior.
+
+At `84103aa` the first eligible source in configuration order owns the upload.
+The next scan can add the other source's album to the same asset. Each source
+still applies its recursion and file filters. Conflicting deletion preferences
+keep the original. The worker rechecks stored rows and previously absent keys
+after HTTP before recording a shared result. Unit tests inserted a mapping or
+an orphan repair during the upload and confirmed that the independent state
+and original file survived. With two opt-ins and a fresh mapping, one verified
+upload removed the synthetic original as requested.
+
+On GNOME Shell 51.1 Wayland the packaged worker posted three different
+originals. The signed .NET 3.0.4 worker produced the same three in either
+source order. Both workers reopened the initial mappings without a new upload
+and added the shared asset to the second album. With the child source first,
+the ordinary GNOME editor stopped and restarted its watcher. One newly
+arriving photo produced one upload and one additional row. The filter-entry
+and imported-.NET-exclusions desktop regressions also passed.
+
+The packaged worker posted the same three originals to a private Immich 3.4.2
+in each source order. The account held three distinct asset IDs, and downloading
+them returned the original bytes. Restart preserved the original row IDs and
+completed the album memberships with zero additional uploads. The package
+also passed the overlapping deletion, download order, file move and guarded
+257-photo move regressions.
+
+The complete guided switch also passed on this GNOME package. The signed
+3.0.4 Flatpak uploaded the first synthetic photo, Rust imported the profile
+and uploaded the second, and the reinstalled Flatpak reopened both rows from
+the post-transfer checkpoint. Across the entire switch the peer received each
+original once. An attempt to reopen Rust after replacing the donor was refused.
+The receipt is `gnome-guided-dotnet-return/result.json` in the revision directory
+(SHA-256 `17c466668e94d8e718136be95e0f7b1a201497c47770dfe522dd5c0bb893ac28`).
+
+Using a profile created by the actual `57ffd9e` Linux worker, an edited
+original needed one upload. Both existing SQLite row IDs were preserved and
+pointed to the returned asset. Restart sent zero bodies. Setting deletion
+in both historical sources still kept the local photo. Conflicting saved asset
+IDs stopped the upload and left the file and database intact.
+The packages and native reports are under `artifacts/rust/prototype/84103aa/`.
+
+- `gnome-overlapping-uploads/result.json` and `overlapping-uploads-signed.json` record the ordinary watcher and shipping comparison.
+- `overlapping-uploads-immich.json` and `overlapping-upload-history.json` record the real server and older-profile trials.
+- `gnome-filter-entry/result.json` and `gnome-imported-exclusions/result.json` record the saved editor filters and shipping profile.
+- The Linux archive `linux-x64/immich-folder-watch-linux-x64.tar.gz` has SHA-256 `1d31c5d74c0a1267533fad3994cc1bc9aca86d5e2e23649333faeb56e4e1c3bf`.
+
+On the local Windows Server 2025 x64 desktop at `57ffd9e`, the shared photo
+was posted twice on first launch, and a new arrival was also posted twice
+after Quit and relaunch. At `84103aa` the same initial three photos produced
+three uploads and three mappings. Relaunch completed the second album with
+zero additional uploads of those originals. A newly arriving photo produced
+one upload and a fourth mapping. The two NTFS spellings `Pictures` and
+`pictures` selected the same directory. With two historical rows from the
+actual older Windows worker, a case-only rename and edit updated both original
+row IDs after one POST. Another start posted nothing. A conflicting asset ID
+or two historical owners requesting deletion left the NTFS original in place.
+For a fresh file, two deletion opt-ins removed the verified original after
+one upload. The filter-entry trial passed on all three editor launches.
+The Windows archive `windows-x64/immich-folder-watch-windows-x64.zip` has
+SHA-256 `b26a545b74bbf64f86ddbb601059bb818d4a6bd51a48944fe790251655708f9c`.
+
+The local Windows report is
+`artifacts/rust/local-windows-server-2025-x64/20261201/overlapping-uploads-native/verified.json`
+(SHA-256 `2893f59cecafa7e7147244db452272e5a1230fbf6a24fc7fc02a70f11c2ac483`).
+The Server 2025 x64 VM used 2048 MiB. The first run also selected the older
+mirror expectation for three independent regression cases. Using the current
+documented mirror policy, the entire guest run passed, including downloads,
+file moves, mixed inboxes, a hard link and a junction. See
+`product-current/guest.json` in the same directory (SHA-256
+`c89cca3f73d87e301bcdc71304c95f7d655ce5cb83bb1a18ba40483e42a02c81`).
+Linux passed the same 12 mixed-inbox worker cases. The local guest shut down
+through ACPI and released its slot and 2048 MiB allocation.
+
+The Linux x64 package revision passed all 401 workspace tests in both serial
+and parallel runs, all four private TLS cases, 13 desktop model tests, Clippy
+and the dependency boundary check. An earlier parallel run observed a busy
+writer immediately after rejecting startup. The individual test passed 20
+repeats and the full concurrent application harness passed 15 repeats.
+The cause of that observation is open. See `checks/verified.json`.
+The original revision's formatter identified one import ordering difference,
+corrected at `a2fb81b`.
+
+Both hosted Ubuntu combined jobs at the package revision stopped at the
+source audit. Its qualified hashes omitted the YAML casing change from
+`3610486`. At `a2fb81b` all four dependency and license reports carry the
+verified reader digest. The local reconstruction using the original source
+archives reproduced all 20 previously selected files and both subsequent
+Linux graphs. See `checks/gui-source-requalification/verified.json` and the
+[original failing comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46586481226).
+
+The complete hosted Ubuntu x64 and ARM64 comparisons passed on the
+[corrected branch revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46587627709).
+A separate [native assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46587627853)
+recorded three failed jobs with zero test steps. The local package trials
+provide the x64 observations above.
+
+A remaining profile-switch case is importing again after the user has returned
+to .NET and accumulated newer transfers there. The current import receipt
+detects the changed donor and refuses to reuse it. A new import must preserve
+the earlier Rust copy and bind the user’s selection to the newer donor.
+
+### Entering several folder filters in the desktop
+
+The `c4c56a7` GNOME editor saved `private.jpg;passport.jpg` as one
+filename pattern and `Hidden,Archive` as one directory pattern. Four
+unintended originals reached the loopback peer and appeared in SQLite.
+The exclusions entered on separate lines worked. The native control is
+`artifacts/rust/prototype/c4c56a7/gnome-filter-entry-before/result.json`.
+
+At `57ffd9e` the Rust editor accepts CR, LF, commas and semicolons when
+editing these lists. Saving, applying and checking the connection use the
+same parsed values. Editing another field preserves the literal punctuation
+in a previously saved array. The signed 3.0.4 Flatpak shared editor produced
+the same three lists from the mixed input for both its save and connection
+check. See `artifacts/rust/prototype/editor-filter-reference/shipping.json`.
+All 13 Rust desktop tests, formatting and Clippy passed on Linux x64.
+
+On GNOME Shell 51.1 Wayland the same inputs uploaded only `root-ok.jpg`
+and `Vacation/visible.jpg`. After editing the extension list to include
+PNG and WebP, five allowed photos reached the peer across Quit and restart.
+SQLite contained the same five IDs. A new PNG under `Archive` stayed local.
+The [procedure](../tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile)
+also covers the signed .NET import and its literal YAML list entries.
+The native GNOME reports are `artifacts/rust/prototype/57ffd9e/gnome-filter-entry-02/result.json`
+and `gnome-imported-exclusions/result.json` in the same revision directory.
+The Linux archive `linux-x64/immich-folder-watch-linux-x64.tar.gz` there
+has SHA-256 `4e99836e0714cd89661ce308c2f0aeb370040748adc8c9a6a8a5516949618bd5`.
+The isolated Immich 3.4.2 upload and download regression passed with this worker.
+
+On the local Windows Server 2025 x64 desktop, three launches preserved the
+entered lists. The peer and SQLite agreed on four allowed uploads. All ten
+synthetic NTFS files retained their original identity and bytes, including
+the excluded files. The portable ZIP at `artifacts/rust/prototype/57ffd9e/windows-x64/`
+has SHA-256 `70414c47af315f0667df920d9c9d50abd7d7e2973405795937ee10031db898f3`.
+The guest receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261201/filter-editor/verified.json`
+(SHA-256 `67e370424e951a2c89c78c6cb83d93014cdaf229afcb5bc555736db3a63b2a59`).
+
 ### New upload folders start at the selected level only
 
 The desktop at `c4c56a7` uses the shipping .NET default for Add watched

@@ -377,6 +377,35 @@ for the removal of an album membership.
 [Native package results](../status.md#removing-the-257th-photo-from-an-immich-album) ·
 [Reproduce the trials](../../tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album).
 
+### Shared originals in overlapping upload folders
+
+With a recursive `uploadAll` parent and a nested `uploadAll` source, the
+`84103aa` worker and .NET 3.0.4 sent a common photo once, under the first
+eligible source in either order. The next scan kept its SQLite mapping and
+added the other album. An isolated Immich 3.4.2 test checked the actual server
+bytes, asset IDs and both album memberships. The ordinary GNOME watcher also
+admitted one new photo after Stop watching and Start watching. Older Rust
+profiles kept both original row IDs through a file edit. A disagreement over
+local removal, conflicting saved asset IDs or a matching pending repair
+preserves the local original. On the local Windows x64 desktop both folder
+orders selected the same photo on NTFS. A new arrival after Quit and relaunch
+produced one upload and one additional row. Editing and changing the case
+of a historically duplicated NTFS filename kept its original two row IDs.
+[Native results](../status.md#uploading-a-photo-watched-by-a-parent-and-a-child-folder) ·
+[Reproduce the cases](../../tools/rust-qa/prototype/README.md#one-original-selected-by-two-upload-folders).
+
+### Editing extension and exclusion lists in the x64 prototype
+
+The `57ffd9e` desktop implements the released .NET editor's four separators
+for edited lists. GNOME sent only the two allowed JPEG originals where
+`c4c56a7` also sent two excluded filenames and two files from excluded
+directories. Editing a separate extension list admitted PNG and WebP files.
+The lists and their effects on new uploads survived relaunch. Separate model
+checks cover untouched arrays containing literal commas or semicolons when
+another field changes. On the Windows x64 desktop the same lists survived
+three launches. The peer and SQLite identified the four allowed uploads
+and all ten original NTFS files kept their identity and bytes. [Native results](../status.md#entering-several-folder-filters-in-the-desktop).
+
 ### New upload folders and imported .NET exclusions on x64
 
 The `c4c56a7` editor starts a new source with Include subfolders cleared.
