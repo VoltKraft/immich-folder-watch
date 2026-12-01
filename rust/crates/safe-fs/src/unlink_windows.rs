@@ -49,7 +49,7 @@ pub(super) fn detached_volume_name(name: &[u8]) -> bool {
 }
 
 #[cfg(windows)]
-pub(super) fn last_link_removed(file: &std::fs::File) -> io::Result<bool> {
+fn no_accessible_link(file: &std::fs::File) -> io::Result<bool> {
     use std::{
         ffi::c_void,
         os::windows::io::{AsRawHandle, RawHandle},
@@ -93,7 +93,12 @@ pub(super) fn last_link_removed(file: &std::fs::File) -> io::Result<bool> {
             unsafe { RtlNtStatusToDosError(result) } as i32,
         ));
     }
-    if !links.last_removed(status.information)? {
+    links.last_removed(status.information)
+}
+
+#[cfg(windows)]
+pub(super) fn last_link_removed(file: &std::fs::File) -> io::Result<bool> {
+    if !no_accessible_link(file)? {
         return Ok(false);
     }
     if !crate::native::filesystem_name(file)?.eq_ignore_ascii_case("NTFS")
@@ -103,7 +108,9 @@ pub(super) fn last_link_removed(file: &std::fs::File) -> io::Result<bool> {
             "file has a potentially reversible delete disposition",
         ));
     }
-    Ok(true)
+    // A caller can cancel a classic disposition and create another link
+    // before NTFS detaches this particular name. Count after detachment.
+    no_accessible_link(file)
 }
 
 #[cfg(test)]

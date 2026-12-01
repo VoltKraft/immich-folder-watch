@@ -55,6 +55,14 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `332e097` the two Windows safe-fs files also distinguish a detached
+NTFS name from a reversible disposition. The independently reconstructed
+20-file selections have receipt SHA-256
+`94fdcf33bbe90395ff0ed73d47d0f934fd4e9c1946b40348a019bdaa6c8e8025`.
+Both Linux inventory worker builds reproduced the executable from
+`ae21e02`. A private X11 session detected a new file in 4.786 seconds
+with the window hidden. See `artifacts/rust/large-album-unlink-selection-02/source-replay.json`.
+
 For last-link observations at `ae21e02`, two offline Fedora x64
 resolutions reproduced all 20 files for the four targets. The receipt
 has SHA-256 `c9070c0fa3041e75f7018169973720d89dd1c2ec8d10f0c0822fd37224dac1c4`.
