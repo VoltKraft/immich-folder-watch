@@ -377,6 +377,22 @@ for the removal of an album membership.
 [Native package results](../status.md#removing-the-257th-photo-from-an-immich-album) ·
 [Reproduce the trials](../../tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album).
 
+### Different camera originals sharing a mirror filename
+
+At `3983dde` a free mirror filename goes to one asset in the configured
+download order. The Linux package retained the selected bytes, file identity,
+SQLite row and account clock across a new worker process. The ordinary GNOME
+editor confirmed the mapping after Stop and Start. Both transfer orders
+passed against private Immich 3.4.2. An existing untracked file and an
+ambiguous later membership change both preserved the local original.
+The same twelve worker cases passed on local Windows x64. Case-only variants
+shared one NTFS file, with the original spelling selected by transfer order.
+The installed .NET core confirmed the two orders and stable tie. The
+ordinary Windows editor restarted its worker and reported two unchanged
+files and zero failures after three fresh inventories.
+[Native package results](../status.md#different-camera-originals-sharing-a-mirror-filename) ·
+[Test procedure](../../tools/rust-qa/prototype/README.md#different-originals-sharing-a-filename).
+
 ### Recoverable local deletion with independent upload inboxes
 
 At `91b2f5c` the x64 worker distinguishes a witnessed local deletion from a

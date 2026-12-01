@@ -2,6 +2,70 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Different camera originals sharing a mirror filename
+
+The `91b2f5c` worker left `IMG_0001.jpg` absent when two cameras supplied
+different originals with that name. At `3983dde`, a free name participates
+in the configured download order. The selected asset ID survives a restart
+and reordering of the remote inventory. The other original remains active.
+An existing untracked file at the shared path is retained, even if it is
+byte-identical to one contender.
+
+The Ubuntu x64 archive is
+`artifacts/rust/prototype/3983dde/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `54dbd14833f2794244850a568d29528d1b61f9ab6e05898cea083e60d7d653cc`).
+The archive uses the updated operator guide at `fedc359` and the tested
+executables from `3983dde`.
+All twelve worker cases passed. Case-only variants on the Linux filesystem
+produced two separate mappings. The GNOME Shell 51.1 Wayland editor stopped
+and restarted the watcher. Three new inventories left both local files and
+the account clock unchanged, with zero failed or pending transfers. Both
+configured orders selected the expected original on private Immich 3.4.2.
+All three server originals remained available byte-for-byte. The live
+membership trial preserved the local copy, file ID and entire SQLite row
+when the selected photo left the album and the other contender stayed.
+The activity log reported the ambiguous name again on restart.
+
+See `artifacts/rust/prototype/3983dde/duplicate-names/` for the worker,
+GNOME, real-server and membership observations. Seven Linux .NET reference
+cases passed, including three checks of ownership after changing download
+order across restarts. The .NET 10.0.12 readers reopened a restored Rust
+checkpoint while both contenders were still in the album. They read the
+selected camera ID, the control photo and the original account clock.
+See `artifacts/rust/prototype/3983dde/duplicate-checkpoint/result.json`.
+The Rust workspace passed 389 tests and four private
+HTTPS scenarios. Formatting, Clippy, dependency boundaries, GNOME first-run,
+startup settings, seven large-album membership regressions and twelve
+mixed-mode deletion cases passed.
+Independent source review found no blocking issue in the filename change.
+
+The Windows x64 archive with the same operator guide is
+`artifacts/rust/prototype/3983dde/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `4da457f7b118b9b64e73a5d667403d0096c9dd7191a854f6256f78ebe19c8dbf`).
+All twelve portable cases passed on the local Windows Server 2025 x64 VM.
+With case-only filename differences, oldest first kept the winning uppercase
+spelling and newest first kept the lowercase spelling. Both spellings reached
+the same NTFS file in each run. Removing the selected membership preserved the
+file and original mapping across restart. The installed .NET 3.0.4 core also
+passed the three selection and restart cases on that VM.
+Using the normal Windows editor, Stop and Start replaced watcher 4876 with
+6104. Three new inventories showed two unchanged files, zero failed and
+zero pending. The worker requested only the selected camera original and the
+control. The VM shut down and released its 2048 MiB allocation. Both final
+package manifests, including the updated guides, passed checksum verification.
+See `artifacts/rust/local-windows-server-2025-x64/20261201/duplicate-names-3983dde/verified.json`
+(SHA-256 `326cb020fd91ba4855d1d2249d2139e6fb701c3b0143be3b433cd6922c73af35`).
+
+The separate [hosted desktop assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46573138891)
+finished with a start failure when retried. GitHub returned no job steps or
+failure log for that attempt. This assessment remains open.
+
+The next reproduced x64 gap concerns two different **albums** with the same
+title. In subfolder mode the Linux package skipped an independent album and
+an unassigned photo too. Startup and restart both downloaded zero files.
+Renaming one album at the test peer let all four photos download.
+See `artifacts/rust/prototype/3983dde/duplicate-album-control/result.json`.
+
 ### Local deletion with two independent upload inboxes
 
 The `5c2d535` Windows and GNOME desktops kept the mirror asset active and
@@ -59,7 +123,7 @@ the same strengthened test. The consolidated Windows result is
 The guest shut down and released its 2048 MiB allocation. Both packages
 passed their internal checksums for every included file.
 
-The next reproduced x64 gap affects a named album containing two distinct
+The follow-up x64 regression at this revision affected a named album containing two distinct
 photos with the same original filename. On an empty mirror the Linux
 package reported two errors for `IMG_0001.jpg` after both startup and restart.
 It downloaded the uniquely named control. The .NET reference uses the

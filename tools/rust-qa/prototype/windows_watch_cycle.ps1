@@ -22,10 +22,11 @@ function Wait-Inventory([string]$name){
 function Get-Scan([int]$count,[int]$failed){
     $sep='  '+[char]183+'  '
     $label=('0 uploaded','0 downloaded',"$count unchanged",'0 pending',"$failed failed") -join $sep
-    $start=(Wait-Label $app @('Last scan') -Exact).Current.BoundingRectangle.Bottom
-    $end=(Wait-Label $app @('Activity log') -Exact).Current.BoundingRectangle.Top
     $limit=(Get-Date).AddSeconds(50)
     do{
+        # A newly displayed sync error moves both sections while the observer waits.
+        $start=(Wait-Label $app @('Last scan') -Exact).Current.BoundingRectangle.Bottom
+        $end=(Wait-Label $app @('Activity log') -Exact).Current.BoundingRectangle.Top
         $root=[Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
         $condition=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$label)
         $matches=$root.FindAll([Windows.Automation.TreeScope]::Descendants,$condition)
@@ -58,7 +59,7 @@ try {
     $first=Get-Watcher
     $held+=@($first)
     Signal 'add'
-    $initial=Get-Scan ([int]$counts[1]) 0
+    $initial=Get-Scan ([int]$counts[1]) ([int]$env:IFW_LARGE_MIDDLE_FAILURES)
     Signal 'remove'
     Wait-Inventory 'observed'
     $last=Get-Scan ([int]$counts[2]) ([int]$env:IFW_LARGE_FAILURES)

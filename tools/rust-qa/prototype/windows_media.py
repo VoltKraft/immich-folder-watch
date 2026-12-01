@@ -15,6 +15,7 @@ TARGET = "x86_64-pc-windows-msvc"
 BOOTSTRAP = r"""
 $ErrorActionPreference='Stop'
 $port=[IO.Ports.SerialPort]::new('COM1',115200,'None',8,'One')
+$port.Encoding=[Text.UTF8Encoding]::new($false)
 $port.Open()
 try {
     $py="$env:LOCALAPPDATA\IFW-QA\tools-db1f126\python\python.exe"
@@ -105,6 +106,8 @@ def main():
                         help="Remove an active photo from the album and check the local recovery copy")
     parser.add_argument("--mixed-mode-deletion", choices=("trash", "preserve"),
                         help="Remove a mirrored file with two separate upload inboxes in the same profile")
+    parser.add_argument("--duplicate-names", choices=("select", "refuse"),
+                        help="Check competing originals with one local name and the saved mapping after restart")
     parser.add_argument("--download-order", action="store_true", help="Exercise transfer order and batch limits across sync sources")
     parser.add_argument("--desktop-only", action="store_true", help="Repeat desktop observations on the same verified compiler pair")
     parser.add_argument("--settings-races", action="store_true", help="Exercise changes to the stored YAML during checked Apply")
@@ -112,7 +115,8 @@ def main():
     parser.add_argument("--menu-only", action="store_true", help="Repeat only the physical Explorer menu observations")
     a = parser.parse_args()
     large_album = a.large_folder_deletion or a.large_album_unassign
-    watch_cycle = large_album or a.mixed_mode_deletion
+    album_fixtures = large_album or a.mixed_mode_deletion
+    watch_cycle = album_fixtures or a.duplicate_names
     selection = [a.revision, a.worker, a.worker_sha256]
     if (a.preflight and any([*selection, a.gui, a.gui_sha256]) or
             not a.preflight and (not all(selection) or not re.fullmatch("[0-9a-f]{40}", a.revision))
@@ -120,7 +124,7 @@ def main():
             or a.system_proxy and (a.direct_proxy or a.preflight) or a.desktop_only and not a.gui
             or a.connection_tools and not a.live_apply or a.native_worker and (a.preflight or a.desktop_only)
             or a.desktop_services and not a.tray or a.menu_only and not (a.tray and a.desktop_only)
-            or a.mixed_mode_deletion and a.preflight
+            or (a.mixed_mode_deletion or a.duplicate_names) and a.preflight
             or (a.large_folder_moves or large_album or a.watch_timing or a.inspect_legacy)
             and (a.preflight or a.desktop_only)):
         parser.error("Choose preflight or supply a worker revision, archive and digest; the GUI archive/digest are optional")
@@ -136,6 +140,7 @@ def main():
                   "largeFolderDeletion": a.large_folder_deletion,
                   "largeAlbumUnassign": a.large_album_unassign,
                   "mixedModeDeletion": a.mixed_mode_deletion,
+                  "duplicateNames": a.duplicate_names,
                   "watchTiming": a.watch_timing, "inspectLegacy": a.inspect_legacy}
         if not a.preflight:
             pairs = [(a.worker, a.worker_sha256, False)]
@@ -150,16 +155,18 @@ def main():
                        *(["windows_editor.py"] if a.tray or a.live_apply or a.gui and watch_cycle else []),
                        *(["windows_live_apply.py", "windows_live_apply.ps1"] if a.live_apply else []),
                        *(["file_moves.py"] if a.file_moves else []), *(["settings_races.py"] if a.settings_races else []),
-                       *(["download_order.py"] if a.download_order else []),
+                       *(["download_order.py"] if a.download_order or a.duplicate_names else []),
+                       *(["duplicate_names.py", "windows_duplicate_names.py"] if a.duplicate_names else []),
+                       *(["duplicate_names_membership.py"] if a.duplicate_names == "select" else []),
                        *(["overlap_delete.py"] if a.download_order or a.native_worker or a.large_album_unassign else []),
                        *(["album_unassign.py"] if a.native_worker or a.large_album_unassign else []),
                        *(["large_album_unassign.py"] if a.large_album_unassign else []),
                        *(["mixed_mode_delete.py"] if a.mixed_mode_deletion else []),
                        *(["windows_mixed_mode.py"] if a.gui and a.mixed_mode_deletion else []),
-                       *(["large_folder_deletion.py"] if watch_cycle else []),
+                       *(["large_folder_deletion.py"] if album_fixtures else []),
                        *(["windows_delete_name.py"] if large_album else []),
-                       *(["large_folder_moves.py"] if a.large_folder_moves or watch_cycle else []),
-                       *(["upload_new_stop.py"] if a.large_folder_moves or watch_cycle or a.watch_timing else []),
+                       *(["large_folder_moves.py"] if a.large_folder_moves or album_fixtures else []),
+                       *(["upload_new_stop.py"] if a.large_folder_moves or album_fixtures or a.watch_timing or a.duplicate_names == "select" else []),
                        *(["native_watch.py"] if a.native_worker or a.watch_timing else []),
                        *(["connection_status.py", "operation_progress.py"] if a.native_worker else []),
                        *(["remote_poll.py", "upload_new_final_inventory.py"] if a.watch_timing else []),

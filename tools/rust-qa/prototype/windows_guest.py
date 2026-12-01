@@ -177,6 +177,10 @@ def exercise(report, inputs):
             scripts.append(("large_album_unassign.py", "largeAlbumUnassign"))
         if inputs.get("mixedModeDeletion") and not inputs.get("desktopOnly"):
             scripts.append(("mixed_mode_delete.py", "mixedModeDeletion"))
+        if inputs.get("duplicateNames") and not inputs.get("desktopOnly"):
+            scripts.append(("duplicate_names.py", "duplicateNames"))
+            if inputs["duplicateNames"] == "select":
+                scripts.append(("duplicate_names_membership.py", "duplicateNamesMembership"))
         if inputs.get("largeFolderDeletion"):
             directory = work / "name-observation"
             directory.mkdir()
@@ -203,6 +207,8 @@ def exercise(report, inputs):
                     extra = ["--expect-tail-preserved"]
                 if name == "mixedModeDeletion" and inputs["mixedModeDeletion"] == "preserve":
                     extra = ["--expect-retained"]
+                if name == "duplicateNames" and inputs["duplicateNames"] == "refuse":
+                    extra = ["--expect-refusal"]
                 if name == "largeFolderMoveThenUnlink":
                     extra = ["--move-unlink-guard"]
                 if name == "largeFolderSettledMoveThenUnlink":
@@ -219,16 +225,27 @@ def exercise(report, inputs):
                     extra.append("--expect-preserved")
                 result = subprocess.run([sys.executable, "-X", "utf8", "-IB", HERE / script, work / WORKER, *extra],
                                         text=True, encoding="utf-8", errors="backslashreplace", capture_output=True, env=env,
-                                        timeout=480 if script.startswith("large_") or name == "mixedModeDeletion" else 180)
+                                        timeout=480 if script.startswith("large_") or name in ("mixedModeDeletion", "duplicateNames") else 180)
                 if result.returncode:
-                    if script in ("large_folder_deletion.py", "large_album_unassign.py", "mixed_mode_delete.py") and result.stdout.lstrip().startswith("{"):
+                    if script in ("large_folder_deletion.py", "large_album_unassign.py", "mixed_mode_delete.py", "duplicate_names.py") and result.stdout.lstrip().startswith("{"):
                         report[name] = json.loads(result.stdout)
                     diagnostic = result.stderr.strip() or result.stdout.strip()
                     raise RuntimeError(diagnostic[-5000:] or f"{script} exited with status {result.returncode}")
                 report[name] = json.loads(result.stdout)
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors[name] = str(exc)
+        if inputs.get("duplicateNames"):
+            names = runpy.run_path(str(HERE / "windows_duplicate_names.py"))
+            try:
+                report["caseVariantNames"] = names["case_variants"](work / WORKER, work / "case-variants", inputs["duplicateNames"])
+            except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                errors["caseVariantNames"] = traceback.format_exc()
         if GUI in inputs["files"]:
+            if inputs.get("duplicateNames"):
+                try:
+                    report["duplicateNamesDesktop"] = names["desktop"](work / GUI, work / WORKER, work / "desktop-names", inputs["duplicateNames"])
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["duplicateNamesDesktop"] = traceback.format_exc()
             if inputs.get("mixedModeDeletion"):
                 mixed = runpy.run_path(str(HERE / "windows_mixed_mode.py"))
                 try:
