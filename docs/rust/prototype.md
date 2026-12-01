@@ -401,6 +401,10 @@ how many names still refer to each file. Moving a photo out of its folder
 preserves the server original while the same file still exists. Removing the
 last name of that continuously observed file can move the mapped asset to
 the Immich trash. A replacement at the mapped name can cancel this action.
+For a freshly downloaded photo beyond the first 256 on Windows, leave it
+in place until a subsequent complete scan reports it as unchanged. Moving
+and deleting it immediately after its first download can leave the server
+copy active because the watcher has not yet attached to the local file.
 On NTFS a program can mark a file for deletion and later cancel it. Rust
 releases its handle and keeps the Immich original when the file still has
 its ordinary name in this state. Windows must have detached the final link
