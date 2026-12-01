@@ -2,6 +2,125 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### New upload folders start at the selected level only
+
+The desktop at `c4c56a7` uses the shipping .NET default for Add watched
+folder. It starts with Include subfolders cleared. A saved source retains
+the choice in its profile. At `df94325` the GNOME editor selected the
+checkbox automatically and uploaded both a root photo and a child photo.
+The source factory in the released 3.0.4 Flatpak returned `uploadNew`,
+65 extensions, recursion off and deletion after upload off. Its result
+is in `artifacts/rust/prototype/c4c56a7/checks/shipping-new-folder.json`.
+
+On GNOME Shell 51.1 Wayland the packaged editor uploaded only `root.jpg`
+when the two files arrived together in a new upload folder. SQLite
+contained that single mapping. The user then enabled subfolders. The worker
+uploaded a newly added child photo, and another after Quit and restart.
+The photo already present in the child before opting in stayed local.
+The ordinary importer also preserved explicit recursion, the shipping
+exclusions and the existing mapping in a separate .NET profile. The stock
+GNOME Documents portal and saved startup settings passed with this package.
+On the private locking-capable Documents service the saved grant uploaded
+the original after restart. The ordinary desktop showed `local.jpg` during
+upload and `remote.jpg` during download and reopened with its German UI.
+The reports are in `artifacts/rust/prototype/c4c56a7/gnome-new-folder-scope/`,
+`gnome-imported-exclusions/`, `gnome-stock-grant/`, `gnome-patched-grant/`,
+`gnome-transfer-progress/` and `gnome-startup-settings/`.
+
+On the local Windows Server 2025 x64 desktop a newly added folder also
+opened with Include subfolders cleared. The two arriving root photos
+reached the peer. The child photo stayed on disk. After the user enabled
+subfolders, a new child photo uploaded once. After a normal Quit and
+relaunch, the checkbox was still selected and one more child photo uploaded
+once. SQLite contained the four transferred files. The same package
+admitted only the two permitted originals from the MSI writer's six-file
+filter trial and showed the expected active filename and final NTFS error path.
+The VM shut down and released its 2048 MiB allocation. Its receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261201/folder-default-c4c56a7/verified.json`
+(SHA-256 `45d8e408a90104c93a345d5c47fb4f7920c88d5d376c9c1c0e1b477e08ed76fd`).
+
+The Linux archive is
+`artifacts/rust/prototype/c4c56a7/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `ebd505ef095b7454596a38c25b32fc9b45d78a9d888c39b7a24ade99033e26ba`).
+The Windows archive is
+`artifacts/rust/prototype/c4c56a7/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `b1fc5fcd34f1602cfd56e845211e6003844dfeb0fb09aa80deef1bbb34133061`).
+Every file in both archives matched the package manifest.
+With private Immich 3.4.2, the packaged worker uploaded two permitted originals
+and downloaded both into a fresh mirror. The excluded remote-only originals
+retained their bytes and memberships. See `immich-filter-transfers.json`
+under the same revision.
+All 393 Linux workspace tests, four private TLS scenarios and 12 desktop
+tests passed, as did Clippy, formatting and the dependency boundary check.
+The receipt is `artifacts/rust/prototype/c4c56a7/checks/verified.json`.
+The separate [hosted desktop assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46581213262)
+reported failures for Linux x64 and both ARM64 jobs before running any steps.
+
+### File selection after importing .NET exclusions
+
+The `babaf4d` worker uploaded two files excluded by a 3.0.4 profile on
+both native x64 systems. The shipping rules `??.jpg` and `Trips/??`
+exclude `🦊.jpg` and `Trips/🦊/inside.jpg`. Each question mark matches one
+UTF-16 code unit. The original signed Flatpak filter and the filter from
+the released Windows MSI agreed on all six test files. The Windows writer
+used CRLF and the Linux writer used LF.
+
+At `df94325` the Rust worker matches these rules before selecting files
+for transfer. On GNOME 51.1 Wayland the ordinary importer opened the
+shipping YAML and SQLite history. Exactly two permitted originals reached
+the private peer. Both mappings and the donor's original entry survived
+the second launch. The six local files retained their identities. An
+isolated Immich 3.4.2 instance received the two permitted JPEG originals.
+A second camera supplied an excluded filename and an excluded album.
+The mirror downloaded the two permitted photos and preserved the two
+remote-only originals and their album memberships. Reports are in
+`artifacts/rust/prototype/df94325/gnome-imported-exclusions/result.json`
+and `immich-filter-transfers.json` in the revision directory.
+
+On Linux, two independent sets of unusual physical filenames covered 411
+and 1,145 paths, each with 13 directory exclusion patterns. The original
+.NET filter and Rust file selection agreed in both sets. The packaged
+worker also passed a multipart test for the directory with trailing
+separators where `77ac953` still admitted an excluded file. The signed
+.NET regex and the pinned Rust mapping were compared across all 65,536
+UTF-16 code units. The Linux workspace passed 393 tests, four additional
+private HTTPS scenarios and 12 desktop tests. Clippy, formatting and the
+dependency boundary check passed. See the [reproduction instructions](../tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile).
+
+The Ubuntu archive is
+`artifacts/rust/prototype/df94325/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `3e33cf4644070dcdd2e029c268a720d54feeab37f23f31a5fbe6be811c8b5699`).
+
+On the local Windows Server 2025 x64 VM the packaged `df94325` worker
+read the original MSI writer's CRLF YAML. Only `allowed.jpg` and
+`Trips/abc/allowed-nested.jpg` reached the peer. Both mappings survived
+restart and all six original files remained in place. The same package
+passed the 257-file rename, conflicting album titles, local replacement,
+overlapping sources, GUI file error and Stop/Start trials. The Windows ZIP
+has SHA-256 `5a8164482cd853e706e0d4c194bee1ee58235a1b8516be40abee4c9d76d11662`.
+The receipt is `artifacts/rust/local-windows-server-2025-x64/20261201/unicode-filters-df94325/native-verified.json`.
+
+### GNOME grant paths and native transfer filenames
+
+The `babaf4d` overview uses the resolved host folder for a sync error.
+On GNOME Shell 51.1 Wayland, an automatic scan after cold start showed the
+host path to `granted.jpg` before the operator opened Folders. A manual
+scan then showed `manual scan.jpg`. Both saved activity lines contained the
+grant path and the original diagnostic. With the stock Documents service,
+selecting the direct folder allowed the upload. A private locking-capable
+service uploaded the same bytes from the saved grant. The reports are
+`artifacts/rust/prototype/babaf4d/gnome-stock-grant/result.json` and
+`gnome-patched-grant/result.json` under the same revision.
+
+GNOME showed the basename during a paused upload and download. On the local
+Server 2025 x64 desktop the in-flight label was `Café am See.jpg`. After the
+private peer refused the upload, the overview showed the full native path
+and HTTP 403. The original file ID, bytes and configuration survived. The
+saved error matched the visible Windows diagnostic. Twelve native Linux
+desktop tests and ten shipping .NET status comparisons passed. The Windows
+package and guest evidence are bound in
+`artifacts/rust/local-windows-server-2025-x64/20261201/gnome-path-windows-control/verified.json`.
+
 ### Independent transfers while two albums share a directory
 
 At `3983dde`, two albums called `Holiday` could stop every transfer for the
@@ -68,7 +187,7 @@ pending jobs, all from older runs. That is GitHub's documented limit for
 the configured queue. GitHub supplied no failure message for the jobs.
 [Actions concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idconcurrency).
 
-The next reproduced user-interface gap affects GNOME Documents grants. In
+At `2184247` a user-interface gap affected GNOME Documents grants. In
 the same private GNOME session the folder editor showed the resolved host
 directory, while the Overview error for a file inside it still displayed
 the internal `doc/<token>/` path. The shipping UI displays the resolved path

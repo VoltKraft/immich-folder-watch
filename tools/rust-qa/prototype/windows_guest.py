@@ -162,6 +162,8 @@ def exercise(report, inputs):
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors["systemProxy"] = str(exc)
         scripts = [] if inputs.get("desktopOnly") else [("worker_flow.py", "worker"), ("sync_flow.py", "sync")]
+        if inputs.get("unicodeFilters"):
+            scripts.append(("unicode_filters.py", "unicodeFilters"))
         if inputs.get("fileMoves"):
             scripts.append(("file_moves.py", "fileMoves"))
         if inputs.get("downloadOrder"):
@@ -205,6 +207,8 @@ def exercise(report, inputs):
         for script, name in scripts:
             try:
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []
+                if name == "unicodeFilters" and inputs["unicodeFilters"] == "old":
+                    extra = ["--expect-old-mismatch"]
                 if name == "largeFolderMoves":
                     extra = ["--guards"]
                 if name == "largeAlbumUnassign" and inputs["largeAlbumUnassign"] == "preserve":
@@ -233,7 +237,7 @@ def exercise(report, inputs):
                                         text=True, encoding="utf-8", errors="backslashreplace", capture_output=True, env=env,
                                         timeout=480 if script.startswith("large_") or name in ("mixedModeDeletion", "duplicateNames") else 180)
                 if result.returncode:
-                    if script in ("large_folder_deletion.py", "large_album_unassign.py", "mixed_mode_delete.py", "duplicate_names.py", "duplicate_album_titles.py") and result.stdout.lstrip().startswith("{"):
+                    if script in ("large_folder_deletion.py", "large_album_unassign.py", "mixed_mode_delete.py", "duplicate_names.py", "duplicate_album_titles.py", "unicode_filters.py") and result.stdout.lstrip().startswith("{"):
                         report[name] = json.loads(result.stdout)
                     diagnostic = result.stderr.strip() or result.stdout.strip()
                     raise RuntimeError(diagnostic[-5000:] or f"{script} exited with status {result.returncode}")
@@ -247,6 +251,18 @@ def exercise(report, inputs):
             except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
                 errors["caseVariantNames"] = traceback.format_exc()
         if GUI in inputs["files"]:
+            if inputs.get("folderDefault"):
+                try:
+                    observe = runpy.run_path(str(HERE / "windows_folder_default.py"))["desktop"]
+                    report["folderDefaultDesktop"] = observe(work / GUI, work / WORKER, work / "desktop-folders", inputs["folderDefault"])
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["folderDefaultDesktop"] = traceback.format_exc()
+            if inputs.get("fileError"):
+                try:
+                    observe = runpy.run_path(str(HERE / "windows_file_error.py"))["desktop"]
+                    report["fileErrorDesktop"] = observe(work / GUI, work / WORKER, work / "desktop-error")
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["fileErrorDesktop"] = traceback.format_exc()
             if inputs.get("duplicateAlbumTitles"):
                 try:
                     observe = runpy.run_path(str(HERE / "windows_album_titles.py"))["desktop"]

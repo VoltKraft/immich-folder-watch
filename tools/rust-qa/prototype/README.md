@@ -144,8 +144,25 @@ with AT-SPI, and Pillow. It starts disposable services, profiles and local
 HTTP peers. The JSON report records the hashes of the two tested executables.
 The native chooser trial uses the GNOME FileChooser portal backend. It
 selects a directory with spaces, checks the returned edit and saves it.
+During bidirectional sync the peer holds one download and one upload open.
+The Overview shows each filename and its progress count while that transfer is active.
 The scan completion notification is correlated to the running editor's
 process ID on the private session bus.
+
+For the default scope of Add watched folder, use
+`gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --new-folder-scope root`.
+The trial creates two files after `uploadNew` starts, observes which file
+arrives at the peer and checks its SQLite mapping. It enables Include
+subfolders in the editor and verifies new arrivals in the child before
+and after a normal Quit and restart. Use `recursive-control` with the
+older `df94325` desktop to observe its original default.
+
+On the local Windows x64 VM, add
+`--desktop-only --direct-proxy --folder-default fixed` to the
+`windows_media.py` invocation with the packaged GUI and worker. Use
+`--folder-default old` for the preceding editor. The guest observes the
+checkbox with Windows UI Automation and verifies each upload against the
+NTFS files and their SQLite mappings.
 
 The worker flow also exercises the upload inbox on native Windows and Linux.
 It replaces a previously uploaded synthetic file with another of the same size
@@ -223,6 +240,34 @@ and [Windows guest trial](shipping-handover/windows/README.md) exercise hard
 stops on imported .NET profiles with host-owned peers that retain their state
 when the guest stops.
 
+## Filename and directory exclusions from a .NET profile
+
+Run `python3 -IB tools/rust-qa/prototype/unicode_filters.py WORKER` on each
+native x64 worker. It opens the [shipping YAML](dotnet/filter-profile.yaml)
+and saves a loopback test endpoint through the ordinary settings interface.
+The peer identifies each uploaded file from its bytes. The test compares
+those uploads with the SQLite mappings and a second process's scan. Add
+`--expect-old-mismatch` to reproduce the two extra uploads at `babaf4d`.
+
+The [reference check](dotnet/check_filters.py) takes `--sdk` (the .NET
+10.0.401 SDK directory) and `--signed-package` (the 3.0.4 Flatpak
+application directory). It recreates the YAML byte for byte, asks the
+shipping filter about the same six files and compares the public .NET
+regex engine with the pinned invariant case mapping. The
+[private Immich trial](unicode_filters_immich.py) takes `WORKER --output FILE`.
+It checks the two admitted JPEG originals through the server API after
+restart and compares all six local files with their initial bytes. A separate
+camera supplies two excluded originals to the same server. A new mirror
+downloads the permitted files and the test checks both remote-only
+originals and their album memberships after a second scan.
+
+For the released Windows reference, run `windows_filter_reference.py`
+with `--msi` (3.0.4 x64), `--runtime` (the .NET 10.0.12 x64 runtime ZIP),
+`--sdk` (the .NET 10.0.401 SDK directory) and a new `--output` directory.
+Boot its generated input DVD with the local Windows guest harness. The
+receipt includes the MSI assembly hashes, all six filter decisions and
+the native and line-ending-normalized YAML hashes.
+
 ## GNOME Documents portal folder labels
 
 Run the ordinary desktop with a private D-Bus session and FUSE mount.
@@ -235,12 +280,33 @@ unshare --user --map-current-user --keep-caps --mount --pid --fork --mount-proc 
   --output /private/new-directory --check-grant-label
 ```
 
-The test reads the saved grant, reopens the editor and checks the folder
-label. It also probes a shared lock on the synthetic file. If the stock
-Documents service lacks locking, select the original folder explicitly and
-verify the upload. To exercise upload through a locking-capable grant,
+The test reopens the saved grant with a synthetic photo ready to upload.
+On a Documents service that refuses shared locks, it compares the file error
+on the initial Overview with the worker's saved activity. The Overview must
+show the host filename and the same error detail. The saved source and
+worker activity must identify the grant. After opening Folders to check its
+label, the test stops the watcher, renames the photo and checks the new
+error from Scan once. It then verifies upload after explicitly selecting
+the original directory. To exercise upload through a locking-capable grant,
 supply `--patched-documents` with the qualified private Documents service
 from the [portal comparison](../../../docs/rust/rw02-portal-upstream.md).
+
+## GNOME transfer after importing .NET exclusions
+
+Use the retired synthetic database from a [signed Flatpak handover](shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net),
+with its single `shipping.jpg` entry. Run the extracted desktop on a fresh
+private Wayland session with an isolated home, PID namespace and network.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_exclusions.py /path/to/immich-folder-watch \
+  --shipping-db /private/handover/run/retired-source/sync-state.db --output /private/new-directory
+```
+
+The worker imports the original .NET writer's YAML and the retired database.
+Only the fixture server URL is edited in the imported copy. The ordinary
+desktop starts without arguments, transfers both eligible originals and
+reopens the saved history after Quit. The trial compares both received bodies,
+all six local file identities and the first .NET database row across restart.
 
 ## Read both sides of a recoverable deletion
 

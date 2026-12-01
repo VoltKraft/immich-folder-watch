@@ -112,6 +112,9 @@ def main():
                         help="Check two albums competing for one subdirectory alongside independent downloads")
     parser.add_argument("--download-order", action="store_true", help="Exercise transfer order and batch limits across sync sources")
     parser.add_argument("--desktop-only", action="store_true", help="Repeat desktop observations on the same verified compiler pair")
+    parser.add_argument("--file-error", action="store_true", help="Compare a native file error in the overview and saved log")
+    parser.add_argument("--folder-default", choices=("old", "fixed"), help="Add an upload folder and verify its subfolder scope")
+    parser.add_argument("--unicode-filters", choices=("old", "fixed"), help="Check Unicode wildcard exclusions from a shipping profile")
     parser.add_argument("--settings-races", action="store_true", help="Exercise changes to the stored YAML during checked Apply")
     parser.add_argument("--desktop-services", action="store_true", help="Verify login startup and observe an actual shell notification")
     parser.add_argument("--menu-only", action="store_true", help="Repeat only the physical Explorer menu observations")
@@ -122,11 +125,12 @@ def main():
     selection = [a.revision, a.worker, a.worker_sha256]
     if (a.preflight and any([*selection, a.gui, a.gui_sha256]) or
             not a.preflight and (not all(selection) or not re.fullmatch("[0-9a-f]{40}", a.revision))
-            or bool(a.gui) != bool(a.gui_sha256) or (a.tray or a.live_apply) and not a.gui
+            or bool(a.gui) != bool(a.gui_sha256) or (a.tray or a.live_apply or a.file_error or a.folder_default) and not a.gui
             or a.system_proxy and (a.direct_proxy or a.preflight) or a.desktop_only and not a.gui
             or a.connection_tools and not a.live_apply or a.native_worker and (a.preflight or a.desktop_only)
             or a.desktop_services and not a.tray or a.menu_only and not (a.tray and a.desktop_only)
             or (a.mixed_mode_deletion or a.duplicate_names or a.duplicate_album_titles) and a.preflight
+            or a.unicode_filters and a.preflight
             or (a.large_folder_moves or large_album or a.watch_timing or a.inspect_legacy)
             and (a.preflight or a.desktop_only)):
         parser.error("Choose preflight or supply a worker revision, archive and digest; the GUI archive/digest are optional")
@@ -135,7 +139,7 @@ def main():
         disc = Path(temporary)
         record = {"mode": "preflight" if a.preflight else "prototype", "files": {}, "directProxy": a.direct_proxy,
                   "flatOnly": a.flat_only, "tray": a.tray, "systemProxy": a.system_proxy, "fileMoves": a.file_moves,
-                  "desktopOnly": a.desktop_only, "settingsRaces": a.settings_races, "desktopServices": a.desktop_services,
+                  "desktopOnly": a.desktop_only, "fileError": a.file_error, "settingsRaces": a.settings_races, "desktopServices": a.desktop_services,
                   "downloadOrder": a.download_order, "liveApply": a.live_apply,
                   "connectionTools": a.connection_tools, "nativeWorker": a.native_worker,
                   "largeFolderMoves": a.large_folder_moves, "menuOnly": a.menu_only,
@@ -144,6 +148,7 @@ def main():
                   "mixedModeDeletion": a.mixed_mode_deletion,
                   "duplicateNames": a.duplicate_names,
                   "duplicateAlbumTitles": a.duplicate_album_titles,
+                  "unicodeFilters": a.unicode_filters, "folderDefault": a.folder_default,
                   "watchTiming": a.watch_timing, "inspectLegacy": a.inspect_legacy}
         if not a.preflight:
             pairs = [(a.worker, a.worker_sha256, False)]
@@ -155,7 +160,10 @@ def main():
             record.update(revision=a.revision, workerArchive=a.worker_sha256, guiArchive=a.gui_sha256)
         for script in ["worker_flow.py", "sync_flow.py", "windows_guest.py",
                        *(["windows_tray.py"] if a.tray else []),
-                       *(["windows_editor.py"] if a.tray or a.live_apply or a.gui and watch_cycle else []),
+                       *(["windows_editor.py"] if a.tray or a.live_apply or a.file_error or a.folder_default or a.gui and watch_cycle else []),
+                       *(["windows_file_error.py"] if a.file_error else []),
+                       *(["windows_folder_default.py", "windows_folder_default.ps1"] if a.folder_default else []),
+                       *(["unicode_filters.py"] if a.unicode_filters else []),
                        *(["windows_live_apply.py", "windows_live_apply.ps1"] if a.live_apply else []),
                        *(["file_moves.py"] if a.file_moves else []), *(["settings_races.py"] if a.settings_races else []),
                        *(["download_order.py"] if a.download_order or a.duplicate_names or a.duplicate_album_titles else []),
@@ -181,8 +189,20 @@ def main():
                        *(["inspect_legacy.py"] if a.inspect_legacy else [])]:
             shutil.copyfile(HERE / script, disc / script)
             record["files"][script] = digest(disc / script)
-        if a.gui and watch_cycle:
-            helpers = [HERE / "windows_watch_cycle.ps1", HERE / "shipping-handover/windows/launch_controls.ps1"]
+        if a.unicode_filters:
+            relative = "dotnet/filter-profile.yaml"
+            target = disc / relative
+            target.parent.mkdir()
+            # The shipping Windows MSI writes this file with CRLF.
+            target.write_bytes((HERE / relative).read_text(encoding="utf-8").replace("\n", "\r\n").encode())
+            expected = "6711ca3b5e976b29765cd688bd89db28c65621b90cd224611c5fe28423d240c1"
+            if digest(target) != expected:
+                raise ValueError("The filter fixture differs from the Windows 3.0.4 YAML writer")
+            record["files"][relative] = expected
+        if a.gui and (watch_cycle or a.file_error or a.folder_default):
+            helpers = [HERE / "shipping-handover/windows/launch_controls.ps1"]
+            if watch_cycle:
+                helpers.append(HERE / "windows_watch_cycle.ps1")
             if large_album:
                 helpers.append(HERE / "windows_large_deletion.py")
             for helper in helpers:

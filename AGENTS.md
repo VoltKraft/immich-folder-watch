@@ -57,6 +57,10 @@ during the other source's download, then move it out before the next scan.
 Run the rename trial
 with `--guards` on each packaged x64 worker. For folder-mode edits or release
 checks, also exercise `--check-startup-settings` on the private GNOME desktop.
+For a newly added folder, check the root and a child before opting into
+subfolders and again after restarting the editor on each x64 desktop.
+For [source exclusions](tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile),
+compare the signed .NET filter with the uploaded bytes and saved rows on both x64 platforms.
 For permission display changes, use the [delayed GNOME check](tools/rust-qa/prototype/gnome_permissions.py)
 and [Windows live settings trial](tools/rust-qa/prototype/windows_live_apply.py)
 to verify which draft receives a late worker result.
@@ -111,7 +115,10 @@ For album membership changes with other sources configured, check the
 separate upload inbox against the isolated Immich server and the alias cases
 in the album removal fixture. For GNOME chooser grants, exercise the
 [ordinary desktop](tools/rust-qa/prototype/gnome_desktop.py) with a private
-Documents portal and compare the displayed host path with the saved grant.
+Documents portal. Compare Overview file errors after restart with the saved
+grant in worker activity. For the [Windows file error trial](tools/rust-qa/prototype/windows_file_error.py),
+compare the active filename, the full NTFS path reported after a refused
+upload and the saved log from that session.
 RW-08/publication is excluded. Existing .NET rules continue to apply to the shipping reference product.
 Keep Rust rewrite planning and development on the dedicated `rewrite/rust` branch;
 `main` retains the shipping .NET baseline until a separately selected integration.

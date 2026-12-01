@@ -377,6 +377,23 @@ for the removal of an album membership.
 [Native package results](../status.md#removing-the-257th-photo-from-an-immich-album) ·
 [Reproduce the trials](../../tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album).
 
+### New upload folders and imported .NET exclusions on x64
+
+The `c4c56a7` editor starts a new source with Include subfolders cleared.
+Under GNOME the first upload and SQLite mapping belonged to the file in
+the selected directory. Enabling the option admitted a new child photo
+both before and after restart. A separate imported shipping profile kept
+its saved recursion flag, filename and directory exclusions, and existing
+SQLite history. The tests identify each uploaded original from its bytes.
+On the local Server 2025 x64 desktop the saved checkbox, original NTFS
+files and four SQLite rows agreed with the two root uploads, the child
+upload after opt-in and the new child upload after relaunch. The worker
+also respected both Unicode exclusions from the MSI writer's YAML.
+An isolated Immich mirror also checks the same filters on downloads and
+verifies excluded server originals and album memberships after restart.
+[Native package results](../status.md#new-upload-folders-start-at-the-selected-level-only) ·
+[Shipping filter and transfer comparison](../../tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile).
+
 ### Independent transfers while two albums share a directory
 
 At `2184247` the local x64 prototype isolates ambiguous first-level album
