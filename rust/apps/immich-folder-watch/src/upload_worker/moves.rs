@@ -59,7 +59,10 @@ enum FileState {
         observation: FileObservation,
         restored: bool,
     },
-    Removed(Option<String>),
+    Removed {
+        identity: FileIdentity,
+        digest: Option<String>,
+    },
     Replaced,
 }
 
@@ -81,7 +84,14 @@ impl ConfirmedLocal {
     }
 
     pub(super) fn was_unlinked(&self) -> bool {
-        matches!(self.file, FileState::Removed(_))
+        self.removed_identity().is_some()
+    }
+
+    pub(super) fn removed_identity(&self) -> Option<FileIdentity> {
+        match self.file {
+            FileState::Removed { identity, .. } => Some(identity),
+            _ => None,
+        }
     }
 
     /// A persisted mapping proves the old size and time only. Before using a
@@ -96,7 +106,10 @@ impl ConfirmedLocal {
                 observation,
                 restored: true,
             } => super::repairs::digest(&mut observation.reader())?,
-            FileState::Removed(Some(digest)) => digest.clone(),
+            FileState::Removed {
+                digest: Some(digest),
+                ..
+            } => digest.clone(),
             FileState::Replaced => return Ok(false),
             _ => return Ok(true),
         };
@@ -269,11 +282,17 @@ impl Source {
                 // Read a restored original here while its file handle still exists.
                 witness.file = if *restored {
                     match super::repairs::digest(&mut observation.reader()) {
-                        Ok(digest) => FileState::Removed(Some(digest)),
+                        Ok(digest) => FileState::Removed {
+                            identity: observation.identity(),
+                            digest: Some(digest),
+                        },
                         Err(_) => FileState::Replaced,
                     }
                 } else {
-                    FileState::Removed(None)
+                    FileState::Removed {
+                        identity: observation.identity(),
+                        digest: None,
+                    }
                 };
             }
         }

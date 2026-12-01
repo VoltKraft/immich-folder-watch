@@ -2,6 +2,16 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Local deletion with two independent upload inboxes
+
+The `5c2d535` GNOME and Windows x64 desktops reproduced a retained active
+mirror asset after both independent inboxes uploaded successfully. The worker
+now checks each inbox's current files and saved mappings when the last name
+of a witnessed photo is removed from a named sync mirror. An initial Linux
+worker passed eleven private API cases, including independent files, exact
+duplicates, a pending upload and a same-size replacement during the server's
+membership check. The package checks and independent review are in progress.
+
 ### Removing the 257th photo from an Immich album
 
 The worker records membership for additional files in the bounded index it
@@ -68,7 +78,7 @@ Both archives passed their internal checksums for every included file.
 The independent review closed the membership, open-writer and desktop
 restart findings.
 
-The next reproduced x64 prototype gap affects local deletions with
+The control for the mixed-mode fix above reproduced a problem with local deletions in
 multiple folder modes. Starting with a named sync mirror, adding two
 separate empty `uploadNew` and `uploadAll` folders caused the same local
 unlink to keep the remote asset. With only the mirror configured, the

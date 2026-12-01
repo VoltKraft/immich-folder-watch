@@ -8,7 +8,7 @@ use std::{
 };
 
 const DISK_RESERVE: u64 = 1024 * 1024 * 1024;
-const READ_SOURCE: MappingReadBudget = MappingReadBudget {
+pub(super) const READ_SOURCE: MappingReadBudget = MappingReadBudget {
     max_rows: SCAN_LIMIT,
     max_bytes: 64 << 20,
 };
@@ -66,6 +66,22 @@ impl OtherSources<'_> {
         root: &Directory,
         row: &SyncEntry,
     ) -> Result<(), Failure> {
+        if self.before.iter().chain(self.after).any(|peer| !peer.sync) {
+            return Err(problem(
+                "filtered move has an upload-only peer; remote original retained",
+            ));
+        }
+        self.check_sync_peers(storage, source, root, row)?;
+        Self::check_memberships(http, row).await
+    }
+
+    fn check_sync_peers(
+        self,
+        storage: &StorageHandle,
+        source: &Source,
+        root: &Directory,
+        row: &SyncEntry,
+    ) -> Result<(), Failure> {
         let asset = row
             .asset_id
             .as_deref()
@@ -77,13 +93,12 @@ impl OtherSources<'_> {
         }
         let selected = source.path_key(&std::fs::canonicalize(&source.path)?);
         let volume = root.directory_identity()?.to_bytes();
-        for peer in self.before.iter().chain(self.after) {
+        for peer in self.before.iter().chain(self.after).filter(|s| s.sync) {
             let Some(held) = &peer.root else {
                 return Err(ambiguous());
             };
             let other = peer.path_key(&std::fs::canonicalize(&peer.path)?);
-            if !peer.sync
-                || peer.album.is_empty()
+            if peer.album.is_empty()
                 || peer.album == source.album
                 || selected.starts_with(&other)
                 || other.starts_with(&selected)
@@ -106,6 +121,16 @@ impl OtherSources<'_> {
                 return Err(ambiguous());
             }
         }
+        Ok(())
+    }
+
+    async fn check_memberships(http: &AccessHttp<'_>, row: &SyncEntry) -> Result<(), Failure> {
+        let asset = row
+            .asset_id
+            .as_deref()
+            .ok_or_else(|| problem("missing asset identity"))?;
+        let ambiguous =
+            || problem("other sources or albums make deletion ambiguous; remote original retained");
         // An asset can have another membership even if its second album has
         // no configured source and therefore no local mapping.
         let mut matched = row.album_name.is_empty()
@@ -496,6 +521,7 @@ impl UploadWorker {
             before_download: SCAN_LIMIT,
             before_rename: SCAN_LIMIT,
         };
+        let mut upload_budget = upload_peers::Budgets::default();
         for item in deletes {
             let (before, rest) = self.sources.split_at_mut(item.source);
             let (source, after) = rest.split_first_mut().expect("inventoried source");
@@ -515,14 +541,17 @@ impl UploadWorker {
                 }
                 match item.kind {
                     DeleteKind::MissingLocal { unique } => {
+                        if !unique {
+                            return Err(problem("other changes, sources or memberships make local deletion ambiguous; remote original retained"));
+                        }
                         source
                             .confirm_local_delete(
                                 http,
                                 &self.storage,
                                 &root,
                                 &row,
-                                unique,
                                 OtherSources { before, after },
+                                &mut upload_budget,
                             )
                             .await
                     }
@@ -1348,19 +1377,17 @@ impl Source {
         storage: &StorageHandle,
         root: &Directory,
         row: &SyncEntry,
-        unique: bool,
         others: OtherSources<'_>,
+        budget: &mut upload_peers::Budgets,
     ) -> Result<bool, Failure> {
         let relative = Path::new(&row.relative_path);
         let canonical = self.path_key(relative);
-        if !unique {
-            return Err(problem(
-                "other changes, sources or memberships make local deletion ambiguous; remote original retained",
-            ));
-        }
         let current = self.parent(relative)?;
-        let overflow_digest = if let Some(witness) = self.confirmed.get(&canonical) {
-            if !witness.was_unlinked()
+        let (removed_id, overflow_digest) = if let Some(witness) = self.confirmed.get(&canonical) {
+            let removed = witness.removed_identity().ok_or_else(|| {
+                problem("local unlink was not observed; remote original retained")
+            })?;
+            if row.asset_id.as_deref() != Some(&witness.asset)
                 || witness.fingerprint.size != row.file_size
                 || witness.fingerprint.modified != row.last_write_time_utc
                 || !match &witness.parent {
@@ -1372,10 +1399,10 @@ impl Source {
                     "other changes, sources or memberships make local deletion ambiguous; remote original retained",
                 ));
             }
-            None
+            (removed, None)
         } else {
             self.rename_index
-                .deletion_digest(&canonical, row, &current)?
+                .removed_file(&canonical, row, &current)?
                 .ok_or_else(|| {
                     problem(
                         "local absence was not observed in this session; remote original retained",
@@ -1419,9 +1446,35 @@ impl Source {
             self.rename_index.forget(&canonical);
             return Err(self.reject_restored_file(&canonical));
         }
-        others
-            .check_exclusive_asset(http, storage, self, root, row)
-            .await?;
+        others.check_sync_peers(storage, self, root, row)?;
+        let peers = upload_peers::Target {
+            source: self,
+            root,
+            row,
+            removed_id,
+        };
+        let before = others.upload_inventory(storage, &peers, None, &mut budget.initial)?;
+        let original = if before.needs_original {
+            budget.content = budget.content.checked_sub(row.file_size)
+                .filter(|left| *left >= before.comparison_bytes)
+                .ok_or_else(|| problem("upload peer comparison exceeds the scan byte budget; remote original retained"))?;
+            Some(http.active_original_digest(id, row.file_size).await?)
+        } else {
+            None
+        };
+        OtherSources::check_memberships(http, row).await?;
+        if let Some(digest) = original.as_deref()
+            && others.upload_inventory(
+                storage,
+                &peers,
+                Some((digest, &mut budget.content)),
+                &mut budget.comparison,
+            )? != before
+        {
+            return Err(problem(
+                "another upload source changed during content comparison",
+            ));
+        }
         // Another source's transfer or the membership checks may have taken time.
         // A newly copied/renamed local file makes trashing the original ambiguous.
         let latest = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
@@ -1436,8 +1489,22 @@ impl Source {
                 "other sources or albums make deletion ambiguous; remote original retained",
             ));
         }
+        // A second mirror may have gained a pending copy during the remote
+        // membership query or the comparison of same-size inbox files.
+        others.check_sync_peers(storage, self, root, row)?;
         tombstone(storage, row, &self.path)?;
         let last_check = (|| -> Result<(), Failure> {
+            let peers = upload_peers::Target {
+                source: self,
+                root,
+                row,
+                removed_id,
+            };
+            if others.upload_inventory(storage, &peers, None, &mut budget.final_check)? != before {
+                return Err(problem(
+                    "another upload source changed before sending the trash request",
+                ));
+            }
             if current.entry_present(name)? {
                 self.observe_live_name(&canonical);
                 return Err(problem(
@@ -1449,7 +1516,7 @@ impl Source {
                 || !self.confirmed.contains_key(&canonical)
                     && self
                         .rename_index
-                        .deletion_digest(&canonical, row, &current)?
+                        .removed_file(&canonical, row, &current)?
                         .is_none()
             {
                 return Err(problem(

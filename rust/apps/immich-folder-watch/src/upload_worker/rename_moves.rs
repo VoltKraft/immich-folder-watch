@@ -343,19 +343,19 @@ impl Index {
         }
     }
 
-    pub(super) fn deletion_digest(
+    pub(super) fn removed_file(
         &self,
         key: &Path,
         row: &SyncEntry,
         parent: &Directory,
-    ) -> io::Result<Option<Option<&str>>> {
+    ) -> io::Result<Option<(FileIdentity, Option<&str>)>> {
         match self
             .entries
             .get(key)
             .filter(|w| w.matches(row))
-            .and_then(|w| w.unlink.as_ref())
+            .and_then(|w| Some((w.identity, w.unlink.as_ref()?)))
         {
-            Some(witness) => witness.removed(parent),
+            Some((id, witness)) => Ok(witness.removed(parent)?.map(|digest| (id, digest))),
             None => Ok(None),
         }
     }

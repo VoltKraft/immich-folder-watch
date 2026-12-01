@@ -209,7 +209,7 @@ fn published_download_replaced_before_observation_cannot_rebind_on_retry() {
     assert!(
         source
             .rename_index
-            .deletion_digest(&key, &row, &root)
+            .removed_file(&key, &row, &root)
             .unwrap()
             .is_none()
     );

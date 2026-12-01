@@ -399,7 +399,14 @@ observed file removal and an unambiguous mapping. The worker retains the
 server original if multiple sources or album memberships make attribution
 uncertain. Multiple nonoverlapping folders on one volume can propagate local
 deletions when each targets a distinct album and the other sources have no
-pending changes or conflicting mappings. For larger sources, Linux watches
+pending changes or conflicting mappings. A named bidirectional mirror can also
+propagate a deletion when separate upload inboxes on the same volume are empty
+or hold independent files. If an inbox has a copy of the original, an
+unresolved upload or a mapping to the same asset, the worker keeps the Immich
+original. This includes copies already present when an upload-new inbox
+started. Comparing same-size files shares a 1 GiB read allowance per scan
+across the server originals and inbox copies. When the allowance runs out,
+the original stays in Immich. For larger sources, Linux watches
 the additional files and their parent directories through inotify. On local
 NTFS, Windows keeps the selected files open with sharing enabled and checks
 how many names still refer to each file. Moving a photo out of its folder

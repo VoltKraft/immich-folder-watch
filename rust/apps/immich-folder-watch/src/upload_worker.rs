@@ -28,6 +28,7 @@ mod pending;
 mod reconcile;
 mod rename_moves;
 mod repairs;
+mod upload_peers;
 mod watch;
 pub use watch::WatchSources;
 #[cfg(test)]
@@ -174,6 +175,7 @@ enum State {
         baseline_only: bool,
     },
     Done,
+    Initial,
     Failed(String),
 }
 
@@ -636,12 +638,16 @@ impl UploadWorker {
             }
             operation.processed = operation.processed.saturating_add(1);
             // A pass containing only already synchronized mappings is idle.
-            show_upload |= !matches!(&result, Ok(Outcome::Unchanged));
+            show_upload |= !matches!(&result, Ok(Outcome::Unchanged | Outcome::Initial));
             let observation = source
                 .files
                 .get_mut(&candidate.relative)
                 .expect("inventory owns this candidate");
             match result {
+                Ok(Outcome::Initial) => {
+                    observation.state = State::Initial;
+                    report.unchanged += 1;
+                }
                 Ok(Outcome::Unchanged) => {
                     observation.state = State::Done;
                     report.unchanged += 1;
@@ -879,7 +885,7 @@ impl Source {
                 }
                 State::Waiting { .. } => report.pending += 1,
                 State::Failed(error) => report.report_failure(&self.path.join(relative), error),
-                State::Done => report.unchanged += 1,
+                State::Done | State::Initial => report.unchanged += 1,
             }
         }
         self.baseline = true;
@@ -1052,6 +1058,7 @@ fn entry_present(root: &Directory, relative: &Path) -> io::Result<bool> {
 
 enum Outcome {
     Unchanged,
+    Initial,
     Changed,
     Uploaded,
 }
@@ -1230,7 +1237,7 @@ async fn process(
         // An older mapping proves no identity for this file. Repeat the upload
         // on an anchored lease before considering local deletion, also at startup.
     } else if item.baseline_only {
-        return Ok(Outcome::Unchanged);
+        return Ok(Outcome::Initial);
     }
 
     let parent = source.parent(&item.relative)?;
