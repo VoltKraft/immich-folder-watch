@@ -44,6 +44,52 @@ fn add(db: &Connection, account: &str, source: &str, relative: &str, json: &str)
     .unwrap();
 }
 #[test]
+fn shared_upload_refuses_an_orphan_repair_only_at_its_own_key() {
+    for mode in [MappingPathMode::Sensitive, MappingPathMode::Insensitive] {
+        let fixture = Database::new();
+        let db = fixture.open();
+        let src = cwd().to_str().unwrap();
+        let source_key = if mode == MappingPathMode::Insensitive {
+            src.to_uppercase()
+        } else {
+            src.into()
+        };
+        let worker = StorageWorker::start_with_path_mode(fixture.open(), mode).unwrap();
+        let lookup = |file: &str| {
+            worker
+                .handle()
+                .try_get_shared_upload_mapping(
+                    source("repair", src, OLD).file(file).unwrap(),
+                    BUDGET,
+                )
+                .unwrap()
+                .wait()
+        };
+        assert!(lookup("ORPHAN.JPG").unwrap().is_none());
+        add(
+            &db,
+            "repair",
+            &source_key,
+            "ORPHAN.JPG",
+            &record("repair", src, "ORPHAN.JPG"),
+        );
+        add(&db, "repair", &source_key, "OTHER.JPG", "{");
+        assert!(lookup("UNRELATED.JPG").unwrap().is_none());
+        assert_eq!(
+            lookup("ORPHAN.JPG").err(),
+            Some(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+        );
+        if mode == MappingPathMode::Insensitive {
+            assert_eq!(
+                lookup("orphan.jpg").err(),
+                Some(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+            );
+        }
+        assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
+    }
+}
+
+#[test]
 fn standalone_sources_preserve_database_order_and_do_not_read_adjacent_broken_json() {
     for (encoding, expected) in [
         ("UTF-8", ["A", "Ā", "\u{e000}", "𐐀"]),

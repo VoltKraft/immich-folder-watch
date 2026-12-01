@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Upload a photo selected by two overlapping `uploadAll` folders only once and keep it locally if either folder retains originals. Existing equivalent mappings from an older prototype keep their row IDs after an edit.
 - Accept commas, semicolons and line breaks in the Rust folder editor's extension and exclusion lists. Two filenames entered as `private.jpg;passport.jpg` now exclude both from transfers.
 - Start newly added upload folders with **Include subfolders** off, matching the .NET desktop. The editor keeps each existing folder's saved selection.
 - Honor .NET filename and folder exclusions for photos with supplementary Unicode characters. An imported rule such as `??.jpg` now keeps `🦊.jpg` out of the upload queue.

@@ -46,6 +46,140 @@ fn controls(db: &Connection) -> [Vec<Vec<Value>>; 3] {
 }
 
 #[test]
+fn older_overlapping_upload_rows_advance_together_or_keep_both_generations() {
+    use ifw_persistence::{
+        config_yaml::LegacyTextProfile,
+        worker::{MappingReadBudget, MappingSource},
+    };
+    const ACCOUNT: &str = "two observed upload sources";
+    for (mode, schema) in [
+        (MappingPathMode::Sensitive, native_fixture!("sensitive.sql")),
+        (
+            MappingPathMode::Insensitive,
+            native_fixture!("insensitive.sql"),
+        ),
+    ] {
+        let fixture = Database::with_sql(schema);
+        let db = fixture.open();
+        db.pragma_update(None, "journal_mode", "DELETE").unwrap();
+        db.busy_timeout(Duration::ZERO).unwrap();
+        let reader = fixture.open();
+        let controls_before = controls(&reader);
+        let worker = StorageWorker::start_with_path_mode(db, mode).unwrap();
+        let handle = worker.handle();
+        let raw_entry = |child, updated| {
+            let mut raw = mapping(
+                ACCOUNT,
+                if child {
+                    "media.jpg"
+                } else {
+                    "Camera/media.jpg"
+                },
+            );
+            let source = if child {
+                base().join("Camera")
+            } else {
+                base().into()
+            };
+            raw.source_path = Some(source.to_str().unwrap().into());
+            raw.album_name = Some(if child { "Child" } else { "Parent" }.into());
+            raw.file_size = if updated { 37 } else { 23 };
+            raw.asset_id = Some(if updated { "replacement" } else { "original" }.into());
+            raw.last_write_time_utc = tick(if updated { 3 } else { 1 });
+            raw.last_synchronized_at_utc = tick(if updated { 4 } else { 2 });
+            encode(raw)
+        };
+        let originals = [raw_entry(false, false), raw_entry(true, false)];
+        for entry in &originals {
+            handle
+                .try_upsert_mapping(entry.clone())
+                .unwrap()
+                .wait()
+                .unwrap();
+        }
+        let read = || {
+            originals
+                .iter()
+                .map(|entry| {
+                    let file = MappingSource::new(
+                        ACCOUNT,
+                        entry.source_path(),
+                        base(),
+                        LegacyTextProfile::IcuUnicode15_1,
+                    )
+                    .unwrap()
+                    .file(entry.relative_path())
+                    .unwrap();
+                    handle
+                        .try_get_mapping(
+                            file,
+                            MappingReadBudget {
+                                max_rows: 1,
+                                max_bytes: 4096,
+                            },
+                        )
+                        .unwrap()
+                        .wait()
+                        .unwrap()
+                        .unwrap()
+                })
+                .collect::<Vec<_>>()
+        };
+        let update = |expected| {
+            handle
+                .try_update_shared_upload(
+                    expected,
+                    Vec::new(),
+                    raw_entry(false, true),
+                    LegacyTextProfile::IcuUnicode15_1,
+                )
+                .unwrap()
+                .wait()
+        };
+        let original = read();
+        let mut stale = original.clone();
+        stale[1].album_name = "no longer current".into();
+        assert!(update(stale).is_err());
+        assert_eq!(read(), original);
+        reader
+            .execute_batch("BEGIN; SELECT COUNT(*) FROM sync_entries;")
+            .unwrap();
+        assert!(update(original.clone()).is_err());
+        reader.execute_batch("ROLLBACK").unwrap();
+        assert_eq!(read(), original);
+        update(original.clone()).unwrap();
+        let mut expected = original.clone();
+        for row in &mut expected {
+            row.asset_id = Some("replacement".into());
+            row.file_size = 37;
+            row.last_write_time_utc = tick(3);
+            row.last_synchronized_at_utc = tick(4);
+        }
+        assert_eq!(read(), expected);
+        let mut edited = expected[0].clone();
+        edited.album_name = "New album".into();
+        edited.last_synchronized_at_utc = tick(7);
+        let album_change = ValidatedEntry::from_stored(&edited, base()).unwrap();
+        handle
+            .try_update_shared_upload(
+                expected.clone(),
+                Vec::new(),
+                album_change,
+                LegacyTextProfile::IcuUnicode15_1,
+            )
+            .unwrap()
+            .wait()
+            .unwrap();
+        expected[0] = edited;
+        assert_eq!(read(), expected);
+        assert!(update(original).is_err());
+        assert_eq!(read(), expected);
+        assert_eq!(controls(&reader), controls_before);
+        assert_eq!(worker.shutdown().unwrap().failed_writes, 3);
+    }
+}
+
+#[test]
 fn move_mapping_rolls_back_busy_commit_and_rejects_stale_or_occupied_targets() {
     for (mode, schema) in [
         (MappingPathMode::Sensitive, native_fixture!("sensitive.sql")),

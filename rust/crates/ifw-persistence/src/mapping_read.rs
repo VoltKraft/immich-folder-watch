@@ -104,9 +104,10 @@ impl MappingSource {
 }
 
 /// A text-only database identity for one file in an explicitly selected source.
+#[derive(Clone)]
 pub struct MappingFile {
-    source: MappingSource,
-    relative: String,
+    pub(super) source: MappingSource,
+    pub(super) relative: String,
 }
 
 struct Keys {
@@ -466,6 +467,16 @@ fn can_seek(proof: Option<&ReadProof>, source: &MappingSource, version: i64, que
         && query.requested.iter().all(|k| k == &query.requested[0])
 }
 
+/// A new mapping changes the primary and asset indexes. Check neighboring key
+/// widths under the write reservation before letting SQLite maintain them.
+pub(super) fn require_bounded_indexes(db: &Connection) -> Result<(), HistoryError> {
+    if indexes_fit(db, &[PRIMARY_WIDTH, ASSET_WIDTH])? {
+        Ok(())
+    } else {
+        Err(HistoryError::MappingReadLimit)
+    }
+}
+
 fn seek_file(
     db: &Connection,
     source: &MappingSource,
@@ -555,35 +566,92 @@ pub(super) fn source(
     budget: MappingReadBudget,
     proof: &mut Option<ReadProof>,
 ) -> Result<Vec<SyncEntry>, HistoryError> {
-    read(db, source, None, mode, budget, proof)
+    read(db, source, FileSelection::All, mode, budget, proof)
 }
 pub(super) fn file(
     db: &mut Connection,
     file: &MappingFile,
     mode: MappingPathMode,
     budget: MappingReadBudget,
+    require_no_repair: bool,
     proof: &mut Option<ReadProof>,
 ) -> Result<Option<SyncEntry>, HistoryError> {
-    Ok(read(db, &file.source, Some(&file.relative), mode, budget, proof)?.pop())
+    Ok(read(
+        db,
+        &file.source,
+        FileSelection::File(&file.relative, require_no_repair),
+        mode,
+        budget,
+        proof,
+    )?
+    .pop())
+}
+
+/// A timestamp repair can survive deletion of its mapping. Check the physical
+/// keys under the reader's snapshot or the writer's existing reservation.
+pub(super) fn require_no_pending_journal(
+    db: &Connection,
+    account: &str,
+    source: &str,
+    relative: &str,
+    mode: MappingPathMode,
+) -> Result<(), HistoryError> {
+    let fold = match mode {
+        MappingPathMode::Sensitive => PathMode::Sensitive,
+        MappingPathMode::Insensitive => PathMode::Insensitive(&UPPERCASE[2]),
+    };
+    crate::repair_identity::visit_candidate_journals(
+        db,
+        account,
+        fold,
+        &fold.key(source),
+        &fold.key(relative),
+        |_, _, _| Err(crate::repair_store::RepairError::UnresolvedKey),
+    )
+    .map_err(|error| match error {
+        crate::repair_store::RepairError::Busy => HistoryError::Busy,
+        crate::repair_store::RepairError::Database => HistoryError::Database,
+        _ => HistoryError::UnresolvedMappingKey,
+    })
+}
+
+enum FileSelection<'a> {
+    All,
+    File(&'a str, bool),
 }
 
 fn read(
     db: &mut Connection,
     source: &MappingSource,
-    relative: Option<&str>,
+    selection: FileSelection<'_>,
     mode: MappingPathMode,
     mut budget: MappingReadBudget,
     proof: &mut Option<ReadProof>,
 ) -> Result<Vec<SyncEntry>, HistoryError> {
     let tx = begin_history(db, TransactionBehavior::Deferred)?;
     let keys = Keys::new(&source.path, mode, source.profile);
-    let relative = relative.map(|v| Keys::new(v, mode, source.profile));
+    let relative = match selection {
+        FileSelection::All => None,
+        FileSelection::File(path, _) => Some(Keys::new(path, mode, source.profile)),
+    };
     let utf16 = tx
         .query_one("PRAGMA main.encoding", [], |r| r.get::<_, String>(0))?
         .starts_with("UTF-16");
     let version: i64 = tx.query_one("PRAGMA main.data_version", [], |r| r.get(0))?;
+    let cached = relative
+        .as_ref()
+        .is_some_and(|query| can_seek(proof.as_ref(), source, version, query));
+    if !cached {
+        let layout = inspect_catalog(&tx, 1).map_err(HistoryError::Source)?;
+        if !layout.has_account_status || !layout.has_timestamp_repairs || !layout.has_owned_albums {
+            return Err(HistoryError::Source(SnapshotError::UnsupportedSchema));
+        }
+    }
+    if let FileSelection::File(path, true) = selection {
+        require_no_pending_journal(&tx, &source.account, &source.path, path, mode)?;
+    }
     if let Some(query) = &relative
-        && can_seek(proof.as_ref(), source, version, query)
+        && cached
     {
         let id = seek_file(&tx, source, &keys, query)?;
         let mut result = Vec::new();
@@ -596,12 +664,6 @@ fn read(
         }
         tx.commit()?;
         return Ok(result);
-    }
-    // This source proof also pins the qualified main catalog to its
-    // committed data version. Check it anew before any other read.
-    let layout = inspect_catalog(&tx, 1).map_err(HistoryError::Source)?;
-    if !layout.has_account_status || !layout.has_timestamp_repairs || !layout.has_owned_albums {
-        return Err(HistoryError::Source(SnapshotError::UnsupportedSchema));
     }
     let mut count = 0usize;
     let mut last = None;

@@ -276,7 +276,45 @@ impl<'a> Search<'a> {
         };
         let source = fold.key(&self.queries[0].0);
         let relative = fold.key(&self.queries[0].1);
-        let mut keys = db.prepare(
+        let mut payload = db.prepare(
+            "SELECT CASE WHEN typeof(repair_json)='text' AND octet_length(repair_json)<=?2
+                         THEN repair_json END
+               FROM main.sync_timestamp_repairs WHERE _rowid_=?1",
+        )?;
+        let mut found = Lookup::empty();
+        visit_candidate_journals(
+            db,
+            self.account,
+            fold,
+            &source,
+            &relative,
+            |id, source, relative| {
+                let mut records = payload.query(params![id, MAX_REPAIR_BYTES as i64])?;
+                let record = records.next()?.ok_or(RepairError::Database)?;
+                self.journal(
+                    &mut found,
+                    (source.into(), relative.into()),
+                    text(record, 0)?,
+                    cwd,
+                    offset,
+                )
+            },
+        )?;
+        Ok(found)
+    }
+}
+
+/// Compare only the bounded physical journal keys. A pending repair can outlive
+/// its mapping. The caller decides whether it needs to open the repair payload.
+pub(super) fn visit_candidate_journals(
+    db: &Connection,
+    account: &str,
+    fold: PathMode<'_>,
+    source: &str,
+    relative: &str,
+    mut visit: impl FnMut(i64, &str, &str) -> Result<(), RepairError>,
+) -> Result<(), RepairError> {
+    let mut keys = db.prepare(
             "SELECT _rowid_,
                     CASE WHEN typeof(source_key)='text' AND octet_length(source_key)<=?2
                          THEN source_key END,
@@ -286,37 +324,23 @@ impl<'a> Search<'a> {
               WHERE CASE WHEN typeof(account_scope)='text' AND octet_length(account_scope)<=?2
                          THEN account_scope END=?1 COLLATE BINARY",
         )?;
-        let mut rows = keys.query(params![self.account, MAX_IDENTITY_BYTES as i64])?;
-        let mut payload = db.prepare(
-            "SELECT CASE WHEN typeof(repair_json)='text' AND octet_length(repair_json)<=?2
-                         THEN repair_json END
-               FROM main.sync_timestamp_repairs WHERE _rowid_=?1",
-        )?;
-        let mut found = Lookup::empty();
-        while let Some(row) = rows.next()? {
-            let stored_source = row.get_ref(1)?.as_str().ok();
-            let stored_relative = row.get_ref(2)?.as_str().ok();
-            let disjoint = |key: &str, wanted: &str| key != wanted && fold.key(key) != wanted;
-            if stored_source.is_some_and(|k| disjoint(k, &source))
-                || stored_relative.is_some_and(|k| disjoint(k, &relative))
-            {
-                continue;
-            }
-            let stored = (
-                stored_source
-                    .ok_or(RepairError::InvalidStoredValue)?
-                    .to_owned(),
-                stored_relative
-                    .ok_or(RepairError::InvalidStoredValue)?
-                    .to_owned(),
-            );
-            let mut records =
-                payload.query(params![row.get::<_, i64>(0)?, MAX_REPAIR_BYTES as i64])?;
-            let record = records.next()?.ok_or(RepairError::Database)?;
-            self.journal(&mut found, stored, text(record, 0)?, cwd, offset)?;
+    let mut rows = keys.query(params![account, MAX_IDENTITY_BYTES as i64])?;
+    while let Some(row) = rows.next()? {
+        let stored_source = row.get_ref(1)?.as_str().ok();
+        let stored_relative = row.get_ref(2)?.as_str().ok();
+        let disjoint = |key: &str, wanted: &str| key != wanted && fold.key(key) != wanted;
+        if stored_source.is_some_and(|k| disjoint(k, source))
+            || stored_relative.is_some_and(|k| disjoint(k, relative))
+        {
+            continue;
         }
-        Ok(found)
+        visit(
+            row.get(0)?,
+            stored_source.ok_or(RepairError::InvalidStoredValue)?,
+            stored_relative.ok_or(RepairError::InvalidStoredValue)?,
+        )?;
     }
+    Ok(())
 }
 
 fn text<'r>(row: &'r rusqlite::Row<'_>, field: usize) -> Result<&'r str, RepairError> {

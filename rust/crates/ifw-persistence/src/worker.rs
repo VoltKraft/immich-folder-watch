@@ -6,6 +6,7 @@ pub use albums::AlbumSession;
 use crate::SyncEntry;
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
 use crate::config_file::PrivateProfileWriter;
+use crate::config_yaml::LegacyTextProfile;
 pub use crate::mapping::MappingPathMode;
 pub use crate::mapping_read::{MappingFile, MappingReadBudget, MappingSource};
 use crate::repair_model::{ValidatedEntry, ValidatedRepair};
@@ -112,12 +113,24 @@ enum Job {
         LocalOffset,
         Reply<Vec<ValidatedRepair>>,
     ),
-    GetMapping(MappingFile, MappingReadBudget, Reply<Option<SyncEntry>>),
+    GetMapping(
+        MappingFile,
+        MappingReadBudget,
+        bool,
+        Reply<Option<SyncEntry>>,
+    ),
     Record(String, UtcTicks, Reply<()>),
     ExpireTombstones(UtcTicks, Reply<usize>),
     RevokeAlbums(String, Reply<usize>),
     Albums(Box<albums::Job>),
     UpsertMapping(ValidatedEntry, Reply<()>),
+    UpdateSharedUpload(
+        Vec<SyncEntry>,
+        Vec<MappingFile>,
+        ValidatedEntry,
+        LegacyTextProfile,
+        Reply<()>,
+    ),
     MoveMapping(Box<(ValidatedEntry, ValidatedEntry)>, Reply<()>),
     DeleteMapping(MappingFile, Reply<bool>),
     WriteRepair(Box<repair_write::Write>, Reply<()>),
@@ -171,6 +184,21 @@ impl StorageHandle {
     /// metadata change or tombstone preserves the account's completion clock.
     pub fn try_upsert_mapping(&self, entry: ValidatedEntry) -> Result<Receipt<()>, SubmitError> {
         self.try_submit(|reply| Job::UpsertMapping(entry, reply))
+    }
+
+    /// Record one upload after verifying existing and absent overlapping mappings.
+    /// The first expected row owns the transfer. Recheck all original rows in the
+    /// same transaction and preserve secondary album labels, row IDs and journals.
+    pub fn try_update_shared_upload(
+        &self,
+        expected: Vec<SyncEntry>,
+        absent: Vec<MappingFile>,
+        transferred: ValidatedEntry,
+        profile: LegacyTextProfile,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| {
+            Job::UpdateSharedUpload(expected, absent, transferred, profile, reply)
+        })
     }
 
     /// Move the exact synchronized mapping to a vacant name in the same source
@@ -283,7 +311,17 @@ impl StorageHandle {
         file: MappingFile,
         budget: MappingReadBudget,
     ) -> Result<Receipt<Option<SyncEntry>>, SubmitError> {
-        self.try_submit(|reply| Job::GetMapping(file, budget, reply))
+        self.try_submit(|reply| Job::GetMapping(file, budget, false, reply))
+    }
+
+    /// Look up a shared upload in a single committed view and refuse a pending
+    /// timestamp repair at that key, including a journal with no mapping.
+    pub fn try_get_shared_upload_mapping(
+        &self,
+        file: MappingFile,
+        budget: MappingReadBudget,
+    ) -> Result<Receipt<Option<SyncEntry>>, SubmitError> {
+        self.try_submit(|reply| Job::GetMapping(file, budget, true, reply))
     }
 
     fn try_submit<T>(&self, job: impl FnOnce(Reply<T>) -> Job) -> Result<Receipt<T>, SubmitError> {
@@ -456,12 +494,13 @@ impl StorageWorker {
                             let _ = reply.try_send(result);
                             false
                         }
-                        Job::GetMapping(file, budget, reply) => {
+                        Job::GetMapping(file, budget, require_no_repair, reply) => {
                             let _ = reply.try_send(crate::mapping_read::file(
                                 db,
                                 &file,
                                 mode,
                                 budget,
+                                require_no_repair,
                                 &mut read_proof,
                             ));
                             false
@@ -510,6 +549,21 @@ impl StorageWorker {
                             reply,
                             crate::mapping::upsert(db, &entry, mode, &mut proof, &mut read_proof),
                         ),
+                        Job::UpdateSharedUpload(expected, absent, transferred, profile, reply) => {
+                            proof = None;
+                            read_proof = None;
+                            write_result(
+                                reply,
+                                crate::mapping::update_shared_upload(
+                                    db,
+                                    &expected,
+                                    &absent,
+                                    &transferred,
+                                    mode,
+                                    profile,
+                                ),
+                            )
+                        }
                         Job::MoveMapping(entries, reply) => {
                             proof = None;
                             read_proof = None;

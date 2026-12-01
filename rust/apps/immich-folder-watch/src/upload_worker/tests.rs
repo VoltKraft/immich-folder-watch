@@ -70,11 +70,15 @@ impl Fixture {
     }
 
     fn start(&self, mode: &str, sequence: u64) -> (UploadWorker, StorageSession) {
-        let profile = self.0.join("profile");
         let yaml = format!(
             "immich: {{serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}}\nwatch:\n  sources:\n    - path: ../media\n      syncMode: {mode}\n      albumName: Test\n      includeSubdirectories: true\n      extensions: [jpg]\n      excludeFileNames: ['temp-?.jpg']\n      excludeDirectories: ['**/cache']\n"
         );
-        fs::write(profile.join("config.yaml"), &yaml).unwrap();
+        self.start_config(&yaml, sequence)
+    }
+
+    fn start_config(&self, yaml: &str, sequence: u64) -> (UploadWorker, StorageSession) {
+        let profile = self.0.join("profile");
+        fs::write(profile.join("config.yaml"), yaml).unwrap();
         let decoded = decode_with_profile(yaml.as_bytes(), TEXT).unwrap();
         let account = decoded.sync_account_scope().unwrap();
         let approved = decoded.original_sha256();
@@ -223,6 +227,9 @@ struct Server {
     fail_once: Cell<bool>,
     change_during_upload: RefCell<Option<PathBuf>>,
     missing_id: Cell<bool>,
+    returned_id: Cell<Option<&'static str>>,
+    on_upload: RefCell<Option<Box<dyn FnOnce()>>>,
+    on_assign: RefCell<Option<Box<dyn FnOnce()>>>,
     original: RefCell<Option<Vec<u8>>>,
     original_requests: RefCell<Vec<String>>,
 }
@@ -243,12 +250,19 @@ impl UploadRemote for Server {
         if self.fail_once.replace(false) {
             return Err(ifw_http::Error::Status(503));
         }
-        Ok((!self.missing_id.get()).then(|| "synthetic-asset".into()))
+        if let Some(action) = self.on_upload.take() {
+            action();
+        }
+        Ok((!self.missing_id.get())
+            .then(|| self.returned_id.get().unwrap_or("synthetic-asset").into()))
     }
 
     async fn assign(&self, name: &str, asset: &str) -> Result<(), ifw_http::Error> {
-        assert_eq!(asset, "synthetic-asset");
+        assert_eq!(asset, self.returned_id.get().unwrap_or("synthetic-asset"));
         self.placements.borrow_mut().push(name.to_owned());
+        if let Some(action) = self.on_assign.take() {
+            action();
+        }
         Ok(())
     }
 
@@ -615,6 +629,421 @@ async fn transient_error_retries_and_preserves_local_file_and_mapping_boundary()
         b"synthetic bytes"
     );
     storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn overlapping_upload_retries_only_the_owner_and_keeps_its_mapping_after_reordering() {
+    let fixture = Fixture::new();
+    let file = "holidays/shared.jpg";
+    fixture.write(file, b"before");
+    let parent = "    - {path: ../media, syncMode: uploadAll, albumName: Parent, includeSubdirectories: true, extensions: [jpg]}";
+    let child = "    - {path: ../media/holidays, syncMode: uploadAll, albumName: Child, deleteAfterUpload: true, extensions: [jpg]}";
+    let config = |first, second| {
+        format!(
+            "immich: {{serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}}\nwatch:\n  maxBatchSize: 1\n  sources:\n{first}\n{second}\n"
+        )
+    };
+    let server = Server::default();
+    let (mut worker, storage) = fixture.start_config(&config(parent, child), 1);
+    server.fail_once.set(true);
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let failed = worker.scan_with(&server).await.unwrap();
+    assert_eq!((failed.failed, failed.uploaded, failed.pending), (1, 0, 1));
+    let waiting = worker.scan_with(&server).await.unwrap();
+    assert_eq!(waiting.pending, 1);
+    assert_eq!(server.uploads.borrow().len(), 1);
+    advance(&mut worker);
+    let done = worker.scan_with(&server).await.unwrap();
+    assert_eq!((done.failed, done.uploaded), (0, 1));
+    assert_eq!(server.uploads.borrow().len(), 2);
+    assert_eq!(&*server.placements.borrow(), &["Parent"]);
+    let old = fixture.mapping(&storage, file).unwrap();
+    storage.shutdown().unwrap();
+
+    let (mut worker, storage) = fixture.start_config(&config(child, parent), 2);
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    assert_eq!(&*server.placements.borrow(), &["Parent", "Child", "Parent"]);
+    assert_eq!(fixture.mapping(&storage, file).unwrap().rowid, old.rowid);
+    fixture.write(file, b"a later ordinary edit");
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(
+        &*server.uploads.borrow(),
+        &[
+            b"before".to_vec(),
+            b"before".to_vec(),
+            b"a later ordinary edit".to_vec()
+        ]
+    );
+    let latest = fixture.mapping(&storage, file).unwrap();
+    assert_eq!(latest.rowid, old.rowid);
+    assert_eq!(latest.album_name, "Child");
+    let secondary = worker.sources[0]
+        .mapping
+        .clone()
+        .file("shared.jpg")
+        .unwrap();
+    assert!(
+        committed(storage.handle().try_get_mapping(secondary, READ_ONE))
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        fs::read(fixture.0.join("media").join(file)).unwrap(),
+        b"a later ordinary edit"
+    );
+    assert!(server.original_requests.borrow().is_empty());
+    storage.shutdown().unwrap();
+}
+
+const SHARED_YAML: &str = "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
+watch:
+  sources:
+    - {path: ../media, syncMode: uploadAll, albumName: Parent, includeSubdirectories: true, extensions: [jpg]}
+    - {path: ../media/holidays, syncMode: uploadAll, albumName: Child, extensions: [jpg]}";
+
+// Reopen a mapping written under the parent folder by itself, optionally
+// reproducing an earlier prototype that also wrote a second source label.
+async fn old_shared_fixture(duplicate: bool) -> (Fixture, Server, i64) {
+    let fixture = Fixture::new();
+    let file = "holidays/old.jpg";
+    fixture.write(file, b"old");
+    let (mut original, storage) = fixture.start("uploadAll", 1);
+    let server = Server::default();
+    original.scan_with(&server).await.unwrap();
+    advance(&mut original);
+    assert_eq!(original.scan_with(&server).await.unwrap().uploaded, 1);
+    let mut existing = fixture.mapping(&storage, file).unwrap();
+    let original_rowid = existing.rowid;
+    if duplicate {
+        let child = fixture.0.join("media/holidays");
+        existing.source_path = child.to_str().unwrap().into();
+        existing.relative_path = "old.jpg".into();
+        existing.album_name = "Child".into();
+        committed(
+            storage
+                .handle()
+                .try_upsert_mapping(ValidatedEntry::from_stored(&existing, &child).unwrap()),
+        )
+        .unwrap();
+    }
+    storage.shutdown().unwrap();
+    (fixture, server, original_rowid)
+}
+
+fn change_synthetic_row(database: &Path, sql: &str, rowid: i64) {
+    let python = if cfg!(windows) { "python" } else { "python3" };
+    let success = Command::new(python)
+        .args(["-I", "-c", "import sqlite3,sys; db=sqlite3.connect(sys.argv[1]); assert db.execute(sys.argv[2], (int(sys.argv[3]),)).rowcount == 1; db.commit()"])
+        .arg(database).arg(sql).arg(rowid.to_string()).status().unwrap();
+    assert!(success.success());
+}
+
+#[tokio::test]
+async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stale_write() {
+    let (fixture, server, original_rowid) = old_shared_fixture(true).await;
+    let file = "holidays/old.jpg";
+    let child = fixture.0.join("media/holidays");
+    let (mut worker, storage) = fixture.start_config(SHARED_YAML, 2);
+    let secondary = || {
+        committed(storage.handle().try_get_mapping(
+            worker.sources[1].mapping.clone().file("old.jpg").unwrap(),
+            READ_ONE,
+        ))
+        .unwrap()
+        .unwrap()
+    };
+    let previous_other = secondary();
+    let previous_owner = fixture.mapping(&storage, file).unwrap();
+    let other_rowid = previous_other.rowid;
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let unchanged = worker.scan_with(&server).await.unwrap();
+    assert_eq!((unchanged.uploaded, unchanged.failed), (0, 0));
+    #[cfg(windows)]
+    fs::rename(child.join("old.jpg"), child.join("OLD.jpg")).unwrap();
+    fixture.write(file, b"replacement bytes");
+    server.returned_id.set(Some("replacement-asset"));
+    let database = fixture.0.join("profile/sync-state.db");
+    *server.on_upload.borrow_mut() = Some(Box::new(move || {
+        change_synthetic_row(
+            &database,
+            "UPDATE sync_entries SET album_name='concurrent metadata' WHERE rowid=?",
+            other_rowid,
+        );
+    }));
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let failed = worker.scan_with(&server).await.unwrap();
+    assert_eq!((failed.failed, failed.uploaded), (1, 0));
+    assert_eq!(
+        fixture.mapping(&storage, file).unwrap().asset_id.as_deref(),
+        Some("synthetic-asset")
+    );
+    // The failed CAS left the independently edited secondary and both original
+    // asset IDs intact. A new attempt selects the current pair.
+    let key = storage.mapping_source(child.to_str().unwrap()).unwrap();
+    let read_secondary = || {
+        committed(
+            storage
+                .handle()
+                .try_get_mapping(key.clone().file("old.jpg").unwrap(), READ_ONE),
+        )
+        .unwrap()
+        .unwrap()
+    };
+    let other = read_secondary();
+    assert_eq!(other.album_name, "concurrent metadata");
+    assert_eq!(other.asset_id.as_deref(), Some("synthetic-asset"));
+    advance(&mut worker);
+    let retried = worker.scan_with(&server).await.unwrap();
+    assert_eq!((retried.failed, retried.uploaded), (0, 1));
+    let main = fixture.mapping(&storage, file).unwrap();
+    let other = read_secondary();
+    assert_eq!(
+        (main.source_path.as_str(), main.relative_path.as_str()),
+        (
+            previous_owner.source_path.as_str(),
+            previous_owner.relative_path.as_str()
+        )
+    );
+    assert_eq!(
+        (other.source_path.as_str(), other.relative_path.as_str()),
+        (
+            previous_other.source_path.as_str(),
+            previous_other.relative_path.as_str()
+        )
+    );
+    assert_eq!((main.rowid, other.rowid), (original_rowid, other_rowid));
+    assert_eq!(
+        (main.asset_id.as_deref(), other.asset_id.as_deref()),
+        (Some("replacement-asset"), Some("replacement-asset"))
+    );
+    assert_eq!(main.file_size, b"replacement bytes".len() as u64);
+    assert_eq!(main.file_size, other.file_size);
+    assert_eq!(other.album_name, "concurrent metadata");
+    assert_eq!(
+        fs::read(fixture.0.join("media").join(file)).unwrap(),
+        b"replacement bytes"
+    );
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn album_reassignment_does_not_restore_a_concurrently_removed_mapping() {
+    let (fixture, server, owner) = old_shared_fixture(true).await;
+    let (mut worker, storage) = fixture.start_config(SHARED_YAML, 2);
+    let child = worker.sources[1].mapping.clone();
+    let existing_child = committed(
+        storage
+            .handle()
+            .try_get_mapping(child.clone().file("old.jpg").unwrap(), READ_ONE),
+    )
+    .unwrap()
+    .unwrap();
+    let database = fixture.0.join("profile/sync-state.db");
+    *server.on_assign.borrow_mut() = Some(Box::new(move || {
+        change_synthetic_row(&database, "DELETE FROM sync_entries WHERE rowid=?", owner);
+    }));
+    server.uploads.borrow_mut().clear();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let result = worker.scan_with(&server).await.unwrap();
+    assert_eq!((result.uploaded, result.failed), (0, 1));
+    assert!(server.uploads.borrow().is_empty());
+    assert!(fixture.mapping(&storage, "holidays/old.jpg").is_none());
+    assert_eq!(
+        committed(
+            storage
+                .handle()
+                .try_get_mapping(child.file("old.jpg").unwrap(), READ_ONE)
+        )
+        .unwrap(),
+        Some(existing_child)
+    );
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn independent_child_uploads_when_an_unrelated_tree_breaks_the_parent_inventory() {
+    let fixture = Fixture::new();
+    fixture.write("holidays/child.jpg", b"retained original");
+    let yaml = SHARED_YAML.replace(
+        "albumName: Child,",
+        "albumName: Child, deleteAfterUpload: true,",
+    );
+    let (mut worker, storage) = fixture.start_config(&yaml, 1);
+    let server = Server::default();
+    server.fail_once.set(true);
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().failed, 1);
+    let mut unrelated = fixture.0.join("media/unrelated");
+    for _ in 0..129 {
+        unrelated.push("x");
+    }
+    fs::create_dir_all(unrelated).unwrap();
+    advance(&mut worker);
+    let recovered = worker.scan_with(&server).await.unwrap();
+    assert_eq!(recovered.uploaded, 1);
+    assert!(recovered.errors.iter().any(|e| e.contains("128 levels")));
+    assert_eq!(&*server.placements.borrow(), &["Child"]);
+    assert_eq!(server.uploads.borrow().len(), 2);
+    assert!(server.original_requests.borrow().is_empty());
+    assert_eq!(
+        fs::read(fixture.0.join("media/holidays/child.jpg")).unwrap(),
+        b"retained original"
+    );
+    assert!(fixture.mapping(&storage, "holidays/child.jpg").is_none());
+    let mine = worker.sources[1].mapping.clone().file("child.jpg").unwrap();
+    assert_eq!(
+        committed(storage.handle().try_get_mapping(mine, READ_ONE))
+            .unwrap()
+            .unwrap()
+            .album_name,
+        "Child"
+    );
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn removal_retains_the_original_if_an_absent_mapping_or_repair_appears_during_upload() {
+    use ifw_persistence::{repair_json::RawRepair, repair_model::ValidatedRepair};
+
+    for (late_child, late_repair) in [(true, false), (false, false), (false, true)] {
+        let (fixture, server, _) = old_shared_fixture(false).await;
+        let yaml = SHARED_YAML.replace(
+            "syncMode: uploadAll,",
+            "syncMode: uploadAll, deleteAfterUpload: true,",
+        );
+        let (mut worker, storage) = fixture.start_config(&yaml, 2);
+        let file = "holidays/old.jpg";
+        let parent = &worker.sources[0];
+        let child = &worker.sources[1];
+        let mut late = fixture.mapping(&storage, file).unwrap();
+        committed(
+            storage
+                .handle()
+                .try_delete_mapping(parent.mapping.clone().file(file).unwrap()),
+        )
+        .unwrap();
+        let source = if late_child { child } else { parent };
+        let mapping = source.mapping.clone();
+        let key = mapping
+            .clone()
+            .file(if late_child { "old.jpg" } else { file })
+            .unwrap();
+        late.asset_id = Some("independent-transfer".into());
+        if late_child {
+            late.source_path = source.path.to_str().unwrap().into();
+            late.relative_path = "old.jpg".into();
+        }
+        let held = storage.handle();
+        let path = source.path.clone();
+        let late_mapping = mapping.clone();
+        *server.on_upload.borrow_mut() = Some(Box::new(move || {
+            if late_repair {
+                let repair = ValidatedRepair::from_raw(
+                    RawRepair {
+                        original_entry: Some(repairs::raw(&late).unwrap()),
+                        creation_time_utc: late.last_write_time_utc,
+                        last_write_time_utc: late.last_write_time_utc,
+                        content_sha256: Some(
+                            repairs::digest(&mut io::Cursor::new(b"old")).unwrap(),
+                        ),
+                    },
+                    &path,
+                )
+                .unwrap();
+                committed(held.try_save_timestamp_repair(late_mapping, repair, None, |_| None))
+                    .unwrap();
+            } else {
+                committed(
+                    held.try_upsert_mapping(ValidatedEntry::from_stored(&late, &path).unwrap()),
+                )
+                .unwrap();
+            }
+        }));
+        *server.original.borrow_mut() = Some(b"old".to_vec());
+        server.uploads.borrow_mut().clear();
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let attempted = worker.scan_with(&server).await.unwrap();
+        assert_eq!((attempted.uploaded, attempted.failed), (0, 1));
+        assert_eq!(&*server.uploads.borrow(), &[b"old".to_vec()]);
+        assert_eq!(&*server.original_requests.borrow(), &["synthetic-asset"]);
+        assert_eq!(
+            fs::read(fixture.0.join("media").join(file)).unwrap(),
+            b"old"
+        );
+        let independently_written =
+            committed(storage.handle().try_get_mapping(key, READ_ONE)).unwrap();
+        if late_repair {
+            assert!(independently_written.is_none());
+            let repairs = committed(storage.handle().try_get_timestamp_repairs(
+                mapping,
+                READ_ONE,
+                None,
+                |_| None,
+            ))
+            .unwrap();
+            assert_eq!(repairs.len(), 1);
+            assert_eq!(
+                repairs[0].original_entry().asset_id(),
+                Some("independent-transfer")
+            );
+        } else {
+            assert_eq!(
+                independently_written.unwrap().asset_id.as_deref(),
+                Some("independent-transfer")
+            );
+        }
+        if late_child || late_repair {
+            assert!(fixture.mapping(&storage, file).is_none());
+        }
+        storage.shutdown().unwrap();
+    }
+}
+
+#[tokio::test]
+async fn child_preserves_an_ineligible_parents_tombstone_download_or_pending_repair() {
+    let cases = [
+        "UPDATE sync_entries SET status=1, tombstone_expires_at_utc='2099-01-01T00:00:00.0000000+00:00' WHERE rowid=?",
+        "UPDATE sync_entries SET direction=1 WHERE rowid=?",
+        "INSERT INTO sync_timestamp_repairs SELECT account_scope,source_key,relative_path_key,'{}' FROM sync_entries WHERE rowid=?",
+    ];
+    for sql in cases {
+        let (fixture, server, owner) = old_shared_fixture(false).await;
+        let yaml = SHARED_YAML.replace(
+            "includeSubdirectories: true",
+            "includeSubdirectories: false",
+        );
+        let (mut worker, storage) = fixture.start_config(&yaml, 2);
+        change_synthetic_row(&fixture.0.join("profile/sync-state.db"), sql, owner);
+        let before = fixture.mapping(&storage, "holidays/old.jpg").unwrap();
+        assert_eq!(before.rowid, owner);
+        fixture.write("holidays/old.jpg", b"new contents at old name");
+        server.uploads.borrow_mut().clear();
+        server.placements.borrow_mut().clear();
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let result = worker.scan_with(&server).await.unwrap();
+        assert_eq!((result.uploaded, result.failed), (0, 1));
+        assert!(server.uploads.borrow().is_empty());
+        assert!(server.placements.borrow().is_empty());
+        assert_eq!(fixture.mapping(&storage, "holidays/old.jpg"), Some(before));
+        let child = worker.sources[1].mapping.clone().file("old.jpg").unwrap();
+        assert!(
+            committed(storage.handle().try_get_mapping(child, READ_ONE))
+                .unwrap()
+                .is_none()
+        );
+        storage.shutdown().unwrap();
+    }
 }
 
 #[cfg(target_os = "linux")]

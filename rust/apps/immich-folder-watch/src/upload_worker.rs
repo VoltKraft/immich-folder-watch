@@ -26,6 +26,7 @@ mod albums;
 mod filter;
 use filter::Filter;
 mod moves;
+mod overlapping_uploads;
 mod pending;
 mod reconcile;
 mod rename_moves;
@@ -247,6 +248,7 @@ struct Source {
 }
 
 struct Candidate {
+    others: Vec<overlapping_uploads::Member>,
     source: usize,
     relative: PathBuf,
     fingerprint: Fingerprint,
@@ -262,6 +264,7 @@ pub struct UploadWorker {
     storage: StorageHandle,
     account: String,
     sources: Vec<Source>,
+    upload_roots: overlapping_uploads::Roots,
     oldest_first: bool,
     comparison_cursor: usize,
     last_operation: Option<TransferCounts>,
@@ -356,6 +359,7 @@ impl UploadWorker {
             pending_uploads: None,
             storage: storage.handle(),
             account: account.to_owned(),
+            upload_roots: overlapping_uploads::Roots::new(&sources),
             sources,
             oldest_first: settings.watch.transfer_order() == "oldestFirst",
             comparison_cursor: 0,
@@ -463,6 +467,7 @@ impl UploadWorker {
         claimed: &HashMap<PathBuf, usize>,
     ) -> io::Result<ScanReport> {
         let mut ready = Vec::new();
+        let mut inventoried = vec![false; self.sources.len()];
         let incomplete_sync = self
             .sources
             .iter()
@@ -488,6 +493,8 @@ impl UploadWorker {
                 self.pending_uploads.as_mut(),
             ) {
                 report.error(&source.path, &error.to_string());
+            } else {
+                inventoried[index] = true;
             }
         }
         if let Some(journal) = &mut self.pending_uploads {
@@ -503,6 +510,8 @@ impl UploadWorker {
                 .get(&source.destination_key(&item.relative))
                 .is_none_or(|owner| *owner == item.source)
         });
+        self.upload_roots
+            .admit(&self.sources, &inventoried, &mut ready);
         ready.sort_by(|left, right| {
             let modified = left.fingerprint.modified.cmp(&right.fingerprint.modified);
             (left.attempts != 0)
@@ -536,6 +545,8 @@ impl UploadWorker {
                 report.pending += 1;
                 continue;
             }
+            let target =
+                overlapping_uploads::Target::select(&self.storage, &self.sources, &candidate);
             let source = &mut self.sources[candidate.source];
             let progress = CandidateProgress {
                 observer,
@@ -543,15 +554,21 @@ impl UploadWorker {
                 candidates,
                 operation,
             };
-            let result = process(
-                http,
-                &self.storage,
-                &self.account,
-                source,
-                &candidate,
-                &progress,
-            )
-            .await;
+            let result = match target {
+                Ok(target) => {
+                    process(
+                        http,
+                        &self.storage,
+                        &self.account,
+                        source,
+                        &candidate,
+                        target,
+                        &progress,
+                    )
+                    .await
+                }
+                Err(error) => Err(error),
+            };
             if !candidate.baseline_only
                 && let Some((key, _)) = &candidate.pending_stamp
                 && matches!(&result, Ok(Outcome::Uploaded | Outcome::Unchanged))
@@ -799,6 +816,7 @@ impl Source {
                     baseline_only,
                 } if now >= *due => {
                     ready.push(Candidate {
+                        others: Vec::new(),
                         source: index,
                         relative,
                         fingerprint,
@@ -1139,36 +1157,36 @@ async fn process(
     account: &str,
     source: &mut Source,
     item: &Candidate,
+    mut target: overlapping_uploads::Target,
     progress: &CandidateProgress<'_>,
 ) -> Result<Outcome, Failure> {
-    let relative = item
-        .relative
-        .to_str()
-        .ok_or_else(|| io::Error::other("invalid relative path"))?;
-    let key = source
-        .mapping
-        .clone()
-        .file(relative)
-        .map_err(io::Error::other)?;
     let album = source.album_for(&item.relative)?;
-    let existing = committed(storage.try_get_mapping(key, READ_ONE))?;
-    let matches = existing.filter(|entry| {
+    let matches = target.existing.as_ref().filter(|entry| {
         entry.status == EntryStatus::Synchronized
             && entry.file_size == item.fingerprint.size
             && entry.last_write_time_utc == item.fingerprint.modified
     });
-    if let Some(mut entry) = matches {
-        if entry.album_name != album {
-            if let Some(id) = album_asset(&album, entry.asset_id.as_deref(), false)? {
-                http.assign(&album, id).await?;
+    if let Some(entry) = matches {
+        let remove_verified_upload =
+            target.delete_after && entry.direction == TransferDirection::Upload;
+        let mut current = &entry.album_name;
+        for desired in std::iter::once(&album).chain(&target.also_assign) {
+            if current != desired {
+                if let Some(id) = album_asset(desired, entry.asset_id.as_deref(), false)? {
+                    http.assign(desired, id).await?;
+                }
+                current = desired;
             }
-            entry.album_name.clone_from(&album);
-            entry.last_synchronized_at_utc = utc(SystemTime::now())?;
-            let row =
-                ValidatedEntry::from_stored(&entry, &source.path).map_err(io::Error::other)?;
-            committed(storage.try_upsert_mapping(row))?;
         }
-        if !source.delete_after || entry.direction != TransferDirection::Upload {
+        if *current != entry.album_name && !(target.shared && remove_verified_upload) {
+            let mut updated = entry.clone();
+            updated.album_name.clone_from(current);
+            updated.last_synchronized_at_utc = utc(SystemTime::now())?;
+            let row =
+                ValidatedEntry::from_stored(&updated, &target.source).map_err(io::Error::other)?;
+            target.commit(storage, row)?;
+        }
+        if !remove_verified_upload {
             return Ok(Outcome::Unchanged);
         }
         // An older mapping proves no identity for this file. Repeat the upload
@@ -1228,9 +1246,15 @@ async fn process(
         .transfer(
             TransferDirection::Upload,
             &full,
-            upload_and_confirm(http, Arc::clone(&media), info, &album, source.delete_after),
+            upload_and_confirm(http, Arc::clone(&media), info, &album, target.delete_after),
         )
         .await?;
+    if asset.as_deref().is_none_or(|id| id.trim().is_empty()) && target.shared {
+        return Err(Failure {
+            message: "Immich returned no asset ID for the overlapping upload sources".into(),
+            retry: true,
+        });
+    }
     let mut selected = media
         .lock()
         .map_err(|_| io::Error::other("upload reader interrupted"))?;
@@ -1262,8 +1286,8 @@ async fn process(
     let row = ValidatedEntry::from_raw(
         RawEntry {
             account_scope: Some(account.to_owned()),
-            source_path: source.path.to_str().map(str::to_owned),
-            relative_path: Some(relative.into()),
+            source_path: target.source.to_str().map(str::to_owned),
+            relative_path: Some(target.relative.clone()),
             asset_id: asset,
             album_name: Some(album),
             file_size: i64::try_from(item.fingerprint.size).map_err(io::Error::other)?,
@@ -1273,22 +1297,21 @@ async fn process(
             last_synchronized_at_utc: completed,
             tombstone_expires_at_utc: None,
         },
-        &source.path,
+        &target.source,
     )
     .map_err(io::Error::other)?;
     // A failed completion must stay eligible for retry. The successful HTTP
     // response authorizes the account clock even if committing the row fails.
     committed(storage.try_record_successful_sync(account.to_owned(), completed))?;
-    committed(storage.try_upsert_mapping(row))?;
+    target.commit(storage, row)?;
     if let Some(original) = original_digest {
         // A database commit can stall while an editor changes the bytes in
         // place and restores the old modification time. Recheck before unlink.
         verify_local(&mut selected, &original)?;
         selected.delete_current()?;
-        let key = source
+        let key = target
             .mapping
-            .clone()
-            .file(relative)
+            .file(&target.relative)
             .map_err(io::Error::other)?;
         committed(storage.try_delete_mapping(key))?;
     } else if let Some(id) = observed_asset {

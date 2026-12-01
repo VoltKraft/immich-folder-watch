@@ -57,6 +57,18 @@ and `🦊.jpg`. The fox uses two UTF-16 code units, and each question mark
 matches one unit. A directory rule such as `Trips/??` also excludes photos
 in `Trips/🦊`.
 
+If a recursive `uploadAll` folder and another `uploadAll` folder both select
+the same photo, the first eligible folder in the list uploads it once.
+Each folder still applies its own extension and exclusion rules. On the next
+scan the worker can add the same asset to the other folder’s album. If either
+eligible folder keeps local originals, the photo stays on disk.
+
+Older Rust prototypes could record the photo under both folders. After an edit,
+the worker keeps both original SQLite rows and updates them together when their
+asset IDs, sizes and modification times agree. It keeps the local original
+when two historical mappings exist, even if both folders request deletion.
+Conflicting histories require inspection and leave the photo in place.
+
 The worker keeps a private queue for `uploadNew` files it has already observed.
 When you stop watching or quit normally, it checks those folders once more
 and saves files that arrived since the last scan. Leave the folders accessible

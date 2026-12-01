@@ -33,6 +33,7 @@ use std::io::{ErrorKind, Read};
 use std::path::Path;
 
 /// A persisted row of `sync_entries`. Display paths and persisted keys can differ.
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SyncEntry {
     pub rowid: i64,
     pub account_scope: String,

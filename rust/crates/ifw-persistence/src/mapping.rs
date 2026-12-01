@@ -1,5 +1,6 @@
 //! Single-mapping writes on an admitted, initialized shipping profile.
 mod relocate;
+mod shared_upload;
 use crate::{
     SnapshotError,
     account_history::{HistoryError, begin_history, require_durable_journal},
@@ -11,6 +12,7 @@ use crate::{
 };
 use ifw_legacy::casing::ReferenceCaseMap;
 pub(super) use relocate::relocate;
+pub(super) use shared_upload::update_shared_upload;
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 use std::sync::LazyLock;
 
