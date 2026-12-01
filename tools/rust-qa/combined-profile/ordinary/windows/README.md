@@ -55,6 +55,13 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+The final link-count check at `1260a87` changed only `unlink_windows.rs`
+in the three source inventories. Both independent 20-file selections
+have receipt SHA-256 `9e7747f47a8f16fd527e70983d8677be2e60a723edfd281635549a834b2b3631`.
+Both clean Linux inventory worker builds reproduced the executable from
+`ae21e02`. The two selections and builds are compared in
+`artifacts/rust/large-album-unlink-selection-03/source-replay.json`.
+
 At `332e097` the two Windows safe-fs files also distinguish a detached
 NTFS name from a reversible disposition. The independently reconstructed
 20-file selections have receipt SHA-256
