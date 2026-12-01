@@ -110,6 +110,14 @@ fn staged_destination(claim: &Value, shipping: &Path) -> Result<Option<(PathBuf,
     Ok(Some((destination, held)))
 }
 
+/// A reservation made before the registry link became durable is part of consent.
+fn consent_claim(claim: Option<&Value>, pending: Option<&Value>) -> Option<Value> {
+    match pending {
+        Some(next) => Some(json!({"current":claim, "pendingSuccessor":next})),
+        None => claim.cloned(),
+    }
+}
+
 pub(in crate::legacy_import) fn verify(
     expected: &str,
     source: &ConfigDirectory,
@@ -118,7 +126,14 @@ pub(in crate::legacy_import) fn verify(
     claim: Option<&Value>,
 ) -> Result<ConfirmedParent> {
     let parent = ConfirmedParent::capture(destination)?;
-    if binding(source, destination, donor, &parent, claim)? != expected {
+    let pending = match claim {
+        Some(record) if record["destination"] != json!(destination) => {
+            successor::Previous::open(record, source.logical_path())?.pending()?
+        }
+        _ => None,
+    };
+    let confirmed = consent_claim(claim, pending.as_ref());
+    if binding(source, destination, donor, &parent, confirmed.as_ref())? != expected {
         return Err(
             "The import source or destination changed. Review the current paths before importing."
                 .into(),
@@ -131,14 +146,6 @@ pub(crate) fn discover() -> Result<Option<Value>> {
     let shipping = shipping::installed_package_profile()?;
     let default = profile::default_path()?;
     let claim = registered()?;
-    let staged = if let Some(record) = &claim {
-        let Some(destination) = staged_destination(record, &shipping)? else {
-            return Ok(None);
-        };
-        Some(destination)
-    } else {
-        None
-    };
     match std::fs::symlink_metadata(&shipping) {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         value => {
@@ -155,9 +162,31 @@ pub(crate) fn discover() -> Result<Option<Value>> {
     let mut donor = LegacyImport::open(&source, profile::TEXT).map_err(|_| {
         format!("Could not read the .NET profile at {}. Quit the old application and check its settings and database before trying again.", source.logical_path().display())
     })?;
+    let mut previous = None;
+    let mut pending = None;
+    let mut staged = None;
+    if let Some(record) = &claim {
+        staged = staged_destination(record, &shipping)?;
+        if staged.is_some() {
+            previous = record.get("previousDestination").cloned();
+        } else {
+            if record["sourceGeneration"] == editor::hex(donor.source_generation()?) {
+                return Ok(None);
+            }
+            let former = successor::Previous::open(record, &shipping)?;
+            previous = Some(record["destination"].clone());
+            pending = former.pending()?;
+            if let Some(next) = &pending {
+                staged = Some(staged_destination(next, &shipping)?.ok_or(
+                    "Restore the prepared successor and its unoccupied destination before switching.",
+                )?);
+            }
+        }
+    }
+    let resume = staged.is_some();
     let destination = match staged {
         Some((path, held)) => {
-            let record = claim.as_ref().expect("staged import");
+            let record = pending.as_ref().or(claim.as_ref()).expect("staged import");
             check_generation(record, &donor)?;
             super::require_stage(
                 &held,
@@ -169,22 +198,25 @@ pub(crate) fn discover() -> Result<Option<Value>> {
         }
         None => available_destination(&default)?,
     };
+    let confirmed = consent_claim(claim.as_ref(), pending.as_ref());
     let token = binding(
         &source,
         &destination,
         &donor,
         &ConfirmedParent::capture(&destination)?,
-        claim.as_ref(),
+        confirmed.as_ref(),
     )?;
     let (path, selection) = match &claim {
         Some(record) => (&destination, crate::selection::import_token(record)?),
         None => (&default, "default".to_owned()),
     };
-    Ok(Some(
-        json!({"path":path, "selection":selection, "importOffer":{
-            "source":shipping, "destination":destination, "token":token, "resume":claim.is_some()
-        }}),
-    ))
+    let mut result = json!({"path":path, "selection":selection, "importOffer":{
+        "source":shipping, "destination":destination, "token":token, "resume":resume
+    }});
+    if let Some(previous) = previous {
+        result["importOffer"]["previousDestination"] = previous;
+    }
+    Ok(Some(result))
 }
 
 #[cfg(test)]

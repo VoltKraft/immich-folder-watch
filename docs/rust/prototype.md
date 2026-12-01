@@ -356,9 +356,9 @@ keep their original configuration directory as their base. A configured
 profile with a missing database or an uncertain transaction requires recovery
 before import. Keep both the original .NET profile and the new Rust directory
 in their original locations. The worker checks the generation of the original
-settings and database whenever it opens the imported profile. Editing or
-replacing the retained originals requires reconciliation. The importer
-records one writable destination per user. After a successful import, launch
+settings and database whenever it opens the imported profile. If .NET has
+used the originals again, follow the repeat handover below. The importer
+selects one writable destination per user. After a successful import, launch
 the desktop normally. It opens that registered copy, including at sign-in or
 with `--background`. A second launch activates the same desktop. Worker
 commands without `--profile` select the same copy. Run
@@ -376,7 +376,8 @@ Keep the .NET application uninstalled while monitoring with Rust. Its original
 settings and database represent the moment of handover. To return to .NET
 after new transfers, take the following steps in the disposable account:
 
-1. Quit Rust. Run one final scan with `--checkpoint`, then use `restore-copy`
+1. If **Start in background at login** is on, turn it off in Rust before
+   returning to .NET. Quit Rust. Run one final scan with `--checkpoint`, then use `restore-copy`
    for the returned sequence. Check the configuration and database digests
    against that receipt. The scan can finish pending transfers.
 2. Keep the extracted generation, recorded receipt, and both profile directories.
@@ -391,6 +392,32 @@ after new transfers, take the following steps in the disposable account:
 Reusing the
 pre-import database can repeat transfers or apply obsolete album mappings.
 [Export the current settings and database](#recover-a-saved-state-after-transfers).
+
+### Switch back to Rust after further .NET transfers
+
+1. Quit .NET in every session and uninstall the MSI or Flatpak again, keeping
+   its application data. Leave the previous Rust profile and its backups in
+   place. The settings and history in the current .NET directory will supply
+   the new Rust copy. If the two applications worked on separate histories,
+   reconcile them before continuing.
+2. Launch the Rust desktop normally. **Import the updated .NET profile?**
+   shows the .NET directory, the previous Rust directory and a fresh destination.
+   Check all three paths. **Quit** leaves the existing selection in place.
+3. Choose **Import updated profile**. After copying and checking the .NET data,
+   Rust retires the previous copy and opens the new one. Its settings, transfer
+   history and watched folders come from .NET. The previous Rust settings,
+   database and backups remain available on disk. Keep the retirement record
+   in its `active/settings-transactions` entry so older workers also recognize
+   that the directory is retired.
+4. Open the desktop normally on subsequent starts. Enable **Start in background
+   at login** in the new profile if desired. An existing login entry that still
+   names the previous Rust profile cannot operate it. If you left one enabled,
+   remove that specific Rust entry from the current user's startup folder or
+   GNOME Startup Applications before enabling the new entry.
+
+If publication was interrupted, start the desktop in the foreground and check
+the paths in **Finish your .NET profile import?**. Keep the named staging and
+profile directories in place while finishing the import.
 
 ## Native checks
 

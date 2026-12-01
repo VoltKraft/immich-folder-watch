@@ -36,13 +36,19 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Server unreachable" => "Server nicht erreichbar",
         "Use default log directory" => "Standard-Protokollordner verwenden",
         "Import your .NET profile?" => "Vorhandenes .NET-Profil übernehmen?",
+        "Import the updated .NET profile?" => "Aktualisiertes .NET-Profil übernehmen?",
         "Finish your .NET profile import?" => "Übernahme des .NET-Profils abschließen?",
         "Existing .NET profile" => "Vorhandenes .NET-Profil",
+        "Previous Rust profile" => "Bisheriges Rust-Profil",
+        "Continue if the .NET profile contains the sync history you want to use. Quit and uninstall the .NET app, keeping its data. Rust will start monitoring its folders. Your previous Rust settings, history and backups stay in the folder shown above." => {
+            "Fahren Sie fort, wenn das .NET-Profil den gewünschten Synchronisierungsverlauf enthält. Beenden und deinstallieren Sie die .NET-App und behalten Sie ihre Daten. Rust beginnt dann mit der Ordnerüberwachung. Die bisherigen Rust-Einstellungen, der Verlauf und die Sicherungen bleiben im oben angegebenen Ordner erhalten."
+        }
         "Rust profile destination" => "Ziel für das Rust-Profil",
         "Quit the .NET app in all sessions and uninstall it, keeping its app data. Rust will open a writable copy of its settings and sync history and monitor its configured folders." => {
             "Beenden Sie die .NET-App in allen Sitzungen und deinstallieren Sie sie. Behalten Sie die Anwendungsdaten. Rust öffnet eine beschreibbare Kopie der Einstellungen und des Synchronisierungsverlaufs und überwacht die konfigurierten Ordner."
         }
         "Import profile" => "Profil übernehmen",
+        "Import updated profile" => "Aktualisiertes Profil übernehmen",
         "Finish import" => "Übernahme abschließen",
         "Review paths again" => "Pfade erneut prüfen",
         "Continue without importing" => "Ohne Übernahme fortfahren",

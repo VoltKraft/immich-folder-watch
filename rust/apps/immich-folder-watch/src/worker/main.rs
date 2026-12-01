@@ -229,6 +229,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     }
     if verb == "check" {
         let (ok, report) = check_access(&draft).await?;
+        let _claim = (profile.config_base != profile.live)
+            .then(|| legacy_import::guard_activity(&profile.root_directory))
+            .transpose()?;
         record(
             profile,
             draft.settings(),

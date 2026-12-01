@@ -2,6 +2,8 @@
 #[cfg(target_os = "linux")]
 mod linux;
 pub(super) mod offer;
+mod successor;
+pub(crate) use successor::retained as retained_destinations;
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows;
@@ -67,10 +69,34 @@ pub(super) fn registered() -> Result<Option<Value>> {
         }
     }
     let directory = Directory::open_root(&path)?;
-    if !directory.entry_present(OsStr::new(CLAIM))? {
-        return Ok(None);
+    successor::current(&directory)
+}
+
+pub(super) fn require_current(root: &Directory) -> Result<()> {
+    let claim = registered()?;
+    if claim.as_ref() != Some(&read_record(root, RECEIPT)?) {
+        return Err(
+            "The selected directory does not own the current installed-profile handover.".into(),
+        );
     }
-    Ok(Some(read_record(&directory, CLAIM)?))
+    Ok(())
+}
+
+/// A saved connection check can finish without owning the SQLite writer. Hold the
+/// import election while recording its result so an old check cannot append after retirement.
+pub(super) fn guard_activity(root: &Directory) -> Result<PrivateProfileWriter> {
+    let store = ConfigDirectory::open(&registry()?)?;
+    let guard = PrivateProfileWriter::acquire_selected(&store)?;
+    require_current(root)?;
+    if root
+        .open_directory(OsStr::new("active"))?
+        .entry_present(OsStr::new(
+            ifw_persistence::config_file::SETTINGS_TRANSACTION_RESERVATION,
+        ))?
+    {
+        return Err("The previous Rust profile is reserved for recovery.".into());
+    }
+    Ok(guard)
 }
 
 pub(super) fn open_registered(path: &Path, record: &Value) -> Result<profile::Profile> {
@@ -90,7 +116,10 @@ pub(super) fn open_registered(path: &Path, record: &Value) -> Result<profile::Pr
 }
 
 /// A copied or moved profile cannot independently start a second worker on the imported folders.
-pub(super) fn check_imported(root: &ConfigDirectory, expected: Option<&Value>) -> Result<PathBuf> {
+pub(super) fn check_imported(
+    root: &ConfigDirectory,
+    expected: Option<&Value>,
+) -> Result<(PathBuf, Vec<PathBuf>)> {
     #[cfg(target_os = "linux")]
     for path in [
         root.logical_path(),
@@ -101,7 +130,7 @@ pub(super) fn check_imported(root: &ConfigDirectory, expected: Option<&Value>) -
     }
     let record = read_record(root.directory(), RECEIPT)?;
     let registry = ConfigDirectory::open(&registry()?)?;
-    let claimed = read_record(registry.directory(), CLAIM)?;
+    let claimed = successor::current(registry.directory())?;
     let destination = Path::new(
         record["destination"]
             .as_str()
@@ -111,7 +140,7 @@ pub(super) fn check_imported(root: &ConfigDirectory, expected: Option<&Value>) -
     let parent_path = destination.parent().ok_or("Missing import parent.")?;
     let name = destination.file_name().ok_or("Missing import name.")?;
     let parent = ConfigDirectory::open(parent_path)?;
-    if claimed != record
+    if claimed.as_ref() != Some(&record)
         || expected.is_some_and(|earlier| earlier != &record)
         || record["version"] != 1
         || record["source"] != json!(source)
@@ -122,6 +151,15 @@ pub(super) fn check_imported(root: &ConfigDirectory, expected: Option<&Value>) -
     {
         return Err("The selected directory does not own this installed-profile handover.".into());
     }
+    if root
+        .directory()
+        .open_directory(OsStr::new("active"))?
+        .entry_present(OsStr::new(
+            ifw_persistence::config_file::SETTINGS_TRANSACTION_RESERVATION,
+        ))?
+    {
+        return Err("Inspect the reserved previous profile before resuming the handover.".into());
+    }
     retired()?;
     let selected = ConfigDirectory::open(&source)?;
     let donor = LegacyImport::open(&selected, profile::TEXT)?;
@@ -129,7 +167,7 @@ pub(super) fn check_imported(root: &ConfigDirectory, expected: Option<&Value>) -
     // A previous importer may have exited after the rename and before flushing
     // its parent. The ordinary editor can be the first process to see that name.
     profile::sync_directory(parent_path, parent.directory())?;
-    Ok(source)
+    Ok((source, successor::retained(&record)?))
 }
 
 fn check_generation(record: &Value, donor: &LegacyImport<'_>) -> Result<()> {
@@ -402,11 +440,7 @@ pub(super) fn import(
         Some(parent) => parent,
         None => ConfigDirectory::open(parent_path)?,
     };
-    let claim = if store.entry_present(OsStr::new(CLAIM))? {
-        Some(read_record(store, CLAIM)?)
-    } else {
-        None
-    };
+    let claim = successor::current(store)?;
     if offer_claim
         .as_ref()
         .is_some_and(|earlier| earlier != &claim)
@@ -415,19 +449,69 @@ pub(super) fn import(
             "The registered import changed. Review the current paths before importing.".into(),
         );
     }
-    if let Some(record) = claim {
-        if record["destination"] != json!(destination) {
+    let former = if let Some(record) = claim {
+        if record["destination"] == json!(destination) {
+            check_generation(&record, &donor)?;
+            profile::sync_directory(&store_path, store)?;
+            if !parent.directory().entry_present(name)? {
+                publish_selected(&parent, &destination, &record, &mut donor)?;
+            }
+            check_imported(&ConfigDirectory::open(&destination)?, None)?;
+            return Ok(json!({"importedProfile": record, "alreadyImported":true}));
+        }
+        if expected_offer.is_none()
+            || record["sourceGeneration"] == editor::hex(donor.source_generation()?)
+        {
             return Err("An installed-profile handover already exists for this user. Open its original destination.".into());
         }
-        check_generation(&record, &donor)?;
-        profile::sync_directory(&store_path, store)?;
-        if !parent.directory().entry_present(name)? {
-            // Recover loss of the importing process after its durable reservation.
-            publish_selected(&parent, &destination, &record, &mut donor)?;
+        let former = successor::Previous::open(&record, &shipping)?;
+        former.require_disjoint(&destination)?;
+        let logging = runtime.settings().logging;
+        if logging.target().eq_ignore_ascii_case("file") && !logging.log_directory.is_empty() {
+            former.require_disjoint(Path::new(&logging.log_directory))?;
         }
-        check_imported(&ConfigDirectory::open(&destination)?, None)?;
-        return Ok(json!({"importedProfile": record, "alreadyImported":true}));
-    }
+        for folder in &runtime.settings().watch.sources {
+            if !folder.path.is_empty() {
+                former.require_disjoint(Path::new(&folder.path))?;
+            }
+        }
+        let lock = former.reserve()?;
+        offer::verify(
+            expected_offer.expect("confirmed successor"),
+            &source,
+            &destination,
+            &donor,
+            Some(&record),
+        )?;
+        if let Some(next) = former.pending()? {
+            check_generation(&next, &donor)?;
+            if next["destination"] != json!(destination)
+                || parent.directory().entry_present(name)?
+            {
+                return Err(
+                    "The staged successor destination changed. Restore it before switching.".into(),
+                );
+            }
+            let stage = parent.directory().open_directory(stage_name(&next)?)?;
+            require_stage(
+                &stage,
+                &parent_path.join(stage_name(&next)?),
+                &next,
+                &mut donor,
+            )?;
+            drop(stage);
+            donor.recheck()?;
+            retired()?;
+            lease.check_current()?;
+            former.commit(&lock, store, &next)?;
+            profile::sync_directory(&store_path, store)?;
+            publish_selected(&parent, &destination, &next, &mut donor)?;
+            return Ok(json!({"importedProfile": next, "alreadyImported":false}));
+        }
+        Some((former, lock))
+    } else {
+        None
+    };
     if parent.directory().entry_present(name)? {
         return Err(
             "Choose a destination that does not yet exist. Existing profiles are preserved.".into(),
@@ -454,7 +538,7 @@ pub(super) fn import(
         return Err("The import staging directory changed.".into());
     }
     donor.copy_to(&writer, &live_path)?;
-    let record = json!({
+    let mut record = json!({
         "version":1, "source":shipping, "sourceId":source.directory().directory_identity()?.to_bytes(),
         "destination":destination, "destinationId":stage.directory_identity()?.to_bytes(),
         "stagedDatabase": staged_database(&active)?,
@@ -462,6 +546,9 @@ pub(super) fn import(
         "sourceGeneration":editor::hex(donor.source_generation()?), "stagingName":stage_name.to_str().ok_or("invalid staging name")?,
         "watchFolders":runtime.settings().watch.sources.len(),
     });
+    if let Some((former, _)) = &former {
+        former.annotate(&mut record)?;
+    }
     let bytes = serde_json::to_vec(&record)?;
     profile::publish_new(&stage, RECEIPT, &bytes)?;
     profile::publish_new(&stage, MARKER, SIGNATURE)?;
@@ -484,7 +571,11 @@ pub(super) fn import(
     // First make the private stage and its parent entry durable. The claim
     // names its original identity so an interrupted rename can be retried.
     profile::sync_directory(parent_path, parent.directory())?;
-    profile::publish_new(store, CLAIM, &bytes)?;
+    if let Some((former, lock)) = &former {
+        former.commit(lock, store, &record)?;
+    } else {
+        profile::publish_new(store, CLAIM, &bytes)?;
+    }
     profile::sync_directory(&store_path, store)?;
     publish_selected(&parent, &destination, &record, &mut donor)?;
     Ok(json!({"importedProfile":record, "alreadyImported":false}))

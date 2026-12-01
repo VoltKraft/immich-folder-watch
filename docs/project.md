@@ -79,6 +79,9 @@ can confirm the initial import from the desktop. Show the source and proposed
 destination before creating the copy. A refusal must keep the original
 settings and synchronization history recoverable. An interrupted publication
 may resume from the desktop when the original staging identity can be verified.
+After a return to .NET and further transfers, the next foreground handover
+must show both Rust destinations, retain the previous settings, database and
+backups, and reopen the new history without sending earlier photos again.
 [Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
 
 Known cosmetic defects and platform-specific refinements can accompany the

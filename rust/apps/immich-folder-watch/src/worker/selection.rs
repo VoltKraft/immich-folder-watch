@@ -62,6 +62,13 @@ impl Selection {
         {
             return Err("The registered import has no destination. Repair its receipt before starting this profile at login.".into());
         }
+        if let (Some(path), Some(record)) = (&explicit, &registered) {
+            for former in legacy_import::retained_destinations(record)? {
+                if profile::shipping::require_disjoint(&former, path).is_err() {
+                    return Err("This location is reserved for an earlier import. Launch the desktop normally to open the current copy.".into());
+                }
+            }
+        }
         if let Some(path) = &explicit
             && expected.is_none()
             && !destination

@@ -46,6 +46,7 @@ fn profile_args(command: &mut Command, path: Option<&Path>, selection: Option<&s
 pub(crate) struct ImportOffer {
     pub source: PathBuf,
     pub destination: PathBuf,
+    pub previous_destination: Option<PathBuf>,
     pub resume: bool,
     token: String,
 }
@@ -67,9 +68,23 @@ impl ImportOffer {
                 .filter(|p| p.is_absolute())
                 .ok_or("Invalid import path")
         };
+        let source = path("source")?;
+        let destination = path("destination")?;
+        let previous_destination = value
+            .get("previousDestination")
+            .map(|_| path("previousDestination"))
+            .transpose()?;
+        if source == destination
+            || previous_destination
+                .as_ref()
+                .is_some_and(|p| p == &source || p == &destination)
+        {
+            return Err("The import paths overlap".into());
+        }
         Ok(Self {
-            source: path("source")?,
-            destination: path("destination")?,
+            source,
+            destination,
+            previous_destination,
             resume: value["resume"].as_bool().ok_or("Invalid import offer")?,
             token: confirmed_token(&value["token"])?,
         })
@@ -506,6 +521,31 @@ fn read_diagnostics(reader: impl Read) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_repeat_import_displays_three_distinct_absolute_paths() {
+        let parent = std::env::temp_dir();
+        let previous = parent.join("previous");
+        let mut offer = serde_json::json!({
+            "source":parent.join("shipping"), "destination":parent.join("next"),
+            "resume":false, "token":"7".repeat(64)
+        });
+        assert!(
+            ImportOffer::read(&offer)
+                .unwrap()
+                .previous_destination
+                .is_none()
+        );
+        offer["previousDestination"] = serde_json::json!(previous);
+        assert_eq!(
+            ImportOffer::read(&offer).unwrap().previous_destination,
+            Some(previous)
+        );
+        offer["previousDestination"] = offer["destination"].clone();
+        assert!(ImportOffer::read(&offer).is_err());
+        offer["previousDestination"] = serde_json::json!("relative");
+        assert!(ImportOffer::read(&offer).is_err());
+    }
 
     #[test]
     fn active_transfer_shows_the_native_file_name() {

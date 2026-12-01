@@ -1,0 +1,95 @@
+"""Exercise successive imports and an interrupted publication in a private Linux namespace."""
+import argparse
+import fcntl
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+
+def trial(worker):
+    with tempfile.TemporaryDirectory() as temporary:
+        home = Path(temporary)
+        env = dict(os.environ, HOME=temporary)
+        for name in ("XDG_RUNTIME_DIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME",
+                     "FLATPAK_SYSTEM_DIR", "FLATPAK_USER_DIR", "FLATPAK_CONFIG_DIR"):
+            directory = home / name.lower()
+            directory.mkdir(mode=0o700)
+            env[name] = str(directory)
+
+        def run(*args, expected=True):
+            result = subprocess.run([worker, *args], env=env, capture_output=True, timeout=60)
+            assert (result.returncode == 0) == expected, (args, result.stderr)
+            return json.loads(result.stdout if expected else result.stderr)
+
+        def offer():
+            return run("select-profile", "--offer-import")["importOffer"]
+
+        def confirm(proposal, expected=True):
+            return run("--profile", proposal["destination"], "import-legacy", shipping,
+                       "--expect-offer", proposal["token"], expected=expected)
+
+        shipping = home / ".var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
+        shipping.mkdir(parents=True, mode=0o700)
+        yaml = shipping / "config.yaml"
+        yaml.write_text("logging: {target: file}\n", encoding="utf-8")
+        first = offer()
+        current = confirm(first)
+        previous = Path(first["destination"])
+        registry = home / ".local/share/immich-folder-watch-imports"
+        first_claim = (registry / "installed-profile-v1.json").read_bytes()
+        generations = []
+        for edit in ("in-place", "replaced-directory"):
+            if edit == "replaced-directory":
+                shipping.rename(home / "retained-dotnet")
+                shipping.mkdir(mode=0o700)
+            language = "de" if edit == "in-place" else "en"
+            yaml.write_text("localization: {language: " + language + "}\n", encoding="utf-8")
+            proposal = offer()
+            assert not proposal["resume"] and Path(proposal["previousDestination"]) == previous
+            pending = Path(proposal["destination"])
+            run("--profile", pending, "import-legacy", shipping, expected=False)
+            old_config = (previous / "active/config.yaml").read_bytes()
+            assert yaml.read_bytes() != old_config
+            with (previous / "active/writer.lock").open("rb") as held:
+                fcntl.flock(held, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                assert "Stop the previous Rust watcher" in confirm(proposal, expected=False)["error"]
+                assert not pending.exists() and not (previous / "active/settings-transactions").exists()
+            accepted = confirm(proposal)
+            record = accepted["importedProfile"]
+            assert record["previousSelection"] == current["selection"]
+            assert Path(record["destination"]) == pending
+            for options in ((), ("--background",)):
+                assert run("select-profile", *options)["path"] == str(pending)
+            run("--profile", previous, "describe", expected=False)
+            run("--profile", previous, "--expect-profile", current["selection"], "select-profile",
+                "--background", expected=False)
+            assert (pending / "active/config.yaml").read_bytes() == yaml.read_bytes()
+            link = registry / ("successor-" + record["previousSelection"] + ".json")
+            assert json.loads(link.read_bytes()) == record
+            if edit == "in-place":
+                # Reconstruct the on-disk states directly before and after the
+                # no-replace registry publication, keeping both original file IDs.
+                pending.rename(pending.with_name(record["stagingName"]))
+                assert offer()["resume"]
+                kept = home / "observed-registry-link"
+                link.rename(kept)
+                recovery = offer()
+                assert recovery["resume"] and recovery["previousDestination"] == str(previous)
+                confirm(proposal, expected=False)
+                assert confirm(recovery)["importedProfile"] == record
+                assert json.loads(link.read_bytes()) == json.loads(kept.read_bytes())
+            assert (registry / "installed-profile-v1.json").read_bytes() == first_claim
+            assert (previous / "active/config.yaml").read_bytes() == old_config
+            generations.append(dict(donorEdit=edit, selection=accepted["selection"],
+                                    formerSelection=current["selection"]))
+            previous, current = pending, accepted
+        return dict(generations=generations, previousWriterRefused=True, previousTokenRefused=True,
+                    earlierProfilePreserved=True, resumedBeforeRegistryLink=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("worker", type=Path)
+    print(json.dumps(trial(parser.parse_args().worker.resolve()), indent=2))

@@ -26,6 +26,7 @@ pub struct Profile {
     pub live: PathBuf,
     active: ConfigDirectory,
     pub config_base: PathBuf,
+    retired_profiles: Vec<PathBuf>,
     pub backups: PathBuf,
     pub backup_directory: Directory,
     pub id: [u8; 32],
@@ -181,8 +182,9 @@ impl Profile {
         let live = path.join("active");
         let backups = path.join("backups");
         let signature = Self::signature(dir)?;
-        let config_base = if signature == SIGNATURE && expected_import.is_none() {
-            live.clone()
+        let (config_base, retired_profiles) = if signature == SIGNATURE && expected_import.is_none()
+        {
+            (live.clone(), Vec::new())
         } else if signature == super::legacy_import::SIGNATURE {
             super::legacy_import::check_imported(root, expected_import)?
         } else {
@@ -206,6 +208,7 @@ impl Profile {
             root_directory: dir.clone(),
             active,
             config_base,
+            retired_profiles,
             live,
             backups,
             backup_directory,
@@ -219,12 +222,21 @@ impl Profile {
             .parent()
             .ok_or("private profile has no parent")?
             .canonicalize()?;
+        let logging = draft.settings().logging;
+        if logging.target().eq_ignore_ascii_case("file") && !logging.log_directory.is_empty() {
+            for former in &self.retired_profiles {
+                shipping::require_disjoint(former, Path::new(&logging.log_directory))?;
+            }
+        }
         for source in &draft.settings().watch.sources {
             if source.path.is_empty() {
                 continue;
             }
             if self.config_base != self.live {
                 let folder = Path::new(&source.path);
+                for former in &self.retired_profiles {
+                    shipping::require_disjoint(former, folder)?;
+                }
                 for reserved in [
                     &self.config_base,
                     &private,
@@ -247,6 +259,9 @@ impl Profile {
     pub fn check_writer(&self, writer: &PrivateProfileWriter) -> Result<()> {
         writer.check_directory(&self.live)?;
         writer.check_current()?;
+        if self.config_base != self.live {
+            super::legacy_import::require_current(&self.root_directory)?;
+        }
         if writer.directory().directory_identity()?.to_bytes() != self.id[..24]
             || !ConfigDirectory::open(&self.backups)?
                 .directory()
