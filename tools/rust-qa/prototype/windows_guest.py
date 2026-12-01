@@ -180,6 +180,10 @@ def exercise(report, inputs):
                             ("large_folder_deletion.py", "largeFolderMoveThenUnlink"),
                             ("large_folder_deletion.py", "largeFolderReplacement"),
                             ("large_folder_deletion.py", "largeFolderChangedOriginal")])
+            if inputs["largeFolderDeletion"] == "trash":
+                scripts.extend([("large_folder_deletion.py", "largeFolderSettledMoveThenUnlink"),
+                                ("large_folder_deletion.py", "largeFolderCancelableDisposition"),
+                                ("large_folder_deletion.py", "primaryCancelableDisposition")])
         if inputs.get("watchTiming"):
             scripts.extend([("remote_poll.py", "remotePoll"),
                             ("upload_new_final_inventory.py", "uploadNewFinalInventory")])
@@ -192,16 +196,24 @@ def exercise(report, inputs):
                     extra = ["--guards"]
                 if name == "largeFolderMoveThenUnlink":
                     extra = ["--move-unlink-guard"]
+                if name == "largeFolderSettledMoveThenUnlink":
+                    extra = ["--move-unlink-guard", "--settle-before-move"]
                 if name == "largeFolderReplacement":
                     extra = ["--replacement-guard"]
                 if name == "largeFolderChangedOriginal":
                     extra = ["--restored-content-guard"]
+                if name in ("largeFolderCancelableDisposition", "primaryCancelableDisposition"):
+                    extra = ["--windows-cancel-disposition-guard"]
+                    if name == "primaryCancelableDisposition":
+                        extra.append("--primary-target")
                 if script == "large_folder_deletion.py" and inputs["largeFolderDeletion"] == "preserve":
                     extra.append("--expect-preserved")
                 result = subprocess.run([sys.executable, "-IB", HERE / script, work / WORKER, *extra],
                                         text=True, encoding="utf-8", capture_output=True, env=env,
                                         timeout=480 if script.startswith("large_folder_") else 180)
                 if result.returncode:
+                    if script == "large_folder_deletion.py" and result.stdout.lstrip().startswith("{"):
+                        report[name] = json.loads(result.stdout)
                     diagnostic = result.stderr.strip() or result.stdout.strip()
                     raise RuntimeError(diagnostic[-5000:] or f"{script} exited with status {result.returncode}")
                 report[name] = json.loads(result.stdout)

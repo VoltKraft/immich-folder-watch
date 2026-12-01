@@ -53,6 +53,38 @@ replacement and NTFS observation findings at `1260a87`. See
 `artifacts/rust/local-windows-server-2025-x64/20261201/large-album-ae21e02/ntfs-guid/guest.json`
 (SHA-256 `e757389a27f7db5c008563d388db29670dd135f7383afdeec42e4a575465af43`).
 
+The Windows x64 ZIP is
+`artifacts/rust/prototype/1260a87/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `3f3d7de3014df5ddf4eda4e8b90223936bd11ce18c15307affa202b44d7907e9`).
+Its eight listed files passed checksum verification. The worker and desktop
+are from `1260a87`; the guide at `249256a` explains when Windows first
+observes a newly downloaded file. The two compiler archive digests and
+Actions IDs are in `artifacts/rust/local-windows-server-2025-x64/20261201/large-album-1260a87/compiler-downloads.json`.
+The original Windows .NET readers reopened the pre-deletion, post-deletion
+and date-repaired generations. The private peer received a single
+`force:false` request, and the repaired checkpoint required no duplicate
+media requests. The Windows result is
+`artifacts/rust/local-windows-server-2025-x64/20261201/large-album-1260a87/checkpoint/guest.json`
+(SHA-256 `0e98c071d9236810380daac7a7324c9eceb030e0b0b9701f6b1245cded607a91`).
+The local NTFS watcher sent exactly one recoverable request for the 257th
+asset after an observed final unlink, including a final unlink outside
+the watched folder. A surviving outside link, a replacement after a network
+error and a cancelled disposition on either the first or the 257th photo
+preserved the remote asset. In the desktop, Stop and Start changed the
+watcher PID from 4116 to 2104. The new watcher reported 256 unchanged and
+zero failed after three fresh inventories.
+
+One strict Windows case failed. When the test moved the 257th photo
+outside immediately after its first download, the calibrated native query
+found no worker handle on it. Deleting the moved file kept the Immich
+original and mapping. With the worker handle present after three further
+inventories, the same operation sent exactly one soft-trash request and
+the next watcher reported zero errors. The full product result, including
+the failing case, is
+`artifacts/rust/local-windows-server-2025-x64/20261201/large-album-1260a87/product/guest.json`
+(SHA-256 `564032df0c0dea3565473b68fc17fc19a88b72519a51ccb0862e1b5842f376e6`).
+The guest shut down normally and released its 2048 MiB allocation.
+
 The `f283d0e` native packages preserved the 257th asset after a real local
 unlink. The packaged GNOME watcher reported 256 unchanged and one failed entry
 after restart. Its independent Immich 3.4.2 trial verified the original bytes
@@ -73,8 +105,13 @@ has SHA-256 `4ea763de3842525154f35607411609ffab14a6fc1577bc2a4928d36cd92c45b5`.
 The next x64 prototype case is album removal initiated in Immich for an
 already synchronized file beyond the first 256. The local recovery-folder
 path currently requires the file and membership to have been observed
-together in one of those first 256 entries. Verify the 257th file through
-GNOME and Windows before extending local recovery to that case.
+together in one of those first 256 entries. In two separate Linux runs,
+removing the first photo from its album moved the local file into recovery.
+Removing the 257th left its original bytes and synchronized row at the
+old path through five inventories and restart. Both assets stayed active
+on the server. See `artifacts/rust/prototype/1260a87/large-album-unassign/{photo-0,photo-256}.json`.
+Extend membership observation to that case and exercise recovery on Windows
+x64 and GNOME.
 
 ### First .NET import through the desktop
 

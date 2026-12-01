@@ -35,6 +35,10 @@ with the packaged worker on both x64 systems. Verify [album removal](tools/rust-
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.
+On the local NTFS guest, cancel a classic delete disposition on both the
+first and 257th files and inspect the same open handle through cancellation.
+For overlapping sources return an independent file to the original name
+during the other source's download, then move it out before the next scan.
 Run the rename trial
 with `--guards` on each packaged x64 worker. For folder-mode edits or release
 checks, also exercise `--check-startup-settings` on the private GNOME desktop.

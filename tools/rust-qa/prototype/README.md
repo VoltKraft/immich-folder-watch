@@ -62,7 +62,15 @@ Run `large_folder_deletion.py /path/to/immich-folder-watch-worker` for the
 cases. Check the exact soft-trash request, the surviving rows and originals,
 and the next scan. For the native desktops use `gnome_desktop.py --large-deletion trash`
 or include `windows_media.py --large-folder-deletion trash` in the offline
-VM procedure. The Windows test records the held file's accessible-link count.
+VM procedure. The Windows test records the held file's accessible-link
+count and normalized name on its volume. The ordinary watcher checks both
+the first and the 257th photo with `--windows-cancel-disposition-guard`.
+Verify that marking the moved file for deletion, waiting across three
+inventories, and cancelling that disposition preserves the remote asset
+and the original bytes. For a replacement during a transfer, run
+`overlap_delete.py WORKER --case reoccupied-during-pull`. The two-source
+fixture restores the original filename during a delayed download, waits
+until the watcher sees it, then moves the replacement outside.
 
 When correcting a guide after compilation, pass `--guide-revision` to
 `package.py` with a full descendant commit holding unchanged Rust sources.

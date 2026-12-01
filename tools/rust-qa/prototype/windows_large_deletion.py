@@ -30,13 +30,41 @@ function Wait-Observer {
     }
 }
 function Signal([string]$name){[IO.File]::WriteAllText((Join-Path $env:IFW_LARGE_ROOT $name),'ready')}
+function Wait-Inventory([string]$name){
+    $deadline=(Get-Date).AddSeconds(90)
+    while(-not [IO.File]::Exists((Join-Path $env:IFW_LARGE_ROOT $name))){
+        if([IO.File]::Exists((Join-Path $env:IFW_LARGE_ROOT 'cancel')) -or (Get-Date) -ge $deadline){throw "Missing $name inventory"}
+        Start-Sleep -Milliseconds 100
+    }
+}
 function Get-Scan([int]$count,[int]$failed){
     $sep='  '+[char]183+'  '
     $label=('0 uploaded','0 downloaded',"$count unchanged",'0 pending',"$failed failed") -join $sep
-    return (Wait-Label $app @($label) -Exact).Current.Name
+    $start=(Wait-Label $app @('Last scan') -Exact).Current.BoundingRectangle.Bottom
+    $end=(Wait-Label $app @('Activity log') -Exact).Current.BoundingRectangle.Top
+    $limit=(Get-Date).AddSeconds(50)
+    do{
+        $root=[Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+        $condition=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$label)
+        $matches=$root.FindAll([Windows.Automation.TreeScope]::Descendants,$condition)
+        foreach($candidate in $matches){
+            try{
+                $current=$candidate.Current
+                $box=$current.BoundingRectangle
+                if(-not $current.IsOffscreen -and $box.Top -ge $start -and $box.Bottom -le $end){return $current.Name}
+            }catch [Windows.Automation.ElementNotAvailableException]{}
+        }
+        Start-Sleep -Milliseconds 100
+    }until((Get-Date) -ge $limit)
+    throw "Last scan did not display $label"
 }
 function Get-Watcher {
-    $watch=@(Watcher $app)
+    $limit=(Get-Date).AddSeconds(10)
+    do{
+        $watch=@(Watcher $app)
+        if($watch.Count){break}
+        Start-Sleep -Milliseconds 100
+    }until((Get-Date) -ge $limit)
     if($watch.Count -ne 1 -or -not $watch[0].CommandLine.Contains($env:IFW_LARGE_PROFILE)){throw 'Missing unique watcher on the selected profile'}
     $heldWatch=Get-Process -Id $watch[0].ProcessId -ErrorAction Stop
     $null=$heldWatch.Handle
@@ -50,15 +78,19 @@ try {
     Signal 'add'
     $initial=Get-Scan 257 0
     Signal 'remove'
+    Wait-Inventory 'observed'
     $last=Get-Scan 256 ([int]$env:IFW_LARGE_FAILURES)
     Click-Label $app @('Stop watching')
     if(-not $first.WaitForExit(15000)){throw 'Stop did not drain the original watcher'}
     $null=Wait-Label $app @('Watching stopped') -Exact
     Click-Label $app @('Start watching')
-    $restart=Get-Scan 256 ([int]$env:IFW_LARGE_FAILURES)
+    $null=Wait-Label $app @('Stop watching') -Exact
     $second=Get-Watcher
     $held+=@($second)
     if($first.Id -eq $second.Id){throw 'Start did not open a new watcher'}
+    Signal 'restarted'
+    Wait-Inventory 'restart-observed'
+    $restart=Get-Scan 256 ([int]$env:IFW_LARGE_FAILURES)
     Quit-Editor $app
     if(-not $second.WaitForExit(15000)){throw 'Quit did not drain the restarted watcher'}
     @{editorPid=$app.Id;watchers=@($first.Id,$second.Id);initial=$start;before=$initial;after=$last;
@@ -124,13 +156,23 @@ def trial(gui, worker, area, expected):
                     before = rows(profile)
                     path = media / original['name']
                     assert len(before) == 257 and path.read_bytes() == original['bytes'] and not peer.mutations
+                    page_start = len(peer.pages)
                     path.unlink()
+                    wait(lambda: peer.pages[page_start:].count((album.ALBUM, 2)) >= 3,
+                         'three post-removal inventory pages', 85)
+                    (area / 'observed').touch()
+                    wait((area / 'restarted').is_file, 'new watcher after the Stop and Start buttons', 90)
+                    restart_page = len(peer.pages)
+                    wait(lambda: peer.pages[restart_page:].count((album.ALBUM, 2)) >= 3,
+                         'three new inventory pages from the restarted watcher', 85)
+                    (area / 'restart-observed').touch()
                     result = gui_result.result()
                 finally:
                     (area / 'cancel').touch()
             after = rows(profile)
             requested = [] if expected == 'preserve' else [['DELETE', '/api/assets', {'ids': [target], 'force': False}]]
-            assert peer.mutations == requested and original['trashed'] == (expected == 'trash')
+            assert peer.mutations == requested and original['trashed'] == (expected == 'trash'), (
+                peer.mutations, requested, after.get(path.name), result)
             assert before.keys() == after.keys() and before[path.name][:3] == after[path.name][:3] and not path.exists()
             assert after[path.name][3] == int(expected == 'trash') and bool(after[path.name][4]) == (expected == 'trash')
             for asset, item in peer.assets.items():
@@ -138,6 +180,7 @@ def trial(gui, worker, area, expected):
                     assert before[item['name']] == after[item['name']] and not item['trashed']
                     assert (media / item['name']).read_bytes() == item['bytes']
             return dict(result, initialCount=len(before), unaffectedOriginals=album.BASE_COUNT,
+                        restartInventoryPages=peer.pages[restart_page:].count((album.ALBUM, 2)),
                         targetBefore=before[path.name], targetAfter=after[path.name], requests=peer.mutations,
                         binaries={p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (gui, worker)})
         finally:

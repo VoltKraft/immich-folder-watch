@@ -30,7 +30,7 @@ class Peer(album.Peer):
         self.server.mutations.append([self.command, self.path, body])
         if self.headers.get('x-api-key') != album.flow['KEY']:
             return self.reply(401, {})
-        target = album.photo(album.BASE_COUNT)
+        target = getattr(self.server, 'deletion_target', album.photo(album.BASE_COUNT))
         if self.path != '/api/assets' or body != {'ids': [target], 'force': False}:
             return self.reply(409, {})
         self.server.assets[target]['trashed'] = True
@@ -44,7 +44,8 @@ def rows(profile):
                               'FROM sync_entries')}
 
 
-def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace_before_move=False, restored_content=False):
+def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace_before_move=False,
+          restored_content=False, cancel_disposition=False, primary_target=False, settle_before_move=False):
     profile = area / 'profile'
     media = area / 'media'
     media.mkdir()
@@ -57,18 +58,22 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
                              encoding='utf-8', capture_output=True, timeout=30, env=env)
         assert album.flow['KEY'] not in run.stdout + run.stderr
         assert run.returncode in allowed, (command, run.returncode, run.stderr)
-        return json.loads(run.stdout)
+        return run.returncode, json.loads(run.stdout)
 
     source = {'path': str(media), 'mode': 'sync', 'albumName': album.TITLE, 'extensions': ['.jpg']}
-    call('save', dict(call('describe'), apiKey=album.flow['KEY'], serverUrl=f'http://127.0.0.1:{peer.server_port}/api',
+    _, draft = call('describe')
+    call('save', dict(draft, apiKey=album.flow['KEY'], serverUrl=f'http://127.0.0.1:{peer.server_port}/api',
                       allowInsecureHttp=True, batchIntervalSeconds=1, maxBatchSize=100, maxAttempts=1,
                       fileReadyTimeoutSeconds=3, sources=[source]))
     peer.albums = {album.ALBUM: album.TITLE}
     peer.assets = {album.photo(i): album.original(album.photo(i)) for i in range(album.BASE_COUNT)}
     peer.mutations, peer.pages, peer.details, peer.originals = [], [], [], []
     peer.wrong_original = None
-    target = album.photo(album.BASE_COUNT)
-    original = album.original(target)
+    addition = album.photo(album.BASE_COUNT)
+    target = album.photo(0) if primary_target else addition
+    peer.deletion_target = target
+    new_original = album.original(addition)
+    original = peer.assets[target] if primary_target else new_original
     path = media / original['name']
     page_two = (album.ALBUM, 2)
     evidence = {'workerSha256': hashlib.sha256(worker.read_bytes()).hexdigest(),
@@ -87,10 +92,20 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
                                                timeout=120)
             return {key: report[key] for key in ('uploaded', 'downloaded', 'unchanged', 'pending', 'failed', 'errors')}
 
+        def observe_worker_handle(stage):
+            if sys.platform == 'win32' and (delete_after_move or cancel_disposition):
+                from windows_delete_name import worker_handle
+                try:
+                    observation = worker_handle(path, proc.pid)
+                except OSError as error:
+                    observation = {'winerror': error.winerror, 'workerHoldsFile': None}
+                evidence.setdefault('windowsWorkerHandle', {})[stage] = observation
+
         ready(album.BASE_COUNT)
         assert len(peer.originals) == album.BASE_COUNT and page_two in peer.pages
-        peer.assets = {**peer.assets, target: original}
+        peer.assets = {**peer.assets, addition: new_original}
         ready(album.BASE_COUNT + 1)
+        observe_worker_handle('afterDownload')
         initial = rows(profile)
         prior = initial[path.name]
         assert prior[1:] == (target, album.TITLE, 0, None)
@@ -102,7 +117,7 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
             assert len(held) == album.BASE_COUNT and path.name not in held
 
         # Keep the original object's known name alive outside the watched root in both controls.
-        controls = () if delete_after_move or replace_before_move or restored_content else ('moveOutside', 'retainHardLink')
+        controls = () if delete_after_move or replace_before_move or restored_content or cancel_disposition else ('moveOutside', 'retainHardLink')
         for name in controls:
             witness = area / (name + '.jpg')
             before = path.stat()
@@ -119,6 +134,10 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
             ready(album.BASE_COUNT + 1)
             assert os.path.samestat(before, path.stat()) and rows(profile) == initial
             evidence[name] = {'observed': observed, 'identity': [before.st_dev, before.st_ino], 'remoteActive': True}
+
+        if cancel_disposition or settle_before_move:
+            evidence['settledBeforeMove'] = observe_pages()
+            assert not evidence['settledBeforeMove']['failed'] and rows(profile) == initial and not peer.mutations
 
         if restored_content:
             assert album.watch['stop'](proc) == 0
@@ -160,9 +179,28 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
             evidence['replacedThenMoved'] = {'observed': observed, 'unavailablePass': outage['failed'],
                                              'oldFileId': before.st_ino,
                                              'copyFileId': kept.stat().st_ino}
+        elif cancel_disposition:
+            from windows_delete_name import cancelable_disposition
+            outside = area / 'moved-and-kept-here.jpg'
+            before = path.stat()
+            observe_worker_handle('beforeMove')
+            path.rename(outside)
+            moved = observe_pages()
+            assert os.path.samestat(before, outside.stat()) and rows(profile) == initial and not peer.mutations
+            with cancelable_disposition(outside):
+                page_start = len(peer.pages)
+                pending = observe_pages()
+                page_count = peer.pages[page_start:].count(page_two)
+                during = {'report': pending, 'pageTwoRequests': page_count, 'mutations': list(peer.mutations),
+                          'row': rows(profile)[path.name]}
+            assert not path.exists() and os.path.samestat(before, outside.stat())
+            assert outside.read_bytes() == original['bytes']
+            evidence['cancelledDisposition'] = {'observedAfterMove': moved, 'whilePending': during,
+                                                'survivingOriginalSha256': hashlib.sha256(outside.read_bytes()).hexdigest()}
         elif delete_after_move:
             outside = area / 'moved-and-deleted-here.jpg'
             before = path.stat()
+            observe_worker_handle('beforeMove')
             path.rename(outside)
             assert os.path.samestat(before, outside.stat())
             observed = observe_pages()
@@ -191,7 +229,9 @@ def trial(worker, area, peer, expect_preserved, delete_after_move=False, replace
         assert album.watch['stop'](proc) == 0
         assert album.flow['KEY'] not in proc.stderr.read()
         assert rows(profile) == after and peer.mutations == evidence['mutations']
-    restart = call('scan', allowed=(0, 1) if expect_preserved else (0,))
+    status, restart = call('scan', allowed=(0, 1))
+    evidence['restartExitCode'] = status
+    evidence['restartErrors'] = restart['errors']
     evidence['restart'] = {key: restart[key] for key in ('uploaded', 'downloaded', 'unchanged', 'pending', 'failed')}
     assert rows(profile) == after and peer.mutations == evidence['mutations'] and not path.exists()
     return evidence
@@ -208,23 +248,41 @@ def main():
                        help='replace the 257th photo with an independent copy and move the copy outside')
     guard.add_argument('--restored-content-guard', action='store_true',
                        help='check a mapping reopened after an offline edit with the same length and timestamps')
+    guard.add_argument('--windows-cancel-disposition-guard', action='store_true',
+                       help='cancel a pending NTFS deletion after moving the original out of the source')
+    parser.add_argument('--primary-target', action='store_true',
+                        help='apply the Windows cancellation check to the first downloaded photo')
+    parser.add_argument('--settle-before-move', action='store_true',
+                        help='wait for three more inventories before moving the last downloaded photo out')
     args = parser.parse_args()
+    if args.primary_target and not args.windows_cancel_disposition_guard:
+        parser.error('--primary-target requires --windows-cancel-disposition-guard')
+    if args.windows_cancel_disposition_guard and sys.platform != 'win32':
+        parser.error('--windows-cancel-disposition-guard requires Windows')
+    if args.settle_before_move and not args.move_unlink_guard:
+        parser.error('--settle-before-move requires --move-unlink-guard')
+    preserve = (args.expect_preserved or args.replacement_guard or args.restored_content_guard
+                or args.windows_cancel_disposition_guard)
     with ThreadingHTTPServer(('127.0.0.1', 0), Peer) as peer, tempfile.TemporaryDirectory() as area:
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
         thread.start()
         try:
-            result = trial(args.worker.resolve(), Path(area), peer,
-                           args.expect_preserved or args.replacement_guard or args.restored_content_guard,
-                           args.move_unlink_guard, args.replacement_guard, args.restored_content_guard)
+            result = trial(args.worker.resolve(), Path(area), peer, preserve,
+                           args.move_unlink_guard, args.replacement_guard, args.restored_content_guard,
+                           args.windows_cancel_disposition_guard, args.primary_target, args.settle_before_move)
         finally:
             peer.shutdown()
             thread.join()
     print(json.dumps(result, indent=2), flush=True)
-    if args.expect_preserved or args.replacement_guard or args.restored_content_guard:
+    if preserve:
         assert not result['trashed'] and not result['mutations'] and result['before'] == result['after']
         if args.restored_content_guard and not args.expect_preserved:
             assert result['restoredLocalEdit']['postRemovalOriginalsRead'] == [result['asset']]
+        if args.windows_cancel_disposition_guard:
+            during = result['cancelledDisposition']['whilePending']
+            assert during['pageTwoRequests'] >= 3 and not during['mutations'] and during['row'] == result['before']
     else:
+        assert result['restartExitCode'] == 0 and not result['restartErrors']
         assert result['trashed'] and result['mutations'] == [
             ['DELETE', '/api/assets', {'ids': [result['asset']], 'force': False}]]
         assert result['before'][:3] == result['after'][:3] and result['after'][3] == 1 and result['after'][4]
