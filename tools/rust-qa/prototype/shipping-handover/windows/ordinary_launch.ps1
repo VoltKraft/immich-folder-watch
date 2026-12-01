@@ -2,49 +2,6 @@ $ErrorActionPreference='Stop'
 $gui=$env:IFW_LAUNCH_GUI
 $mode=$env:IFW_LAUNCH_CASE
 $profile=$env:IFW_LAUNCH_PROFILE
-function Start-Editor([string]$path){
-    if ($path) {return Start-Process -FilePath $gui -PassThru -ArgumentList @('--profile',('"'+$path+'"'))}
-    return Start-Process -FilePath $gui -PassThru
-}
-function Wait-Label([Diagnostics.Process]$app,[string[]]$names){
-    $end=(Get-Date).AddSeconds(26)
-    do{
-        $app.Refresh()
-        if($app.HasExited){throw "Editor exited before displaying the requested control ($mode)"}
-        if($app.MainWindowHandle -ne 0){
-            $root=[Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
-            $all=$root.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
-            foreach($node in $all){
-                try{
-                    $current=$node.Current
-                    if($current.ProcessId -eq $app.Id -and -not $current.IsOffscreen -and $current.Name){
-                        foreach($name in $names){
-                            if($current.Name.Contains($name)){return $node}
-                        }
-                    }
-                }catch [Windows.Automation.ElementNotAvailableException]{}
-            }
-        }
-        Start-Sleep -Milliseconds 120
-    } until((Get-Date) -ge $end)
-    throw "Missing requested visible control in $mode ($($names -join '/'))"
-}
-function Quit-Editor([Diagnostics.Process]$app){
-    $button=Wait-Label $app @('Beenden','Quit')
-    $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-    if(-not $app.WaitForExit(12000) -or $app.ExitCode -ne 0){throw 'Ordinary editor Quit failed'}
-}
-function Click-Label([Diagnostics.Process]$app,[string[]]$names){
-    $target=Wait-Label $app $names
-    $shell=New-Object -ComObject WScript.Shell
-    $end=(Get-Date).AddSeconds(6)
-    while(-not [NativeEditor]::Active($app.Id) -and (Get-Date) -lt $end){
-        $null=$shell.AppActivate($app.Id)
-        Start-Sleep -Milliseconds 150
-    }
-    $box=$target.Current.BoundingRectangle
-    [NativeEditor]::Click($app.Id,[int]($box.Left+$box.Width/2),[int]($box.Top+$box.Height/2))
-}
 function Check-StartupLink([Diagnostics.Process]$app){
     $folder=[Environment]::GetFolderPath('Startup')
     $pattern='Immich Folder Watch Prototype *.lnk'
@@ -70,12 +27,6 @@ function Check-StartupLink([Diagnostics.Process]$app){
     while([IO.File]::Exists($entry.FullName) -and (Get-Date) -lt $end){Start-Sleep -Milliseconds 100}
     if([IO.File]::Exists($entry.FullName)){throw 'Disabling startup kept the registered shortcut'}
     return $observed
-}
-function Watcher([Diagnostics.Process]$app){
-    $worker=Join-Path ([IO.Path]::GetDirectoryName($gui)) 'immich-folder-watch-worker.exe'
-    @(Get-CimInstance Win32_Process -Filter ('ParentProcessId = '+$app.Id) | Where-Object {
-        $_.ExecutablePath -ieq $worker -and $_.CommandLine -match '\s"?watch"?(?:\s|$)'
-    })
 }
 function Secondary([string]$path){
     $next=Start-Editor $path

@@ -374,3 +374,115 @@ process. The peer received no repeat uploads. Windows shut down normally
 and released its 2048 MiB slot. The replay at
 `artifacts/rust/local-windows-server-2025-x64/20261201/ordinary-launch-52b44ec/verified.json`
 has SHA-256 `9aa726b008bc6669e59d1bdd79325cbc7b45f4fde9fc80eed084d30d71fc90c6`.
+
+
+## First import offered by the ordinary Windows desktop
+
+Use two new offline overlays of the synthetic 3.0.4 WPF donor. The first
+retains the installed MSI, and the second uses the same donor after its
+ordinary uninstall. Each donor has the account clock and single mapping
+created by the actual WPF instance. Start the extracted desktop without
+arguments on each standard-user console. The observer uses the accessible
+native controls, watches the real worker and reads the SQLite tables after
+the desktop exits. It invokes no manual worker import.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+pair=(--revision "$revision" --worker "$worker_zip" --worker-sha256 "$worker_sha" --gui "$gui_zip" --gui-sha256 "$gui_sha")
+python3 -B "$tests/import_disc.py" guided-installed "$out/guided-installed" "${pair[@]}" --package "$portable_zip"
+python3 -B "$tests/powercut_host.py" "$out/guided-installed" "$installed_overlay_control"
+python3 -B "$tests/import_disc.py" guided-retired "$out/guided-retired" "${pair[@]}" --package "$portable_zip"
+python3 -B "$tests/powercut_host.py" "$out/guided-retired" "$retired_overlay_control"
+```
+
+On each boot, run `D:\run.cmd` from the local standard-user console. Check
+the source, proposed destination and action labels in the visible prompt.
+While the MSI is installed, confirm once, read the refusal and exercise
+**Continue without importing**. On the MSI-retired donor, quit the first
+prompt, compare the original photo and WPF files, then confirm the next
+prompt. During the first prompt, minimize its identified native HWND and
+start the packaged desktop again. Windows must restore the same HWND and
+leave the prompt unconfirmed. Verify the original clock and first scan, create one new photo and
+compare its uploaded bytes at the loopback peer. Launch the same desktop
+again and verify the later clock, two unchanged files, both mapping rows and
+exactly one uploaded body across the full trial.
+
+After ACPI shutdown, verify that QMP and the shared guest slot are closed
+as in the [ordinary launch test](#ordinary-launch-after-a-manual-profile-import).
+Replay each phase with the original WPF seed receipt and the selected ZIP.
+
+```sh
+python3 -B "$tests/verify_guided_import.py" "$out/guided-installed" "$wpf_seed_receipt" "$portable_zip"
+python3 -B "$tests/verify_guided_import.py" "$out/guided-retired" "$wpf_seed_receipt" "$portable_zip"
+```
+
+With the earlier `52b44ec` package and the retired MSI, the ordinary launch
+opened an empty standard profile. The peer received zero uploads, and the
+WPF configuration, database and photo retained their bytes and NTFS IDs.
+The replay at
+`artifacts/rust/local-windows-server-2025-x64/20261201/guided-retired-52b44ec/verified.json`
+has SHA-256 `2d73291f8ed58e6167277fb6d96c2951e42b89bc3dbe249fea84c159a2eb8694`.
+
+The `56dfbd8` package passed the installed-MSI refusal and the guided
+import after MSI removal. The separate `5dffb59` desktop restored the
+same minimized import HWND to the foreground. An initial guest stopped
+with Windows code `KERNEL_DATA_INPAGE_ERROR (0x7A)` before producing a
+GUI result. Its stopped QCOW2 overlay had zero check errors. The successful
+repeat used the identical DVD and a fresh copy of the retired donor. Its
+replay at
+`artifacts/rust/local-windows-server-2025-x64/20261201/guided-retired-5dffb59/verified.json`
+has SHA-256 `0d11ff66474e4475ff8b2d48af8bd4d35ed8c13ed5443fa4192732553aad3fb2`.
+
+### Resume an unpublished import from an earlier Windows prototype
+
+Use an additional fresh copy of the MSI-retired WPF donor. Supply the original
+`52b44ec` Windows worker archive to create the older import receipt. Before
+any Rust scan, the test compares its entire private database with the WPF
+database, preserves the original destination's NTFS file ID, and renames the
+directory back to the outstanding staging name from its real receipt. This
+models the filesystem state between writing the claim and publishing the
+directory. A substituted valid SQLite database and a genuine new commit in
+an active WAL must each block discovery, confirmation and manual resume.
+Restoring the original retained files must recover the same mapping and
+account clock with the old claim. Run the same offline host and receipt
+replay with the `guided-old-stage` phase.
+
+```sh
+python3 -B "$tests/import_disc.py" guided-old-stage "$out/guided-old-stage" "${pair[@]}" \
+  --package "$portable_zip" --legacy-worker "$worker_52b44ec_zip"
+python3 -B "$tests/powercut_host.py" "$out/guided-old-stage" "$retired_overlay_control"
+python3 -B "$tests/verify_guided_import.py" "$out/guided-old-stage" "$wpf_seed_receipt" "$portable_zip"
+```
+
+### Windows x64 result for f283d0e
+
+The portable ZIP has SHA-256
+`ca008c58baf841c7273744eaca6bbbdaecc0f65658f55e16ac36fb16001036d8`.
+On the retired MSI donor, the second ordinary launch restored the first
+process's minimized HWND `131562` to the foreground. Quitting left the
+profile and registration absent. After confirmation the editor showed the
+original WPF clock and one unchanged file. Only the added photo reached
+the peer. Reopening kept both SQLite mappings and showed two unchanged
+files and zero uploads. The replay in
+`artifacts/rust/local-windows-server-2025-x64/20261201/guided-retired-f283d0e/verified.json`
+has SHA-256 `7a2f9612ccf5c66380c93e052a92eed43d18f46f0eb9bf4ce817d2795651ada9`.
+
+With the MSI installed, the real import button showed the uninstall
+requirement. The prompt kept the destination, registration and watcher
+absent. **Continue without importing** opened an empty standard profile.
+The peer received zero uploads. The replay in
+`artifacts/rust/local-windows-server-2025-x64/20261201/guided-installed-f283d0e/verified.json`
+has SHA-256 `bbb5b016efe65fa5bc1b7d296247708fb702d1116f7d1e7f421cd5a3c62df60e`.
+
+The original `52b44ec` worker produced an older claim before any Rust
+scan. Discovery, confirmed import and manual resume each rejected the
+substituted database and the active WAL. Restoring the original staging
+files and their NTFS identities allowed the final worker to resume the
+old claim with the WPF account clock and mapping intact. The original
+database SHA-256 was
+`548591c6c11b10f8f73f800971330e1ec1649f11cc3004ac018cba35d352861a`.
+The replay in
+`artifacts/rust/local-windows-server-2025-x64/20261201/guided-old-stage-f283d0e/verified.json`
+has SHA-256 `65a0a655e876d2aa522caa55ea59b7e2bd74623594a50e64e2012950f6a86688`.
+Each of the three 2048 MiB Windows Server 2025 x64 guests shut down
+through ACPI and released the shared slot.

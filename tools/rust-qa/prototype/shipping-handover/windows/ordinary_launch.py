@@ -17,7 +17,7 @@ def observe(mode, gui, profile, clock, **paths):
                IFW_ERROR_EN='Could not open the saved profile',
                IFW_ERROR_DE='Das gespeicherte Profil konnte nicht geöffnet werden')
     env.update({key:str(path) for key,path in paths.items()})
-    script = EDITOR_INPUT + (HERE/'ordinary_launch.ps1').read_text(encoding='ascii')
+    script = EDITOR_INPUT + (HERE/'launch_controls.ps1').read_text(encoding='ascii') + (HERE/'ordinary_launch.ps1').read_text(encoding='ascii')
     return TRIAL['WINDOWS']['run_ps'](script,env=env,timeout=100)
 
 

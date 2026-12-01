@@ -10,9 +10,9 @@ CHECK = runpy.run_path(str(Path(__file__).with_name('verify_powercut.py')))
 read, sha = CHECK['read'], CHECK['sha']
 
 
-def verify(phase, seed_receipt, package):
-    ready, result, inputs = (read(phase/name) for name in ('ready.json','launched.json','inputs.json'))
-    assert result['event'] == 'launched' and inputs['stage'] == ready['stage'] == result['stage'] == 'ordinary-launch'
+def bind_launch(phase, seed_receipt, package, event):
+    ready, result, inputs = (read(phase/name) for name in ('ready.json',event+'.json','inputs.json'))
+    assert result['event'] == event and inputs['stage'] == ready['stage'] == result['stage']
     assert ready['boot'] == result['boot'] and ready['revision'] == result['revision'] == inputs['revision']
     assert ready['platform']['filesystem'] == 'NTFS' and not ready['platform']['hasNetworkAdapter']
     assert read(phase/'devices.json')['memory'] == {'base-memory':2147483648,'plugged-memory':0}
@@ -20,14 +20,21 @@ def verify(phase, seed_receipt, package):
     assert read(phase/'stopped.json')['backingsPreserved'] and read(phase/'shutdown.json')['guestSlotFree']
     seed = read(seed_receipt)['result']['result']
     assert hashlib.sha256(json.dumps(seed,sort_keys=True,separators=(',',':')).encode()).hexdigest() == ready['seedResultSha256']
-    assert result['originalWpfRows'] == seed['before'] and result['donorFiles'] == seed['files']
-    assert result['clock'] == seed['before']['sync_account_status'][0]['last_successful_sync_utc']
-    assert result['repeatedUploads'] == 0 and sha(package) == inputs['files']['prototype.zip'] == result['packageSha256']
+    assert sha(package) == inputs['files']['prototype.zip'] == result['packageSha256']
     with zipfile.ZipFile(package) as archive:
         prefix = 'immich-folder-watch-windows-x64/'
         assert archive.read(prefix+'REVISION.txt').decode('ascii').strip() == result['revision']
         for name,key in [('immich-folder-watch.exe','guiSha256'),('immich-folder-watch-worker.exe','workerSha256')]:
             assert hashlib.sha256(archive.read(prefix+name)).hexdigest() == inputs['files'][name] == result[key]
+    return result,seed
+
+
+def verify(phase, seed_receipt, package):
+    result, seed = bind_launch(phase,seed_receipt,package,'launched')
+    assert result['stage'] == 'ordinary-launch'
+    assert result['originalWpfRows'] == seed['before'] and result['donorFiles'] == seed['files']
+    assert result['clock'] == seed['before']['sync_account_status'][0]['last_successful_sync_utc']
+    assert result['repeatedUploads'] == 0
     receipt = dict(revision=result['revision'],packageSha256=sha(package),nativeSha256=sha(phase/'launched.json'),
                    claimSha256=result['claimSha256'],wpfSeedSha256=sha(seed_receipt),shippingClock=result['clock'],guestSlotFree=True)
     if 'control' in result:

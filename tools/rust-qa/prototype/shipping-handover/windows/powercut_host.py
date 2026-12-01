@@ -98,6 +98,13 @@ def observe(work, out, cfg, child, pidfd, upload_peer):
                 save(out/'ready.json', ready)
                 continue
             assert ready and ready['boot'] == receipt['boot'] and ready['seedSha256'] == receipt['seedSha256']
+            if cfg['stage'] in ('guided-installed','guided-retired','guided-old-stage'):
+                assert receipt['event'] == 'guided'
+                save(out/'guided.json', receipt)
+                qmp(work,'system_powerdown')
+                assert child.wait(timeout=120) == 0
+                shutil.copyfile(work/'serial.log',out/'guided-serial.log')
+                return
             if cfg['stage'] == 'ordinary-launch':
                 if receipt['event'] == 'step':
                     assert receipt['step'] in ('selected','healthy','missing','damaged')
@@ -152,7 +159,8 @@ def main():
     out, parent = args.stage_dir.resolve(strict=True), args.parent_control.resolve(strict=True)
     cfg = json.loads((out/'inputs.json').read_bytes())
     upload_peer = cfg['stage'] in ('cut-accepted','recover-accepted')
-    assert upload_peer or cfg['stage'] in ('cut-import','cut-transfer','recover-transfer','open-logs','ordinary-launch')
+    assert upload_peer or cfg['stage'] in ('cut-import','cut-transfer','recover-transfer','open-logs','ordinary-launch',
+                                          'guided-installed','guided-retired','guided-old-stage')
     assert HOST['digest'](out/'inputs.iso') == cfg['dvdSha256']
     base = Path((parent/'disk-location').read_text()).resolve(strict=True)
     assert base.parent == QA and base.name.startswith('prototype-')

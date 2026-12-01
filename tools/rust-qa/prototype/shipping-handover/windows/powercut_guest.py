@@ -43,10 +43,23 @@ def run():
                    manifestSha256=digest(DISC / 'manifest.json'), seedSha256=digest(AREA / 'seed.json'))
     seed = json.loads((AREA / 'seed.json').read_bytes())
     context['seedResultSha256'] = hashlib.sha256(json.dumps(seed, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
-    assert not TRIAL['APP'].exists()
+    if stage == 'guided-installed':
+        assert TRIAL['digest'](TRIAL['APP']) == TRIAL['WPF_HASH']
+    else:
+        assert not TRIAL['APP'].exists()
     checked_seed(seed)
     emit(dict(context, event='ready', platform=native))
     active = DEST / 'active'
+    if stage == 'guided-old-stage':
+        observer = runpy.run_path(str(Path(__file__).with_name('legacy_pending.py')))
+        result = observer['trial'](seed)
+        emit(dict(context,event='guided',**result))
+        return
+    if stage in ('guided-installed','guided-retired'):
+        observer = runpy.run_path(str(Path(__file__).with_name('guided_import.py')))
+        result = observer['trial'](seed,context['revision'],stage)
+        emit(dict(context,event='guided',**result))
+        return
     if stage == 'ordinary-launch':
         observer = runpy.run_path(str(Path(__file__).with_name('ordinary_launch.py')))
         def finished(name):

@@ -19,7 +19,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', choices=['seed', 'installed', 'remove', 'switch', 'reinstall', 'rollback',
                                           'cut-import', 'cut-transfer', 'recover-transfer', 'cut-accepted', 'recover-accepted',
-                                          'open-logs', 'ordinary-launch'])
+                                          'open-logs', 'ordinary-launch', 'guided-installed', 'guided-retired', 'guided-old-stage'])
     parser.add_argument('output', type=Path)
     parser.add_argument('--revision')
     parser.add_argument('--worker', type=Path)
@@ -27,6 +27,7 @@ def main():
     parser.add_argument('--gui', type=Path)
     parser.add_argument('--gui-sha256')
     parser.add_argument('--package', type=Path, help='Portable Windows ZIP built from the same revision')
+    parser.add_argument('--legacy-worker',type=Path,help='Original 52b44ec Windows x64 compiler archive for the old receipt trial')
     parser.add_argument('--powershell', type=Path)
     parser.add_argument('--msi', type=Path)
     parser.add_argument('--previous-ack', type=Path, help='Host serial receipt from the preceding abrupt stop')
@@ -45,14 +46,15 @@ def main():
             MEDIA['extract'](args.worker, args.worker_sha256, args.revision, dvd, False)
             if args.gui:
                 MEDIA['extract'](args.gui, args.gui_sha256, args.revision, dvd, True)
-            if args.stage in ('switch', 'cut-import', 'cut-accepted', 'open-logs', 'ordinary-launch'):
+            if args.stage in ('switch', 'cut-import', 'cut-accepted', 'open-logs', 'ordinary-launch',
+                              'guided-installed', 'guided-retired', 'guided-old-stage'):
                 if not args.package or not args.gui:
                     parser.error('Supply the portable ZIP and both compiler archives for the switch')
                 shutil.copyfile(args.package, dvd / 'prototype.zip')
             sources = [HERE / 'import_trial.py', PROTO / 'worker_flow.py', PROTO / 'windows_guest.py']
             parents = {'cut-transfer':'cut-import', 'recover-transfer':'cut-transfer',
                        'recover-accepted':'cut-accepted'}
-            power = args.stage in ('cut-import','cut-accepted','open-logs','ordinary-launch') or args.stage in parents
+            power = args.stage in ('cut-import','cut-accepted','open-logs','ordinary-launch','guided-installed','guided-retired','guided-old-stage') or args.stage in parents
             if power:
                 if not args.gui:
                     parser.error('Supply the corresponding GUI compiler archive')
@@ -65,6 +67,14 @@ def main():
                         parser.error('Previous acknowledgement belongs to a different phase or build')
                     shutil.copyfile(args.previous_ack, dvd / 'previous.json')
                 sources.append(HERE / 'powercut_guest.py')
+                if args.stage == 'guided-old-stage':
+                    if not args.legacy_worker:
+                        parser.error('Supply the original 52b44ec worker compiler archive')
+                    old = dvd/'old'
+                    old.mkdir()
+                    MEDIA['extract'](args.legacy_worker,'798ae5d3c81ff58d17bbd3fbd91773ad408a806a4eb71192d78259ca01e60969',
+                                     '52b44ece6c681ad8733db8a5e1505003555b173c',old,False)
+                    sources.append(HERE/'legacy_pending.py')
                 if args.stage in ('cut-accepted', 'recover-accepted'):
                     sources.append(HERE / 'accepted_guest.py')
                 if args.stage == 'recover-accepted':
@@ -73,6 +83,10 @@ def main():
                     sources += [HERE / 'open_logs.py', HERE / 'open_logs.ps1', PROTO / 'windows_editor.py']
                 if args.stage == 'ordinary-launch':
                     sources += [HERE / 'ordinary_launch.py', HERE / 'ordinary_launch.ps1', PROTO / 'windows_editor.py']
+                if args.stage in ('guided-installed','guided-retired'):
+                    sources += [HERE / 'guided_import.py', HERE / 'guided_import.ps1', PROTO / 'windows_editor.py']
+                if args.stage in ('ordinary-launch','guided-installed','guided-retired'):
+                    sources.append(HERE / 'launch_controls.ps1')
             if args.stage == 'seed':
                 if not args.powershell or sha(args.powershell) != '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f':
                     parser.error('Supply the original Windows x64 PowerShell 7.7.0 ZIP')
