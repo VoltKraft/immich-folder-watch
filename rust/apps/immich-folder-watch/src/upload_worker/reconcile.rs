@@ -174,10 +174,17 @@ pub(super) struct RemoteFile {
     present: bool,
 }
 
+#[derive(Default)]
+struct AlbumDirectories {
+    names: HashMap<PathBuf, Option<String>>,
+    by_id: HashMap<String, PathBuf>,
+    ambiguous: bool,
+}
+
 pub(super) struct Inventory {
     root: Directory,
     albums: Vec<(String, String)>,
-    paths: HashMap<PathBuf, String>,
+    directories: AlbumDirectories,
     files: Vec<RemoteFile>,
     ids: HashSet<String>,
     flat_found: bool,
@@ -316,8 +323,9 @@ impl UploadWorker {
                 .await
             {
                 Ok(inventory) => {
-                    complete &=
-                        inventory.complete && (source.album.is_empty() || inventory.flat_found);
+                    complete &= inventory.complete
+                        && !inventory.directories.ambiguous
+                        && (source.album.is_empty() || inventory.flat_found);
                     inventories.push((index, inventory));
                 }
                 Err(error) => {
@@ -361,8 +369,9 @@ impl UploadWorker {
             });
             let pulls = plan.pulls.len();
             let deletes = plan.deletes.len();
-            let fully_listed =
-                inventory.complete && (source.album.is_empty() || inventory.flat_found);
+            let fully_listed = inventory.complete
+                && !inventory.directories.ambiguous
+                && (source.album.is_empty() || inventory.flat_found);
             match source
                 .prepare_pulls(
                     index,
@@ -379,6 +388,7 @@ impl UploadWorker {
                 Ok(ready) => {
                     source.sync_ready = ready;
                     source.sync_inventory_complete = ready && fully_listed;
+                    complete &= ready;
                 }
                 Err(error) => {
                     plan.pulls.truncate(pulls);
@@ -780,9 +790,50 @@ impl Source {
             return self
                 .album_names
                 .get(&self.path_key(Path::new(folder.as_os_str())))
+                .and_then(Option::as_ref)
                 .is_some_and(|name| name == album);
         }
         self.album == album
+    }
+
+    fn album_directories(
+        &self,
+        albums: &[(String, String)],
+        budget: &mut Budget,
+        report: &mut ScanReport,
+    ) -> Result<AlbumDirectories, Failure> {
+        let mut directories = AlbumDirectories::default();
+        for (id, name) in albums {
+            let folder = checked_dir_name(name)?;
+            if !self.filter.directory(&folder) {
+                continue;
+            }
+            budget.add(
+                0,
+                144 + id.len() + 2 * folder.as_os_str().len() + name.len(),
+            )?;
+            match directories.names.entry(self.path_key(&folder)) {
+                std::collections::hash_map::Entry::Vacant(entry) => {
+                    entry.insert(Some(name.clone()));
+                }
+                std::collections::hash_map::Entry::Occupied(mut entry) => {
+                    if entry.get_mut().take().is_some() {
+                        directories.ambiguous = true;
+                        report.error(
+                            &self.path.join(&folder),
+                            "multiple Immich albums select the same local directory",
+                        );
+                    }
+                }
+            }
+            directories.by_id.insert(id.clone(), folder);
+        }
+        if directories.ambiguous {
+            directories
+                .by_id
+                .retain(|_, folder| directories.names[&self.path_key(folder)].is_some());
+        }
+        Ok(directories)
     }
 
     /// Record initial destination presence while each fully listed album is admitted.
@@ -803,13 +854,16 @@ impl Source {
         let mut inventory = Inventory {
             root,
             albums: Vec::new(),
-            paths: HashMap::new(),
+            directories: AlbumDirectories::default(),
             files: Vec::new(),
             ids: HashSet::new(),
             flat_found: false,
             complete: true,
         };
+        let mut directories = AlbumDirectories::default();
         if self.album.is_empty() {
+            // Complete the directory index before requesting any album's contents.
+            directories = self.album_directories(&albums, budget, report)?;
             match http.unassigned_assets().await {
                 Ok(assets) => inventory.append_album(self, Path::new(""), "", assets, budget)?,
                 Err(error) => {
@@ -820,21 +874,10 @@ impl Source {
         }
         for (id, name) in &albums {
             let folder = if self.album.is_empty() {
-                let folder = checked_dir_name(name)?;
-                budget.add(0, 80 + folder.as_os_str().len() + name.len())?;
-                if inventory
-                    .paths
-                    .insert(self.path_key(&folder), name.clone())
-                    .is_some()
-                {
-                    return Err(problem(
-                        "multiple Immich albums select the same local directory",
-                    ));
-                }
-                if !self.filter.directory(&folder) {
+                let Some(folder) = directories.by_id.get(id) else {
                     continue;
-                }
-                folder
+                };
+                folder.as_path()
             } else {
                 if *name != self.album {
                     continue;
@@ -843,16 +886,17 @@ impl Source {
                     return Err(problem("multiple Immich albums match the configured name"));
                 }
                 inventory.flat_found = true;
-                PathBuf::new()
+                Path::new("")
             };
             match http.album_assets(id).await {
-                Ok(assets) => inventory.append_album(self, &folder, name, assets, budget)?,
+                Ok(assets) => inventory.append_album(self, folder, name, assets, budget)?,
                 Err(error) => {
                     inventory.complete = false;
                     report.error(&self.path.join(folder), &error.to_string());
                 }
             }
         }
+        inventory.directories = directories;
         inventory.albums = albums;
         Ok(inventory)
     }
@@ -872,7 +916,7 @@ impl Source {
         let Inventory {
             root,
             albums,
-            paths,
+            mut directories,
             mut files,
             ids,
             flat_found,
@@ -903,21 +947,20 @@ impl Source {
                 && self
                     .manage_folders(http, storage, &root, &albums, report)
                     .await?;
-            let current = if changed {
-                http.list_albums().await?
-            } else {
-                albums
-            };
-            self.server_folders = current
-                .iter()
-                .map(|(id, name)| Ok((id.clone(), checked_dir_name(name)?)))
-                .collect::<Result<_, Failure>>()?;
             if changed {
+                // Album management can change the listing. Only fresh, unique
+                // bindings may become witnesses for the next directory rename.
+                self.server_folders.clear();
+                directories =
+                    self.album_directories(&http.list_albums().await?, &mut plan.budget, report)?;
+                self.server_folders = directories.by_id;
+                self.album_names = directories.names;
                 report.pending += 1;
                 return Ok(false);
             }
+            self.server_folders = directories.by_id;
         }
-        self.album_names = paths;
+        self.album_names = directories.names;
         if complete && (self.album.is_empty() || flat_found) {
             self.recover_times(storage)?;
         }

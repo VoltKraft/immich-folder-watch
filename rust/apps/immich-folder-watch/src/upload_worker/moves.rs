@@ -369,7 +369,7 @@ impl Source {
             let asset = &prior.asset;
             if self.selects_sync_file(&dest) {
                 let parent_pin = self.observe_parent(&dest, &parent)?;
-                let target_album = self.album_for(&dest);
+                let target_album = self.album_for(&dest)?;
                 let target = dest
                     .to_str()
                     .ok_or_else(|| problem("invalid renamed filename"))?;

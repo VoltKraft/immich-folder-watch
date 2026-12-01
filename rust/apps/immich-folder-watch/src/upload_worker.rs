@@ -236,7 +236,7 @@ struct Source {
     flat_album_id: Option<String>,
     flat_album_in_inventory: bool,
     missing_since: HashMap<PathBuf, Instant>,
-    album_names: HashMap<PathBuf, String>,
+    album_names: HashMap<PathBuf, Option<String>>,
     delete_after: bool,
     recursive: bool,
     album: String,
@@ -747,6 +747,9 @@ impl Source {
             );
         }
         for (relative, fingerprint) in inventory {
+            if self.album_binding(&relative).is_some_and(Option::is_none) {
+                continue;
+            }
             let initial = !self.baseline && self.upload_new;
             let key = root_id.map(|id| pending::key(&self.resume_scope, id, &relative));
             let fingerprint = match fingerprint {
@@ -928,20 +931,29 @@ impl Source {
         Ok(self.root.as_ref().expect("watch root was admitted").clone())
     }
 
-    fn album_for(&self, relative: &Path) -> String {
+    fn album_binding(&self, relative: &Path) -> Option<&Option<String>> {
+        let parent = relative.parent()?;
+        let folder = parent.components().next()?;
+        self.album_names
+            .get(&self.path_key(Path::new(folder.as_os_str())))
+    }
+
+    fn album_for(&self, relative: &Path) -> Result<String, Failure> {
         if self.sync
             && self.album.is_empty()
             && relative.components().count() > 1
             && let Some(name) = relative.components().next()
         {
             let key = Path::new(name.as_os_str());
-            return self
-                .album_names
-                .get(&self.path_key(key))
-                .cloned()
-                .unwrap_or_else(|| key.to_string_lossy().into_owned());
+            return match self.album_binding(relative) {
+                Some(Some(name)) => Ok(name.clone()),
+                Some(None) => Err(reconcile::problem(
+                    "multiple Immich albums select the same local directory",
+                )),
+                None => Ok(key.to_string_lossy().into_owned()),
+            };
         }
-        self.album.clone()
+        Ok(self.album.clone())
     }
 
     /// Dropping a mapping in either upload mode only changes this account's
@@ -1213,7 +1225,7 @@ async fn process(
         .clone()
         .file(relative)
         .map_err(io::Error::other)?;
-    let album = source.album_for(&item.relative);
+    let album = source.album_for(&item.relative)?;
     let existing = committed(storage.try_get_mapping(key, READ_ONE))?;
     let matches = existing.filter(|entry| {
         entry.status == EntryStatus::Synchronized

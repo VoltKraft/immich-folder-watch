@@ -542,7 +542,7 @@ impl Source {
                         .count()
                         != 1
                     || mappings.contains_key(&dest_key)
-                    || self.album_for(&target) != row.album_name
+                    || self.album_for(&target)? != row.album_name
                 {
                     return Err(problem(
                         "renamed file has ambiguous ownership; both originals retained",

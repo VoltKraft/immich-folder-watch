@@ -668,7 +668,7 @@ fn stored_sync_paths_follow_every_selected_directory_and_the_current_album() {
     source.album.clear();
     source
         .album_names
-        .insert(source.path_key(Path::new("Family")), "Family".into());
+        .insert(source.path_key(Path::new("Family")), Some("Family".into()));
     assert!(!source.selects_sync_mapping(nested, "Family"));
     assert!(source.selects_sync_mapping(selected, "Family"));
     assert!(!source.selects_sync_mapping(selected, "Previous album"));

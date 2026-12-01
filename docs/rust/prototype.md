@@ -112,6 +112,14 @@ If the linked photo later leaves the album while another original has the
 same name, the local copy and its existing mapping stay in place. The activity
 log reports the ambiguous destination.
 
+When two Immich albums map to the same subfolder, the activity log names the
+conflicting directory. Photos in other albums and unassigned photos in the
+root keep synchronizing in both directions. Local files in the conflicting
+directory stay in place. The worker defers deletions and album renames while
+the inventory is ambiguous. Give the albums distinct directory names in
+Immich to resume synchronization on the next scan. A source configured with
+one explicit album name must have a unique match.
+
 In a large two-way folder, keep the watcher running while renaming a photo.
 For files beyond the first 256 open observations, the worker can update the
 existing mapping when a photo stays in its original folder and album. On
@@ -406,10 +414,6 @@ It also verifies that moving an asset to the Immich trash removes only the
 matching local copy and that its original bytes remain recoverable.
 
 ## Prototype limitations
-
-In subfolder mode, two Immich albums with the same title can stop downloads
-for that entire source, including photos without an album. Renaming one
-album to give it a distinct directory name lets synchronization resume.
 
 Automatic propagation of a local deletion to the Immich trash requires an
 observed file removal and an unambiguous mapping. The worker retains the
