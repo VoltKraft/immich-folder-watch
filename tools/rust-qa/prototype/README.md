@@ -300,6 +300,17 @@ against disposable Immich 3.4.2. Run `album_title_ownership.py WORKER` for
 the second album listing after an owned album is created and for a local
 directory replacement during an unrelated title conflict.
 
+To run the additional C# comparisons against the original worker and its
+test fixtures, run the following from the repository root with .NET 10.
+The targets file adds the two prototype methods only to this test build.
+
+```sh
+dotnet test src/ImmichFolderWatch.Tests.Core/ImmichFolderWatch.Tests.Core.csproj \
+  --artifacts-path "$PWD/artifacts/rust/prototype-album-reference" \
+  -p:CustomAfterMicrosoftCommonTargets="$PWD/tools/rust-qa/prototype/dotnet/AlbumReference.targets" \
+  --filter 'FullyQualifiedName~Sync_AmbiguousAlbumTitlesStillDownloadIndependentOriginals|FullyQualifiedName~Sync_OneFilenameKeepsItsSelectedOriginalAfterRestart'
+```
+
 ## Different originals sharing a filename
 
 Run `duplicate_names.py WORKER` with the extracted worker and a private
