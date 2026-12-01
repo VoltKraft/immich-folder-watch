@@ -283,6 +283,9 @@ def main():
             assert during['pageTwoRequests'] >= 3 and not during['mutations'] and during['row'] == result['before']
     else:
         assert result['restartExitCode'] == 0 and not result['restartErrors']
+        if sys.platform == 'win32' and args.move_unlink_guard and not args.settle_before_move:
+            assert result['windowsWorkerHandle']['afterDownload']['workerHoldsFile'] is True
+            assert result['windowsWorkerHandle']['beforeMove']['workerHoldsFile'] is True
         assert result['trashed'] and result['mutations'] == [
             ['DELETE', '/api/assets', {'ids': [result['asset']], 'force': False}]]
         assert result['before'][:3] == result['after'][:3] and result['after'][3] == 1 and result['after'][4]

@@ -1093,7 +1093,6 @@ impl Source {
             ));
         }
         let existing;
-        let published;
         let identity;
         let witness;
         let fingerprint = if present {
@@ -1185,14 +1184,15 @@ impl Source {
                 stage.cancel()?;
                 return Err(problem("destination changed while downloading"));
             }
-            published = stage.hold_identity()?;
-            witness = moves::LocalFile::Published(&published);
+            let published = stage.hold_identity()?;
             identity = safe_fs::FileIdentity::from_file(&published)?;
             stage.publish().map_err(io::Error::other)?;
             if identity != parent.single_link_identity(name)? {
                 return Err(problem("published download changed identity"));
             }
-            Fingerprint::from_metadata(&published.metadata()?)?
+            let fingerprint = Fingerprint::from_metadata(&published.metadata()?)?;
+            witness = moves::LocalFile::Published(published);
+            fingerprint
         };
         if !self.check_root(root)? || !self.parent(&remote.path)?.same_directory(&parent)? {
             return Err(problem("destination changed before recording the download"));

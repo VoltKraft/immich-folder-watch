@@ -8,7 +8,7 @@ use std::fs::File;
 pub(super) enum LocalFile<'a> {
     Restored(VerifiedFile),
     Transferred(&'a VerifiedFile),
-    Published(&'a File),
+    Published(File),
 }
 
 impl LocalFile<'_> {
@@ -145,6 +145,34 @@ impl Source {
         if !self.confirmed.contains_key(&canonical)
             && (self.confirmed.len() >= 256 || self.rename_index.contains(&canonical))
         {
+            #[cfg(windows)]
+            let shared;
+            #[cfg(windows)]
+            let selected = match selected {
+                LocalFile::Published(exclusive) => {
+                    let Some(name) = path.file_name() else { return };
+                    // The staging handle denies data opens on NTFS. Keep the
+                    // same object pinned across the switch to a shared reader.
+                    let Ok(pin) = parent.observe_child_file(name) else {
+                        return;
+                    };
+                    if pin.identity() != identity {
+                        return;
+                    }
+                    drop(exclusive);
+                    let Ok(reader) = parent.open_single_link_file(name) else {
+                        return;
+                    };
+                    if reader.identity() != pin.identity()
+                        || Fingerprint::read(&reader).ok() != Some(fingerprint)
+                    {
+                        return;
+                    }
+                    shared = reader;
+                    LocalFile::Transferred(&shared)
+                }
+                other => other,
+            };
             self.rename_index.observe(
                 canonical,
                 parent,
