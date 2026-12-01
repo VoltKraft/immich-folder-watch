@@ -23,7 +23,9 @@ profile, choose a sibling directory or start with the default profile.
 1. Open Connection and enter the server API URL, including its final `/api`,
    and the test account's API key.
 2. Open Folders, add the private media directory, select its extensions and
-   choose a mode. Save keeps an offline draft on disk. Apply first checks the
+   choose a mode. A newly added upload folder watches its top level. Select
+   **Include subfolders** to upload files in nested folders as well. Save
+   keeps an offline draft on disk. Apply first checks the
    edited connection and required permissions and keeps the previous settings
    if the check fails. To inspect permissions before saving, select Check
    edited connection and expand Last permission check. You can continue

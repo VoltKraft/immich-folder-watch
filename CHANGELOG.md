@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Start newly added upload folders with **Include subfolders** off, matching the .NET desktop. The editor keeps each existing folder's saved selection.
 - Honor .NET filename and folder exclusions for photos with supplementary Unicode characters. An imported rule such as `??.jpg` now keeps `🦊.jpg` out of the upload queue.
 - Show the original folder path in GNOME sync errors when the Documents portal can resolve it. During uploads and downloads, the Windows and Linux overviews show the current filename.
 - Continue syncing unassigned photos and uniquely named albums when multiple Immich albums select the same local subfolder. Report the affected folder and preserve its files until the ambiguity is resolved.

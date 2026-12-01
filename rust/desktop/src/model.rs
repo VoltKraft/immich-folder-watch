@@ -112,7 +112,11 @@ impl Draft {
             .cloned()
             .unwrap_or_else(|| json!([]));
         let sources = self.sources_mut();
-        sources.push(json!({"path":"","mode":"uploadNew","albumName":"", "includeSubdirectories":true,"deleteAfterUpload":false,"extensions":defaults,"excludeDirectories":[],"excludeFileNames":[]}));
+        sources.push(json!({
+            "path": "", "albumName": "", "mode": "uploadNew",
+            "includeSubdirectories": false, "deleteAfterUpload": false,
+            "extensions": defaults, "excludeDirectories": [], "excludeFileNames": []
+        }));
         sources.len() - 1
     }
 
@@ -298,14 +302,23 @@ mod tests {
 
     #[test]
     fn ordinary_save_retains_the_revision_future_settings_and_original_server_key() {
-        let mut draft = Draft::read(json!({"revision":"generation-1", "serverUrl":"http://localhost/api", "hasApiKey":true,"futureSetting":17,"sources":[]})).unwrap();
-        draft.add_source();
-        draft.sources_mut()[0]["path"] = json!("/some/media");
+        let prior =
+            json!({"path": "/previous/media", "mode": "uploadAll", "includeSubdirectories": true});
+        let mut draft = Draft::read(json!({"revision":"generation-1", "serverUrl":"http://localhost/api",
+            "hasApiKey":true, "futureSetting":17, "sources":[prior], "defaultExtensions":[".jpg", ".mp4"]})).unwrap();
+        let added = draft.add_source();
+        draft.sources_mut()[added]["path"] = json!("/some/media");
         let saved = draft.save_payload().unwrap();
         assert_eq!(saved["revision"], "generation-1");
         assert_eq!(saved["futureSetting"], 17);
         assert_eq!(saved["apiKey"], "");
-        assert_eq!(saved["sources"][0]["mode"], "uploadNew");
-        assert_eq!(saved["sources"][0]["deleteAfterUpload"], false);
+        assert_eq!(saved["sources"][0], prior);
+        assert_eq!(saved["sources"][added]["mode"], "uploadNew");
+        assert_eq!(saved["sources"][added]["includeSubdirectories"], false);
+        assert_eq!(saved["sources"][added]["deleteAfterUpload"], false);
+        assert_eq!(
+            saved["sources"][added]["extensions"],
+            json!([".jpg", ".mp4"])
+        );
     }
 }
