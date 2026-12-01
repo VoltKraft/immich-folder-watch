@@ -51,7 +51,7 @@ pub(super) struct ConfirmedLocal {
     pub(super) parent: Option<File>,
     pub(super) fingerprint: Fingerprint,
     pub(super) asset: String,
-    pub(super) observed_album_id: Option<String>,
+    pub(super) observed_album: bool,
 }
 
 enum FileState {
@@ -244,7 +244,7 @@ impl Source {
                 parent: parent_pin,
                 fingerprint,
                 asset: asset.into(),
-                observed_album_id: None,
+                observed_album: false,
             },
         );
     }

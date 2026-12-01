@@ -297,6 +297,52 @@ impl Index {
         }
     }
 
+    pub(super) fn clear_album_membership(&mut self) {
+        for witness in self.entries.values_mut() {
+            if let Some(observation) = &mut witness.unlink {
+                observation.observed_album = false;
+            }
+        }
+    }
+
+    pub(super) fn observe_album_member(
+        &mut self,
+        key: &Path,
+        asset: &str,
+        synchronized: UtcTicks,
+        identity: FileIdentity,
+        parent: &Directory,
+    ) {
+        if let Some(witness) = self.entries.get_mut(key)
+            && witness.asset == asset
+            && witness.synchronized == synchronized
+            && witness.identity == identity
+            && let Some(observation) = &mut witness.unlink
+        {
+            observation.observed_album = observation.watches_current_name(parent).unwrap_or(false);
+        }
+    }
+
+    pub(super) fn matches_album_member(
+        &self,
+        key: &Path,
+        row: &SyncEntry,
+        identity: FileIdentity,
+        parent: &Directory,
+    ) -> io::Result<bool> {
+        match self
+            .entries
+            .get(key)
+            .filter(|w| w.matches(row) && w.identity == identity)
+            .and_then(|w| w.unlink.as_ref())
+        {
+            Some(observation) if observation.observed_album => {
+                observation.watches_current_name(parent)
+            }
+            _ => Ok(false),
+        }
+    }
+
     pub(super) fn deletion_digest(
         &self,
         key: &Path,

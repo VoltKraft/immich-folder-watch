@@ -313,6 +313,7 @@ def execute(worker, case):
         peer.assets = {"photo": {"name": "photo.jpg", "albums": {"one", "two"}, "bytes": ORIGINAL, "trashed": False}}
         peer.mutations, peer.details, peer.originals = [], [], []
         peer.incomplete, peer.wrong_detail, peer.on_original, peer.after_comparison = None, False, None, None
+        peer.hold_next_inventory = False
         peer.finish_download = threading.Event()
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
         thread.start()

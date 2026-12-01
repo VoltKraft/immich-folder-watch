@@ -849,14 +849,26 @@ impl Source {
             flat_found,
             complete,
         } = inventory;
-        self.flat_album_id = if complete && flat_found {
+        let flat_album = if complete && flat_found {
             albums
                 .iter()
                 .find(|(_, name)| *name == self.album)
-                .map(|(id, _)| id.clone())
+                .map(|(id, _)| id.as_str())
         } else {
             None
         };
+        self.flat_album_in_inventory = flat_album.is_some();
+        if let Some(id) = flat_album
+            && self.flat_album_id.as_deref() != Some(id)
+        {
+            // Membership belongs to one exact album, including after a same-name
+            // recreation. Keep one ID per source regardless of its photo count.
+            self.flat_album_id = Some(id.to_owned());
+            for witness in self.confirmed.values_mut() {
+                witness.observed_album = false;
+            }
+            self.rename_index.clear_album_membership();
+        }
         if self.album.is_empty() {
             let changed = allow_changes
                 && self
@@ -1120,7 +1132,12 @@ impl Source {
                         row.last_synchronized_at_utc,
                         moves::LocalFile::Restored(held),
                     );
-                    self.observe_album_membership(remote, identity);
+                    self.observe_album_membership(
+                        remote,
+                        identity,
+                        &parent,
+                        row.last_synchronized_at_utc,
+                    );
                 }
                 return Ok(PullOutcome::Existing);
             }
@@ -1227,7 +1244,7 @@ impl Source {
             completion,
             witness,
         );
-        self.observe_album_membership(remote, identity);
+        self.observe_album_membership(remote, identity, &parent, completion);
         Ok(if present {
             PullOutcome::Existing
         } else {
@@ -1255,14 +1272,54 @@ impl Source {
         }
     }
 
-    fn observe_album_membership(&mut self, remote: &RemoteFile, identity: safe_fs::FileIdentity) {
-        let key = self.path_key(&remote.path);
-        if let Some(witness) = self.confirmed.get_mut(&key)
-            && witness.asset == remote.asset.id
-            && witness.identifies(identity)
-        {
-            witness.observed_album_id.clone_from(&self.flat_album_id);
+    fn observe_album_membership(
+        &mut self,
+        remote: &RemoteFile,
+        identity: safe_fs::FileIdentity,
+        parent: &Directory,
+        synchronized: UtcTicks,
+    ) {
+        if !self.flat_album_in_inventory {
+            return;
         }
+        let key = self.path_key(&remote.path);
+        if let Some(witness) = self.confirmed.get_mut(&key) {
+            witness.observed_album =
+                witness.asset == remote.asset.id && witness.identifies(identity);
+        } else {
+            self.rename_index.observe_album_member(
+                &key,
+                &remote.asset.id,
+                synchronized,
+                identity,
+                parent,
+            );
+        }
+    }
+
+    fn matches_album_member(
+        &self,
+        key: &Path,
+        row: &SyncEntry,
+        parent: &Directory,
+        file: &VerifiedFile,
+        fingerprint: Fingerprint,
+    ) -> io::Result<bool> {
+        if let Some(witness) = self.confirmed.get(key) {
+            return Ok(witness.observed_album
+                && row.asset_id.as_deref() == Some(&witness.asset)
+                && witness.fingerprint == fingerprint
+                && witness.identifies(file.identity())
+                && match &witness.parent {
+                    Some(pin) => parent.matches_observation(pin)?,
+                    None => match &self.root {
+                        Some(root) => root.same_directory(parent)?,
+                        None => false,
+                    },
+                });
+        }
+        self.rename_index
+            .matches_album_member(key, row, file.identity(), parent)
     }
 
     fn local_changes_settled(
@@ -1539,17 +1596,12 @@ impl Source {
         let album = if trashed {
             None
         } else {
-            let album = self.flat_album_id.as_deref().ok_or_else(|| {
+            let album = self.flat_album_id.as_deref().filter(|_| self.flat_album_in_inventory).ok_or_else(|| {
                 problem(
                     "asset is active and no unique flat album was observed; local file retained",
                 )
             })?;
-            if !self.confirmed.get(&key).is_some_and(|w| {
-                w.asset == id
-                    && w.observed_album_id.as_deref() == Some(album)
-                    && w.fingerprint == first
-                    && w.identifies(held.identity())
-            }) {
+            if !self.matches_album_member(&key, row, &parent, &held, first)? {
                 return Err(problem(
                     "original file and album membership were not observed together; local file retained",
                 ));
@@ -1575,6 +1627,9 @@ impl Source {
             ));
         }
         if let Some(album) = album {
+            // From the joint observation through recovery this handle pins the
+            // same file. A later write through an existing handle follows the
+            // original into recovery, including writes after the content check.
             // A large local file can take time to hash. Recheck membership and
             // destination occupancy after that read before retiring the name.
             self.confirm_album_absence(http, album, id, relative)
@@ -1612,6 +1667,7 @@ impl Source {
             return Err(error.into());
         }
         self.confirmed.remove(&key);
+        self.rename_index.forget(&key);
         Ok(())
     }
 

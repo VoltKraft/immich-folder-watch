@@ -112,7 +112,12 @@ old mapping in place. Check the activity log for the affected filename.
 While the same watcher is running, removing an asset from its named Immich
 album takes the matching local copy out of the watched file list when the
 watcher can still verify the album ID, file identity and original contents.
-It retains that file under its original name in
+This also applies past the first 256 photos on Linux and local Windows NTFS
+when the worker has a live observation of the original file and directory.
+Keep the watcher running while removing the photo from the album. If the
+membership disappeared while it was stopped, the existing mapping alone
+cannot identify which album previously contained the file.
+After a confirmed removal, the worker retains the file under its original name in
 `.ifw-internal-album-removals/<generation>/` next to its previous location.
 The prototype keeps these recovery files until you remove them yourself.
 In GNOME Files press Ctrl+H to show the folder. In Windows Explorer you

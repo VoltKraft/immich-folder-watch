@@ -2,6 +2,16 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Removing the 257th photo from an Immich album
+
+The worker now records membership for additional files in the same bounded
+index it uses for observed local moves and deletions. The running Linux
+development worker moved both the first and the 257th file into recovery
+when their membership disappeared. An edited file and a byte-identical
+replacement both stayed at their original path. The earlier packaged worker
+at `8db87c0` retained the 257th file in this trial. Both desktop package
+comparisons are in progress.
+
 ### Local removal in an album with more than 256 photos
 
 The package sources at `8db87c0` include the NTFS handoff for a freshly
@@ -162,16 +172,14 @@ held for DeleteFileW and classic disposition as well as a moved original.
 has SHA-256 `4ea763de3842525154f35607411609ffab14a6fc1577bc2a4928d36cd92c45b5`.
 [Native link-count fields](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-file_standard_link_information).
 
-The next x64 prototype case is album removal initiated in Immich for an
-already synchronized file beyond the first 256. The local recovery-folder
-path currently requires the file and membership to have been observed
+The x64 prototype at `1260a87` was also checked for album removal initiated
+in Immich for a synchronized file beyond the first 256. Its recovery-folder
+path required the file and membership to have been observed
 together in one of those first 256 entries. In two separate Linux runs,
 removing the first photo from its album moved the local file into recovery.
 Removing the 257th left its original bytes and synchronized row at the
 old path through five inventories and restart. Both assets stayed active
 on the server. See `artifacts/rust/prototype/1260a87/large-album-unassign/{photo-0,photo-256}.json`.
-Extend membership observation to that case and exercise recovery on Windows
-x64 and GNOME.
 
 ### First .NET import through the desktop
 

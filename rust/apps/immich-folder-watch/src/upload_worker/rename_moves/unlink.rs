@@ -15,6 +15,7 @@ pub(super) struct Observation {
     state: State,
     token: Option<UnlinkToken>,
     restored_digest: Option<String>,
+    pub(super) observed_album: bool,
 }
 
 enum State {
@@ -82,6 +83,7 @@ impl Pool {
             state: State::Watching,
             token: Some(token),
             restored_digest: digest,
+            observed_album: false,
         })
     }
 
@@ -91,6 +93,15 @@ impl Pool {
 }
 
 impl Observation {
+    pub(super) fn watches_current_name(&self, parent: &Directory) -> io::Result<bool> {
+        Ok(matches!(self.state, State::Watching)
+            && self.parent.matches(parent)?
+            && match &self.token {
+                Some(token) => token.active()?,
+                None => false,
+            })
+    }
+
     pub(super) fn needs_rearm(&self) -> bool {
         matches!(self.state, State::Watching)
             && self

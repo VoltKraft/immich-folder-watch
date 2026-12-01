@@ -232,6 +232,7 @@ struct Source {
     folders: Option<HashMap<PathBuf, albums::ObservedFolder>>,
     server_folders: HashMap<String, PathBuf>,
     flat_album_id: Option<String>,
+    flat_album_in_inventory: bool,
     missing_since: HashMap<PathBuf, Instant>,
     album_names: HashMap<PathBuf, String>,
     delete_after: bool,
@@ -403,6 +404,7 @@ impl UploadWorker {
                 folders: None,
                 server_folders: HashMap::new(),
                 flat_album_id: None,
+                flat_album_in_inventory: false,
                 missing_since: HashMap::new(),
                 album_names: HashMap::new(),
                 recursive: if source.sync_mode() == "sync" {
