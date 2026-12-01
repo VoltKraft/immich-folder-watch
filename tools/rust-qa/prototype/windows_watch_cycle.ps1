@@ -74,10 +74,17 @@ try {
     Signal 'restarted'
     Wait-Inventory 'restart-observed'
     $restart=Get-Scan ([int]$counts[2]) ([int]$env:IFW_LARGE_FAILURES)
+    if($env:IFW_RESOLVED_COUNT){
+        Signal 'resolve'
+        Wait-Inventory 'resolved'
+        $resolved=Get-Scan ([int]$env:IFW_RESOLVED_COUNT) 0
+    }
     Quit-Editor $app
     if(-not $second.WaitForExit(15000)){throw 'Quit did not drain the restarted watcher'}
-    @{editorPid=$app.Id;watchers=@($first.Id,$second.Id);initial=$start;before=$initial;after=$last;
-      restart=$restart;normalQuit=$true}|ConvertTo-Json -Compress
+    $result=@{editorPid=$app.Id;watchers=@($first.Id,$second.Id);initial=$start;before=$initial;after=$last;
+              restart=$restart;normalQuit=$true}
+    if($env:IFW_RESOLVED_COUNT){$result.resolved=$resolved}
+    $result|ConvertTo-Json -Compress
 } finally {
     if(-not $app.HasExited){$app.Kill();$app.WaitForExit(8000)|Out-Null}
     foreach($child in $held){$child.Dispose()}

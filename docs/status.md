@@ -2,6 +2,79 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Independent transfers while two albums share a directory
+
+At `3983dde`, two albums called `Holiday` could stop every transfer for the
+subfolder source. The `2184247` worker identifies conflicting directory names
+before requesting their members. Unassigned photos and a separate `Family`
+album continue to synchronize in both directions. The worker preserves
+existing rows and local files in the ambiguous directory. A new file in `Holiday`
+is deferred until the two titles select distinct directories. A real failure
+to read an independent album still pauses local uploads.
+
+The Ubuntu x64 package is
+`artifacts/rust/prototype/2184247/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `3b27594f2c28a30ef31d0dfb028470087fe9afe8010ac69a8cc45c5fe7b16c84`).
+All seven worker cases passed. Under GNOME Shell 51.1 Wayland, Stop and Start
+left the original file and its mapping intact. The UI showed two unchanged
+files and one conflict. After the second title changed to `Holiday 2` it
+showed four unchanged files and zero failures. On private Immich 3.4.2 all
+four server originals stayed active and byte-identical across the conflict,
+rename and restart. See `artifacts/rust/prototype/2184247/duplicate-album-titles/`.
+
+Independent review identified two folder identity risks. The packaged Linux
+worker preserved the original photo and directory when two album IDs briefly
+shared a title in the second listing after an album creation. Replacing a
+separate owned directory during a conflict revoked its authority. Removing
+the replacement left the original remote album intact. The only server change
+was the initial test album creation. The receipt is
+`artifacts/rust/prototype/2184247/album-title-ownership/packaged.json`.
+The .NET reference downloaded the unassigned photo and the independent album
+photo. Six .NET tests, 389 Rust workspace tests, four private HTTPS scenarios,
+formatting, Clippy and the dependency boundary check passed.
+
+The Windows x64 package is
+`artifacts/rust/prototype/2184247/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `0988c78d35f9d3d5097ac01aabbcd9d7006e54ddae18da177793f8b5f5bb8561`).
+On the local Server 2025 x64 VM all seven worker cases passed. It uploaded
+two independent local files during the collision and the deferred file after
+the second title changed. An HTTP 503 on the independent album inventory
+prevented uploads until that query succeeded. Removing an independently
+replaced local directory kept its old remote album. The Linux and Windows
+archives both passed their complete internal manifests.
+The ordinary Windows editor replaced watcher 6060 with 1924 through Stop
+and Start and reported the conflict after three fresh album listings. The
+second album's new title caused exactly one download, followed by four
+unchanged files and zero failures. File moves, 257-file rename protections
+and the overlapping-source tests also passed. The VM shut down and released
+its 2048 MiB allocation. The independent package and guest receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261201/album-titles-2184247/verified.json`
+(SHA-256 `fb9115c44d0d39713dc3f424e7d07ddb74601e553cde8821d5a2d6430126534e`).
+
+The initial reference run at `2184247` rejected a modified shipping test
+file. At `cb19d29` the added album tests compile through an explicit
+test-only MSBuild import. The default .NET suite and worker sources now
+match the baseline used by all three backup readers. The isolated album
+comparisons passed. Fresh Linux x64 download, timestamp repair and deletion
+backups passed their original independent readers. Their receipts are in
+`artifacts/rust/prototype/2184247/shipping-readback/`.
+The corrected [hosted compatibility reference](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46577257668)
+also passed on Linux x64, Linux ARM64 and Windows ARM64.
+
+The separate [hosted desktop assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46575742830)
+returned a failure for three jobs before starting any steps. At 04:32 UTC on
+December 1, each affected concurrency group had one running job and 100
+pending jobs, all from older runs. That is GitHub's documented limit for
+the configured queue. GitHub supplied no failure message for the jobs.
+[Actions concurrency](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#jobsjob_idconcurrency).
+
+The next reproduced user-interface gap affects GNOME Documents grants. In
+the same private GNOME session the folder editor showed the resolved host
+directory, while the Overview error for a file inside it still displayed
+the internal `doc/<token>/` path. The shipping UI displays the resolved path
+in the error and keeps the access path in the saved settings and activity
+log. See `artifacts/rust/prototype/2184247/gnome-portal-error/overview-path-result.json`.
+
 ### Different camera originals sharing a mirror filename
 
 The `91b2f5c` worker left `IMG_0001.jpg` absent when two cameras supplied
@@ -60,7 +133,7 @@ The separate [hosted desktop assessment](https://github.com/VoltKraft/immich-fol
 finished with a start failure when retried. GitHub returned no job steps or
 failure log for that attempt. This assessment remains open.
 
-The next reproduced x64 gap concerns two different **albums** with the same
+The follow-up x64 regression at this revision concerned two different albums with the same
 title. In subfolder mode the Linux package skipped an independent album and
 an unassigned photo too. Startup and restart both downloaded zero files.
 Renaming one album at the test peer let all four photos download.

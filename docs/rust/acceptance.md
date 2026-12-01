@@ -377,6 +377,21 @@ for the removal of an album membership.
 [Native package results](../status.md#removing-the-257th-photo-from-an-immich-album) ·
 [Reproduce the trials](../../tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album).
 
+### Independent transfers while two albums share a directory
+
+At `2184247` the local x64 prototype isolates ambiguous first-level album
+directories. The native GNOME editor retained its original photo and mapping
+through Stop and Start. The packaged worker deferred the disputed local
+upload while independent files synchronized and the private Immich 3.4.2
+trial retained all four originals. A name conflict in a second album listing
+and a same-name local directory replacement both preserved the original album.
+All seven worker cases also passed on local Windows x64. After normal Stop
+and Start the existing NTFS file and its SQLite row survived the conflict.
+Once the second title changed, the desktop downloaded its missing member
+and reported four unchanged files and zero failures on the next inventory.
+[Native package results](../status.md#independent-transfers-while-two-albums-share-a-directory) ·
+[Test procedure](../../tools/rust-qa/prototype/README.md#albums-sharing-a-local-directory).
+
 ### Different camera originals sharing a mirror filename
 
 At `3983dde` a free mirror filename goes to one asset in the configured

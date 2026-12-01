@@ -181,6 +181,10 @@ def exercise(report, inputs):
             scripts.append(("duplicate_names.py", "duplicateNames"))
             if inputs["duplicateNames"] == "select":
                 scripts.append(("duplicate_names_membership.py", "duplicateNamesMembership"))
+        if inputs.get("duplicateAlbumTitles") and not inputs.get("desktopOnly"):
+            scripts.append(("duplicate_album_titles.py", "duplicateAlbumTitles"))
+            if inputs["duplicateAlbumTitles"] == "isolate":
+                scripts.append(("album_title_ownership.py", "albumTitleOwnership"))
         if inputs.get("largeFolderDeletion"):
             directory = work / "name-observation"
             directory.mkdir()
@@ -209,6 +213,8 @@ def exercise(report, inputs):
                     extra = ["--expect-retained"]
                 if name == "duplicateNames" and inputs["duplicateNames"] == "refuse":
                     extra = ["--expect-refusal"]
+                if name == "duplicateAlbumTitles" and inputs["duplicateAlbumTitles"] == "block":
+                    extra = ["--expect-source-refusal"]
                 if name == "largeFolderMoveThenUnlink":
                     extra = ["--move-unlink-guard"]
                 if name == "largeFolderSettledMoveThenUnlink":
@@ -227,7 +233,7 @@ def exercise(report, inputs):
                                         text=True, encoding="utf-8", errors="backslashreplace", capture_output=True, env=env,
                                         timeout=480 if script.startswith("large_") or name in ("mixedModeDeletion", "duplicateNames") else 180)
                 if result.returncode:
-                    if script in ("large_folder_deletion.py", "large_album_unassign.py", "mixed_mode_delete.py", "duplicate_names.py") and result.stdout.lstrip().startswith("{"):
+                    if script in ("large_folder_deletion.py", "large_album_unassign.py", "mixed_mode_delete.py", "duplicate_names.py", "duplicate_album_titles.py") and result.stdout.lstrip().startswith("{"):
                         report[name] = json.loads(result.stdout)
                     diagnostic = result.stderr.strip() or result.stdout.strip()
                     raise RuntimeError(diagnostic[-5000:] or f"{script} exited with status {result.returncode}")
@@ -241,6 +247,13 @@ def exercise(report, inputs):
             except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
                 errors["caseVariantNames"] = traceback.format_exc()
         if GUI in inputs["files"]:
+            if inputs.get("duplicateAlbumTitles"):
+                try:
+                    observe = runpy.run_path(str(HERE / "windows_album_titles.py"))["desktop"]
+                    report["albumTitlesDesktop"] = observe(work / GUI, work / WORKER, work / "desktop-albums",
+                                                           inputs["duplicateAlbumTitles"])
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["albumTitlesDesktop"] = traceback.format_exc()
             if inputs.get("duplicateNames"):
                 try:
                     report["duplicateNamesDesktop"] = names["desktop"](work / GUI, work / WORKER, work / "desktop-names", inputs["duplicateNames"])
