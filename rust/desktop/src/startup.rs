@@ -85,63 +85,86 @@ pub(super) enum ImportDecision {
     Imported(PathBuf, String),
 }
 
-struct ImportDialog {
-    offer: Option<ImportOffer>,
-    detail: Option<String>,
-    worker: PathBuf,
+#[derive(Default)]
+struct ImportProgress {
     pending: Option<Receiver<Result<String, String>>>,
-    decision: Rc<RefCell<ImportDecision>>,
-    desktop: Rc<RefCell<Desktop>>,
-    german: bool,
     quitting: bool,
 }
 
-impl eframe::App for ImportDialog {
-    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        let close = || ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-        if ui.ctx().input(|i| i.viewport().close_requested()) && self.pending.is_some() {
+impl ImportProgress {
+    // eframe runs logic even when the compositor withholds frames from a hidden window.
+    fn advance(
+        &mut self,
+        ctx: &egui::Context,
+        commands: impl Iterator<Item = Command>,
+    ) -> Option<Result<String, String>> {
+        use egui::ViewportCommand as Window;
+        if ctx.input(|i| i.viewport().close_requested()) && self.pending.is_some() {
             self.quitting = true;
-            ui.ctx()
-                .send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(Window::CancelClose);
         }
-        while let Ok(command) = self.desktop.borrow().commands.try_recv() {
+        for command in commands {
             match command {
-                Command::Open => ui.ctx().send_viewport_cmd(egui::ViewportCommand::Focus),
+                Command::Open => {
+                    ctx.send_viewport_cmd(Window::Visible(true));
+                    ctx.send_viewport_cmd(Window::Minimized(false));
+                    ctx.send_viewport_cmd(Window::Focus);
+                }
                 Command::Quit | Command::Close => self.quitting = true,
                 _ => {}
             }
         }
-        if let Some(pending) = &self.pending {
-            match pending.try_recv() {
-                Ok(Ok(token)) => {
-                    if !self.quitting {
-                        *self.decision.borrow_mut() = ImportDecision::Imported(
-                            self.offer
-                                .as_ref()
-                                .expect("confirmed offer")
-                                .destination
-                                .clone(),
-                            token,
-                        );
-                    }
-                    self.pending = None;
-                    close();
-                    return;
-                }
-                Err(TryRecvError::Empty) => (),
-                result => {
-                    self.detail = Some(
-                        result
-                            .ok()
-                            .and_then(Result::err)
-                            .unwrap_or_else(|| "The import worker stopped unexpectedly".into()),
-                    );
-                    self.pending = None;
-                }
+        let result = match self.pending.as_ref().map(Receiver::try_recv) {
+            Some(Ok(result)) => Some(result),
+            Some(Err(TryRecvError::Disconnected)) => {
+                Some(Err("The import worker stopped unexpectedly".into()))
             }
+            None | Some(Err(TryRecvError::Empty)) => None,
+        };
+        if result.is_some() {
+            self.pending = None;
+        }
+        let result = if self.quitting { None } else { result };
+        if result.as_ref().is_some_and(Result::is_ok) {
+            self.quitting = true;
         }
         if self.quitting && self.pending.is_none() {
-            close();
+            ctx.send_viewport_cmd(Window::Close);
+        }
+        result
+    }
+}
+
+struct ImportDialog {
+    offer: Option<ImportOffer>,
+    detail: Option<String>,
+    worker: PathBuf,
+    progress: ImportProgress,
+    decision: Rc<RefCell<ImportDecision>>,
+    desktop: Rc<RefCell<Desktop>>,
+    german: bool,
+}
+
+impl eframe::App for ImportDialog {
+    fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let desktop = self.desktop.borrow();
+        match self.progress.advance(ctx, desktop.commands.try_iter()) {
+            Some(Ok(token)) => {
+                let destination = self
+                    .offer
+                    .as_ref()
+                    .expect("confirmed offer")
+                    .destination
+                    .clone();
+                *self.decision.borrow_mut() = ImportDecision::Imported(destination, token);
+            }
+            Some(Err(error)) => self.detail = Some(error),
+            None => {}
+        }
+    }
+
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        if self.progress.quitting && self.progress.pending.is_none() {
             return;
         }
         let text = |s| crate::language::text(self.german, s);
@@ -157,15 +180,15 @@ impl eframe::App for ImportDialog {
                 ui.label(text("Quit the .NET app in all sessions and uninstall it, keeping its app data. Rust will open a writable copy of its settings and sync history and monitor its configured folders."));
             }
             if let Some(error) = &self.detail { ui.colored_label(ui.visuals().error_fg_color, error); }
-            if self.pending.is_some() { ui.spinner(); ui.label(text("Importing profile…")); }
-            ui.add_enabled_ui(self.pending.is_none(), |ui| ui.horizontal_wrapped(|ui| {
+            if self.progress.pending.is_some() { ui.spinner(); ui.label(text("Importing profile…")); }
+            ui.add_enabled_ui(self.progress.pending.is_none(), |ui| ui.horizontal_wrapped(|ui| {
                 if let Some(offer) = &self.offer
                     && ui.button(text(if resume { "Finish import" } else { "Import profile" })).clicked() {
                     let (send, receive) = mpsc::channel();
                     let offer = offer.clone();
                     let worker = self.worker.clone();
                     let wake = ui.ctx().clone();
-                    self.pending = Some(receive);
+                    self.progress.pending = Some(receive);
                     self.detail = None;
                     std::thread::spawn(move || {
                         let _ = send.send(offer.confirm(&worker));
@@ -200,11 +223,10 @@ pub(super) fn import(
         offer,
         detail,
         worker: worker.to_owned(),
-        pending: None,
+        progress: ImportProgress::default(),
         decision: decision.clone(),
         desktop: desktop.clone(),
         german: crate::language::system_german(),
-        quitting: false,
     };
     eframe::run_native(
         "Immich Folder Watch",
@@ -221,4 +243,52 @@ pub(super) fn import(
         .expect("closed import window")
         .into_inner();
     Ok((result, desktop))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui::{Context, RawInput, ViewportCommand as Window, ViewportEvent, ViewportId};
+
+    #[test]
+    fn hidden_dialog_handles_open_and_waits_for_the_confirmed_import_before_quitting() {
+        let ctx = Context::default();
+        let root = ViewportId::ROOT;
+        let mut input = RawInput::default();
+        let (send, receive) = mpsc::channel();
+        let mut progress = ImportProgress {
+            pending: Some(receive),
+            quitting: false,
+        };
+        input.viewports.get_mut(&root).unwrap().occluded = Some(true);
+        let reopened = ctx.run_logic(&input, |ctx| {
+            assert!(progress.advance(ctx, [Command::Open].into_iter()).is_none());
+        });
+        assert_eq!(
+            reopened.viewport_commands[&root],
+            [
+                Window::Visible(true),
+                Window::Minimized(false),
+                Window::Focus
+            ]
+        );
+        input
+            .viewports
+            .get_mut(&root)
+            .unwrap()
+            .events
+            .push(ViewportEvent::Close);
+        let waiting = ctx.run_logic(&input, |ctx| {
+            assert!(progress.advance(ctx, std::iter::empty()).is_none());
+        });
+        assert_eq!(waiting.viewport_commands[&root], [Window::CancelClose]);
+        assert!(progress.pending.is_some());
+        send.send(Ok("test selection".into())).unwrap();
+        input.viewports.get_mut(&root).unwrap().events.clear();
+        let drained = ctx.run_logic(&input, |ctx| {
+            assert!(progress.advance(ctx, std::iter::empty()).is_none());
+        });
+        assert_eq!(drained.viewport_commands[&root], [Window::Close]);
+        assert!(progress.pending.is_none());
+    }
 }
