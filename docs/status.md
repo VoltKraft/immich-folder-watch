@@ -89,6 +89,18 @@ older copy without a database digest now requires an unchanged standalone
 .NET database and a byte-for-byte match. A retained WAL or unverifiable
 copy requires a new import from the original profile kept on disk.
 
+The native feasibility run for the package revision passed on Linux x64 and
+Linux ARM64. Its Windows ARM64 Clippy job found a Linux-only `Path` import
+in the worker's recovery code. A follow-up scopes its use to the Linux
+branch. The pinned Linux workspace Clippy run passed with warnings denied.
+[Hosted feasibility run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46548148871).
+
+The next x64 synchronization gap is a local deletion in a sync album with
+more than 256 observed files. The prototype currently preserves the remote
+original when the deleted file falls outside its held set. The next trial
+needs a uniquely mapped file outside that set and a rename control on both
+native desktops. [Current deletion behavior](rust/prototype.md#prototype-limitations).
+
 The `52b44ec` package reopened a confirmed import on both platforms. On a
 fresh GNOME account with a real signed Flatpak 3.0.4 donor and no prior
 registration, the ordinary launch had no control for starting the import.

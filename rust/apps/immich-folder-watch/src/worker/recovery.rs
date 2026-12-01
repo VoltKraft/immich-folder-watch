@@ -12,7 +12,7 @@ use ifw_persistence::{
     recovery::ProfileRestore,
 };
 use serde_json::{Value, json};
-use std::{ffi::OsStr, path::Path};
+use std::ffi::OsStr;
 
 pub(super) fn restore_copy(profile: &Profile, sequence: u64) -> Result<Value> {
     let path = profile.live.parent().ok_or("Missing profile root")?;
@@ -103,7 +103,7 @@ fn check_destinations(profile: &Profile, document: DecodedConfig) -> Result<()> 
             .watch
             .sources
             .iter()
-            .map(|s| Path::new(&s.path));
+            .map(|s| std::path::Path::new(&s.path));
         mounts::require_separate_media(profile_root, sources)?;
     }
     Ok(())
