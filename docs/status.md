@@ -4,6 +4,55 @@
 
 ### Local removal in an album with more than 256 photos
 
+The x64 prototype at `1260a87` follows a live two-way sync file beyond the
+first 256 observations. When its last name disappears, the worker can move
+its exact asset ID to the recoverable Immich trash. An outside move or a
+surviving hard link keeps the asset active. The watcher revokes its previous
+deletion evidence if a different file reoccupies the mapped name.
+[Operator behavior and observation limits](rust/prototype.md#prototype-limitations).
+
+The Linux archive is
+`artifacts/rust/prototype/1260a87/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `eb358d0192fc64cd75d3de63a1e8221d6a9f565274056c23deee8e787bff7f76`).
+On GNOME Shell 51.1 Wayland, a new watcher started from the same editor
+reported 256 unchanged, zero pending and zero failed after the deletion.
+The desktop result is `artifacts/rust/prototype/1260a87/gnome-large-deletion/result.json`
+(SHA-256 `e8cb3e5faa1611bf9272ee1f233afaa075b32c586f03160d7246033f2a168692`).
+On a private Immich 3.4.2 server the same worker moved only asset
+`25ed7621-7dc3-4bf8-9806-e2bf3fd28806` to trash. All 257 originals
+matched byte for byte, and the other 256 assets stayed in the album.
+Restart transferred zero files and reported zero failures.
+`artifacts/rust/prototype/1260a87/large-deletion-real-immich/result.json`
+has SHA-256 `e304338646b679ea71d36e8d3045f211a93d5f14ae32df3b1d61075c37adbcee`.
+In a second private Immich instance, the ordinary GNOME editor selected
+a synthetic folder and retained one 378-byte original under the same ID
+through Quit and restart. Both desktop exits returned zero.
+`artifacts/rust/prototype/1260a87/gnome-real-server/result.json`
+has SHA-256 `059f3aaf1e3373ee3f947604b775fc81e403049a12efabfa09da1a86fa7b9031`.
+
+The native Linux workspace passed 389 tests, plus all four private HTTPS
+cases. Formatting, Clippy and the workspace dependency check passed.
+With a second source downloading, returning a byte-identical copy under
+the old name caused `ae21e02` to trash the asset on a later pass.
+The packaged worker at `1260a87` kept the asset through three further
+inventories after the same copy was moved outside. The results are in
+`artifacts/rust/prototype/{ae21e02/reoccupied-during-pull,1260a87/overlap-delete}.json`.
+The .NET deletion-backup test passed. The .NET 10.0.12 reader reopened
+the package's pre- and post-deletion backup generations. The subsequent
+date-repair check is in `artifacts/rust/prototype/1260a87/checkpoint-deletion/result.json`
+(SHA-256 `ec0e2cc4b613887023921491bdcb274d60496add42fb89b4aaa0885eafb619bb`).
+
+On local NTFS the standard account could cancel a classic delete disposition
+even after the open file reported zero accessible links. The original bytes
+were still readable after cancellation and a move outside the watched root.
+A real final unlink placed the held file in NTFS's protected deletion directory.
+The worker checks the number of accessible links again after reading that name
+from the same handle. It releases the handle without a trash request when the
+disposition is ambiguous. The independent filesystem review closed the stale
+replacement and NTFS observation findings at `1260a87`. See
+`artifacts/rust/local-windows-server-2025-x64/20261201/large-album-ae21e02/ntfs-guid/guest.json`
+(SHA-256 `e757389a27f7db5c008563d388db29670dd135f7383afdeec42e4a575465af43`).
+
 The `f283d0e` native packages preserved the 257th asset after a real local
 unlink. The packaged GNOME watcher reported 256 unchanged and one failed entry
 after restart. Its independent Immich 3.4.2 trial verified the original bytes
@@ -21,14 +70,11 @@ held for DeleteFileW and classic disposition as well as a moved original.
 has SHA-256 `4ea763de3842525154f35607411609ffab14a6fc1577bc2a4928d36cd92c45b5`.
 [Native link-count fields](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ntifs/ns-ntifs-file_standard_link_information).
 
-The worker now observes additional files within the existing session index.
-The Linux development executable trashed the exact ID after the last unlink,
-preserved an outside hard link, and rejected a stale confirmation when a new
-file occupied the name during a server interruption. The returned photo's
-size and modification time matched the old row in that control. A separate
-restart with edited contents preserved the remote original after comparing
-its bytes. The local package trials follow the
-[large-folder QA procedure](../tools/rust-qa/prototype/README.md).
+The next x64 prototype case is album removal initiated in Immich for an
+already synchronized file beyond the first 256. The local recovery-folder
+path currently requires the file and membership to have been observed
+together in one of those first 256 entries. Verify the 257th file through
+GNOME and Windows before extending local recovery to that case.
 
 ### First .NET import through the desktop
 

@@ -319,6 +319,28 @@ unsupported filesystems and conflicting ownership limit move propagation.
 [Native trial](../../tools/rust-qa/prototype/large_folder_moves.py) ·
 [Desktop packages and target-specific results](../status.md#local-windows-x64-and-gnome-x64-prototype).
 
+### Recoverable local deletion in a 257-photo sync album
+
+The x64 package sources at `1260a87` observe removal of the last name of a
+mapped photo within the existing session memory budget. Before sending the
+soft-trash request, the worker verifies the local directory, complete album
+inventory and exclusive asset ID. The Linux native trials distinguish a
+last unlink from a move outside, a surviving hard link, an independently
+restored copy and a changed original with matching size and timestamps.
+An observed reoccupation of the deleted name invalidates the old proof
+through subsequent inventory and retry.
+
+On local NTFS both a cancellable disposition and an ordinary unlink can
+report zero accessible names. The standard-account experiment cancelled
+the first disposition and read the same file after moving it. The
+worker requires a detached volume-relative NTFS name on the open original
+and rechecks the accessible and total link counts on that handle. The
+conservative refusal releases the pin so Windows can finish a traditional
+delete-on-close. The source review also checked restoration of the
+original synchronized row after a failed final filesystem check.
+[Large-album and Windows controls](../../tools/rust-qa/prototype/large_folder_deletion.py) ·
+[Packages, platform results and remaining x64 case](../status.md#local-removal-in-an-album-with-more-than-256-photos).
+
 ### Pending uploadNew files after a normal Stop
 
 The x64 prototype at `245af6b` retains observed uploads across a regular
