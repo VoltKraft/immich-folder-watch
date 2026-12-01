@@ -282,6 +282,22 @@ The file and directory bind tests introduce the alias while the worker is
 checking the removed membership. A permanent ambiguous source must retain
 the file without fetching the full original repeatedly.
 
+## Different originals sharing a filename
+
+Run `duplicate_names.py WORKER` with the extracted worker and a private
+loopback peer. Each camera has distinct original bytes under the same name.
+Check both transfer orders, equal or missing dates across pages, a failed
+winner, an occupied name and a pre-existing mapping after restart. The case
+with different letter casing uses the host filesystem's expected behavior.
+Use `--expect-refusal` with the earlier `91b2f5c` worker.
+
+Run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --duplicate-names select`
+or prepare local Windows VM media with `windows_media.py --duplicate-names select`
+and the matching compiler archives. Both desktop trials use the ordinary
+Stop and Start controls. Use `refuse` for the older archive.
+Run `duplicate_names_immich.py WORKER --output NEW_RESULT.json` for the
+private Immich 3.4.2 trial with three real originals.
+
 ## Local mirror deletion with independent upload inboxes
 
 Run `mixed_mode_delete.py WORKER` against the extracted x64 worker.
