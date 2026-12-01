@@ -401,6 +401,10 @@ how many names still refer to each file. Moving a photo out of its folder
 preserves the server original while the same file still exists. Removing the
 last name of that continuously observed file can move the mapped asset to
 the Immich trash. A replacement at the mapped name can cancel this action.
+On NTFS a program can mark a file for deletion and later cancel it. Rust
+releases its handle and keeps the Immich original when the file still has
+its ordinary name in this state. Windows must have detached the final link
+into its protected NTFS deletion directory before Rust propagates the change.
 The additional rename and deletion observations share a 32 MiB index across
 all sources. If the index or a native watch limit is reached, evidence is
 lost, or the file was already missing at startup, the server original is

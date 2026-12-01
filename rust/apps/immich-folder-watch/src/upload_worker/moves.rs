@@ -208,14 +208,22 @@ impl Source {
         );
     }
 
-    pub(super) fn release_unlinked_files(&mut self) -> io::Result<()> {
+    pub(super) fn release_unlinked_files(&mut self) {
         for witness in self.confirmed.values_mut() {
             if let FileState::Present {
                 observation,
                 restored,
             } = &witness.file
-                && observation.is_unlinked()?
             {
+                match observation.is_unlinked() {
+                    Ok(false) => continue,
+                    Err(_) => {
+                        // Release the pin so an ambiguous delete-on-close can finish.
+                        witness.file = FileState::Replaced;
+                        continue;
+                    }
+                    Ok(true) => {}
+                }
                 // NTFS finishes a pending deletion after the last handle closes.
                 // Read a restored original here while its file handle still exists.
                 witness.file = if *restored {
@@ -228,7 +236,6 @@ impl Source {
                 };
             }
         }
-        Ok(())
     }
 
     pub(super) async fn reconcile_moves(

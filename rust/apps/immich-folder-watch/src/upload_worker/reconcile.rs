@@ -102,7 +102,7 @@ impl OtherSources<'_> {
                 return Err(ambiguous());
             }
             let rows = peer.index_mappings(rows)?;
-            if !peer.local_changes_settled(held, &rows)? {
+            if !peer.local_changes_settled(held, &rows, &mut HashMap::new())? {
                 return Err(ambiguous());
             }
         }
@@ -765,7 +765,7 @@ impl Source {
         budget: &mut Budget,
     ) -> Result<Inventory, Failure> {
         let root = self.held_root()?;
-        self.release_unlinked_files()?;
+        self.release_unlinked_files();
         self.rename_index.release_unlinked();
         let albums = http.list_albums().await?;
         for (id, name) in &albums {
@@ -1269,11 +1269,11 @@ impl Source {
         &self,
         root: &Directory,
         mappings: &HashMap<PathBuf, SyncEntry>,
+        files: &mut HashMap<PathBuf, io::Result<Fingerprint>>,
     ) -> io::Result<bool> {
-        let mut files = HashMap::new();
         let mut budget = SCAN_LIMIT;
         let mut report = ScanReport::default();
-        self.inventory(root, Path::new(""), 0, &mut budget, &mut files, &mut report)?;
+        self.inventory(root, Path::new(""), 0, &mut budget, files, &mut report)?;
         Ok(report.failed == 0
             && files.iter().all(|(p, f)| {
                 let Ok(fingerprint) = f else { return false };
@@ -1368,7 +1368,13 @@ impl Source {
         // Another source's transfer or the membership checks may have taken time.
         // A newly copied/renamed local file makes trashing the original ambiguous.
         let latest = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
-        if !self.local_changes_settled(root, &self.index_mappings(latest)?)? {
+        let mut files = HashMap::new();
+        let settled = self.local_changes_settled(root, &self.index_mappings(latest)?, &mut files);
+        if files.keys().any(|path| self.path_key(path) == canonical) {
+            self.observe_live_name(&canonical);
+            return Err(problem("local filename changed during deletion check"));
+        }
+        if !settled? {
             return Err(problem(
                 "other sources or albums make deletion ambiguous; remote original retained",
             ));

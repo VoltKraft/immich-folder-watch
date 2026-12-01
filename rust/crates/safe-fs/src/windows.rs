@@ -651,9 +651,12 @@ pub(super) fn is_unlinked(file: &File) -> io::Result<bool> {
     {
         return Err(io::Error::last_os_error());
     }
-    // Older filesystems may not implement FileStandardLinkInformation.
-    // One remaining link can still be accessible under a different name.
-    Ok(status.links == 0)
+    if status.delete_pending != 0 || status.links == 0 {
+        return Err(io::Error::other(
+            "filesystem cannot confirm a detached final link",
+        ));
+    }
+    Ok(false)
 }
 
 pub(super) fn read_pinned(pin: &File) -> io::Result<File> {
@@ -692,7 +695,7 @@ fn public_handle(file: File) -> io::Result<File> {
     Ok(file)
 }
 
-fn final_name(file: &File, volume_format: u32) -> io::Result<OsString> {
+pub(super) fn final_name(file: &File, volume_format: u32) -> io::Result<OsString> {
     let mut name = vec![0u16; 256];
     loop {
         // SAFETY: the buffer is live with the stated UTF-16 capacity. Flags
@@ -747,7 +750,7 @@ pub(super) fn rename_token(_file: &File) -> io::Result<Option<super::RenameToken
     Ok(None)
 }
 
-fn filesystem_name(file: &File) -> io::Result<String> {
+pub(super) fn filesystem_name(file: &File) -> io::Result<String> {
     let mut fs_name = [0u16; 32];
     // SAFETY: unused outputs may be null. fs_name has the supplied UTF-16 capacity.
     if unsafe {

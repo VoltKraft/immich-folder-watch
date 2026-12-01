@@ -25,10 +25,27 @@ impl StandardLinkInfo {
                 "invalid NTFS link information",
             ));
         }
-        // DeletePending can describe the particular link used to open the
-        // handle even while another link to this exact object is still live.
-        Ok(self.accessible == 0 && (self.total == 0 || self.delete_pending == 1))
+        if self.accessible != 0 {
+            return Ok(false);
+        }
+        if self.total > 1 || self.total == 1 && self.delete_pending == 0 {
+            return Err(io::Error::other("no confirmed final NTFS link"));
+        }
+        // The native caller must also prove this link was detached. An open
+        // classic disposition can report zero accessible links and be undone.
+        Ok(true)
     }
+}
+
+pub(super) fn detached_volume_name(name: &[u8]) -> bool {
+    let Some(rest) = name.strip_prefix(br"\\?\Volume{") else {
+        return false;
+    };
+    // VOLUME_NAME_GUID is available only on local volumes. Compare complete
+    // components at the volume root, followed by one internal NTFS filename.
+    rest.get(36..)
+        .and_then(|path| path.strip_prefix(br"}\$Extend\$Deleted\"))
+        .is_some_and(|leaf| !leaf.is_empty() && leaf.iter().all(u8::is_ascii_hexdigit))
 }
 
 #[cfg(windows)]
@@ -76,7 +93,17 @@ pub(super) fn last_link_removed(file: &std::fs::File) -> io::Result<bool> {
             unsafe { RtlNtStatusToDosError(result) } as i32,
         ));
     }
-    links.last_removed(status.information)
+    if !links.last_removed(status.information)? {
+        return Ok(false);
+    }
+    if !crate::native::filesystem_name(file)?.eq_ignore_ascii_case("NTFS")
+        || !detached_volume_name(crate::native::final_name(file, 1)?.as_encoded_bytes())
+    {
+        return Err(io::Error::other(
+            "file has a potentially reversible delete disposition",
+        ));
+    }
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -97,11 +124,32 @@ mod tests {
         assert!(!removed(1, 1, 0).unwrap());
         assert!(!removed(1, 1, 1).unwrap());
         assert!(!removed(1, 2, 1).unwrap());
-        assert!(!removed(0, 1, 0).unwrap());
+        assert!(removed(0, 1, 0).is_err());
+        assert!(removed(0, 2, 1).is_err());
         assert!(removed(0, 1, 1).unwrap());
         assert!(removed(0, 0, 0).unwrap());
         assert!(removed(2, 1, 1).is_err());
         assert!(StandardLinkInfo::default().last_removed(10).is_err());
+    }
+
+    #[test]
+    fn only_a_detached_leaf_of_the_local_ntfs_volume_can_confirm_removal() {
+        let prefix = r"\\?\Volume{d1680449-f47c-4769-ac13-8407014e52ef}";
+        for (tail, expected) in [
+            (r"\$Extend\$Deleted\000B0000000263102546F01C", true),
+            (r"\Users\test\photo.jpg", false),
+            (r"\media\$Extend\$Deleted\1234", false),
+            (r"\$Extend\$Deleted\1234\file", false),
+            (r"\$Extend\$Deleted\1234:data", false),
+        ] {
+            assert_eq!(
+                detached_volume_name(format!("{prefix}{tail}").as_bytes()),
+                expected
+            );
+        }
+        assert!(!detached_volume_name(
+            br"\\server\share\$Extend\$Deleted\1234"
+        ));
     }
 
     #[test]
