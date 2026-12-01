@@ -30,8 +30,8 @@ def trial(worker, home, api):
     assert len(set(originals.values())) == len(originals)
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
 
-    def run(action, draft=None):
-        process = subprocess.run([worker, "--profile", profile, action], capture_output=True,
+    def run(action, draft=None, *, selected=profile):
+        process = subprocess.run([worker, "--profile", selected, action], capture_output=True,
                                  encoding="utf-8", input=None if draft is None else json.dumps(draft),
                                  env=env, timeout=60, check=True)
         assert key not in process.stdout + process.stderr
@@ -53,8 +53,44 @@ def trial(worker, home, api):
     for name, asset in rows.items():
         assert api.call("GET", "/assets/" + asset + "/original", headers=headers, raw=True) == originals[name]
     assert all((media / name).read_bytes() == body for name, body in originals.items())
+
+    def configure(selected, source):
+        draft = run("describe", selected=selected)
+        run("save", dict(draft, serverUrl=api.url, apiKey=key, allowInsecureHttp=True,
+                         sources=[dict(extensions=[".jpg"], **source)]), selected=selected)
+
+    # A separate camera supplies originals that the mirror must leave on the server.
+    camera, sender = home / "camera", home / "camera-profile"
+    camera.mkdir()
+    for name in ("🦊.jpg", "Trips/🦊/inside.jpg"):
+        (camera / Path(name).name).write_bytes(originals[name])
+    configure(sender, {"path": str(camera), "mode": "uploadAll"})
+    assert run("scan", selected=sender)["uploaded"] == 2
+    with closing(sqlite3.connect((sender / "active/sync-state.db").as_uri() + "?mode=ro", uri=True)) as db:
+        camera_rows = dict(db.execute("SELECT relative_path, asset_id FROM sync_entries"))
+    album_ids = {}
+    memberships = {"Kept": {rows["allowed.jpg"], camera_rows["🦊.jpg"]}, "🦊": {camera_rows["inside.jpg"]}}
+    for title, ids in memberships.items():
+        album = api.call("POST", "/albums", {"albumName": title}, headers)["id"]
+        added = api.call("PUT", f"/albums/{album}/assets", {"ids": sorted(ids)}, headers)
+        assert {item["id"] for item in added if item["success"]} == ids
+        album_ids[title] = album
+    receiver, mirror = home / "receiver-profile", home / "mirror"
+    mirror.mkdir()
+    configure(receiver, {"path": str(mirror), "mode": "sync", "albumName": "",
+                         "excludeFileNames": ["??.jpg"], "excludeDirectories": ["??"]})
+    received, reopened = run("scan", selected=receiver), run("scan", selected=receiver)
+    assert (received["downloaded"], received["failed"], reopened["downloaded"], reopened["failed"]) == (2, 0, 0, 0)
+    downloaded = {path.relative_to(mirror).as_posix(): path.read_bytes() for path in mirror.rglob("*.jpg")}
+    assert downloaded == {"Kept/allowed.jpg": originals["allowed.jpg"], "allowed-nested.jpg": originals["Trips/abc/allowed-nested.jpg"]}
+    for title, album in album_ids.items():
+        contents = api.call("POST", "/search/metadata", {"albumIds": [album], "size": 100, "page": 1}, headers)["assets"]
+        assert not contents["nextPage"] and {row["id"] for row in contents["items"]} == memberships[title]
+    for filename, asset in camera_rows.items():
+        assert api.call("GET", "/assets/" + asset + "/original", headers=headers, raw=True) == (camera / filename).read_bytes()
     return {"server": version, "image": immich_server.SERVER, "workerSha256": hashlib.sha256(worker.read_bytes()).hexdigest(),
-            "serverOriginals": rows, "unchangedAfterRestart": restart["unchanged"], "retainedLocalFiles": len(originals)}
+            "uploadedFromFilteredSource": rows, "unchangedAfterRestart": restart["unchanged"], "retainedLocalFiles": len(originals),
+            "downloadedByFilteredMirror": sorted(downloaded), "remoteOnlyOriginals": camera_rows}
 
 
 if __name__ == "__main__":

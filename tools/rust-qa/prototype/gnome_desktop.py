@@ -95,7 +95,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -137,6 +137,14 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif check_album_failure:
             import gnome_album_poll
             peer, failed_upload = gnome_album_poll.prepare(stack, exe, profile, media)
+        elif imported_exclusions:
+            import gnome_exclusions
+            from unicode_filters import FilterPeer
+            peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), FilterPeer))
+            peer.uploads, peer.rejected_key_requests = [], 0
+            threading.Thread(target=peer.serve_forever, daemon=True).start()
+            stack.callback(peer.shutdown)
+            filter_trial = gnome_exclusions.prepare(exe, profile, imported_exclusions, peer)
         elif not real_server:
             peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), DesktopPeer))
             peer.uploads, peer.albums, peer.assignments = [], [], []
@@ -157,6 +165,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         for schema, key_name in [('org.gnome.desktop.interface', 'enable-hot-corners'), ('org.gnome.desktop.interface', 'enable-animations'), ('org.gnome.desktop.notifications', 'show-banners')]:
             subprocess.run(['gsettings','set',schema,key_name,'false'],check=True)
         run(['pipewire'], 'pipewire.log')
+        wait_for((socket.parent / 'pipewire-0').is_socket, 'private PipeWire socket')
         run(['wireplumber'], 'wireplumber.log')
         shell = run(['gnome-shell', '--wayland', '--headless', '--no-x11', '--virtual-monitor=1024x768',
                      '--wayland-display=' + socket.name], 'gnome-shell.log')
@@ -233,7 +242,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if check_logs:
             import gnome_logs
             gnome_logs.prepare(exe, profile, media, url)
-        app = run([str(exe), '--profile', str(profile)], 'desktop-first.log')
+        command_line = [str(exe)] if imported_exclusions else [str(exe), '--profile', str(profile)]
+        app = run(command_line, 'desktop-first.log')
 
         def nodes():
             assert app.poll() is None and shell.poll() is None, 'App or GNOME desktop exited'
@@ -411,6 +421,16 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     except FileNotFoundError:
                         continue
             return None
+        if imported_exclusions:
+            from types import SimpleNamespace
+            def reopen_import():
+                nonlocal app
+                app = run(command_line, 'desktop-import-reopened.log')
+                return app
+            ui = SimpleNamespace(click=click, control=control, worker_pid=worker_pid, snapshot=snapshot,
+                                 wait=wait_for, relaunch=reopen_import)
+            gnome_exclusions.verify(app, exe, profile, filter_trial, peer, output, ui)
+            return
         if check_logs:
             from types import SimpleNamespace
 
@@ -477,6 +497,19 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
         snapshot('folders')
+        if new_folder_scope:
+            from types import SimpleNamespace
+            import gnome_folder_scope
+            def relaunch_folder():
+                nonlocal app
+                app = run(command_line, 'desktop-folder-reopened.log')
+                return app
+            def checked():
+                return control('Include subfolders', ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED)
+            ui = SimpleNamespace(click=click, control=control, checked=checked, worker_pid=worker_pid,
+                                 snapshot=snapshot, wait=wait_for, type_field=type_field, relaunch=relaunch_folder)
+            gnome_folder_scope.verify(app, exe, profile, media, peer, url, new_folder_scope, output, ui)
+            return
         if check_permission_draft:
             from types import SimpleNamespace
             from gnome_permissions import verify_draft
@@ -707,17 +740,6 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             saved_path(grant)
             click('Quit')
             assert app.wait(timeout=10) == 0
-            app = run([str(exe), '--profile', str(profile)], 'desktop-grant-reopened.log')
-            control('Stop watching', ('button',))
-            click('Folders')
-            wait_for(lambda: Atspi.Text.get_text(control('Local folder', ('entry', 'text')), 0, -1) == str(nested),
-                     'reopened grant with original host label')
-            snapshot('reopenedGrantedFolder')
-            saved_path(grant)
-            click('Overview')
-            control('0 uploaded', ('label',), prefix=True)
-            click('Stop watching')
-            control('Watching stopped', ('label',))
             (nested / 'granted.jpg').write_bytes(PHOTO)
             import errno
             import fcntl
@@ -732,21 +754,48 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             unsupported = lock_error(grant / 'granted.jpg')
             if patched_documents:
                 assert unsupported is None, unsupported
-            click('Scan once')
-            activity = None
-            if unsupported is None:
-                wait_for(lambda: peer.uploads == [PHOTO], 'worker upload through the stored Documents grant', 40)
-            else:
-                assert unsupported in (errno.ENOSYS, errno.EOPNOTSUPP), unsupported
+            def observe_error(filename, screen):
+                access_file = str(grant / filename)
                 def refusal():
                     for log in (profile / 'active/activity').glob('*.log'):
                         for line in log.read_text().splitlines():
-                            if str(grant / 'granted.jpg') in line and '[Error]' in line:
+                            if access_file in line and '[Error]' in line:
                                 return line
                 activity = wait_for(refusal, 'worker refusal on a grant without flock')
                 assert 'shared file locks' in activity and f'os error {unsupported}' in activity, activity
-                assert not peer.uploads and (nested / 'granted.jpg').read_bytes() == PHOTO
+                assert not peer.uploads and (nested / filename).read_bytes() == PHOTO
                 saved_path(grant)
+                expected = str(nested / filename) + activity.split(access_file, 1)[1]
+                control(expected, ('label',))
+                snapshot(screen)
+                tree = reports[screen]
+                index = tree.index(('label', 'Sync error'))
+                assert tree[index + 1] == ('label', expected), tree[index:index + 3]
+                return {'overviewError': expected, 'workerActivity': activity}
+
+            app = run([str(exe), '--profile', str(profile)], 'desktop-grant-reopened.log')
+            control('Stop watching', ('button',))
+            errors = {}
+            if unsupported is None:
+                wait_for(lambda: peer.uploads == [PHOTO], 'watcher upload through the stored Documents grant', 40)
+                control('1 uploaded  ·  0 downloaded  ·  0 unchanged  ·  0 pending  ·  0 failed', ('label',))
+                snapshot('reopenedGrantUpload')
+            else:
+                assert unsupported in (errno.ENOSYS, errno.EOPNOTSUPP), unsupported
+                # The default Overview must resolve its path without a visit to Folders.
+                errors['watch'] = observe_error('granted.jpg', 'reopenedWatchError')
+            click('Folders')
+            wait_for(lambda: Atspi.Text.get_text(control('Local folder', ('entry', 'text')), 0, -1) == str(nested),
+                     'reopened grant with original host label')
+            snapshot('reopenedGrantedFolder')
+            saved_path(grant)
+            if unsupported is not None:
+                click('Overview')
+                click('Stop watching')
+                control('Watching stopped', ('label',))
+                (nested / 'granted.jpg').rename(nested / 'manual scan.jpg')
+                click('Scan once')
+                errors['scan'] = observe_error('manual scan.jpg', 'singleScanError')
                 # The user must select the direct host folder explicitly.
                 click('Folders')
                 choose_folder(nested, nested)
@@ -764,7 +813,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             result = {'desktopSha256': hashlib.sha256(exe.read_bytes()).hexdigest(),
                       'workerSha256': hashlib.sha256(worker.read_bytes()).hexdigest(), 'folderChooser': chosen,
                       'savedGrant': str(grant), 'displayedHostPath': str(nested), 'reopenedHostPath': True,
-                      'documentsSha256': daemon_hash, 'grantFlockErrno': unsupported, 'workerRefusal': activity,
+                      'documentsSha256': daemon_hash, 'grantFlockErrno': unsupported, 'fileErrors': errors,
+                      'desktopVersion': subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
+                      'protocol': os.environ['XDG_SESSION_TYPE'],
                       'directFolderExplicitlySelected': unsupported is not None,
                       'uploadedSha256': hashlib.sha256(peer.uploads[0]).hexdigest()}
             (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
@@ -999,11 +1050,14 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                           ('upload', 'Uploading', 'local.jpg')]:
                 assert gate.started[kind].wait(15)
                 control(label, ('label',))
-                control(str(both / filename), ('label',))
+                control(filename, ('label',))
                 counter = control('(', ('label',), prefix=True).get_name()
                 processed, total = map(int, counter.removeprefix('(').removesuffix(')').split(' of '))
                 assert 0 <= processed < total, (kind, counter)
                 snapshot('active-' + kind)
+                tree = reports['active-' + kind]
+                index = tree.index(('label', label))
+                assert tree[index + 1] == ('label', filename), tree[index:index + 3]
                 gate.resume[kind].set()
         finally:
             for event in gate.resume.values():
@@ -1085,24 +1139,28 @@ def main():
                        help='observe independent photos during a conflict between two album titles and its resolution')
     large.add_argument('--duplicate-names', choices=('select','refuse'),
                        help='observe the mapped original when an album contains two photos with one filename')
+    large.add_argument('--imported-exclusions', type=Path, metavar='SHIPPING_TEST_DB',
+                       help='check imported filename and directory exclusions with a retired synthetic Flatpak database')
+    large.add_argument('--new-folder-scope', choices=('root', 'recursive-control'),
+                       help='test uploads before and after enabling subfolders on a new folder')
     large.add_argument('--mixed-mode-delete', choices=('trash', 'preserve'),
                        help='unlink a mirror original after both upload inboxes have transferred their own files')
-    parser.add_argument('--check-grant-label', action='store_true', help='exercise a real Documents grant, then reopen its display path')
+    parser.add_argument('--check-grant-label', action='store_true', help='check a real Documents grant in the folder editor and Overview')
     parser.add_argument('--patched-documents', type=Path,
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
-        parser.error('album and mirror deletion tests run their own configured editor and worker')
+        parser.error('the selected test runs its own configured editor and worker')
     if args.check_logs and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                 args.real_server, args.check_startup_settings, args.check_permission_draft,
                                 args.check_album_failure, args.check_final_inventory, args.patched_documents]):
         parser.error('--check-logs runs its own configured editor and worker')
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope)
     if args.check_final_inventory and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft or args.check_album_failure):
         parser.error('--check-final-inventory runs its own configured editor and worker')
     if args.check_album_failure and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft):
@@ -1139,6 +1197,11 @@ def main():
             cmd.append('--check-final-inventory')
         if args.check_logs:
             cmd.append('--check-logs')
+        if args.new_folder_scope:
+            cmd.extend(['--new-folder-scope', args.new_folder_scope])
+        if args.imported_exclusions:
+            cmd.extend(['--imported-exclusions', str(args.imported_exclusions.resolve(strict=True))])
+            env.update(FLATPAK_USER_DIR=str(work / 'flatpak-user'), FLATPAK_SYSTEM_DIR=str(work / 'flatpak-system'))
         if args.large_deletion:
             cmd.extend(['--large-deletion', args.large_deletion])
         if args.large_album_unassign:
