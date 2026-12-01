@@ -32,6 +32,8 @@ with the extracted desktop and confirm one original after restart. Exercise the
 with the packaged worker on both x64 systems. Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.
+For [overlapping upload folders](tools/rust-qa/prototype/README.md#one-original-selected-by-two-upload-folders),
+compare both source orders with the signed worker and reopen the older prototype's duplicate mappings.
 For [different originals sharing a filename](tools/rust-qa/prototype/README.md#different-originals-sharing-a-filename),
 check the selected bytes, persisted asset ID and filename on both native filesystems.
 For [albums sharing a local directory](tools/rust-qa/prototype/README.md#albums-sharing-a-local-directory),
@@ -61,6 +63,9 @@ For a newly added folder, check the root and a child before opting into
 subfolders and again after restarting the editor on each x64 desktop.
 For [source exclusions](tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile),
 compare the signed .NET filter with the uploaded bytes and saved rows on both x64 platforms.
+For changes to filter entry in the editor, type comma- and semicolon-separated
+values in the ordinary desktop and check the saved lists and uploaded originals
+after restart on GNOME and Windows x64.
 For permission display changes, use the [delayed GNOME check](tools/rust-qa/prototype/gnome_permissions.py)
 and [Windows live settings trial](tools/rust-qa/prototype/windows_live_apply.py)
 to verify which draft receives a late worker result.

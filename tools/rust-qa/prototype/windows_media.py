@@ -12,6 +12,8 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 TARGET = "x86_64-pc-windows-msvc"
+PRIOR_OVERLAP_REVISION = "57ffd9e0365849b1852ed12283357402487cbd60"
+PRIOR_OVERLAP_ARCHIVE = "07a2be93f9061ecf21950ed77a61e2cd711618c9c5bb347ea5909be83fd347c6"
 BOOTSTRAP = r"""
 $ErrorActionPreference='Stop'
 $port=[IO.Ports.SerialPort]::new('COM1',115200,'None',8,'One')
@@ -114,6 +116,9 @@ def main():
     parser.add_argument("--desktop-only", action="store_true", help="Repeat desktop observations on the same verified compiler pair")
     parser.add_argument("--file-error", action="store_true", help="Compare a native file error in the overview and saved log")
     parser.add_argument("--folder-default", choices=("old", "fixed"), help="Add an upload folder and verify its subfolder scope")
+    parser.add_argument("--filter-entry", choices=("old", "fixed"), help="Edit delimited filters and verify the actual uploaded originals")
+    parser.add_argument("--overlapping-uploads", choices=("old", "fixed"), help="Verify which overlapping source uploads and maps the original")
+    parser.add_argument("--overlap-history-worker", type=Path, help="Create overlapping mapping history using the original 57ffd9e worker archive")
     parser.add_argument("--unicode-filters", choices=("old", "fixed"), help="Check Unicode wildcard exclusions from a shipping profile")
     parser.add_argument("--settings-races", action="store_true", help="Exercise changes to the stored YAML during checked Apply")
     parser.add_argument("--desktop-services", action="store_true", help="Verify login startup and observe an actual shell notification")
@@ -125,12 +130,13 @@ def main():
     selection = [a.revision, a.worker, a.worker_sha256]
     if (a.preflight and any([*selection, a.gui, a.gui_sha256]) or
             not a.preflight and (not all(selection) or not re.fullmatch("[0-9a-f]{40}", a.revision))
-            or bool(a.gui) != bool(a.gui_sha256) or (a.tray or a.live_apply or a.file_error or a.folder_default) and not a.gui
+            or bool(a.gui) != bool(a.gui_sha256) or (a.tray or a.live_apply or a.file_error or a.folder_default or a.filter_entry) and not a.gui
             or a.system_proxy and (a.direct_proxy or a.preflight) or a.desktop_only and not a.gui
             or a.connection_tools and not a.live_apply or a.native_worker and (a.preflight or a.desktop_only)
             or a.desktop_services and not a.tray or a.menu_only and not (a.tray and a.desktop_only)
             or (a.mixed_mode_deletion or a.duplicate_names or a.duplicate_album_titles) and a.preflight
-            or a.unicode_filters and a.preflight
+            or (a.unicode_filters or a.overlapping_uploads) and a.preflight
+            or a.overlap_history_worker and a.overlapping_uploads != "fixed"
             or (a.large_folder_moves or large_album or a.watch_timing or a.inspect_legacy)
             and (a.preflight or a.desktop_only)):
         parser.error("Choose preflight or supply a worker revision, archive and digest; the GUI archive/digest are optional")
@@ -148,7 +154,8 @@ def main():
                   "mixedModeDeletion": a.mixed_mode_deletion,
                   "duplicateNames": a.duplicate_names,
                   "duplicateAlbumTitles": a.duplicate_album_titles,
-                  "unicodeFilters": a.unicode_filters, "folderDefault": a.folder_default,
+                  "unicodeFilters": a.unicode_filters, "folderDefault": a.folder_default, "filterEntry": a.filter_entry,
+                  "overlappingUploads": a.overlapping_uploads,
                   "watchTiming": a.watch_timing, "inspectLegacy": a.inspect_legacy}
         if not a.preflight:
             pairs = [(a.worker, a.worker_sha256, False)]
@@ -158,11 +165,21 @@ def main():
                 name, expected = extract(archive, checksum, a.revision, disc, gui)
                 record["files"][name] = expected
             record.update(revision=a.revision, workerArchive=a.worker_sha256, guiArchive=a.gui_sha256)
+        if a.overlap_history_worker:
+            previous = disc / "previous"
+            previous.mkdir()
+            name, expected = extract(a.overlap_history_worker, PRIOR_OVERLAP_ARCHIVE, PRIOR_OVERLAP_REVISION, previous, False)
+            record["files"]["previous/" + name] = expected
+            record["overlapHistoryRevision"] = PRIOR_OVERLAP_REVISION
         for script in ["worker_flow.py", "sync_flow.py", "windows_guest.py",
                        *(["windows_tray.py"] if a.tray else []),
-                       *(["windows_editor.py"] if a.tray or a.live_apply or a.file_error or a.folder_default or a.gui and watch_cycle else []),
+                       *(["windows_editor.py"] if a.tray or a.live_apply or a.file_error or a.folder_default or a.filter_entry or a.gui and (watch_cycle or a.overlapping_uploads) else []),
                        *(["windows_file_error.py"] if a.file_error else []),
                        *(["windows_folder_default.py", "windows_folder_default.ps1"] if a.folder_default else []),
+                       *(["windows_filter_entry.py", "windows_filter_entry.ps1"] if a.filter_entry else []),
+                       *(["overlapping_uploads.py"] if a.overlapping_uploads else []),
+                       *(["windows_overlapping_uploads.py"] if a.gui and a.overlapping_uploads else []),
+                       *(["overlapping_upload_history.py"] if a.overlap_history_worker else []),
                        *(["unicode_filters.py"] if a.unicode_filters else []),
                        *(["windows_live_apply.py", "windows_live_apply.ps1"] if a.live_apply else []),
                        *(["file_moves.py"] if a.file_moves else []), *(["settings_races.py"] if a.settings_races else []),
@@ -199,7 +216,7 @@ def main():
             if digest(target) != expected:
                 raise ValueError("The filter fixture differs from the Windows 3.0.4 YAML writer")
             record["files"][relative] = expected
-        if a.gui and (watch_cycle or a.file_error or a.folder_default):
+        if a.gui and (watch_cycle or a.file_error or a.folder_default or a.filter_entry or a.overlapping_uploads):
             helpers = [HERE / "shipping-handover/windows/launch_controls.ps1"]
             if watch_cycle:
                 helpers.append(HERE / "windows_watch_cycle.ps1")

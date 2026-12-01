@@ -95,7 +95,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -137,6 +137,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif check_album_failure:
             import gnome_album_poll
             peer, failed_upload = gnome_album_poll.prepare(stack, exe, profile, media)
+        elif overlapping_uploads:
+            import gnome_overlapping_uploads
+            peer = gnome_overlapping_uploads.prepare(stack, exe, profile, media)
         elif imported_exclusions:
             import gnome_exclusions
             from unicode_filters import FilterPeer
@@ -146,8 +149,13 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             stack.callback(peer.shutdown)
             filter_trial = gnome_exclusions.prepare(exe, profile, imported_exclusions, peer)
         elif not real_server:
-            peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), DesktopPeer))
+            peer_type = DesktopPeer
+            if filter_entry:
+                from unicode_filters import FilterPeer
+                peer_type = FilterPeer
+            peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), peer_type))
             peer.uploads, peer.albums, peer.assignments = [], [], []
+            peer.rejected_key_requests = 0
             peer.http_log = output / "peer.log"
             peer.transient_checks = 0
             peer.vanish_after_checks = 0
@@ -321,12 +329,13 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             node = control(name, ('combo box',))
             assert Atspi.Action.do_action(node, 0), name
             click(option)
-        def type_field(name, value):
+        def type_field(name, value, focus_accessible=False):
             roles = ('entry', 'text', 'password text')
             node = control(name, roles)
             for attempt in range(3):
                 node = control(name, roles)
-                pointer(node)
+                if not (focus_accessible and Atspi.Component.grab_focus(node)):
+                    pointer(node)
                 time.sleep(.25)
                 if not control(name, roles).get_state_set().contains(Atspi.StateType.FOCUSED):
                     continue
@@ -337,7 +346,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 key(0xffe3, False)
                 tap(0xff08)
                 for ch in value:
-                    tap(ord(ch))
+                    tap(0xff0d if ch == '\n' else ord(ch))
                     time.sleep(.04)
                 time.sleep(.25)
                 observed = Atspi.Text.get_text(control(name, roles), 0, -1)
@@ -455,6 +464,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                  displayed_url=displayed_url, open_locations=open_locations)
             gnome_logs.verify(app, exe, profile, peer, output, ui)
             return
+        if overlapping_uploads:
+            gnome_overlapping_uploads.verify(app, exe, profile, media, peer, output, overlapping_uploads == 'duplicate-control',
+                                             click, control, wait_for, worker_pid, snapshot)
+            return
         if large_deletion:
             gnome_large_deletion.verify(app, exe, profile, media, peer, output, large_deletion,
                                         click, control, wait_for, worker_pid, snapshot)
@@ -497,6 +510,21 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
         snapshot('folders')
+        if filter_entry:
+            from types import SimpleNamespace
+            import gnome_filter_entry
+            def reopen_filters_app():
+                nonlocal app
+                app = run(command_line, 'desktop-filter-reopened.log')
+                return app
+            def open_filters():
+                if not any(n.get_name() == 'File extensions' and n.get_role_name() in ('entry', 'text') for n in nodes()):
+                    click('File filters')
+            ui = SimpleNamespace(click=click, select=select, type_field=type_field, control=control, worker_pid=worker_pid,
+                                 snapshot=snapshot, wait=wait_for, relaunch=reopen_filters_app, open_filters=open_filters,
+                                 edit_list=lambda name, value: type_field(name, value, focus_accessible=True))
+            gnome_filter_entry.verify(app, exe, profile, media, peer, url, filter_entry, output, ui)
+            return
         if new_folder_scope:
             from types import SimpleNamespace
             import gnome_folder_scope
@@ -1143,6 +1171,10 @@ def main():
                        help='check imported filename and directory exclusions with a retired synthetic Flatpak database')
     large.add_argument('--new-folder-scope', choices=('root', 'recursive-control'),
                        help='test uploads before and after enabling subfolders on a new folder')
+    large.add_argument('--overlapping-uploads', choices=('first-source', 'duplicate-control'),
+                       help='watch two overlapping upload folders with different albums through restart')
+    large.add_argument('--filter-entry', choices=('separated', 'newline-control'),
+                       help='test comma, semicolon and multiline filter entries from the ordinary editor')
     large.add_argument('--mixed-mode-delete', choices=('trash', 'preserve'),
                        help='unlink a mirror original after both upload inboxes have transferred their own files')
     parser.add_argument('--check-grant-label', action='store_true', help='check a real Documents grant in the folder editor and Overview')
@@ -1150,7 +1182,7 @@ def main():
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.overlapping_uploads) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
         parser.error('the selected test runs its own configured editor and worker')
@@ -1160,7 +1192,7 @@ def main():
         parser.error('--check-logs runs its own configured editor and worker')
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads)
     if args.check_final_inventory and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft or args.check_album_failure):
         parser.error('--check-final-inventory runs its own configured editor and worker')
     if args.check_album_failure and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft):
@@ -1199,6 +1231,10 @@ def main():
             cmd.append('--check-logs')
         if args.new_folder_scope:
             cmd.extend(['--new-folder-scope', args.new_folder_scope])
+        if args.overlapping_uploads:
+            cmd.extend(['--overlapping-uploads', args.overlapping_uploads])
+        if args.filter_entry:
+            cmd.extend(['--filter-entry', args.filter_entry])
         if args.imported_exclusions:
             cmd.extend(['--imported-exclusions', str(args.imported_exclusions.resolve(strict=True))])
             env.update(FLATPAK_USER_DIR=str(work / 'flatpak-user'), FLATPAK_SYSTEM_DIR=str(work / 'flatpak-system'))
@@ -1232,7 +1268,15 @@ def main():
             service.write_text(f'[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec={launcher}\n')
             cmd.extend(['--patched-documents', str(binary)])
         with (args.output / 'private-session.log').open('w') as log:
-            subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=280 if args.check_tray else 180)
+            try:
+                subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=280 if args.check_tray else 180)
+            finally:
+                # The Documents service can still be releasing its FUSE mount after the private bus exits.
+                mount = Path(env['XDG_RUNTIME_DIR']) / 'doc'
+                def portal_unmounted():
+                    return subprocess.run(['findmnt', '--nocanonicalize', '--mountpoint', mount],
+                                          stdout=subprocess.DEVNULL, stderr=log).returncode == 1
+                wait_for(portal_unmounted, 'private Documents portal to release its mount')
 
 
 if __name__ == '__main__':

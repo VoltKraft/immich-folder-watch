@@ -164,6 +164,10 @@ def exercise(report, inputs):
         scripts = [] if inputs.get("desktopOnly") else [("worker_flow.py", "worker"), ("sync_flow.py", "sync")]
         if inputs.get("unicodeFilters"):
             scripts.append(("unicode_filters.py", "unicodeFilters"))
+        if inputs.get("overlappingUploads"):
+            scripts.append(("overlapping_uploads.py", "overlappingUploads"))
+        if inputs.get("overlapHistoryRevision"):
+            scripts.append(("overlapping_upload_history.py", "overlappingUploadHistory"))
         if inputs.get("fileMoves"):
             scripts.append(("file_moves.py", "fileMoves"))
         if inputs.get("downloadOrder"):
@@ -209,6 +213,8 @@ def exercise(report, inputs):
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []
                 if name == "unicodeFilters" and inputs["unicodeFilters"] == "old":
                     extra = ["--expect-old-mismatch"]
+                if name == "overlappingUploads" and inputs["overlappingUploads"] == "old":
+                    extra = ["--old"]
                 if name == "largeFolderMoves":
                     extra = ["--guards"]
                 if name == "largeAlbumUnassign" and inputs["largeAlbumUnassign"] == "preserve":
@@ -233,7 +239,8 @@ def exercise(report, inputs):
                         extra.append("--primary-target")
                 if script == "large_folder_deletion.py" and inputs["largeFolderDeletion"] == "preserve":
                     extra.append("--expect-preserved")
-                result = subprocess.run([sys.executable, "-X", "utf8", "-IB", HERE / script, work / WORKER, *extra],
+                workers = [HERE / "previous" / WORKER, work / WORKER] if name == "overlappingUploadHistory" else [work / WORKER]
+                result = subprocess.run([sys.executable, "-X", "utf8", "-IB", HERE / script, *workers, *extra],
                                         text=True, encoding="utf-8", errors="backslashreplace", capture_output=True, env=env,
                                         timeout=480 if script.startswith("large_") or name in ("mixedModeDeletion", "duplicateNames") else 180)
                 if result.returncode:
@@ -251,6 +258,18 @@ def exercise(report, inputs):
             except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
                 errors["caseVariantNames"] = traceback.format_exc()
         if GUI in inputs["files"]:
+            if inputs.get("overlappingUploads"):
+                try:
+                    observe = runpy.run_path(str(HERE / "windows_overlapping_uploads.py"))["desktop"]
+                    report["overlappingUploadsDesktop"] = observe(work / GUI, work / WORKER, work / "desktop-overlap", inputs["overlappingUploads"])
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["overlappingUploadsDesktop"] = traceback.format_exc()
+            if inputs.get("filterEntry"):
+                try:
+                    observe = runpy.run_path(str(HERE / "windows_filter_entry.py"))["desktop"]
+                    report["filterEntryDesktop"] = observe(work / GUI, work / WORKER, work / "desktop-filter-entry", inputs["filterEntry"])
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["filterEntryDesktop"] = traceback.format_exc()
             if inputs.get("folderDefault"):
                 try:
                     observe = runpy.run_path(str(HERE / "windows_folder_default.py"))["desktop"]

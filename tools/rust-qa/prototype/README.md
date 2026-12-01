@@ -240,7 +240,42 @@ and [Windows guest trial](shipping-handover/windows/README.md) exercise hard
 stops on imported .NET profiles with host-owned peers that retain their state
 when the guest stops.
 
+## One original selected by two upload folders
+
+Run `overlapping_uploads.py WORKER` on each x64 platform. It checks which
+originals reach the peer, their albums and SQLite rows across two process starts,
+with a recursive parent and its child in either order. The extension sets differ.
+The test covers two requests for deletion on a fresh original as well as either
+source requesting deletion while the other keeps the file. Supply `--sdk SDK_DIRECTORY --signed-package FLATPAK_DIRECTORY` for the
+released .NET 3.0.4 comparison. Use `--old` on the earlier Rust worker.
+On GNOME use `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY
+--overlapping-uploads first-source` to exercise Stop watching, Start watching,
+a new arrival and Quit. Use `duplicate-control` for the older desktop.
+
+Run `overlapping_upload_history.py PREVIOUS_WORKER WORKER --output FILE`
+to create both original rows with the older program and edit the file before
+opening the same profile with the new worker. The trial compares both row IDs
+and checks a separate profile with conflicting saved asset IDs. On NTFS it also
+changes the filename's case. For local Windows media, add
+`--overlapping-uploads fixed --overlap-history-worker ORIGINAL_WORKER_ARCHIVE`.
+With a GUI archive on that medium, the local guest also opens and quits the
+ordinary editor twice, checks the original watcher process and verifies a new
+arrival under the child folder.
+Run `overlapping_uploads_immich.py WORKER --output FILE` against the disposable
+Immich 3.4.2 instance to compare upload counts, server originals and membership
+of both albums after restart. Select `--expect-duplicate` on the older binary.
+
 ## Filename and directory exclusions from a .NET profile
+
+For list entry in the ordinary GNOME editor, run `gnome_desktop.py --exe DESKTOP
+--output NEW_DIRECTORY --filter-entry separated`. Use `newline-control` to
+reproduce the unintended uploads on `c4c56a7`. The test enters the filters
+through the desktop, then compares saved lists, original bytes received by
+the peer and SQLite mappings. It repeats the checks after reopening the
+desktop with the same profile.
+On the local Windows guest use `windows_media.py` with the original
+GUI and worker compiler archives, `--desktop-only --direct-proxy`
+and `--filter-entry fixed`. Use `--filter-entry old` on `c4c56a7`.
 
 Run `python3 -IB tools/rust-qa/prototype/unicode_filters.py WORKER` on each
 native x64 worker. It opens the [shipping YAML](dotnet/filter-profile.yaml)
@@ -253,7 +288,9 @@ The [reference check](dotnet/check_filters.py) takes `--sdk` (the .NET
 10.0.401 SDK directory) and `--signed-package` (the 3.0.4 Flatpak
 application directory). It recreates the YAML byte for byte, asks the
 shipping filter about the same six files and compares the public .NET
-regex engine with the pinned invariant case mapping. The
+regex engine with the pinned invariant case mapping. It also checks the
+three filter lists returned by the released shared editor for both Save
+and its connection-check draft. The
 [private Immich trial](unicode_filters_immich.py) takes `WORKER --output FILE`.
 It checks the two admitted JPEG originals through the server API after
 restart and compares all six local files with their initial bytes. A separate
