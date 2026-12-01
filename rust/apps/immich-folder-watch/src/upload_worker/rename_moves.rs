@@ -17,6 +17,10 @@ struct Witness {
 }
 
 enum Proof {
+    // Keep an uncompleted Windows publication bound to its original mapping.
+    // A later restore scan cannot promote a replacement at this name.
+    #[cfg(windows)]
+    UnconfirmedPublication,
     Generation {
         file: RenameToken,
         parent: RenameToken,
@@ -112,6 +116,30 @@ impl Index {
         self.entries.contains_key(name)
     }
 
+    #[cfg(windows)]
+    pub(super) fn reserve_publication(
+        &mut self,
+        path: &Path,
+        asset: &str,
+        fingerprint: Fingerprint,
+        synchronized: UtcTicks,
+        identity: FileIdentity,
+    ) -> bool {
+        self.remove(path);
+        self.insert(
+            path.to_owned(),
+            Witness {
+                asset: asset.to_owned(),
+                proof: Proof::UnconfirmedPublication,
+                identity,
+                fingerprint,
+                synchronized,
+                unlink: None,
+            },
+        );
+        self.contains(path)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub(super) fn observe(
         &mut self,
@@ -123,6 +151,7 @@ impl Index {
         synchronized: UtcTicks,
         identity: FileIdentity,
         selected: &LocalFile<'_>,
+        #[cfg(windows)] new_publication: bool,
         #[cfg(windows)] window: Option<&safe_fs::watch::RenameWindow>,
     ) {
         let Some(name) = path.file_name() else { return };
@@ -131,6 +160,10 @@ impl Index {
             && previous.synchronized == synchronized
             && previous.fingerprint == fingerprint
         {
+            #[cfg(windows)]
+            if matches!(previous.proof, Proof::UnconfirmedPublication) && !new_publication {
+                return;
+            }
             // Do not rebind a mapping to a replacement. An event-based witness
             // may refresh its mark while the old file is still at its name.
             if previous.identity != identity {
@@ -211,6 +244,11 @@ impl Index {
                 })
                 .ok()
                 .flatten();
+        }
+        #[cfg(windows)]
+        if new_publication && unlink.is_none() {
+            self.reserve_publication(&key, asset, fingerprint, synchronized, identity);
+            return;
         }
         self.insert(
             key,

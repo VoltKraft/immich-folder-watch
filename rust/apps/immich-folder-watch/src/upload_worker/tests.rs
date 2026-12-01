@@ -124,6 +124,98 @@ impl Drop for Fixture {
     }
 }
 
+#[cfg(windows)]
+#[test]
+fn published_download_replaced_before_observation_cannot_rebind_on_retry() {
+    let fixture = Fixture::new();
+    let (mut worker, _storage) = fixture.start("sync", 1);
+    let source = &mut worker.sources[0];
+    let media = fixture.0.join("media");
+    let root = Directory::open_root(&media).unwrap();
+    let sync_time = utc(SystemTime::now()).unwrap();
+    for i in 0..256 {
+        let name = format!("{i}.jpg");
+        fixture.write(&name, b"neighbor");
+        let held = root.open_file(OsStr::new(&name)).unwrap();
+        let fingerprint = Fingerprint::read(&held).unwrap();
+        source.remember_local(
+            Path::new(&name),
+            &root,
+            &name,
+            fingerprint,
+            sync_time,
+            moves::LocalFile::Transferred(&held),
+        );
+    }
+    assert_eq!(source.confirmed.len(), 256);
+    let name = "last.jpg";
+    let path = Path::new(name);
+    fixture.write(name, b"same original");
+    let ordinary = media.join(name);
+    let pin = fs::File::open(&ordinary).unwrap();
+    let original = pin.metadata().unwrap();
+    let fingerprint = Fingerprint::from_metadata(&original).unwrap();
+    let outside = fixture.0.join("moved.jpg");
+    fs::rename(&ordinary, &outside).unwrap();
+    fs::copy(&outside, &ordinary).unwrap();
+    fs::File::options()
+        .write(true)
+        .open(&ordinary)
+        .unwrap()
+        .set_modified(original.modified().unwrap())
+        .unwrap();
+    let replacement = root.open_single_link_file(OsStr::new(name)).unwrap();
+    assert_ne!(
+        replacement.identity(),
+        safe_fs::FileIdentity::from_file(&pin).unwrap()
+    );
+    assert_eq!(Fingerprint::read(&replacement).unwrap(), fingerprint);
+    source.remember_local(
+        path,
+        &root,
+        "asset",
+        fingerprint,
+        sync_time,
+        moves::LocalFile::Published(pin),
+    );
+    source.remember_local(
+        path,
+        &root,
+        "asset",
+        fingerprint,
+        sync_time,
+        moves::LocalFile::Restored(replacement),
+    );
+    fs::remove_file(ordinary).unwrap();
+    source.rename_index.release_unlinked();
+    let row = ifw_persistence::SyncEntry {
+        rowid: 257,
+        account_scope: "account".into(),
+        source_path: String::new(),
+        source_key: String::new(),
+        relative_path: name.into(),
+        relative_path_key: name.into(),
+        asset_id: Some("asset".into()),
+        album_name: "Test".into(),
+        file_size: fingerprint.size,
+        last_write_time_utc: fingerprint.modified,
+        direction: TransferDirection::Download,
+        status: EntryStatus::Synchronized,
+        last_synchronized_at_utc: sync_time,
+        tombstone_expires_at_utc: None,
+    };
+    let key = source.path_key(path);
+    assert!(source.rename_index.contains(&key));
+    assert!(
+        source
+            .rename_index
+            .deletion_digest(&key, &row, &root)
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(fs::read(outside).unwrap(), b"same original");
+}
+
 #[derive(Default)]
 struct Server {
     uploads: RefCell<Vec<Vec<u8>>>,

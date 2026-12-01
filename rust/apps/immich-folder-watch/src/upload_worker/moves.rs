@@ -148,8 +148,19 @@ impl Source {
             #[cfg(windows)]
             let shared;
             #[cfg(windows)]
+            let new_publication = matches!(&selected, LocalFile::Published(_));
+            #[cfg(windows)]
             let selected = match selected {
                 LocalFile::Published(exclusive) => {
+                    if !self.rename_index.reserve_publication(
+                        &canonical,
+                        asset,
+                        fingerprint,
+                        synchronized,
+                        identity,
+                    ) {
+                        return;
+                    }
                     let Some(name) = path.file_name() else { return };
                     // The staging handle denies data opens on NTFS. Keep the
                     // same object pinned across the switch to a shared reader.
@@ -182,6 +193,8 @@ impl Source {
                 synchronized,
                 identity,
                 &selected,
+                #[cfg(windows)]
+                new_publication,
                 #[cfg(windows)]
                 self.rename_events.as_ref(),
             );
