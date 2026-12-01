@@ -9,7 +9,7 @@ import threading
 from http.server import ThreadingHTTPServer
 
 HERE = Path(__file__).resolve().parent
-EDITOR_HOST = r"""
+EDITOR_INPUT = r"""
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -TypeDefinition @"
@@ -79,6 +79,8 @@ public static class NativeEditor {
 $prior=[NativeEditor]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $cursor=New-Object NativeEditor+Point
 $null=[NativeEditor]::GetCursorPos([ref]$cursor)
+"""
+EDITOR_HOST = EDITOR_INPUT + r"""
 $errorFile=Join-Path $env:IFW_EDITOR_PROFILE 'desktop-test-stderr.txt'
 $proc=Start-Process -PassThru -FilePath $env:IFW_EDITOR_EXE -ArgumentList @('--profile',('"'+$env:IFW_EDITOR_PROFILE+'"')) -RedirectStandardError $errorFile
 $identity=Get-Process -Id $proc.Id -ErrorAction Stop

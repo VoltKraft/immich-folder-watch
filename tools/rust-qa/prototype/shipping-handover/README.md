@@ -34,9 +34,11 @@ the separate Rust log for the same day and the worker's resolved directory.
 Add `--ordinary-launch` to open the imported copy without a profile
 argument. The fixture starts the packaged GNOME editor in the foreground
 and in the background. Its worker must hold the imported SQLite file, and
-secondary launches must reach that same process. It also moves the stopped
-test profile, retries after restoring it and exercises a malformed claim
-with a separate default profile already present.
+secondary launches must reach that same process. The fixture enables login
+in the editor and parses the generated XDG desktop entry. It uses that entry
+with the stopped profile temporarily moved, checks that a queued worker
+rejects a substitute at the same path and retries after restoring the original.
+It also exercises a malformed claim with a separate default profile already present.
 
 In the private installation the signed 3.0.4 desktop receives synthetic settings with a relative media path and uploads the first photo. The Rust worker must refuse the import while the Flatpak runs and after Quit while it remains installed. The fixture then uninstalls the Flatpak with its data retained. The ordinary `import-legacy` command copies the settings and database into one fresh destination. The observer compares the original YAML bytes, all four SQLite tables and the saved transfer time. It returns the published directory to its recorded staging name to reproduce an interrupted rename. A retry must preserve an occupied destination and publish the original staged directory once the destination is free. Repeating the command must reopen the same profile. A second destination must be refused.
 

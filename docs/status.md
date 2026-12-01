@@ -15,6 +15,75 @@ The Windows control is
 `artifacts/rust/local-windows-server-2025-x64/20261201/ordinary-launch-5586e83/verified.json`
 (SHA-256 `f4f513e89565b12b25e00b32d0515d2b6ed4f8252b6f36c17be67b494647ef8b`).
 
+The packaged Rust desktop at `52b44ec` resolves the current user's import
+before single-instance election. New login entries and subsequent worker
+commands carry the selected import's receipt digest. The worker opens the
+registered directory by identity. If the selection fails, a foreground
+window displays the error and lets the user retry, including at login.
+The [operator guide](rust/prototype.md#switch-from-the-installed-net-application)
+describes the initial explicit import and older login entries.
+
+The Linux archive is
+`artifacts/rust/prototype/52b44ec/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `d816dad5906ba16e4a48a25a48cd9627f6a272ba48d94f097ec6252ce24bba8c`).
+On GNOME Shell 51.1 Wayland, a foreground launch and a background launch
+both opened the imported database. Both forms of secondary activation
+returned to the original process and watcher. The first editor displayed
+the .NET account clock and uploaded one new photo. The second showed the new
+clock and two unchanged files. The generated XDG login command reported a
+temporarily unavailable destination. A queued worker call also rejected a
+different valid profile placed at that path. Restoring the original and
+selecting **Try again** reopened it in the same GUI process. A separate
+default profile remained usable and retained its database and YAML through
+a damaged registration. The reinstalled .NET 3.0.4 Flatpak reopened both
+transfer rows. The [GNOME procedure](../tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
+produced `artifacts/rust/prototype/52b44ec/gnome-ordinary-import/result.json`
+(SHA-256 `d425526540282a96d27952c390275fa70d4992b698f1498010819484b513dd27`).
+
+The separate first-run GNOME trial passed with a fresh explicitly selected
+profile, including toggling its login entry on and off, a bidirectional
+transfer and a normal Quit. Its receipt is
+`artifacts/rust/prototype/52b44ec/gnome-independent-profile/result.json`
+(SHA-256 `4004abaf42548dc9a6856d55ee0d4e7b070ee18d53d2d213d2aa5d85225694c3`).
+The packaged worker recovered the same asset ID and album across all five
+accepted-upload cases against a disposable Immich 3.4.2 server
+(`artifacts/rust/prototype/52b44ec/accepted-upload-real-immich/result.json`,
+SHA-256 `6d3ddb1f27ca40d769dd9079b7af8450afe1fc6fb423806987a5e700470de10c`).
+
+The matching Windows archive is
+`artifacts/rust/prototype/52b44ec/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `60f7bd81bf5a0d6d166564b01f321bab6b454d1440838a39c8a1158b4f9f6323`).
+On the local 2048 MiB Windows Server 2025 x64 VM, the ordinary launch showed
+the original WPF transfer time and one unchanged file. Two foreground
+activations preserved the original window and watcher. Enabling startup
+created a real Windows Startup shortcut bound to the import receipt. The
+test read its command line through the Shell and disabling startup removed
+the shortcut. With the destination moved aside, both a normal launch and
+the login command displayed a visible error. An explicitly selected separate
+profile remained usable. Restoring the import receipt in the destination and choosing
+**Try again** reopened the WPF state in the same process. No empty default
+profile was created and the guest shut down normally. The
+[Windows test and host replay](../tools/rust-qa/prototype/shipping-handover/windows/README.md#ordinary-launch-after-a-manual-profile-import)
+produced `artifacts/rust/local-windows-server-2025-x64/20261201/ordinary-launch-52b44ec/verified.json`
+(SHA-256 `9aa726b008bc6669e59d1bdd79325cbc7b45f4fde9fc80eed084d30d71fc90c6`).
+
+The workspace passed 380 tests. All four opt-in HTTPS tests also passed
+with the workspace test binary. The desktop passed its eight unit tests.
+The [hosted assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46542722571)
+reported failures for Linux x64, Linux ARM64 and Windows ARM64 before any
+job step ran. Those jobs supplied no platform results for this revision.
+The independent source review confirmed the selection, private directory
+handles, secondary activation and new login binding. Two limits remain.
+An older login entry with only a path cannot identify its former import if
+the registration is unreadable and another valid profile occupies that path.
+Startup waits for the filesystem and installed-application check before the
+first window appears.
+
+The initial import still uses the explicit worker command after the .NET
+installation is retired. A guided first import in the desktop remains an
+open usability step for the x64 prototype. ARM desktop evidence and
+installer-managed cutover remain open for the full candidate.
+
 ### Keeping the .NET and Rust daily logs in the same folder
 
 The `5586e83` prototype writes external file logs as

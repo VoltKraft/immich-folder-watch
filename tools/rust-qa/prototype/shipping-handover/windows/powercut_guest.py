@@ -47,6 +47,13 @@ def run():
     checked_seed(seed)
     emit(dict(context, event='ready', platform=native))
     active = DEST / 'active'
+    if stage == 'ordinary-launch':
+        observer = runpy.run_path(str(Path(__file__).with_name('ordinary_launch.py')))
+        def finished(name):
+            emit(dict(context,event='step',step=name))
+        result = observer['trial'](seed,context['revision'],finished)
+        emit(dict(context,event='launched',**result))
+        return
     if stage == 'open-logs':
         observer = runpy.run_path(str(Path(__file__).with_name('open_logs.py')))
         result = observer['trial'](seed)

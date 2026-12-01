@@ -18,7 +18,8 @@ sha = MEDIA['digest']
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', choices=['seed', 'installed', 'remove', 'switch', 'reinstall', 'rollback',
-                                          'cut-import', 'cut-transfer', 'recover-transfer', 'cut-accepted', 'recover-accepted', 'open-logs'])
+                                          'cut-import', 'cut-transfer', 'recover-transfer', 'cut-accepted', 'recover-accepted',
+                                          'open-logs', 'ordinary-launch'])
     parser.add_argument('output', type=Path)
     parser.add_argument('--revision')
     parser.add_argument('--worker', type=Path)
@@ -44,14 +45,14 @@ def main():
             MEDIA['extract'](args.worker, args.worker_sha256, args.revision, dvd, False)
             if args.gui:
                 MEDIA['extract'](args.gui, args.gui_sha256, args.revision, dvd, True)
-            if args.stage in ('switch', 'cut-import', 'cut-accepted', 'open-logs'):
+            if args.stage in ('switch', 'cut-import', 'cut-accepted', 'open-logs', 'ordinary-launch'):
                 if not args.package or not args.gui:
                     parser.error('Supply the portable ZIP and both compiler archives for the switch')
                 shutil.copyfile(args.package, dvd / 'prototype.zip')
             sources = [HERE / 'import_trial.py', PROTO / 'worker_flow.py', PROTO / 'windows_guest.py']
             parents = {'cut-transfer':'cut-import', 'recover-transfer':'cut-transfer',
                        'recover-accepted':'cut-accepted'}
-            power = args.stage in ('cut-import','cut-accepted','open-logs') or args.stage in parents
+            power = args.stage in ('cut-import','cut-accepted','open-logs','ordinary-launch') or args.stage in parents
             if power:
                 if not args.gui:
                     parser.error('Supply the corresponding GUI compiler archive')
@@ -70,6 +71,8 @@ def main():
                     sources += [HERE / 'album_receipt.py', PROTO / 'upload_new_stop.py']
                 if args.stage == 'open-logs':
                     sources += [HERE / 'open_logs.py', HERE / 'open_logs.ps1', PROTO / 'windows_editor.py']
+                if args.stage == 'ordinary-launch':
+                    sources += [HERE / 'ordinary_launch.py', HERE / 'ordinary_launch.ps1', PROTO / 'windows_editor.py']
             if args.stage == 'seed':
                 if not args.powershell or sha(args.powershell) != '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f':
                     parser.error('Supply the original Windows x64 PowerShell 7.7.0 ZIP')

@@ -59,7 +59,7 @@ exercise the ordinary worker beside a [synthetic active SQLite writer](tools/rus
 For the [x64 installed-profile switch](docs/rust/prototype.md#switch-from-the-installed-net-application),
 verify retirement of the original package, the first Rust scan and a second launch with the same imported state.
 When changing desktop profile selection, use the signed Flatpak switch with
-`--ordinary-launch` and the [local Windows switch](tools/rust-qa/prototype/shipping-handover/windows/README.md).
+`--ordinary-launch` and the [local Windows switch](tools/rust-qa/prototype/shipping-handover/windows/README.md#ordinary-launch-after-a-manual-profile-import).
 Check foreground and background launch, explicit activation of the same editor
 and recovery after the registered destination is temporarily unavailable.
 For abrupt loss during this switch, stop the [Linux guest](tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)

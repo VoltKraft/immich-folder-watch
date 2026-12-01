@@ -281,6 +281,10 @@ receipt and choose **Try again**. An interrupted import can be resumed with
 the original import command. Use `--profile DIRECTORY` to open a separate
 test profile explicitly.
 
+Older login entries recorded the profile path. To bind an existing entry to
+the identity of this import, turn **Start in background at login** off and on
+once in the imported profile.
+
 Keep the .NET application uninstalled while monitoring with Rust. Its original
 settings and database represent the moment of handover. To return to .NET
 after new transfers, take the following steps in the disposable account:

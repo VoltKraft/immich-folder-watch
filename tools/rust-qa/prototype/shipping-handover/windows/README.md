@@ -326,3 +326,51 @@ completed with ACPI shutdown and released the shared 2048 MiB slot. Its
 replay at
 `artifacts/rust/local-windows-server-2025-x64/20261201/open-logs-5586e83/verified.json`
 has SHA-256 `ca0ee28e9a7b75a36185b2432b1883daa93b0eb1a394047ffe5933c1c97ceaa7`.
+
+### Ordinary launch after a manual profile import
+
+Use `ordinary-launch` with the same compiler archive pair, portable ZIP,
+retired WPF donor and local 2048 MiB Windows guest as the log trial.
+Sign in as the disposable standard account and run `D:\run.cmd`.
+The [guest observer](ordinary_launch.py) performs a fresh handover and
+starts the portable editor without arguments. Its visible overview must
+show the account clock from the WPF worker and a scan skipping the existing
+photo. The watcher command line must identify the imported directory. A
+second ordinary launch and an explicit launch of that directory must both
+exit successfully while the original window and watcher stay open. The
+observer enables startup in Settings, reads the real Windows Startup
+shortcut and verifies that it includes the imported directory and selection
+digest. Disabling startup in the same editor must remove the shortcut.
+
+The fixture temporarily moves the imported directory, keeps its registration
+and starts the editor again. Its error window must remain available while a
+separate explicit test profile opens and quits. Replaying the arguments
+from the real Startup shortcut must also show the error during background
+startup without starting a watcher. A second case replaces the
+import receipt with invalid data in the disposable copy. The observer restores
+the receipt and chooses **Try again** in the error window. The same program
+must open the original profile and show the shipping account clock. The guest
+checks that the default profile was never created, the peer received no further
+uploads and the shipping files retained their original contents and NTFS IDs.
+The host [replays the native results](verify_ordinary_launch.py) against the
+original WPF seed and tested ZIP after the guest shuts down.
+
+The control with the `5586e83` ZIP confirmed that the earlier ordinary editor
+opened a new empty default profile after a successful manual import. Its
+replay at
+`artifacts/rust/local-windows-server-2025-x64/20261201/ordinary-launch-5586e83/verified.json`
+has SHA-256 `f4f513e89565b12b25e00b32d0515d2b6ed4f8252b6f36c17be67b494647ef8b`.
+
+The `52b44ec` Windows ZIP opened the imported copy on its first ordinary
+launch. The first scan skipped the one WPF original and showed the original
+account clock. Both later launches retained HWND `196964` and watcher
+PID `6132`. The real Startup shortcut carried the imported profile and
+selection digest. Both ordinary and login launches showed the German
+error window when the target was absent, and the separate explicit profile
+worked in parallel. The bound worker declined another valid profile placed
+at the same path and preserved its files. Restoring the original receipt
+and choosing **Try again** reopened the imported profile in the same
+process. The peer received no repeat uploads. Windows shut down normally
+and released its 2048 MiB slot. The replay at
+`artifacts/rust/local-windows-server-2025-x64/20261201/ordinary-launch-52b44ec/verified.json`
+has SHA-256 `9aa726b008bc6669e59d1bdd79325cbc7b45f4fde9fc80eed084d30d71fc90c6`.

@@ -96,6 +96,24 @@ ID and digest beside the day's Rust file. All three native editors quit
 normally.
 [Native package and daily log receipts](../status.md#keeping-the-net-and-rust-daily-logs-in-the-same-folder).
 
+### Ordinary desktop launch after an explicit import
+
+The `52b44ec` Linux x64 package reopened the registered .NET 3.0.4
+Flatpak profile on GNOME Wayland through foreground launch, background
+launch and secondary activation. The running worker held the imported
+SQLite file. A missing destination made the generated login command open
+its recovery window. Retry after restoration reopened the same profile.
+The signed desktop subsequently read both transfer mappings when the
+checkpoint was returned to .NET.
+On the local Windows Server 2025 x64 VM the same source revision displayed
+the original WPF clock and an unchanged photo after an ordinary launch.
+Two secondary launches reached one HWND and watcher. Normal launch and the
+Windows Startup command both displayed the missing-profile error. Retry
+after restoring the destination's import receipt reopened the original state in the same
+process. The separate explicit profile and the retired WPF donor retained
+their own data.
+[Source, package hashes and native receipts](../status.md#opening-the-imported-profile-from-the-normal-desktop-launcher).
+
 ## Baseline and provenance
 
 The retained ordinary x64 editor at `4176ed7` passed all eleven WPF limits on
