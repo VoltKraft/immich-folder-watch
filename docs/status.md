@@ -4,6 +4,66 @@
 
 ### Local removal in an album with more than 256 photos
 
+The package sources at `8db87c0` include the NTFS handoff for a freshly
+downloaded file. The worker keeps the original object pinned while opening
+its shared reader. It can follow the same object outside the watched
+folder and send the exact recoverable trash request after the last unlink.
+An observed replacement keeps the remote original active, including on a
+retry with matching bytes and timestamps.
+[Operator behavior and observation limits](rust/prototype.md#prototype-limitations).
+
+The Linux x64 package is
+`artifacts/rust/prototype/8db87c0/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `cba6bad2d15c1fb94be3f3c17994b15d8ee4c50ab5fbbfcb6a679acc102159db`).
+All eleven native Linux package trials passed. On private Immich 3.4.2
+the only trashed asset was `5ee74aac-7d49-4dab-ad86-8e5ee55df6bf`.
+All 257 originals matched byte for byte and 256 stayed in the album.
+The GNOME Wayland editor reported 256 unchanged, zero failed and zero
+pending after Stop and Start. Its separate first-launch test retained
+one original after restarting the editor. Results are in
+`artifacts/rust/prototype/8db87c0/{large-deletion-real-immich,gnome-large-deletion,gnome-real-server}/result.json`.
+The real-server deletion result has SHA-256
+`2cc9eb91e476ea7d6c22e2104487d9178c1824741c76ca3aabc7a472354bb9cc`.
+The same Linux worker passed the overlapping-folder and replacement
+trials, ordinary renames, and the .NET readback of its deletion and
+date-repair checkpoints. The workspace passed 389 tests and four
+private HTTPS cases, formatting, Clippy and the architecture check.
+The [hosted desktop assessment at the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46560841656)
+was marked failed. GitHub recorded no runner or steps for its Linux x64
+job. The result above comes from the local x64 package and GNOME session.
+
+The Windows x64 package is
+`artifacts/rust/prototype/8db87c0/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `254afe7275c010e406c09ce01b495989283d07e6c69a0bc38f9c40f9b943e35b`).
+Both archives passed their internal checksums for every included file.
+On the offline Windows Server 2025 x64 guest, the worker held the 257th
+file when it reported the first successful download. The native process-ID
+query identified the worker again immediately before moving the original
+out of the watched folder. The peer received one `force:false` request for
+that asset only after its last name was removed. The next watcher reported
+256 unchanged and zero errors. The .NET readers also reopened all three
+deletion and date-repair checkpoints from this worker. Results are in
+`artifacts/rust/local-windows-server-2025-x64/20261201/large-album-8db87c0/{first-report,checkpoint}/guest.json`
+(SHA-256 `021b35a7290aeea5c4b3a12ec4c0e13f8f562a4a88a21f5b9529047f72f76f55`
+and `45f3ed9591e2edbd5e678ca0a8741bf039e40b3f001d81b48434995079471d59`).
+The complete Windows package trial passed with no failed steps, including
+the replacement, surviving-link and cancellable-disposition controls.
+The ordinary editor stopped watcher 2156, started watcher 4144, then
+reported 256 unchanged, zero failed and zero pending. The exact binaries
+in the ZIP matched those on the guest medium.
+`artifacts/rust/local-windows-server-2025-x64/20261201/large-album-8db87c0/product/guest.json`
+has SHA-256 `9d53621770e8788593e21ffefea3eb74249bcc7319220d2626895ca039e0a810`.
+The original Windows workspace test executable also passed
+`published_download_replaced_before_observation_cannot_rebind_on_retry`.
+The first attempt encountered the Windows Store Python alias during
+SQLite fixture setup. Repeating the same executable with the guest's
+Python installation first on its process path ran the case successfully
+(1 passed, 0 failed, 24 filtered).
+`artifacts/rust/local-windows-server-2025-x64/20261201/large-album-8db87c0/workspace-unit/guest.json`
+has SHA-256 `dd41383feb92c803d9497620251c0cc82138c2802533bcec22f6957b2d6774d4`.
+
+#### Earlier comparisons
+
 The x64 prototype at `1260a87` follows a live two-way sync file beyond the
 first 256 observations. When its last name disappears, the worker can move
 its exact asset ID to the recoverable Immich trash. An outside move or a

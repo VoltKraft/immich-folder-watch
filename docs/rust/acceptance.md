@@ -338,6 +338,17 @@ and rechecks the accessible and total link counts on that handle. The
 conservative refusal releases the pin so Windows can finish a traditional
 delete-on-close. The source review also checked restoration of the
 original synchronized row after a failed final filesystem check.
+
+At `1260a87` Windows could first acquire the 257th photo on an inventory
+after its download. The original staging handle excluded the worker's own
+data reader. The revised handoff at `8db87c0` keeps that handle through
+the database commit, pins the file identity independently, then reopens
+the same single-link object with shared read access. An unsuccessful handoff
+reserves the original mapping within the session's existing index budget.
+A later scan of the same mapping cannot grant the detected replacement
+permission to remove the original asset. The native immediate-move
+case checks for the worker's actual file handle at the first successful
+download report and again before moving the file outside.
 [Large-album and Windows controls](../../tools/rust-qa/prototype/large_folder_deletion.py) ·
 [Packages, platform results and remaining x64 case](../status.md#local-removal-in-an-album-with-more-than-256-photos).
 

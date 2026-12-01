@@ -72,6 +72,16 @@ and the original bytes. For a replacement during a transfer, run
 fixture restores the original filename during a delayed download, waits
 until the watcher sees it, then moves the replacement outside.
 
+On Windows run the move-then-unlink case both immediately after the
+257th download and with `--settle-before-move`. At first completion the
+native process-ID query must already identify the watcher on the downloaded
+file. In the workspace test archive run
+`published_download_replaced_before_observation_cannot_rebind_on_retry`
+to verify that a byte-identical replacement cannot take over a refused
+handoff on the next scan. Put the guest's tested Python installation
+first on the test process's `PATH` so the fixture can invoke `python` to
+initialize a disposable SQLite database.
+
 When correcting a guide after compilation, pass `--guide-revision` to
 `package.py` with a full descendant commit holding unchanged Rust sources.
 The guide identifies both revisions. The compiler receipts, executables,

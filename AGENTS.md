@@ -37,6 +37,10 @@ and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/la
 against a surviving outside link, a replacement and a restarted watcher.
 On the local NTFS guest, cancel a classic delete disposition on both the
 first and 257th files and inspect the same open handle through cancellation.
+For a newly downloaded 257th file, verify that the worker holds it at the
+first completion report and after an immediate move the last unlink reaches
+only the mapped asset. Exercise a failed handoff with an independent file at
+the published name, including a retry with matching bytes and timestamp.
 For overlapping sources return an independent file to the original name
 during the other source's download, then move it out before the next scan.
 Run the rename trial
