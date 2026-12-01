@@ -32,6 +32,9 @@ with the extracted desktop and confirm one original after restart. Exercise the
 with the packaged worker on both x64 systems. Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.
+For [membership removal in a large album](tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album),
+check the original local file in recovery, edits through an open handle and
+the asset's surviving membership in another Immich album.
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.

@@ -1,6 +1,8 @@
-"""Delete the 257th photo through the live watcher of the ordinary NTFS desktop."""
+"""Exercise a local deletion or remote album unassignment on the ordinary NTFS desktop."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import hashlib
+import http.client
 from http.server import ThreadingHTTPServer
 import json
 import os
@@ -104,10 +106,11 @@ try {
 """
 
 
-def trial(gui, worker, area, expected):
+def trial(gui, worker, area, expected, *, album_unassigned=False):
     gui, worker = Path(gui).resolve(strict=True), Path(worker).resolve(strict=True)
-    if worker != gui.with_name('immich-folder-watch-worker.exe') or expected not in ('preserve', 'trash'):
-        raise ValueError('Expected the matching portable executables and a known deletion outcome')
+    outcomes = ('preserve', 'recover') if album_unassigned else ('preserve', 'trash')
+    if worker != gui.with_name('immich-folder-watch-worker.exe') or expected not in outcomes:
+        raise ValueError('Expected the matching portable executables and a known album outcome')
     area.mkdir()
     media, profile = area / 'media', area / 'profile'
     media.mkdir()
@@ -157,9 +160,16 @@ def trial(gui, worker, area, expected):
                     path = media / original['name']
                     assert len(before) == 257 and path.read_bytes() == original['bytes'] and not peer.mutations
                     page_start = len(peer.pages)
-                    path.unlink()
+                    if album_unassigned:
+                        local_files = runpy.run_path(str(HERE / 'large_album_unassign.py'))['local_files']
+                        confirmed = path.stat()
+                        original['album'] = None
+                    else:
+                        path.unlink()
                     wait(lambda: peer.pages[page_start:].count((album.ALBUM, 2)) >= 3,
                          'three post-removal inventory pages', 85)
+                    if album_unassigned:
+                        recovery = local_files(media, path.name, confirmed, original['bytes'], expected == 'recover')
                     (area / 'observed').touch()
                     wait((area / 'restarted').is_file, 'new watcher after the Stop and Start buttons', 90)
                     restart_page = len(peer.pages)
@@ -170,11 +180,22 @@ def trial(gui, worker, area, expected):
                 finally:
                     (area / 'cancel').touch()
             after = rows(profile)
-            requested = [] if expected == 'preserve' else [['DELETE', '/api/assets', {'ids': [target], 'force': False}]]
+            requested = [['DELETE', '/api/assets', {'ids': [target], 'force': False}]] if expected == 'trash' else []
             assert peer.mutations == requested and original['trashed'] == (expected == 'trash'), (
                 peer.mutations, requested, after.get(path.name), result)
-            assert before.keys() == after.keys() and before[path.name][:3] == after[path.name][:3] and not path.exists()
-            assert after[path.name][3] == int(expected == 'trash') and bool(after[path.name][4]) == (expected == 'trash')
+            assert before.keys() == after.keys() and before[path.name][:3] == after[path.name][:3]
+            assert after[path.name][3] == int(expected != 'preserve') and bool(after[path.name][4]) == (expected != 'preserve')
+            if album_unassigned:
+                assert recovery == local_files(media, path.name, confirmed, original['bytes'], expected == 'recover')
+                assert original['album'] is None
+                with closing(http.client.HTTPConnection('127.0.0.1', peer.server_port, timeout=5)) as conn:
+                    conn.request('GET', f'/api/assets/{target}/original', headers={'x-api-key': album.flow['KEY']})
+                    response = conn.getresponse()
+                    assert response.status == 200 and response.read() == original['bytes']
+                result.update(recoveryFile=recovery, localFileId=confirmed.st_ino, originalActive=True,
+                              remoteOriginalSha256=hashlib.sha256(original['bytes']).hexdigest())
+            else:
+                assert not path.exists()
             for asset, item in peer.assets.items():
                 if asset != target:
                     assert before[item['name']] == after[item['name']] and not item['trashed']

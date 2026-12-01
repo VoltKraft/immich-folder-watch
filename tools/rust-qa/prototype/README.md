@@ -282,6 +282,26 @@ The file and directory bind tests introduce the alias while the worker is
 checking the removed membership. A permanent ambiguous source must retain
 the file without fetching the full original repeatedly.
 
+## Removing a photo from a large Immich album
+
+Run [large_album_unassign.py](large_album_unassign.py) with the extracted
+worker. The fixture synchronizes 256 photos, adds the 257th and removes
+one membership at the private peer. It checks the recovery file's native
+identity, original name, bytes and database row across restart. Separate
+cases edit the file before comparison, replace it with an identical copy,
+recreate the album under the same name, or remove membership while the
+watcher is stopped. A write through an open handle after the comparison
+must still reach the original file in recovery.
+
+Use `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --large-album-unassign recover`
+or add `--large-album-unassign recover` to the [local Windows media builder](windows_media.py)
+to exercise Stop and Start from the ordinary desktop. Run
+`large_album_unassign_immich.py WORKER --output NEW_RESULT.json` for the
+[private Immich server](immich_server.py). It checks the other album and
+downloads the server originals again after removing the first and last
+memberships. For a comparison with the older `8db87c0` package use
+`--expect-tail-preserved` in the worker trials and `preserve` on the desktop.
+
 ## Native filesystem wakeups in the ordinary worker
 
 Run the private worker trial with the helper and worker from the same revision.

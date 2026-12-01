@@ -86,12 +86,15 @@ def main():
     parser.add_argument("--large-folder-moves", action="store_true", help="Exercise 257-photo renames and restart of the pending upload queue")
     parser.add_argument("--large-folder-deletion", choices=("trash", "preserve"),
                         help="Check a local deletion beyond 256 photos against the expected remote result")
+    parser.add_argument("--large-album-unassign", choices=("recover", "preserve"),
+                        help="Remove an active photo from the album and check the local recovery copy")
     parser.add_argument("--download-order", action="store_true", help="Exercise transfer order and batch limits across sync sources")
     parser.add_argument("--desktop-only", action="store_true", help="Repeat desktop observations on the same verified compiler pair")
     parser.add_argument("--settings-races", action="store_true", help="Exercise changes to the stored YAML during checked Apply")
     parser.add_argument("--desktop-services", action="store_true", help="Verify login startup and observe an actual shell notification")
     parser.add_argument("--menu-only", action="store_true", help="Repeat only the physical Explorer menu observations")
     a = parser.parse_args()
+    large_album = a.large_folder_deletion or a.large_album_unassign
     selection = [a.revision, a.worker, a.worker_sha256]
     if (a.preflight and any([*selection, a.gui, a.gui_sha256]) or
             not a.preflight and (not all(selection) or not re.fullmatch("[0-9a-f]{40}", a.revision))
@@ -99,7 +102,7 @@ def main():
             or a.system_proxy and (a.direct_proxy or a.preflight) or a.desktop_only and not a.gui
             or a.connection_tools and not a.live_apply or a.native_worker and (a.preflight or a.desktop_only)
             or a.desktop_services and not a.tray or a.menu_only and not (a.tray and a.desktop_only)
-            or (a.large_folder_moves or a.large_folder_deletion or a.watch_timing or a.inspect_legacy)
+            or (a.large_folder_moves or large_album or a.watch_timing or a.inspect_legacy)
             and (a.preflight or a.desktop_only)):
         parser.error("Choose preflight or supply a worker revision, archive and digest; the GUI archive/digest are optional")
     a.output.mkdir(parents=True, exist_ok=False)
@@ -112,6 +115,7 @@ def main():
                   "connectionTools": a.connection_tools, "nativeWorker": a.native_worker,
                   "largeFolderMoves": a.large_folder_moves, "menuOnly": a.menu_only,
                   "largeFolderDeletion": a.large_folder_deletion,
+                  "largeAlbumUnassign": a.large_album_unassign,
                   "watchTiming": a.watch_timing, "inspectLegacy": a.inspect_legacy}
         if not a.preflight:
             pairs = [(a.worker, a.worker_sha256, False)]
@@ -123,20 +127,23 @@ def main():
             record.update(revision=a.revision, workerArchive=a.worker_sha256, guiArchive=a.gui_sha256)
         for script in ["worker_flow.py", "sync_flow.py", "windows_guest.py",
                        *(["windows_tray.py"] if a.tray else []),
-                       *(["windows_editor.py"] if a.tray or a.live_apply or a.gui and a.large_folder_deletion else []),
+                       *(["windows_editor.py"] if a.tray or a.live_apply or a.gui and large_album else []),
                        *(["windows_live_apply.py", "windows_live_apply.ps1"] if a.live_apply else []),
                        *(["file_moves.py"] if a.file_moves else []), *(["settings_races.py"] if a.settings_races else []),
-                       *(["download_order.py", "overlap_delete.py"] if a.download_order else []),
-                       *(["large_folder_deletion.py", "windows_delete_name.py"] if a.large_folder_deletion else []),
-                       *(["large_folder_moves.py"] if a.large_folder_moves or a.large_folder_deletion else []),
-                       *(["upload_new_stop.py"] if a.large_folder_moves or a.large_folder_deletion or a.watch_timing else []),
+                       *(["download_order.py"] if a.download_order else []),
+                       *(["overlap_delete.py"] if a.download_order or a.native_worker or a.large_album_unassign else []),
+                       *(["album_unassign.py"] if a.native_worker or a.large_album_unassign else []),
+                       *(["large_album_unassign.py"] if a.large_album_unassign else []),
+                       *(["large_folder_deletion.py", "windows_delete_name.py"] if large_album else []),
+                       *(["large_folder_moves.py"] if a.large_folder_moves or large_album else []),
+                       *(["upload_new_stop.py"] if a.large_folder_moves or large_album or a.watch_timing else []),
                        *(["native_watch.py"] if a.native_worker or a.watch_timing else []),
-                       *(["connection_status.py", "album_unassign.py", "operation_progress.py"] if a.native_worker else []),
+                       *(["connection_status.py", "operation_progress.py"] if a.native_worker else []),
                        *(["remote_poll.py", "upload_new_final_inventory.py"] if a.watch_timing else []),
                        *(["inspect_legacy.py"] if a.inspect_legacy else [])]:
             shutil.copyfile(HERE / script, disc / script)
             record["files"][script] = digest(disc / script)
-        if a.gui and a.large_folder_deletion:
+        if a.gui and large_album:
             for helper in (HERE / "windows_large_deletion.py", HERE / "shipping-handover/windows/launch_controls.ps1"):
                 shutil.copyfile(helper, disc / helper.name)
                 record["files"][helper.name] = digest(disc / helper.name)

@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Recover the observed local photo when it leaves a large named Immich album, including photos beyond the first 256 on Linux and local Windows NTFS. The original remains available in Immich and its other albums.
 - Propagate a verified local deletion in larger two-way folders to the Immich trash on Linux and local Windows NTFS. Retain the remote original when another name still reaches the local file or a replacement invalidates the observation.
 - Verify the staged SQLite history before finishing an interrupted .NET profile import. Older unpublished copies require a match with the retained standalone .NET database.
 - Open the imported .NET profile on ordinary Rust desktop and background launches. If the saved import cannot be opened, show a recovery window with a retry action.

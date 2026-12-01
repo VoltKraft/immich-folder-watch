@@ -12,6 +12,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -172,6 +173,8 @@ def exercise(report, inputs):
                             ("native_watch.py", "nativeWatch"), ("operation_progress.py", "operationProgress")])
         if inputs.get("largeFolderMoves"):
             scripts.extend([("large_folder_moves.py", "largeFolderMoves"), ("upload_new_stop.py", "uploadNewStop")])
+        if inputs.get("largeAlbumUnassign"):
+            scripts.append(("large_album_unassign.py", "largeAlbumUnassign"))
         if inputs.get("largeFolderDeletion"):
             directory = work / "name-observation"
             directory.mkdir()
@@ -194,6 +197,8 @@ def exercise(report, inputs):
                 extra = ["--flat-only"] if name == "sync" and inputs.get("flatOnly") else []
                 if name == "largeFolderMoves":
                     extra = ["--guards"]
+                if name == "largeAlbumUnassign" and inputs["largeAlbumUnassign"] == "preserve":
+                    extra = ["--expect-tail-preserved"]
                 if name == "largeFolderMoveThenUnlink":
                     extra = ["--move-unlink-guard"]
                 if name == "largeFolderSettledMoveThenUnlink":
@@ -210,9 +215,9 @@ def exercise(report, inputs):
                     extra.append("--expect-preserved")
                 result = subprocess.run([sys.executable, "-IB", HERE / script, work / WORKER, *extra],
                                         text=True, encoding="utf-8", capture_output=True, env=env,
-                                        timeout=480 if script.startswith("large_folder_") else 180)
+                                        timeout=480 if script.startswith("large_") else 180)
                 if result.returncode:
-                    if script == "large_folder_deletion.py" and result.stdout.lstrip().startswith("{"):
+                    if script in ("large_folder_deletion.py", "large_album_unassign.py") and result.stdout.lstrip().startswith("{"):
                         report[name] = json.loads(result.stdout)
                     diagnostic = result.stderr.strip() or result.stdout.strip()
                     raise RuntimeError(diagnostic[-5000:] or f"{script} exited with status {result.returncode}")
@@ -220,6 +225,13 @@ def exercise(report, inputs):
             except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
                 errors[name] = str(exc)
         if GUI in inputs["files"]:
+            if inputs.get("largeAlbumUnassign"):
+                try:
+                    report["largeAlbumUnassignDesktop"] = runpy.run_path(str(HERE / "windows_large_deletion.py"))["trial"](
+                        work / GUI, work / WORKER, work / "desktop-unassign", inputs["largeAlbumUnassign"],
+                        album_unassigned=True)
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["largeAlbumUnassignDesktop"] = traceback.format_exc()
             if inputs.get("largeFolderDeletion"):
                 try:
                     report["largeFolderDesktop"] = runpy.run_path(str(HERE / "windows_large_deletion.py"))["trial"](

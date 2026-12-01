@@ -95,7 +95,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -122,7 +122,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
 
     with ExitStack() as stack:
         stack.callback(lambda: [stop(c) for c in reversed(children)])
-        if large_deletion:
+        if large_deletion or large_unassign:
             import gnome_large_deletion
             peer = gnome_large_deletion.prepare(stack, exe, profile, media)
         elif check_album_failure:
@@ -429,6 +429,11 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if large_deletion:
             gnome_large_deletion.verify(app, exe, profile, media, peer, output, large_deletion,
                                         click, control, wait_for, worker_pid, snapshot)
+            return
+        if large_unassign:
+            import gnome_large_album_unassign
+            gnome_large_album_unassign.verify(app, exe, profile, media, peer, output, large_unassign,
+                                              click, control, wait_for, worker_pid, snapshot)
             return
         if check_final_inventory:
             from types import SimpleNamespace
@@ -1050,24 +1055,27 @@ def main():
                         help='stop and restart the editor watcher after an arrival outside native watch coverage')
     parser.add_argument('--check-logs', action='store_true',
                         help='read a prior session in the editor and open its saved relative file log in GNOME Files')
-    parser.add_argument('--large-deletion', choices=('trash', 'preserve'),
-                        help="observe the 257th photo on the grouped album's live desktop and on watcher restart")
+    large = parser.add_mutually_exclusive_group()
+    large.add_argument('--large-deletion', choices=('trash', 'preserve'),
+                       help="observe the 257th photo on the grouped album's live desktop and on watcher restart")
+    large.add_argument('--large-album-unassign', choices=('recover', 'preserve'),
+                       help='remove only the 257th membership at the peer and observe the local mirror after restart')
     parser.add_argument('--check-grant-label', action='store_true', help='exercise a real Documents grant, then reopen its display path')
     parser.add_argument('--patched-documents', type=Path,
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.large_deletion and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.large_deletion or args.large_album_unassign) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
-        parser.error('--large-deletion runs its own configured editor and worker')
+        parser.error('large album tests run their own configured editor and worker')
     if args.check_logs and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                 args.real_server, args.check_startup_settings, args.check_permission_draft,
                                 args.check_album_failure, args.check_final_inventory, args.patched_documents]):
         parser.error('--check-logs runs its own configured editor and worker')
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign)
     if args.check_final_inventory and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft or args.check_album_failure):
         parser.error('--check-final-inventory runs its own configured editor and worker')
     if args.check_album_failure and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft):
@@ -1106,6 +1114,8 @@ def main():
             cmd.append('--check-logs')
         if args.large_deletion:
             cmd.extend(['--large-deletion', args.large_deletion])
+        if args.large_album_unassign:
+            cmd.extend(['--large-album-unassign', args.large_album_unassign])
         if args.check_autostart:
             cmd.append('--check-autostart')
         if args.check_chooser:
