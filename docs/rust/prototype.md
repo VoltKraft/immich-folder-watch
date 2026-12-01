@@ -41,6 +41,12 @@ profile, choose a sibling directory or start with the default profile.
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.
 
+Under Folders, the filename and directory exclusions use the same wildcard
+rules as the .NET application. For example, `??.jpg` excludes both `ab.jpg`
+and `🦊.jpg`. The fox uses two UTF-16 code units, and each question mark
+matches one unit. A directory rule such as `Trips/??` also excludes photos
+in `Trips/🦊`.
+
 The worker keeps a private queue for `uploadNew` files it has already observed.
 When you stop watching or quit normally, it checks those folders once more
 and saves files that arrived since the last scan. Leave the folders accessible

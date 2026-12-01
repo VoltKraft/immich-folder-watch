@@ -55,6 +55,13 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `b74fa23` two independent offline selections reproduced all 20 files
+after the shared YAML model exposed its invariant lowercase mapping. The
+receipt SHA-256 is `bd26569eb9f3ff1272728081e95c1065f05c90a8c1cc4fba9ecf847c94add448`.
+The original and rebuilt retained archives differed only in `yaml/src/model.rs`.
+The four package and feature graphs, licenses and notices matched the
+previous selection. See `artifacts/rust/unicode-filter-selection-02/source-replay.json`.
+
 The final link-count check at `1260a87` changed only `unlink_windows.rs`
 in the three source inventories. Both independent 20-file selections
 have receipt SHA-256 `9e7747f47a8f16fd527e70983d8677be2e60a723edfd281635549a834b2b3631`.

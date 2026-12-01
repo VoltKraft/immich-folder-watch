@@ -19,7 +19,7 @@ fn observe(root: &Directory, filter: &Filter) -> Result<HashMap<PathBuf, Observe
     let mut directories = HashMap::new();
     for entry in root.entries(SCAN_LIMIT)? {
         let path = PathBuf::from(entry.name);
-        if entry.kind != EntryKind::Directory || !filter.directory(&path) {
+        if entry.kind != EntryKind::Directory || !filter.permits_album_directory(&path) {
             continue;
         }
         if directories.len() >= 512 {
@@ -209,8 +209,8 @@ impl Source {
             let dest = checked_dir_name(new_name)?;
             if prior == &dest
                 || renamed_ids.contains(id)
-                || !self.filter.directory(prior)
-                || !self.filter.directory(&dest)
+                || !self.filter.permits_album_directory(prior)
+                || !self.filter.permits_album_directory(&dest)
             {
                 continue;
             }

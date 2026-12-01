@@ -471,7 +471,7 @@ impl Source {
                         found.push((path, *row));
                     }
                 }
-                EntryKind::Directory if self.recursive && self.filter.directory(&path) => {
+                EntryKind::Directory if self.recursive && self.filter.may_contain_files(&path) => {
                     let child = directory.open_directory(&entry.name)?;
                     self.find_renamed_files(&child, &path, depth + 1, remaining, wanted, found)?;
                 }

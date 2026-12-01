@@ -769,12 +769,6 @@ impl Source {
             && path
                 .components()
                 .all(|part| matches!(part, Component::Normal(_)))
-            && path
-                .parent()
-                .into_iter()
-                .flat_map(Path::ancestors)
-                .filter(|parent| !parent.as_os_str().is_empty())
-                .all(|parent| self.filter.directory(parent))
             && self.filter.file(path)
     }
 
@@ -805,7 +799,7 @@ impl Source {
         let mut directories = AlbumDirectories::default();
         for (id, name) in albums {
             let folder = checked_dir_name(name)?;
-            if !self.filter.directory(&folder) {
+            if !self.filter.permits_album_directory(&folder) {
                 continue;
             }
             budget.add(
@@ -1660,14 +1654,15 @@ impl Source {
                     compatible_volume(identity)?;
                     identity == mirror.identity()
                 }
-                EntryKind::Directory if self.recursive && self.filter.directory(&path) => self
-                    .contains_album_mirror(
+                EntryKind::Directory if self.recursive && self.filter.may_contain_files(&path) => {
+                    self.contains_album_mirror(
                         &directory.open_directory(&child.name)?,
                         &path,
                         mirror_parent,
                         mirror,
                         remaining,
-                    )?,
+                    )?
+                }
                 _ => false,
             };
             if shared {

@@ -23,6 +23,8 @@ use std::{
 };
 
 mod albums;
+mod filter;
+use filter::Filter;
 mod moves;
 mod pending;
 mod reconcile;
@@ -244,83 +246,6 @@ struct Source {
     files: HashMap<PathBuf, Observation>,
 }
 
-#[derive(Default)]
-struct Filter {
-    extensions: Vec<String>,
-    directories: Vec<String>,
-    filenames: Vec<String>,
-}
-
-impl Filter {
-    fn file(&self, relative: &Path) -> bool {
-        let Some(name) = relative.file_name().and_then(OsStr::to_str) else {
-            return false;
-        };
-        // Path::extension considers dotfiles extensionless; .NET accepts ".jpg" itself.
-        let Some((_, suffix)) = name.rsplit_once('.') else {
-            return false;
-        };
-        let extension = format!(".{}", suffix.to_lowercase());
-        !suffix.is_empty()
-            && self.extensions.contains(&extension)
-            && !self
-                .filenames
-                .iter()
-                .any(|pattern| glob(pattern, name, false))
-    }
-
-    fn directory(&self, relative: &Path) -> bool {
-        let normalized = relative.to_string_lossy().replace('\\', "/");
-        !self
-            .directories
-            .iter()
-            .any(|pattern| glob(pattern, &normalized, true))
-    }
-}
-
-/// Anchored shipping globs. A single star stays within one path segment and
-/// a double star followed by a slash can consume zero or more whole segments.
-fn glob(pattern: &str, value: &str, path_aware: bool) -> bool {
-    let value: Vec<char> = value.to_lowercase().chars().collect();
-    let pattern = pattern.to_lowercase();
-    let mut tokens = pattern.chars().peekable();
-    let mut matched = vec![false; value.len() + 1];
-    matched[0] = true;
-    while let Some(c) = tokens.next() {
-        let mut next = vec![false; matched.len()];
-        if c == '*' {
-            let double = tokens.next_if_eq(&'*').is_some();
-            next.copy_from_slice(&matched);
-            if double && path_aware && tokens.next_if_eq(&'/').is_some() {
-                let mut started = false;
-                for (i, &ch) in value.iter().enumerate() {
-                    if ch == '/' {
-                        next[i + 1] |= started;
-                        started = false;
-                    } else {
-                        started |= next[i];
-                    }
-                }
-            } else {
-                for (i, &ch) in value.iter().enumerate() {
-                    next[i + 1] |= next[i] && (double || !path_aware || ch != '/');
-                }
-            }
-        } else {
-            for (i, &ch) in value.iter().enumerate() {
-                next[i + 1] = matched[i]
-                    && (if c == '?' {
-                        !path_aware || ch != '/'
-                    } else {
-                        c == ch
-                    });
-            }
-        }
-        matched = next;
-    }
-    matched[value.len()]
-}
-
 struct Candidate {
     source: usize,
     relative: PathBuf,
@@ -379,6 +304,7 @@ impl UploadWorker {
             let mapping = storage
                 .mapping_source(&source.path)
                 .map_err(io::Error::other)?;
+            let text = mapping.text_profile().rules();
             sources.push(Source {
                 resume_scope: {
                     use sha2::{Digest, Sha256};
@@ -416,15 +342,12 @@ impl UploadWorker {
                 },
                 delete_after: source.sync_mode() != "sync" && source.delete_after_upload(),
                 album: source.album_name().to_owned(),
-                filter: Filter {
-                    extensions: source.extensions().to_vec(),
-                    filenames: source.exclude_file_names().to_vec(),
-                    directories: source
-                        .exclude_directories()
-                        .iter()
-                        .map(|p| p.trim().replace('\\', "/").trim_matches('/').to_owned())
-                        .collect(),
-                },
+                filter: Filter::new(
+                    text,
+                    source.extensions(),
+                    source.exclude_file_names(),
+                    source.exclude_directories(),
+                ),
                 files: HashMap::new(),
             });
         }
@@ -1016,7 +939,9 @@ impl Source {
                 continue;
             }
             match entry.kind {
-                EntryKind::Directory if self.recursive && self.filter.directory(&relative) => {
+                EntryKind::Directory
+                    if self.recursive && self.filter.may_contain_files(&relative) =>
+                {
                     let child = directory.open_directory(&entry.name)?;
                     self.inventory(&child, &relative, depth + 1, remaining, found, report)?;
                 }

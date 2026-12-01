@@ -192,7 +192,7 @@ fn descendants(source: &Source, root: &Directory, limit: usize) -> io::Result<Ve
                 continue;
             }
             let relative = prefix.join(&entry.name);
-            if !source.filter.directory(&relative) {
+            if !source.filter.may_contain_files(&relative) {
                 continue;
             }
             if found.len() >= limit || depth >= 128 {

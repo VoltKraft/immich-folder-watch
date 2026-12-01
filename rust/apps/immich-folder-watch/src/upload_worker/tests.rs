@@ -640,22 +640,6 @@ async fn never_commits_an_upload_as_the_new_file_after_it_changes_in_flight() {
 }
 
 #[test]
-fn directory_globs_are_anchored_and_double_star_matches_zero_or_more_segments() {
-    for (pattern, value, expected) in [
-        ("**/cache", "cache", true),
-        ("**/cache", "a/B/Cache", true),
-        ("*/cache", "a/b/cache", false),
-        ("a/**/z", "a/z", true),
-        ("a/**/z", "a/b/c/z", true),
-        ("vacation", "a/vacation", false),
-        ("a/?", "a/b", true),
-        ("a/?", "a/bb", false),
-    ] {
-        assert_eq!(glob(pattern, value, true), expected, "{pattern} {value}");
-    }
-}
-
-#[test]
 fn stored_sync_paths_follow_every_selected_directory_and_the_current_album() {
     let fixture = Fixture::new();
     let (mut worker, storage) = fixture.start("sync", 1);

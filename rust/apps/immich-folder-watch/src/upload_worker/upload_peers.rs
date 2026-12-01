@@ -205,7 +205,9 @@ impl Walk<'_> {
                 return Err(ambiguous());
             }
             match entry.kind {
-                EntryKind::Directory if source.recursive && source.filter.directory(&path) => {
+                EntryKind::Directory
+                    if source.recursive && source.filter.may_contain_files(&path) =>
+                {
                     let child = dir.open_directory(&entry.name)?;
                     self.visit(source, &child, &path, file)?;
                     if !dir.open_directory(&entry.name)?.same_directory(&child)? {
