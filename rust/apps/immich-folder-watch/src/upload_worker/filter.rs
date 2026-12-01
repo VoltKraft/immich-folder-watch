@@ -58,40 +58,38 @@ impl Filter {
     }
 
     pub(super) fn may_contain_files(&self, relative: &Path) -> bool {
-        let (direct, nested) = self.directory_admission(relative);
-        direct || nested
+        let raw = relative.to_string_lossy();
+        // The shipping reader makes its exclusion decision on a whole file path.
+        // On these spellings a descendant can produce a different parent after
+        // trimming and separator normalization. Keep walking and check each file.
+        self.directories.is_empty()
+            || (cfg!(unix) && raw.contains('\\'))
+            || raw
+                .split(std::path::is_separator)
+                .any(|part| part.trim() != part)
+            || !self.excludes_ancestor(&raw.replace('\\', "/"))
     }
 
     pub(super) fn permits_album_directory(&self, relative: &Path) -> bool {
-        let (direct, nested) = self.directory_admission(relative);
-        direct && nested
-    }
-
-    fn directory_admission(&self, relative: &Path) -> (bool, bool) {
         let raw = relative.to_string_lossy();
         if self.directories.is_empty() && (!cfg!(unix) || !raw.contains('\\')) {
-            return (true, true);
+            return true;
         }
         // A trailing space is trimmed from the parent of an immediate file, but
         // is internal to the relative path of a file in a deeper directory.
         let normalized = raw.trim_start().replace('\\', "/");
         let parent = normalized.trim_start_matches('/');
         if parent == ".." || parent.starts_with("../") {
-            return (false, false);
+            return false;
         }
         let direct = Self::direct_parent(parent);
-        let nested = parent
-            .trim_start()
-            .trim_start_matches('/')
-            .trim_start()
-            .trim_start_matches('/');
-        let direct_allowed = !self.excludes_ancestor(direct);
-        let nested_allowed = if direct == nested {
-            direct_allowed
-        } else {
-            !self.excludes_ancestor(nested)
-        };
-        (direct_allowed, nested_allowed)
+        // For deeper files, the same two normalization steps can only trim the
+        // start of this prefix. Its last segment is internal to the full parent.
+        fn normalize_prefix(prefix: &str) -> &str {
+            prefix.trim_start().trim_start_matches('/')
+        }
+        let nested = normalize_prefix(normalize_prefix(parent));
+        !self.excludes_ancestor(direct) && (direct == nested || !self.excludes_ancestor(nested))
     }
 
     fn permits_file_parent(&self, relative: &Path) -> bool {
@@ -111,11 +109,13 @@ impl Filter {
     }
 
     fn direct_parent(parent: &str) -> &str {
-        // GetRelativeDirectory and EnumerateDirectoryAncestors each normalize.
-        let parent = parent.trim().trim_matches('/');
+        // Path.GetDirectoryName consumes all separators immediately before the file.
+        // GetRelativeDirectory then normalizes the parent and drops a single dot.
+        let parent = parent.trim_end_matches('/').trim().trim_matches('/');
         if parent == "." {
             ""
         } else {
+            // EnumerateDirectoryAncestors normalizes its input once more.
             parent.trim().trim_matches('/')
         }
     }
@@ -274,6 +274,18 @@ mod tests {
             let filter = Filter::new(text, &[".jpg".into()], &[], &[pattern.into()]);
             assert!(filter.file(Path::new(r".\photo.jpg")));
             assert!(!filter.file(Path::new(r".\.\photo.jpg")));
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn parent_separators_are_consumed_before_trimming_whitespace() {
+        let text = ifw_persistence::config_yaml::LegacyTextProfile::IcuUnicode15_1.rules();
+        let path = Path::new("a /  /\\\\/ x.jpg ");
+        let filter = Filter::new(text, &[".jpg".into()], &[], &["a".into()]);
+        assert!(!filter.file(path));
+        for parent in path.ancestors().skip(1) {
+            assert!(filter.may_contain_files(parent));
         }
     }
 
