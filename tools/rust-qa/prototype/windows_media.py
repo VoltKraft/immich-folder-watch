@@ -20,9 +20,24 @@ try {
     $py="$env:LOCALAPPDATA\IFW-QA\tools-db1f126\python\python.exe"
     $expected='7c2fc2b303a4ee3cc14cc17b47bc6e8bca98c78792edd123b846a560da44b203'
     if ((Get-FileHash -Algorithm SHA256 -LiteralPath $py).Hash.ToLowerInvariant() -cne $expected) {throw 'Unexpected guest Python'}
-    $lines=@(& $py -IB "$PSScriptRoot\windows_guest.py" 2>&1)
-    if ($LASTEXITCODE -ne 0) {throw ($lines -join ' ')}
-    $obj=$lines -join '' | ConvertFrom-Json
+    $start=[Diagnostics.ProcessStartInfo]::new()
+    $start.FileName=$py
+    $start.Arguments='-X utf8 -IB "'+(Join-Path $PSScriptRoot 'windows_guest.py')+'"'
+    $start.UseShellExecute=$false
+    $start.RedirectStandardOutput=$true
+    $start.RedirectStandardError=$true
+    $start.StandardOutputEncoding=[Text.Encoding]::UTF8
+    $start.StandardErrorEncoding=[Text.Encoding]::UTF8
+    $process=[Diagnostics.Process]::Start($start)
+    try {
+        $output=$process.StandardOutput.ReadToEndAsync()
+        $errors=$process.StandardError.ReadToEndAsync()
+        $process.WaitForExit()
+        $stdout=$output.GetAwaiter().GetResult()
+        $stderr=$errors.GetAwaiter().GetResult()
+        if ($process.ExitCode -ne 0 -or $stderr) {throw "Guest Python exited $($process.ExitCode). $stderr"}
+        $obj=$stdout | ConvertFrom-Json
+    } finally {$process.Dispose()}
     $status=if ($null -eq $obj.failedSteps) {'passed'} else {'failed'}
     $port.WriteLine('IFW-PROTOTYPE '+(@{status=$status;result=$obj}|ConvertTo-Json -Depth 15 -Compress))
 } catch {

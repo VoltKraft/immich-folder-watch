@@ -35,9 +35,29 @@ and `mixed-checkpoint/result.json` in the same revision directory.
 The native Linux workspace passed 389 tests and four private HTTPS cases.
 Formatting, Clippy, dependency boundaries and three .NET reference tests
 passed. The GNOME first-run, large-album and overlapping-source regressions
-passed. The Windows package from the same commit is undergoing local testing.
-The independent review closed the secondary mirror and content comparison
-findings.
+passed. The independent review closed the secondary mirror and content
+comparison findings.
+
+The Windows x64 package is
+`artifacts/rust/prototype/91b2f5c/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `cfe2bc5a3d9fd16d72b608ca6eb52d3b58a8a0af3b80ff96832e6daf7d16d8bf`).
+On the local Server 2025 x64 VM all twelve mixed-mode cases passed against
+the private API peer on NTFS. A hard link or junction in an inbox kept the
+original active. Removing that ambiguity allowed exactly one soft-trash
+request. The ordinary editor stopped watcher 3972 and started watcher 2332.
+After three new inventories it displayed three unchanged files, zero failed
+and zero pending. The three surviving local files retained their NTFS IDs
+and contents. Seven additional local unlink regressions and the large-folder
+rename checks passed with the same worker. The .NET-compatible mapping in
+row 9 also survived a move between two sync sources. The original guest run
+used a stale diagnostic assertion for this move. A separate native rerun
+checked the specific source path, same NTFS file ID, complete SQLite row,
+original bytes and zero additional DELETE requests. The Linux package passed
+the same strengthened test. The consolidated Windows result is
+`artifacts/rust/local-windows-server-2025-x64/20261201/mixed-modes-91b2f5c/verified.json`
+(SHA-256 `8c8b0d3fe47635b27aebedea5013e1aa782a7757c3079f39d030877425ac4e53`).
+The guest shut down and released its 2048 MiB allocation. Both packages
+passed their internal checksums for every included file.
 
 The next reproduced x64 gap affects a named album containing two distinct
 photos with the same original filename. On an empty mirror the Linux

@@ -392,7 +392,11 @@ three unchanged files and zero failures. A later source change during the
 membership query preserved the original. The shipping .NET readers reopened
 the exported YAML, all four individual mappings, the three source lists and
 the account history. On private Immich 3.4.2 the worker left three assets active
-and all four PNG originals recoverable.
+and all four PNG originals recoverable. The same twelve worker cases passed
+on the local Windows x64 guest. Removing an NTFS hard link or junction that
+had prevented the deletion allowed exactly one trash request. After a normal
+Stop and Start the editor retained the three surviving files and showed zero
+failed and zero pending.
 [Native results](../status.md#local-deletion-with-two-independent-upload-inboxes) ·
 [Reproduce the trials](../../tools/rust-qa/prototype/README.md#local-mirror-deletion-with-independent-upload-inboxes).
 

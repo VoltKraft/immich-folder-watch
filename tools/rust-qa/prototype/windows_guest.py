@@ -217,8 +217,8 @@ def exercise(report, inputs):
                         extra.append("--primary-target")
                 if script == "large_folder_deletion.py" and inputs["largeFolderDeletion"] == "preserve":
                     extra.append("--expect-preserved")
-                result = subprocess.run([sys.executable, "-IB", HERE / script, work / WORKER, *extra],
-                                        text=True, encoding="utf-8", capture_output=True, env=env,
+                result = subprocess.run([sys.executable, "-X", "utf8", "-IB", HERE / script, work / WORKER, *extra],
+                                        text=True, encoding="utf-8", errors="backslashreplace", capture_output=True, env=env,
                                         timeout=480 if script.startswith("large_") or name == "mixedModeDeletion" else 180)
                 if result.returncode:
                     if script in ("large_folder_deletion.py", "large_album_unassign.py", "mixed_mode_delete.py") and result.stdout.lstrip().startswith("{"):

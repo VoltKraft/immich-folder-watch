@@ -107,7 +107,7 @@ def trial(worker, directory, server):
                 last = reports.get(timeout=15)
                 assert last is not None, process.stderr.read()
                 if predicate(last):
-                    return
+                    return last
             raise AssertionError(("watch observation timed out", last, mappings(), server.deletes))
 
         try:
@@ -271,11 +271,32 @@ def trial(worker, directory, server):
         server.unavailable_album = None
         observe(lambda r: not r["failed"])
 
-        (left / "cross.jpg").rename(right / "cross.jpg")
-        observe(lambda r: any("local deletion ambiguous" in e for e in r["errors"]))
-        assert not server.assets["cross"]["trashed"] and mappings()[Path("cross.jpg")][-1] == 0
-        (right / "cross.jpg").rename(left / "cross.jpg")
+        cross = left / "cross.jpg"
+        moved_cross = right / cross.name
+        original_info = cross.stat()
+        original_bytes = cross.read_bytes()
+        assert original_bytes == server.assets["cross"]["bytes"]
+        def cross_rows():
+            with closing(sqlite3.connect(profile / "active" / "sync-state.db")) as db:
+                db.row_factory = sqlite3.Row
+                return [dict(row) for row in db.execute(
+                    "SELECT rowid, * FROM sync_entries WHERE relative_path = ? ORDER BY rowid", (cross.name,))]
+        initial_cross, = cross_rows()
+        assert (Path(initial_cross["source_path"]), initial_cross["asset_id"], initial_cross["status"]) == (left, "cross", 0)
+        deletes_before = list(server.deletes)
+        reasons = {str(cross) + ": " + reason for reason in (
+            "other changes, sources or memberships make local deletion ambiguous; remote original retained",
+            "local unlink was not observed; remote original retained")}
+        cross.rename(moved_cross)
+        report = observe(lambda r: any(reason in reasons for reason in r["errors"]))
+        refusal = next(e for e in report["errors"] if e in reasons)
+        assert not cross.exists() and os.path.samestat(original_info, moved_cross.stat())
+        assert moved_cross.read_bytes() == original_bytes == server.assets["cross"]["bytes"]
+        assert not server.assets["cross"]["trashed"] and cross_rows() == [initial_cross] and server.deletes == deletes_before
+        moved_cross.rename(cross)
         observe(lambda r: not r["failed"])
+        assert not moved_cross.exists() and os.path.samestat(original_info, cross.stat()) and cross.read_bytes() == original_bytes
+        assert cross_rows() == [initial_cross] and server.deletes == deletes_before
 
     inner = left / "inner"
     inner.mkdir()
@@ -295,6 +316,8 @@ def trial(worker, directory, server):
             "failedMembershipInventoryRetained": True,
             "otherSourceMappingRetained": True,
             "crossSourceMoveRetained": True, "overlappingSourceRetained": True,
+            "crossSourceControl": {"rowId": initial_cross["rowid"], "fileId": original_info.st_ino,
+                                   "reason": refusal.removeprefix(str(cross) + ": "), "additionalDeletes": 0},
             "distinctOrdinalFilenamesRetained": True}
 
 
