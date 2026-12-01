@@ -208,12 +208,19 @@ pub enum Input {
 
 pub struct LiveTransfer {
     pub label: &'static str,
-    pub path: String,
+    path: String,
     pub processed: u64,
     pub total: u64,
 }
 
 impl LiveTransfer {
+    pub fn file_name(&self) -> &str {
+        std::path::Path::new(&self.path)
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or_default()
+    }
+
     fn read(value: &Value) -> Option<Self> {
         let label = match value["direction"].as_str()? {
             "upload" => "Uploading",
@@ -499,6 +506,23 @@ fn read_diagnostics(reader: impl Read) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn active_transfer_shows_the_native_file_name() {
+        #[cfg(target_os = "linux")]
+        let (path, expected) = (r"/private/旅行/夏\2026.jpg", r"夏\2026.jpg");
+        #[cfg(windows)]
+        let (path, expected) = (r"C:\Pictures/旅行\夏 2026.jpg", "夏 2026.jpg");
+        for direction in ["upload", "download"] {
+            let progress = serde_json::json!({
+                "direction": direction, "path": path, "position": 1, "candidates": 1,
+                "operation": { "processed": 0, "total": 1 }
+            });
+            let active = LiveTransfer::read(&progress).unwrap();
+            assert_eq!(active.file_name(), expected);
+            assert_eq!(active.path, path);
+        }
+    }
 
     #[test]
     fn stopping_a_pending_log_query_terminates_and_reaps_its_child() {

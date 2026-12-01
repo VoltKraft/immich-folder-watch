@@ -913,7 +913,7 @@ impl App {
         });
         if let Some(active) = &self.active_transfer {
             ui.strong(tr(ui, active.label));
-            ui.label(&active.path);
+            ui.label(active.file_name());
             ui.label(format!(
                 "({} {} {})",
                 active.processed,
@@ -922,7 +922,15 @@ impl App {
             ));
         } else if let Some((error, counts)) = &self.sync_error {
             ui.strong(tr(ui, "Sync error"));
-            ui.label(error);
+            #[cfg(target_os = "linux")]
+            let error = self.folder_labels.sync_error(
+                error,
+                self.draft
+                    .iter()
+                    .flat_map(Draft::sources)
+                    .filter_map(|source| source["path"].as_str()),
+            );
+            ui.label(&error[..]);
             if let Some((processed, total)) = counts {
                 ui.label(format!("({processed} {} {total})", tr(ui, "of")));
             }
@@ -969,14 +977,6 @@ impl App {
             return;
         }
         ui.add_space(6.0);
-        #[cfg(target_os = "linux")]
-        self.folder_labels.update(
-            draft
-                .sources()
-                .iter()
-                .filter_map(|source| source["path"].as_str()),
-            ui.ctx(),
-        );
         for (index, source) in draft.sources().iter().enumerate() {
             let path = source["path"].as_str().unwrap_or_default();
             #[cfg(target_os = "linux")]
@@ -1410,6 +1410,16 @@ impl App {
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.receive(ctx);
+        #[cfg(target_os = "linux")]
+        if let Some(draft) = &self.draft {
+            self.folder_labels.update(
+                draft
+                    .sources()
+                    .iter()
+                    .filter_map(|source| source["path"].as_str()),
+                ctx,
+            );
+        }
         while let Ok(command) = self.desktop.commands.try_recv() {
             self.command(ctx, command);
         }

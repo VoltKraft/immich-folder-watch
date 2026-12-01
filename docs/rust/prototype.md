@@ -78,10 +78,9 @@ For two-way sync, choose `sync` and enter an album name to synchronize a flat
 folder with that album. Leave the album name empty to map immediate
 subdirectories to albums and root media to unassigned assets. Start watching
 to pick up subsequent edits. During a media transfer the overview shows the
-direction, full file path and position in the current candidate list. A
-candidate can already be synchronized. The final scan totals count completed
-transfers. The processed/total indicator also tracks the current operation
-across batches. The worker keeps a local SQLite record of the
+direction, filename and the number of files processed in the current operation.
+The count spans batches. The final scan totals count completed transfers.
+The worker keeps a local SQLite record of the
 asset ID and transfer history. If the remote inventory fails partway through,
 it preserves files and mappings. A scan with an incomplete sync inventory
 also pauses folders with deletion after upload enabled. Their inboxes resume
@@ -468,9 +467,10 @@ mapping is still missing. A retry sends the photo again. Immich 3.4.2
 returns the existing asset ID for identical bytes. If an album was requested
 and its upload response lacks an ID, the worker retries within the configured
 attempt limit. It needs that ID to finish assigning the photo to its album.
-When GNOME supplies a Documents portal grant, the folder editor displays
-the original folder path if the portal can identify it. The settings keep
-the grant for future access. Some Documents portal versions lack shared
+When GNOME supplies a Documents portal grant, the folder editor and sync
+errors on the overview show the original folder path once the portal identifies
+it. Until then the overview shows the access path. Saved settings and worker
+logs keep the grant path. Some Documents portal versions lack shared
 file locks. If the worker reports this error, select the original folder
 directly in the unpacked desktop. On Windows the portable editor uses its
 ordinary palette in high-contrast mode. Start at login is available under

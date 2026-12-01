@@ -3,6 +3,7 @@ use eframe::egui;
 use futures_lite::future;
 use safe_fs::Directory;
 use std::{
+    borrow::Cow,
     collections::HashMap,
     ffi::OsStr,
     os::unix::ffi::OsStrExt,
@@ -68,6 +69,59 @@ impl FolderLabels {
         self.labels
             .get(path)
             .map(|label| label.as_deref().unwrap_or(path))
+    }
+
+    /// Format the overview from the current sources, keeping the worker's original diagnostic.
+    pub(crate) fn sync_error<'m, 'p>(
+        &self,
+        message: &'m str,
+        paths: impl Iterator<Item = &'p str>,
+    ) -> Cow<'m, str> {
+        let mut roots: Vec<_> = paths
+            .filter_map(|path| {
+                let display = self.labels.get(path)?.as_deref()?;
+                let access = path.trim_end_matches(['/', '\\']);
+                (display != path && !access.is_empty())
+                    .then(|| (access, display.trim_end_matches(['/', '\\'])))
+            })
+            .collect();
+        if roots.is_empty() {
+            return message.into();
+        }
+        roots.sort_by_key(|(access, _)| std::cmp::Reverse(access.len()));
+
+        // Match complete access roots in the original message. A replacement can itself
+        // resemble a grant and must never be treated as another match.
+        let mut output = String::new();
+        let mut copied = 0;
+        for (start, _) in message.match_indices('/') {
+            if start < copied
+                || message[..start].chars().next_back().is_some_and(|c| {
+                    !(c.is_whitespace() || matches!(c, '\'' | '"' | '(' | '=' | ':' | '['))
+                })
+            {
+                continue;
+            }
+            let Some((display, rest)) = roots.iter().find_map(|&(access, display)| {
+                let rest = message[start..].strip_prefix(access)?;
+                (rest.is_empty() || rest.starts_with(['/', '\\', '\'', '"']))
+                    .then_some((display, rest))
+            }) else {
+                continue;
+            };
+            output.push_str(&message[copied..start]);
+            if display.is_empty() && !rest.starts_with(['/', '\\']) {
+                output.push('/');
+            } else {
+                output.push_str(display);
+            }
+            copied = message.len() - rest.len();
+        }
+        if copied == 0 {
+            return message.into();
+        }
+        output.push_str(&message[copied..]);
+        output.into()
     }
 }
 
@@ -182,6 +236,49 @@ async fn resolve(mount: &Path, path: &Path, bus: &Connection, owner: &str) -> Op
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sync_error_uses_complete_current_roots_and_never_rescans_host_text() {
+        let parent = "/private/doc/id/Pictures";
+        let nested = "/private/doc/id/Pictures/旅行";
+        let labels = FolderLabels {
+            labels: HashMap::from([
+                (parent.into(), Some("/mnt/Photos".into())),
+                (nested.into(), Some("/private/doc/id/Pictures/Host".into())),
+            ]),
+            ..Default::default()
+        };
+        let error = "Cannot read '/private/doc/id/Pictures/旅行/img.jpg' or \"/private/doc/id/Pictures/旅行Backup/img.jpg\"";
+        assert_eq!(
+            labels.sync_error(error, [parent, nested].into_iter()),
+            "Cannot read '/private/doc/id/Pictures/Host/img.jpg' or \"/mnt/Photos/旅行Backup/img.jpg\""
+        );
+        for unchanged in [
+            "/other/private/doc/id/Pictures/img.jpg",
+            "'/private/doc/id/PicturesBackup/img.jpg'",
+            "/private/doc/id/Pictures.jpg",
+        ] {
+            assert_eq!(
+                labels.sync_error(unchanged, [parent].into_iter()),
+                unchanged
+            );
+        }
+    }
+
+    #[test]
+    fn same_sync_error_follows_resolution_and_source_removal() {
+        let grant = "/private/doc/id/";
+        let error = "path='/private/doc/id' or\u{00a0}/private/doc/id/photo.jpg";
+        let mut labels = FolderLabels::default();
+        labels.labels.insert(grant.into(), None);
+        assert_eq!(labels.sync_error(error, [grant].into_iter()), error);
+        labels.labels.insert(grant.into(), Some("/".into()));
+        assert_eq!(
+            labels.sync_error(error, [grant].into_iter()),
+            "path='/' or\u{00a0}/photo.jpg"
+        );
+        assert_eq!(labels.sync_error(error, std::iter::empty()), error);
+    }
 
     #[test]
     fn only_document_ids_in_the_configured_mount_are_candidates() {

@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Show the original folder path in GNOME sync errors when the Documents portal can resolve it. During uploads and downloads, the Windows and Linux overviews show the current filename.
 - Continue syncing unassigned photos and uniquely named albums when multiple Immich albums select the same local subfolder. Report the affected folder and preserve its files until the ambiguity is resolved.
 - Download one photo in the configured transfer order when several Immich originals share a free filename in a sync folder. Keep the selected photo and its mapping across restarts.
 - Move a locally deleted photo from a named sync mirror to the Immich trash when separate upload inboxes contain only independent files. Keep the remote original when an inbox still holds a copy or has an unresolved transfer.
