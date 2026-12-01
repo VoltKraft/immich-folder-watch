@@ -1,0 +1,235 @@
+//! Read-only discovery for a foreground desktop. Confirmation reopens the same donor and destination.
+use super::*;
+use sha2::{Digest, Sha256};
+
+const BASE_NAME: &str = "immich-folder-watch-imported";
+
+fn available_destination(default: &Path) -> Result<PathBuf> {
+    let parent = default.parent().ok_or("Missing user data directory.")?;
+    for number in 1..=1024 {
+        let name = if number == 1 {
+            BASE_NAME.to_owned()
+        } else {
+            format!("{BASE_NAME}-{number}")
+        };
+        let path = parent.join(name);
+        match std::fs::symlink_metadata(&path) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(path),
+            Err(error) => return Err(error.into()),
+            Ok(_) => {}
+        }
+    }
+    Err("Choose a separate destination with the import-legacy command.".into())
+}
+
+pub(super) struct ConfirmedParent {
+    ancestor: Directory,
+    missing: PathBuf,
+}
+
+impl ConfirmedParent {
+    fn capture(destination: &Path) -> Result<Self> {
+        let parent = destination.parent().ok_or("Missing destination parent.")?;
+        let (existing, suffix) = profile::resolve_source(parent)?;
+        Ok(Self {
+            ancestor: Directory::open_root(&existing)?,
+            missing: suffix.to_owned(),
+        })
+    }
+
+    pub(super) fn open(&self, parent: &Path) -> Result<ConfigDirectory> {
+        let mut path = parent
+            .ancestors()
+            .nth(self.missing.components().count())
+            .ok_or("Missing destination ancestor.")?
+            .to_owned();
+        #[cfg(target_os = "linux")]
+        linux::trusted_directory(&path)?;
+        let mut dir = self.ancestor.clone();
+        for name in self.missing.iter() {
+            if !dir.same_directory(&Directory::open_root(&path)?)? {
+                return Err("The confirmed destination parent changed.".into());
+            }
+            dir = dir.ensure_directory(name)?;
+            path.push(name);
+        }
+        let current = ConfigDirectory::open(parent)?;
+        if !current.directory().same_directory(&dir)? {
+            return Err("The confirmed destination parent changed.".into());
+        }
+        Ok(current)
+    }
+}
+
+fn binding(
+    source: &ConfigDirectory,
+    destination: &Path,
+    donor: &LegacyImport<'_>,
+    parent: &ConfirmedParent,
+    claim: Option<&Value>,
+) -> Result<String> {
+    let generation = json!([
+        "IFW desktop import offer v1",
+        source.logical_path(),
+        donor.settings().original_sha256(),
+        donor.source_generation()?,
+        destination,
+        parent.ancestor.directory_identity()?.to_bytes(),
+        parent.missing,
+        claim
+    ]);
+    Ok(editor::hex(
+        Sha256::digest(serde_json::to_vec(&generation)?).into(),
+    ))
+}
+
+/// Keep a normal pending-selection error when the named staging directory or its receipt is gone.
+fn staged_destination(claim: &Value, shipping: &Path) -> Result<Option<PathBuf>> {
+    if claim["version"] != 1 || claim["source"] != json!(shipping) {
+        return Ok(None);
+    }
+    let Some(destination) = claim["destination"]
+        .as_str()
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+    else {
+        return Ok(None);
+    };
+    #[cfg(target_os = "linux")]
+    linux::trusted_directory(&registry()?)?;
+    let parent = ConfigDirectory::open(destination.parent().ok_or("Missing destination parent.")?)?;
+    let name = destination.file_name().ok_or("Missing destination name.")?;
+    if parent.directory().entry_present(name)? {
+        return Ok(None);
+    }
+    let stage = super::stage_name(claim)?;
+    if !parent.directory().entry_present(stage)? {
+        return Ok(None);
+    }
+    let held = parent.directory().open_directory(stage)?;
+    if !super::matches_stage(&held, claim).unwrap_or(false) {
+        return Err(format!(
+            "Restore the original staged profile at {} before finishing the import.",
+            destination.with_file_name(stage).display()
+        )
+        .into());
+    }
+    Ok(Some(destination))
+}
+
+pub(in crate::legacy_import) fn verify(
+    expected: &str,
+    source: &ConfigDirectory,
+    destination: &Path,
+    donor: &LegacyImport<'_>,
+    claim: Option<&Value>,
+) -> Result<ConfirmedParent> {
+    let parent = ConfirmedParent::capture(destination)?;
+    if binding(source, destination, donor, &parent, claim)? != expected {
+        return Err(
+            "The import source or destination changed. Review the current paths before importing."
+                .into(),
+        );
+    }
+    Ok(parent)
+}
+
+pub(crate) fn discover() -> Result<Option<Value>> {
+    let shipping = shipping::installed_package_profile()?;
+    let default = profile::default_path()?;
+    let claim = registered()?;
+    let staged = if let Some(record) = &claim {
+        let Some(destination) = staged_destination(record, &shipping)? else {
+            return Ok(None);
+        };
+        Some(destination)
+    } else {
+        None
+    };
+    match std::fs::symlink_metadata(&shipping) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        value => {
+            value?;
+        }
+    }
+    let source = ConfigDirectory::open(&shipping)?;
+    let config = OsStr::new("config.yaml");
+    if !source.directory().entry_present(config)? {
+        return Ok(None);
+    }
+    #[cfg(target_os = "linux")]
+    linux::trusted_directory(&shipping)?;
+    let donor = LegacyImport::open(&source, profile::TEXT).map_err(|_| {
+        format!("Could not read the .NET profile at {}. Quit the old application and check its settings and database before trying again.", source.logical_path().display())
+    })?;
+    let destination = match staged {
+        Some(path) => {
+            check_generation(claim.as_ref().expect("staged import"), &donor)?;
+            path
+        }
+        None => available_destination(&default)?,
+    };
+    let token = binding(
+        &source,
+        &destination,
+        &donor,
+        &ConfirmedParent::capture(&destination)?,
+        claim.as_ref(),
+    )?;
+    let (path, selection) = match &claim {
+        Some(record) => (&destination, crate::selection::import_token(record)?),
+        None => (&default, "default".to_owned()),
+    };
+    Ok(Some(
+        json!({"path":path, "selection":selection, "importOffer":{
+            "source":shipping, "destination":destination, "token":token, "resume":claim.is_some()
+        }}),
+    ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn consent_binds_the_displayed_destination_and_the_original_donor_generation() {
+        let home = std::env::temp_dir().join(format!("ifw-offer-{}", std::process::id()));
+        fs::create_dir(&home).unwrap();
+        let data = home.join("data");
+        let source = ConfigDirectory::open(&home).unwrap();
+        fs::write(home.join("config.yaml"), "logging: {target: file}\n").unwrap();
+        let db_path = home.join("sync-state.db");
+        fs::write(&db_path, b"before").unwrap();
+        let default = data.join("immich-folder-watch-prototype");
+        let offered = available_destination(&default).unwrap();
+        assert_eq!(offered, data.join(BASE_NAME));
+        let current = || {
+            let donor = LegacyImport::open(&source, profile::TEXT).unwrap();
+            binding(
+                &source,
+                &offered,
+                &donor,
+                &ConfirmedParent::capture(&offered).unwrap(),
+                None,
+            )
+            .unwrap()
+        };
+        let original = current();
+        assert_eq!(current(), original);
+        assert!(!data.exists());
+        fs::write(&db_path, b"new generation").unwrap();
+        assert_ne!(current(), original);
+        let before_parent = current();
+        fs::create_dir(&data).unwrap();
+        assert_ne!(current(), before_parent);
+        fs::write(&offered, b"preserve occupant").unwrap();
+        assert_eq!(
+            available_destination(&default).unwrap(),
+            data.join(format!("{BASE_NAME}-2"))
+        );
+        assert_eq!(fs::read(&offered).unwrap(), b"preserve occupant");
+        drop(source);
+        fs::remove_dir_all(&home).unwrap();
+    }
+}

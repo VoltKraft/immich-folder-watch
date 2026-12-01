@@ -58,7 +58,7 @@ def run(args):
         reader_pins['flushObserverSha256'] = sha(fault_library)
         reader_mounts.append((fault_library, '/import-flush.so'))
         test_sources += [HERE / name for name in ('import_flush.c', 'import_flush.py', 'import_profile.py',
-                                                 'import_desktop.py', 'same_profile.py', 'deployment_switch.py')]
+                                                 'import_desktop.py', 'guided_import.py', 'same_profile.py', 'deployment_switch.py')]
         test_sources += [HERE.parent / 'worker_flow.py', QA / 'gui/desktop_input.py', QA / 'gui/native.py']
     test_sources += [HERE.parent / name for name in ('checkpoint.py', 'checkpoint_dates.py', 'checkpoint_deletion.py', 'sync_flow.py')]
     test_sources += [QA / 'instance/flatpak-apphost' / name for name in ('check.py', 'observe_apphost.py')]
@@ -79,7 +79,8 @@ def run(args):
                   outerNamespaces=HOST['namespaces'](), sourceArchiveSha256=sha(area / 'source.zip'),
                   publicRootsSha256=sha(public_roots), deploymentSwitch=args.deployment_switch,
                   sameProfile=args.same_profile, albumPoll=args.album_poll, importProfile=bool(args.import_profile),
-                  importFileLogs=args.import_file_logs, ordinaryLaunch=args.ordinary_launch)
+                  importFileLogs=args.import_file_logs, ordinaryLaunch=args.ordinary_launch,
+                  guidedImport=args.guided_import)
     HOST['save'](area / 'inputs.json', inputs)
     cmd = HOST['namespace'](area, HOST['LAUNCH'], None)
     (area / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
@@ -119,13 +120,15 @@ if __name__ == '__main__':
                         help='retain the signed desktop daily file and verify Rust logs beside it after import')
     parser.add_argument('--ordinary-launch', action='store_true',
                         help='start without a profile argument after import and check activation and recovery')
+    parser.add_argument('--guided-import', action='store_true',
+                        help='perform the first import and resume interrupted publication through the real GNOME editor')
     parser.add_argument('worker', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--dotnet', type=Path)
     parser.add_argument('--reader', type=Path)
     args = parser.parse_args()
-    if (args.import_file_logs or args.ordinary_launch) and not args.import_profile:
-        parser.error('--import-file-logs and --ordinary-launch require --import-profile')
+    if (args.import_file_logs or args.ordinary_launch or args.guided_import) and not args.import_profile:
+        parser.error('the import test options require --import-profile DESKTOP')
     if not (args.deployment_switch or args.same_profile or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
         parser.error('The writable shipping handover requires --dotnet and --reader')
     run(args)

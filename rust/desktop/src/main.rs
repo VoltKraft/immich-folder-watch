@@ -48,24 +48,51 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         "immich-folder-watch-worker"
     });
     let scheduled = background;
-    let profile = loop {
-        match controller::select_profile(
+    let mut election = None;
+    let (profile, desktop) = loop {
+        let controller::StartupSelection {
+            profile,
+            offer,
+            warning,
+        } = match controller::select_profile(
             &worker,
             selected.as_deref(),
             expected.as_deref(),
             scheduled,
         ) {
-            Ok(profile) => break profile,
+            Ok(selection) => selection,
             Err(error) => {
                 if !startup::retry(error)? {
                     return Ok(());
                 }
                 background = false;
+                continue;
+            }
+        };
+        let desktop = match election.take() {
+            Some((path, desktop)) if path == profile.path => desktop,
+            old => {
+                drop(old);
+                let Some(desktop) = platform::Desktop::elect(&profile.path, background)? else {
+                    return Ok(());
+                };
+                desktop
+            }
+        };
+        if offer.is_none() && warning.is_none() {
+            break (profile, desktop);
+        }
+        let (action, desktop) = startup::import(&worker, offer, warning, desktop)?;
+        match action {
+            startup::ImportDecision::Quit => return Ok(()),
+            startup::ImportDecision::Continue => break (profile, desktop),
+            startup::ImportDecision::Review => {}
+            startup::ImportDecision::Imported(destination, token) => {
+                selected = Some(destination);
+                expected = Some(token);
             }
         }
-    };
-    let Some(desktop) = platform::Desktop::elect(&profile.path, background)? else {
-        return Ok(());
+        election = Some((profile.path, desktop));
     };
     let visible = !background || !desktop.primary.tray_available();
     let initial = egui::Context::default();

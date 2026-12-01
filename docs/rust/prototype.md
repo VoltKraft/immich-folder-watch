@@ -9,8 +9,9 @@ desktop uses Vulkan and has been exercised in a native x64 GNOME Wayland
 session. Use a private test account on an isolated Immich server and synthetic
 media. Each platform archive includes the third-party notices.
 
-On first launch the application creates a separate per-user prototype profile
-unless this account has already completed an explicit .NET profile import.
+On first launch the desktop offers to import settings and sync history if it finds
+the installed .NET application’s profile. A fresh account opens a separate
+per-user prototype profile. After an import, the desktop opens the registered copy.
 To select another location, pass `--profile DIRECTORY` to the desktop. Choose
 a new directory beneath a private user directory, or an empty directory with
 owner-only access on Linux. The application keeps its settings and SQLite
@@ -229,8 +230,8 @@ exclusive handover and a consistent backup.
 
 Use a disposable local account and test media. Start with the profile created by
 the shipping MSI on Windows x64 or the shipping Flatpak on Linux x64 GNOME.
-Choose a new destination below an existing private directory on a local disk.
-The destination must be separate from the watched folders.
+Keep the destination on a local disk in a private directory separate from the
+watched folders.
 
 1. Choose **Quit** in the .NET application, including any other login sessions.
    Closing its window leaves the watcher running.
@@ -238,12 +239,27 @@ The destination must be separate from the watched folders.
    uninstall the Flatpak and keep its application data. For a per-user
    installation, run `flatpak uninstall --user io.github.voltkraft.immich-folder-watch`.
    Keep the Flatpak command-line tools installed for the Rust startup check.
-3. From the extracted Rust package run the appropriate pair of commands below.
-   Import finishes before the desktop starts monitoring. Repeating the import
-   for the same destination returns its existing receipt. If the machine or
-   importer stops during the switch, run the same import command again after
-   restarting. Keep the original data, the chosen destination and any
-   `ifw-import-*` staging directory in place until the import succeeds.
+3. Start the extracted Rust desktop normally. **Import your .NET profile?**
+   shows the detected source and proposed destination. The suggested name is
+   `immich-folder-watch-imported` beside the ordinary Rust profile. When the
+   name already exists, the desktop displays an available numbered sibling
+   such as `immich-folder-watch-imported-2`.
+4. Choose **Import profile** to copy the settings and sync history. The same
+   desktop opens the new profile and monitors its configured folders after the
+   copy succeeds. **Quit** closes the offer. **Continue without importing**
+   opens the independent Rust profile. Quit that desktop and launch it again
+   to return to the offer. Background launches and explicit `--profile`
+   starts use their selected profiles directly.
+5. If the displayed source changes or the destination becomes occupied before
+   confirmation, choose **Review paths again** and check the new offer.
+   After an interruption, keep the original, the destination location and
+   any `ifw-import-*` directory in place. If the copy was fully staged and
+   registered, an ordinary foreground start offers **Finish import** at the
+   original destination. Restore missing or changed files before retrying.
+
+To choose a different destination, use the worker and then launch the
+desktop. Choose a new directory below an existing private directory.
+Repeating the command for the same destination returns its existing receipt.
 
 Windows PowerShell:
 

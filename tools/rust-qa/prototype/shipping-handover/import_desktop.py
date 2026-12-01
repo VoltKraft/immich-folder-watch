@@ -49,6 +49,13 @@ def watcher_pid(app, worker):
     return None
 
 
+def saved_files(profile):
+    if not profile.exists():
+        return None
+    files = [profile/'active'/name for name in ('config.yaml', 'sync-state.db')]
+    return {p.name: (p.stat().st_ino, sha(p)) for p in files}
+
+
 def login_command(app, log, exe, worker, profile):
     from gi.repository import GioUnix
     tabs = ('button', 'toggle button', 'radio button', 'check box')
@@ -70,6 +77,7 @@ def damaged_selection(stack, exe, worker, root, profile, default, login):
     """Keep the original handles and contents verifiable while the saved path is missing."""
     claim = Path.home() / '.local/share/immich-folder-watch-imports/installed-profile-v1.json'
     receipt = (claim.stat().st_ino, sha(claim))
+    default_at_start = saved_files(default)
     selected = json.loads(subprocess.check_output([worker, 'select-profile']))
     assert selected['path'] == str(profile) and len(selected['selection']) == 64
     held = profile.with_name('import temporarily moved')
@@ -78,16 +86,15 @@ def damaged_selection(stack, exe, worker, root, profile, default, login):
     app = checked_start(stack, login, log)
     try:
         retry = control_in(app, log, 'Try again', 'button')
-        assert not default.exists() and not profile.exists() and watcher_pid(app, worker) is None
+        assert saved_files(default) == default_at_start and not profile.exists() and watcher_pid(app, worker) is None
         # A user can still explicitly open a distinct profile in the same login session.
         other_log = root / 'explicit-default.log'
         other = checked_start(stack, [exe, '--profile', default], other_log)
         control_in(other, other_log, 'Profile opened', 'label')
         assert Atspi.Action.do_action(control_in(other, other_log, 'Quit', 'button'), 0)
         assert other.wait(timeout=15) == 0
-        default_config = default / 'active/config.yaml'
-        default_state = default / 'active/sync-state.db'
-        before = {p.name: (p.stat().st_ino, sha(p)) for p in (default_config, default_state)}
+        before = saved_files(default)
+        assert before and (default_at_start is None or default_at_start == before)
         # A queued worker action must reject another valid profile at the elected path.
         shutil.copytree(default, profile)
         try:
@@ -97,7 +104,7 @@ def damaged_selection(stack, exe, worker, root, profile, default, login):
             assert attempt.returncode != 0 and not attempt.stdout and json.loads(attempt.stderr)['error']
             assert copied == {p.name: sha(p) for p in (profile/'active').iterdir() if p.is_file()}
         finally:
-            profile.rename(root / 'retained substituted profile')
+            profile.rename(profile.with_name('retained substituted profile'))
     finally:
         held.rename(profile)
     assert Atspi.Action.do_action(retry, 0)
@@ -105,7 +112,7 @@ def damaged_selection(stack, exe, worker, root, profile, default, login):
     watcher = wait_for(lambda: watcher_pid(app, worker), 12, 'Watcher after restoring the imported directory')
     assert holds_file(watcher, profile / 'active/sync-state.db')
     assert Atspi.Action.do_action(control_in(app, log, 'Quit', 'button'), 0) and app.wait(timeout=15) == 0
-    assert before == {p.name: (p.stat().st_ino, sha(p)) for p in (default_config, default_state)}
+    assert before == saved_files(default)
     original_claim = claim.with_suffix('.retained')
     claim.rename(original_claim)
     broken = root / 'malformed-claim.log'
@@ -125,7 +132,7 @@ def damaged_selection(stack, exe, worker, root, profile, default, login):
     assert after and holds_file(after, profile / 'active/sync-state.db')
     assert Atspi.Action.do_action(control_in(reopened, clean_log, 'Quit', 'button'), 0)
     assert reopened.wait(timeout=15) == 0
-    assert before == {p.name: (p.stat().st_ino, sha(p)) for p in (default_config, default_state)}
+    assert before == saved_files(default)
     assert receipt == (claim.stat().st_ino, sha(claim))
     return dict(missingTargetCreatedNothing=True, refusedSubstitutedProfile=attempt.returncode,
                 explicitDefaultPid=other.pid,
@@ -134,26 +141,31 @@ def damaged_selection(stack, exe, worker, root, profile, default, login):
                 defaultUntouched=before, claimUntouched=receipt)
 
 
-def trial(profile, added, ordinary=False):
+def start_shell(stack, root, name):
+    os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = os.environ['DBUS_SESSION_BUS_ADDRESS']
+    os.environ['WAYLAND_DISPLAY'] = 'ifw-import-test'
+    socket = Path(os.environ['XDG_RUNTIME_DIR']) / os.environ['WAYLAND_DISPLAY']
+    shell_log = root / (name + '.log')
+    shell = checked_start(stack, ['gnome-shell', '--wayland', '--headless', '--no-x11', '--virtual-monitor=1024x768',
+                                  '--wayland-display=' + socket.name], shell_log)
+    wait_for(lambda: check_alive(shell, shell_log) or socket.is_socket(), 18, 'GNOME did not open its Wayland socket')
+    subprocess.run(['gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path', '/org/a11y/bus',
+                    '--method', 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>'], check=True)
+
+
+def trial(profile, added, ordinary=False, guided=False):
     root = added.parent.parent
     exe = Path('/portable/immich-folder-watch')
     worker = exe.with_name('immich-folder-watch-worker')
     reports = []
     login = None
-    os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = os.environ['DBUS_SESSION_BUS_ADDRESS']
-    os.environ['WAYLAND_DISPLAY'] = 'ifw-import-test'
-    socket = Path(os.environ['XDG_RUNTIME_DIR']) / os.environ['WAYLAND_DISPLAY']
     with ExitStack() as stack:
-        shell_log = root / 'gnome-shell.log'
-        shell = checked_start(stack, ['gnome-shell', '--wayland', '--headless', '--no-x11', '--virtual-monitor=1024x768',
-                                      '--wayland-display=' + socket.name], shell_log)
-        wait_for(lambda: check_alive(shell, shell_log) or socket.is_socket(), 18, 'GNOME did not open its Wayland socket')
-        subprocess.run(['gdbus', 'call', '--session', '--dest', 'org.a11y.Bus', '--object-path', '/org/a11y/bus',
-                        '--method', 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>'], check=True)
+        start_shell(stack, root, 'gnome-shell')
         explicit = ['--profile', str(profile)]
         default = Path(os.environ.get('XDG_DATA_HOME', Path.home() / '.local/share')) / 'immich-folder-watch-prototype'
+        default_at_start = saved_files(default)
         if ordinary:
-            assert not default.exists()
+            assert (default_at_start is not None) == guided
         for start in range(2):
             log = root / f'rust-desktop-{start + 1}.log'
             arguments = ([] if start == 0 else ['--background']) if ordinary else explicit
@@ -163,7 +175,7 @@ def trial(profile, added, ordinary=False):
                 return control_in(app, log, name, role)
 
             def active_or_wrong_profile():
-                if ordinary and default.exists():
+                if ordinary and (default.exists() != (default_at_start is not None)):
                     raise AssertionError('The ordinary editor created the default profile after a confirmed import')
                 return watcher_pid(app, worker)
 
@@ -172,7 +184,7 @@ def trial(profile, added, ordinary=False):
                 # Foreground activations from both spellings must reach the running instance.
                 for args in ([], explicit):
                     subprocess.run([exe, *args], check=True, timeout=12, capture_output=True)
-                    assert app.poll() is None and watcher_pid(app, worker) == watcher and not default.exists()
+                    assert app.poll() is None and watcher_pid(app, worker) == watcher and saved_files(default) == default_at_start
                 database = profile / 'active/sync-state.db'
                 wait_for(lambda: holds_file(watcher, database), 5, 'The watcher did not hold the imported database')
             control('Stop watching', 'button')
@@ -196,4 +208,4 @@ def trial(profile, added, ordinary=False):
 
 
 if __name__ == '__main__':
-    trial(Path(sys.argv[1]), Path(sys.argv[2]), '--ordinary-launch' in sys.argv[3:])
+    trial(Path(sys.argv[1]), Path(sys.argv[2]), '--ordinary-launch' in sys.argv[3:], '--guided-import' in sys.argv[3:])

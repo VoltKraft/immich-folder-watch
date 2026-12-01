@@ -58,6 +58,10 @@ For [read-only profile inspection](docs/rust/prototype.md#inspect-a-net-test-pro
 exercise the ordinary worker beside a [synthetic active SQLite writer](tools/rust-qa/prototype/inspect_legacy.py).
 For the [x64 installed-profile switch](docs/rust/prototype.md#switch-from-the-installed-net-application),
 verify retirement of the original package, the first Rust scan and a second launch with the same imported state.
+For changes to the first-import dialog, exercise `--guided-import` with
+the signed Flatpak donor and the guided switch on the local Windows guest.
+Check the source and destination shown before consent, refusal while the old
+package is installed, and reopening the imported transfer history.
 When changing desktop profile selection, use the signed Flatpak switch with
 `--ordinary-launch` and the [local Windows switch](tools/rust-qa/prototype/shipping-handover/windows/README.md#ordinary-launch-after-a-manual-profile-import).
 Check foreground and background launch, explicit activation of the same editor

@@ -10,7 +10,7 @@
   [Directory.Build.props](../Directory.Build.props), delivers the verified MSI
   protection and WinGet metadata correction. Deployed installations remain
   separate evidence.
-- Brief revision: `IFW-BRIEF-20261201-02`.
+- Brief revision: `IFW-BRIEF-20261201-03`.
 - Rust rewrite branch: `rewrite/rust`, selected by the user on 2026-11-14 for
   all subsequent rewrite work. Planning commit `c123ce9` is preserved there;
   local `main` retains the preceding shipping baseline `19dcbaf`.
@@ -74,6 +74,11 @@ without arguments should reopen that selected copy. Foreground activation
 and background start should reach the same profile. A missing or invalid
 registered import should offer recovery in the desktop. An explicit
 `--profile` remains available for separate profiles.
+On the first foreground launch, a user with a retained MSI or Flatpak profile
+can confirm the initial import from the desktop. Show the source and proposed
+destination before creating the copy. A refusal must keep the original
+settings and synchronization history recoverable. An interrupted publication
+may resume from the desktop when the original staging identity can be verified.
 [Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
 
 Known cosmetic defects and platform-specific refinements can accompany the

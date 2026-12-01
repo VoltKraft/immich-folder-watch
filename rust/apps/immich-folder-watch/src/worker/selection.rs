@@ -14,6 +14,12 @@ pub(super) struct Selection {
     imported: Option<Profile>,
 }
 
+pub(super) fn import_token(record: &Value) -> Result<String> {
+    Ok(editor::hex(
+        Sha256::digest(serde_json::to_vec(record)?).into(),
+    ))
+}
+
 impl Selection {
     fn ordinary(path: PathBuf, token: Option<&str>) -> Self {
         Self {
@@ -76,7 +82,7 @@ impl Selection {
                 if !path.is_absolute() {
                     return Err("The registered import has no absolute destination.".into());
                 }
-                let token = editor::hex(Sha256::digest(serde_json::to_vec(&record)?).into());
+                let token = import_token(&record)?;
                 if expected.is_some_and(|earlier| earlier != token) {
                     return Err("The registered import changed. Reopen the desktop to select the current profile.".into());
                 }

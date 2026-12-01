@@ -51,6 +51,23 @@ fn ordinary_selection_is_read_only_and_an_invalid_claim_never_bootstraps_a_subst
     let home = Home::new();
     let initial = home.read(&["select-profile"]);
     assert_eq!(initial["selection"], "default");
+    assert_eq!(home.read(&["select-profile", "--offer-import"]), initial);
+    let source = home
+        .0
+        .join(".var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch");
+    fs::create_dir_all(source.join("config.yaml")).unwrap();
+    // An unusable donor leaves the ordinary default available, including for a
+    // foreground second launch. The worker must not bootstrap it while looking.
+    let warning = home.read(&["select-profile", "--offer-import"]);
+    assert_eq!(warning["selection"], "default");
+    assert!(warning["importWarning"].is_string());
+    assert_eq!(home.read(&["select-profile", "--background"]), initial);
+    assert!(
+        !home
+            .run(&["--profile", "/unused", "select-profile", "--offer-import"])
+            .status
+            .success()
+    );
     let default = initial["path"].as_str().unwrap();
     let registry = home.0.join(".local/share/immich-folder-watch-imports");
     assert!(!registry.exists() && !Path::new(default).exists());
@@ -103,6 +120,12 @@ fn ordinary_selection_is_read_only_and_an_invalid_claim_never_bootstraps_a_subst
     fs::rename(explicit, missing).unwrap();
     let original = fs::read(Path::new(missing).join("active/config.yaml")).unwrap();
     assert!(!home.run(&["select-profile"]).status.success());
+    assert!(
+        !home
+            .run(&["select-profile", "--offer-import"])
+            .status
+            .success()
+    );
     assert_eq!(
         fs::read(Path::new(missing).join("active/config.yaml")).unwrap(),
         original

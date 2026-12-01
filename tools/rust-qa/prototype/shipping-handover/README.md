@@ -40,6 +40,14 @@ with the stopped profile temporarily moved, checks that a queued worker
 rejects a substitute at the same path and retries after restoring the original.
 It also exercises a malformed claim with a separate default profile already present.
 
+Add `--guided-import` to perform the initial handover through the foreground
+editor. The GNOME observer reads both displayed paths and confirms a refusal
+while the signed Flatpak is installed. After uninstall it closes the offer
+once, introduces a file at the displayed destination and checks that the file
+survives. It then confirms the new suggestion, observes the original clock
+in the same desktop process and reopens the authenticated staging directory
+through **Finish import**. Each phase retains the original .NET files.
+
 In the private installation the signed 3.0.4 desktop receives synthetic settings with a relative media path and uploads the first photo. The Rust worker must refuse the import while the Flatpak runs and after Quit while it remains installed. The fixture then uninstalls the Flatpak with its data retained. The ordinary `import-legacy` command copies the settings and database into one fresh destination. The observer compares the original YAML bytes, all four SQLite tables and the saved transfer time. It returns the published directory to its recorded staging name to reproduce an interrupted rename. A retry must preserve an occupied destination and publish the original staged directory once the destination is free. Repeating the command must reopen the same profile. A second destination must be refused.
 
 The ordinary Rust desktop opens the imported profile under GNOME Wayland, automatically starts its watcher, uploads a second photo and quits through the visible editor. A second launch checks that both files are already synchronized. A later import request must preserve the new rows. With both desktops closed, the fixture exports the post-transfer checkpoint, retains the original .NET profile separately and places the exported pair at the installed application's usual location. It reinstalls the signed Flatpak, checks that the imported Rust worker refuses a scan and reopens the checkpoint in .NET. Both media files remain present. The peer must have received exactly one upload per photo across the complete switch and return.

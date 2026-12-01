@@ -35,6 +35,18 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Server reachable" => "Server erreichbar",
         "Server unreachable" => "Server nicht erreichbar",
         "Use default log directory" => "Standard-Protokollordner verwenden",
+        "Import your .NET profile?" => "Vorhandenes .NET-Profil übernehmen?",
+        "Finish your .NET profile import?" => "Übernahme des .NET-Profils abschließen?",
+        "Existing .NET profile" => "Vorhandenes .NET-Profil",
+        "Rust profile destination" => "Ziel für das Rust-Profil",
+        "Quit the .NET app in all sessions and uninstall it, keeping its app data. Rust will open a writable copy of its settings and sync history and monitor its configured folders." => {
+            "Beenden Sie die .NET-App in allen Sitzungen und deinstallieren Sie sie. Behalten Sie die Anwendungsdaten. Rust öffnet eine beschreibbare Kopie der Einstellungen und des Synchronisierungsverlaufs und überwacht die konfigurierten Ordner."
+        }
+        "Import profile" => "Profil übernehmen",
+        "Finish import" => "Übernahme abschließen",
+        "Review paths again" => "Pfade erneut prüfen",
+        "Continue without importing" => "Ohne Übernahme fortfahren",
+        "Importing profile…" => "Profil wird übernommen…",
         "Could not open the saved profile" => {
             "Das gespeicherte Profil konnte nicht geöffnet werden"
         }

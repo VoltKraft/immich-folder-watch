@@ -163,7 +163,7 @@ impl Profile {
             .is_ok_and(|bytes| bytes == SIGNATURE)
     }
 
-    fn signature(directory: &Directory) -> std::io::Result<Vec<u8>> {
+    pub(super) fn signature(directory: &Directory) -> std::io::Result<Vec<u8>> {
         let mut signature = Vec::new();
         directory
             .open_single_link_file(OsStr::new(MARKER))?

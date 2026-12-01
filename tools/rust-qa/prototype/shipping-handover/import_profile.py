@@ -18,6 +18,76 @@ from same_profile import rows, worker
 from session import wait_for
 
 
+def desktop_run(root, tag, script, *args, environment=None):
+    runtime = Path('/tmp') / (tag + '-runtime')
+    runtime.mkdir(mode=0o700)
+    env = dict(os.environ if environment is None else environment, XDG_RUNTIME_DIR=str(runtime), XDG_SESSION_TYPE='wayland', XDG_CURRENT_DESKTOP='GNOME',
+               GSETTINGS_BACKEND='keyfile', GIO_USE_VFS='local', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon')
+    for key in ('DISPLAY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'DBUS_SYSTEM_BUS_ADDRESS'):
+        env.pop(key, None)
+    with (root / (tag + '.log')).open('x') as log:
+        subprocess.run(['dbus-run-session', '--config-file=/usr/share/dbus-1/session.conf', '--', '/usr/bin/python3',
+                        '-B', '/prototype/shipping-handover/' + script, *args], env=env, stdout=log, stderr=subprocess.STDOUT,
+                       check=True, timeout=150)
+
+
+def resume_interrupted(root, profile, clock):
+    """Reserve a real staged import before its first publication or worker start."""
+    home = Path('/tmp/guided-resume-home')
+    donor = home / profile.relative_to(Path.home())
+    shutil.copytree(profile, donor)
+    data = home/'.local/share'
+    data.mkdir(mode=0o700, parents=True)
+    env = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(data), XDG_CONFIG_HOME=str(home/'.config'))
+    source_files = {p.name: (p.stat().st_ino, sha(p)) for p in (donor/'config.yaml', donor/'sync-state.db')}
+    base = data/'immich-folder-watch-imported'
+    dest = base.with_name(base.name + '-2')
+    registry = data/'immich-folder-watch-imports'
+    claim = registry/'installed-profile-v1.json'
+    default = data/'immich-folder-watch-prototype'
+    subprocess.run(['/worker', '--profile', default, 'describe'], capture_output=True, check=True, env=env)
+    cmd = ['/worker', '--profile', dest, 'import-legacy', donor]
+    fault = dict(env, LD_PRELOAD='/import-flush.so', IFW_TEST_FLUSH_DIRECTORY=str(registry),
+                 IFW_TEST_FLUSH_WITNESS=str(claim), LC_ALL='C')
+    cut = subprocess.run(cmd, capture_output=True, env=fault, timeout=20)
+    assert cut.returncode and 'os error 5' in json.loads(cut.stderr)['error']
+    record = json.loads(claim.read_bytes())
+    pending = dest.with_name(record['stagingName'])
+    identity = pending.stat()
+    assert not dest.exists() and json.loads((pending/'legacy-import.json').read_bytes()) == record
+    state = pending/'active/sync-state.db'
+    original = state.with_suffix('.retained')
+    state.rename(original)
+    try:
+        missing = subprocess.run(cmd, env=env, capture_output=True, timeout=15)
+        assert missing.returncode and not missing.stdout and not dest.exists() and not state.exists()
+    finally:
+        original.rename(state)
+    with state.open('r+b') as staged_db:
+        # Change only the SQLite application ID in this synthetic, unopened file.
+        staged_db.seek(68)
+        application_id = staged_db.read(4)
+        assert len(application_id) == 4
+        try:
+            staged_db.seek(68)
+            staged_db.write(bytes([application_id[0] ^ 1]) + application_id[1:])
+            staged_db.flush()
+            changed = subprocess.run(cmd, env=env, capture_output=True, timeout=15)
+            assert changed.returncode and not changed.stdout and not dest.exists()
+        finally:
+            staged_db.seek(68)
+            staged_db.write(application_id)
+    desktop_run(root, 'guide-session-resume', 'guided_import.py', str(root), str(donor), str(base),
+                'resume', environment=env)
+    result = json.loads((root/'guided-resume.json').read_bytes())
+    assert os.path.samestat(identity, dest.stat()) and not pending.exists()
+    assert result['clock'].endswith(clock) and result['receiptSha256'] == sha(claim)
+    assert json.loads((dest/'legacy-import.json').read_bytes()) == record
+    assert source_files == {p.name: (p.stat().st_ino, sha(p)) for p in (donor/'config.yaml', donor/'sync-state.db')}
+    return dict(result, interrupted=json.loads(cut.stderr)['error'], missingStageDatabase=json.loads(missing.stderr)['error'],
+                changedStageDatabase=json.loads(changed.stderr)['error'])
+
+
 def trial(root, profile, launch, ref, pins):
     fixture = runpy.run_path('/prototype/worker_flow.py')
     media = root / 'media'
@@ -27,7 +97,11 @@ def trial(root, profile, launch, ref, pins):
     original.write_bytes(b'original uploaded by the signed desktop\n')
     profile.mkdir(mode=0o700, parents=True)
     config, state = profile / 'config.yaml', profile / 'sync-state.db'
-    destination = root / 'portable profile'
+    guided = {}
+    data = Path(os.environ.get('XDG_DATA_HOME', Path.home()/'.local/share'))
+    base = data / 'immich-folder-watch-imported'
+    # The guided case preserves a file occupying the first suggestion.
+    destination = base.with_name(base.name + '-2') if pins.get('guidedImport') else root / 'portable profile'
     rust = ['/worker', '--profile', str(destination)]
     active = destination / 'active'
     refused = {}
@@ -42,6 +116,11 @@ def trial(root, profile, launch, ref, pins):
 
     def retained_source(where=profile):
         return {p.name: (p.stat().st_ino, sha(p)) for p in (where / config.name, where / state.name)}
+
+    def guide(stage):
+        desktop_run(root, 'guide-session-' + stage, 'guided_import.py', str(root), str(profile), str(base), stage)
+        guided[stage] = json.loads((root / ('guided-' + stage + '.json')).read_bytes())
+        assert retained_source() == initial and rows(state, immutable=True) == initial_rows
 
     with ExitStack() as stack:
         peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), fixture['Peer']))
@@ -86,6 +165,8 @@ def trial(root, profile, launch, ref, pins):
         initial_rows = rows(state, immutable=True)
         clock, = initial_rows['sync_account_status']
         reject('installedAfterQuit')
+        if pins.get('guidedImport'):
+            guide('installed')
         setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])
         assert not output(['flatpak', '--user', 'list', '--app', '--columns=ref'])
         assert retained_source() == initial
@@ -124,26 +205,38 @@ def trial(root, profile, launch, ref, pins):
             fresh_profile = {p.name: sha(p) for p in (default/'active/config.yaml', default/'active/sync-state.db')}
 
         flushes = flush_trial(profile)
-        receipt, = worker(rust, 'import-legacy', profile)
-        # Reconstruct the durable-reservation point immediately before the final
-        # rename. Only the identity named in that reservation may be published.
+        if pins.get('guidedImport'):
+            guide('confirm')
+            assert guided['confirm']['clock'].endswith(clock['last_successful_sync_utc'])
+            receipt = {'importedProfile': json.loads((destination/'legacy-import.json').read_bytes()), 'via': 'desktop'}
+        else:
+            receipt, = worker(rust, 'import-legacy', profile)
+            assert not receipt['alreadyImported']
         original_dir = destination.stat()
-        stage_name = receipt['importedProfile']['stagingName']
-        assert stage_name.startswith('ifw-import-') and Path(stage_name).name == stage_name
-        pending = destination.with_name(stage_name)
-        assert not pending.exists()
-        destination.rename(pending)
-        destination.mkdir(mode=0o700)
-        occupied = destination / 'unrelated.txt'
-        occupied.write_bytes(b'preserve this occupied destination')
-        conflict = subprocess.run([*rust, 'import-legacy', profile], capture_output=True, timeout=15)
-        assert conflict.returncode != 0 and occupied.read_bytes() == b'preserve this occupied destination'
-        assert os.path.samestat(original_dir, pending.stat()) and retained_source() == initial
-        occupied.unlink()
-        destination.rmdir()
+        if pins.get('guidedImport'):
+            guided['resume'] = resume_interrupted(root, profile, clock['last_successful_sync_utc'])
+            assert guided['installed']['separateDefault'] == guided['confirm']['separateDefault']
+        else:
+            # Reconstruct the durable-reservation point immediately before the final
+            # rename. Only the identity named in that reservation may be published.
+            stage_name = receipt['importedProfile']['stagingName']
+            assert stage_name.startswith('ifw-import-') and Path(stage_name).name == stage_name
+            pending = destination.with_name(stage_name)
+            assert not pending.exists()
+            destination.rename(pending)
+            destination.mkdir(mode=0o700)
+            occupied = destination / 'unrelated.txt'
+            occupied.write_bytes(b'preserve this occupied destination')
+            conflict = subprocess.run([*rust, 'import-legacy', profile], capture_output=True, timeout=15)
+            assert conflict.returncode != 0 and occupied.read_bytes() == b'preserve this occupied destination'
+            assert os.path.samestat(original_dir, pending.stat()) and retained_source() == initial
+            occupied.unlink()
+            destination.rmdir()
         resumed, = worker(rust, 'import-legacy', profile)
         assert resumed['alreadyImported'] and resumed['importedProfile'] == receipt['importedProfile']
-        assert not pending.exists() and os.path.samestat(original_dir, destination.stat())
+        assert os.path.samestat(original_dir, destination.stat())
+        if not pins.get('guidedImport'):
+            assert not pending.exists()
         assert sha(active / 'config.yaml') == initial[config.name][1]
         assert not config.samefile(active / 'config.yaml') and not state.samefile(active / state.name)
         assert rows(active / state.name, immutable=not (active / 'sync-state.db-wal').exists()) == initial_rows
@@ -167,22 +260,14 @@ def trial(root, profile, launch, ref, pins):
             assert not list(inside.iterdir()) and peer.uploads == [original.read_bytes()]
             protected[spelling] = diagnostic
         repeat, = worker(rust, 'import-legacy', profile)
-        assert not receipt['alreadyImported'] and repeat['alreadyImported'] and repeat['importedProfile'] == receipt['importedProfile']
+        assert repeat['alreadyImported'] and repeat['importedProfile'] == receipt['importedProfile']
         other = root / 'second portable profile'
         duplicate = subprocess.run(['/worker', '--profile', other, 'import-legacy', profile], capture_output=True, timeout=15)
         assert duplicate.returncode != 0 and not other.exists() and retained_source() == initial
         peer.upload_receipt = {'id': 'rust-id'}
-        runtime = Path('/tmp/rust-desktop-runtime')
-        runtime.mkdir(mode=0o700)
-        env = dict(os.environ, XDG_RUNTIME_DIR=str(runtime), XDG_SESSION_TYPE='wayland', XDG_CURRENT_DESKTOP='GNOME',
-                   GSETTINGS_BACKEND='keyfile', GIO_USE_VFS='local', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon')
-        for variable in ('DISPLAY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'DBUS_SYSTEM_BUS_ADDRESS'):
-            env.pop(variable, None)
-        with (root / 'gnome-session.log').open('x') as log:
-            subprocess.run(['dbus-run-session', '--config-file=/usr/share/dbus-1/session.conf', '--', '/usr/bin/python3',
-                            '-B', '/prototype/shipping-handover/import_desktop.py', str(destination), str(added),
-                            *(['--ordinary-launch'] if pins.get('ordinaryLaunch') else [])],
-                           env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=150)
+        desktop_run(root, 'gnome-session', 'import_desktop.py', str(destination), str(added),
+                    *(['--ordinary-launch'] if pins.get('ordinaryLaunch') else []),
+                    *(['--guided-import'] if pins.get('guidedImport') else []))
         gui = json.loads((root / 'gnome.json').read_bytes())
         assert gui['guiSha256'] == pins['desktopSha256'] and gui['workerSha256'] == pins['workerSha256']
         if log_check:
@@ -256,7 +341,7 @@ def trial(root, profile, launch, ref, pins):
         assert peer.uploads == [original.read_bytes(), added.read_bytes()]
         stale = subprocess.run([*rust, 'scan'], text=True, capture_output=True, timeout=15)
         assert stale.returncode != 0 and 'changed since handover' in json.loads(stale.stderr)['error']
-    return dict(importReceipt=receipt, rejections=refused, directoryFlushes=flushes, refusedSavedSourceInDonor=protected,
+    return dict(importReceipt=receipt, rejections=refused, directoryFlushes=flushes, refusedSavedSourceInDonor=protected, guided=guided,
                 identicalRepeat=True, refusedSecondCopy=True, defaultBeforeImport=fresh_profile,
                 refusedScanAfterReinstall=True, refusedOtherRuntimeAfterUninstall=True, before=initial_rows, importedAfterRestart=after,
                 sourceAfterRustExit=initial, interruptedRenameRecovered=True, occupiedDestinationPreserved=True,

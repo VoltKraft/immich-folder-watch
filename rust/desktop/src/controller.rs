@@ -42,18 +42,61 @@ fn profile_args(command: &mut Command, path: Option<&Path>, selection: Option<&s
     }
 }
 
-pub(crate) fn select_profile(
-    worker: &Path,
-    path: Option<&Path>,
-    expected: Option<&str>,
-    background: bool,
-) -> Result<SelectedProfile, String> {
-    let mut command = worker_command(worker);
-    profile_args(&mut command, path, expected);
-    command.arg("select-profile");
-    if background {
-        command.arg("--background");
+#[derive(Clone)]
+pub(crate) struct ImportOffer {
+    pub source: PathBuf,
+    pub destination: PathBuf,
+    pub resume: bool,
+    token: String,
+}
+
+fn confirmed_token(value: &Value) -> Result<String, String> {
+    value
+        .as_str()
+        .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+        .map(str::to_owned)
+        .ok_or_else(|| "Invalid import selection identity".into())
+}
+
+impl ImportOffer {
+    fn read(value: &Value) -> Result<Self, String> {
+        let path = |key: &str| {
+            value[key]
+                .as_str()
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .ok_or("Invalid import path")
+        };
+        Ok(Self {
+            source: path("source")?,
+            destination: path("destination")?,
+            resume: value["resume"].as_bool().ok_or("Invalid import offer")?,
+            token: confirmed_token(&value["token"])?,
+        })
     }
+
+    pub(crate) fn confirm(&self, worker: &Path) -> Result<String, String> {
+        let mut command = worker_command(worker);
+        command
+            .arg("--profile")
+            .arg(&self.destination)
+            .arg("import-legacy")
+            .arg(&self.source)
+            .arg("--expect-offer")
+            .arg(&self.token);
+        let value = query(&mut command)?;
+        if value["importedProfile"]["destination"]
+            .as_str()
+            .map(Path::new)
+            != Some(&self.destination)
+        {
+            return Err("The import returned a different destination".into());
+        }
+        confirmed_token(&value["selection"])
+    }
+}
+
+fn query(command: &mut Command) -> Result<Value, String> {
     let output = command
         .stdin(Stdio::null())
         .output()
@@ -61,8 +104,36 @@ pub(crate) fn select_profile(
     if !output.status.success() {
         return Err(read_diagnostics(&*output.stderr));
     }
-    let value: Value =
-        serde_json::from_slice(&output.stdout).map_err(|_| "Invalid profile selection response")?;
+    serde_json::from_slice(&output.stdout).map_err(|_| "Invalid profile selection response".into())
+}
+
+pub(crate) struct StartupSelection {
+    pub profile: SelectedProfile,
+    pub offer: Option<ImportOffer>,
+    pub warning: Option<String>,
+}
+
+pub(crate) fn select_profile(
+    worker: &Path,
+    path: Option<&Path>,
+    expected: Option<&str>,
+    background: bool,
+) -> Result<StartupSelection, String> {
+    let mut command = worker_command(worker);
+    profile_args(&mut command, path, expected);
+    command.arg("select-profile");
+    if background {
+        command.arg("--background");
+    }
+    if !background && path.is_none() && expected.is_none() {
+        command.arg("--offer-import");
+    }
+    let value = query(&mut command)?;
+    let offer = value
+        .get("importOffer")
+        .map(ImportOffer::read)
+        .transpose()?;
+    let warning = value["importWarning"].as_str().map(str::to_owned);
     let selected = value["path"]
         .as_str()
         .map(PathBuf::from)
@@ -78,9 +149,13 @@ pub(crate) fn select_profile(
         }
         _ => return Err("Invalid profile selection identity".into()),
     };
-    Ok(SelectedProfile {
-        path: selected,
-        selection,
+    Ok(StartupSelection {
+        profile: SelectedProfile {
+            path: selected,
+            selection,
+        },
+        offer,
+        warning,
     })
 }
 

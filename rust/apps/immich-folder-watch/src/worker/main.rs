@@ -582,6 +582,16 @@ async fn run() -> Result<()> {
         .ok_or(USAGE)?;
     if verb == "import-legacy" {
         let source = PathBuf::from(args.next().filter(|s| !s.is_empty()).ok_or(USAGE)?);
+        let offer = match args.next() {
+            None => None,
+            Some(arg) if arg == "--expect-offer" => Some(
+                args.next()
+                    .and_then(|s| s.into_string().ok())
+                    .filter(|s| s.len() == 64 && s.bytes().all(|c| c.is_ascii_hexdigit()))
+                    .ok_or(USAGE)?,
+            ),
+            _ => return Err(USAGE.into()),
+        };
         if args.next().is_some() {
             return Err(USAGE.into());
         }
@@ -592,19 +602,40 @@ async fn run() -> Result<()> {
             Some(path) => path,
             None => profile::default_path()?,
         };
-        return emit(legacy_import::import(&source, &destination)?);
+        let mut result = legacy_import::import(&source, &destination, offer.as_deref())?;
+        if offer.is_some() {
+            result["selection"] = json!(selection::import_token(&result["importedProfile"])?);
+        }
+        return emit(result);
     }
     let select = |scheduled| {
         selection::Selection::resolve(profile.as_deref(), expected.as_deref(), scheduled)
     };
     if verb == "select-profile" {
-        let scheduled = match args.next() {
-            None => false,
-            Some(arg) if arg == "--background" => true,
+        let (scheduled, offer) = match args.next() {
+            None => (false, false),
+            Some(arg) if arg == "--background" => (true, false),
+            Some(arg) if arg == "--offer-import" && profile.is_none() && expected.is_none() => {
+                (false, true)
+            }
             _ => return Err(USAGE.into()),
         };
         if args.next().is_some() {
             return Err(USAGE.into());
+        }
+        if offer {
+            match legacy_import::offer::discover() {
+                Ok(Some(proposal)) => return emit(proposal),
+                Ok(None) => {}
+                Err(error) if legacy_import::registered()?.is_none() => {
+                    let mut normal = select(false)?.description()?;
+                    if normal["selection"] == "default" {
+                        normal["importWarning"] = json!(error.to_string());
+                    }
+                    return emit(normal);
+                }
+                Err(error) => return Err(error),
+            }
         }
         return emit(select(scheduled)?.description()?);
     }

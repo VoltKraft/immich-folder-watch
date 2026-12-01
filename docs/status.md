@@ -2,6 +2,20 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### First .NET import through the desktop
+
+The `52b44ec` package reopened a confirmed import on both platforms. On a
+fresh GNOME account with a real signed Flatpak 3.0.4 donor and no prior
+registration, the ordinary launch had no control for starting the import.
+The native control log is
+`artifacts/rust/prototype/52b44ec/gnome-guided-import-control/run/guide-session-installed.log`
+(SHA-256 `4f2a29c5ca3d86e55480ca07fa80ce7d1fbe9a8f08e554d5a43ed56a2b3ab197`).
+On the local Windows x64 VM the same build opened an empty prototype profile
+while the retired WPF donor was available. Its original settings, database
+and transfer time survived the attempt. The host replay is
+`artifacts/rust/local-windows-server-2025-x64/20261201/guided-retired-52b44ec/verified.json`
+(SHA-256 `2d73291f8ed58e6167277fb6d96c2951e42b89bc3dbe249fea84c159a2eb8694`).
+
 ### Opening the imported profile from the normal desktop launcher
 
 On both native desktops the `5586e83` editor opened an empty default profile
