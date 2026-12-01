@@ -55,6 +55,17 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+For last-link observations at `ae21e02`, two offline Fedora x64
+resolutions reproduced all 20 files for the four targets. The receipt
+has SHA-256 `c9070c0fa3041e75f7018169973720d89dd1c2ec8d10f0c0822fd37224dac1c4`.
+Compared with `5418da6`, the three first-party inventories changed two
+safe-fs source digests and added three files for unlink observation.
+Two clean builds produced the same inventory worker, SHA-256
+`a181979da68ae22eeabde1d8ecb9e8fa853821847f1bc755c99c16a846a10781`.
+In a private X11 session the hidden worker found a new synthetic file
+in 3.974 seconds and the editor reopened its original window. The
+comparison is in `artifacts/rust/large-album-unlink-selection-01/source-replay.json`.
+
 For installed-profile publication at `5418da6`, two offline Fedora x64
 resolutions reproduced all 20 files of the four-target selection. Both receipts
 have SHA-256 `83718e4e1da22b25ccad3a1ed24594d3156166450c05d41452abac1baa03c749`.
