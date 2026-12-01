@@ -968,10 +968,7 @@ impl Source {
         for remote in files {
             let canonical = self.path_key(&remote.path);
             if remote.present {
-                self.rename_index.saw_name(&canonical);
-                if let Some(obs) = self.confirmed.get_mut(&canonical) {
-                    obs.saw_live_name();
-                }
+                self.observe_live_name(&canonical);
             }
             if deferred_renames.contains(&canonical) {
                 continue;
@@ -1012,7 +1009,7 @@ impl Source {
             if let Some(row) = row.filter(|r| {
                 r.status == EntryStatus::Synchronized
                     && r.asset_id.as_deref() == Some(&remote.asset.id)
-            }) && !entry_present(&root, &remote.path)?
+            }) && !self.mapped_entry_present(&root, &remote.path, &canonical)?
             {
                 self.blocked.insert(canonical.clone());
                 let unique = locations[&remote.asset.id] == 1 && mapped_ids[&remote.asset.id] == 1;
@@ -1074,8 +1071,9 @@ impl Source {
             return Err(problem("watch root changed during inventory"));
         }
         // A missing mapped file may be a local deletion. Never recreate it on a poll.
+        let key = self.path_key(&remote.path);
         if row.is_some_and(|r| r.status == EntryStatus::Synchronized)
-            && !entry_present(root, &remote.path)?
+            && !self.mapped_entry_present(root, &remote.path, &key)?
         {
             return Err(problem(
                 "mapped local file is missing; remote original retained",
@@ -1087,6 +1085,9 @@ impl Source {
         };
         let present = parent.entry_present(name)?;
         if present != remote.present {
+            if present {
+                self.observe_live_name(&key);
+            }
             return Err(problem(
                 "local filename changed since remote inventory; both originals retained",
             ));
@@ -1097,7 +1098,6 @@ impl Source {
         let witness;
         let fingerprint = if present {
             let mut held = parent.open_file(name)?;
-            let key = self.path_key(&remote.path);
             self.rename_index.check_occupant(&key, &held);
             if let Some(obs) = self.confirmed.get_mut(&key) {
                 obs.check_occupant(held.identity());
@@ -1235,6 +1235,26 @@ impl Source {
         })
     }
 
+    fn mapped_entry_present(
+        &mut self,
+        root: &Directory,
+        relative: &Path,
+        key: &Path,
+    ) -> io::Result<bool> {
+        let present = entry_present(root, relative)?;
+        if present {
+            self.observe_live_name(key);
+        }
+        Ok(present)
+    }
+
+    fn observe_live_name(&mut self, key: &Path) {
+        self.rename_index.saw_name(key);
+        if let Some(obs) = self.confirmed.get_mut(key) {
+            obs.saw_live_name();
+        }
+    }
+
     fn observe_album_membership(&mut self, remote: &RemoteFile, identity: safe_fs::FileIdentity) {
         let key = self.path_key(&remote.path);
         if let Some(witness) = self.confirmed.get_mut(&key)
@@ -1309,7 +1329,7 @@ impl Source {
             .file_name()
             .ok_or_else(|| problem("mapping has no leaf"))?;
         if current.entry_present(name)? {
-            self.rename_index.saw_name(&canonical);
+            self.observe_live_name(&canonical);
             return Err(problem("local filename changed during deletion check"));
         }
         if !self.check_root(root)? {
@@ -1356,10 +1376,7 @@ impl Source {
         tombstone(storage, row, &self.path)?;
         let last_check = (|| -> Result<(), Failure> {
             if current.entry_present(name)? {
-                self.rename_index.saw_name(&canonical);
-                if let Some(obs) = self.confirmed.get_mut(&canonical) {
-                    obs.saw_live_name();
-                }
+                self.observe_live_name(&canonical);
                 return Err(problem(
                     "local file changed before sending the trash request",
                 ));
