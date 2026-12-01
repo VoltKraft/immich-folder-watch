@@ -990,9 +990,11 @@ impl Source {
                 remote.path = path.to_path_buf();
             }
         }
-        let mut names = HashMap::<PathBuf, usize>::new();
+        let mut names = HashMap::<PathBuf, (usize, bool)>::new();
         for remote in &files {
-            *names.entry(self.path_key(&remote.path)).or_default() += 1;
+            let (count, occupied) = names.entry(self.path_key(&remote.path)).or_default();
+            *count += 1;
+            *occupied |= remote.present;
         }
         let mut mapped_ids = HashMap::<String, usize>::new();
         for row in mappings
@@ -1033,19 +1035,27 @@ impl Source {
                 self.blocked.insert(self.path_key(&remote.path));
                 continue;
             }
-            if names[&canonical] > 1 {
-                if let Some(mapped) = row.and_then(|r| r.asset_id.as_deref()) {
+            let (count, occupied) = names[&canonical];
+            if count > 1 {
+                let active = row.filter(|r| r.status == EntryStatus::Synchronized);
+                if let Some(mapped) = active.and_then(|r| r.asset_id.as_deref()) {
                     if mapped != remote.asset.id {
                         continue;
                     }
-                } else {
-                    self.blocked.insert(self.path_key(&remote.path));
-                    report.error(
-                        &self.path.join(&remote.path),
-                        "multiple remote assets select this filename; kept all originals",
-                    );
+                } else if occupied
+                    || active.is_some()
+                    || row.is_some_and(|r| r.tombstone_expires_at_utc.is_none())
+                {
+                    if self.blocked.insert(canonical) {
+                        report.error(
+                            &self.path.join(&remote.path),
+                            "multiple remote assets select this filename; kept all originals",
+                        );
+                    }
                     continue;
                 }
+                // An unclaimed, empty name participates in the ordinary global
+                // download order. run_pulls selects one ID before any transfer.
             }
             if let Some(row) = row.filter(|r| {
                 r.status == EntryStatus::Synchronized
