@@ -95,7 +95,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -125,6 +125,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if large_deletion or large_unassign:
             import gnome_large_deletion
             peer = gnome_large_deletion.prepare(stack, exe, profile, media)
+        elif duplicate_albums:
+            import gnome_duplicate_album_titles
+            peer = gnome_duplicate_album_titles.prepare(stack, exe, profile, media)
         elif duplicate_names:
             import gnome_duplicate_names
             peer = gnome_duplicate_names.prepare(stack, exe, profile, media)
@@ -440,6 +443,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             import gnome_large_album_unassign
             gnome_large_album_unassign.verify(app, exe, profile, media, peer, output, large_unassign,
                                               click, control, wait_for, worker_pid, snapshot)
+            return
+        if duplicate_albums:
+            gnome_duplicate_album_titles.verify(app, exe, profile, media, peer, output, duplicate_albums,
+                                               click, control, wait_for, worker_pid, snapshot)
             return
         if duplicate_names:
             gnome_duplicate_names.verify(app, exe, profile, media, peer, output, duplicate_names,
@@ -1074,6 +1081,8 @@ def main():
                        help="observe the 257th photo on the grouped album's live desktop and on watcher restart")
     large.add_argument('--large-album-unassign', choices=('recover', 'preserve'),
                        help='remove only the 257th membership at the peer and observe the local mirror after restart')
+    large.add_argument('--duplicate-album-titles', choices=('isolate','block'),
+                       help='observe independent photos during a conflict between two album titles and its resolution')
     large.add_argument('--duplicate-names', choices=('select','refuse'),
                        help='observe the mapped original when an album contains two photos with one filename')
     large.add_argument('--mixed-mode-delete', choices=('trash', 'preserve'),
@@ -1083,7 +1092,7 @@ def main():
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
         parser.error('album and mirror deletion tests run their own configured editor and worker')
@@ -1093,7 +1102,7 @@ def main():
         parser.error('--check-logs runs its own configured editor and worker')
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles)
     if args.check_final_inventory and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft or args.check_album_failure):
         parser.error('--check-final-inventory runs its own configured editor and worker')
     if args.check_album_failure and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft):
@@ -1134,6 +1143,8 @@ def main():
             cmd.extend(['--large-deletion', args.large_deletion])
         if args.large_album_unassign:
             cmd.extend(['--large-album-unassign', args.large_album_unassign])
+        if args.duplicate_album_titles:
+            cmd.extend(['--duplicate-album-titles', args.duplicate_album_titles])
         if args.duplicate_names:
             cmd.extend(['--duplicate-names', args.duplicate_names])
         if args.mixed_mode_delete:

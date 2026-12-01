@@ -282,6 +282,24 @@ The file and directory bind tests introduce the alias while the worker is
 checking the removed membership. A permanent ambiguous source must retain
 the file without fetching the full original repeatedly.
 
+## Albums sharing a local directory
+
+Run `duplicate_album_titles.py WORKER` on a native x64 filesystem. Two
+distinct album IDs claim one subfolder. The fixture checks existing rows
+and bytes, an empty mirror, case-only titles, flat-album selection and new
+local arrivals. Observe uploads from the root and an independent album
+while the conflict persists. A failed membership query pauses those uploads.
+The deferred file in the disputed directory can upload after the titles
+diverge. Use `--expect-source-refusal` to check the earlier `3983dde` worker.
+
+Use `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --duplicate-album-titles isolate`
+or prepare local Windows VM media with `windows_media.py --duplicate-album-titles isolate`.
+Both trials use Stop and Start in the ordinary editor. The `block` option
+checks the earlier behavior. Run `duplicate_album_titles_immich.py WORKER --output NEW_RESULT.json`
+against disposable Immich 3.4.2. Run `album_title_ownership.py WORKER` for
+the second album listing after an owned album is created and for a local
+directory replacement during an unrelated title conflict.
+
 ## Different originals sharing a filename
 
 Run `duplicate_names.py WORKER` with the extracted worker and a private
