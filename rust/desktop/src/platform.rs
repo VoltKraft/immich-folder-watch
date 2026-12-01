@@ -1,6 +1,5 @@
 //! User-scoped desktop commands wake the retained editor independently of the media worker.
 use eframe::egui;
-use std::path::PathBuf;
 use std::sync::{
     Arc, Mutex,
     mpsc::{self, Receiver, SyncSender, TrySendError},
@@ -66,16 +65,4 @@ impl Desktop {
         *self.control.wake.lock().expect("desktop repaint state") = Some(cc.egui_ctx.clone());
         self.primary.attach(cc);
     }
-}
-
-pub(crate) fn profile_path() -> Option<PathBuf> {
-    #[cfg(windows)]
-    let base = std::env::var_os("LOCALAPPDATA").map(PathBuf::from);
-    #[cfg(target_os = "linux")]
-    let base = std::env::var_os("XDG_DATA_HOME")
-        .map(PathBuf::from)
-        .filter(|path| path.is_absolute())
-        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local/share")));
-    base.filter(|path| path.is_absolute())
-        .map(|path| path.join("immich-folder-watch-prototype"))
 }

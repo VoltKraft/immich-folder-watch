@@ -1,10 +1,7 @@
 //! Structured activity and bounded, single-line diagnostics for a selected profile.
 use desktop_platform_log::{Level, Record};
 use ifw_legacy::timestamp::UtcTicks;
-use ifw_persistence::{
-    config_file::{ActiveConfigFile, ConfigDirectory},
-    config_yaml::DecodedConfig,
-};
+use ifw_persistence::{config_file::ActiveConfigFile, config_yaml::DecodedConfig};
 use safe_fs::{Directory, EntryKind, FileIdentity, VerifiedFile};
 use serde_json::{Value, json};
 use std::ffi::OsStr;
@@ -217,7 +214,8 @@ fn open_log_directory(path: &Path) -> io::Result<Directory> {
 }
 
 /// Keep a bounded readback in the profile, independently of the selected log destination.
-pub fn record(
+pub fn record_into(
+    active: &Directory,
     live: &Path,
     target: &str,
     minimum_level: &str,
@@ -229,7 +227,7 @@ pub fn record(
         return Ok(());
     }
     let time = now()?;
-    let directory = Directory::open_root(live)?.ensure_directory(OsStr::new(LOG_DIR))?;
+    let directory = active.ensure_directory(OsStr::new(LOG_DIR))?;
     let day = time[..10].replace('-', "");
     let category = "Worker";
     let record = Record {
@@ -331,17 +329,15 @@ fn select_viewer(doc: DecodedConfig, base: &Path, latest: Option<&str>, open: bo
 
 /// Read the saved log selection and bounded profile activity without recovering settings,
 /// creating a directory or acquiring the synchronization worker's SQLite writer lease.
-pub(super) fn report(root: &Path, open: bool) -> super::Result<Value> {
-    let root = ConfigDirectory::open(&std::path::absolute(root)?)?;
-    let profile = super::profile::Profile::open_existing(&root)?;
-    let active = root.directory().open_directory(OsStr::new("active"))?;
-    let activity = recent_in(&active).ok();
+pub(super) fn report(profile: &super::profile::Profile, open: bool) -> super::Result<Value> {
+    let active = profile.active_directory()?.directory();
+    let activity = recent_in(active).ok();
     let latest = activity
         .as_ref()
         .and_then(|lines| lines.last())
         .map(String::as_str);
-    let destination = if !super::editor::transaction::pending(&active)?
-        && let Ok((_, doc)) = ActiveConfigFile::open(&active, super::profile::TEXT)
+    let destination = if !super::editor::transaction::pending(active)?
+        && let Ok((_, doc)) = ActiveConfigFile::open(active, super::profile::TEXT)
     {
         select_viewer(doc, &profile.config_base, latest, open)
     } else {
@@ -352,11 +348,12 @@ pub(super) fn report(root: &Path, open: bool) -> super::Result<Value> {
 
 /// Read the newest 120 complete activity lines in chronological order, including
 /// prior UTC days. Scope and bounded reads are independent of any GUI cache.
-pub fn recent(live: &Path) -> io::Result<Vec<String>> {
+#[cfg(test)]
+fn recent(live: &Path) -> io::Result<Vec<String>> {
     recent_in(&Directory::open_root(live)?)
 }
 
-fn recent_in(profile: &Directory) -> io::Result<Vec<String>> {
+pub(super) fn recent_in(profile: &Directory) -> io::Result<Vec<String>> {
     let directory = match profile.open_directory(OsStr::new(LOG_DIR)) {
         Ok(dir) => dir,
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -431,6 +428,23 @@ mod tests {
         fn drop(&mut self) {
             std::fs::remove_dir_all(&self.0).unwrap();
         }
+    }
+
+    fn record(
+        live: &Path,
+        target: &str,
+        minimum: &str,
+        path: &str,
+        event: Event,
+    ) -> io::Result<()> {
+        record_into(
+            &Directory::open_root(live)?,
+            live,
+            target,
+            minimum,
+            path,
+            event,
+        )
     }
 
     fn viewer(doc: DecodedConfig, base: &Path, latest: Option<&str>) -> Value {

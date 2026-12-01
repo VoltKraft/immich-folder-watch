@@ -61,6 +61,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Open the imported .NET profile on ordinary Rust desktop and background launches. If the saved import cannot be opened, show a recovery window with a retry action.
 - Open the saved file-log directory from the Rust desktop, including relative paths in an imported profile. GNOME journal logging and a missing Windows event source now show worker activity from earlier sessions.
 - Retry a prototype upload for a requested album when its successful HTTP response omits the asset ID needed to finish the assignment.
 - Keep the selected writable profile recoverable when the Rust prototype is interrupted during a .NET profile import on Windows x64 or Linux x64.

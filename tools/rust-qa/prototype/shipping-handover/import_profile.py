@@ -111,6 +111,18 @@ def trial(root, profile, launch, ref, pins):
         assert not (Path.home() / '.local/share/immich-folder-watch-imports/installed-profile-v1.json').exists()
         assert retained_source() == initial and rows(state, immutable=True) == initial_rows
 
+        fresh_profile = None
+        if pins.get('ordinaryLaunch'):
+            # Retain this fresh profile as an independent control under another data root.
+            clean_data = root / 'first launch before import'
+            clean_data.mkdir(mode=0o700)
+            clean_env = dict(os.environ, XDG_DATA_HOME=str(clean_data))
+            default = clean_data / 'immich-folder-watch-prototype'
+            clean = json.loads(subprocess.check_output(['/worker', 'describe'], env=clean_env))
+            assert not clean['sources'] and (default / 'active/config.yaml').is_file()
+            assert (default / 'active/sync-state.db').is_file()
+            fresh_profile = {p.name: sha(p) for p in (default/'active/config.yaml', default/'active/sync-state.db')}
+
         flushes = flush_trial(profile)
         receipt, = worker(rust, 'import-legacy', profile)
         # Reconstruct the durable-reservation point immediately before the final
@@ -168,8 +180,9 @@ def trial(root, profile, launch, ref, pins):
             env.pop(variable, None)
         with (root / 'gnome-session.log').open('x') as log:
             subprocess.run(['dbus-run-session', '--config-file=/usr/share/dbus-1/session.conf', '--', '/usr/bin/python3',
-                            '-B', '/prototype/shipping-handover/import_desktop.py', str(destination), str(added)],
-                           env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=90)
+                            '-B', '/prototype/shipping-handover/import_desktop.py', str(destination), str(added),
+                            *(['--ordinary-launch'] if pins.get('ordinaryLaunch') else [])],
+                           env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=150)
         gui = json.loads((root / 'gnome.json').read_bytes())
         assert gui['guiSha256'] == pins['desktopSha256'] and gui['workerSha256'] == pins['workerSha256']
         if log_check:
@@ -190,6 +203,9 @@ def trial(root, profile, launch, ref, pins):
         latest, = after['sync_account_status']
         assert latest['account_scope'] == clock['account_scope']
         assert CHECK['utc_ticks'](latest['last_successful_sync_utc']) > CHECK['utc_ticks'](clock['last_successful_sync_utc'])
+        if pins.get('ordinaryLaunch'):
+            assert gui['sessions'][0]['clock'].endswith(clock['last_successful_sync_utc'])
+            assert gui['sessions'][1]['clock'].endswith(latest['last_successful_sync_utc'])
         assert retained_source() == initial and rows(state, immutable=True) == initial_rows
         again, = worker(rust, 'import-legacy', profile)
         assert again == repeat and rows(active / state.name, immutable=not (active / 'sync-state.db-wal').exists()) == after
@@ -241,7 +257,7 @@ def trial(root, profile, launch, ref, pins):
         stale = subprocess.run([*rust, 'scan'], text=True, capture_output=True, timeout=15)
         assert stale.returncode != 0 and 'changed since handover' in json.loads(stale.stderr)['error']
     return dict(importReceipt=receipt, rejections=refused, directoryFlushes=flushes, refusedSavedSourceInDonor=protected,
-                identicalRepeat=True, refusedSecondCopy=True,
+                identicalRepeat=True, refusedSecondCopy=True, defaultBeforeImport=fresh_profile,
                 refusedScanAfterReinstall=True, refusedOtherRuntimeAfterUninstall=True, before=initial_rows, importedAfterRestart=after,
                 sourceAfterRustExit=initial, interruptedRenameRecovered=True, occupiedDestinationPreserved=True,
                 refusedAfterDonorChanged=True, shippingReopenedPostTransferRows=True, gnome=gui,

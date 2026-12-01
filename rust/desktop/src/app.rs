@@ -42,7 +42,7 @@ pub struct App {
     log_query: Option<Running>,
     update_error: Option<String>,
     notifications: crate::notifications::Notifications,
-    profile: Option<PathBuf>,
+    profile: Option<controller::SelectedProfile>,
     page: Page,
     draft: Option<Draft>,
     dirty: bool,
@@ -93,7 +93,7 @@ impl App {
     pub fn new(
         ctx: egui::Context,
         worker: PathBuf,
-        profile: Option<PathBuf>,
+        profile: Option<controller::SelectedProfile>,
         desktop: Desktop,
         background: bool,
     ) -> Self {
@@ -481,7 +481,13 @@ impl App {
         } else {
             None
         };
-        let first_open = action == Action::Describe && std::mem::take(&mut self.first_open);
+        if action == Action::Describe && result.is_err() && self.suspended && !self.quit_after_work
+        {
+            let command = self.lifecycle.activate();
+            self.host(ctx, command);
+        }
+        let first_open =
+            action == Action::Describe && result.is_ok() && std::mem::take(&mut self.first_open);
         let restore = action == Action::Apply && std::mem::take(&mut self.restore_on_rejection);
         match result {
             Err(error) => {
@@ -1335,7 +1341,7 @@ impl App {
         let path = self
             .profile
             .as_ref()
-            .map(|p| p.display().to_string())
+            .map(|p| p.path.display().to_string())
             .or_else(|| {
                 draft
                     .document

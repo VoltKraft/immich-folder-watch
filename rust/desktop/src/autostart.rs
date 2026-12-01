@@ -1,11 +1,12 @@
 //! Per-user launch at sign-in. The setting changes only in response to an explicit request.
-use std::path::Path;
-pub(crate) fn status(profile: &Path) -> Result<bool, String> {
-    platform::status(profile).map_err(|e| e.to_string())
+use crate::controller::SelectedProfile;
+
+pub(crate) fn status(profile: &SelectedProfile) -> Result<bool, String> {
+    platform::status(&profile.path, profile.import_token()).map_err(|e| e.to_string())
 }
 
-pub(crate) fn set(profile: &Path, enabled: bool) -> Result<bool, String> {
-    platform::set(profile, enabled).map_err(|e| e.to_string())
+pub(crate) fn set(profile: &SelectedProfile, enabled: bool) -> Result<bool, String> {
+    platform::set(&profile.path, profile.import_token(), enabled).map_err(|e| e.to_string())
 }
 
 #[cfg(target_os = "linux")]
@@ -26,9 +27,9 @@ mod platform {
 
     type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
     const RECEIPT: &[u8] = b"GNOME Background portal confirmed autostart v1\n";
-    pub(super) fn status(profile: &Path) -> Result<bool> {
+    pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
         if !Path::new("/.flatpak-info").exists() {
-            return portable::status(profile);
+            return portable::status(profile, token);
         }
         let path = profile.join("active/autostart-requested");
         match fs::symlink_metadata(&path) {
@@ -43,18 +44,21 @@ mod platform {
         }
     }
 
-    pub(super) fn set(profile: &Path, enabled: bool) -> Result<bool> {
+    pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {
         if !Path::new("/.flatpak-info").exists() {
-            return portable::set(profile, enabled);
+            return portable::set(profile, token, enabled);
         }
-        let prior = status(profile)?;
+        let prior = status(profile, token)?;
         let exe = std::env::current_exe()?;
-        let command = vec![
+        let mut command = vec![
             exe.to_str().ok_or("Desktop executable path is not UTF-8")?,
             "--background",
             "--profile",
             profile.to_str().ok_or("Profile path is not UTF-8")?,
         ];
+        if let Some(token) = token {
+            command.extend(["--expect-profile", token]);
+        }
         let accepted = futures_lite::future::block_on(futures_lite::future::race(
             request(enabled, command),
             async {
@@ -80,7 +84,7 @@ mod platform {
         } else if !enabled && prior {
             fs::remove_file(path)?;
         }
-        status(profile)
+        status(profile, token)
     }
 
     async fn request(enabled: bool, command: Vec<&str>) -> Result<bool> {
@@ -188,23 +192,30 @@ mod platform {
             Ok(quoted.replace('\\', "\\\\"))
         }
 
-        fn contents(profile: &Path) -> Result<String> {
+        fn contents(profile: &Path, token: Option<&str>) -> Result<String> {
             let program = argument(&env::current_exe()?)?;
             let profile = argument(profile)?;
+            let binding = token
+                .map(|token| format!(" --expect-profile {token}"))
+                .unwrap_or_default();
             Ok(format!(
-                "[Desktop Entry]\nType=Application\nName=Immich Folder Watch (Rust prototype)\nExec={program} --background --profile {profile}\nTerminal=false\n"
+                "[Desktop Entry]\nType=Application\nName=Immich Folder Watch (Rust prototype)\nExec={program} --background --profile {profile}{binding}\nTerminal=false\n"
             ))
         }
 
-        fn matches(path: &Path, expected: &str) -> Result<bool> {
+        fn matches(path: &Path, expected: &str, legacy: &str) -> Result<bool> {
             match fs::symlink_metadata(path) {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
                 Ok(m)
                     if m.is_file()
-                        && m.len() == expected.len() as u64
-                        && fs::read(path)? == expected.as_bytes() =>
+                        && (m.len() == expected.len() as u64 || m.len() == legacy.len() as u64) =>
                 {
-                    Ok(true)
+                    let bytes = fs::read(path)?;
+                    if bytes == expected.as_bytes() || bytes == legacy.as_bytes() {
+                        Ok(true)
+                    } else {
+                        Err("The existing GNOME startup entry belongs to another executable or profile".into())
+                    }
                 }
                 Ok(_) => Err(
                     "The existing GNOME startup entry belongs to another executable or profile"
@@ -214,14 +225,19 @@ mod platform {
             }
         }
 
-        pub(super) fn status(profile: &Path) -> Result<bool> {
-            matches(&entry_path()?, &contents(profile)?)
+        pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
+            matches(
+                &entry_path()?,
+                &contents(profile, token)?,
+                &contents(profile, None)?,
+            )
         }
 
-        pub(super) fn set(profile: &Path, enabled: bool) -> Result<bool> {
+        pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {
             let path = entry_path()?;
-            let expected = contents(profile)?;
-            if matches(&path, &expected)? == enabled {
+            let expected = contents(profile, token)?;
+            let legacy = contents(profile, None)?;
+            if matches(&path, &expected, &legacy)? == enabled {
                 return Ok(enabled);
             }
             let parent = path.parent().ok_or("Missing startup directory")?;
@@ -249,7 +265,7 @@ mod platform {
                 fs::remove_file(&path)?;
             }
             fs::File::open(parent)?.sync_all()?;
-            matches(&path, &expected)
+            matches(&path, &expected, &legacy)
         }
     }
 }
@@ -312,7 +328,7 @@ mod platform {
             .join(format!("Immich Folder Watch Prototype {suffix:016x}.lnk")))
     }
 
-    fn arguments(profile: &Path) -> Result<String> {
+    fn arguments(profile: &Path, token: Option<&str>) -> Result<String> {
         let path = profile
             .to_str()
             .ok_or("Profile path is not valid Unicode")?
@@ -320,14 +336,17 @@ mod platform {
         if path.contains('"') || path.is_empty() {
             return Err("Invalid autostart profile".into());
         }
-        Ok(format!("--autostart --profile \"{path}\""))
+        let binding = token
+            .map(|token| format!(" --expect-profile {token}"))
+            .unwrap_or_default();
+        Ok(format!("--autostart --profile \"{path}\"{binding}"))
     }
 
     fn read_wide(buf: &[u16]) -> String {
         String::from_utf16_lossy(&buf[..buf.iter().position(|n| *n == 0).unwrap_or(buf.len())])
     }
 
-    fn owned(path: &Path, profile: &Path) -> Result<bool> {
+    fn owned(path: &Path, profile: &Path, token: Option<&str>) -> Result<bool> {
         match fs::symlink_metadata(path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
             Ok(m) if !m.is_file() || m.file_type().is_symlink() => {
@@ -345,22 +364,25 @@ mod platform {
             let mut args = vec![0u16; 32768];
             link.GetDescription(&mut desc)?;
             link.GetArguments(&mut args)?;
-            if read_wide(&desc) != DESCRIPTION || read_wide(&args) != arguments(profile)? {
+            if read_wide(&desc) != DESCRIPTION
+                || (read_wide(&args) != arguments(profile, token)?
+                    && read_wide(&args) != arguments(profile, None)?)
+            {
                 return Err("A different startup shortcut occupies the prototype name".into());
             }
         }
         Ok(true)
     }
 
-    pub(super) fn status(profile: &Path) -> Result<bool> {
+    pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
         let _apartment = Apartment::enter()?;
-        owned(&shortcut(profile)?, profile)
+        owned(&shortcut(profile)?, profile, token)
     }
 
-    pub(super) fn set(profile: &Path, enabled: bool) -> Result<bool> {
+    pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {
         let _apartment = Apartment::enter()?;
         let path = shortcut(profile)?;
-        let present = owned(&path, profile)?;
+        let present = owned(&path, profile, token)?;
         if enabled && !present {
             let exe = std::env::current_exe()?;
             // Construct the link outside its login name. An unsuccessful COM
@@ -377,7 +399,7 @@ mod platform {
                     let link: IShellLinkW =
                         CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
                     link.SetPath(&HSTRING::from(exe.as_os_str()))?;
-                    link.SetArguments(&HSTRING::from(arguments(profile)?))?;
+                    link.SetArguments(&HSTRING::from(arguments(profile, token)?))?;
                     link.SetDescription(&HSTRING::from(DESCRIPTION))?;
                     if let Some(parent) = exe.parent() {
                         link.SetWorkingDirectory(&HSTRING::from(parent.as_os_str()))?;
@@ -386,7 +408,7 @@ mod platform {
                     let dest = HSTRING::from(staged.as_os_str());
                     persist.Save(PCWSTR(dest.as_ptr()), true)?;
                 }
-                if !owned(&staged, profile)? {
+                if !owned(&staged, profile, token)? {
                     return Err("The new startup shortcut could not be verified".into());
                 }
                 fs::hard_link(&staged, &path)?;
@@ -398,6 +420,6 @@ mod platform {
         } else if present && !enabled {
             fs::remove_file(&path)?;
         }
-        owned(&path, profile)
+        owned(&path, profile, token)
     }
 }

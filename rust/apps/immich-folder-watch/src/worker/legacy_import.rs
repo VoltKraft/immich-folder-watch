@@ -56,8 +56,40 @@ fn read_record(directory: &Directory, name: &str) -> Result<Value> {
     Ok(serde_json::from_slice(&bytes)?)
 }
 
+/// Looking up an import never reserves its registry or finishes a staged import.
+pub(super) fn registered() -> Result<Option<Value>> {
+    let path = registry()?;
+    match std::fs::symlink_metadata(&path) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        result => {
+            result?;
+        }
+    }
+    let directory = Directory::open_root(&path)?;
+    if !directory.entry_present(OsStr::new(CLAIM))? {
+        return Ok(None);
+    }
+    Ok(Some(read_record(&directory, CLAIM)?))
+}
+
+pub(super) fn open_registered(path: &Path, record: &Value) -> Result<profile::Profile> {
+    // A readable claim may reserve its named path against bootstrap. Only a trusted
+    // registry may direct a process to open that location.
+    #[cfg(target_os = "linux")]
+    linux::trusted_directory(&registry()?)?;
+    let root = ConfigDirectory::open(path).map_err(|error| {
+        format!(
+            "Restore the registered import directory at {}. {error}",
+            path.display()
+        )
+    })?;
+    profile::Profile::open_existing(&root, Some(record)).map_err(|error| {
+        format!("Check the registered import at {}. {error}", path.display()).into()
+    })
+}
+
 /// A copied or moved profile cannot independently start a second worker on the imported folders.
-pub(super) fn check_imported(root: &ConfigDirectory) -> Result<PathBuf> {
+pub(super) fn check_imported(root: &ConfigDirectory, expected: Option<&Value>) -> Result<PathBuf> {
     #[cfg(target_os = "linux")]
     for path in [
         root.logical_path(),
@@ -79,6 +111,7 @@ pub(super) fn check_imported(root: &ConfigDirectory) -> Result<PathBuf> {
     let name = destination.file_name().ok_or("Missing import name.")?;
     let parent = ConfigDirectory::open(parent_path)?;
     if claimed != record
+        || expected.is_some_and(|earlier| earlier != &record)
         || record["version"] != 1
         || record["source"] != json!(source)
         || record["destinationId"] != json!(root.directory().directory_identity()?.to_bytes())
@@ -219,7 +252,7 @@ pub(super) fn import(selected: &Path, destination: &Path) -> Result<Value> {
             // Recover loss of the importing process after its durable reservation.
             publish_selected(&parent, &destination, &record)?;
         }
-        check_imported(&ConfigDirectory::open(&destination)?)?;
+        check_imported(&ConfigDirectory::open(&destination)?, None)?;
         return Ok(json!({"importedProfile": record, "alreadyImported":true}));
     }
     if parent.directory().entry_present(name)? {

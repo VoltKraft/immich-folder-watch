@@ -24,6 +24,7 @@ pub const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
 pub struct Profile {
     pub root_directory: Directory,
     pub live: PathBuf,
+    active: ConfigDirectory,
     pub config_base: PathBuf,
     pub backups: PathBuf,
     pub backup_directory: Directory,
@@ -143,29 +144,47 @@ impl Profile {
                 sync_directory(&path, dir)?;
             }
         }
-        Self::open_admitted(&root)
+        Self::open_admitted(&root, None)
     }
 
     /// Read the original marker and both directories without bootstrapping or
     /// recovering the selected profile. The caller keeps the root pinned.
-    pub(super) fn open_existing(root: &ConfigDirectory) -> Result<Self> {
+    pub(super) fn open_existing(
+        root: &ConfigDirectory,
+        expected_import: Option<&serde_json::Value>,
+    ) -> Result<Self> {
         shipping::require_separate_shipping(root.logical_path())?;
-        Self::open_admitted(root)
+        Self::open_admitted(root, expected_import)
     }
 
-    fn open_admitted(root: &ConfigDirectory) -> Result<Self> {
+    pub(super) fn is_existing_ordinary(path: &Path) -> bool {
+        Directory::open_root(path)
+            .and_then(|directory| Self::signature(&directory))
+            .is_ok_and(|bytes| bytes == SIGNATURE)
+    }
+
+    fn signature(directory: &Directory) -> std::io::Result<Vec<u8>> {
+        let mut signature = Vec::new();
+        directory
+            .open_single_link_file(OsStr::new(MARKER))?
+            .take(SIGNATURE.len() as u64 + 1)
+            .read_to_end(&mut signature)?;
+        Ok(signature)
+    }
+
+    fn open_admitted(
+        root: &ConfigDirectory,
+        expected_import: Option<&serde_json::Value>,
+    ) -> Result<Self> {
         let path = root.logical_path();
         let dir = root.directory();
         let live = path.join("active");
         let backups = path.join("backups");
-        let mut signature = Vec::new();
-        dir.open_single_link_file(OsStr::new(MARKER))?
-            .take(SIGNATURE.len() as u64 + 1)
-            .read_to_end(&mut signature)?;
-        let config_base = if signature == SIGNATURE {
+        let signature = Self::signature(dir)?;
+        let config_base = if signature == SIGNATURE && expected_import.is_none() {
             live.clone()
         } else if signature == super::legacy_import::SIGNATURE {
-            super::legacy_import::check_imported(root)?
+            super::legacy_import::check_imported(root, expected_import)?
         } else {
             return Err("unrecognized prototype profile".into());
         };
@@ -185,6 +204,7 @@ impl Profile {
         id[24..].copy_from_slice(b"IFW-PV01");
         Ok(Self {
             root_directory: dir.clone(),
+            active,
             config_base,
             live,
             backups,
@@ -237,10 +257,27 @@ impl Profile {
         Ok(())
     }
 
-    pub fn configuration(&self) -> Result<(ActiveConfigFile, DecodedConfig)> {
+    pub fn active_directory(&self) -> Result<&ConfigDirectory> {
         let directory = ConfigDirectory::open(&self.live)?;
+        if self
+            .root_directory
+            .open_directory(OsStr::new("active"))?
+            .same_directory(directory.directory())?
+            && self
+                .active
+                .directory()
+                .same_directory(directory.directory())?
+        {
+            Ok(&self.active)
+        } else {
+            Err("The selected profile directory changed.".into())
+        }
+    }
+
+    pub fn configuration(&self) -> Result<(ActiveConfigFile, DecodedConfig)> {
+        let directory = self.active_directory()?;
         if super::editor::transaction::pending(directory.directory())? {
-            let writer = PrivateProfileWriter::acquire_selected(&directory)?;
+            let writer = PrivateProfileWriter::acquire_selected(directory)?;
             super::editor::transaction::recover(self, &writer)?;
             return Ok(ActiveConfigFile::open(writer.directory(), TEXT)?);
         }

@@ -7,6 +7,83 @@ use std::process::{Child, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, SyncSender};
 use std::thread;
 
+#[derive(Clone)]
+pub(crate) struct SelectedProfile {
+    pub path: PathBuf,
+    pub selection: Option<String>,
+}
+
+impl SelectedProfile {
+    pub(crate) fn import_token(&self) -> Option<&str> {
+        self.selection
+            .as_deref()
+            .filter(|value| *value != "default")
+    }
+}
+
+fn worker_command(worker: &Path) -> Command {
+    let command = Command::new(worker);
+    #[cfg(windows)]
+    let command = {
+        let mut command = command;
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        command
+    };
+    command
+}
+
+fn profile_args(command: &mut Command, path: Option<&Path>, selection: Option<&str>) {
+    if let Some(path) = path {
+        command.arg("--profile").arg(path);
+    }
+    if let Some(selection) = selection {
+        command.arg("--expect-profile").arg(selection);
+    }
+}
+
+pub(crate) fn select_profile(
+    worker: &Path,
+    path: Option<&Path>,
+    expected: Option<&str>,
+    background: bool,
+) -> Result<SelectedProfile, String> {
+    let mut command = worker_command(worker);
+    profile_args(&mut command, path, expected);
+    command.arg("select-profile");
+    if background {
+        command.arg("--background");
+    }
+    let output = command
+        .stdin(Stdio::null())
+        .output()
+        .map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(read_diagnostics(&*output.stderr));
+    }
+    let value: Value =
+        serde_json::from_slice(&output.stdout).map_err(|_| "Invalid profile selection response")?;
+    let selected = value["path"]
+        .as_str()
+        .map(PathBuf::from)
+        .filter(|path| path.is_absolute())
+        .ok_or("Invalid selected profile directory")?;
+    let selection = match value.get("selection") {
+        Some(Value::Null) if path.is_some() && expected.is_none() => None,
+        Some(Value::String(key))
+            if key == "default"
+                || (key.len() == 64 && key.bytes().all(|b| b.is_ascii_hexdigit())) =>
+        {
+            Some(key.clone())
+        }
+        _ => return Err("Invalid profile selection identity".into()),
+    };
+    Ok(SelectedProfile {
+        path: selected,
+        selection,
+    })
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Describe,
@@ -117,7 +194,7 @@ pub fn take_query(query: &mut Option<Running>) -> Option<Result<Value, String>> 
 
 pub fn start(
     worker: PathBuf,
-    profile: Option<PathBuf>,
+    profile: Option<SelectedProfile>,
     action: Action,
     input: Input,
     wake: Control,
@@ -128,7 +205,7 @@ pub fn start(
     thread::spawn(move || {
         let result = run(
             &worker,
-            profile.as_deref(),
+            profile.as_ref(),
             action,
             input,
             (stop_on_exit, until_stopped),
@@ -166,7 +243,7 @@ fn wait_for_log_query(mut child: Child, stopped: &Receiver<()>) -> std::io::Resu
 
 fn run(
     worker: &Path,
-    profile: Option<&Path>,
+    profile: Option<&SelectedProfile>,
     action: Action,
     request: Input,
     stop: (mpsc::Sender<()>, Receiver<()>),
@@ -174,14 +251,13 @@ fn run(
     wake: &Control,
 ) -> Result<(), String> {
     let (stop_request, stopped) = stop;
-    let mut command = Command::new(worker);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-    }
+    let mut command = worker_command(worker);
     if let Some(profile) = profile {
-        command.arg("--profile").arg(profile);
+        profile_args(
+            &mut command,
+            Some(&profile.path),
+            profile.selection.as_deref(),
+        );
     }
     command.arg(action.name());
     if action == Action::Logs {

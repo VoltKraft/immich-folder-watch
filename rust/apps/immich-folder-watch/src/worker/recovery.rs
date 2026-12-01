@@ -7,19 +7,17 @@ use crate::{
     profile::{self, Profile},
 };
 use ifw_persistence::{
-    config_file::{ActiveConfigFile, ConfigDirectory, PrivateProfileWriter},
+    config_file::{ActiveConfigFile, PrivateProfileWriter},
     config_yaml::DecodedConfig,
     recovery::ProfileRestore,
 };
 use serde_json::{Value, json};
 use std::{ffi::OsStr, path::Path};
 
-pub(super) fn restore_copy(path: &Path, sequence: u64) -> Result<Value> {
-    let path = std::path::absolute(path)?;
-    let root = ConfigDirectory::open(&path)?;
-    let profile = Profile::open_existing(&root)?;
-    let active = ConfigDirectory::open(&profile.live)?;
-    let writer = PrivateProfileWriter::acquire_selected(&active)?;
+pub(super) fn restore_copy(profile: &Profile, sequence: u64) -> Result<Value> {
+    let path = profile.live.parent().ok_or("Missing profile root")?;
+    let active = profile.active_directory()?;
+    let writer = PrivateProfileWriter::acquire_selected(active)?;
     let check = || -> Result<()> {
         profile.check_writer(&writer)?;
         if editor::transaction::pending(writer.directory())? {
@@ -31,8 +29,8 @@ pub(super) fn restore_copy(path: &Path, sequence: u64) -> Result<Value> {
     };
     check()?;
     let selected = ProfileRestore::select(
-        &path,
-        root.directory(),
+        path,
+        &profile.root_directory,
         &profile.backup_directory,
         sequence,
         profile.id,
@@ -49,7 +47,7 @@ pub(super) fn restore_copy(path: &Path, sequence: u64) -> Result<Value> {
         live_file = Some(held);
         match current {
             Ok(document) if !document.had_decoding_errors() => {
-                check_destinations(&profile, document)?;
+                check_destinations(profile, document)?;
                 "readable"
             }
             // These bytes cannot start the ordinary watcher. Retain the
@@ -75,7 +73,7 @@ pub(super) fn restore_copy(path: &Path, sequence: u64) -> Result<Value> {
     if expected_config != selected.config_sha256() {
         return Err("the selected recovery configuration changed".into());
     }
-    check_destinations(&profile, original)?;
+    check_destinations(profile, original)?;
     check_live()?;
     donor_file.recheck_original()?;
     check()?;

@@ -6,7 +6,7 @@ use super::{
     profile::{Profile, TEXT, publish_new},
 };
 use ifw_persistence::{
-    config_file::{ConfigDirectory, PrivateProfileWriter},
+    config_file::PrivateProfileWriter,
     config_yaml::{DecodedConfig, MAX_FILE_BYTES, decode_with_profile},
 };
 use safe_fs::{Directory, VerifiedFile};
@@ -31,7 +31,7 @@ pub fn describe(
     let last = match doc.sync_account_scope() {
         Ok(scope) if let Some(owner) = writer => owner.read_profile_clock(&scope)?,
         Ok(scope) => ifw_persistence::account_history::read_profile_clock(
-            &ConfigDirectory::open(&profile.live)?,
+            profile.active_directory()?,
             &scope,
         )?,
         Err(_) => None,
@@ -45,7 +45,7 @@ pub fn describe(
         "deleteAfterUpload": s.delete_after_upload()
     })).collect();
     Ok(json!({
-        "profile":profile.live.parent(), "activity":super::activity::recent(&profile.live).unwrap_or_default(), "lastSuccessfulSync":last.map(|v| v.format_sql()),
+        "profile":profile.live.parent(), "activity":super::activity::recent_in(profile.active_directory()?.directory()).unwrap_or_default(), "lastSuccessfulSync":last.map(|v| v.format_sql()),
         "revision": hex(doc.original_sha256()), "serverUrl": settings.immich.server_api_url(),
         "hasApiKey": !settings.immich.expose_api_key().is_empty(), "sources": sources,
         "allowInsecureHttp": settings.immich.allow_insecure_http(),
@@ -232,7 +232,8 @@ pub async fn check_draft(profile: &Profile, connection_only: bool) -> Result<()>
 
 pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
     let edit = read_edit()?;
-    let lock = PrivateProfileWriter::acquire_selected(&ConfigDirectory::open(&profile.live)?)?;
+    let lock = PrivateProfileWriter::acquire_selected(profile.active_directory()?)?;
+    profile.check_writer(&lock)?;
     transaction::recover(profile, &lock)?;
     let config_name = OsStr::new("config.yaml");
     let mut original = lock.directory().open_single_link_file(config_name)?;

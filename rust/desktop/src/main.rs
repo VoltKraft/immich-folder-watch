@@ -13,6 +13,7 @@ mod platform;
 mod platform_linux;
 #[cfg(windows)]
 mod platform_windows;
+mod startup;
 mod window;
 
 use eframe::egui;
@@ -23,32 +24,52 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args_os().skip(1);
     let mut selected = None;
     let mut background = false;
+    let mut expected = None;
     while let Some(option) = args.next() {
         if option == "--profile" && selected.is_none() {
             selected = Some(PathBuf::from(
                 args.next().ok_or("--profile needs a directory")?,
             ));
+        } else if option == "--expect-profile" && expected.is_none() {
+            expected = Some(
+                args.next()
+                    .and_then(|v| v.into_string().ok())
+                    .ok_or("--expect-profile needs a selection")?,
+            );
         } else if option == "--background" || option == "--autostart" {
             background = true;
         } else {
             return Err("Usage: immich-folder-watch [--profile DIRECTORY] [--background]".into());
         }
     }
-    let path = selected
-        .or_else(platform::profile_path)
-        .ok_or("No per-user data directory")?;
-    let path = std::path::absolute(path)?;
-    let Some(desktop) = platform::Desktop::elect(&path, background)? else {
-        return Ok(());
-    };
-    let visible = !background || !desktop.primary.tray_available();
     let worker = std::env::current_exe()?.with_file_name(if cfg!(windows) {
         "immich-folder-watch-worker.exe"
     } else {
         "immich-folder-watch-worker"
     });
+    let scheduled = background;
+    let profile = loop {
+        match controller::select_profile(
+            &worker,
+            selected.as_deref(),
+            expected.as_deref(),
+            scheduled,
+        ) {
+            Ok(profile) => break profile,
+            Err(error) => {
+                if !startup::retry(error)? {
+                    return Ok(());
+                }
+                background = false;
+            }
+        }
+    };
+    let Some(desktop) = platform::Desktop::elect(&profile.path, background)? else {
+        return Ok(());
+    };
+    let visible = !background || !desktop.primary.tray_available();
     let initial = egui::Context::default();
-    let mut app = app::App::new(initial.clone(), worker, Some(path), desktop, background);
+    let mut app = app::App::new(initial.clone(), worker, Some(profile), desktop, background);
     app.suspended = !visible;
     let app = std::rc::Rc::new(std::cell::RefCell::new(app));
     loop {

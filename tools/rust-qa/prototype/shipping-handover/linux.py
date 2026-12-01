@@ -79,7 +79,7 @@ def run(args):
                   outerNamespaces=HOST['namespaces'](), sourceArchiveSha256=sha(area / 'source.zip'),
                   publicRootsSha256=sha(public_roots), deploymentSwitch=args.deployment_switch,
                   sameProfile=args.same_profile, albumPoll=args.album_poll, importProfile=bool(args.import_profile),
-                  importFileLogs=args.import_file_logs)
+                  importFileLogs=args.import_file_logs, ordinaryLaunch=args.ordinary_launch)
     HOST['save'](area / 'inputs.json', inputs)
     cmd = HOST['namespace'](area, HOST['LAUNCH'], None)
     (area / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
@@ -117,13 +117,15 @@ if __name__ == '__main__':
                            help='import a retired 3.0.4 profile and start the supplied Rust desktop twice under GNOME')
     parser.add_argument('--import-file-logs', action='store_true',
                         help='retain the signed desktop daily file and verify Rust logs beside it after import')
+    parser.add_argument('--ordinary-launch', action='store_true',
+                        help='start without a profile argument after import and check activation and recovery')
     parser.add_argument('worker', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--dotnet', type=Path)
     parser.add_argument('--reader', type=Path)
     args = parser.parse_args()
-    if args.import_file_logs and not args.import_profile:
-        parser.error('--import-file-logs requires --import-profile')
+    if (args.import_file_logs or args.ordinary_launch) and not args.import_profile:
+        parser.error('--import-file-logs and --ordinary-launch require --import-profile')
     if not (args.deployment_switch or args.same_profile or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
         parser.error('The writable shipping handover requires --dotnet and --reader')
     run(args)

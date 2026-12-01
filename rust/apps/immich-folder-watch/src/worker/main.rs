@@ -6,6 +6,7 @@ mod legacy_import;
 mod legacy_inspection;
 mod profile;
 mod recovery;
+mod selection;
 
 use ifw_http::AccessHttp;
 use ifw_immich::access::{CheckState, connection::AccessTarget};
@@ -28,7 +29,7 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
@@ -152,14 +153,19 @@ fn record(
     settings: ifw_persistence::config_yaml::ConfigView<'_>,
     event: activity::Event,
 ) {
-    if activity::record(
-        &profile.live,
-        settings.logging.target(),
-        settings.logging.level(),
-        &settings.logging.log_directory,
-        event,
-    )
-    .is_err()
+    if profile
+        .active_directory()
+        .and_then(|directory| {
+            Ok(activity::record_into(
+                directory.directory(),
+                &profile.live,
+                settings.logging.target(),
+                settings.logging.level(),
+                &settings.logging.log_directory,
+                event,
+            )?)
+        })
+        .is_err()
     {
         eprintln!("The private activity log could not be updated.");
     }
@@ -244,7 +250,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     );
     let http = AccessHttp::for_system(target, env!("CARGO_PKG_VERSION"))
         .map_err(|e| format!("HTTP setup failed: {e}"))?;
-    let lease = PrivateProfileWriter::acquire(&profile.live)?;
+    let lease = PrivateProfileWriter::acquire_selected(profile.active_directory()?)?;
     profile.check_writer(&lease)?;
     let utc = now()?;
     let mut last = None;
@@ -551,9 +557,24 @@ async fn run() -> Result<()> {
     }
     let profile = if args.peek().is_some_and(|s| s == "--profile") {
         args.next();
-        PathBuf::from(args.next().ok_or("--profile requires a directory")?)
+        Some(PathBuf::from(
+            args.next()
+                .filter(|s| !s.is_empty())
+                .ok_or("--profile requires a directory")?,
+        ))
     } else {
-        profile::default_path()?
+        None
+    };
+    let expected = if args.peek().is_some_and(|s| s == "--expect-profile") {
+        args.next();
+        Some(
+            args.next()
+                .and_then(|v| v.into_string().ok())
+                .filter(|v| !v.is_empty())
+                .ok_or(USAGE)?,
+        )
+    } else {
+        None
     };
     let verb = args
         .next()
@@ -564,10 +585,35 @@ async fn run() -> Result<()> {
         if args.next().is_some() {
             return Err(USAGE.into());
         }
-        return emit(legacy_import::import(&source, &profile)?);
+        if expected.is_some() {
+            return Err(USAGE.into());
+        }
+        let destination = match profile {
+            Some(path) => path,
+            None => profile::default_path()?,
+        };
+        return emit(legacy_import::import(&source, &destination)?);
+    }
+    let select = |scheduled| {
+        selection::Selection::resolve(profile.as_deref(), expected.as_deref(), scheduled)
+    };
+    if verb == "select-profile" {
+        let scheduled = match args.next() {
+            None => false,
+            Some(arg) if arg == "--background" => true,
+            _ => return Err(USAGE.into()),
+        };
+        if args.next().is_some() {
+            return Err(USAGE.into());
+        }
+        return emit(select(scheduled)?.description()?);
     }
     if verb == "restore-copy" {
-        return emit(recovery::restore_copy(&profile, restore_sequence(args)?)?);
+        let sequence = restore_sequence(args)?;
+        return emit(recovery::restore_copy(
+            &select(false)?.open(true)?,
+            sequence,
+        )?);
     }
     if !matches!(
         verb.as_str(),
@@ -586,7 +632,10 @@ async fn run() -> Result<()> {
     }
     let options = Options::parse(&verb, args)?;
     if verb == "logs" {
-        return emit(activity::report(&profile, options.open_logs)?);
+        return emit(activity::report(
+            &select(false)?.open(true)?,
+            options.open_logs,
+        )?);
     }
     if verb == "updates" {
         // The portable prototype follows the shipping project's release feed.
@@ -602,7 +651,7 @@ async fn run() -> Result<()> {
                            "releaseUrl": release.url, "available": release.newer}),
         );
     }
-    command(&Profile::open(&profile)?, &verb, options).await
+    command(&select(false)?.open(false)?, &verb, options).await
 }
 
 #[cfg(test)]

@@ -9,7 +9,8 @@ desktop uses Vulkan and has been exercised in a native x64 GNOME Wayland
 session. Use a private test account on an isolated Immich server and synthetic
 media. Each platform archive includes the third-party notices.
 
-On first launch the application creates a separate per-user prototype profile.
+On first launch the application creates a separate per-user prototype profile
+unless this account has already completed an explicit .NET profile import.
 To select another location, pass `--profile DIRECTORY` to the desktop. Choose
 a new directory beneath a private user directory, or an empty directory with
 owner-only access on Linux. The application keeps its settings and SQLite
@@ -250,7 +251,7 @@ Windows PowerShell:
 $old = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Immich Folder Watch'
 $new = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Immich Folder Watch Rust'
 .\immich-folder-watch-worker.exe --profile "$new" import-legacy "$old"
-if ($LASTEXITCODE -eq 0) { .\immich-folder-watch.exe --profile "$new" }
+if ($LASTEXITCODE -eq 0) { .\immich-folder-watch.exe }
 ```
 
 Linux GNOME:
@@ -259,7 +260,7 @@ Linux GNOME:
 old="$HOME/.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
 new="$HOME/Immich Folder Watch Rust"
 ./immich-folder-watch-worker --profile "$new" import-legacy "$old" &&
-    ./immich-folder-watch --profile "$new"
+    ./immich-folder-watch
 ```
 
 The importer copies the original YAML bytes and validates the database schema,
@@ -270,8 +271,15 @@ before import. Keep both the original .NET profile and the new Rust directory
 in their original locations. The worker checks the generation of the original
 settings and database whenever it opens the imported profile. Editing or
 replacing the retained originals requires reconciliation. The importer
-records one writable destination per user. Use the same `--profile` value on
-later desktop launches.
+records one writable destination per user. After a successful import, launch
+the desktop normally. It opens that registered copy, including at sign-in or
+with `--background`. A second launch activates the same desktop. Worker
+commands without `--profile` select the same copy. Run
+`immich-folder-watch-worker select-profile` to see the selection before opening it.
+If the recorded profile cannot be opened, restore the original directory or
+receipt and choose **Try again**. An interrupted import can be resumed with
+the original import command. Use `--profile DIRECTORY` to open a separate
+test profile explicitly.
 
 Keep the .NET application uninstalled while monitoring with Rust. Its original
 settings and database represent the moment of handover. To return to .NET

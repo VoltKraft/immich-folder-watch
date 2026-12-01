@@ -2,6 +2,19 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Opening the imported profile from the normal desktop launcher
+
+On both native desktops the `5586e83` editor opened an empty default profile
+after a successful explicit import. The GNOME Wayland trial used a profile
+from the signed 3.0.4 Flatpak. Its retained failure is
+`artifacts/rust/prototype/5586e83/ordinary-import-baseline/run/gnome-session.log`
+(SHA-256 `c6c72b2a614f8336a48b7c81c6113d7dcdd2e61a8b223fee5fe805fee4e55175`).
+The local Windows x64 VM reproduced the same launch with a retired 3.0.4 WPF
+profile. The imported database still contained the original WPF transfer time.
+The Windows control is
+`artifacts/rust/local-windows-server-2025-x64/20261201/ordinary-launch-5586e83/verified.json`
+(SHA-256 `f4f513e89565b12b25e00b32d0515d2b6ed4f8252b6f36c17be67b494647ef8b`).
+
 ### Keeping the .NET and Rust daily logs in the same folder
 
 The `5586e83` prototype writes external file logs as

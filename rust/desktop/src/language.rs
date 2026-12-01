@@ -35,6 +35,13 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Server reachable" => "Server erreichbar",
         "Server unreachable" => "Server nicht erreichbar",
         "Use default log directory" => "Standard-Protokollordner verwenden",
+        "Could not open the saved profile" => {
+            "Das gespeicherte Profil konnte nicht geöffnet werden"
+        }
+        "Check the registered import and its original location, then try again." => {
+            "Prüfen Sie die registrierte Übernahme und den ursprünglichen Speicherort. Versuchen Sie es anschließend erneut."
+        }
+        "Try again" => "Erneut versuchen",
         "Open logs" => "Protokolle öffnen",
         "Could not open the log viewer" => "Die Protokollanzeige konnte nicht geöffnet werden",
         "Saved activity unavailable" => "Gespeichertes Protokoll nicht verfügbar",

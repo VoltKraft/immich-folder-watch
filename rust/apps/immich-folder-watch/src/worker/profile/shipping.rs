@@ -20,6 +20,10 @@ pub(crate) fn require_separate_shipping(selected: &Path) -> Result<()> {
     Ok(())
 }
 
+pub(crate) fn same_spelling(left: &Path, right: &Path) -> std::io::Result<bool> {
+    Ok(platform::starts_with(left, right)? && platform::starts_with(right, left)?)
+}
+
 /// The supported shipping packages use the Flatpak app directory or the MSI known folder.
 pub(crate) fn installed_package_profile() -> Result<PathBuf> {
     platform::shipping_roots()?

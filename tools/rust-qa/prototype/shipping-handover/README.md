@@ -31,6 +31,13 @@ Add `--import-file-logs` to configure the original Flatpak with a relative
 switch. After two Rust GUI launches, compare that file's bytes and inode,
 the separate Rust log for the same day and the worker's resolved directory.
 
+Add `--ordinary-launch` to open the imported copy without a profile
+argument. The fixture starts the packaged GNOME editor in the foreground
+and in the background. Its worker must hold the imported SQLite file, and
+secondary launches must reach that same process. It also moves the stopped
+test profile, retries after restoring it and exercises a malformed claim
+with a separate default profile already present.
+
 In the private installation the signed 3.0.4 desktop receives synthetic settings with a relative media path and uploads the first photo. The Rust worker must refuse the import while the Flatpak runs and after Quit while it remains installed. The fixture then uninstalls the Flatpak with its data retained. The ordinary `import-legacy` command copies the settings and database into one fresh destination. The observer compares the original YAML bytes, all four SQLite tables and the saved transfer time. It returns the published directory to its recorded staging name to reproduce an interrupted rename. A retry must preserve an occupied destination and publish the original staged directory once the destination is free. Repeating the command must reopen the same profile. A second destination must be refused.
 
 The ordinary Rust desktop opens the imported profile under GNOME Wayland, automatically starts its watcher, uploads a second photo and quits through the visible editor. A second launch checks that both files are already synchronized. A later import request must preserve the new rows. With both desktops closed, the fixture exports the post-transfer checkpoint, retains the original .NET profile separately and places the exported pair at the installed application's usual location. It reinstalls the signed Flatpak, checks that the imported Rust worker refuses a scan and reopens the checkpoint in .NET. Both media files remain present. The peer must have received exactly one upload per photo across the complete switch and return.
