@@ -252,6 +252,8 @@ watched folders.
    starts use their selected profiles directly.
 5. If the displayed source changes or the destination becomes occupied before
    confirmation, choose **Review paths again** and check the new offer.
+   If the offer stays on screen after a refusal on GNOME, press **Alt+F4**
+   and start the desktop again to see the current source and destination.
    After an interruption, keep the original, the destination location and
    any `ifw-import-*` directory in place. If the copy was fully staged and
    registered, an ordinary foreground start offers **Finish import** at the

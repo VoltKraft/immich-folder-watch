@@ -4,6 +4,91 @@
 
 ### First .NET import through the desktop
 
+The portable packages at `f283d0e` offer the first .NET profile import on
+ordinary foreground launch. The user sees the source and proposed destination
+before choosing to import. Quit .NET and uninstall its MSI or Flatpak while
+retaining the application data. After confirmation, Rust opens its own
+writable copy and watches the configured folders.
+[How to switch and return to .NET](rust/prototype.md#switch-from-the-installed-net-application).
+
+The x64 Linux workspace passed 382 tests and the desktop passed nine.
+All four opt-in HTTPS cases passed and the architecture check found zero
+violations across eight workspace members. The logs and receipts are
+under `artifacts/rust/prototype/f283d0e/{workspace-tests.log,desktop-tests.log,workspace-boundaries.json,loopback-tls,system-untrusted}`.
+The GNU/Linux archive is
+`artifacts/rust/prototype/f283d0e/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `519f90991ab0fcbb70d1620f1327c198ee1e94442a1a2a5a260b3b7147a139cc`).
+With a fresh profile the extracted GNOME editor selected the synthetic folder
+through the native chooser, enabled and disabled autostart, synchronized in
+both directions and reopened its saved settings. Its receipt is
+`artifacts/rust/prototype/f283d0e/gnome-independent-profile/result.json`
+(SHA-256 `39976b81607ef1a671f8d3d09823dd6f357953b09b40f54fe07c82d81c09809d`).
+On a disposable Immich 3.4.2 server each of five interrupted-upload cases
+ended with one asset and the intended album. The five final scans had zero
+pending or failed transfers. The receipt is
+`artifacts/rust/prototype/f283d0e/accepted-upload-real-immich/result.json`
+(SHA-256 `1d9ec3e30243307bab4647d02975ab26eac609e32ac62812eff8aa9a60d51984`).
+
+An independent GNOME Shell 51.1 Wayland trial started the packaged desktop
+without arguments after removing the signed 3.0.4 Flatpak. The visible
+offer named both paths. After confirmation the Rust worker recognized the
+photo uploaded by .NET and showed the original account clock. It uploaded
+one new photo. The second launch reported two unchanged files, zero pending
+and zero failed transfers. The original YAML and database retained their
+contents. The observer read the active copy with its SQLite WAL and matched
+both transfers to the local API peer. The receipt is
+`artifacts/rust/prototype/f283d0e/gnome-first-import-independent-03/result.json`
+(SHA-256 `73128d120266ba775890caead71f98648a4d7468a4e228f86543dcd12e74ca90`).
+
+A second GNOME run checked the installed-Flatpak refusal and cancellation,
+replacement of the donor between preview and confirmation, and an occupied
+destination. **Review paths again** selected the free `-2` sibling. The
+test interrupted two real workers at directory flush before publication.
+One came from `52b44ec` and wrote an older receipt. Both rejected changed,
+missing or unrelated SQLite files and finished the original verified copy
+while a separate editor was open. After the Rust upload, the signed .NET
+desktop reopened both mappings from the restored checkpoint. The final
+run used the visible buttons for both cancellation and path review.
+An earlier GNOME run had needed Alt+F4 to close the offer after refusal.
+The completed report is
+`artifacts/rust/prototype/f283d0e/gnome-guided-import-10/result.json`
+(SHA-256 `88cdff071f1f009e9134a2a65b7087a5ed8c084e2aa725bbb312e37591156e14`).
+
+The Windows ZIP is
+`artifacts/rust/prototype/f283d0e/windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `ca008c58baf841c7273744eaca6bbbdaecc0f65658f55e16ac36fb16001036d8`).
+On the offline 2048 MiB Windows Server 2025 x64 VM, a second ordinary
+launch restored the same minimized import window to the foreground. Quit
+left the source, destination and registry as they were. Confirming the next
+offer retained the original WPF account clock and mapping. The real worker
+uploaded one new photo and the next desktop launch reported two unchanged
+files and the later clock. The retired-MSI test and COM1 replay are in
+`artifacts/rust/local-windows-server-2025-x64/20261201/guided-retired-f283d0e/verified.json`
+(SHA-256 `7a2f9612ccf5c66380c93e052a92eed43d18f46f0eb9bf4ce817d2795651ada9`).
+On a second disposable copy with the MSI still installed, the visible
+refusal left the registration, destination and watcher absent. **Continue
+without importing** opened the separate default profile. The peer received
+zero uploads and the WPF settings and database retained their identities
+and contents. This replay is
+`artifacts/rust/local-windows-server-2025-x64/20261201/guided-installed-f283d0e/verified.json`
+(SHA-256 `bbb5b016efe65fa5bc1b7d296247708fb702d1116f7d1e7f421cd5a3c62df60e`).
+On a third NTFS copy the original `52b44ec` worker produced a real older
+receipt. Before any Rust scan the test renamed the freshly closed destination
+to the receipt's staging name. A foreign mapping and a separate committed
+WAL-only edit were each refused by discovery, confirmation and manual retry.
+Restoring the original WPF-identical copy recovered its directory identity,
+account clock and mapping through the earlier receipt. This was a staged
+rename simulation. The host replay and its inputs are in
+`artifacts/rust/local-windows-server-2025-x64/20261201/guided-old-stage-f283d0e/verified.json`
+(SHA-256 `65a0a655e876d2aa522caa55ea59b7e2bd74623594a50e64e2012950f6a86688`).
+[Windows test procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#first-import-offered-by-the-ordinary-windows-desktop).
+
+The independent review verified that reopening an already published
+older profile preserves its later synchronization history. An unpublished
+older copy without a database digest now requires an unchanged standalone
+.NET database and a byte-for-byte match. A retained WAL or unverifiable
+copy requires a new import from the original profile kept on disk.
+
 The `52b44ec` package reopened a confirmed import on both platforms. On a
 fresh GNOME account with a real signed Flatpak 3.0.4 donor and no prior
 registration, the ordinary launch had no control for starting the import.

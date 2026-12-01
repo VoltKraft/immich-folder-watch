@@ -114,6 +114,24 @@ process. The separate explicit profile and the retired WPF donor retained
 their own data.
 [Source, package hashes and native receipts](../status.md#opening-the-imported-profile-from-the-normal-desktop-launcher).
 
+### First import from the packaged desktop
+
+The `f283d0e` desktop offers to copy the retained .NET profile on foreground
+launch. On Windows Server 2025 x64 a confirmed import reopened the original
+WPF clock and mapping and uploaded one new photo. The next launch recognized
+both photos. The separate installed-MSI case refused the import and allowed
+the user to continue with a separate profile. On NTFS, an actual pre-digest
+receipt from `52b44ec` admitted an intact unpublished copy. A different
+valid SQLite database and a WAL-only edit were both refused.
+On GNOME Shell 51.1 Wayland, an independent run started with the signed
+3.0.4 Flatpak and confirmed the visible offer in the Rust desktop. It reopened
+the .NET account clock and mapping and uploaded one new original. The next
+ordinary launch reported two unchanged files. Both donor files retained
+their contents. A separate GNOME run resumed both generations of interrupted
+import and reopened the Rust checkpoint in the signed .NET desktop.
+[Operator steps](prototype.md#switch-from-the-installed-net-application) ·
+[Package hashes and native results](../status.md#first-net-import-through-the-desktop).
+
 ## Baseline and provenance
 
 The retained ordinary x64 editor at `4176ed7` passed all eleven WPF limits on

@@ -47,7 +47,11 @@ replaces the proposed donor YAML with a byte-identical file at confirmation,
 and occupies the displayed destination before another confirmation. It checks
 that each refusal preserves the original and the occupied name. It then
 confirms a new suggestion and reads the original clock in the same process.
-The observer dismisses the GNOME overview with Escape when it covers the window.
+The observer uses the private Mutter screen capture and virtual pointer to
+locate the visible dialog, match its accessible controls and verify the hover
+before clicking. It dismisses the GNOME overview with Escape when needed.
+The confirm receipt records whether Quit and path review worked directly
+or needed the compositor's Alt+F4 and a fresh launch.
 
 In another disposable account the test interrupts the worker after it writes
 the import registration and before it publishes the copy. It checks missing,
