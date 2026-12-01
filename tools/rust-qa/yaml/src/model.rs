@@ -565,6 +565,11 @@ impl TextRules {
         self.ordinal.get(&value).copied().unwrap_or(value)
     }
 
+    /// Simple invariant lowercase for a single scalar in this reference profile.
+    pub fn lowercase_scalar(&self, value: char) -> char {
+        self.lower.get(&value).copied().unwrap_or(value)
+    }
+
     fn key(&self, value: &str) -> String {
         value
             .chars()
@@ -596,7 +601,7 @@ impl TextRules {
                 let mut normalized: String = if extensions {
                     value
                         .chars()
-                        .map(|value| self.lower.get(&value).copied().unwrap_or(value))
+                        .map(|value| self.lowercase_scalar(value))
                         .collect()
                 } else {
                     value.to_owned()
