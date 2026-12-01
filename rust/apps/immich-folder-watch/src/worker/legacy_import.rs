@@ -194,7 +194,38 @@ fn staged_database(active: &Directory) -> Result<Value> {
     Ok(Value::Object(files))
 }
 
-fn matches_stage(held: &Directory, record: &Value) -> Result<bool> {
+fn original_database_matches(
+    active: &Directory,
+    record: &Value,
+    donor: &mut LegacyImport<'_>,
+) -> Result<bool> {
+    let Some((source_id, original)) = donor.standalone_database()? else {
+        return Ok(false);
+    };
+    // These are the only entries the original importer created in a standalone copy.
+    // Exclude journals, aliases and unrecognized companions before SQLite can open them.
+    let plain = || -> Result<bool> {
+        let entries = active.entries(3)?;
+        Ok(entries.len() == 3
+            && entries.iter().all(|entry| {
+                entry.kind == safe_fs::EntryKind::File
+                    && matches!(
+                        entry.name.to_str(),
+                        Some("config.yaml" | "writer.lock" | "sync-state.db")
+                    )
+            }))
+    };
+    if !plain()? {
+        return Ok(false);
+    }
+    let copy = staged_database(active)?;
+    check_generation(record, donor)?;
+    Ok(copy["sync-state.db"]["id"] != json!(source_id.to_bytes())
+        && copy["sync-state.db"]["sha256"] == editor::hex(original)
+        && plain()?)
+}
+
+fn matches_stage(held: &Directory, record: &Value, donor: &mut LegacyImport<'_>) -> Result<bool> {
     if json!(held.directory_identity()?.to_bytes()) != record["destinationId"]
         || read_record(held, RECEIPT)? != *record
         || profile::Profile::signature(held)? != SIGNATURE
@@ -207,25 +238,54 @@ fn matches_stage(held: &Directory, record: &Value) -> Result<bool> {
     let mut db = active.open_single_link_file(OsStr::new("sync-state.db"))?;
     let mut header = [0; 16];
     db.read_exact(&mut header)?;
-    Ok(header == *b"SQLite format 3\0"
-        && db.metadata()?.len() >= 100
-        && db.is_current_single_link()?
-        && record["configSha256"] == editor::hex(config.original_sha256())
-        && match record.get("stagedDatabase") {
-            Some(original) => *original == staged_database(&active)?,
-            None => true,
-        })
+    if header != *b"SQLite format 3\0"
+        || db.metadata()?.len() < 100
+        || !db.is_current_single_link()?
+        || record["configSha256"] != editor::hex(config.original_sha256())
+    {
+        return Ok(false);
+    }
+    match record.get("stagedDatabase") {
+        Some(original) => Ok(*original == staged_database(&active)?),
+        None => original_database_matches(&active, record, donor),
+    }
 }
 
-fn publish_selected(parent: &ConfigDirectory, destination: &Path, record: &Value) -> Result<()> {
+fn require_stage(
+    held: &Directory,
+    path: &Path,
+    record: &Value,
+    donor: &mut LegacyImport<'_>,
+) -> Result<()> {
+    if matches_stage(held, record, donor).unwrap_or(false) {
+        return Ok(());
+    }
+    if record.get("stagedDatabase").is_none() {
+        return Err(format!("This older staged import lacks a database checksum. Its copy could not be verified against the unchanged standalone .NET database. Quit both applications and keep the original .NET profile. Move the unpublished stage at {} and its registration at {} into a private recovery directory, then import the retained original into a new destination.",
+            path.display(), registry()?.join(CLAIM).display()).into());
+    }
+    Err(format!(
+        "Restore the original staged profile at {} before finishing the import.",
+        path.display()
+    )
+    .into())
+}
+
+fn publish_selected(
+    parent: &ConfigDirectory,
+    destination: &Path,
+    record: &Value,
+    donor: &mut LegacyImport<'_>,
+) -> Result<()> {
     let directory = parent.directory();
     let stage = stage_name(record)?;
     let name = destination.file_name().ok_or("Missing destination name.")?;
     let witness = directory.observe_child_directory(stage)?;
     let held = directory.open_directory(stage)?;
-    if !held.matches_observation(&witness)? || !matches_stage(&held, record)? {
+    if !held.matches_observation(&witness)? {
         return Err("The reserved import directory changed. Keep it for recovery.".into());
     }
+    require_stage(&held, &parent.logical_path().join(stage), record, donor)?;
     #[cfg(target_os = "linux")]
     directory.publish_staged_directory(stage, &held, name)?;
     #[cfg(windows)]
@@ -363,7 +423,7 @@ pub(super) fn import(
         profile::sync_directory(&store_path, store)?;
         if !parent.directory().entry_present(name)? {
             // Recover loss of the importing process after its durable reservation.
-            publish_selected(&parent, &destination, &record)?;
+            publish_selected(&parent, &destination, &record, &mut donor)?;
         }
         check_imported(&ConfigDirectory::open(&destination)?, None)?;
         return Ok(json!({"importedProfile": record, "alreadyImported":true}));
@@ -426,6 +486,72 @@ pub(super) fn import(
     profile::sync_directory(parent_path, parent.directory())?;
     profile::publish_new(store, CLAIM, &bytes)?;
     profile::sync_directory(&store_path, store)?;
-    publish_selected(&parent, &destination, &record)?;
+    publish_selected(&parent, &destination, &record, &mut donor)?;
     Ok(json!({"importedProfile":record, "alreadyImported":false}))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ifw_persistence::pre_migration::create_fresh_database;
+    use std::{
+        fs,
+        io::{Seek, SeekFrom, Write},
+    };
+
+    #[test]
+    fn unpublished_older_receipt_requires_the_original_standalone_database_bytes() {
+        let home = std::env::temp_dir().join(format!("ifw-legacy-stage-{}", std::process::id()));
+        profile::private_dir(&home).unwrap();
+        let source_path = home.join("source");
+        profile::private_dir(&source_path).unwrap();
+        let config = b"logging: {target: file}\n";
+        fs::write(source_path.join("config.yaml"), config).unwrap();
+        {
+            let writer = PrivateProfileWriter::acquire(&source_path).unwrap();
+            create_fresh_database(&writer, &source_path).unwrap();
+        }
+        let source = ConfigDirectory::open(&source_path).unwrap();
+        let mut donor = LegacyImport::open(&source, profile::TEXT).unwrap();
+        let stage = home.join("ifw-import-1234");
+        let active = stage.join("active");
+        fs::create_dir_all(&active).unwrap();
+        fs::create_dir(stage.join("backups")).unwrap();
+        fs::write(active.join("config.yaml"), config).unwrap();
+        fs::write(active.join("writer.lock"), b"").unwrap();
+        let database = active.join("sync-state.db");
+        fs::copy(source_path.join("sync-state.db"), &database).unwrap();
+        let held = Directory::open_root(&stage).unwrap();
+        let record = json!({
+            "version":1, "destinationId":held.directory_identity().unwrap().to_bytes(),
+            "configSha256":editor::hex(donor.settings().original_sha256()),
+            "sourceGeneration":editor::hex(donor.source_generation().unwrap())
+        });
+        fs::write(stage.join(RECEIPT), serde_json::to_vec(&record).unwrap()).unwrap();
+        fs::write(stage.join(MARKER), SIGNATURE).unwrap();
+        assert!(matches_stage(&held, &record, &mut donor).unwrap());
+        // A different SQLite application ID retains a valid header and file identity.
+        let mut file = fs::OpenOptions::new().write(true).open(&database).unwrap();
+        file.seek(SeekFrom::Start(68)).unwrap();
+        file.write_all(&[1, 2, 3, 4]).unwrap();
+        drop(file);
+        assert!(require_stage(&held, &stage, &record, &mut donor).is_err());
+        assert_eq!(&fs::read(&database).unwrap()[68..72], &[1, 2, 3, 4]);
+        fs::copy(source_path.join("sync-state.db"), &database).unwrap();
+        fs::write(active.join("sync-state.db-wal"), b"extra staged WAL").unwrap();
+        assert!(require_stage(&held, &stage, &record, &mut donor).is_err());
+        drop((donor, held));
+        for suffix in ["-wal", "-shm"] {
+            fs::write(
+                source_path.join(format!("sync-state.db{suffix}")),
+                [0u8; 96],
+            )
+            .unwrap();
+        }
+        let mut with_wal = LegacyImport::open(&source, profile::TEXT).unwrap();
+        assert!(with_wal.standalone_database().unwrap().is_none());
+        drop(with_wal);
+        drop(source);
+        fs::remove_dir_all(&home).unwrap();
+    }
 }

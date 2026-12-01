@@ -16,6 +16,28 @@ and transfer time survived the attempt. The host replay is
 `artifacts/rust/local-windows-server-2025-x64/20261201/guided-retired-52b44ec/verified.json`
 (SHA-256 `2d73291f8ed58e6167277fb6d96c2951e42b89bc3dbe249fea84c159a2eb8694`).
 
+At `56dfbd8` the foreground editor displayed both paths and required a
+button press to import. GNOME Shell 51.1 on Wayland first refused the
+installed Flatpak and opened a separate ordinary profile when requested.
+After uninstall, the user could cancel, reject a replaced donor and select
+a new destination after the original suggestion became occupied. The
+imported watcher recognized the first photo and uploaded one new original.
+The signed .NET desktop then reopened the returned checkpoint. GNOME also
+resumed a genuinely interrupted import in an independent home. The archive
+at `artifacts/rust/prototype/56dfbd8/gnome-guided-import-03/result.json`
+has SHA-256 `896a431aa3607e37d483b20e51837dc1dd4370343f62d254b64407c335f850d0`.
+On Windows x64, the GUI imported a retired WPF profile and opened both
+transfers on the following launch
+(`artifacts/rust/local-windows-server-2025-x64/20261201/guided-retired-56dfbd8/verified.json`,
+SHA-256 `2186360114217053803d70049134cb62d322067b04655dc6b64f60401e57cf54`).
+
+The independent review found two recovery cases. A covered window can
+receive an import result or a Quit command while eframe is only running
+application logic. At `5dffb59` the dialog handles both in that phase.
+An earlier prototype's unpublished registration also lacks the SQLite
+digests used by current imports. The directory identity in such a
+registration alone cannot establish the history inside it.
+
 ### Opening the imported profile from the normal desktop launcher
 
 On both native desktops the `5586e83` editor opened an empty default profile
@@ -93,10 +115,10 @@ the registration is unreadable and another valid profile occupies that path.
 Startup waits for the filesystem and installed-application check before the
 first window appears.
 
-The initial import still uses the explicit worker command after the .NET
-installation is retired. A guided first import in the desktop remains an
-open usability step for the x64 prototype. ARM desktop evidence and
-installer-managed cutover remain open for the full candidate.
+At `52b44ec` the initial import used the explicit worker command after the
+.NET installation was retired. The foreground import is covered in the
+[newer desktop trial](#first-net-import-through-the-desktop). ARM desktop
+evidence and installer-managed cutover remain open for the full candidate.
 
 ### Keeping the .NET and Rust daily logs in the same folder
 

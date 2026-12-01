@@ -62,6 +62,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Verify the staged SQLite history before finishing an interrupted .NET profile import. Older unpublished copies require a match with the retained standalone .NET database.
 - Open the imported .NET profile on ordinary Rust desktop and background launches. If the saved import cannot be opened, show a recovery window with a retry action.
 - Open the saved file-log directory from the Rust desktop, including relative paths in an imported profile. GNOME journal logging and a missing Windows event source now show worker activity from earlier sessions.
 - Retry a prototype upload for a requested album when its successful HTTP response omits the asset ID needed to finish the assignment.

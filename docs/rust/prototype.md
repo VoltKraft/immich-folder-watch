@@ -257,6 +257,22 @@ watched folders.
    registered, an ordinary foreground start offers **Finish import** at the
    original destination. Restore missing or changed files before retrying.
 
+Some older prototype versions recorded an interrupted import before they
+started recording checksums of the staged database. Rust can finish such an
+import when the staged settings still match the receipt and the staged database
+is byte-for-byte identical to the retained standalone .NET database. If the
+original used a WAL or another SQLite journal, or the database is missing or
+differs, quit both applications and all their workers. Confirm the named
+destination was never published. Keep the original .NET profile in place.
+Move the specific `ifw-import-*` staging directory named in the receipt and
+the corresponding registration file into a separate private recovery folder.
+The registration is `%LOCALAPPDATA%\immich-folder-watch-imports\installed-profile-v1.json`
+on Windows and `~/.local/share/immich-folder-watch-imports/installed-profile-v1.json`
+on Linux. Keep both moved items. With the .NET package still uninstalled, use
+the current worker to import the retained original into a new, unoccupied
+destination as shown below. A previously completed import opens normally
+with its existing settings and later synchronization history.
+
 To choose a different destination, use the worker and then launch the
 desktop. Choose a new directory below an existing private directory.
 Repeating the command for the same destination returns its existing receipt.
@@ -412,4 +428,5 @@ ordinary palette in high-contrast mode. Start at login is available under
 Settings and is initially off.
 
 The repository [status record](../status.md) tracks the observed desktop results,
-remaining features and platform checks. Use the explicit switch procedure above to import the installed profile.
+remaining features and platform checks. To import the installed profile, start
+the desktop and follow the [guided switch](#switch-from-the-installed-net-application).

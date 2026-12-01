@@ -84,7 +84,7 @@ fn binding(
 }
 
 /// Keep a normal pending-selection error when the named staging directory or its receipt is gone.
-fn staged_destination(claim: &Value, shipping: &Path) -> Result<Option<PathBuf>> {
+fn staged_destination(claim: &Value, shipping: &Path) -> Result<Option<(PathBuf, Directory)>> {
     if claim["version"] != 1 || claim["source"] != json!(shipping) {
         return Ok(None);
     }
@@ -107,14 +107,7 @@ fn staged_destination(claim: &Value, shipping: &Path) -> Result<Option<PathBuf>>
         return Ok(None);
     }
     let held = parent.directory().open_directory(stage)?;
-    if !super::matches_stage(&held, claim).unwrap_or(false) {
-        return Err(format!(
-            "Restore the original staged profile at {} before finishing the import.",
-            destination.with_file_name(stage).display()
-        )
-        .into());
-    }
-    Ok(Some(destination))
+    Ok(Some((destination, held)))
 }
 
 pub(in crate::legacy_import) fn verify(
@@ -159,12 +152,19 @@ pub(crate) fn discover() -> Result<Option<Value>> {
     }
     #[cfg(target_os = "linux")]
     linux::trusted_directory(&shipping)?;
-    let donor = LegacyImport::open(&source, profile::TEXT).map_err(|_| {
+    let mut donor = LegacyImport::open(&source, profile::TEXT).map_err(|_| {
         format!("Could not read the .NET profile at {}. Quit the old application and check its settings and database before trying again.", source.logical_path().display())
     })?;
     let destination = match staged {
-        Some(path) => {
-            check_generation(claim.as_ref().expect("staged import"), &donor)?;
+        Some((path, held)) => {
+            let record = claim.as_ref().expect("staged import");
+            check_generation(record, &donor)?;
+            super::require_stage(
+                &held,
+                &path.with_file_name(super::stage_name(record)?),
+                record,
+                &mut donor,
+            )?;
             path
         }
         None => available_destination(&default)?,

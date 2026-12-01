@@ -31,9 +31,10 @@ def desktop_run(root, tag, script, *args, environment=None):
                        check=True, timeout=150)
 
 
-def resume_interrupted(root, profile, clock):
+def resume_interrupted(root, profile, clock, previous=False):
     """Reserve a real staged import before its first publication or worker start."""
-    home = Path('/tmp/guided-resume-home')
+    stage = 'resume-previous' if previous else 'resume'
+    home = Path('/tmp') / ('guided-' + stage + '-home')
     donor = home / profile.relative_to(Path.home())
     shutil.copytree(profile, donor)
     data = home/'.local/share'
@@ -49,9 +50,11 @@ def resume_interrupted(root, profile, clock):
     cmd = ['/worker', '--profile', dest, 'import-legacy', donor]
     fault = dict(env, LD_PRELOAD='/import-flush.so', IFW_TEST_FLUSH_DIRECTORY=str(registry),
                  IFW_TEST_FLUSH_WITNESS=str(claim), LC_ALL='C')
-    cut = subprocess.run(cmd, capture_output=True, env=fault, timeout=20)
+    originating_worker = '/legacy-stage-worker' if previous else cmd[0]
+    cut = subprocess.run([originating_worker, *cmd[1:]], capture_output=True, env=fault, timeout=20)
     assert cut.returncode and 'os error 5' in json.loads(cut.stderr)['error']
     record = json.loads(claim.read_bytes())
+    assert ('stagedDatabase' in record) == (not previous)
     pending = dest.with_name(record['stagingName'])
     identity = pending.stat()
     assert not dest.exists() and json.loads((pending/'legacy-import.json').read_bytes()) == record
@@ -63,6 +66,18 @@ def resume_interrupted(root, profile, clock):
         assert missing.returncode and not missing.stdout and not dest.exists() and not state.exists()
     finally:
         original.rename(state)
+    foreign = default/'active/sync-state.db'
+    state.rename(original)
+    try:
+        shutil.copyfile(foreign, state)
+        assert sha(state) != sha(original)
+        refused_offer = subprocess.run(['/worker', 'select-profile', '--offer-import'], env=env, capture_output=True, timeout=15)
+        assert refused_offer.returncode and not refused_offer.stdout and not dest.exists()
+        assert str(pending) in json.loads(refused_offer.stderr)['error']
+        wrong = subprocess.run(cmd, env=env, capture_output=True, timeout=15)
+        assert wrong.returncode and not wrong.stdout and not dest.exists() and sha(state) == sha(foreign)
+    finally:
+        original.replace(state)
     with state.open('r+b') as staged_db:
         # Change only the SQLite application ID in this synthetic, unopened file.
         staged_db.seek(68)
@@ -77,15 +92,16 @@ def resume_interrupted(root, profile, clock):
         finally:
             staged_db.seek(68)
             staged_db.write(application_id)
-    desktop_run(root, 'guide-session-resume', 'guided_import.py', str(root), str(donor), str(base),
-                'resume', environment=env)
-    result = json.loads((root/'guided-resume.json').read_bytes())
+    desktop_run(root, 'guide-session-' + stage, 'guided_import.py', str(root), str(donor), str(base),
+                stage, environment=env)
+    result = json.loads((root/('guided-' + stage + '.json')).read_bytes())
     assert os.path.samestat(identity, dest.stat()) and not pending.exists()
     assert result['clock'].endswith(clock) and result['receiptSha256'] == sha(claim)
     assert json.loads((dest/'legacy-import.json').read_bytes()) == record
     assert source_files == {p.name: (p.stat().st_ino, sha(p)) for p in (donor/'config.yaml', donor/'sync-state.db')}
     return dict(result, interrupted=json.loads(cut.stderr)['error'], missingStageDatabase=json.loads(missing.stderr)['error'],
-                changedStageDatabase=json.loads(changed.stderr)['error'])
+                changedStageDatabase=json.loads(changed.stderr)['error'], differentDatabase=json.loads(wrong.stderr)['error'],
+                refusedOfferForDifferentDatabase=json.loads(refused_offer.stderr)['error'])
 
 
 def trial(root, profile, launch, ref, pins):
@@ -215,6 +231,8 @@ def trial(root, profile, launch, ref, pins):
         original_dir = destination.stat()
         if pins.get('guidedImport'):
             guided['resume'] = resume_interrupted(root, profile, clock['last_successful_sync_utc'])
+            if pins.get('legacyStageWorkerSha256'):
+                guided['resumePrevious'] = resume_interrupted(root, profile, clock['last_successful_sync_utc'], previous=True)
             assert guided['installed']['separateDefault'] == guided['confirm']['separateDefault']
         else:
             # Reconstruct the durable-reservation point immediately before the final

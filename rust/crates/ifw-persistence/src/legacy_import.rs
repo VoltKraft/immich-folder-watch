@@ -14,7 +14,7 @@ use crate::{
     schema,
 };
 use rusqlite::{Connection, OpenFlags};
-use safe_fs::{Directory, VerifiedFile};
+use safe_fs::{Directory, FileIdentity, VerifiedFile};
 use sha2::{Digest, Sha256};
 use std::{
     error::Error,
@@ -220,6 +220,23 @@ impl<'a> LegacyImport<'a> {
             }
         }
         Ok(hash.finalize().into())
+    }
+
+    /// Identify the original bytes for an older unpublished copy without a recorded
+    /// SQLite digest. Checkpointing a journal or creating a fresh database can change
+    /// the copy, so neither case admits a comparison with the original main file.
+    pub fn standalone_database(&mut self) -> Result<Option<(FileIdentity, [u8; 32])>> {
+        self.check_names()?;
+        if self.members.len() != 2 {
+            return Ok(None);
+        }
+        let Some(database) = self.members.get_mut(DATABASE) else {
+            return Ok(None);
+        };
+        database.transfer(&mut io::sink())?;
+        let evidence = database.digest.map(|sha| (database.file.identity(), sha));
+        self.check_names()?;
+        Ok(evidence)
     }
 
     /// Recheck the selected names, original generations and exact copied bytes.

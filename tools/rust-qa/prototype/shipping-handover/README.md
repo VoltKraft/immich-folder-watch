@@ -42,11 +42,21 @@ It also exercises a malformed claim with a separate default profile already pres
 
 Add `--guided-import` to perform the initial handover through the foreground
 editor. The GNOME observer reads both displayed paths and confirms a refusal
-while the signed Flatpak is installed. After uninstall it closes the offer
-once, introduces a file at the displayed destination and checks that the file
-survives. It then confirms the new suggestion, observes the original clock
-in the same desktop process and reopens the authenticated staging directory
-through **Finish import**. Each phase retains the original .NET files.
+while the signed Flatpak is installed. After uninstall it closes the offer,
+replaces the proposed donor YAML with a byte-identical file at confirmation,
+and occupies the displayed destination before another confirmation. It checks
+that each refusal preserves the original and the occupied name. It then
+confirms a new suggestion and reads the original clock in the same process.
+The observer dismisses the GNOME overview with Escape when it covers the window.
+
+In another disposable account the test interrupts the worker after it writes
+the import registration and before it publishes the copy. It checks missing,
+edited and unrelated SQLite files, restores the original and chooses **Finish
+import** while a separate profile is open. To repeat this case with an actual
+older receipt, also pass `--legacy-stage-worker` and the path to the
+`immich-folder-watch-worker` from the `52b44ec` Linux x64 package. The launcher
+verifies that worker's digest. Both generations must preserve the donor and
+return the same validated staging directory and account clock.
 
 In the private installation the signed 3.0.4 desktop receives synthetic settings with a relative media path and uploads the first photo. The Rust worker must refuse the import while the Flatpak runs and after Quit while it remains installed. The fixture then uninstalls the Flatpak with its data retained. The ordinary `import-legacy` command copies the settings and database into one fresh destination. The observer compares the original YAML bytes, all four SQLite tables and the saved transfer time. It returns the published directory to its recorded staging name to reproduce an interrupted rename. A retry must preserve an occupied destination and publish the original staged directory once the destination is free. Repeating the command must reopen the same profile. A second destination must be refused.
 

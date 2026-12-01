@@ -53,6 +53,7 @@ def run(root, source, base, stage):
     registry = Path.home()/'.local/share/immich-folder-watch-imports/installed-profile-v1.json'
     default = base.with_name('immich-folder-watch-prototype')
     expected = base if stage == 'installed' else base.with_name(base.name + '-2')
+    resuming = stage in ('resume', 'resume-previous')
     result = dict(stage=stage, source=str(source), destination=str(expected))
     with ExitStack() as stack:
         start_shell(stack, root, 'gnome-guided-' + stage)
@@ -141,13 +142,13 @@ def run(root, source, base, stage):
                 visible(app, log, str(source))
                 assert original == (witness.stat().st_ino, sha(witness))
             else:
-                assert stage == 'resume' and registry.is_file() and not expected.exists()
-                other_log = root/'guided-live-separate-profile.log'
+                assert resuming and registry.is_file() and not expected.exists()
+                other_log = root/('guided-live-separate-profile-' + stage + '.log')
                 other = checked_start(stack, [exe, '--profile', default], other_log)
                 control_in(other, other_log, 'Profile opened', 'label')
                 app, log = prompt(stage, expected, resume=True)
             assert not expected.exists() and saved_files(default) == default_before
-            press(app, log, 'Finish import' if stage == 'resume' else 'Import profile')
+            press(app, log, 'Finish import' if resuming else 'Import profile')
             result['scan'] = control_in(app, log, '0 uploaded  ·  0 downloaded  ·  1 unchanged', 'label').get_name()
             result['clock'] = control_in(app, log, 'Last successful sync:', 'label').get_name()
             watcher = wait_for(lambda: watcher_pid(app, worker), 12, 'Missing watcher in the original editor process')
@@ -157,7 +158,7 @@ def run(root, source, base, stage):
             subprocess.run([exe], capture_output=True, check=True, timeout=12)
             assert watcher_pid(app, worker) == watcher and saved_files(default) == default_before
             quit_app(app, log)
-            if stage == 'resume':
+            if resuming:
                 assert other.poll() is None
                 quit_app(other, other_log)
                 result['separateEditorPid'] = other.pid

@@ -49,6 +49,13 @@ def run(args):
     if args.import_profile:
         desktop = args.import_profile.resolve(strict=True)
         reader_pins['desktopSha256'] = sha(desktop)
+        if args.legacy_stage_worker:
+            previous = args.legacy_stage_worker.resolve(strict=True)
+            digest = sha(previous)
+            if digest != '1010aaa37d4209160dac11985dda4f0fc0751837fd273701e7045abebea85586':
+                raise ValueError('The legacy staging control requires the original 52b44ec Linux x64 package worker')
+            reader_pins['legacyStageWorkerSha256'] = digest
+            reader_mounts.append((previous, '/legacy-stage-worker'))
         reader_mounts += [(desktop, '/portable/immich-folder-watch'), (worker, '/portable/immich-folder-watch-worker'),
                           (QA / 'gui', '/gui-qa')]
         fault_source = HERE / 'import_flush.c'
@@ -122,11 +129,15 @@ if __name__ == '__main__':
                         help='start without a profile argument after import and check activation and recovery')
     parser.add_argument('--guided-import', action='store_true',
                         help='perform the first import and resume interrupted publication through the real GNOME editor')
+    parser.add_argument('--legacy-stage-worker', type=Path,
+                        help='also resume an unpublished import created by the original 52b44ec package')
     parser.add_argument('worker', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--dotnet', type=Path)
     parser.add_argument('--reader', type=Path)
     args = parser.parse_args()
+    if args.legacy_stage_worker and not args.guided_import:
+        parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import) and not args.import_profile:
         parser.error('the import test options require --import-profile DESKTOP')
     if not (args.deployment_switch or args.same_profile or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):

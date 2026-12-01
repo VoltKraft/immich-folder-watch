@@ -62,6 +62,9 @@ For changes to the first-import dialog, exercise `--guided-import` with
 the signed Flatpak donor and the guided switch on the local Windows guest.
 Check the source and destination shown before consent, refusal while the old
 package is installed, and reopening the imported transfer history.
+For changes to interrupted import recovery, run the same GNOME trial with
+the [original `52b44ec` staging worker](tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
+and verify the original donor and database family across recovery.
 When changing desktop profile selection, use the signed Flatpak switch with
 `--ordinary-launch` and the [local Windows switch](tools/rust-qa/prototype/shipping-handover/windows/README.md#ordinary-launch-after-a-manual-profile-import).
 Check foreground and background launch, explicit activation of the same editor
