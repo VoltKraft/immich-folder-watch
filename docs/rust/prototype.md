@@ -99,6 +99,19 @@ automatic cleanup. Across sync folders the
 selected transfer order and download batch size apply to the combined list.
 Review failures in the activity log.
 
+If two photos in an album have the same filename, an empty mirror downloads
+one of them under that name. **Oldest first** or **Newest first** selects the
+photo by its creation time, falling back to its modification time. Dated
+photos come first. A tie uses the order returned by Immich. Both originals
+stay in the album. Once the worker has recorded the local copy, changing the
+sort order or restarting the application keeps it linked to the same photo.
+If the selected download fails, the worker retries it on a later scan.
+If an unrelated local file already occupies the name, the worker keeps it
+and reports the conflict in the activity log.
+If the linked photo later leaves the album while another original has the
+same name, the local copy and its existing mapping stay in place. The activity
+log reports the ambiguous destination.
+
 In a large two-way folder, keep the watcher running while renaming a photo.
 For files beyond the first 256 open observations, the worker can update the
 existing mapping when a photo stays in its original folder and album. On
@@ -394,10 +407,9 @@ matching local copy and that its original bytes remain recoverable.
 
 ## Prototype limitations
 
-Two distinct assets in the same album can have the same original filename,
-for example when two cameras both produce `IMG_0001.jpg`. With an empty
-mirror the current x64 worker reports a conflict for each asset and leaves
-that filename absent locally. Other uniquely named photos still download.
+In subfolder mode, two Immich albums with the same title can stop downloads
+for that entire source, including photos without an album. Renaming one
+album to give it a distinct directory name lets synchronization resume.
 
 Automatic propagation of a local deletion to the Immich trash requires an
 observed file removal and an unambiguous mapping. The worker retains the
