@@ -40,13 +40,15 @@ class DesktopPeer(Peer):
         body = self.rfile.read(int(self.headers.get('Content-Length', '0')))
         if self.headers.get('x-api-key') != KEY:
             return self.respond(401, {})
-        if self.command == 'GET':
+        if self.command == 'GET' and self.path == '/api/albums':
             return self.respond(200, self.server.albums)
-        if self.command == 'POST' and json.loads(body).get('albumName') == 'synthetic':
-            album = {'id': 'test-album', 'albumName': 'synthetic'}
-            self.server.albums.append(album)
-            return self.respond(201, album)
-        if self.command == 'PUT' and self.path == '/api/albums/test-album/assets':
+        if self.command == 'POST' and self.path == '/api/albums':
+            name = json.loads(body).get('albumName')
+            if name:
+                album = {'id': f'test-album-{len(self.server.albums) + 1}', 'albumName': name}
+                self.server.albums.append(album)
+                return self.respond(201, album)
+        if self.command == 'PUT' and self.path != '/api/albums':
             ids = json.loads(body).get('ids', [])
             self.server.assignments.extend(ids)
             return self.respond(200, [{'id': item, 'success': True} for item in ids])
@@ -77,7 +79,7 @@ class DesktopPeer(Peer):
             self.server.vanish_after_checks -= 1
             if self.server.vanish_after_checks == 0:
                 self.server.vanish_source.rename(self.server.vanish_source.with_suffix('.moved'))
-        if self.path in ('/api/albums', '/api/albums/test-album/assets'):
+        if self.path == '/api/albums' or any(self.path == '/api/albums/' + a['id'] + '/assets' for a in self.server.albums):
             self.album()
         else:
             Peer.do_GET(self)
@@ -95,7 +97,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -152,7 +154,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             peer_type = DesktopPeer
             if filter_entry:
                 from unicode_filters import FilterPeer
-                peer_type = FilterPeer
+                class DesktopFilterPeer(DesktopPeer, FilterPeer):
+                    """Use the ordinary album routes and a distinct asset ID for each filtered original."""
+                peer_type = DesktopFilterPeer
             peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), peer_type))
             peer.uploads, peer.albums, peer.assignments = [], [], []
             peer.rejected_key_requests = 0
@@ -541,7 +545,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if check_permission_draft:
             from types import SimpleNamespace
             from gnome_permissions import verify_draft
-            ui = SimpleNamespace(click=click, select=select, type_field=type_field, control=control,
+            ui = SimpleNamespace(click=click, select=select, type_field=type_field, control=control, pointer=pointer, tap=tap,
                                  nodes=nodes, worker_pid=worker_pid, wait=wait_for,
                                  active_check=lambda: worker_pid((b'check', b'check-draft', b'inspect-connection', b'apply')))
             result = verify_draft(app, peer, url, profile, media, ui, Atspi)
@@ -636,9 +640,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if real_server:
             import immich_server
             worker = exe.with_name('immich-folder-watch-worker')
-            chooser = choose_folder()
-            select('Synchronization mode', 'Upload all files')
-            click('Connection')
+            if not first_folder_album:
+                chooser = choose_folder()
+                select('Synchronization mode', 'Upload all files')
+                click('Connection')
             chosen = media / 'from-gnome.png'
             picture_bytes = immich_server.png()
             digest = hashlib.sha256(picture_bytes).hexdigest()
@@ -670,6 +675,24 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     return page['items']
 
                 assert assets() == []
+                if first_folder_album:
+                    from types import SimpleNamespace
+                    import gnome_folder_album
+
+                    def relaunch_album():
+                        nonlocal app
+                        app = run([str(exe), '--profile', str(profile)], 'desktop-album-reopened.log')
+                        return app
+
+                    ui = SimpleNamespace(click=click, select=select, tap=tap, choose=choose_folder, type=type_field,
+                                         text=lambda name: Atspi.Text.get_text(control(name, ('entry', 'text')), 0, -1),
+                                         control=control, wait=wait_for, snapshot=snapshot, restart=relaunch_album,
+                                         state=state, watcher=worker_pid)
+                    result = gnome_folder_album.verify(app, ui, first_folder_album, media, profile, api, api_key, assets)
+                    result.update(desktopSha256=hashlib.sha256(exe.read_bytes()).hexdigest(),
+                                  workerSha256=hashlib.sha256(worker.read_bytes()).hexdigest())
+                    (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
+                    return
                 type_field('Immich API URL', api.url)
                 type_field('API key', api_key)
                 click('Allow an unencrypted HTTP connection')
@@ -991,6 +1014,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         added = work / 'added-live'
         added.mkdir()
         type_field('Local folder', str(added))
+        type_field('Immich album', '')
         click('Save and apply')
         control('Connection verified and configuration applied', ('label',))
         click('Overview')
@@ -1145,6 +1169,8 @@ def main():
     parser.add_argument('--exe', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
+    parser.add_argument('--first-folder-album', choices=('suggested', 'empty-control'),
+                        help='check folder album suggestions, saved overrides and real Immich memberships')
     parser.add_argument('--check-autostart', action='store_true', help='exercise the unpacked GNOME login entry')
     parser.add_argument('--check-chooser', action='store_true', help='select a directory through the real GNOME portal')
     parser.add_argument('--check-tray', action='store_true', help='observe live connection and transfer status on the native tray item while hidden')
@@ -1182,6 +1208,8 @@ def main():
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.first_folder_album:
+        args.real_server = True
     if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.overlapping_uploads) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
@@ -1192,7 +1220,7 @@ def main():
         parser.error('--check-logs runs its own configured editor and worker')
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album)
     if args.check_final_inventory and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft or args.check_album_failure):
         parser.error('--check-final-inventory runs its own configured editor and worker')
     if args.check_album_failure and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft):
@@ -1219,6 +1247,8 @@ def main():
                '--output', str(args.output.resolve()), '--private-session', str(work)]
         if args.real_server:
             cmd.append('--real-server')
+        if args.first_folder_album:
+            cmd.extend(['--first-folder-album', args.first_folder_album])
         if args.check_startup_settings:
             cmd.append('--check-startup-settings')
         if args.check_permission_draft:
@@ -1269,7 +1299,7 @@ def main():
             cmd.extend(['--patched-documents', str(binary)])
         with (args.output / 'private-session.log').open('w') as log:
             try:
-                subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=280 if args.check_tray else 180)
+                subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=280 if args.check_tray or args.first_folder_album else 180)
             finally:
                 # The Documents service can still be releasing its FUSE mount after the private bus exits.
                 mount = Path(env['XDG_RUNTIME_DIR']) / 'doc'

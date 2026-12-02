@@ -264,6 +264,12 @@ def exercise(report, inputs):
                     report["overlappingUploadsDesktop"] = observe(work / GUI, work / WORKER, work / "desktop-overlap", inputs["overlappingUploads"])
                 except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
                     errors["overlappingUploadsDesktop"] = traceback.format_exc()
+            if inputs.get("sourceAlbum"):
+                try:
+                    observe = runpy.run_path(str(HERE / "windows_source_album.py"))["desktop"]
+                    report["sourceAlbumDesktop"] = observe(work / GUI, work / WORKER, work / "desktop-source-album", inputs["sourceAlbum"])
+                except (AssertionError, OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+                    errors["sourceAlbumDesktop"] = traceback.format_exc()
             if inputs.get("filterEntry"):
                 try:
                     observe = runpy.run_path(str(HERE / "windows_filter_entry.py"))["desktop"]

@@ -71,6 +71,7 @@ def verify_draft(app, peer, url, profile, media, ui, atspi):
         return changed
 
     ui.type_field('Local folder', str(media))
+    ui.type_field('Immich album', '')
     ui.click('Connection')
     ui.type_field('Immich API URL', url)
     ui.type_field('API key', KEY)
@@ -111,7 +112,18 @@ def verify_draft(app, peer, url, profile, media, ui, atspi):
     ui.type_field('Immich album', 'synthetic')
     ui.click('Connection')
     observe_edit('albumRequirement')
-    verify('Check edited connection')
+    named_rows = verify('Check edited connection')
+    checked_before_rename = checked_inputs()
+    ui.click('Folders')
+    field = ui.control('Immich album', ('entry', 'text'))
+    ui.pointer(field)
+    ui.wait(lambda: field.get_state_set().contains(atspi.StateType.FOCUSED), 'album field focus')
+    # Appending keeps the album nonempty throughout this rename.
+    ui.tap(0xff57)
+    ui.tap(ord('2'))
+    ui.wait(lambda: atspi.Text.get_text(field, 0, -1) == 'synthetic2', 'renamed album')
+    ui.click('Connection')
+    assert passed_rows() == named_rows and checked_inputs() == checked_before_rename
     ui.click('Folders')
     ui.select('Synchronization mode', 'Bidirectional sync')
     ui.click('Connection')
@@ -147,5 +159,6 @@ def verify_draft(app, peer, url, profile, media, ui, atspi):
     assert app.wait(timeout=10) == 0
     return {'previousPermissionRowsCleared': cleared, 'observations': observations, 'checkedControlsBeforeEdit': initial,
             'navigationRetainedCurrentReport': True, 'unrelatedEditRetainedReport': True,
+            'nonemptyAlbumRenameRetainedReport': True,
             'checksKeptOriginalWatcherUntilExplicitStop': True, 'unchangedSavedConfiguration': True,
             'editingBlockedDuringApplyWhileWatchingAndPaused': True}
