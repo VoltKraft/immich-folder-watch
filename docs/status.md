@@ -2,6 +2,63 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Syncing original filenames on Windows and Linux
+
+The `21ace17` worker preserves a Linux filename such as
+`Roll One\Slide Two.jpg` as one file. On Windows the editor reports a name
+that cannot be represented on NTFS and the worker continues downloading
+other photos. It checks the complete original name even when an older
+Immich response supplies only its POSIX server path. A skipped name keeps
+its asset ID in the inventory and counts toward its limits. Changes that
+depend on a complete view of a mirror wait.
+[Operator guide](rust/prototype.md#prototype-limitations) ·
+[Cross-platform worker trials](../tools/rust-qa/prototype/README.md#a-reserved-original-filename-in-a-library-mirror).
+
+On the signed 3.0.4 Linux worker, the backslash original and a regular
+sibling both downloaded with their exact bytes and separate asset IDs.
+The Rust worker imported the synthetic .NET profile. Its first scan and a
+new process both reported two unchanged files and zero transfers. Both
+file identities, the transfer clock and the donor's YAML and database
+hashes survived. The receipt is
+`artifacts/rust/prototype/21ace17/checks/filename-import-reference.json`.
+
+The prior Linux package `18f3d65` stalled an entire library with a reserved
+internal filename. The intermediate `f073d00` package downloaded its healthy
+siblings. In a separate trial, a 300-byte filename was listed before its
+album directory existed. That worker processed a previously mapped local
+photo whose peer was in the remote trash before determining the inventory
+was incomplete. The `21ace17` package kept the local photo and its mapping
+through restart, downloaded both healthy photos and made zero trash or asset
+detail requests while the new name was unusable. When the fixture supplied
+a usable name, only the previously skipped original was downloaded.
+`checks/new-album-long-filename.json` and `checks/reserved-filename.json` in
+the new package directory record both cases through recovery.
+
+On GNOME Shell with Immich 3.4.2, the named mirror received an independent
+server photo with a literal backslash and a regular sibling. After Quit and
+relaunch all five asset IDs, file contents and mappings survived. The editor
+reported five unchanged photos and zero failures. A separate library mirror
+placed two photos in an album and two in the unassigned library. Both
+sessions completed without a repeat transfer. The reports under
+`artifacts/rust/prototype/21ace17/` are `gnome-linux-backslash/result.json`
+(`abb74aa7d9a3ffd0ae5df3510d85338351ebd69a123984dd9d27e5bc91323622`)
+and `gnome-library-mirror/result.json`
+(`36e50b3541ca7875883f166bea56dc3e969fbecddce9fa7afb30f4bbd2535efb`).
+The earlier `18f3d65` editor left both new originals on the server while
+the backslash name remained in the album.
+[GNOME reproduction](../tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome).
+
+The Linux archive `linux-x64/immich-folder-watch-linux-x64.tar.gz` under the
+same directory has SHA-256
+`d2c39f36a777ffba5e2afd3541499803d2270f23f4252bc81b9bf6fafd77ab20`.
+All seven files in its manifest verified after extraction. The packaged
+worker passed the earlier ordering, one-file retry and filename collision
+trials. The host checks passed 411 distinct workspace tests including the
+four cases with private TLS peers, and 17 desktop tests. All 29 filesystem
+tests also passed under an isolated user ID. Both Clippy runs, both format
+checks and the dependency boundary check passed. The test log digests are
+in `checks/linux-workspace-verified.json`.
+
 ### Bidirectional sync of album folders and unassigned photos
 
 With the album field empty, the `18f3d65` desktop mirrors unassigned photos
@@ -32,11 +89,9 @@ The [Windows library trial](../tools/rust-qa/prototype/shipping-handover/windows
 produced `artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-library-18f3d65/verified.json`
 (`e54a528aa687581beb93ab28d9cbcb247aab22bdb66c37597d7dfbef2de663f0`).
 
-The next open sync case is a remote filename containing a literal backslash.
-Such an original currently holds up other downloads from its source. Verify
-that a regular photo can still arrive while the unsupported original, its
-album membership and all pre-existing files remain safe on both platforms.
-[Current filename restriction](rust/prototype.md#prototype-limitations).
+A remote filename containing a literal backslash held up other downloads
+from the same source on Linux at this revision.
+[Subsequent filename handling](#syncing-original-filenames-on-windows-and-linux).
 
 ### Bidirectional album downloads when an original is unavailable
 

@@ -494,6 +494,20 @@ mapping rows across a fresh editor and worker process. Neither repeated an
 original transfer.
 [Native library and album results](../status.md#bidirectional-sync-of-album-folders-and-unassigned-photos).
 
+### Original filenames and partial inventories on x64
+
+The `21ace17` worker checks the entire supplied filename using the native
+directory rules before reserving a download. It also checks a selected
+leaf when the local album folder is still missing. A reserved or unusable
+name retains its asset ID while healthy originals in that source can
+download. The isolated Linux worker kept a mapped original through two
+scans with incomplete inventory, then recovered the missing download after
+a usable name became available. In a separate profile import, the signed
+3.0.4 Linux worker's literal backslash filename, asset IDs, complete SQLite
+mapping rows and account clock survived two Rust processes.
+[Native package results](../status.md#syncing-original-filenames-on-windows-and-linux) ·
+[Filename and recovery trial](../../tools/rust-qa/prototype/README.md#a-reserved-original-filename-in-a-library-mirror).
+
 ### Different camera originals sharing a mirror filename
 
 At `3983dde` a free mirror filename goes to one asset in the configured

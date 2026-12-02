@@ -559,6 +559,27 @@ the preceding .NET test to check the shipping worker's native filename
 behavior separately. The complete original `Roll One\Slide Two.jpg` and
 `regular.jpg` must both reach the same directory with their own asset IDs.
 
+To read the signed worker's SQLite database through the actual profile
+import, use a private PID and network namespace. The installed-application
+check then sees only the synthetic test processes. Run from the repository
+root with `worker` set to the extracted Linux executable.
+
+```sh
+bwrap --unshare-all --die-with-parent --clearenv --setenv PATH /usr/bin \
+  --setenv HOME /tmp --setenv LANG C.UTF-8 --ro-bind /usr /usr \
+  --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp --dir /run --dir /var \
+  --ro-bind tools/rust-qa/prototype /prototype --ro-bind "$worker" /worker \
+  --ro-bind artifacts/flatpak-local-2.11.2/sdk /sdk \
+  --ro-bind artifacts/rust/yaml-assessment/startup-language-20261128/first/signed-package /signed-package \
+  --chdir /tmp -- python3 -B /prototype/remote_filenames.py /worker \
+  --sdk /sdk --signed-package /signed-package --import-signed
+```
+
+The test checks the donor's YAML and database hashes, both file identities,
+the imported asset IDs and transfer clock. Two Rust processes must leave
+both names unchanged and make no original requests after handover.
+
 ## Named album mirrors with an independent source
 
 The album removal fixture exercises an active upload inbox and a separate

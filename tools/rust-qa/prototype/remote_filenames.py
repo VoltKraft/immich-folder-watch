@@ -1,10 +1,13 @@
 """Check native filenames and independent downloads while a mirror has an unusable name."""
 import argparse
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+import hashlib
 from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import sqlite3
 import subprocess
 import tempfile
 
@@ -49,16 +52,20 @@ def fallback(worker, home, peer):
             "mappings": rows, "reopened": reopened, "transferClock": clock}
 
 
-def signed_linux(worker, home, peer, sdk, package):
+def signed_linux(worker, home, peer, sdk, package, check_import):
     from overlapping_uploads import compile_oracle
     from shipping_download_retry import wait_for_rows
 
     session = Session(worker, home, peer, [home / "one"], selection=("One",))
     peer.assets = {"literal": asset("one", LITERAL, 2023), "regular": asset("one", "regular.jpg", 2024)}
     command, assemblies = compile_oracle(sdk, package, home / "shipping")
-    database = home / "shipping.db"
+    donor = home / ".var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
+    donor.mkdir(parents=True, mode=0o700)
+    config = donor / "config.yaml"
+    config.write_bytes((home / "profile/active/config.yaml").read_bytes())
+    database = donor / "sync-state.db"
     env = dict(session.env, HOME=str(home), XDG_CONFIG_HOME=str(home / "conf"), XDG_DATA_HOME=str(home / "data"))
-    with subprocess.Popen([*command, home / "profile/active/config.yaml", database], env=env,
+    with subprocess.Popen([*command, config, database], env=env,
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as child:
         try:
             rows = wait_for_rows(peer, child, home, database, peer.assets)
@@ -72,7 +79,51 @@ def signed_linux(worker, home, peer, sdk, package):
     root = home / "one"
     assert sorted(p.relative_to(root).as_posix() for p in root.rglob("*.jpg")) == sorted((LITERAL, "regular.jpg"))
     assert not (root / "Roll One").exists()
-    return {"signedAssemblies": assemblies, "originals": peer.originals, "mappings": rows}
+    result = {"signedAssemblies": assemblies, "originals": peer.originals.copy(), "mappings": rows}
+    if check_import:
+        # Both Flatpak inventories refer to this disposable test home.
+        (home / ".local/share").mkdir(parents=True, mode=0o700)
+        for key in ("XDG_RUNTIME_DIR", "FLATPAK_USER_DIR", "FLATPAK_SYSTEM_DIR"):
+            directory = home / key
+            directory.mkdir(mode=0o700)
+            env[key] = str(directory)
+        destination = home / "imported"
+
+        def run(*arguments):
+            output = subprocess.run([worker, "--profile", destination, *arguments], capture_output=True,
+                                    env=env, text=True, timeout=30)
+            if output.returncode:
+                raise AssertionError((arguments[0], json.loads(output.stderr)["error"]))
+            return json.loads(output.stdout)
+
+        def shipping_state(path):
+            with closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)) as db:
+                mappings = db.execute("SELECT rowid, * FROM sync_entries ORDER BY rowid").fetchall()
+                clocks = db.execute("SELECT * FROM sync_account_status ORDER BY account_scope").fetchall()
+            return mappings, clocks
+
+        shipping_rows = shipping_state(database)
+        hashes = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (config, database)}
+        ids = {p.name: (p.stat().st_dev, p.stat().st_ino) for p in root.glob("*.jpg")}
+        imported = run("import-legacy", donor)
+        assert not imported["alreadyImported"]
+        record = imported["importedProfile"]
+        assert Path(record["source"]) == donor
+        initial = state(destination)
+        assert sorted((r[1], name) for name, r in initial[0].items()) == rows and initial[1]
+        assert shipping_state(destination / "active/sync-state.db") == shipping_rows
+        peer.originals.clear()
+        scans = [run("scan") for _ in range(2)]
+        for scan in scans:
+            assert scan["unchanged"] == 2 and scan["failed"] == scan["uploaded"] == scan["downloaded"] == 0, scan
+        assert state(destination) == initial and not peer.originals and not peer.uploads
+        assert shipping_state(destination / "active/sync-state.db") == shipping_state(database) == shipping_rows
+        assert ids == {p.name: (p.stat().st_dev, p.stat().st_ino) for p in root.glob("*.jpg")}
+        assert hashes == {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (config, database)}
+        result["import"] = {"sourceHashes": hashes, "originalFileIds": ids, "transferClock": initial[1],
+                            "identicalMappingRows": len(shipping_rows[0]), "identicalAccountRows": len(shipping_rows[1]),
+                            "unchangedAfterImportAndRestart": [s["unchanged"] for s in scans], "repeatTransfers": 0}
+    return result
 
 
 def mirror(worker, home, peer, prior, new_album):
@@ -149,11 +200,14 @@ def main():
     cases.add_argument("--original-path", action="store_true", help="Read a Linux server path when originalFileName is absent")
     parser.add_argument("--sdk", type=Path, help="Run the signed Linux worker instead")
     parser.add_argument("--signed-package", type=Path)
+    parser.add_argument("--import-signed", action="store_true", help="Import the signed worker's test profile and restart")
     args = parser.parse_args()
     if bool(args.sdk) != bool(args.signed_package) or args.sdk and (args.prior or args.new_album or args.original_path):
         parser.error("Use --sdk and --signed-package together for the separate shipping trial")
     if args.original_path and args.prior:
         parser.error("--original-path exercises the native result on the current worker")
+    if args.import_signed and not args.sdk:
+        parser.error("--import-signed needs the signed Linux worker and its SDK")
     worker = args.worker.resolve(strict=True)
     with ThreadingHTTPServer(("127.0.0.1", 0), FilenamePeer) as peer, tempfile.TemporaryDirectory() as work:
         with ThreadPoolExecutor(max_workers=1) as pool:
@@ -161,7 +215,7 @@ def main():
             try:
                 home = Path(work).resolve()
                 if args.sdk:
-                    result = signed_linux(worker, home, peer, args.sdk.resolve(), args.signed_package.resolve())
+                    result = signed_linux(worker, home, peer, args.sdk.resolve(), args.signed_package.resolve(), args.import_signed)
                 elif args.original_path:
                     result = fallback(worker, home, peer)
                 else:
