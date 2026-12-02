@@ -91,8 +91,9 @@ def publish(api, token, album_id, outside):
                                        capture_output=True, check=True, timeout=22).stdout)
     assert created['status'] == 'created'
     asset_id = str(uuid.UUID(created['id']))
-    added, = api.call('PUT', '/albums/' + album_id + '/assets', {'ids': [asset_id]}, headers)
-    assert added.get('success') and added['id'] == asset_id
+    if album_id is not None:
+        added, = api.call('PUT', '/albums/' + album_id + '/assets', {'ids': [asset_id]}, headers)
+        assert added.get('success') and added['id'] == asset_id
     return asset_id
 
 

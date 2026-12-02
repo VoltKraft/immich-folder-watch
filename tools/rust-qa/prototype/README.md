@@ -257,6 +257,29 @@ exclusion and starts watching again. Check that the new PNG downloads,
 the original containing the backslash stays in the server library, and
 the earlier mirror files keep their identities.
 
+### Unnamed library mirror on GNOME
+
+Run the extracted desktop with a fresh evidence directory and a disposable
+Immich 3.4.2 instance.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --library-mirror --output "$out/gnome-library-mirror"
+```
+
+An independent API client publishes one unassigned PNG and a second PNG
+in **Family archive**. The GNOME editor selects an empty folder in the native
+chooser and saves a bidirectional source with an empty album name. The
+worker must download one original into the root and the other into the album
+subfolder. Place another PNG in each directory and check both uploads.
+
+The test queries the complete library, the album and the unassigned photos
+and reads back all four originals through the server API. Quit the editor
+and reopen the same profile. The second watcher must read a fresh inventory,
+report four unchanged files and repeat zero original-file requests. The
+receipt includes the SQLite rows, transfer clock, local file identities
+and server membership after the second normal exit.
+
 ### Album names when adding a folder
 
 Run the ordinary GNOME editor against a new disposable Immich instance. Use
