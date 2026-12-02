@@ -86,6 +86,14 @@ retrieved no originals. The receipt is `remote-name-upgrade-02/verified.json`
 under the same guest evidence directory
 (`cf1ae7043f39b953a8495074f5c55add8ca672ac92d657e367bb082c2b831c3f`).
 
+The [CodeQL run for the tested revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46993695196)
+analyzed both target configurations with 40 queries and 20 security rules.
+The Windows job passed with zero findings. The Linux job failed on the two
+previously deferred HTTP Digest proxy findings at lines 28 and 29 of
+`digest_proxy.rs`. Both analyses reported zero analysis errors. All 191
+source digests in each result matched Git revision `21ace17`. The receipt is
+`artifacts/rust/prototype/21ace17/checks/hosted-21ace17-verified.json`.
+
 The next desktop check concerns **Scan once** after an external edit to
 the saved settings. Code inspection found that the editor passes its
 displayed revision to Watch and Check, while a manual Scan loads the current
