@@ -64,7 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - An unavailable Immich original no longer holds up the other downloads in a small batch. The watcher retries it after first attempts for other photos.
-- The Rust folder editor shows which files a bidirectional source synchronizes. A named album uses the top level. An empty album name maps albums to subfolders. Returning to upload mode restores the saved subfolder preference.
+- The Rust folder editor shows which files a bidirectional source synchronizes. A named album uses the top level. An empty album name maps albums to subfolders. Returning to upload mode restores the saved subfolder preference. Linux folder exclusions remain editable for filenames containing a backslash at the top level.
 
 - Suggest the local folder's name as the Immich album when adding an upload folder in the Rust desktop. Switching a new folder to bidirectional sync clears an untouched suggestion. Explicit and saved album choices are preserved.
 - Upload a photo selected by two overlapping `uploadAll` folders only once and keep it locally if either folder retains originals. Existing equivalent mappings from an older prototype keep their row IDs after an edit.

@@ -35,8 +35,11 @@ profile, choose a sibling directory or start with the default profile.
    selected folder. With the album field empty, each album maps to a
    subfolder and unassigned media syncs at the top level. The editor shows
    the applicable layout and retains the recursion preference for upload
-   mode. **Excluded folders** is available when the source scans subfolders. Save
-   keeps an offline draft on disk. Apply first checks the
+   mode. On Linux, **Excluded folders** also applies to names containing a
+   literal backslash in the selected folder. For example, an imported
+   exclusion for `Private` matches a Linux file named `Private\inside.jpg`.
+   You can inspect and edit these rules under **File filters**.
+   Save keeps an offline draft on disk. Apply first checks the
    edited connection and required permissions and keeps the previous settings
    if the check fails. To inspect permissions before saving, select Check
    edited connection and expand Last permission check. You can continue

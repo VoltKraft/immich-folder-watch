@@ -1063,7 +1063,9 @@ impl App {
             };
             ui.collapsing(tr(ui, "File filters"), |ui| {
                 self.dirty |= list_field(ui, source, "extensions", "File extensions");
-                if scans_subfolders {
+                // The .NET-compatible filter also treats a backslash in a Linux filename
+                // as a directory separator, even when the file is in the source root.
+                if scans_subfolders || cfg!(target_os = "linux") {
                     self.dirty |= list_field(ui, source, "excludeDirectories", "Excluded folders");
                 }
                 self.dirty |= list_field(ui, source, "excludeFileNames", "Excluded filenames");
