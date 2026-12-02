@@ -465,6 +465,18 @@ On the local Windows x64 VM select `--download-retry fixed` or
 `--download-retry old` when preparing the medium with `windows_media.py`.
 Add `--download-order` to exercise both date orders and overlapping sources.
 
+Compare the same three healthy photos with the signed 3.0.4 Linux worker.
+The packaged Rust worker writes its private YAML. The .NET worker reads
+the configuration and writes its own database. The test checks the three
+downloads while the first original returns HTTP 404, then restores that
+original and checks all four mappings and file contents in the same process.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping_download_retry.py "$bin/immich-folder-watch-worker" \
+  --sdk artifacts/flatpak-local-2.11.2/sdk \
+  --signed-package artifacts/rust/yaml-assessment/startup-language-20261128/first/signed-package
+```
+
 ## Named album mirrors with an independent source
 
 The album removal fixture exercises an active upload inbox and a separate
