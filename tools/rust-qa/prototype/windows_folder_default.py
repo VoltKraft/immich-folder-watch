@@ -1,4 +1,4 @@
-"""Verify the scope of a newly added upload folder through the ordinary Windows editor."""
+"""Verify shallow and recursive coverage of a library-only upload folder in the ordinary Windows editor."""
 import hashlib
 import json
 import os
@@ -69,6 +69,7 @@ localization:
                 assert ui["secondStart"]["watcherPid"] not in ui["watcherPids"]
             source, = describe()["sources"]
             assert source["path"] == str(folder) and source["mode"] == "uploadNew" and source["includeSubdirectories"]
+            assert source["albumName"] == ""
         finally:
             peer.shutdown()
             server.join()
@@ -87,5 +88,5 @@ localization:
         with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as db:
             mapped = sorted(Path(row[0]).as_posix() for row in db.execute("SELECT relative_path FROM sync_entries"))
         assert mapped == sorted(f.relative_to(folder).as_posix() for f in files if f.stem in total), mapped
-        return dict(ui, reopenedMode=source["mode"], reopenedRecursive=source["includeSubdirectories"],
+        return dict(ui, reopenedMode=source["mode"], reopenedRecursive=source["includeSubdirectories"], savedAlbum=source["albumName"],
                     postedSamples=peer.uploads, mappedFiles=mapped, savedYamlSha256=hashlib.sha256(config.read_bytes()).hexdigest())

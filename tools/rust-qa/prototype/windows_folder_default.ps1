@@ -31,7 +31,7 @@ function Read-Source {
     $worker=Join-Path ([IO.Path]::GetDirectoryName($gui)) 'immich-folder-watch-worker.exe'
     $summary=(& $worker --profile $profile describe | ConvertFrom-Json)
     if($LASTEXITCODE -ne 0 -or $summary.sources.Count -ne 1 -or $summary.sources[0].path -cne $folder -or
-       $summary.sources[0].mode -cne 'uploadNew'){throw 'New source or mode changed on reload'}
+       $summary.sources[0].mode -cne 'uploadNew' -or $summary.sources[0].albumName -cne ''){throw 'The library-only upload source changed on reload'}
     return $summary.sources[0]
 }
 function Emit-Photo([string]$name,[switch]$Child){
@@ -83,6 +83,9 @@ try {
     Add-Type -AssemblyName System.Windows.Forms
     [Windows.Forms.Clipboard]::SetText($folder)
     [NativeEditor]::Paste($proc.Id)
+    # This trial isolates recursion in a library-only source. Clear any folder-based album suggestion.
+    Click-Control 'Immich album' 'Edit'
+    [NativeEditor]::Replace($proc.Id,'')
     Click-Control 'Save and apply' 'Button'
     $running=Applied-Worker 0
     $held+=@($running)

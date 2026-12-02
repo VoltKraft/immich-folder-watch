@@ -201,7 +201,9 @@ try {
     Add-Type -AssemblyName System.Windows.Forms
     [Windows.Forms.Clipboard]::SetText($env:IFW_NEW_FOLDER)
     [NativeEditor]::Paste($proc.Id)
-    Start-Sleep -Milliseconds 250
+    # Keep both sources library-only for this permission and watcher-replacement trial.
+    Click-Control 'Immich album' 'Edit'
+    [NativeEditor]::Replace($proc.Id,'')
     Click-Control 'Save and apply' 'Button'
     $null=Find-Control 'Connection verified and configuration applied'
     if(-not $restored.WaitForExit(10000)){throw 'Old revision continued after the new settings were published'}

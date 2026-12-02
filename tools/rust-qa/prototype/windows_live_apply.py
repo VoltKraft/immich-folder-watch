@@ -101,9 +101,11 @@ def trial(gui, worker, profile, connection_tools=False):
             second_start = host["run_ps"](script, env={**env, "IFW_LIVE_REOPEN": "yes"}, timeout=100)
             if not (peer.uploads == expected and peer.transient == 2 and peer.rejected_key_requests
                     and reopened["revision"] != saved["revision"] and invoke("check")["ok"]
-                    and [Path(item["path"]) for item in reopened["sources"]] == [old, added]):
+                    and [Path(item["path"]) for item in reopened["sources"]] == [old, added]
+                    and all(item["albumName"] == "" for item in reopened["sources"])):
                 raise RuntimeError("Receiver or reopened profile differs from the observed Windows source settings")
             return {**result, "secondStart": second_start, "reopenedSources": len(reopened["sources"]), "peerRefusedKey": True,
+                    "reopenedAlbums": [item["albumName"] for item in reopened["sources"]],
                     "checkedTwice": True, "delayedRequests": peer.delayed_requests,
                     "multipartSha256": [hashlib.sha256(payload).hexdigest() for payload in peer.uploads]}
         finally:
