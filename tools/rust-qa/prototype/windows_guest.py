@@ -172,6 +172,8 @@ def exercise(report, inputs):
             scripts.append(("file_moves.py", "fileMoves"))
         if inputs.get("downloadOrder"):
             scripts.extend([("download_order.py", "downloadOrder"), ("overlap_delete.py", "overlapDelete")])
+        if inputs.get("downloadRetry"):
+            scripts.append(("download_retry.py", "downloadRetry"))
         if inputs.get("settingsRaces"):
             scripts.append(("settings_races.py", "settingsRaces"))
         if inputs.get("nativeWorker"):
@@ -214,6 +216,8 @@ def exercise(report, inputs):
                 if name == "unicodeFilters" and inputs["unicodeFilters"] == "old":
                     extra = ["--expect-old-mismatch"]
                 if name == "overlappingUploads" and inputs["overlappingUploads"] == "old":
+                    extra = ["--old"]
+                if name == "downloadRetry" and inputs["downloadRetry"] == "old":
                     extra = ["--old"]
                 if name == "largeFolderMoves":
                     extra = ["--guards"]

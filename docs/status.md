@@ -74,9 +74,13 @@ The standalone Linux CodeQL query `rust/cleartext-storage-database`
 reproduced one alert at `legacy_import.rs:381` on the previous package
 and returned zero alerts on the revised SQLite import check. The local run
 covered the persistence code and its dependencies. Its comparison is in
-`checks/codeql-import-query.json`. The full hosted Rust
-scan for both target configurations remains outstanding at this package
-revision. The two previously deferred Digest proxy findings remain open.
+`checks/codeql-import-query.json`. The subsequent
+[full hosted Rust scan at `fd12ec3`](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46939268225)
+used the same Rust and YAML source trees as the package. Both archives
+matched GitHub's digests and all 191 source files matched the repository.
+Both targets ran 40 queries. Windows passed with zero alerts. Linux
+reported only the two deferred Digest proxy hashes and its gate remains
+red. See `checks/hosted-fd12ec3-verified.json`.
 
 ### Import again after newer .NET transfers
 

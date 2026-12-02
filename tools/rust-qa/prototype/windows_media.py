@@ -113,6 +113,7 @@ def main():
     parser.add_argument("--duplicate-album-titles", choices=("isolate", "block"),
                         help="Check two albums competing for one subdirectory alongside independent downloads")
     parser.add_argument("--download-order", action="store_true", help="Exercise transfer order and batch limits across sync sources")
+    parser.add_argument("--download-retry", choices=("old", "fixed"), help="Exercise missing originals across two sync sources with a one-file batch")
     parser.add_argument("--desktop-only", action="store_true", help="Repeat desktop observations on the same verified compiler pair")
     parser.add_argument("--file-error", action="store_true", help="Compare a native file error in the overview and saved log")
     parser.add_argument("--folder-default", choices=("old", "fixed"), help="Add an upload folder and verify its subfolder scope")
@@ -138,7 +139,7 @@ def main():
             or (a.mixed_mode_deletion or a.duplicate_names or a.duplicate_album_titles) and a.preflight
             or (a.unicode_filters or a.overlapping_uploads) and a.preflight
             or a.overlap_history_worker and a.overlapping_uploads != "fixed"
-            or (a.large_folder_moves or large_album or a.watch_timing or a.inspect_legacy)
+            or (a.large_folder_moves or large_album or a.watch_timing or a.inspect_legacy or a.download_retry)
             and (a.preflight or a.desktop_only)):
         parser.error("Choose preflight or supply a worker revision, archive and digest; the GUI archive/digest are optional")
     a.output.mkdir(parents=True, exist_ok=False)
@@ -148,6 +149,7 @@ def main():
                   "flatOnly": a.flat_only, "tray": a.tray, "systemProxy": a.system_proxy, "fileMoves": a.file_moves,
                   "desktopOnly": a.desktop_only, "fileError": a.file_error, "settingsRaces": a.settings_races, "desktopServices": a.desktop_services,
                   "downloadOrder": a.download_order, "liveApply": a.live_apply,
+                  "downloadRetry": a.download_retry,
                   "connectionTools": a.connection_tools, "nativeWorker": a.native_worker,
                   "largeFolderMoves": a.large_folder_moves, "menuOnly": a.menu_only,
                   "largeFolderDeletion": a.large_folder_deletion,
@@ -185,7 +187,8 @@ def main():
                        *(["unicode_filters.py"] if a.unicode_filters else []),
                        *(["windows_live_apply.py", "windows_live_apply.ps1"] if a.live_apply else []),
                        *(["file_moves.py"] if a.file_moves else []), *(["settings_races.py"] if a.settings_races else []),
-                       *(["download_order.py"] if a.download_order or a.duplicate_names or a.duplicate_album_titles else []),
+                       *(["download_order.py"] if a.download_order or a.download_retry or a.duplicate_names or a.duplicate_album_titles else []),
+                       *(["download_retry.py"] if a.download_retry else []),
                        *(["duplicate_names.py"] if a.duplicate_names or a.duplicate_album_titles else []),
                        *(["windows_duplicate_names.py"] if a.duplicate_names else []),
                        *(["duplicate_album_titles.py"] if a.duplicate_album_titles else []),

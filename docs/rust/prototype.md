@@ -135,7 +135,11 @@ a writable file open can ignore the advisory lock and modify it after the
 last comparison. Close the file in the program that creates it before using
 automatic cleanup. Across sync folders the
 selected transfer order and download batch size apply to the combined list.
-Review failures in the activity log.
+If Immich lists a photo but cannot deliver its original, the activity log
+shows the failure. The watcher downloads other originals before retrying
+the failed one, including when the batch size is one. When several
+originals are unavailable, each gets a turn on later scans. Restoring
+access on the server lets the running watcher finish the download.
 
 If two photos in an album have the same filename, an empty mirror downloads
 one of them under that name. **Oldest first** or **Newest first** selects the
