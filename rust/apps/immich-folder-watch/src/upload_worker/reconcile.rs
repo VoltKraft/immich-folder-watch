@@ -205,6 +205,7 @@ struct Pull {
     remote: RemoteFile,
     rowid: Option<i64>,
     compare_existing: bool,
+    retry_order: Option<usize>,
 }
 
 enum DeleteKind {
@@ -270,6 +271,7 @@ impl Plan {
             remote,
             rowid: row.map(|r| r.rowid),
             compare_existing,
+            retry_order: None,
         });
         Ok(())
     }
@@ -457,6 +459,7 @@ impl UploadWorker {
                 false
             }
         });
+        self.order_download_retries(&mut pulls);
         let candidates = pulls.iter().filter(|item| !item.remote.present).count();
         // Comparisons stream full originals too. Rotate their independent allowance
         // so recurring mismatches cannot starve later local files or new downloads.
@@ -472,6 +475,7 @@ impl UploadWorker {
             total: candidates,
         };
         let mut available = self.batch;
+        let mut failed_attempts = Vec::new();
         for item in pulls {
             let source = &mut self.sources[item.source];
             let root = source.root.as_ref().expect("inventoried root").clone();
@@ -486,6 +490,7 @@ impl UploadWorker {
                 && comparison_slots
                     .next()
                     .is_some_and(|slot| slot < self.batch);
+            let before = available;
             let result = match source.planned_row(&self.storage, &item.remote.path, item.rowid) {
                 Ok(row) => {
                     source
@@ -504,6 +509,17 @@ impl UploadWorker {
                 }
                 Err(error) => Err(error),
             };
+            if before != available && result.is_err() {
+                failed_attempts.push((
+                    source.destination_key(&item.remote.path),
+                    item.remote.asset.id.clone(),
+                ));
+            } else if item.retry_order.is_some() && matches!(&result, Ok(PullOutcome::Deferred)) {
+                self.failed_downloads.push((
+                    source.destination_key(&item.remote.path),
+                    item.remote.asset.id.clone(),
+                ));
+            }
             if !item.remote.present && !matches!(&result, Ok(PullOutcome::Deferred)) {
                 operation.processed += 1;
             }
@@ -515,10 +531,34 @@ impl UploadWorker {
             }
             source.blocked.insert(source.path_key(&item.remote.path));
         }
+        self.failed_downloads.extend(failed_attempts);
         if operation.processed != 0 {
             self.last_operation = Some(operation);
         }
         claimed
+    }
+
+    fn order_download_retries(&mut self, pulls: &mut [Pull]) {
+        if self.failed_downloads.is_empty() {
+            return;
+        }
+        // Keep only failures whose selected local path and remote ID are still current.
+        let mut previous: HashMap<_, _> = self
+            .failed_downloads
+            .drain(..)
+            .enumerate()
+            .map(|(order, (path, id))| (path, (id, order)))
+            .collect();
+        for item in pulls.iter_mut().filter(|item| !item.remote.present) {
+            let path = self.sources[item.source].destination_key(&item.remote.path);
+            if let Some((id, order)) = previous.remove(&path)
+                && id == item.remote.asset.id
+            {
+                item.retry_order = Some(order);
+            }
+        }
+        // A stable sort keeps fresh originals in transfer order, ahead of the retry queue.
+        pulls.sort_by_key(|item| item.retry_order);
     }
 
     async fn run_deletion_checks(
