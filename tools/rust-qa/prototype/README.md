@@ -446,6 +446,25 @@ It observes the application's StatusNotifierItem while the editor is closed,
 holds an upload to inspect the queue, and compares the completed time with
 the persistent account clock.
 
+## Unavailable originals in a one-file download batch
+
+Run the watcher extracted from the Linux x64 package against the disposable
+loopback peer. Both albums use the same one-file download budget.
+
+```sh
+python3 -B tools/rust-qa/prototype/download_retry.py "$bin/immich-folder-watch-worker"
+```
+
+The peer initially refuses two originals with HTTP 404. While the watcher
+runs, three more photos appear across the two albums. Check the original
+requests for each scan, the order and bytes of the three downloads, and the
+fourth SQLite mapping once the peer restores one missing photo. The other
+missing photo should have neither a local file nor a mapping. The
+`--old` option replays the blocked queue with the `81f5b6b` worker.
+On the local Windows x64 VM select `--download-retry fixed` or
+`--download-retry old` when preparing the medium with `windows_media.py`.
+Add `--download-order` to exercise both date orders and overlapping sources.
+
 ## Named album mirrors with an independent source
 
 The album removal fixture exercises an active upload inbox and a separate

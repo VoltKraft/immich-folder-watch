@@ -29,7 +29,13 @@ to verify real transfer bytes and recoverable trash. Repeat the
 with the extracted desktop and confirm one original after restart. Exercise the
 [cross-source download order](tools/rust-qa/prototype/download_order.py) and
 [overlapping folders and concurrent changes](tools/rust-qa/prototype/overlap_delete.py)
-with the packaged worker on both x64 systems. Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
+with the packaged worker on both x64 systems. For
+[unavailable originals](tools/rust-qa/prototype/README.md#unavailable-originals-in-a-one-file-download-batch),
+check a one-file batch across two albums through recovery in the same watcher.
+For changes to the bidirectional folder editor, compare its named and unnamed
+album scope on [GNOME](tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome)
+and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop).
+Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.
 For [overlapping upload folders](tools/rust-qa/prototype/README.md#one-original-selected-by-two-upload-folders),

@@ -2,6 +2,46 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Bidirectional album downloads when an original is unavailable
+
+The `f1e70ff` desktop shows which files a bidirectional source will sync.
+A named album takes files from the selected folder itself. Leaving the
+album empty maps Immich albums to subfolders and unassigned media to the
+selected folder. The editor retains the user's recursion preference when
+switching back to upload mode. The `81f5b6b` control on both x64 desktops
+previously showed an enabled subfolder checkbox for a named album, even
+though a nested PNG stayed local.
+[Operator instructions](rust/prototype.md) ·
+[GNOME trial](../tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome) ·
+[Windows trial](../tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop).
+
+On GNOME Shell 51.1 Wayland, an independent client placed an original in
+a new album on an isolated Immich 3.4.2 server. The packaged editor
+downloaded it and uploaded a second PNG from the root. A third, nested PNG
+stayed local. After Quit and relaunch, both local file identities, SQLite
+rows, asset IDs, album membership and the account clock matched. No original
+was transferred again. Both scope messages appeared. Directory exclusions
+were available for the unnamed album layout, and the previous upload
+recursion and exclusion settings returned after switching modes.
+The receipt is `artifacts/rust/prototype/f1e70ff/gnome-named-mirror/result.json`
+(`3a3b3c2f079c63cd375d7c18715b5758044a8cfa0ddadb93a139efc5e8e97b08`).
+The separate `gnome-startup-settings/result.json` records the folder settings
+after restart and one release check per primary desktop launch.
+
+The previous watcher repeatedly fetched the same missing original when
+the batch size was one. Five consecutive HTTP 404 responses prevented
+other available photos in a second album from reaching disk. The revised
+watcher preserves the selected date order for fresh photos and rotates
+retries for unavailable originals behind them. In the packaged Linux
+test two originals initially returned HTTP 404. Three newly offered photos
+downloaded in date order, followed by the restored original. Each scan
+requested at most one original. The fourth successful transfer produced
+the fourth SQLite mapping. The permanently unavailable photo had no file
+or mapping. The signed 3.0.4 .NET worker also continued downloading available
+photos after a 404. Its test host reported the retained 404 at shutdown
+after the file and database checks.
+[One-file batch trial](../tools/rust-qa/prototype/README.md#unavailable-originals-in-a-one-file-download-batch).
+
 ### Destination albums for newly added upload folders
 
 The `81f5b6b` desktop fills the album field with the name of the first
