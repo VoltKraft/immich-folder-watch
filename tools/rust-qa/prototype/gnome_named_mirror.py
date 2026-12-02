@@ -85,6 +85,7 @@ def publish(api, token, album_id, outside):
     headers = {'Authorization': 'Bearer ' + token}
     cmd = ['curl', '--disable', '--silent', '--show-error', '--fail', '--noproxy', '*', '--max-time', '20',
            '--header', '@-', '--form-string', 'deviceId=independent-client', '--form-string', 'deviceAssetId=' + outside.name,
+           '--form-string', 'filename=' + outside.name,
            '--form-string', 'fileCreatedAt=2025-01-02T03:04:05.000Z', '--form-string', 'fileModifiedAt=2025-01-02T03:04:05.000Z',
            '--form', 'assetData=@' + str(outside) + ';type=image/png', api.url + '/assets']
     created = json.loads(subprocess.run(cmd, text=True, input='Authorization: Bearer ' + token + '\n',
@@ -147,7 +148,7 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
             assert ui.checked(checkbox)
         labels = {name for role, name in controls if role == 'label'}
         visible_hints = labels.intersection((named_hint, library_hint))
-        assert visible_hints == ({hint} if scope_case == 'explained' else set()), visible_hints
+        assert visible_hints == (set() if present else {hint}), visible_hints
         return dict(recursionCheckboxVisible=present, excludedFoldersVisible=True, hints=sorted(visible_hints))
 
     def mode(option):
@@ -211,12 +212,15 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
             assert by_file[name]['album_name'] == album_name and by_file[name]['source_path'] == str(media)
             assert by_file[name]['file_size'] == (media/name).stat().st_size
         expected = sorted(((remote.name, remote_id), (local.name, uploaded_id)))
-        def server_matches(members, library=None):
+        def server_matches(members, library=None, independent=()):
             library = members if library is None else library
             assert [(a['albumName'], a['id']) for a in api.call('GET', '/albums', headers=access)] == [(album_name, album_id)]
-            assert inventory(album_id) == members and inventory() == library
+            actual_members, actual_library = inventory(album_id), inventory()
+            assert (actual_members, actual_library) == (members, library), (actual_members, actual_library)
+            outside = {photo.name: photo for photo in independent}
             for name, identity in library:
-                assert api.call('GET', '/assets/' + identity + '/original', headers=access, raw=True) == (media/name).read_bytes()
+                original = outside.get(name, media/name)
+                assert api.call('GET', '/assets/' + identity + '/original', headers=access, raw=True) == original.read_bytes()
         server_matches(expected)
         first_transfers = list(transfers)
         assert [(t['method'], t['id'], t['sha256']) for t in first_transfers] == [
@@ -288,13 +292,102 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
         server_matches(final_members)
         assert identities() == first_files and (literal.stat().st_ino, digest(literal.read_bytes())) == literal_identity
 
-        # A server original containing a path separator cannot be a download target.
-        # A normal watcher restart immediately reads this inventory with the original still in its album.
         ui.click('Overview')
         ui.click('Stop watching')
         ui.control('Watching stopped', ('label',))
-        ui.click('Start watching')
         reason = 'remote asset has an unsafe filename'
+        if scope_case in ('linux-backslash', 'linux-backslash-control'):
+            independent = [media.parent / name for name in ('same-album-sibling.png', r'remote-folder\independent.png')]
+            fresh = {}
+            for photo in independent:
+                photo.write_bytes(png())
+                fresh[photo.name] = publish(api, token, album_id, photo)
+                assert not (media / photo.name).exists()
+            members = sorted([*final_members, *fresh.items()])
+            server_matches(members, independent=independent)
+            prior_requests = [*first_transfers, added]
+            assert transfers == prior_requests
+            blocked = scope_case == 'linux-backslash-control'
+
+            def wait_for_album(previous, restart=False):
+                ui.wait(lambda: inventory_reads.count(album_id) > previous, 'watcher read the album with both names', 45)
+                if blocked or restart:
+                    summary = reason if blocked else '0 uploaded  ·  0 downloaded  ·  5 unchanged  ·  0 pending  ·  0 failed'
+                    ui.wait(lambda: any(n.get_role_name() == 'label' and summary in n.get_name() for n in ui.nodes()),
+                            'completed album inventory in Overview: ' + summary, 45)
+                else:
+                    ui.wait(lambda: set(fresh.values()) <= {r['asset_id'] for r in mappings()},
+                            'both server originals from the same album downloaded and mapped', 50)
+
+            def verify_files():
+                assert identities() == first_files
+                assert (literal.stat().st_ino, digest(literal.read_bytes())) == literal_identity
+                assert (nested.stat().st_ino, digest(nested.read_bytes())) == nested_original
+                assert not (media / 'private-folder').exists() and not (media / 'remote-folder').exists()
+                names = {path.relative_to(media) for path in media.rglob('*') if path.is_file()}
+                expected_names = {p.relative_to(media) for p in (remote, local, literal, nested)}
+                if not blocked:
+                    expected_names.update(p.relative_to(media.parent) for p in independent)
+                assert names == expected_names
+
+            album_reads = inventory_reads.count(album_id)
+            ui.click('Start watching')
+            sibling_worker = ui.wait(ui.watcher, 'started the watcher with both new server originals')
+            wait_for_album(album_reads)
+            ui.snapshot('sameAlbumSibling')
+            ui.click('Quit')
+            assert reopened.wait(timeout=12) == 0
+            verify_files()
+            rows = mappings()
+            assert [r for r in rows if r['asset_id'] not in fresh.values()] == final_rows
+            new_files = {}
+            if blocked:
+                assert rows == final_rows
+            else:
+                for photo in independent:
+                    row, = [r for r in rows if r['asset_id'] == fresh[photo.name]]
+                    assert (row['direction'], row['status'], row['relative_path'], row['album_name']) == (1, 0, photo.name, album_name)
+                    target = media / photo.name
+                    assert target.read_bytes() == photo.read_bytes()
+                    info = target.stat()
+                    new_files[photo.name] = (info.st_dev, info.st_ino, info.st_mtime_ns)
+                    prior_requests.append(dict(method='GET', id=fresh[photo.name], sha256=digest(photo.read_bytes()), status=200))
+            first_session = list(transfers)
+            assert sorted(first_session, key=lambda e: e['id']) == sorted(prior_requests, key=lambda e: e['id']), first_session
+            server_matches(members, independent=independent)
+            previous_clock = ui.state()['lastSuccessfulSync']
+            album_reads = inventory_reads.count(album_id)
+            third = ui.restart()
+            third_worker = ui.wait(ui.watcher, 'named mirror watcher after the sibling trial')
+            assert third.pid not in (app.pid, reopened.pid) and third_worker not in (first_worker, second_worker, sibling_worker)
+            ui.click('Overview')
+            wait_for_album(album_reads, restart=True)
+            ui.snapshot('sameAlbumSiblingRestart')
+            ui.click('Quit')
+            assert third.wait(timeout=12) == 0
+            assert transfers == first_session and mappings() == rows
+            server_matches(members, independent=independent)
+            verify_files()
+            for photo in independent:
+                if photo.name in new_files:
+                    target = media / photo.name
+                    info = target.stat()
+                    assert (info.st_dev, info.st_ino, info.st_mtime_ns) == new_files[photo.name]
+                    assert target.read_bytes() == photo.read_bytes()
+            assert ui.state()['lastSuccessfulSync'] == previous_clock
+            return dict(server=version, serverImage=SERVER, albumName=album_name, albumId=album_id,
+                        scopeCase=scope_case, serverMembers=members, transfers=first_session,
+                        repeatedTransfers=0, mappings=rows, originalsAfterRestart=first_files,
+                        linuxBasename={'name': literal.name, 'id': final_id, 'inode': literal_identity[0],
+                                       'sha256': literal_identity[1]}, fileError=reason if blocked else None,
+                        independentOriginals=[dict(name=p.name, id=fresh[p.name], sha256=digest(p.read_bytes()),
+                                                   localIdentity=new_files.get(p.name)) for p in independent],
+                        accountClock=previous_clock, albumReadsAfterRestart=inventory_reads.count(album_id) - album_reads,
+                        guiPids=[app.pid, reopened.pid, third.pid], workerPids=[first_worker, second_worker, sibling_worker, third_worker],
+                        normalExits=[0, 0, 0])
+
+        # The archived control removes the conflicting membership before another original arrives.
+        ui.click('Start watching')
         ui.wait(lambda: any(n.get_role_name() == 'label' and reason in n.get_name() for n in ui.nodes()),
                 'named mirror reports the unsafe server original', 40)
         ui.snapshot('unsafeRemoteOriginal')
