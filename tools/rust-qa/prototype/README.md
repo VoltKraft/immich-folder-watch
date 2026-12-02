@@ -213,6 +213,36 @@ python3 -B tools/rust-qa/prototype/gnome_desktop.py \
 
 This case uses the [local server fixture](immich_server.py), a new account on its internal Docker network and a private GNOME desktop. It selects the source in the native folder dialog, applies the connection from the editor and checks the original bytes through the Immich API. After two normal Quit operations and a restart it verifies the saved settings, the successful transfer clock and the sole server asset ID. The fixture removes the containers and volumes when it finishes.
 
+### Named bidirectional album on GNOME
+
+Use the desktop and worker from one Linux x64 package. This case starts its
+own Immich 3.4.2 instance on a private Docker network and a private GNOME
+Wayland session. Supply a fresh evidence directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --named-mirror explained \
+  --output "$out/gnome-named-mirror"
+```
+
+An independent API client creates the album and uploads a synthetic PNG.
+The user selects an empty folder in the native chooser, chooses bidirectional
+sync and names that album. The fixture checks the scope text for both an
+empty and a named album. It opens File filters to check where folder
+exclusions are available, then switches back to upload mode to check the
+recursion preference and the previously entered folder exclusion. The
+`checkbox-control` option replays the same transfers with `81f5b6b`,
+which also displays the upload recursion checkbox while editing a sync source.
+
+After applying the settings, the editor downloads the remote PNG and uploads
+a new PNG placed in the mirror root. A third file in a nested directory stays
+local. A loopback observer forwards the desktop's HTTP requests to Immich
+and records the original-file requests. The independent client confirms
+the uploaded and downloaded bytes through the server API. After Quit and
+relaunch, check both local file identities, SQLite mapping rows, the account
+clock and both asset IDs in the named album. The restarted watcher must
+read the album again without downloading or posting an original.
+
 ### Album names when adding a folder
 
 Run the ordinary GNOME editor against a new disposable Immich instance. Use
