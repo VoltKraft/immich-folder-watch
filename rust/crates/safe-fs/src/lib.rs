@@ -59,7 +59,9 @@ fn internal_name(name: &OsStr) -> bool {
         })
 }
 
-fn validate_child(name: &OsStr) -> io::Result<()> {
+/// Check a single native child name, including the names reserved for internal
+/// files. Directory operations repeat this check before accessing the entry.
+pub fn validate_child(name: &OsStr) -> io::Result<()> {
     let bytes = name.as_encoded_bytes();
     if bytes.is_empty()
         || matches!(bytes, b"." | b"..")

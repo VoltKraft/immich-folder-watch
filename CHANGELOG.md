@@ -63,6 +63,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep downloading other photos when an Immich original has a filename the Rust mirror cannot use. Linux preserves a literal backslash in the original filename. Windows reports that photo and retains its server original.
+
 - An unavailable Immich original no longer holds up the other downloads in a small batch. The watcher retries it after first attempts for other photos.
 - The Rust folder editor shows which files a bidirectional source synchronizes. A named album uses the top level. An empty album name maps albums to subfolders. Returning to upload mode restores the saved subfolder preference. Linux folder exclusions remain editable for filenames containing a backslash at the top level.
 

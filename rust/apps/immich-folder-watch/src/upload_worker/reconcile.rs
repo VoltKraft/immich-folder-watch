@@ -661,12 +661,8 @@ fn media_name(name: &str) -> bool {
         }
     }
     !name.trim().is_empty()
-        && name != "."
-        && name != ".."
-        && !name
-            .bytes()
-            .any(|c| c == b'/' || c == b'\\' || c.is_ascii_control())
-        && !name.to_ascii_lowercase().starts_with(".ifw-internal-")
+        && !name.bytes().any(|c| c.is_ascii_control())
+        && safe_fs::validate_child(OsStr::new(name)).is_ok()
 }
 
 // The shipping worker compares Windows paths with StringComparer.OrdinalIgnoreCase.
@@ -708,6 +704,38 @@ pub(super) fn checked_dir_name(name: &str) -> Result<PathBuf, Failure> {
 }
 
 impl Inventory {
+    fn new(root: Directory) -> Self {
+        Self {
+            root,
+            albums: Vec::new(),
+            directories: AlbumDirectories::default(),
+            files: Vec::new(),
+            ids: HashSet::new(),
+            flat_found: false,
+            complete: true,
+        }
+    }
+
+    fn destination(
+        &self,
+        source: &Source,
+        folder: &Path,
+        filename: &str,
+    ) -> io::Result<Option<(PathBuf, bool)>> {
+        if !media_name(filename) {
+            return Ok(None);
+        }
+        let path = folder.join(filename);
+        let present = source.selects_sync_file(&path)
+            && match entry_present(&self.root, &path) {
+                Ok(present) => present,
+                // The native filesystem can impose additional limits on a leaf.
+                Err(error) if error.kind() == io::ErrorKind::InvalidFilename => return Ok(None),
+                Err(error) => return Err(error),
+            };
+        Ok(Some((path, present)))
+    }
+
     fn append_album(
         &mut self,
         source: &Source,
@@ -715,26 +743,35 @@ impl Inventory {
         album: &str,
         assets: Vec<RemoteAsset>,
         budget: &mut Budget,
+        report: &mut ScanReport,
     ) -> Result<(), Failure> {
         if self.files.len().saturating_add(assets.len()) > SCAN_LIMIT {
             return Err(problem("remote source inventory exceeds its size limit"));
         }
         for asset in assets {
-            if !media_name(&asset.filename) {
-                return Err(problem("remote asset has an unsafe filename"));
-            }
-            let path = folder.join(&asset.filename);
-            // Include the separate ID index and the owned album/path strings in the scan-wide bound.
+            // Charge every returned asset, including an unrepresentable name,
+            // before retaining its ID or constructing a local path.
             budget.add(
                 1,
-                304 + path.as_os_str().len()
+                304 + folder.as_os_str().len()
+                    + usize::from(!folder.as_os_str().is_empty())
                     + album.len()
                     + 2 * asset.id.len()
-                    + asset.filename.len(),
+                    + 2 * asset.filename.len(),
             )?;
+            let Some((path, present)) = self.destination(source, folder, &asset.filename)? else {
+                self.complete = false;
+                let preview: String = asset.filename.chars().take(80).collect();
+                report.error(
+                    &source.path.join(folder),
+                    &format!("remote asset has an unsafe filename {preview:?}; download skipped"),
+                );
+                self.ids.insert(asset.id);
+                continue;
+            };
             self.ids.insert(asset.id.clone());
             self.files.push(RemoteFile {
-                present: source.selects_sync_file(&path) && entry_present(&self.root, &path)?,
+                present,
                 path,
                 album: album.to_owned(),
                 asset,
@@ -885,21 +922,15 @@ impl Source {
         for (id, name) in &albums {
             budget.add(0, 64 + id.len() + name.len())?;
         }
-        let mut inventory = Inventory {
-            root,
-            albums: Vec::new(),
-            directories: AlbumDirectories::default(),
-            files: Vec::new(),
-            ids: HashSet::new(),
-            flat_found: false,
-            complete: true,
-        };
+        let mut inventory = Inventory::new(root);
         let mut directories = AlbumDirectories::default();
         if self.album.is_empty() {
             // Complete the directory index before requesting any album's contents.
             directories = self.album_directories(&albums, budget, report)?;
             match http.unassigned_assets().await {
-                Ok(assets) => inventory.append_album(self, Path::new(""), "", assets, budget)?,
+                Ok(assets) => {
+                    inventory.append_album(self, Path::new(""), "", assets, budget, report)?
+                }
                 Err(error) => {
                     inventory.complete = false;
                     report.error(&self.path, &error.to_string());
@@ -923,7 +954,7 @@ impl Source {
                 Path::new("")
             };
             match http.album_assets(id).await {
-                Ok(assets) => inventory.append_album(self, folder, name, assets, budget)?,
+                Ok(assets) => inventory.append_album(self, folder, name, assets, budget, report)?,
                 Err(error) => {
                     inventory.complete = false;
                     report.error(&self.path.join(folder), &error.to_string());
@@ -1907,6 +1938,86 @@ impl Write for Compare<'_> {
 #[cfg(test)]
 mod planning_tests {
     use super::*;
+
+    #[test]
+    fn unrepresentable_original_retains_its_id_and_budget_without_hiding_a_sibling() {
+        let fixture = super::super::tests::Fixture::new();
+        let (worker, storage) = fixture.start("sync", 1);
+        let source = &worker.sources[0];
+        let mut inventory = Inventory::new(Directory::open_root(&source.path).unwrap());
+        let mut budget = Budget {
+            count: SCAN_LIMIT - 2,
+            bytes: 0,
+        };
+        let mut report = ScanReport::default();
+        let photo = |id: &str, filename: String| RemoteAsset {
+            id: id.into(),
+            filename,
+            created: None,
+            modified: None,
+        };
+        let name = format!("not/a-leaf-{}.jpg", "x".repeat(512));
+        let photos = vec![
+            photo("rejected", name.clone()),
+            photo("sibling", "other.jpg".into()),
+        ];
+        inventory
+            .append_album(
+                source,
+                Path::new(""),
+                "Test",
+                photos,
+                &mut budget,
+                &mut report,
+            )
+            .unwrap_or_else(|e| panic!("{}", e.message));
+        assert!(!inventory.complete);
+        assert_eq!(
+            inventory.ids,
+            HashSet::from(["rejected".into(), "sibling".into()])
+        );
+        assert_eq!(inventory.files.len(), 1);
+        assert_eq!(inventory.files[0].path, Path::new("other.jpg"));
+        assert_eq!(budget.count, SCAN_LIMIT);
+        assert!(budget.bytes >= 2 * name.len());
+        assert_eq!(report.failed, 1);
+        let error = report.sync_error.as_deref().unwrap();
+        assert!(error.contains("remote asset has an unsafe filename"));
+        assert!(!error.contains(&name));
+        assert!(
+            inventory
+                .append_album(
+                    source,
+                    Path::new(""),
+                    "Test",
+                    vec![photo("later", "next.jpg".into())],
+                    &mut budget,
+                    &mut report,
+                )
+                .is_err()
+        );
+        assert!(!inventory.ids.contains("later"));
+        storage.shutdown().unwrap();
+    }
+
+    #[test]
+    fn original_filename_must_be_one_authorized_native_child() {
+        assert!(media_name("photo.jpg"));
+        assert_eq!(media_name(r"album\photo.jpg"), cfg!(target_os = "linux"));
+        for name in [
+            "album/photo.jpg",
+            ".",
+            "..",
+            "line\nbreak.jpg",
+            r"album\.IFW-Internal-stage.jpg",
+        ] {
+            assert!(!media_name(name), "{name:?}");
+        }
+        #[cfg(windows)]
+        for name in ["LPT1.jpg", "photo.jpg.", "one:two.jpg"] {
+            assert!(!media_name(name), "{name:?}");
+        }
+    }
 
     #[test]
     fn aggregate_budget_accepts_the_boundary_and_rejects_a_later_source() {

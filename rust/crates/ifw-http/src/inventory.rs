@@ -223,13 +223,18 @@ fn remote_asset(row: &Value) -> Result<RemoteAsset, Error> {
     if id != id.trim() {
         return Err(Error::Protocol);
     }
-    let name = text("originalFileName")
-        .or_else(|| text("originalPath"))
-        .unwrap_or(id);
-    let filename = Path::new(name)
-        .file_name()
-        .and_then(|f| f.to_str())
-        .ok_or(Error::Protocol)?;
+    // An explicit filename is one leaf. Preserve it for destination validation
+    // even if the client's OS would interpret part of it as a directory.
+    let filename = if let Some(name) = text("originalFileName") {
+        name
+    } else if let Some(path) = text("originalPath") {
+        Path::new(path)
+            .file_name()
+            .and_then(|f| f.to_str())
+            .unwrap_or("")
+    } else {
+        id
+    };
     let timestamp = |k| match RepairTimestamp::parse(text(k)?).ok()? {
         RepairTimestamp::Utc(utc) => Some(utc),
         RepairTimestamp::Local(_) => None,
@@ -243,4 +248,22 @@ fn remote_asset(row: &Value) -> Result<RemoteAsset, Error> {
             .or(created)
             .or_else(|| timestamp("createdAt")),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn declared_filename_is_preserved_and_only_a_fallback_path_is_split() {
+        for name in [r"album\photo.jpg", "album/photo.jpg", "."] {
+            let row =
+                json!({"id":"a", "originalFileName":name, "originalPath":"uploads/other.jpg"});
+            assert_eq!(remote_asset(&row).unwrap().filename, name);
+        }
+        let row = json!({"id":"a", "originalPath":"uploads/photo.jpg"});
+        assert_eq!(remote_asset(&row).unwrap().filename, "photo.jpg");
+        let row = json!({"id":"a", "originalPath":"/"});
+        assert_eq!(remote_asset(&row).unwrap().filename, "");
+    }
 }

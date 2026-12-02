@@ -19,10 +19,10 @@ const SCHEMA: &str =
     include_str!("../../../../tests/fixtures/legacy/windows/sqlite/insensitive.sql");
 const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
 
-struct Fixture(PathBuf);
+pub(super) struct Fixture(PathBuf);
 
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         static SEQUENCE: AtomicU64 = AtomicU64::new(0);
         #[cfg(unix)]
         let builder = {
@@ -69,7 +69,7 @@ impl Fixture {
         Self(root)
     }
 
-    fn start(&self, mode: &str, sequence: u64) -> (UploadWorker, StorageSession) {
+    pub(super) fn start(&self, mode: &str, sequence: u64) -> (UploadWorker, StorageSession) {
         let yaml = format!(
             "immich: {{serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}}\nwatch:\n  sources:\n    - path: ../media\n      syncMode: {mode}\n      albumName: Test\n      includeSubdirectories: true\n      extensions: [jpg]\n      excludeFileNames: ['temp-?.jpg']\n      excludeDirectories: ['**/cache']\n"
         );

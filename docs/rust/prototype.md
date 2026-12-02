@@ -487,12 +487,13 @@ matching local copy and that its original bytes remain recoverable.
 
 ## Prototype limitations
 
-Choose filenames without a backslash for photos in a bidirectional album.
-Linux allows a literal backslash in a filename, and Immich 3.4.2 accepts
-that original on upload. When the prototype next reads the album, it rejects
-the name as unsafe for a local destination and reports
-`remote asset has an unsafe filename`. Downloads from that album then wait.
-An existing folder exclusion can keep such a local photo out of the album.
+On Linux, a photo named `Roll One\Slide Two.jpg` in Immich downloads as
+one file with that exact name. On Windows, the same name cannot represent
+a single file. The watcher reports the skipped original and continues
+downloading other photos in the album and library. Reserved internal names
+are skipped on both systems. While a mirror has an incomplete inventory,
+its uploads and changes that depend on proving a file or membership is
+absent wait for a complete scan. The original stays in Immich.
 
 Automatic propagation of a local deletion to the Immich trash requires an
 observed file removal and an unambiguous mapping. The worker retains the
