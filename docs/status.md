@@ -4,13 +4,15 @@
 
 ### Bidirectional album downloads when an original is unavailable
 
-The `f1e70ff` desktop shows which files a bidirectional source will sync.
+The `18f3d65` desktop shows which files a bidirectional source will sync.
 A named album takes files from the selected folder itself. Leaving the
 album empty maps Immich albums to subfolders and unassigned media to the
 selected folder. The editor retains the user's recursion preference when
 switching back to upload mode. The `81f5b6b` control on both x64 desktops
 previously showed an enabled subfolder checkbox for a named album, even
-though a nested PNG stayed local.
+though a nested PNG stayed local. On Linux, **Excluded folders** also
+remains editable for a flat source. The .NET-compatible filter treats a
+literal backslash within a Linux filename as a directory separator.
 [Operator instructions](rust/prototype.md) ·
 [GNOME trial](../tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome) ·
 [Windows trial](../tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop).
@@ -20,15 +22,20 @@ a new album on an isolated Immich 3.4.2 server. The packaged editor
 downloaded it and uploaded a second PNG from the root. A third, nested PNG
 stayed local. After Quit and relaunch, both local file identities, SQLite
 rows, asset IDs, album membership and the account clock matched. No original
-was transferred again. Both scope messages appeared. Directory exclusions
-were available for the unnamed album layout, and the previous upload
-recursion and exclusion settings returned after switching modes.
-The receipt is `artifacts/rust/prototype/f1e70ff/gnome-named-mirror/result.json`
-(`3a3b3c2f079c63cd375d7c18715b5758044a8cfa0ddadb93a139efc5e8e97b08`).
+was transferred again. Both scope messages appeared. In the reopened flat
+mirror the user could edit the exclusion that kept `private-folder\inside.png`
+out of Immich. Clearing that rule admitted the exact original on upload.
+The next inventory refused its backslash as unsafe for a download. With the
+watcher stopped, the test removed that asset's album membership, kept its
+original on the server and restored the local exclusion. The restarted
+watcher downloaded another regular photo from the same album and preserved
+the first two mappings and files. The native receipt is
+`artifacts/rust/prototype/18f3d65/gnome-named-mirror-linux-exclusion/result.json`
+(`c2ffd7e14f6a82aadaf4f1a43cec494674281e68be3ac8621bc72e37cbdb20bb`).
 The separate `gnome-startup-settings/result.json` records the folder settings
 after restart and one release check per primary desktop launch.
 
-The previous watcher repeatedly fetched the same missing original when
+The `81f5b6b` watcher repeatedly fetched the same missing original when
 the batch size was one. Five consecutive HTTP 404 responses prevented
 other available photos in a second album from reaching disk. The revised
 watcher preserves the selected date order for fresh photos and rotates
@@ -37,10 +44,25 @@ test two originals initially returned HTTP 404. Three newly offered photos
 downloaded in date order, followed by the restored original. Each scan
 requested at most one original. The fourth successful transfer produced
 the fourth SQLite mapping. The permanently unavailable photo had no file
-or mapping. The signed 3.0.4 .NET worker also continued downloading available
-photos after a 404. Its test host reported the retained 404 at shutdown
-after the file and database checks.
+or mapping. The signed 3.0.4 .NET worker also downloaded the three
+available originals after a 404. It retrieved the restored fourth original,
+recorded its mapping and stopped normally. The signed comparison with
+the final package is in
+`artifacts/rust/prototype/18f3d65/checks/shipping-download-retry.json`.
 [One-file batch trial](../tools/rust-qa/prototype/README.md#unavailable-originals-in-a-one-file-download-batch).
+
+The packaged Linux worker also passed both transfer orders, concurrent
+local edits, overlapping sources and the competing-filename trials. Its
+desktop passed 17 unit tests and Clippy. The unchanged worker and library
+sources passed 406 distinct workspace tests across the ordinary run, an
+isolated user for four filesystem tests affected by the host inotify quota,
+and the private TLS peers. Both format checks, workspace Clippy and the
+dependency boundary check passed. The compiler inputs and test log digests
+are recorded in `artifacts/rust/prototype/18f3d65/checks/linux-verified.json`.
+The Linux archive is `linux-x64/immich-folder-watch-linux-x64.tar.gz` under
+`artifacts/rust/prototype/18f3d65/`. Its SHA-256 is
+`a541401e9b8b73be9634592c07613fbcea1ae85819b76c9867417938967b083a`.
+The package guide at `d65a3a2` documents the Linux filename limitation.
 
 ### Destination albums for newly added upload folders
 

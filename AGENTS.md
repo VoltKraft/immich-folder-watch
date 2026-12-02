@@ -35,6 +35,8 @@ check a one-file batch across two albums through recovery in the same watcher.
 For changes to the bidirectional folder editor, compare its named and unnamed
 album scope on [GNOME](tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome)
 and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop).
+On GNOME edit an exclusion that matches a literal backslash in a root filename
+and check the album and the local original across restart.
 Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.

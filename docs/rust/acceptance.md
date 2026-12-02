@@ -473,11 +473,13 @@ and reported four unchanged files and zero failures on the next inventory.
 
 ### Bidirectional source layout and unavailable originals
 
-The `f1e70ff` editor describes the folder layout for a named album and
+The `18f3d65` editor describes the folder layout for a named album and
 for an entire library. In the GNOME trial against Immich 3.4.2 a remote
 original and a new local PNG reached both ends. A nested file stayed local
 and reopening the named mirror preserved its two mappings and transfer
-clock. The separate one-file batch trial observed two missing originals
+clock. An exclusion affecting a literal backslash in a Linux filename
+remained editable in the flat mirror after restart. The separate one-file
+batch trial observed two missing originals
 across two albums. Three new photos downloaded in date order and the
 running worker recovered a fourth as soon as the peer served it again.
 [Native results and package revisions](../status.md#bidirectional-album-downloads-when-an-original-is-unavailable).
