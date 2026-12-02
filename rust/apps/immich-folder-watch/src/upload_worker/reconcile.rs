@@ -716,6 +716,21 @@ impl Inventory {
         }
     }
 
+    fn leaf_present(&self, folder: &Path, filename: &OsStr) -> io::Result<bool> {
+        let folder = folder.as_os_str();
+        if folder.is_empty() {
+            return self.root.entry_present(filename);
+        }
+        if self.root.entry_present(folder)? {
+            return self.root.open_directory(folder)?.entry_present(filename);
+        }
+        // A missing album folder proves absence, but says nothing about whether
+        // the volume accepts this leaf. Check it on the held root before allowing
+        // changes that require a complete inventory. Never create a directory here.
+        self.root.entry_present(filename)?;
+        Ok(false)
+    }
+
     fn destination(
         &self,
         source: &Source,
@@ -727,7 +742,7 @@ impl Inventory {
         }
         let path = folder.join(filename);
         let present = source.selects_sync_file(&path)
-            && match entry_present(&self.root, &path) {
+            && match self.leaf_present(folder, OsStr::new(filename)) {
                 Ok(present) => present,
                 // The native filesystem can impose additional limits on a leaf.
                 Err(error) if error.kind() == io::ErrorKind::InvalidFilename => return Ok(None),
@@ -1938,6 +1953,47 @@ impl Write for Compare<'_> {
 #[cfg(test)]
 mod planning_tests {
     use super::*;
+
+    #[test]
+    fn new_album_rejects_an_overlong_leaf_before_treating_the_inventory_as_complete() {
+        let fixture = super::super::tests::Fixture::new();
+        let (mut worker, storage) = fixture.start("sync", 1);
+        let source = &mut worker.sources[0];
+        source.album.clear();
+        source.recursive = true;
+        std::fs::write(source.path.join("sibling.jpg"), b"unrelated root file").unwrap();
+        let mut inventory = Inventory::new(Directory::open_root(&source.path).unwrap());
+        let mut budget = Budget::default();
+        let mut report = ScanReport::default();
+        let album = Path::new("New album");
+        let photos = [
+            ("long", format!("{}.jpg", "a".repeat(300))),
+            ("nt-limit", format!("{}.jpg", "a".repeat(32_768))),
+            ("ok", "sibling.jpg".into()),
+        ]
+        .into_iter()
+        .map(|(id, filename)| RemoteAsset {
+            id: id.into(),
+            filename,
+            created: None,
+            modified: None,
+        })
+        .collect();
+        inventory
+            .append_album(source, album, "New album", photos, &mut budget, &mut report)
+            .unwrap_or_else(|e| panic!("{}", e.message));
+        assert!(!inventory.complete);
+        assert_eq!(report.failed, 2);
+        assert_eq!(
+            inventory.ids,
+            HashSet::from(["long".into(), "nt-limit".into(), "ok".into()])
+        );
+        assert_eq!(inventory.files.len(), 1);
+        assert_eq!(inventory.files[0].path, album.join("sibling.jpg"));
+        assert!(!inventory.files[0].present);
+        assert!(!source.path.join(album).exists());
+        storage.shutdown().unwrap();
+    }
 
     #[test]
     fn unrepresentable_original_retains_its_id_and_budget_without_hiding_a_sibling() {

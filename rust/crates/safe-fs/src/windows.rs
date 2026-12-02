@@ -370,7 +370,7 @@ fn open_with_security(
     let text: Vec<_> = name.encode_wide().collect();
     let length = u16::try_from(text.len().saturating_mul(2)).map_err(|_| {
         io::Error::new(
-            io::ErrorKind::InvalidInput,
+            io::ErrorKind::InvalidFilename,
             "child name exceeds the NT name limit",
         )
     })?;

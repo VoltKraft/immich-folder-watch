@@ -228,10 +228,7 @@ fn remote_asset(row: &Value) -> Result<RemoteAsset, Error> {
     let filename = if let Some(name) = text("originalFileName") {
         name
     } else if let Some(path) = text("originalPath") {
-        Path::new(path)
-            .file_name()
-            .and_then(|f| f.to_str())
-            .unwrap_or("")
+        original_path_filename(path)
     } else {
         id
     };
@@ -250,6 +247,21 @@ fn remote_asset(row: &Value) -> Result<RemoteAsset, Error> {
     })
 }
 
+fn original_path_filename(path: &str) -> &str {
+    if let Some((_, filename)) = path.rsplit_once('/') {
+        // Immich's POSIX server path can end in a leaf containing a literal
+        // backslash, including when a Windows client receives the inventory.
+        return filename;
+    }
+    let native = Path::new(path);
+    if native.is_absolute() {
+        // Preserve the shipping Windows fallback for a drive-qualified or UNC
+        // path. A relative string without a slash can be a single Linux leaf.
+        return native.file_name().and_then(|f| f.to_str()).unwrap_or("");
+    }
+    path
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -265,5 +277,25 @@ mod tests {
         assert_eq!(remote_asset(&row).unwrap().filename, "photo.jpg");
         let row = json!({"id":"a", "originalPath":"/"});
         assert_eq!(remote_asset(&row).unwrap().filename, "");
+    }
+
+    #[test]
+    fn fallback_server_path_preserves_the_complete_posix_leaf_on_every_client() {
+        for path in [
+            r"/library/Roll One\Slide Two.jpg",
+            r"Roll One\Slide Two.jpg",
+        ] {
+            let row = json!({"id":"a", "originalPath":path});
+            assert_eq!(
+                remote_asset(&row).unwrap().filename,
+                r"Roll One\Slide Two.jpg"
+            );
+        }
+        let windows = r"C:\library\photo.jpg";
+        assert_eq!(
+            original_path_filename(windows),
+            if cfg!(windows) { "photo.jpg" } else { windows }
+        );
+        assert_eq!(original_path_filename("/library/"), "");
     }
 }
