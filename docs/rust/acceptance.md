@@ -484,6 +484,16 @@ across two albums. Three new photos downloaded in date order and the
 running worker recovered a fourth as soon as the peer served it again.
 [Native results and package revisions](../status.md#bidirectional-album-downloads-when-an-original-is-unavailable).
 
+On local Windows x64 the named mirror received an independently published
+photo and uploaded a second root photo to the same album. Its nested PNG
+stayed local. The fourth desktop launch preserved all three NTFS identities,
+the mapped assets and the account clock. With the album field empty, each
+x64 desktop downloaded two photos and uploaded two others. Both preserved
+the album and unassigned memberships, original bytes, local identities and
+mapping rows across a fresh editor and worker process. Neither repeated an
+original transfer.
+[Native library and album results](../status.md#bidirectional-sync-of-album-folders-and-unassigned-photos).
+
 ### Different camera originals sharing a mirror filename
 
 At `3983dde` a free mirror filename goes to one asset in the configured

@@ -37,6 +37,11 @@ album scope on [GNOME](tools/rust-qa/prototype/README.md#named-bidirectional-alb
 and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop).
 On GNOME edit an exclusion that matches a literal backslash in a root filename
 and check the album and the local original across restart.
+For a mirror with the album field empty, upload and download one photo each
+in the root and in an album folder. Check all four server IDs, memberships,
+local file identities and repeat transfers after restart on
+[GNOME](tools/rust-qa/prototype/README.md#unnamed-library-mirror-on-gnome) and
+[Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#sync-unassigned-and-album-originals-on-the-windows-desktop).
 Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.

@@ -2,6 +2,42 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Bidirectional sync of album folders and unassigned photos
+
+With the album field empty, the `18f3d65` desktop mirrors unassigned photos
+in the selected directory and album members in a subdirectory named for the
+album. On GNOME Shell with an isolated Immich 3.4.2 server, an independent
+client published one remote original in each location. The watcher downloaded
+both and uploaded two different local PNGs, one from each directory. The API
+returned four originals with the expected bytes, two in the album and two
+unassigned. After Quit and relaunch the same four local files, SQLite mappings,
+asset IDs and account clock survived. The desktop reported four unchanged files
+and zero failures, and the server observed no repeated original transfers.
+Requests were counted through the exit of each desktop process. The receipt is
+`artifacts/rust/prototype/18f3d65/gnome-library-mirror-closed-session/result.json`
+(`bad1e74f6d2c588e88c7e602ea31646780eb8102f7268a95b97feed2dfc511a0`).
+The [GNOME library trial](../tools/rust-qa/prototype/README.md#unnamed-library-mirror-on-gnome)
+and the [named-album control](../tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome)
+used separate instances of the same Immich version.
+
+The local Windows Server 2025 x64 desktop passed the same library trial
+with its own isolated Immich 3.4.2 instance. Two GETs returned the original
+bytes and two uploads created assets. Independent API reads placed only
+the two album photos in `Window Archive` and only the other two in the
+unassigned library. A new editor and worker reopened the same profile.
+All four NTFS file identities, SQLite rows, asset IDs, config digest and
+transfer time matched. The next inventory reported four unchanged files and
+made no further original requests. The 2048 MiB VM shut down cleanly.
+The [Windows library trial](../tools/rust-qa/prototype/shipping-handover/windows/README.md#sync-unassigned-and-album-originals-on-the-windows-desktop)
+produced `artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-library-18f3d65/verified.json`
+(`e54a528aa687581beb93ab28d9cbcb247aab22bdb66c37597d7dfbef2de663f0`).
+
+The next open sync case is a remote filename containing a literal backslash.
+Such an original currently holds up other downloads from its source. Verify
+that a regular photo can still arrive while the unsupported original, its
+album membership and all pre-existing files remain safe on both platforms.
+[Current filename restriction](rust/prototype.md#prototype-limitations).
+
 ### Bidirectional album downloads when an original is unavailable
 
 The `18f3d65` desktop shows which files a bidirectional source will sync.
@@ -34,6 +70,17 @@ the first two mappings and files. The native receipt is
 (`c2ffd7e14f6a82aadaf4f1a43cec494674281e68be3ac8621bc72e37cbdb20bb`).
 The separate `gnome-startup-settings/result.json` records the folder settings
 after restart and one release check per primary desktop launch.
+
+On the local Windows Server 2025 x64 guest the packaged desktop opened the
+same named album across four launches. A photo published by a separate
+client arrived on NTFS. A new root PNG then appeared in the album and a
+nested PNG stayed local. On the fourth launch the editor reported three
+unchanged files, zero transfers and zero failures. The three asset IDs,
+original bytes, NTFS identities and account clock survived. The editor
+displayed both layout descriptions when the album field changed. The 2048 MiB
+guest shut down cleanly. The receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-mirror-18f3d65-03/verified.json`
+(`d676596295ac42869ec5858aee1b9437c3b090ca881b116cf2da6950d2f3d457`).
 
 The `81f5b6b` watcher repeatedly fetched the same missing original when
 the batch size was one. Five consecutive HTTP 404 responses prevented
@@ -79,6 +126,16 @@ the same directory. Its SHA-256 is
 `d88d0d71e0d773f78b0a0dcad4f823da0669075a69693d883b39228330bea1b7`.
 Both packages contain the guide at `d65a3a2`, which documents the Linux
 filename limitation.
+
+Two later assemblies from the same Windows compiler archives, notices and
+guide produced identical ZIPs with different staging times, timezones and
+umasks. SHA-256 for both was
+`17f037686fc72f1f2fddd4b720330f517e0c82c52b9b65e7bcc69bebebe06bcb`.
+All nine members, including the checksum file, match the portable ZIP tested
+on the VM. The archived comparison is `checks/windows-repack.json` under the
+same prototype directory. [Windows packaging procedure](../tools/rust-qa/prototype/README.md).
+Reassembling the Linux package from its retained executables and compiler
+receipt also reproduced the original tarball byte for byte.
 
 The full Rust CodeQL run at the binary revision verified all 191 tracked
 Rust source files and ran 40 queries per target configuration. Windows had
