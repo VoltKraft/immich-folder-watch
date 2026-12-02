@@ -87,6 +87,19 @@ When correcting a guide after compilation, pass `--guide-revision` to
 The guide identifies both revisions. The compiler receipts, executables,
 license and third-party notices remain bound to the binary revision.
 
+To reproduce a Windows ZIP, retain both compiler archives, the notices ZIP
+and the full guide revision used for the first build. Run the same command
+in a second, empty output directory with the same Python and DEFLATE library.
+
+```sh
+python3 tools/rust-qa/prototype/package.py windows-x64 \
+  --desktop "$desktop_compiler_zip" --worker "$worker_compiler_zip" \
+  --notices "$notices_zip" --guide-revision "$guide_revision" --output "$output_directory"
+```
+
+Compare the SHA-256 of both ZIPs. The packager fixes member order, paths,
+timestamps and permissions so local staging times, timezone and umask can vary.
+
 To check pending `uploadNew` work, run the [normal stop and restart trial](upload_new_stop.py)
 with the extracted worker path. It observes four new files in a running watch,
 requests Stop after the first attempted transfer and counts the original bytes

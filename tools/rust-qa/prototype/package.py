@@ -59,6 +59,19 @@ def windows_image(folder, archive, name, receipt_name, field):
     return receipt["revision"]
 
 
+def write_windows_zip(stage, out):
+    with zipfile.ZipFile(out, "w") as bundle:
+        for path in sorted(stage.iterdir(), key=lambda p: p.name):
+            # ZIP timestamps otherwise reflect local time, and permissions inherit the packager's umask.
+            member = zipfile.ZipInfo(f"{stage.name}/{path.name}", date_time=(1980, 1, 1, 0, 0, 0))
+            member.create_system = 3
+            member.external_attr = 0o100644 << 16
+            member.compress_type = zipfile.ZIP_DEFLATED
+            member.file_size = path.stat().st_size
+            with path.open("rb") as source, bundle.open(member, "w") as target:
+                shutil.copyfileobj(source, target)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("platform", choices=("linux-x64", "windows-x64"))
@@ -83,7 +96,7 @@ def main():
             worker = windows_image(stage, args.worker, NAMES[1] + ".exe", "build.json", "sha256")
             if desktop != worker:
                 raise ValueError("Worker and desktop have different source revisions")
-            (stage / "REVISION.txt").write_text(desktop + "\n", encoding="ascii")
+            (stage / "REVISION.txt").write_bytes((desktop + "\n").encode("ascii"))
         else:
             for source, name in zip((args.desktop, args.worker), NAMES, strict=True):
                 shutil.copyfile(source, stage / name)
@@ -120,13 +133,11 @@ def main():
             shutil.copyfile(ROOT / "LICENSE", stage / "LICENSE")
             shutil.copyfile(ROOT / "docs/rust/prototype.md", stage / "README.md")
         shutil.copyfile(args.notices, stage / "third-party-notices.zip")
-        checks = [f"{sha(p.read_bytes())}  {p.name}" for p in sorted(stage.iterdir())]
+        checks = [f"{sha(p.read_bytes())}  {p.name}" for p in sorted(stage.iterdir(), key=lambda p: p.name)]
         (stage / "SHA256SUMS").write_text("\n".join(checks) + "\n", encoding="utf-8", newline="\n")
         out = Path(tmp) / (stage.name + (".zip" if win else ".tar.gz"))
         if win:
-            with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as bundle:
-                for p in sorted(stage.iterdir()):
-                    bundle.write(p, str(Path(stage.name) / p.name))
+            write_windows_zip(stage, out)
             with zipfile.ZipFile(out) as check:
                 if check.testzip() is not None:
                     raise ValueError("Archive verification failed")
