@@ -644,3 +644,66 @@ the transfer clock and the saved configuration matched the first session.
 The guest shut down normally at 2048 MiB. The native receipt
 `artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-library-18f3d65/verified.json`
 has SHA-256 `e54a528aa687581beb93ab28d9cbcb247aab22bdb66c37597d7dfbef2de663f0`.
+
+### Receive a photo alongside a Linux-only filename on Windows
+
+Follow the [Windows first-launch procedure](#windows-first-launch-against-immich-342)
+with a fresh directory for each build. Pass `--filename-case control` to
+`real_immich.py` for `18f3d65` or `--filename-case fixed` for the
+corrected package. The normal Windows editor first uploads a PNG and reopens
+its saved profile. The host then uploads two originals through the regular
+Immich API into the same album. One is named `regular-sibling.png`, and the
+other has the literal Linux filename `Roll One\Slide Two.png`. Read both
+names and originals back from Immich before switching the Windows source
+to bidirectional sync.
+
+The control checks for a local file named `Slide Two.png`. The corrected
+desktop must download only the regular sibling. The Linux-only original
+must remain in its album with the same bytes and UUID. Compare the full
+directory, SQLite rows, NTFS identities and original requests after Quit
+and a normal restart. The previously uploaded file must keep its mapping
+and the server must retain all three originals.
+
+The fixed trial also runs [three native filename checks](../../remote_filenames.py)
+with the same packaged worker on NTFS. They cover a reserved name, a long
+name in a new album and a server returning only the original path. Each
+uses a fresh profile and a loopback peer. The supervisor saves their results
+in `worker-reserved.json`, `worker-new-album.json` and `worker-original-path.json`.
+
+To exercise an existing NTFS profile, add `--filename-case upgrade
+--previous-package "$previous_windows_zip"` when preparing the DVD with the
+corrected package. The old editor and worker create and reopen the flattened
+mapping. After both exit, the observer replaces the two portable executables
+and reopens that same profile twice. The original leaf file, its server ID,
+mapping and NTFS identity must survive both launches without another transfer.
+
+On `18f3d65`, Immich returned the literal Linux filename while NTFS held
+`Slide Two.png` in the selected directory. The downloaded bytes and UUID
+identified the same server original. The regular sibling also arrived.
+The next desktop reported three unchanged files and zero transfers. The native
+control report `artifacts/rust/local-windows-server-2025-x64/20261203/remote-name-control-02/verified.json`
+has SHA-256 `786b22716ec34f1124ae0b9d7c18d7581c03f351751a7af15050decae63049ab`.
+
+On `21ace17`, the fresh NTFS mirror downloaded only `regular-sibling.png`.
+The original Windows upload and the new sibling kept their bytes, mappings
+and file IDs. Both desktop sessions identified the full Linux filename in
+the visible sync error. The second session queried the server again with
+zero original downloads. Immich still returned the three original PNGs
+and their original album membership. In the separate NTFS checks, both the
+reserved name and the 300-byte name allowed the two regular originals
+through while preserving the previous local photo. When the peer supplied
+a usable name, the same asset ID downloaded successfully. With only
+`originalPath` supplied, the worker also left the unsupported photo on the
+server. The 2048 MiB Windows guest shut down normally. The complete report
+`artifacts/rust/local-windows-server-2025-x64/20261203/remote-name-fixed-02/verified.json`
+has SHA-256 `8f02bc28e547502fdaee15984abca3eb1905ff3ea03cd8fe229e0d21344a8ad3`.
+
+In the upgrade trial, `18f3d65` downloaded the Linux original as
+`Slide Two.png`. Two new `21ace17` editors and workers reopened the same
+profile. Each named the unsupported server filename, queried Immich and
+transferred zero originals. All three Windows files kept their content,
+NTFS file IDs, timestamps and SQLite rows, including the asset ID of the
+old flattened name. The saved configuration revision and transfer clock
+remained stable. The native upgrade report
+`artifacts/rust/local-windows-server-2025-x64/20261203/remote-name-upgrade-02/verified.json`
+has SHA-256 `cf1ae7043f39b953a8495074f5c55add8ca672ac92d657e367bb082c2b831c3f`.

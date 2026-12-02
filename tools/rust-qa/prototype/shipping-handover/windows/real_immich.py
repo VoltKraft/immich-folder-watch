@@ -25,18 +25,29 @@ SERVER = runpy.run_path(str(PROTO / 'immich_server.py'))
 sha = MEDIA['digest']
 
 
-def disc(package, output, mirror=False, scope_hints=False, library=False):
-    output.mkdir()
-    with tempfile.TemporaryDirectory(dir=output) as temp, zipfile.ZipFile(package) as bundle:
-        root = Path(temp)
+def copy_pair(package, root, label=''):
+    with zipfile.ZipFile(package) as bundle:
         prefix = 'immich-folder-watch-windows-x64/'
         revision = bundle.read(prefix + 'REVISION.txt').decode().strip()
         assert re.fullmatch('[a-f0-9]{40}', revision)
         checks = dict((line[66:], line[:64]) for line in bundle.read(prefix + 'SHA256SUMS').decode().splitlines())
         for exe in ('immich-folder-watch.exe', 'immich-folder-watch-worker.exe'):
             assert bundle.namelist().count(prefix + exe) == 1
-            (root / exe).write_bytes(bundle.read(prefix + exe))
-            assert sha(root / exe) == checks[exe]
+            local = root / (label + exe)
+            local.write_bytes(bundle.read(prefix + exe))
+            assert sha(local) == checks[exe]
+    return revision
+
+
+def disc(package, output, mirror=False, scope_hints=False, library=False, filename_case=None, previous_package=None):
+    output.mkdir()
+    with tempfile.TemporaryDirectory(dir=output) as temp:
+        root = Path(temp)
+        revision = copy_pair(package, root)
+        previous = None
+        if previous_package:
+            previous = dict(revision=copy_pair(previous_package, root, 'previous-'), packageSha256=sha(previous_package))
+            assert previous['revision'] != revision
         for src in (HERE / 'real_immich_guest.py', HERE / 'real_immich.ps1', HERE / 'launch_controls.ps1',
                     PROTO / 'windows_guest.py', PROTO / 'windows_editor.py',
                     PROTO.parent / 'realtime/windows_system_fixture.py', PROTO.parent / 'realtime/verify.py'):
@@ -48,6 +59,11 @@ def disc(package, output, mirror=False, scope_hints=False, library=False):
             for name in ('library_immich.py', 'library_immich.ps1'):
                 shutil.copyfile(HERE / name, root / name)
             originals = ('local-root.png', 'local-album.png')
+        if filename_case:
+            shutil.copyfile(HERE / 'filename_immich.py', root / 'filename_immich.py')
+        if filename_case == 'fixed':
+            for name in ('remote_filenames.py', 'download_order.py', 'duplicate_names.py', 'sync_flow.py'):
+                shutil.copyfile(PROTO / name, root / name)
         for name in originals:
             (output / name).write_bytes(SERVER['png']())
             shutil.copyfile(output / name, root / name)
@@ -57,6 +73,10 @@ def disc(package, output, mirror=False, scope_hints=False, library=False):
                     files={p.name: sha(p) for p in sorted(root.iterdir())})
         if library:
             spec['library'] = True
+        if filename_case:
+            spec['filenameCase'] = filename_case
+        if previous:
+            spec['previous'] = previous
         (root / 'inputs.json').write_text(json.dumps(spec))
         iso = output / 'inputs.iso'
         subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-iso-level', '3', '-J', '-R',
@@ -170,6 +190,11 @@ def observe(work, out, spec, child, qmp, save, memory):
         if spec.get('library'):
             library = runpy.run_path(str(HERE / 'library_immich.py'))['LibraryMirror'](api, key, out, publish_remote)
             phases = ['library', 'library-restart']
+        filename_album = None
+        if spec.get('filenameCase'):
+            phases.extend(('filename', 'filename-restart'))
+            if spec['filenameCase'] == 'upgrade':
+                phases.extend(('filename-upgrade', 'filename-upgrade-restart'))
         remote_asset = None
         offset, buffer = 0, bytearray()
         deadline = time.monotonic() + 780  # Boot and standard-user logon.
@@ -215,11 +240,17 @@ def observe(work, out, spec, child, qmp, save, memory):
                         assert msg['check'] == phase
                         if library:
                             snapshots[phase] = library.check(msg['snapshot'], uploads, requests)
+                        elif phase.startswith('filename'):
+                            snapshots[phase] = filename_album.check(msg['snapshot'], requests)
                         elif phase.startswith('mirror'):
                             assert remote_asset
                             snapshots[phase] = mirror_inventory(api, key, out, snapshots['restart'], remote_asset, msg['snapshot'])
                         else:
                             snapshots[phase] = verify(api, key, sample, msg['snapshot'])
+                            if phase == 'restart' and spec.get('filenameCase'):
+                                scenario = runpy.run_path(str(HERE / 'filename_immich.py'))
+                                filename_album = scenario['FilenameAlbum'](api, key, out, snapshots[phase], publish_remote,
+                                                                           spec['filenameCase'], len(requests))
                         print('Verified the server inventory after Windows ' + phase, flush=True)
                         reply = {'verified': phase}
                     else:
@@ -253,10 +284,28 @@ def observe(work, out, spec, child, qmp, save, memory):
                     assert uploads[1]['id'] == snapshots['mirror']['originals']['local-mirror.png']['assetId']
                     incoming = ['GET', '/api/assets/' + remote_asset + '/original', 200]
                     assert requests.count(incoming) == 1
+                if filename_album:
+                    assert all(snapshots[p] == snapshots['filename'] for p in phases if p.startswith('filename'))
+                    sessions = guest['filenameObservations']
+                    for observation in sessions:
+                        if spec['filenameCase'] != 'control' and observation['binaryRevision'] == spec['revision']:
+                            displayed = observation['ui']['filenameError']
+                            assert scenario['LITERAL'] in displayed.replace('\\\\', '\\'), displayed
                 qmp(work, 'system_powerdown')
                 assert child.wait(timeout=120) == 0
-                save(out / 'verified.json', dict(guest=guest, server=version, image=SERVER['SERVER'], inventories=snapshots,
-                                                 transfers=uploads, requests=requests, guestMemoryMiB=2048, cleanShutdown=True))
+                receipt = dict(guest=guest, server=version, image=SERVER['SERVER'], inventories=snapshots,
+                               transfers=uploads, requests=requests, guestMemoryMiB=2048, cleanShutdown=True)
+                if filename_album:
+                    receipt['filenameSessions'] = dict(zip(phases[2:], filename_album.sessions, strict=True))
+                if spec.get('filenameCase') == 'fixed':
+                    cases = guest['filenameWorkerChecks']
+                    assert set(cases) == {'reserved', 'new-album', 'original-path'}
+                    for name, result in cases.items():
+                        save(out / ('worker-' + name + '.json'), result)
+                    if any('error' in result for result in cases.values()):
+                        save(out / 'desktop-verified.json', receipt)
+                        raise RuntimeError('Native filename check failed. See the worker reports in ' + str(out))
+                save(out / 'verified.json', receipt)
                 return
         raise TimeoutError('No terminal receipt from the isolated Windows desktop')
 
@@ -268,8 +317,12 @@ if __name__ == '__main__':
     scenarios = parser.add_mutually_exclusive_group()
     scenarios.add_argument('--mirror', action='store_true', help='Follow an independently published original into a Windows mirror')
     scenarios.add_argument('--library', action='store_true', help='Sync unassigned and album originals in an unnamed mirror')
+    scenarios.add_argument('--filename-case', choices=('control', 'fixed', 'upgrade'), help='Receive a regular sibling of a Linux-only filename')
+    parser.add_argument('--previous-package', type=Path, help='Previous Windows ZIP used to create the mappings for the upgrade trial')
     parser.add_argument('--scope-hints', action='store_true', help='Check both mirror scope explanations in place of the earlier checkbox')
     args = parser.parse_args()
     if args.scope_hints and not args.mirror:
         parser.error('--scope-hints requires --mirror')
-    disc(args.package, args.output, args.mirror, args.scope_hints, args.library)
+    if bool(args.previous_package) != (args.filename_case == 'upgrade'):
+        parser.error('the upgrade trial requires both --filename-case upgrade and --previous-package')
+    disc(args.package, args.output, args.mirror, args.scope_hints, args.library, args.filename_case, args.previous_package)

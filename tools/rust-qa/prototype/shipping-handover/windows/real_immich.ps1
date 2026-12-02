@@ -28,7 +28,7 @@ function Select-Bidirectional{
     Click-Label $proc @('Bidirectional sync')
 }
 try{
-    if($phase -ceq 'mirror'){
+    if($phase -in @('mirror','filename')){
         $null=Find-Control 'Stop watching' 'Button'
         Click-Control 'Folders'
         Click-Control $folder
@@ -68,7 +68,7 @@ try{
         Type-Key $env:IFW_TRIAL_KEY
         Click-Control 'Allow an unencrypted HTTP connection'
     }
-    if($phase -in @('upload','mirror','library')){
+    if($phase -in @('upload','mirror','library','filename')){
         Click-Control 'Save and apply' 'Button'
         $null=Wait-Label $proc @('Connection verified and configuration applied')
         Click-Control 'Overview'
@@ -86,6 +86,23 @@ try{
         $line=Wait-LibraryReconciliation
     }elseif($phase -ceq 'library-restart'){
         $line=Wait-LibraryReconciliation
+    }elseif($phase.StartsWith('filename')){
+        if($env:IFW_FILENAME_CASE -ceq 'control'){
+            $line=Wait-Label $proc @('3 unchanged')
+            foreach($expected in @('0 uploaded','0 downloaded','0 pending','0 failed')){
+                if(-not $line.Current.Name.Contains($expected)){throw "Unexpected filename inventory: $($line.Current.Name)"}
+            }
+        }else{
+            # Overview shows the current file error while the remaining originals still synchronize.
+            $line=Wait-Label $proc @('remote asset has an unsafe filename')
+            $filenameError=$line.Current.Name
+            $sibling=Join-Path $folder 'regular-sibling.png'
+            $end=(Get-Date).AddSeconds(35)
+            while(-not [IO.File]::Exists($sibling)){
+                if($proc.HasExited -or (Get-Date) -ge $end){throw 'Missing the regular original alongside the filename error'}
+                Start-Sleep -Milliseconds 120
+            }
+        }
     }elseif($phase -ceq 'mirror'){
         $null=Wait-Label $proc @('1 unchanged')
         $nested=[IO.Directory]::CreateDirectory((Join-Path $folder 'Nested'))
@@ -129,6 +146,7 @@ try{
     $result=@{editorPid=$proc.Id;workerPid=$watchId;overview=$text;exit=$exit}
     if($phase -ceq 'mirror'){$result.downloadOverview=$incoming;$result.scope=$scope}
     if($phase -ceq 'library'){$result.receivedHashes=$received;$result.initialScope=$initialHint}
+    if($filenameError){$result.filenameError=$filenameError}
     if($reopenedHint){$result.reopenedScope=$reopenedHint}
     $result | ConvertTo-Json -Compress
 }finally{

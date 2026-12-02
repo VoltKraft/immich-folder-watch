@@ -73,7 +73,8 @@ def trial(work, server, spec):
     profile, folder = work / 'profile', work / 'Windows Camera'
     folder.mkdir()
     for exe in (WIN['GUI'], WIN['WORKER']):
-        shutil.copyfile(DISC / exe, work / exe)
+        disc_name = 'previous-' + exe if spec.get('previous') else exe
+        shutil.copyfile(DISC / disc_name, work / exe)
     def describe():
         return json.loads(subprocess.check_output([work / WIN['WORKER'], '--profile', profile, 'describe'], timeout=20))
     assert not describe()['sources']
@@ -111,6 +112,20 @@ def trial(work, server, spec):
     assert again['snapshot'] == first['snapshot']
     assert all(again['ui'][k] != first['ui'][k] for k in ('editorPid', 'workerPid'))
     result = {'observations': observations}
+    if spec.get('filenameCase'):
+        scenario = runpy.run_path(str(DISC / 'filename_immich.py'))
+        result['filenameObservations'] = scenario['guest_trial'](
+            profile, folder, server, spec, script, env, WIN['run_ps'], describe, again['snapshot'])
+        if spec['filenameCase'] == 'fixed':
+            checks = {}
+            for name, flags in [('reserved', []), ('new-album', ['--new-album']), ('original-path', ['--original-path'])]:
+                native = subprocess.run([sys.executable, '-X', 'utf8', '-IB', DISC / 'filename_immich.py', work / WIN['WORKER'], *flags],
+                                        cwd=work, capture_output=True, encoding='utf-8', errors='replace', timeout=150)
+                if native.returncode == 0:
+                    checks[name] = json.loads(native.stdout)
+                else:
+                    checks[name] = {'error': native.stderr[-4000:], 'stdout': native.stdout[-2000:], 'exit': native.returncode}
+            result['filenameWorkerChecks'] = checks
     if spec.get('mirror'):
         env.update(IFW_TRIAL_PUBLISH=url.removesuffix('/api') + server.publish_path,
                    IFW_TRIAL_LOCAL=str(DISC / 'local-mirror.png'), IFW_TRIAL_NESTED=str(DISC / 'nested-local.png'),
