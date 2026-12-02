@@ -61,6 +61,12 @@ with `--guards` on each packaged x64 worker. For folder-mode edits or release
 checks, also exercise `--check-startup-settings` on the private GNOME desktop.
 For a newly added folder, check the root and a child before opting into
 subfolders and again after restarting the editor on each x64 desktop.
+For the [album suggested for a new upload folder](tools/rust-qa/prototype/README.md#album-names-when-adding-a-folder),
+compare the first folder choice, a custom name, an explicitly cleared name
+and a switch to bidirectional sync. Check each photo's album after restart.
+For the [local Windows first launch against Immich](tools/rust-qa/prototype/shipping-handover/windows/README.md#windows-first-launch-against-immich-342),
+compare the server's original and album membership with the NTFS mapping
+before and after relaunch.
 For [source exclusions](tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile),
 compare the signed .NET filter with the uploaded bytes and saved rows on both x64 platforms.
 For changes to filter entry in the editor, type comma- and semicolon-separated

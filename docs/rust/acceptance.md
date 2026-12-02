@@ -430,6 +430,17 @@ and all ten original NTFS files kept their identity and bytes. [Native results](
 
 ### New upload folders and imported .NET exclusions on x64
 
+At `81f5b6b`, a new upload source on both x64 desktops inherits its first
+local folder name as the suggested destination album. The native editors
+preserved an explicit name or a cleared selection after restart. The
+GNOME fixture verified the original bytes and exact album membership of
+three photos against a private Immich 3.4.2 instance. The Windows fixture
+compared four saved choices with the original NTFS files, SQLite mappings
+and album requests after relaunch. A separate local Windows run created
+the suggested album on Immich 3.4.2, uploaded one original, and verified
+the same server asset and complete membership after a normal restart.
+[Package results and native reports](../status.md#destination-albums-for-newly-added-upload-folders).
+
 The `c4c56a7` editor starts a new source with Include subfolders cleared.
 Under GNOME the first upload and SQLite mapping belonged to the file in
 the selected directory. Enabling the option admitted a new child photo

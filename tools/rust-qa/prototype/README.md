@@ -213,6 +213,50 @@ python3 -B tools/rust-qa/prototype/gnome_desktop.py \
 
 This case uses the [local server fixture](immich_server.py), a new account on its internal Docker network and a private GNOME desktop. It selects the source in the native folder dialog, applies the connection from the editor and checks the original bytes through the Immich API. After two normal Quit operations and a restart it verifies the saved settings, the successful transfer clock and the sole server asset ID. The fixture removes the containers and volumes when it finishes.
 
+### Album names when adding a folder
+
+Run the ordinary GNOME editor against a new disposable Immich instance. Use
+`empty-control` with the `cbf4e11` package to reproduce its empty album field
+after a native folder pick. Use `suggested` to check the folder-derived name.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --first-folder-album suggested \
+  --output "$out/gnome-folder-album"
+```
+
+The observer chooses two different folders for one source and checks that
+the second path keeps the first folder's album name. Two additional sources
+exercise typing a folder path, switching to bidirectional sync, explicitly
+clearing the album and entering a custom name. The editor saves all three
+sources and uploads one distinct PNG from each. The fixture compares SQLite
+asset IDs with Immich, reads every album's complete membership and downloads
+all three originals. It repeats these checks after a normal GUI restart
+and reopens each saved album field. The blank album leaves its photo in
+the library with no album membership.
+
+For the local Windows x64 VM, add `--source-album fixed` when preparing
+the [desktop and worker DVD](windows_media.py). Use `--source-album old`
+with the earlier package. The observer reads the fields through Windows
+UI Automation and checks the guest's SQLite mappings and loopback HTTP
+requests. The [Windows first-launch trial against Immich](shipping-handover/windows/README.md#windows-first-launch-against-immich-342)
+uses a disposable Immich instance to read back the uploaded original and
+its server-assigned album and asset IDs.
+
+Run the .NET comparison with the retained .NET 10.0.401 SDK, the
+extracted signed 3.0.4 Flatpak assemblies and the built xUnit directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/dotnet/check_folder_album.py \
+  --sdk artifacts/flatpak-local-2.11.2/sdk \
+  --signed-package artifacts/rust/yaml-assessment/startup-language-20261128/first/signed-package \
+  --test-runner src/ImmichFolderWatch.Tests.Core/bin/Release/net10.0
+```
+
+The helper takes the 19 folder model test cases from the `v3.0.4` Git tag,
+checks the hashes of both product assemblies, runs the cases and records
+the assemblies actually loaded.
+
 ## Retrying an upload already accepted by Immich
 
 Run the packaged Linux worker against the pinned disposable Immich 3.4.2

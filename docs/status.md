@@ -2,6 +2,67 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Destination albums for newly added upload folders
+
+The `81f5b6b` desktop fills the album field with the name of the first
+local folder selected for a new upload source. Choosing another path keeps
+that album. Users can supply a different name or clear the field for a
+library-only upload. Switching to bidirectional sync clears an untouched
+suggestion. Both x64 desktops previously left the album field empty at
+`cbf4e11`. All 19 tagged 3.0.4 folder model tests passed against the
+two retained assemblies from the signed Flatpak.
+[Operator instructions](rust/prototype.md) ·
+[Native reproduction](../tools/rust-qa/prototype/README.md#album-names-when-adding-a-folder).
+
+On GNOME Shell, choosing two different paths kept the first folder's
+suggested name. A disposable Immich 3.4.2 instance received three distinct
+PNGs. One belonged to the suggested album, one to a custom album and the
+explicitly cleared source uploaded to the library alone. After Quit and
+relaunch, the desktop reported three unchanged files. The server returned
+the original bytes, the same asset IDs and the same album memberships.
+The SQLite mappings and last successful sync time also survived restart.
+The same package passed the GNOME settings, file filter and subfolder
+trials. Changing a blank album to a named album cleared the previous
+permission result. Renaming that album preserved the verified permissions
+without another HTTP request. The observations are in
+`gnome-folder-permissions/result.json`.
+
+On the local Windows Server 2025 x64 VM a loopback peer recorded one
+album assignment each for the suggested `Travel Camera` and the custom
+`Family archive`. An explicit blank and a switch to bidirectional sync
+followed by a return to upload mode both kept the original in the library
+alone. Each of the four cases reopened the editor after transfer, reported
+one unchanged file and zero uploads, and retained its SQLite rows, account
+clock and NTFS original. The native report is
+`artifacts/rust/local-windows-server-2025-x64/20261202/source-album/product/guest.json`
+(`561c7dfe10f409f09162d37f5f0fe4a60c6db74f7731a106f2ef742a677f18b0`).
+
+A second Windows trial connected the ordinary editor to a fresh Immich
+3.4.2 instance through the offline guest's serial port. Immich created
+`Windows Camera`, accepted one 378-byte PNG and added that asset to the
+album. After Quit and relaunch the desktop reported one unchanged file
+and zero uploads. An independent API client retrieved the same original,
+asset ID and complete album membership after each launch. The Windows
+file identity and transfer time matched both times. The 2048 MiB guest
+shut down cleanly. The report is
+`artifacts/rust/local-windows-server-2025-x64/20261202/real-immich/verified.json`
+(`51783a27eb08bd8860031fd71318957bc68442a580e86ea66daacee4122bd07e`).
+[Windows real-server procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#windows-first-launch-against-immich-342).
+
+The packages and results are under `artifacts/rust/prototype/81f5b6b/`.
+The SHA-256 of `linux-x64/immich-folder-watch-linux-x64.tar.gz` is
+`ddaac825dfd11f571914370da14d29ab0190229a48d7ed0cabbd3a2e288c8451`.
+The SHA-256 of `windows-x64/immich-folder-watch-windows-x64.zip` is
+`babc80080652aaaebb4b30c0fbc5ef9756111fffcacbb10217a31d3a44df9122`.
+The GNOME report is `gnome-folder-album/result.json`
+(`d2dd6a768f6dc883305df96dc094dda35bcb40e2999f7bd743b824d1ca7dc923`).
+The signed model comparison is in `checks/shipping-folder-model.json`.
+At this revision 406 distinct Rust workspace tests passed across runs,
+including five filesystem cases repeated under an isolated UID after
+the host user reached its inotify quota, and four process-local TLS cases.
+All 17 desktop tests, both Clippy and format checks, and dependency
+boundaries passed. Details are in `checks/verified.json`.
+
 ### Import again after newer .NET transfers
 
 The `cbf4e11` prototype can import a .NET profile again after returning
