@@ -17,19 +17,22 @@ function Assert-Scope([string]$hint){
     if($controls.Count){throw 'The mirror still shows Include subfolders'}
     return $hint
 }
+function Select-Bidirectional{
+    $root=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+    $condition=[Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ComboBox)
+    $combo=@($root.FindAll([Windows.Automation.TreeScope]::Descendants,$condition) | Where-Object {-not $_.Current.IsOffscreen})
+    if($combo.Count -ne 1){throw 'Expected one source mode control'}
+    $box=$combo[0].Current.BoundingRectangle
+    [NativeEditor]::Click($proc.Id,[int]($box.Left+$box.Width/2),[int]($box.Top+$box.Height/2))
+    Click-Label $proc @('Bidirectional sync')
+}
 try{
     if($phase -ceq 'mirror'){
         $null=Find-Control 'Stop watching' 'Button'
         Click-Control 'Folders'
         Click-Control $folder
-        $root=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
-        $condition=[Windows.Automation.PropertyCondition]::new(
-            [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ComboBox)
-        $combo=@($root.FindAll([Windows.Automation.TreeScope]::Descendants,$condition) | Where-Object {-not $_.Current.IsOffscreen})
-        if($combo.Count -ne 1){throw 'Expected one source mode control'}
-        $box=$combo[0].Current.BoundingRectangle
-        [NativeEditor]::Click($proc.Id,[int]($box.Left+$box.Width/2),[int]($box.Top+$box.Height/2))
-        Click-Label $proc @('Bidirectional sync')
+        Select-Bidirectional
         $scope=@{}
         if($env:IFW_TRIAL_SCOPE -ceq 'hints'){
             Click-Control 'Immich album' 'Edit'
@@ -49,16 +52,23 @@ try{
             $scope.namedAlbumCheckbox='On'
         }
     }
-    if($phase -ceq 'upload'){
+    if($phase -in @('upload','library')){
         Click-Control 'Add watched folder' 'Button'
         Edit-Field 'Local folder' $folder
         Click-Control 'Immich album' 'Edit'
+        if($phase -ceq 'library'){
+            Select-Bidirectional
+            Click-Control 'Immich album' 'Edit'
+            [NativeEditor]::Replace($proc.Id,'')
+            Click-Control 'Local folder' 'Edit'
+            $initialHint=Assert-Scope 'Immich albums sync to subfolders. Unassigned files sync in the selected folder.'
+        }
         Click-Control 'Connection'
         Edit-Field 'Immich API URL' $env:IFW_TRIAL_URL
         Type-Key $env:IFW_TRIAL_KEY
         Click-Control 'Allow an unencrypted HTTP connection'
     }
-    if($phase -in @('upload','mirror')){
+    if($phase -in @('upload','mirror','library')){
         Click-Control 'Save and apply' 'Button'
         $null=Wait-Label $proc @('Connection verified and configuration applied')
         Click-Control 'Overview'
@@ -70,6 +80,12 @@ try{
         $null=Wait-Label $proc @('0 unchanged')
         [IO.File]::Copy($env:IFW_TRIAL_SAMPLE,$env:IFW_TRIAL_PHOTO,$false)
         $line=Wait-Label $proc @('1 uploaded')
+    }elseif($phase -ceq 'library'){
+        $received=@(Receive-LibraryOriginals $folder $env:IFW_LIBRARY_ALBUM)
+        Add-LibraryOriginals $folder $env:IFW_LIBRARY_ALBUM
+        $line=Wait-LibraryReconciliation
+    }elseif($phase -ceq 'library-restart'){
+        $line=Wait-LibraryReconciliation
     }elseif($phase -ceq 'mirror'){
         $null=Wait-Label $proc @('1 unchanged')
         $nested=[IO.Directory]::CreateDirectory((Join-Path $folder 'Nested'))
@@ -102,12 +118,17 @@ try{
         Click-Control 'Folders'
         Click-Control $folder
         $reopenedHint=Assert-Scope 'Only files in the selected folder sync with this album.'
+    }elseif($phase -ceq 'library-restart'){
+        Click-Control 'Folders'
+        Click-Control $folder
+        $reopenedHint=Assert-Scope 'Immich albums sync to subfolders. Unassigned files sync in the selected folder.'
     }
     Click-Control 'Quit' 'Button'
     $exit=[NativeEditor]::ExitCode($heldProcess,12000)
     if($exit -ne 0){throw "Desktop failed to quit in $phase"}
     $result=@{editorPid=$proc.Id;workerPid=$watchId;overview=$text;exit=$exit}
     if($phase -ceq 'mirror'){$result.downloadOverview=$incoming;$result.scope=$scope}
+    if($phase -ceq 'library'){$result.receivedHashes=$received;$result.initialScope=$initialHint}
     if($reopenedHint){$result.reopenedScope=$reopenedHint}
     $result | ConvertTo-Json -Compress
 }finally{

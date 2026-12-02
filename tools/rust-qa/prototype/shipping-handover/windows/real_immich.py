@@ -25,7 +25,7 @@ SERVER = runpy.run_path(str(PROTO / 'immich_server.py'))
 sha = MEDIA['digest']
 
 
-def disc(package, output, mirror=False, scope_hints=False):
+def disc(package, output, mirror=False, scope_hints=False, library=False):
     output.mkdir()
     with tempfile.TemporaryDirectory(dir=output) as temp, zipfile.ZipFile(package) as bundle:
         root = Path(temp)
@@ -43,14 +43,20 @@ def disc(package, output, mirror=False, scope_hints=False):
             shutil.copyfile(src, root / src.name)
         (output / 'sample.png').write_bytes(SERVER['png']())
         shutil.copyfile(output / 'sample.png', root / 'sample.png')
-        if mirror:
-            for name in ('local-mirror.png', 'nested-local.png'):
-                (output / name).write_bytes(SERVER['png']())
-                shutil.copyfile(output / name, root / name)
+        originals = ('local-mirror.png', 'nested-local.png') if mirror else ()
+        if library:
+            for name in ('library_immich.py', 'library_immich.ps1'):
+                shutil.copyfile(HERE / name, root / name)
+            originals = ('local-root.png', 'local-album.png')
+        for name in originals:
+            (output / name).write_bytes(SERVER['png']())
+            shutil.copyfile(output / name, root / name)
         (root / 'run.ps1').write_text(MEDIA['BOOTSTRAP'].replace('windows_guest.py', 'real_immich_guest.py'), encoding='ascii')
         (root / 'run.cmd').write_bytes(b'@powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0run.ps1"\r\n')
         spec = dict(stage='real-immich', revision=revision, packageSha256=sha(package), mirror=mirror, scopeHints=scope_hints,
                     files={p.name: sha(p) for p in sorted(root.iterdir())})
+        if library:
+            spec['library'] = True
         (root / 'inputs.json').write_text(json.dumps(spec))
         iso = output / 'inputs.iso'
         subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-iso-level', '3', '-J', '-R',
@@ -93,8 +99,9 @@ def publish_remote(api, key, path, album):
     uploaded = json.loads(raw)
     assert uploaded['status'] == 'created'
     remote = str(UUID(uploaded['id']))
-    added, = api.call('PUT', '/albums/' + album + '/assets', {'ids': [remote]}, {'x-api-key': key})
-    assert added['id'] == remote and added['success']
+    if album is not None:
+        added, = api.call('PUT', '/albums/' + album + '/assets', {'ids': [remote]}, {'x-api-key': key})
+        assert added['id'] == remote and added['success']
     return remote
 
 
@@ -159,6 +166,10 @@ def observe(work, out, spec, child, qmp, save, memory):
         origin = urlsplit(api.url)
         snapshots, uploads, requests = {}, [], []
         phases = ['upload', 'restart'] + (['mirror', 'mirror-restart'] if spec.get('mirror') else [])
+        library = None
+        if spec.get('library'):
+            library = runpy.run_path(str(HERE / 'library_immich.py'))['LibraryMirror'](api, key, out, publish_remote)
+            phases = ['library', 'library-restart']
         remote_asset = None
         offset, buffer = 0, bytearray()
         deadline = time.monotonic() + 780  # Boot and standard-user logon.
@@ -202,7 +213,9 @@ def observe(work, out, spec, child, qmp, save, memory):
                     elif 'check' in msg:
                         phase = phases[len(snapshots)]
                         assert msg['check'] == phase
-                        if phase.startswith('mirror'):
+                        if library:
+                            snapshots[phase] = library.check(msg['snapshot'], uploads, requests)
+                        elif phase.startswith('mirror'):
                             assert remote_asset
                             snapshots[phase] = mirror_inventory(api, key, out, snapshots['restart'], remote_asset, msg['snapshot'])
                         else:
@@ -228,10 +241,13 @@ def observe(work, out, spec, child, qmp, save, memory):
                 assert guest['revision'] == spec['revision'] and guest['packageSha256'] == spec['packageSha256']
                 assert guest['directRouteRestored'] and guest['preflight']['hasNetworkAdapter'] is False
                 assert list(snapshots) == phases
-                assert snapshots['upload'] == snapshots['restart']
-                assert all(row['status'] in (200, 201) for row in uploads) and uploads[0]['id'] == snapshots['restart']['assetId']
-                assert len(uploads) == (2 if spec.get('mirror') else 1)
-                assert all(row['snapshot']['assetId'] == uploads[0]['id'] for row in guest['observations'])
+                if library:
+                    assert snapshots['library'] == snapshots['library-restart']
+                else:
+                    assert snapshots['upload'] == snapshots['restart']
+                    assert all(row['status'] in (200, 201) for row in uploads) and uploads[0]['id'] == snapshots['restart']['assetId']
+                    assert len(uploads) == (2 if spec.get('mirror') else 1)
+                    assert all(row['snapshot']['assetId'] == uploads[0]['id'] for row in guest['observations'])
                 if spec.get('mirror'):
                     assert snapshots['mirror'] == snapshots['mirror-restart']
                     assert uploads[1]['id'] == snapshots['mirror']['originals']['local-mirror.png']['assetId']
@@ -249,9 +265,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('package', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--mirror', action='store_true', help='Follow an independently published original into a Windows mirror')
+    scenarios = parser.add_mutually_exclusive_group()
+    scenarios.add_argument('--mirror', action='store_true', help='Follow an independently published original into a Windows mirror')
+    scenarios.add_argument('--library', action='store_true', help='Sync unassigned and album originals in an unnamed mirror')
     parser.add_argument('--scope-hints', action='store_true', help='Check both mirror scope explanations in place of the earlier checkbox')
     args = parser.parse_args()
     if args.scope_hints and not args.mirror:
         parser.error('--scope-hints requires --mirror')
-    disc(args.package, args.output, args.mirror, args.scope_hints)
+    disc(args.package, args.output, args.mirror, args.scope_hints, args.library)

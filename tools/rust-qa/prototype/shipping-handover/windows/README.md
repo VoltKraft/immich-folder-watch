@@ -615,3 +615,32 @@ and original bytes. The local NTFS identities and account clock survived.
 The 2048 MiB Windows guest shut down normally. The SHA-256 of
 `artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-mirror-18f3d65-03/verified.json`
 is `d676596295ac42869ec5858aee1b9437c3b090ca881b116cf2da6950d2f3d457`.
+
+### Sync unassigned and album originals on the Windows desktop
+
+Use the [Windows first-launch procedure](#windows-first-launch-against-immich-342)
+with a new output directory. Add `--library` when preparing the DVD, then
+start the same supervisor and run `D:\run.cmd` from the standard-user
+desktop. The host creates one album on the disposable Immich 3.4.2 server
+and publishes two distinct originals. It adds one to the album and leaves
+the other unassigned. Both start on the host.
+
+The Windows editor adds an empty NTFS folder, selects **Bidirectional sync**
+and leaves **Immich album** blank. The watcher must place the first pair in
+the root and the album subfolder. While that watcher runs, the observer adds
+one distinct local PNG in each directory. After each normal Quit, compare all
+four server originals, their UUIDs and the membership of the album and the
+unassigned library with the NTFS paths and SQLite rows. The next editor
+and worker must query the server again and report four unchanged files.
+The host counts the two original downloads and the two uploads across
+both sessions.
+
+On the packaged `18f3d65` desktop, Immich returned the four expected PNGs
+byte for byte. The two root originals remained unassigned and the two others
+belonged to **Window Archive**. Both launches showed the unnamed album
+scope. After the second launch the desktop reported four unchanged files,
+zero pending and zero failed. The four NTFS IDs, all SQLite mapping fields,
+the transfer clock and the saved configuration matched the first session.
+The guest shut down normally at 2048 MiB. The native receipt
+`artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-library-18f3d65/verified.json`
+has SHA-256 `e54a528aa687581beb93ab28d9cbcb247aab22bdb66c37597d7dfbef2de663f0`.

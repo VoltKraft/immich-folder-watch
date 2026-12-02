@@ -81,12 +81,16 @@ def trial(work, server, spec):
     config.write_text('localization:\n  language: en\nwatch:\n  sources: []\n  batchIntervalSeconds: 1\n', encoding='utf-8')
     script = (runpy.run_path(str(DISC / 'windows_editor.py'))['EDITOR_HOST']
               + (DISC / 'launch_controls.ps1').read_text('ascii')
+              + ((DISC / 'library_immich.ps1').read_text('ascii') if spec.get('library') else '')
               + (DISC / 'real_immich.ps1').read_text('ascii'))
     photo = folder / 'windows-camera.png'
     url = f'http://127.0.0.1:{server.server_port}/api'
     env = dict(os.environ, IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(work / WIN['GUI']),
                IFW_TRIAL_URL=url, IFW_TRIAL_KEY=MARKER, IFW_TRIAL_PHOTO=str(photo),
                IFW_TRIAL_SAMPLE=str(DISC / 'sample.png'))
+    if spec.get('library'):
+        scenario = runpy.run_path(str(DISC / 'library_immich.py'))
+        return scenario['guest_trial'](profile, folder, server, spec, script, env, WIN['run_ps'], describe)
     observations = []
     for phase in ('upload', 'restart'):
         ui = WIN['run_ps'](script, env=dict(env, IFW_TRIAL_PHASE=phase), timeout=160)
