@@ -367,20 +367,29 @@ fn validate_rows(
 ) -> Result<()> {
     // Limit individual rows before the typed reader materializes their strings.
     // These are the same storage budgets applied by the production worker.
-    for (present, query) in [
-        (true, "SELECT EXISTS(SELECT 1 FROM main.sync_entries NOT INDEXED WHERE max(
+    const OVERSIZED_ENTRY: &str =
+        "SELECT EXISTS(SELECT 1 FROM main.sync_entries NOT INDEXED WHERE max(
             octet_length(account_scope), octet_length(source_path), octet_length(source_key),
             octet_length(relative_path), octet_length(relative_path_key), coalesce(octet_length(asset_id),0),
             octet_length(album_name), octet_length(last_write_time_utc), octet_length(last_synchronized_at_utc),
-            coalesce(octet_length(tombstone_expires_at_utc),0)) > ?1)"),
-        (layout.has_account_status, "SELECT EXISTS(SELECT 1 FROM main.sync_account_status NOT INDEXED
-            WHERE max(octet_length(account_scope),octet_length(last_successful_sync_utc)) > ?1)"),
-        (layout.has_owned_albums, "SELECT EXISTS(SELECT 1 FROM main.owned_albums NOT INDEXED
-            WHERE max(octet_length(account_scope),octet_length(source_key),octet_length(directory_key),octet_length(album_id)) > ?1)"),
-    ] {
-        if present && snapshot.database.query_one(query, [MAX_IDENTITY_BYTES as i64], |r| r.get::<_, bool>(0))? {
-            return Err("A .NET database field exceeds the worker's supported size.".into());
-        }
+            coalesce(octet_length(tombstone_expires_at_utc),0)) > ?1)";
+    const OVERSIZED_STATUS: &str =
+        "SELECT EXISTS(SELECT 1 FROM main.sync_account_status NOT INDEXED
+            WHERE max(octet_length(account_scope),octet_length(last_successful_sync_utc)) > ?1)";
+    const OVERSIZED_ALBUM: &str = "SELECT EXISTS(SELECT 1 FROM main.owned_albums NOT INDEXED
+            WHERE max(octet_length(account_scope),octet_length(source_key),octet_length(directory_key),octet_length(album_id)) > ?1)";
+    let exceeds_limit = |sql: &str| {
+        snapshot
+            .database
+            .query_one(sql, [MAX_IDENTITY_BYTES as i64], |row| {
+                row.get::<_, bool>(0)
+            })
+    };
+    if exceeds_limit(OVERSIZED_ENTRY)?
+        || (layout.has_account_status && exceeds_limit(OVERSIZED_STATUS)?)
+        || (layout.has_owned_albums && exceeds_limit(OVERSIZED_ALBUM)?)
+    {
+        return Err("A .NET database field exceeds the worker's supported size.".into());
     }
     if layout.has_timestamp_repairs && snapshot.database.query_one(
         "SELECT EXISTS(SELECT 1 FROM main.sync_timestamp_repairs NOT INDEXED WHERE
