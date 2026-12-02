@@ -1042,18 +1042,30 @@ impl App {
                 suggestion.mode_changed(source);
                 self.dirty = true;
             }
-            self.dirty |= toggle(ui, source, "includeSubdirectories", "Include subfolders");
-            if source["mode"] != "sync" {
+            let scans_subfolders = if source["mode"] == "sync" {
+                let maps_albums = source["albumName"].as_str().unwrap_or_default().trim().is_empty();
+                let scope = if maps_albums {
+                    "Immich albums sync to subfolders. Unassigned files sync in the selected folder."
+                } else {
+                    "Only files in the selected folder sync with this album."
+                };
+                ui.label(tr(ui, scope));
+                maps_albums
+            } else {
+                self.dirty |= toggle(ui, source, "includeSubdirectories", "Include subfolders");
                 self.dirty |= toggle(
                     ui,
                     source,
                     "deleteAfterUpload",
                     "Permanently delete local files after verified upload",
                 );
-            }
+                source["includeSubdirectories"] == true
+            };
             ui.collapsing(tr(ui, "File filters"), |ui| {
                 self.dirty |= list_field(ui, source, "extensions", "File extensions");
-                self.dirty |= list_field(ui, source, "excludeDirectories", "Excluded folders");
+                if scans_subfolders {
+                    self.dirty |= list_field(ui, source, "excludeDirectories", "Excluded folders");
+                }
                 self.dirty |= list_field(ui, source, "excludeFileNames", "Excluded filenames");
             });
             ui.add_space(10.0);

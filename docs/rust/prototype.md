@@ -30,7 +30,12 @@ profile, choose a sibling directory or start with the default profile.
    new folder to bidirectional sync clears an untouched suggestion. Your
    explicitly entered and previously saved album names are preserved.
    A newly added upload folder watches its top level. Select
-   **Include subfolders** to upload files in nested folders as well. Save
+   **Include subfolders** to upload files in nested folders as well. In
+   bidirectional mode, a named album syncs with the top level of the
+   selected folder. With the album field empty, each album maps to a
+   subfolder and unassigned media syncs at the top level. The editor shows
+   the applicable layout and retains the recursion preference for upload
+   mode. **Excluded folders** is available when the source scans subfolders. Save
    keeps an offline draft on disk. Apply first checks the
    edited connection and required permissions and keeps the previous settings
    if the check fails. To inspect permissions before saving, select Check

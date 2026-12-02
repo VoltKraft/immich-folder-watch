@@ -104,6 +104,12 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Full path to a folder" => "Vollständiger Ordnerpfad",
         "Immich API URL" => "Immich-API-Adresse",
         "Immich album" => "Immich-Album",
+        "Immich albums sync to subfolders. Unassigned files sync in the selected folder." => {
+            "Immich-Alben werden mit Unterordnern synchronisiert. Dateien ohne Album werden mit dem ausgewählten Ordner synchronisiert."
+        }
+        "Only files in the selected folder sync with this album." => {
+            "Nur Dateien direkt im ausgewählten Ordner werden mit diesem Album synchronisiert."
+        }
         "Include subfolders" => "Unterordner einbeziehen",
         "Initial retry delay (milliseconds)" => {
             "Anfangswartezeit für neue Versuche (Millisekunden)"
