@@ -220,7 +220,7 @@ impl App {
                     return;
                 }
             }
-        } else if matches!(action, Action::Watch | Action::Check) {
+        } else if matches!(action, Action::Watch | Action::Scan | Action::Check) {
             let Some(revision) = self
                 .draft
                 .as_ref()

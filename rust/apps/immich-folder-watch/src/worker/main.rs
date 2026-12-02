@@ -29,7 +29,7 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check, scan or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
@@ -55,7 +55,8 @@ impl Options {
                     options.connection_status = true
                 }
                 Some("--expect-revision")
-                    if matches!(verb, "check" | "watch") && options.expected_revision.is_none() =>
+                    if (scan_or_watch || verb == "check")
+                        && options.expected_revision.is_none() =>
                 {
                     options.expected_revision = Some(
                         args.next()
@@ -213,6 +214,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     {
         return Err(match verb {
             "check" => "Saved settings changed before the connection check. Reload the profile.",
+            "scan" => "Saved settings changed before the scan could start. Reload the profile.",
             _ => "Saved settings changed before monitoring could start. Reload the profile.",
         }
         .into());
@@ -685,7 +687,8 @@ async fn run() -> Result<()> {
                            "releaseUrl": release.url, "available": release.newer}),
         );
     }
-    command(&select(false)?.open(false)?, &verb, options).await
+    let profile = select(false)?.open(options.expected_revision.is_some())?;
+    command(&profile, &verb, options).await
 }
 
 #[cfg(test)]

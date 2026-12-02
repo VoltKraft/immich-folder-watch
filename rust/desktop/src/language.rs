@@ -81,6 +81,9 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Settings were saved, but monitoring could not start." => {
             "Die Einstellungen wurden gespeichert. Die Überwachung konnte nicht starten."
         }
+        "Saved settings changed before the scan could start. Reload the profile." => {
+            "Die gespeicherten Einstellungen haben sich vor dem Scan geändert. Laden Sie das Profil erneut."
+        }
         "Reload the saved profile to use these settings." => {
             "Laden Sie das gespeicherte Profil erneut, um diese Einstellungen zu verwenden."
         }

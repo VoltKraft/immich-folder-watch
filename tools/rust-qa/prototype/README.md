@@ -32,7 +32,9 @@ an unrelated folder edit. The corresponding Windows
 [live settings test](windows_live_apply.py) holds the original watcher and
 changes the key while the desktop is waiting for its permission result.
 Run [settings_races.py](settings_races.py) with the matching worker executable
-to verify that a stale saved revision makes zero TCP connections.
+to verify that a saved connection check and a one-off scan with a checkpoint
+both refuse a stale revision. The peer must receive zero TCP connections and
+the private profile must keep the same files, contents and backup directories.
 
 Use the [final uploadNew inventory trial](upload_new_final_inventory.py) to
 exercise an arrival after the last regular scan. A 120-second batch keeps the

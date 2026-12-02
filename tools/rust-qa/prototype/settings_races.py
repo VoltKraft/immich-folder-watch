@@ -50,16 +50,28 @@ def trial(worker, root, peer):
     saved = action("save", draft)
     assert saved["revision"] != draft["revision"]
     connections = peer.connections
-    stale = subprocess.run([*command, "check", "--expect-revision", draft["revision"]],
-                           text=True, capture_output=True, timeout=30, env=env)
-    assert stale.returncode == 1 and not stale.stdout
-    assert json.loads(stale.stderr)["error"] == "Saved settings changed before the connection check. Reload the profile."
+    # Neither a connection check nor a one-off scan with a checkpoint should
+    # open the peer or initialize storage when the editor holds an old revision.
+    def profile_snapshot():
+        return {p.relative_to(profile): p.read_bytes() if p.is_file() else None for p in profile.rglob("*")}
+
+    before = profile_snapshot()
+    for args, reason in [
+        (["check"], "Saved settings changed before the connection check. Reload the profile."),
+        (["scan", "--checkpoint", "--progress"], "Saved settings changed before the scan could start. Reload the profile."),
+    ]:
+        stale = subprocess.run([*command, *args, "--expect-revision", draft["revision"]],
+                               text=True, capture_output=True, timeout=30, env=env)
+        assert stale.returncode == 1 and not stale.stdout
+        assert json.loads(stale.stderr)["error"] == reason
     assert peer.connections == connections
+    assert profile_snapshot() == before
     fresh = subprocess.run([*command, "check", "--expect-revision", saved["revision"]],
                            text=True, capture_output=True, timeout=30, env=env, check=True)
     report = json.loads(fresh.stdout)
     assert report["ok"] and len(report["permissions"]) == 10 and peer.connections > connections
-    checks = {"staleSavedCheckConnections": 0, "currentSavedCheckPermissions": len(report["permissions"])}
+    checks = {"staleSavedCheckConnections": 0, "currentSavedCheckPermissions": len(report["permissions"]),
+              "staleScanConnections": 0, "staleScanPreservedProfile": True}
     active = profile / "active"
     config = active / "config.yaml"
     original = config.read_bytes()

@@ -107,6 +107,11 @@ in the editor. Use Stop watching on the overview to pause for the rest of
 the session. Offline Save is available while paused. The overview shows
 the completed scan totals. A failed download stays pending for the next scan.
 
+**Scan once** uses the saved settings shown in the editor. If another
+process has saved different settings, the scan stops before it contacts
+Immich or starts synchronization. Choose **Reload saved profile**, review
+the connection and folders, then choose **Scan once** again.
+
 Choose a media folder outside the prototype profile. The worker refuses a
 source containing the profile or located inside it. Saving retains the
 original settings in the private backup directory. An interrupted Save records the
@@ -229,7 +234,9 @@ The worker supports `describe`, `logs`, `save`, `apply`, `check`, `check-draft`,
 `inspect-connection` for an edited URL and key before a folder is configured.
 It reads a settings edit as JSON on standard input. Use the revision from
 `describe` when saving. A blank replacement key keeps the existing key.
-Use `watch --expect-revision HASH` to bind monitoring to the saved revision.
+Use `scan --expect-revision HASH` or `watch --expect-revision HASH` to run
+against the selected saved revision. A plain terminal `scan` uses the settings
+currently on disk.
 For a saved connection check, `check --expect-revision HASH` checks the same
 revision before opening a network connection. The desktop supplies this hash.
 A line containing `stop`, or closing standard input, ends a watch session.

@@ -12,9 +12,8 @@ use std::{
 struct Home(PathBuf);
 
 impl Home {
-    fn new() -> Self {
-        let path =
-            std::env::temp_dir().join(format!("ifw-default-selection-{}", std::process::id()));
+    fn new(name: &str) -> Self {
+        let path = std::env::temp_dir().join(format!("ifw-{name}-{}", std::process::id()));
         fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
         Self(path)
     }
@@ -47,8 +46,36 @@ impl Drop for Home {
 }
 
 #[test]
+fn a_scan_bound_to_the_displayed_revision_cannot_initialize_or_scan_a_changed_profile() {
+    let home = Home::new("displayed-revision");
+    let profile = home.0.join("prototype");
+    let path = profile.to_str().unwrap();
+    let scan =
+        |revision: &str| home.run(&["--profile", path, "scan", "--expect-revision", revision]);
+    assert!(!scan("missing").status.success());
+    assert!(!profile.exists());
+
+    let original = home.read(&["--profile", path, "describe"]);
+    let config = profile.join("active/config.yaml");
+    let mut edited = fs::read(&config).unwrap();
+    edited.extend_from_slice(b"\n# External edit\n");
+    fs::write(&config, &edited).unwrap();
+    let database = profile.join("active/sync-state.db");
+    let before = fs::read(&database).unwrap();
+    let refused = scan(original["revision"].as_str().unwrap());
+    assert!(!refused.status.success() && refused.stdout.is_empty());
+    assert_eq!(
+        serde_json::from_slice::<Value>(&refused.stderr).unwrap()["error"],
+        "Saved settings changed before the scan could start. Reload the profile."
+    );
+    assert_eq!(fs::read(config).unwrap(), edited);
+    assert_eq!(fs::read(database).unwrap(), before);
+    assert_eq!(fs::read_dir(profile.join("backups")).unwrap().count(), 0);
+}
+
+#[test]
 fn ordinary_selection_is_read_only_and_an_invalid_claim_never_bootstraps_a_substitute() {
-    let home = Home::new();
+    let home = Home::new("default-selection");
     let initial = home.read(&["select-profile"]);
     assert_eq!(initial["selection"], "default");
     assert_eq!(home.read(&["select-profile", "--offer-import"]), initial);
