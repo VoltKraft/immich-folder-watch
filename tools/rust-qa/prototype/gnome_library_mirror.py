@@ -85,7 +85,6 @@ def verify(app, ui, media, profile, api, token, key):
         expected = [{'method': 'GET', 'id': ids[p], 'sha256': digest(contents[p]), 'status': 200} for p in downloads]
         expected.extend({'method': 'POST', 'id': ids[p], 'result': 'created', 'name': p.name,
                          'sha256': digest(contents[p]), 'status': 201} for p in uploads)
-        assert sorted(transfers, key=lambda e: e['id']) == sorted(expected, key=lambda e: e['id']), transfers
         members = verify_server(files)
         saved = ui.state()
         source, = saved['sources']
@@ -96,6 +95,7 @@ def verify(app, ui, media, profile, api, token, key):
         ui.click('Quit')
         assert app.wait(timeout=15) == 0
         first_requests = list(transfers)
+        assert sorted(first_requests, key=lambda e: e['id']) == sorted(expected, key=lambda e: e['id']), first_requests
         album_reads = reads.count(album_id)
         assert album_reads > 0
         reopened = ui.restart()
