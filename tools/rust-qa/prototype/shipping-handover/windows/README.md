@@ -533,3 +533,41 @@ both compiler archives, the package and the released 2048 MiB guest slot.
 The SHA-256 of
 `artifacts/rust/local-windows-server-2025-x64/20261201/repeat-import/verified.json`
 is `e54a1111ef6de0c8ebbbd2012aff98ff735d80ef90bc95ee591b5f58ca1a70ba`.
+
+### Windows first launch against Immich 3.4.2
+
+Prepare a read-only DVD from the portable package. Select a stopped, clean
+Windows test overlay as the parent. Its runtime control directory contains
+the console adapter and disk-location record used by the local supervisor.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+python3 -B "$tests/real_immich.py" "$portable_zip" "$out/real-immich"
+python3 -B "$tests/powercut_host.py" "$out/real-immich" "$stopped_overlay_control"
+```
+
+Sign in to the disposable standard-user console and run `D:\run.cmd`.
+The guest has 2048 MiB RAM and no network adapter. Its loopback HTTP
+listener sends the desktop's API requests through COM2 to the host's
+[disposable Immich server](../../immich_server.py). A local marker in
+the Windows test profile selects the temporary account's API key on
+the host. The server uses an internal Docker network and private volumes.
+
+The observer adds an upload folder, configures the connection in the
+desktop, waits for the initial inventory and copies a synthetic PNG into
+the selected folder. After a normal Quit, the host compares the server's
+only original and the complete album membership against the Windows row
+and test image. A second launch must reopen its watcher and report one
+unchanged file. The observer repeats the comparisons and checks the same
+NTFS file ID, transfer clock and saved configuration. After ACPI shutdown,
+`verified.json` contains both inventories, the package digest and the
+desktop and worker process IDs. The supervisor records the unchanged VM
+backing files in `stopped.json`.
+
+At `81f5b6b`, Immich returned HTTP 201 for the 378-byte PNG and the new
+album, then HTTP 200 for assigning the asset. The second Windows process
+reported zero uploads and one unchanged file. Independent API reads after
+each Quit returned the original PNG and the same sole asset in
+**Windows Camera**. The report
+`artifacts/rust/local-windows-server-2025-x64/20261202/real-immich/verified.json`
+has SHA-256 `51783a27eb08bd8860031fd71318957bc68442a580e86ea66daacee4122bd07e`.

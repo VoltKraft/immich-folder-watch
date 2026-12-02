@@ -1,0 +1,137 @@
+"""Exercise the ordinary Windows desktop against the host's disposable Immich via COM2."""
+import base64
+from contextlib import closing
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import os
+from pathlib import Path
+import runpy
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import threading
+
+DISC = Path(__file__).resolve().parent
+WIN = runpy.run_path(str(DISC / "windows_guest.py"))
+PORT = r"""
+$ErrorActionPreference='Stop'
+$port=[IO.Ports.SerialPort]::new('COM2',115200,'None',8,'One')
+$port.ReadTimeout=30000
+$port.Open()
+try {
+    [Console]::WriteLine('ready')
+    while ($null -ne ($line=[Console]::ReadLine())) {
+        $port.WriteLine('IFW-IMMICH '+$line)
+        [Console]::WriteLine($port.ReadLine())
+    }
+} finally {$port.Dispose()}
+"""
+MARKER = 'private-windows-immich-trial'
+
+
+class Relay(BaseHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+    def forward(self):
+        if not self.path.startswith('/api/'):
+            self.send_error(404)
+            return
+        size = int(self.headers.get('Content-Length', 0))
+        assert not self.headers.get('Transfer-Encoding') and 0 <= size <= 65536
+        key = self.headers.get('x-api-key')
+        assert key in (None, MARKER)
+        raw = self.rfile.read(size)
+        assert len(raw) == size
+        reply = self.server.exchange(dict(method=self.command, path=self.path, authenticated=key == MARKER,
+                                          contentType=self.headers.get('Content-Type'), body=base64.b64encode(raw).decode()))
+        data = base64.b64decode(reply['body'], validate=True)
+        self.send_response(reply['status'])
+        self.send_header('Content-Length', str(len(data)))
+        if reply['contentType']:
+            self.send_header('Content-Type', reply['contentType'])
+        self.end_headers()
+        self.wfile.write(data)
+
+    do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = forward
+
+
+def trial(work, server, spec):
+    profile, folder = work / 'profile', work / 'Windows Camera'
+    folder.mkdir()
+    for exe in (WIN['GUI'], WIN['WORKER']):
+        shutil.copyfile(DISC / exe, work / exe)
+    def describe():
+        return json.loads(subprocess.check_output([work / WIN['WORKER'], '--profile', profile, 'describe'], timeout=20))
+    assert not describe()['sources']
+    config = profile / 'active/config.yaml'
+    config.write_text('localization:\n  language: en\nwatch:\n  sources: []\n  batchIntervalSeconds: 1\n', encoding='utf-8')
+    script = (runpy.run_path(str(DISC / 'windows_editor.py'))['EDITOR_HOST']
+              + (DISC / 'launch_controls.ps1').read_text('ascii')
+              + (DISC / 'real_immich.ps1').read_text('ascii'))
+    photo = folder / 'windows-camera.png'
+    url = f'http://127.0.0.1:{server.server_port}/api'
+    env = dict(os.environ, IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(work / WIN['GUI']),
+               IFW_TRIAL_URL=url, IFW_TRIAL_KEY=MARKER, IFW_TRIAL_PHOTO=str(photo),
+               IFW_TRIAL_SAMPLE=str(DISC / 'sample.png'))
+    observations = []
+    for phase in ('upload', 'restart'):
+        ui = WIN['run_ps'](script, env=dict(env, IFW_TRIAL_PHASE=phase), timeout=160)
+        state = describe()
+        source, = state['sources']
+        assert state['serverUrl'] == url and state['hasApiKey'] and state['lastSuccessfulSync']
+        assert source['path'] == str(folder) and source['albumName'] == folder.name and source['mode'] == 'uploadNew'
+        with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri() + '?mode=ro', uri=True)) as db:
+            row, = db.execute('SELECT relative_path,album_name,asset_id FROM sync_entries')
+        assert row[:2] == (photo.name, folder.name)
+        assert photo.read_bytes() == (DISC / 'sample.png').read_bytes() and ui['exit'] == 0
+        snapshot = dict(assetId=row[2], album=row[1], filename=row[0], sha256=hashlib.sha256(photo.read_bytes()).hexdigest(),
+                        fileId=photo.stat().st_ino, configRevision=state['revision'], clock=state['lastSuccessfulSync'])
+        assert snapshot['sha256'] == spec['files']['sample.png'] and snapshot['fileId']
+        assert server.exchange(dict(check=phase, snapshot=snapshot)) == {'verified': phase}
+        observations.append(dict(ui=ui, snapshot=snapshot))
+    first, again = observations
+    assert again['snapshot'] == first['snapshot']
+    assert all(again['ui'][k] != first['ui'][k] for k in ('editorPid', 'workerPid'))
+    return observations
+
+
+def main():
+    report = dict(preflight=WIN['preflight']())
+    sys.path.insert(0, str(DISC))
+    connection = runpy.run_path(str(DISC / 'windows_system_fixture.py'))['Connection']()
+    old = connection.settings()
+    spec = json.loads((DISC / 'inputs.json').read_bytes())
+    for name, digest in spec['files'].items():
+        with (DISC / name).open('rb') as stream:
+            assert hashlib.file_digest(stream, 'sha256').hexdigest() == digest
+    with tempfile.TemporaryDirectory() as work, subprocess.Popen([*WIN['PS'], PORT], text=True, encoding='ascii',
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE) as pipe, ThreadingHTTPServer(('127.0.0.1', 0), Relay) as server:
+        assert pipe.stdout.readline().strip() == 'ready'
+        lock = threading.Lock()
+        def exchange(frame):
+            with lock:
+                pipe.stdin.write(json.dumps(frame, separators=(',', ':')) + '\n')
+                pipe.stdin.flush()
+                return json.loads(pipe.stdout.readline())
+        server.exchange = exchange
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        try:
+            connection.settings([1, None, None, None])
+            report['observations'] = trial(Path(work), server, spec)
+        finally:
+            server.shutdown()
+            thread.join()
+            pipe.stdin.close()
+            connection.settings(old)
+            assert [v or None for v in connection.settings()] == [v or None for v in old]
+    report.update(revision=spec['revision'], packageSha256=spec['packageSha256'], directRouteRestored=True)
+    print(json.dumps(report))
+
+
+if __name__ == '__main__':
+    main()

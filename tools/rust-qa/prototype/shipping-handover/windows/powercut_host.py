@@ -63,6 +63,9 @@ def observe(work, out, cfg, child, pidfd, upload_peer):
     assert ram == {'base-memory': 2147483648, 'plugged-memory': 0}
     save(out/'devices.json', dict(disks=disks, memory=ram))
     print('Ready for the disconnected standard-user console', flush=True)
+    if cfg['stage'] == 'real-immich':
+        trial = runpy.run_path(str(Path(__file__).with_name('real_immich.py')))
+        return trial['observe'](work, out, cfg, child, qmp, save, memory)
     offset = 0
     ready = None
     baseline = None
@@ -158,7 +161,7 @@ def main():
     args = parser.parse_args()
     out, parent = args.stage_dir.resolve(strict=True), args.parent_control.resolve(strict=True)
     cfg = json.loads((out/'inputs.json').read_bytes())
-    upload_peer = cfg['stage'] in ('cut-accepted','recover-accepted')
+    upload_peer = cfg['stage'] in ('cut-accepted','recover-accepted','real-immich')
     assert upload_peer or cfg['stage'] in ('cut-import','cut-transfer','recover-transfer','open-logs','ordinary-launch',
                                           'guided-installed','guided-retired','guided-old-stage')
     assert HOST['digest'](out/'inputs.iso') == cfg['dvdSha256']
