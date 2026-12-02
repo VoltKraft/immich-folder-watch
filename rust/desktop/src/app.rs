@@ -1,9 +1,9 @@
 use crate::controller::{self, Action, Event, Running};
-use crate::model::{Draft, TrayStatus, media_summary};
+use crate::model::{AlbumSuggestion, Draft, TrayStatus, media_summary};
 use crate::platform::{Command, Desktop};
 use desktop_lifecycle::{DesktopLifecycle, HostCommand, TrayAvailability};
 use eframe::egui::{self, Ui};
-use serde_json::{Map, Value, json};
+use serde_json::{Map, Value};
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
@@ -386,12 +386,12 @@ impl App {
                     self.picker = None;
                     match result {
                         Ok(Some(path)) => {
-                            if let Some(source) = self
-                                .draft
-                                .as_mut()
-                                .and_then(|draft| draft.sources_mut().get_mut(index))
-                            {
-                                source["path"] = json!(path);
+                            if let Some(draft) = &mut self.draft {
+                                let prior_scope = draft.permission_scope();
+                                draft.set_picked_path(index, path);
+                                if prior_scope != draft.permission_scope() {
+                                    self.access = PermissionCheck::Unchecked;
+                                }
                                 #[cfg(target_os = "linux")]
                                 {
                                     self.folder_labels = Default::default();
@@ -989,11 +989,7 @@ impl App {
         };
         let prior_scope =
             (!matches!(self.access, PermissionCheck::Unchecked)).then(|| draft.permission_scope());
-        let Some(source) = draft
-            .sources_mut()
-            .get_mut(index)
-            .and_then(Value::as_object_mut)
-        else {
+        let Some((source, suggestion)) = draft.edit_source(index) else {
             return;
         };
         ui.separator();
@@ -1012,15 +1008,27 @@ impl App {
                         .desired_width(f32::INFINITY),
                 )
                 .labelled_by(title.id);
-            } else {
-                self.dirty |=
-                    text_field(ui, source, "path", "Local folder", "Full path to a folder");
+            } else if let Some(Value::String(path)) = source.get_mut("path") {
+                let response = edit_text(ui, path, "path", "Local folder", "Full path to a folder");
+                if response.gained_focus() {
+                    suggestion.finish_path_edit();
+                }
+                if response.changed() {
+                    suggestion.path_changed(source);
+                    self.dirty = true;
+                }
+                if response.lost_focus() {
+                    suggestion.finish_path_edit();
+                }
             }
             if ui.button(tr(ui, "Choose folder…")).clicked() {
                 self.picker = Some((index, crate::picker::start(frame, ui.ctx().clone())));
             }
-            self.dirty |= text_field(ui, source, "albumName", "Immich album", "Album name");
-            self.dirty |= choice(
+            if text_field(ui, source, "albumName", "Immich album", "Album name") {
+                *suggestion = AlbumSuggestion::Fixed;
+                self.dirty = true;
+            }
+            if choice(
                 ui,
                 source,
                 "mode",
@@ -1030,7 +1038,10 @@ impl App {
                     ("uploadAll", "Upload all files"),
                     ("sync", "Bidirectional sync"),
                 ],
-            );
+            ) {
+                suggestion.mode_changed(source);
+                self.dirty = true;
+            }
             self.dirty |= toggle(ui, source, "includeSubdirectories", "Include subfolders");
             if source["mode"] != "sync" {
                 self.dirty |= toggle(
@@ -1568,7 +1579,7 @@ impl eframe::App for App {
                     if ui.button(tr(ui,"Remove folder")).clicked() {
                         if let (Some(draft), Some(index)) = (&mut self.draft, self.selected) {
                             let prior_scope = draft.permission_scope();
-                            draft.sources_mut().remove(index);
+                            draft.remove_source(index);
                             if prior_scope != draft.permission_scope() {
                                 self.access = PermissionCheck::Unchecked;
                             }
@@ -1641,6 +1652,10 @@ fn text_field(
     let Some(Value::String(text)) = object.get_mut(key) else {
         return false;
     };
+    edit_text(ui, text, key, label, hint).changed()
+}
+
+fn edit_text(ui: &mut Ui, text: &mut String, key: &str, label: &str, hint: &str) -> egui::Response {
     let label = ui.label(tr(ui, label));
     ui.add(
         egui::TextEdit::singleline(text)
@@ -1649,7 +1664,6 @@ fn text_field(
             .desired_width(f32::INFINITY),
     )
     .labelled_by(label.id)
-    .changed()
 }
 
 fn toggle(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &str) -> bool {

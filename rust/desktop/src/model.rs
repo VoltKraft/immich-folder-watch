@@ -61,12 +61,61 @@ impl TrayStatus {
     }
 }
 
+/// A folder chosen for upload suggests its name once. Saved and manually
+/// edited album values, including an empty one, belong to the user.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AlbumSuggestion {
+    Available,
+    TypingPath,
+    Suggested,
+    Fixed,
+}
+
+impl AlbumSuggestion {
+    pub fn path_changed(&mut self, source: &mut Map<String, Value>) {
+        if !matches!(self, Self::Available | Self::TypingPath) || source["mode"] == "sync" {
+            return;
+        }
+        let name = source["path"]
+            .as_str()
+            .unwrap_or_default()
+            .trim()
+            .trim_end_matches(['\\', '/'])
+            .rsplit(['\\', '/'])
+            .next()
+            .unwrap_or_default();
+        if name.trim().is_empty() {
+            if *self == Self::TypingPath {
+                source.insert("albumName".into(), Value::String(String::new()));
+                *self = Self::Available;
+            }
+        } else {
+            source.insert("albumName".into(), Value::String(name.to_owned()));
+            *self = Self::TypingPath;
+        }
+    }
+
+    pub fn finish_path_edit(&mut self) {
+        if *self == Self::TypingPath {
+            *self = Self::Suggested;
+        }
+    }
+
+    pub fn mode_changed(&mut self, source: &mut Map<String, Value>) {
+        if matches!(self, Self::TypingPath | Self::Suggested) && source["mode"] == "sync" {
+            source.insert("albumName".into(), Value::String(String::new()));
+            *self = Self::Fixed;
+        }
+    }
+}
+
 /// Keep new configuration fields and the original revision intact when editing a known field.
 /// The backend withholds the stored key. A blank replacement preserves it during Save.
 #[derive(Default)]
 pub struct Draft {
     pub document: Map<String, Value>,
     pub replacement_key: String,
+    album_suggestions: Vec<AlbumSuggestion>,
 }
 
 impl Draft {
@@ -85,10 +134,12 @@ impl Draft {
         {
             return Err("Profile response has an invalid connection or folder");
         }
+        let album_suggestions = vec![AlbumSuggestion::Fixed; sources.len()];
         document.remove("apiKey");
         Ok(Self {
             document,
             replacement_key: String::new(),
+            album_suggestions,
         })
     }
 
@@ -98,11 +149,39 @@ impl Draft {
             .and_then(Value::as_array)
             .map_or(&[], Vec::as_slice)
     }
-    pub fn sources_mut(&mut self) -> &mut Vec<Value> {
+    fn sources_mut(&mut self) -> &mut Vec<Value> {
         self.document
             .get_mut("sources")
             .and_then(Value::as_array_mut)
             .expect("checked folder list")
+    }
+
+    pub fn edit_source(
+        &mut self,
+        index: usize,
+    ) -> Option<(&mut Map<String, Value>, &mut AlbumSuggestion)> {
+        let source = self
+            .document
+            .get_mut("sources")?
+            .get_mut(index)?
+            .as_object_mut()?;
+        Some((source, self.album_suggestions.get_mut(index)?))
+    }
+
+    pub fn set_picked_path(&mut self, index: usize, path: String) {
+        if let Some((source, suggestion)) = self.edit_source(index) {
+            suggestion.finish_path_edit();
+            if source["path"] != path {
+                source.insert("path".into(), Value::String(path));
+                suggestion.path_changed(source);
+                suggestion.finish_path_edit();
+            }
+        }
+    }
+
+    pub fn remove_source(&mut self, index: usize) {
+        self.sources_mut().remove(index);
+        self.album_suggestions.remove(index);
     }
 
     pub fn add_source(&mut self) -> usize {
@@ -111,6 +190,7 @@ impl Draft {
             .get("defaultExtensions")
             .cloned()
             .unwrap_or_else(|| json!([]));
+        self.album_suggestions.push(AlbumSuggestion::Available);
         let sources = self.sources_mut();
         sources.push(json!({
             "path": "", "albumName": "", "mode": "uploadNew",
@@ -239,6 +319,90 @@ mod tests {
     use super::*;
 
     #[test]
+    fn suggestions_follow_the_first_edited_path_and_then_keep_the_selected_album() {
+        let mut draft =
+            Draft::read(json!({"serverUrl":"https://example.test/api","sources":[]})).unwrap();
+        let index = draft.add_source();
+        let (source, suggestion) = draft.edit_source(index).unwrap();
+        for (path, name) in [
+            ("/", ""),
+            ("/ca", "ca"),
+            (" /camera/Sommer 2026/ ", "Sommer 2026"),
+        ] {
+            source.insert("path".into(), json!(path));
+            suggestion.path_changed(source);
+            assert_eq!(source["albumName"], name);
+        }
+        suggestion.finish_path_edit();
+        draft.set_picked_path(index, r"C:\Pictures\Other".into());
+        assert_eq!(draft.sources()[index]["albumName"], "Sommer 2026");
+        assert_eq!(draft.permission_scope(), (true, false));
+
+        let (source, suggestion) = draft.edit_source(index).unwrap();
+        source.insert("mode".into(), json!("sync"));
+        suggestion.mode_changed(source);
+        assert_eq!(source["albumName"], "");
+        source.insert("mode".into(), json!("uploadAll"));
+        suggestion.mode_changed(source);
+        draft.set_picked_path(index, "/last".into());
+        assert_eq!(draft.permission_scope(), (false, false));
+    }
+
+    #[test]
+    fn picked_suggestions_observe_shipping_path_separators_and_root_spellings() {
+        let mut draft =
+            Draft::read(json!({"serverUrl":"https://example.test/api","sources":[]})).unwrap();
+        for (path, expected) in [
+            (r" /\ ", ""),
+            (r"C:\", "C:"),
+            (r"\\nas\Photos\", "Photos"),
+            ("/run/user/1000/doc/abc/Camera", "Camera"),
+        ] {
+            let index = draft.add_source();
+            draft.set_picked_path(index, path.to_owned());
+            assert_eq!(draft.sources()[index]["albumName"], expected);
+        }
+    }
+
+    #[test]
+    fn explicit_and_loaded_albums_remain_with_their_folder_after_row_removal_and_reopen() {
+        let mut draft = Draft::read(json!({"serverUrl":"https://example.test/api","sources":[
+            {"path":"/old","albumName":"","mode":"uploadAll"}]}))
+        .unwrap();
+        let removed = draft.add_source();
+        let cleared = draft.add_source();
+        draft.set_picked_path(cleared, "/Photos".into());
+        let (source, suggestion) = draft.edit_source(cleared).unwrap();
+        source.insert("albumName".into(), json!(""));
+        *suggestion = AlbumSuggestion::Fixed;
+        let manual = draft.add_source();
+        let (source, suggestion) = draft.edit_source(manual).unwrap();
+        source.insert("albumName".into(), json!("Family"));
+        *suggestion = AlbumSuggestion::Fixed;
+        draft.remove_source(removed);
+        for (index, expected) in [(0, ""), (1, ""), (2, "Family")] {
+            draft.set_picked_path(index, "/new".into());
+            let (source, suggestion) = draft.edit_source(index).unwrap();
+            source.insert("mode".into(), json!("sync"));
+            suggestion.mode_changed(source);
+            assert_eq!(source["albumName"], expected);
+        }
+        let fresh = draft.add_source();
+        let (source, state) = draft.edit_source(fresh).unwrap();
+        source.insert("mode".into(), json!("sync"));
+        state.mode_changed(source);
+        draft.set_picked_path(fresh, "/mirror".into());
+        assert_eq!(draft.sources()[fresh]["albumName"], "");
+        let upload = draft.add_source();
+        draft.set_picked_path(upload, "/Upload".into());
+        let mut reopened = Draft::read(draft.save_payload().unwrap()).unwrap();
+        let (source, suggestion) = reopened.edit_source(upload).unwrap();
+        source.insert("mode".into(), json!("sync"));
+        suggestion.mode_changed(source);
+        assert_eq!(source["albumName"], "Upload");
+    }
+
+    #[test]
     fn album_poll_preserves_unchecked_local_failures_without_repeating_notifications() {
         let mut report = json!({"failed": 0, "uncheckedUploadFailures": 2});
         let summary = media_summary(&report, false);
@@ -312,7 +476,7 @@ mod tests {
         draft.sources_mut()[1]["mode"] = json!("sync");
         assert_eq!(draft.permission_scope(), (true, true));
         draft.sources_mut()[1]["albumName"] = json!("Trip");
-        draft.sources_mut().remove(0);
+        draft.remove_source(0);
         assert_eq!(draft.permission_scope(), (true, true));
         draft.sources_mut()[0]["mode"] = json!("uploadAll");
         assert_eq!(draft.permission_scope(), (true, false));
@@ -351,7 +515,7 @@ mod tests {
             json!(["Original;name.jpg"])
         );
         assert_eq!(draft.sources()[0]["excludeFileNames"], edited);
-        draft.sources_mut().remove(0);
+        draft.remove_source(0);
         assert_eq!(
             draft.save_payload().unwrap()["sources"][0],
             payload["sources"][1]

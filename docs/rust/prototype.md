@@ -23,7 +23,13 @@ profile, choose a sibling directory or start with the default profile.
 1. Open Connection and enter the server API URL, including its final `/api`,
    and the test account's API key.
 2. Open Folders, add the private media directory, select its extensions and
-   choose a mode. A newly added upload folder watches its top level. Select
+   choose a mode. For a new upload folder, choosing or entering the local
+   path suggests its final folder name as the Immich album. For example,
+   choosing a folder named `Camera` fills in **Camera**. Edit the album to
+   choose another name, or clear it to upload without an album. Switching the
+   new folder to bidirectional sync clears an untouched suggestion. Your
+   explicitly entered and previously saved album names are preserved.
+   A newly added upload folder watches its top level. Select
    **Include subfolders** to upload files in nested folders as well. Save
    keeps an offline draft on disk. Apply first checks the
    edited connection and required permissions and keeps the previous settings
