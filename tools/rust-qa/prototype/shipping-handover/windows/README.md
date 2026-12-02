@@ -571,3 +571,47 @@ each Quit returned the original PNG and the same sole asset in
 **Windows Camera**. The report
 `artifacts/rust/local-windows-server-2025-x64/20261202/real-immich/verified.json`
 has SHA-256 `51783a27eb08bd8860031fd71318957bc68442a580e86ea66daacee4122bd07e`.
+
+### Receive a newly published album original on the Windows desktop
+
+Add `--mirror` when preparing the DVD for the `81f5b6b` control. For a
+desktop that displays the synchronization scope for named and unnamed
+albums, add `--mirror --scope-hints`. Use a new output directory and start
+the same supervisor and standard-user console described above.
+
+After the original upload and restart checks, the editor changes the same
+source to bidirectional sync for **Windows Camera**. The control explicitly
+enables **Include subfolders**. The revised desktop must show the scope for
+an empty album and the scope for a named album, with the old checkbox absent.
+Once the watcher has inventoried the selected folder, an independent host
+client uploads a fresh PNG directly to the private server and adds its ID to
+the existing album. The PNG begins on the host. The guest has no copy on
+its DVD. The serial relay returns HTTP 404 for the Socket.IO routes, so the
+running watcher uses its disconnected album poll. The desktop must download
+the original, then upload another PNG created in the root. A distinct PNG
+created in a child directory must stay on NTFS.
+
+The following desktop process must report three unchanged files, zero uploads
+and zero downloads. The host checks both inventories, the complete album
+membership and all three originals. The guest checks the transfer directions,
+NTFS identities, unchanged transfer clock and the excluded child. The
+request log must contain one download of the independently published original
+and two uploads from the desktop across the four sessions.
+
+On `81f5b6b`, Windows showed **Include subfolders** as enabled for the
+named mirror. Immich returned exactly three originals, and the nested PNG
+kept its original NTFS identity without a mapping. The desktop reported
+one download, one later upload, and three unchanged files after restart.
+The native control report
+`artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-mirror-control-03/verified.json`
+has SHA-256 `2a71d793c181821d00bdb356a3f698d2f932c5882620caaec3e10519ef35068f`.
+
+At `18f3d65`, the packaged Windows editor displayed both scope messages.
+It downloaded the independently published original, uploaded the new
+root file and kept the nested PNG local. On the fourth launch the new
+editor and worker reported three unchanged files, zero transfers and zero
+failures. The server returned the same three asset IDs, album memberships
+and original bytes. The local NTFS identities and account clock survived.
+The 2048 MiB Windows guest shut down normally. The SHA-256 of
+`artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-mirror-18f3d65-03/verified.json`
+is `d676596295ac42869ec5858aee1b9437c3b090ca881b116cf2da6950d2f3d457`.

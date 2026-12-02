@@ -25,7 +25,7 @@ SERVER = runpy.run_path(str(PROTO / 'immich_server.py'))
 sha = MEDIA['digest']
 
 
-def disc(package, output):
+def disc(package, output, mirror=False, scope_hints=False):
     output.mkdir()
     with tempfile.TemporaryDirectory(dir=output) as temp, zipfile.ZipFile(package) as bundle:
         root = Path(temp)
@@ -43,9 +43,13 @@ def disc(package, output):
             shutil.copyfile(src, root / src.name)
         (output / 'sample.png').write_bytes(SERVER['png']())
         shutil.copyfile(output / 'sample.png', root / 'sample.png')
+        if mirror:
+            for name in ('local-mirror.png', 'nested-local.png'):
+                (output / name).write_bytes(SERVER['png']())
+                shutil.copyfile(output / name, root / name)
         (root / 'run.ps1').write_text(MEDIA['BOOTSTRAP'].replace('windows_guest.py', 'real_immich_guest.py'), encoding='ascii')
         (root / 'run.cmd').write_bytes(b'@powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0run.ps1"\r\n')
-        spec = dict(stage='real-immich', revision=revision, packageSha256=sha(package),
+        spec = dict(stage='real-immich', revision=revision, packageSha256=sha(package), mirror=mirror, scopeHints=scope_hints,
                     files={p.name: sha(p) for p in sorted(root.iterdir())})
         (root / 'inputs.json').write_text(json.dumps(spec))
         iso = output / 'inputs.iso'
@@ -77,12 +81,55 @@ def verify(api, key, sample, snap):
                 members=[asset_id], assetCount=1, originalBytes=len(body), sha256=snap['sha256'])
 
 
+def publish_remote(api, key, path, album):
+    with path.open('xb') as f:
+        f.write(SERVER['png']())
+    # Pass the scoped key on stdin. The original here exists only on the host.
+    cmd = ['curl', '--disable', '--silent', '--show-error', '--fail', '--noproxy', '*',
+           '--max-time', '20', '--header', '@-', '--form', 'assetData=@' + str(path) + ';type=image/png',
+           '--form-string', 'filename=' + path.name, '--form-string', 'fileCreatedAt=2026-01-02T03:04:05Z',
+           '--form-string', 'fileModifiedAt=2026-01-02T03:04:05Z', api.url + '/assets']
+    raw = subprocess.check_output(cmd, input=('x-api-key: ' + key + '\n').encode())
+    uploaded = json.loads(raw)
+    assert uploaded['status'] == 'created'
+    remote = str(UUID(uploaded['id']))
+    added, = api.call('PUT', '/albums/' + album + '/assets', {'ids': [remote]}, {'x-api-key': key})
+    assert added['id'] == remote and added['success']
+    return remote
+
+
+def mirror_inventory(api, key, out, previous, remote, snap):
+    headers = {'x-api-key': key}
+    expected = {'windows-camera.png': out / 'sample.png', 'remote-camera.png': out / 'remote-camera.png',
+                'local-mirror.png': out / 'local-mirror.png'}
+    assets = inventory(api, key)
+    assert len(assets) == 3
+    library = {row['originalFileName']: row['id'] for row in assets}
+    assert library['remote-camera.png'] == remote and library['windows-camera.png'] == previous['assetId']
+    assert len(set(library.values())) == 3 and set(expected) == set(library) == set(snap['files'])
+    album, = api.call('GET', '/albums', headers=headers)
+    assert album['id'] == previous['albumId'] and album['albumName'] == previous['albumName']
+    page = api.call('POST', '/search/metadata', {'albumIds': [album['id']], 'page': 1}, headers)['assets']
+    members = sorted(row['id'] for row in page['items'])
+    assert page.get('nextPage') is None and members == sorted(library.values())
+    originals = {}
+    for name, path in expected.items():
+        row = snap['files'][name]
+        assert row['assetId'] == library[name] and row['sha256'] == sha(path) and row['album'] == album['albumName']
+        received = api.call('GET', '/assets/' + library[name] + '/original', headers=headers, raw=True)
+        assert received == path.read_bytes()
+        originals[name] = dict(assetId=library[name], sha256=row['sha256'], bytes=len(received))
+    return dict(originals=originals, albumId=album['id'], members=members, assetCount=len(library))
+
+
 def forward(origin, key, msg, uploads):
     # This transport has one fixed upstream in the fixture's internal Docker network.
     path = msg['path']
     target = urlsplit(path)
     assert not (target.scheme or target.netloc or target.fragment)
-    assert re.fullmatch(r'/api/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*', target.path)
+    if target.path.rstrip('/') == '/api/socket.io':
+        return dict(status=404, contentType=None, body='')
+    assert re.fullmatch(r'/api/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*', target.path), target.path
     assert path.isascii() and all(32 < ord(c) < 127 for c in path)
     assert msg['method'] in ('GET', 'POST', 'PUT', 'PATCH', 'DELETE')
     data = base64.b64decode(msg['body'], validate=True)
@@ -95,7 +142,7 @@ def forward(origin, key, msg, uploads):
         response = peer.getresponse()
         raw = response.read(65537)
         assert len(raw) <= 65536
-        if msg['method'] == 'POST' and path == '/api/assets' and b'windows-camera.png' in data:
+        if msg['method'] == 'POST' and path == '/api/assets' and b'name="assetData"' in data:
             uploads.append({'status': response.status, 'id': json.loads(raw)['id']})
         return dict(status=response.status, contentType=response.getheader('Content-Type'), body=base64.b64encode(raw).decode())
 
@@ -111,10 +158,13 @@ def observe(work, out, spec, child, qmp, save, memory):
         port.connect(str(work / 'peer.sock'))
         origin = urlsplit(api.url)
         snapshots, uploads, requests = {}, [], []
+        phases = ['upload', 'restart'] + (['mirror', 'mirror-restart'] if spec.get('mirror') else [])
+        remote_asset = None
         offset, buffer = 0, bytearray()
-        deadline = time.monotonic() + 780
+        deadline = time.monotonic() + 780  # Boot and standard-user logon.
         next_sample = 0
         high_pressure = 0
+        guest_started = False
         while child.poll() is None and time.monotonic() < deadline:
             if time.monotonic() >= next_sample:
                 health = memory()
@@ -131,12 +181,33 @@ def observe(work, out, spec, child, qmp, save, memory):
                     buffer = bytearray(rest)
                     if not line.strip():
                         continue
-                    assert line.startswith(b'IFW-IMMICH ')
+                    if not guest_started:
+                        # Earlier test DVDs start directly with the first JSON frame.
+                        # UEFI can write its own boot banner before Windows opens COM2.
+                        ready = line.strip() == b'IFW-IMMICH READY'
+                        if not ready and not line.startswith(b'IFW-IMMICH {'):
+                            continue
+                        guest_started = True
+                        deadline = time.monotonic() + 780
+                        if ready:
+                            continue
+                    if not line.startswith(b'IFW-IMMICH '):
+                        raise RuntimeError(f'Unexpected COM2 frame prefix {line[:16].hex()} after {list(snapshots)} and {len(requests)} API requests')
                     msg = json.loads(line[len(b'IFW-IMMICH '):])
-                    if 'check' in msg:
-                        phase = ['upload', 'restart'][len(snapshots)]
+                    if msg.get('publishRemote'):
+                        assert spec.get('mirror') and list(snapshots) == phases[:2] and remote_asset is None
+                        remote_asset = publish_remote(api, key, out / 'remote-camera.png', snapshots['restart']['albumId'])
+                        print('Published the independent Immich original for the running Windows mirror', flush=True)
+                        reply = {'assetId': remote_asset}
+                    elif 'check' in msg:
+                        phase = phases[len(snapshots)]
                         assert msg['check'] == phase
-                        snapshots[phase] = verify(api, key, sample, msg['snapshot'])
+                        if phase.startswith('mirror'):
+                            assert remote_asset
+                            snapshots[phase] = mirror_inventory(api, key, out, snapshots['restart'], remote_asset, msg['snapshot'])
+                        else:
+                            snapshots[phase] = verify(api, key, sample, msg['snapshot'])
+                        print('Verified the server inventory after Windows ' + phase, flush=True)
                         reply = {'verified': phase}
                     else:
                         reply = forward(origin, key, msg, uploads)
@@ -156,9 +227,16 @@ def observe(work, out, spec, child, qmp, save, memory):
                 guest = receipt['result']
                 assert guest['revision'] == spec['revision'] and guest['packageSha256'] == spec['packageSha256']
                 assert guest['directRouteRestored'] and guest['preflight']['hasNetworkAdapter'] is False
+                assert list(snapshots) == phases
                 assert snapshots['upload'] == snapshots['restart']
-                assert len(uploads) == 1 and uploads[0]['status'] in (200, 201) and uploads[0]['id'] == snapshots['restart']['assetId']
+                assert all(row['status'] in (200, 201) for row in uploads) and uploads[0]['id'] == snapshots['restart']['assetId']
+                assert len(uploads) == (2 if spec.get('mirror') else 1)
                 assert all(row['snapshot']['assetId'] == uploads[0]['id'] for row in guest['observations'])
+                if spec.get('mirror'):
+                    assert snapshots['mirror'] == snapshots['mirror-restart']
+                    assert uploads[1]['id'] == snapshots['mirror']['originals']['local-mirror.png']['assetId']
+                    incoming = ['GET', '/api/assets/' + remote_asset + '/original', 200]
+                    assert requests.count(incoming) == 1
                 qmp(work, 'system_powerdown')
                 assert child.wait(timeout=120) == 0
                 save(out / 'verified.json', dict(guest=guest, server=version, image=SERVER['SERVER'], inventories=snapshots,
@@ -171,5 +249,9 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('package', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--mirror', action='store_true', help='Follow an independently published original into a Windows mirror')
+    parser.add_argument('--scope-hints', action='store_true', help='Check both mirror scope explanations in place of the earlier checkbox')
     args = parser.parse_args()
-    disc(args.package, args.output)
+    if args.scope_hints and not args.mirror:
+        parser.error('--scope-hints requires --mirror')
+    disc(args.package, args.output, args.mirror, args.scope_hints)

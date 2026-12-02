@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import secrets
 import shutil
 import sqlite3
 import subprocess
@@ -22,6 +23,8 @@ $port=[IO.Ports.SerialPort]::new('COM2',115200,'None',8,'One')
 $port.ReadTimeout=30000
 $port.Open()
 try {
+    $port.WriteLine('')
+    $port.WriteLine('IFW-IMMICH READY')
     [Console]::WriteLine('ready')
     while ($null -ne ($line=[Console]::ReadLine())) {
         $port.WriteLine('IFW-IMMICH '+$line)
@@ -37,6 +40,13 @@ class Relay(BaseHTTPRequestHandler):
         pass
 
     def forward(self):
+        if self.command == 'POST' and self.path == self.server.publish_path:
+            assert self.headers.get('Content-Length') == '0'
+            reply = self.server.exchange({'publishRemote': True})
+            assert reply['assetId']
+            self.send_response(204)
+            self.end_headers()
+            return
         if not self.path.startswith('/api/'):
             self.send_error(404)
             return
@@ -96,7 +106,42 @@ def trial(work, server, spec):
     first, again = observations
     assert again['snapshot'] == first['snapshot']
     assert all(again['ui'][k] != first['ui'][k] for k in ('editorPid', 'workerPid'))
-    return observations
+    result = {'observations': observations}
+    if spec.get('mirror'):
+        env.update(IFW_TRIAL_PUBLISH=url.removesuffix('/api') + server.publish_path,
+                   IFW_TRIAL_LOCAL=str(DISC / 'local-mirror.png'), IFW_TRIAL_NESTED=str(DISC / 'nested-local.png'),
+                   IFW_TRIAL_SCOPE='hints' if spec['scopeHints'] else 'checkbox')
+        mirror = []
+        for phase in ('mirror', 'mirror-restart'):
+            ui = WIN['run_ps'](script, env=dict(env, IFW_TRIAL_PHASE=phase), timeout=160)
+            state = describe()
+            source, = state['sources']
+            assert source['mode'] == 'sync' and source['path'] == str(folder) and source['albumName'] == folder.name
+            with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri() + '?mode=ro', uri=True)) as db:
+                rows = db.execute('SELECT relative_path,album_name,asset_id,direction,status FROM sync_entries').fetchall()
+            assert len(rows) == 3
+            files = {}
+            for name, album, asset_id, direction, status in rows:
+                assert name in ('windows-camera.png', 'remote-camera.png', 'local-mirror.png') and name not in files
+                assert album == folder.name and direction == int(name == 'remote-camera.png') and status == 0
+                local = folder / name
+                files[name] = dict(assetId=asset_id, album=album, direction=direction, fileId=local.stat().st_ino,
+                                   sha256=hashlib.sha256(local.read_bytes()).hexdigest())
+            assert {p.name for p in folder.iterdir()} == set(files) | {'Nested'}
+            ignored, = (folder / 'Nested').iterdir()
+            assert ignored.name == 'nested-local.png' and ignored.read_bytes() == (DISC / 'nested-local.png').read_bytes()
+            assert len(set(f['fileId'] for f in files.values())) == 3 and all(f['fileId'] for f in files.values())
+            assert files[photo.name]['fileId'] == first['snapshot']['fileId']
+            assert files['local-mirror.png']['sha256'] == spec['files']['local-mirror.png']
+            assert state['lastSuccessfulSync'] > first['snapshot']['clock'] and state['revision'] != first['snapshot']['configRevision']
+            snapshot = dict(files=files, configRevision=state['revision'], clock=state['lastSuccessfulSync'],
+                            ignored=dict(name=ignored.name, fileId=ignored.stat().st_ino, sha256=spec['files'][ignored.name]))
+            assert server.exchange(dict(check=phase, snapshot=snapshot)) == {'verified': phase}
+            mirror.append(dict(ui=ui, snapshot=snapshot))
+        assert mirror[0]['snapshot'] == mirror[1]['snapshot']
+        assert all(mirror[0]['ui'][k] != mirror[1]['ui'][k] for k in ('editorPid', 'workerPid'))
+        result['mirrorObservations'] = mirror
+    return result
 
 
 def main():
@@ -118,11 +163,12 @@ def main():
                 pipe.stdin.flush()
                 return json.loads(pipe.stdout.readline())
         server.exchange = exchange
+        server.publish_path = '/test/publish/' + secrets.token_hex(16) if spec.get('mirror') else None
         thread = threading.Thread(target=server.serve_forever)
         thread.start()
         try:
             connection.settings([1, None, None, None])
-            report['observations'] = trial(Path(work), server, spec)
+            report.update(trial(Path(work), server, spec))
         finally:
             server.shutdown()
             thread.join()
