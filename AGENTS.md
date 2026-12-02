@@ -37,6 +37,10 @@ album scope on [GNOME](tools/rust-qa/prototype/README.md#named-bidirectional-alb
 and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop).
 On GNOME edit an exclusion that matches a literal backslash in a root filename
 and check the album and the local original across restart.
+When changing remote filename handling, verify an independently published
+Linux basename with a literal backslash, a regular photo in the same album
+and the [incomplete library inventory](tools/rust-qa/prototype/remote_filenames.py).
+Check that Windows keeps a previously mapped file when it skips the remote name.
 For a mirror with the album field empty, upload and download one photo each
 in the root and in an album folder. Check all four server IDs, memberships,
 local file identities and repeat transfers after restart on

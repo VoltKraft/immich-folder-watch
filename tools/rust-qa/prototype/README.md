@@ -234,7 +234,7 @@ Wayland session. Supply a fresh evidence directory.
 
 ```sh
 python3 -B tools/rust-qa/prototype/gnome_desktop.py \
-  --exe "$bin/immich-folder-watch" --named-mirror explained \
+  --exe "$bin/immich-folder-watch" --named-mirror linux-backslash \
   --output "$out/gnome-named-mirror"
 ```
 
@@ -262,13 +262,20 @@ read the album again without downloading or posting an original.
 
 The reopened editor accepts a second exclusion and preserves both. Clearing
 the field and applying the change uploads the file containing the backslash.
-Immich retains its exact name. The next album read shows a sync error because
-the worker rejects a separator in a remote download name. The test stops
-watching, removes only that asset's album membership through the independent
-API client and publishes another PNG to the same album. It restores the
-exclusion and starts watching again. Check that the new PNG downloads,
-the original containing the backslash stays in the server library, and
-the earlier mirror files keep their identities.
+Immich retains its exact name and album membership. With the watcher stopped,
+an independent client adds `same-album-sibling.png` and
+`remote-folder\independent.png` to that album. Starting the watcher must
+create both files directly in the mirror root. Quit and reopen the editor,
+then verify the five original bytes and asset IDs, five saved mappings,
+unchanged local file identities and zero repeated transfers. The literal
+backslash in each Linux name must survive as a single filename.
+
+Run the same command with `--named-mirror linux-backslash-control` against
+the archived `18f3d65` package. Both new photos stay on Immich while the
+desktop reports `remote asset has an unsafe filename` after both starts.
+Use `--named-mirror explained` with that archive to exercise the earlier
+recovery trial. It removes the affected album membership, keeps the original
+in the library, restores the local exclusion and downloads another regular PNG.
 
 ### Unnamed library mirror on GNOME
 
@@ -526,6 +533,31 @@ python3 -B tools/rust-qa/prototype/shipping_download_retry.py "$bin/immich-folde
   --sdk artifacts/flatpak-local-2.11.2/sdk \
   --signed-package artifacts/rust/yaml-assessment/startup-language-20261128/first/signed-package
 ```
+
+## A reserved original filename in a library mirror
+
+Run `python3 -B tools/rust-qa/prototype/remote_filenames.py WORKER` with
+the packaged worker. A loopback peer lists a reserved filename alongside a
+downloadable photo and another album. An earlier mapped photo has entered
+the peer's trash. Check both downloads, the original local file and its
+unchanged mapping through a new process. Restore the earlier membership and
+give the reserved original a usable name. The next complete scan must
+download the missing bytes, with all four mapped files unchanged on restart.
+Use `--prior` with the `18f3d65` worker to observe both sibling downloads stall.
+
+Repeat with `--new-album` to list a 300-byte filename before its local album
+directory exists. The new directory should contain the regular sibling and
+the other album should retain its previously mapped photo. On the intermediate
+`f073d00` worker, `--new-album --prior` checks the premature local removal.
+Use `--original-path` to simulate an older Immich response that gives only
+the POSIX path `/library/Roll One\Slide Two.jpg`. On Linux the complete leaf
+and its regular sibling should arrive. On Windows only the sibling should
+arrive, and `Slide Two.jpg` should stay absent across restart.
+
+On Linux, use the same command with `--sdk` and `--signed-package` from
+the preceding .NET test to check the shipping worker's native filename
+behavior separately. The complete original `Roll One\Slide Two.jpg` and
+`regular.jpg` must both reach the same directory with their own asset IDs.
 
 ## Named album mirrors with an independent source
 
