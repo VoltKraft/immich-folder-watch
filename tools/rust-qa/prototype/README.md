@@ -228,20 +228,34 @@ python3 -B tools/rust-qa/prototype/gnome_desktop.py \
 An independent API client creates the album and uploads a synthetic PNG.
 The user selects an empty folder in the native chooser, chooses bidirectional
 sync and names that album. The fixture checks the scope text for both an
-empty and a named album. It opens File filters to check where folder
-exclusions are available, then switches back to upload mode to check the
-recursion preference and the previously entered folder exclusion. The
-`checkbox-control` option replays the same transfers with `81f5b6b`,
-which also displays the upload recursion checkbox while editing a sync source.
+empty and a named album. On Linux, **Excluded folders** stays editable in
+both sync modes and in a root-only upload source. Switching back to upload
+mode preserves the recursion preference and the exclusion. Use
+`checkbox-control` with `81f5b6b` to observe the former recursion control.
+For the intermediate `f1e70ff` package, use the test at commit `2657960`
+to reproduce the hidden field in a named mirror.
 
 After applying the settings, the editor downloads the remote PNG and uploads
 a new PNG placed in the mirror root. A third file in a nested directory stays
-local. A loopback observer forwards the desktop's HTTP requests to Immich
-and records the original-file requests. The independent client confirms
+local. The root also contains a file whose Linux basename is
+`private-folder\inside.png`. The `private-folder` exclusion keeps this original
+out of the upload requests and SQLite mappings. A loopback observer forwards
+the desktop's HTTP requests to Immich and records the original-file requests.
+The independent client confirms
 the uploaded and downloaded bytes through the server API. After Quit and
 relaunch, check both local file identities, SQLite mapping rows, the account
 clock and both asset IDs in the named album. The restarted watcher must
 read the album again without downloading or posting an original.
+
+The reopened editor accepts a second exclusion and preserves both. Clearing
+the field and applying the change uploads the file containing the backslash.
+Immich retains its exact name. The next album read shows a sync error because
+the worker rejects a separator in a remote download name. The test stops
+watching, removes only that asset's album membership through the independent
+API client and publishes another PNG to the same album. It restores the
+exclusion and starts watching again. Check that the new PNG downloads,
+the original containing the backslash stays in the server library, and
+the earlier mirror files keep their identities.
 
 ### Album names when adding a folder
 

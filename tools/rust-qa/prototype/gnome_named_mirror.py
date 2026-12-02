@@ -81,9 +81,8 @@ def observe_transfers(api):
             service.join()
 
 
-def seed(api, token, album_name, outside):
+def publish(api, token, album_id, outside):
     headers = {'Authorization': 'Bearer ' + token}
-    album = api.call('POST', '/albums', {'albumName': album_name}, headers)
     cmd = ['curl', '--disable', '--silent', '--show-error', '--fail', '--noproxy', '*', '--max-time', '20',
            '--header', '@-', '--form-string', 'deviceId=independent-client', '--form-string', 'deviceAssetId=' + outside.name,
            '--form-string', 'fileCreatedAt=2025-01-02T03:04:05.000Z', '--form-string', 'fileModifiedAt=2025-01-02T03:04:05.000Z',
@@ -92,9 +91,9 @@ def seed(api, token, album_name, outside):
                                        capture_output=True, check=True, timeout=22).stdout)
     assert created['status'] == 'created'
     asset_id = str(uuid.UUID(created['id']))
-    added, = api.call('PUT', '/albums/' + album['id'] + '/assets', {'ids': [asset_id]}, headers)
+    added, = api.call('PUT', '/albums/' + album_id + '/assets', {'ids': [asset_id]}, headers)
     assert added.get('success') and added['id'] == asset_id
-    return album['id'], asset_id
+    return asset_id
 
 
 def verify(app, ui, media, profile, api, token, key, scope_case):
@@ -102,8 +101,9 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
     donor = media.parent / 'remote-original.png'
     donor.write_bytes(png())
     remote, local = media / donor.name, media / 'desktop-original.png'
-    album_id, remote_id = seed(api, token, album_name, donor)
     access = {'x-api-key': key}
+    album_id = api.call('POST', '/albums', {'albumName': album_name}, {'Authorization': 'Bearer ' + token})['id']
+    remote_id = publish(api, token, album_id, donor)
 
     def inventory(album=None):
         search = {'page': 1, 'size': 100}
@@ -135,12 +135,11 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
             ui.click('File filters')
         controls = {(n.get_role_name(), n.get_name()) for n in ui.nodes()}
         assert any((role, 'File extensions') in controls for role in ('entry', 'text'))
-        excluded_folders = any((role, 'Excluded folders') in controls for role in ('entry', 'text'))
-        return controls, excluded_folders
+        assert any((role, 'Excluded folders') in controls for role in ('entry', 'text'))
+        return controls
 
     def scope(hint):
-        controls, excluded_folders = filter_controls()
-        assert excluded_folders == (scope_case == 'checkbox-control' or hint == library_hint)
+        controls = filter_controls()
         present = ('check box', checkbox) in controls
         assert present == (scope_case == 'checkbox-control'), (scope_case, present)
         if present:
@@ -148,7 +147,7 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
         labels = {name for role, name in controls if role == 'label'}
         visible_hints = labels.intersection((named_hint, library_hint))
         assert visible_hints == ({hint} if scope_case == 'explained' else set()), visible_hints
-        return dict(recursionCheckboxVisible=present, excludedFoldersVisible=excluded_folders, hints=sorted(visible_hints))
+        return dict(recursionCheckboxVisible=present, excludedFoldersVisible=True, hints=sorted(visible_hints))
 
     def mode(option):
         ui.tap(0xff1b)
@@ -158,10 +157,10 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
     with observe_transfers(api) as (url, transfers, inventory_reads):
         chooser = ui.choose(media, media)
         assert not ui.checked(checkbox)
-        assert filter_controls()[1] == (scope_case == 'checkbox-control')
-        ui.click(checkbox)
-        assert filter_controls()[1]
+        filter_controls()
         ui.type('Excluded folders', 'private-folder', focus_accessible=True)
+        ui.click(checkbox)
+        assert ui.text('Excluded folders') == 'private-folder'
         mode('Bidirectional sync')
         assert ui.text('Immich album') == ''
         library_scope = scope(library_hint)
@@ -171,6 +170,10 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
         assert ui.checked(checkbox) and ui.text('Excluded folders') == 'private-folder'
         mode('Bidirectional sync')
         assert scope(named_hint) == named_scope and ui.text('Immich album') == album_name
+        literal = media / r'private-folder\inside.png'
+        literal.write_bytes(png())
+        assert literal.is_file() and literal.parent == media
+        literal_identity = (literal.stat().st_ino, digest(literal.read_bytes()))
         ui.snapshot('namedMirrorScope')
         ui.click('Connection')
         ui.type('Immich API URL', url)
@@ -207,12 +210,13 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
             assert by_file[name]['album_name'] == album_name and by_file[name]['source_path'] == str(media)
             assert by_file[name]['file_size'] == (media/name).stat().st_size
         expected = sorted(((remote.name, remote_id), (local.name, uploaded_id)))
-        def server_matches():
+        def server_matches(members, library=None):
+            library = members if library is None else library
             assert [(a['albumName'], a['id']) for a in api.call('GET', '/albums', headers=access)] == [(album_name, album_id)]
-            assert inventory(album_id) == inventory() == expected
-            for name, identity in expected:
+            assert inventory(album_id) == members and inventory() == library
+            for name, identity in library:
                 assert api.call('GET', '/assets/' + identity + '/original', headers=access, raw=True) == (media/name).read_bytes()
-        server_matches()
+        server_matches(expected)
         first_transfers = list(transfers)
         assert [(t['method'], t['id'], t['sha256']) for t in first_transfers] == [
             ('GET', remote_id, digest(donor.read_bytes())), ('POST', uploaded_id, digest(local.read_bytes()))], first_transfers
@@ -242,18 +246,100 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
         ui.click(str(media))
         assert ui.text('Immich album') == album_name
         assert scope(named_hint) == named_scope
+        assert ui.text('Excluded folders') == 'private-folder'
         ui.snapshot('mirrorAfterRestart')
-        ui.click('Quit')
-        assert reopened.wait(timeout=12) == 0
         assert transfers == first_transfers and mappings() == before and identities() == first_files
         assert (nested.stat().st_ino, digest(nested.read_bytes())) == nested_original
-        server_matches()
+        assert (literal.stat().st_ino, digest(literal.read_bytes())) == literal_identity
+        server_matches(expected)
+        restart_reads = inventory_reads.count(album_id) - read_count
+        def save_rules(rules):
+            ui.type('Excluded folders', '\n'.join(rules), focus_accessible=True)
+            ui.click('Connection')
+            ui.click('Save and apply')
+            ui.control('Connection verified and configuration applied', ('label',))
+            assert ui.state()['sources'][0]['excludeDirectories'] == rules
+
+        def edit_source():
+            ui.click('Folders')
+            ui.click(str(media))
+            assert ui.text('Immich album') == album_name and scope(named_hint) == named_scope
+
+        extended = ['private-folder', 'second-private']
+        save_rules(extended)
+        edit_source()
+        assert ui.text('Excluded folders').splitlines() == extended
+        assert transfers == first_transfers and mappings() == before
+        save_rules([])
+        ui.wait(lambda: len(mappings()) == 3, 'newly included Linux basename uploaded to the named album', 45)
+        final_rows = mappings()
+        literal_row, = [row for row in final_rows if row['relative_path'] == literal.name]
+        assert [row for row in final_rows if row != literal_row] == before
+        assert literal_row['direction'] == 0 and literal_row['status'] == 0 and literal_row['album_name'] == album_name
+        assert literal_row['file_size'] == literal.stat().st_size
+        final_id = str(uuid.UUID(literal_row['asset_id']))
+        assert final_id not in (uploaded_id, remote_id)
+        assert ui.state()['sources'][0]['excludeDirectories'] == []
+        added, = transfers[len(first_transfers):]
+        assert added == dict(method='POST', id=final_id, result='created', name=literal.name,
+                             sha256=literal_identity[1], status=201), added
+        final_members = sorted([*expected, (literal.name, final_id)])
+        server_matches(final_members)
+        assert identities() == first_files and (literal.stat().st_ino, digest(literal.read_bytes())) == literal_identity
+
+        # A server original containing a path separator cannot be a download target.
+        # A normal watcher restart immediately reads this inventory with the original still in its album.
+        ui.click('Overview')
+        ui.click('Stop watching')
+        ui.control('Watching stopped', ('label',))
+        ui.click('Start watching')
+        reason = 'remote asset has an unsafe filename'
+        ui.wait(lambda: any(n.get_role_name() == 'label' and reason in n.get_name() for n in ui.nodes()),
+                'named mirror reports the unsafe server original', 40)
+        ui.snapshot('unsafeRemoteOriginal')
+        ui.click('Stop watching')
+        ui.control('Watching stopped', ('label',))
+
+        # Remove only the conflicting membership. The original must stay in the Immich library.
+        removed, = api.call('DELETE', '/albums/' + album_id + '/assets', {'ids': [final_id]}, access)
+        assert removed['success'] and removed['id'] == final_id
+        independent = media.parent / 'after-recovery.png'
+        independent.write_bytes(png())
+        recovered_id = publish(api, token, album_id, independent)
+        recovered = media / independent.name
+        edit_source()
+        save_rules(['private-folder'])
+        ui.click('Overview')
+        ui.click('Start watching')
+        ui.wait(lambda: recovered.is_file() and recovered.read_bytes() == independent.read_bytes(),
+                'download from the same album after clearing the conflicting membership', 50)
+        ui.wait(lambda: any(row['asset_id'] == recovered_id for row in mappings()), 'record the recovered download')
+        recovered_rows = mappings()
+        row, = [r for r in recovered_rows if r['asset_id'] == recovered_id]
+        assert row['direction'] == 1 and row['status'] == 0 and row['relative_path'] == recovered.name
+        assert [r for r in recovered_rows if r['asset_id'] in (uploaded_id, remote_id)] == before
+        assert identities() == first_files and (literal.stat().st_ino, digest(literal.read_bytes())) == literal_identity
+        recovered_members = sorted([*expected, (recovered.name, recovered_id)])
+        library_members = sorted([*recovered_members, (literal.name, final_id)])
+        server_matches(recovered_members, library_members)
+        recovery_get, = transfers[len(first_transfers) + 1:]
+        assert recovery_get == dict(method='GET', id=recovered_id, sha256=digest(independent.read_bytes()), status=200)
+        ui.click('Overview')
+        ui.snapshot('sameAlbumRecovered')
+        ui.click('Quit')
+        assert reopened.wait(timeout=12) == 0
     return dict(server=version, serverImage=SERVER, albumName=album_name, albumId=album_id, chooser=chooser,
                 seedAssetId=remote_id, localAssetId=uploaded_id, serverMembers=expected, mappings=before,
                 originalsAfterRestart=first_files, firstTransfers=first_transfers, repeatTransfers=0, reopenedScan=scan,
                 scopeCase=scope_case, libraryScope=library_scope, namedScope=named_scope,
                 uploadRecursionRetained=True, persistedExcludedFolders=source['excludeDirectories'],
-                albumInventoriesBeforeRestart=read_count, albumInventoriesAfterRestart=inventory_reads.count(album_id) - read_count,
+                albumInventoriesBeforeRestart=read_count, albumInventoriesAfterRestart=restart_reads,
                 nestedFileOutsideNamedMirror={'inode': nested_original[0], 'sha256': nested_original[1]},
+                excludedLinuxBasename={'name': literal.name, 'inode': literal_identity[0], 'sha256': literal_identity[1]},
+                extraRulesSavedThroughEditor=extended,
+                afterClearingExclusion={'transfer': added, 'mapping': literal_row, 'serverMembers': final_members,
+                                        'nextScanError': reason},
+                afterMembershipRemoval={'originalRetainedInLibrary': final_id, 'albumMembers': recovered_members,
+                                        'transfer': recovery_get, 'mappings': recovered_rows, 'ruleRestored': 'private-folder'},
                 accountClock=reopened_state['lastSuccessfulSync'], savedRevision=saved['revision'],
                 guiPids=[app.pid, reopened.pid], workerPids=[first_worker, second_worker], normalExits=[0, 0])
