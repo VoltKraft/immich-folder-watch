@@ -51,6 +51,18 @@ the final package is in
 `artifacts/rust/prototype/18f3d65/checks/shipping-download-retry.json`.
 [One-file batch trial](../tools/rust-qa/prototype/README.md#unavailable-originals-in-a-one-file-download-batch).
 
+On the local Windows Server 2025 x64 guest the final packaged worker made
+the same seven attempts as on Linux. Each successful original had a matching
+NTFS file and SQLite row. Both date orders, the twelve filename collision
+cases including case folding, album membership changes and overlapping
+sources also passed. The previous Windows worker fetched only the first
+missing photo during the first five attempts. The guest reports are under
+`artifacts/rust/local-windows-server-2025-x64/20261202/download-retry/` in
+`before/guest.json` and `corrected/candidate-18f3d65/guest.json`. The latter
+has SHA-256 `7b5a9e6b8b473ab8d102d0ee120fb8f76c8c232d61c7d8e7e2c4fe0a2382767d`.
+The top-level `download-retry/verified.json` binds both trial DVDs and workers to their
+portable packages and records shutdown of the 2048 MiB guest.
+
 The packaged Linux worker also passed both transfer orders, concurrent
 local edits, overlapping sources and the competing-filename trials. Its
 desktop passed 17 unit tests and Clippy. The unchanged worker and library
@@ -62,7 +74,19 @@ are recorded in `artifacts/rust/prototype/18f3d65/checks/linux-verified.json`.
 The Linux archive is `linux-x64/immich-folder-watch-linux-x64.tar.gz` under
 `artifacts/rust/prototype/18f3d65/`. Its SHA-256 is
 `a541401e9b8b73be9634592c07613fbcea1ae85819b76c9867417938967b083a`.
-The package guide at `d65a3a2` documents the Linux filename limitation.
+The Windows archive is `windows-x64/immich-folder-watch-windows-x64.zip` in
+the same directory. Its SHA-256 is
+`d88d0d71e0d773f78b0a0dcad4f823da0669075a69693d883b39228330bea1b7`.
+Both packages contain the guide at `d65a3a2`, which documents the Linux
+filename limitation.
+
+The full Rust CodeQL run at the binary revision verified all 191 tracked
+Rust source files and ran 40 queries per target configuration. Windows had
+zero findings. Linux reported only the two previously deferred HTTP Digest
+proxy findings in `digest_proxy.rs`. Its acceptance check remains open.
+The source and archive verification is in
+`artifacts/rust/prototype/18f3d65/checks/hosted-18f3d65-verified.json`.
+[CodeQL run on the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46949350983).
 
 ### Destination albums for newly added upload folders
 
