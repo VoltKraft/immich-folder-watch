@@ -8,7 +8,7 @@ import subprocess
 import tempfile
 
 
-def trial(worker):
+def trial(worker, flush_probe=None):
     with tempfile.TemporaryDirectory() as temporary:
         home = Path(temporary)
         env = dict(os.environ, HOME=temporary)
@@ -18,17 +18,18 @@ def trial(worker):
             directory.mkdir(mode=0o700)
             env[name] = str(directory)
 
-        def run(*args, expected=True):
-            result = subprocess.run([worker, *args], env=env, capture_output=True, timeout=60)
+        def run(*args, expected=True, inject=None):
+            test_env = env if inject is None else {**env, **inject}
+            result = subprocess.run([worker, *args], env=test_env, capture_output=True, timeout=60)
             assert (result.returncode == 0) == expected, (args, result.stderr)
             return json.loads(result.stdout if expected else result.stderr)
 
         def offer():
             return run("select-profile", "--offer-import")["importOffer"]
 
-        def confirm(proposal, expected=True):
+        def confirm(proposal, expected=True, inject=None):
             return run("--profile", proposal["destination"], "import-legacy", shipping,
-                       "--expect-offer", proposal["token"], expected=expected)
+                       "--expect-offer", proposal["token"], expected=expected, inject=inject)
 
         shipping = home / ".var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch"
         shipping.mkdir(parents=True, mode=0o700)
@@ -41,6 +42,7 @@ def trial(worker):
         first_claim = (registry / "installed-profile-v1.json").read_bytes()
         generations = []
         links = []
+        failed_flushes = []
         for edit in ("in-place", "replaced-directory"):
             if edit == "replaced-directory":
                 shipping.rename(home / "retained-dotnet")
@@ -67,7 +69,46 @@ def trial(worker):
                 assert not pending.exists() and not (previous / "active/settings-transactions").exists()
             if edit == "in-place":
                 assert pending.parent == data_home and not data_home.parent.exists()
-            accepted = confirm(proposal)
+            if flush_probe and edit == "replaced-directory":
+                # Exercise the actual fsync calls before and after the visible
+                # registry link, then after publication of the final directory.
+                active = previous / "active"
+                fence = active / "settings-transactions"
+                linked = registry / ("successor-" + current["selection"] + ".json")
+                step = proposal
+                for label, directory, witness in (("retirement", active, fence),
+                                                  ("registry", registry, linked),
+                                                  ("destination", pending.parent, pending)):
+                    injection = {"LD_PRELOAD": str(flush_probe), "LC_ALL": "C",
+                                 "IFW_TEST_FLUSH_DIRECTORY": str(directory),
+                                 "IFW_TEST_FLUSH_WITNESS": str(witness)}
+                    error = confirm(step, expected=False, inject=injection)["error"]
+                    assert "os error 5" in error, (label, error)
+                    successor = json.loads(fence.read_bytes())["successor"]
+                    assert (registry / "installed-profile-v1.json").read_bytes() == first_claim
+                    assert successor["previousSelection"] == current["selection"]
+                    assert (previous / "active/config.yaml").read_bytes() == old_config
+                    if label == "retirement":
+                        assert not linked.exists()
+                    else:
+                        assert json.loads(linked.read_bytes()) == successor
+                    stage = pending.with_name(successor["stagingName"])
+                    if label == "destination":
+                        assert not stage.exists() and pending.stat().st_ino == stage_id
+                        assert run("select-profile", "--background")["path"] == str(pending)
+                    else:
+                        assert not pending.exists() and stage.is_dir()
+                        if label == "retirement":
+                            stage_id = stage.stat().st_ino
+                        assert stage.stat().st_ino == stage_id
+                        step = offer()
+                        assert step["resume"] and step["destination"] == str(pending)
+                    failed_flushes.append(label)
+                accepted = run("--profile", pending, "import-legacy", shipping)
+                assert accepted["alreadyImported"]
+                accepted["selection"] = run("select-profile")["selection"]
+            else:
+                accepted = confirm(proposal)
             record = accepted["importedProfile"]
             assert record["previousSelection"] == current["selection"]
             assert Path(record["destination"]) == pending
@@ -116,7 +157,8 @@ def trial(worker):
             run("--profile", ordinary, "describe")
             held.rename(missing)
             assert run("select-profile", "--background")["path"] == str(previous)
-        return dict(generations=generations, previousWriterRefused=True, previousTokenRefused=True,
+        return dict(generations=generations, rejectedSuccessorFlushes=failed_flushes,
+                    previousWriterRefused=True, previousTokenRefused=True,
                     earlierProfilePreserved=True, resumedBeforeRegistryLink=True,
                     createdReviewedMissingParent=True, refusedParentInsideFormerProfile=True,
                     disconnectedRootAndIntermediateRefused=True, missingPublishedLinkRefused=True)
@@ -125,4 +167,7 @@ def trial(worker):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
-    print(json.dumps(trial(parser.parse_args().worker.resolve()), indent=2))
+    parser.add_argument("--flush-probe", type=Path,
+                        help="shared library built from the adjacent import_flush.c")
+    args = parser.parse_args()
+    print(json.dumps(trial(args.worker.resolve(), args.flush_probe and args.flush_probe.resolve(strict=True)), indent=2))

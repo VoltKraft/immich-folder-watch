@@ -76,6 +76,107 @@ a visible destination, and an ordinary desktop profile read. Once writes
 succeed again, the original directory identity and claim must match. See the
 [cold-boot trial](powercut-linux/README.md) for the corresponding guest stops.
 
+### Import an updated .NET profile on GNOME
+
+Use the packaged desktop and worker from one Linux x64 archive. Set `out`
+to a fresh directory. This variation makes the returning signed 3.0.4 desktop
+upload a third photo before its second retirement.
+
+```sh
+qa=tools/rust-qa/prototype/shipping-handover
+python3 -B "$qa/linux.py" "$worker" --import-profile "$desktop" \
+  --ordinary-launch --guided-import --repeat-import updated --output "$out"
+```
+
+The first Rust desktop enables login through Settings, verifies the generated
+XDG entry and disables it before returning to .NET. On the second handover the
+ordinary foreground launcher shows the donor, previous Rust location and new
+destination. Quitting preserves the first registration and leaves the new
+destination free. Explicit confirmation opens the reviewed generation with the
+three stored asset IDs and the clock from .NET. Rust uploads only the fourth
+arrival. A fresh ordinary launch reports four unchanged and the new clock.
+The observer compares all four multipart bodies with the original files.
+It checks the contents and inodes of every file in the former Rust directory
+and verifies the single additional retirement marker against the new linked
+registration. Replaying the saved login command for the former directory
+must show its retirement and leave the watcher stopped.
+
+Omit `--guided-import` to perform the first import through the worker and
+exercise the same second switch. With the original `84103aa` pair, select
+`--repeat-import blocked-control` to reproduce the prior visible refusal
+after the third photo. The GNOME observations, returned .NET rows, new Rust
+rows and upload digests are recorded in `result.json` under `importProfile`.
+
+The Linux worker fixture also interrupts the second handover by injecting an
+I/O error while flushing the retirement directory, registry directory or
+destination directory. To check durable recovery with the packaged worker,
+compile the adjacent observer and keep the JSON output.
+
+```sh
+checks=$(mktemp -d)
+cc -shared -fPIC -Wall -Wextra -Werror -o "$checks/import-flush.so" "$qa/import_flush.c"
+bwrap --unshare-all --die-with-parent --ro-bind /usr /usr \
+  --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
+  --ro-bind "$worker" /worker --ro-bind "$qa/successor_worker.py" /fixture.py \
+  --ro-bind "$checks/import-flush.so" /probe.so --chdir /tmp \
+  python3 -IB /fixture.py /worker --flush-probe /probe.so \
+  > "$checks/successor-flush.json"
+```
+
+#### When the system Flatpak runtime has advanced
+
+On a Linux x64 host with a configured system Flathub remote, the following
+commands obtain both reviewed public commits in a new private installation.
+Run from the repository root. The helper verifies the Flathub summary and
+commit, deploys the exact historical commit and records the independent
+OSTree signature and metadata digest for each runtime.
+
+```sh
+cache=$(mktemp -d)
+PYTHONPATH=tools/rust-qa/portal-dialog:tools/RustCompatibilityOracle/installed/launch \
+  python3 -B - "$cache" <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+from graphics import pinned_extension
+from hosted_runtime import environment, install_signed_ref
+from runtime_pin import BRANCH, COMMITS, PLATFORM
+
+cache = Path(sys.argv[1]).resolve()
+env = environment(cache)
+for key in ('HOME', 'FLATPAK_USER_DIR', 'FLATPAK_SYSTEM_DIR', 'XDG_CONFIG_HOME',
+            'XDG_DATA_HOME', 'XDG_RUNTIME_DIR', 'XDG_CACHE_HOME', 'GNUPGHOME'):
+    Path(env[key]).mkdir(mode=0o700)
+subprocess.run(['flatpak', '--user', 'remote-add',
+                '--gpg-import=/var/lib/flatpak/repo/flathub.trustedkeys.gpg',
+                'flathub', 'https://dl.flathub.org/repo/'], env=env, check=True)
+gl = pinned_extension()
+install_signed_ref(cache, f'runtime/{PLATFORM}/x86_64/{BRANCH}', COMMITS['x86_64'],
+                   'platform-signature.txt', 'platform-verified.json')
+install_signed_ref(cache, gl['ref'], gl['commit'], 'graphics-signature.txt', 'graphics-verified.json')
+PY
+```
+
+Set `package` to the absolute path of the extracted product directory and
+`evidence` to an existing absolute output parent. The private mount namespace
+exposes the two verified branches at the paths the offline fixture expects.
+The inner launcher supplies a private network, home, D-Bus and desktop.
+
+```sh
+qa=tools/rust-qa/prototype/shipping-handover
+platform=runtime/org.freedesktop.Platform/x86_64/26.08
+graphics=runtime/org.freedesktop.Platform.GL.default/x86_64/26.08
+bwrap --unshare-user --unshare-pid --die-with-parent --ro-bind / / \
+  --dev-bind /dev /dev --proc /proc --tmpfs /tmp \
+  --ro-bind "$package" "$package" --bind "$evidence" "$evidence" \
+  --ro-bind "$cache/flatpak/$platform" "/var/lib/flatpak/$platform" \
+  --ro-bind "$cache/flatpak/$graphics" "/var/lib/flatpak/$graphics" \
+  -- python3 -B "$qa/linux.py" "$package/immich-folder-watch-worker" \
+  --import-profile "$package/immich-folder-watch" --ordinary-launch --guided-import \
+  --repeat-import updated --output "$evidence/gnome-guided-second-import"
+```
+
 ### Switching a running Flatpak deployment
 
 To follow the shipping-created database through both the update and the return to 3.0.4, use the [same-profile procedure](same-profile.md). It checks the second transfer in the returned WAL.

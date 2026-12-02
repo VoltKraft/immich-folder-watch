@@ -16,10 +16,12 @@ DISPLAY = 'org.gnome.Mutter.DisplayConfig'
 W, H = 660, 350
 FIRST = ('Import your .NET profile?', 'Vorhandenes .NET-Profil übernehmen?')
 RESUME = ('Finish your .NET profile import?', 'Übernahme des .NET-Profils abschließen?')
+UPDATED = ('Import the updated .NET profile?', 'Aktualisiertes .NET-Profil übernehmen?')
 LABELS = {
     'Quit': ('Quit', 'Beenden'),
     'Review paths again': ('Review paths again', 'Pfade erneut prüfen'),
     'Import profile': ('Import profile', 'Profil übernehmen'),
+    'Import updated profile': ('Import updated profile', 'Aktualisiertes Profil übernehmen'),
     'Continue without importing': ('Continue without importing', 'Ohne Übernahme fortfahren'),
     'Finish import': ('Finish import', 'Übernahme abschließen'),
 }
@@ -89,8 +91,9 @@ def click_dialog_button(app, output, label):
 
     def current_boxes():
         items = nodes(app.pid)
-        titles = {'Finish import': RESUME, 'Import profile': FIRST, 'Continue without importing': FIRST}
-        expected = {'title': titles.get(label, FIRST + RESUME),
+        titles = {'Finish import': RESUME, 'Import profile': FIRST, 'Continue without importing': FIRST,
+                  'Import updated profile': UPDATED}
+        expected = {'title': titles.get(label, FIRST + RESUME + UPDATED),
                     'source': ('Existing .NET profile', 'Vorhandenes .NET-Profil'),
                     'target': ('Rust profile destination', 'Ziel für das Rust-Profil'), 'button': LABELS[label]}
         bounds = {}

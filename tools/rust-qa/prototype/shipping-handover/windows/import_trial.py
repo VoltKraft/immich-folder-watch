@@ -163,7 +163,8 @@ def installed(state):
     return {'rejected': rejection, 'sourceUntouched': True}
 
 
-def unpack_package():
+def unpack_package(pair=None):
+    pair = WORKER.parent if pair is None else pair
     prefix = 'immich-folder-watch-windows-x64/'
     expected = {'LICENSE','README.md','REVISION.txt','SHA256SUMS','third-party-notices.zip',
                 WINDOWS['GUI'],WINDOWS['WORKER'],'immich-folder-watch-compiler.json','immich-folder-watch-worker-compiler.json'}
@@ -172,15 +173,15 @@ def unpack_package():
         hashes = dict(line.split('  ', 1)[::-1] for line in archive.read(prefix + 'SHA256SUMS').decode('ascii').splitlines())
         assert set(hashes) == expected - {'SHA256SUMS'}
         for name in sorted(expected):
-            target = WORKER.parent / name
+            target = pair / name
             with archive.open(prefix + name) as source, target.open('wb' if name == WORKER.name else 'xb') as dest:
                 shutil.copyfileobj(source, dest)
             if name in hashes:
                 assert digest(target) == hashes[name]
-    assert digest(WORKER) == digest(DISC / WORKER.name)
-    assert digest(WORKER.with_name(WINDOWS['GUI'])) == digest(DISC / WINDOWS['GUI'])
+    assert digest(pair / WORKER.name) == digest(DISC / WORKER.name)
+    assert digest(pair / WINDOWS['GUI']) == digest(DISC / WINDOWS['GUI'])
     revision = json.loads((DISC/'manifest.json').read_bytes())['revision']
-    assert (WORKER.parent/'REVISION.txt').read_text().strip() == revision
+    assert (pair/'REVISION.txt').read_text().strip() == revision
     return {'sha256':digest(DISC / 'prototype.zip'), 'revision':revision, 'members':hashes}
 
 

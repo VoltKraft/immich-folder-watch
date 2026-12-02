@@ -39,9 +39,15 @@ LINUX_ONLY = {
     "rust/crates/ifw-persistence/src/recovery/settings_publish.rs",
     "rust/crates/ifw-persistence/tests/recovery_set/settings_publish.rs",
     "rust/crates/safe-fs/src/linux.rs",
+    "rust/crates/safe-fs/src/unlink_linux.rs",
     "rust/crates/safe-fs/src/watch_linux.rs",
 }
-TRACKED = WINDOWS_ONLY | LINUX_ONLY | {SHARED_PATH, "rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs"}
+TRACKED = WINDOWS_ONLY | LINUX_ONLY | {
+    SHARED_PATH,
+    "rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs",
+    "rust/apps/immich-folder-watch/src/worker/legacy_import/successor.rs",
+    "rust/crates/safe-fs/src/unlink_windows.rs",
+}
 
 
 class SemanticCoverageTests(unittest.TestCase):

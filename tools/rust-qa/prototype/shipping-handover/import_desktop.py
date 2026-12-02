@@ -153,7 +153,7 @@ def start_shell(stack, root, name):
                     '--method', 'org.freedesktop.DBus.Properties.Set', 'org.a11y.Status', 'IsEnabled', '<true>'], check=True)
 
 
-def trial(profile, added, ordinary=False, guided=False):
+def trial(profile, added, ordinary=False, guided=False, disable_login=False):
     root = added.parent.parent
     exe = Path('/portable/immich-folder-watch')
     worker = exe.with_name('immich-folder-watch-worker')
@@ -196,6 +196,13 @@ def trial(profile, added, ordinary=False, guided=False):
                 control('1 uploaded', 'label')
                 if ordinary:
                     login = login_command(app, log, exe, worker, profile)
+            elif disable_login:
+                entry = Path(os.environ.get('XDG_CONFIG_HOME', Path.home()/'.config')) / 'autostart/immich-folder-watch-prototype.desktop'
+                assert login and entry.is_file()
+                assert Atspi.Action.do_action(control('Settings', ('button', 'toggle button', 'radio button')), 0)
+                check = control('Start in background at login', 'check box')
+                assert check.get_state_set().contains(Atspi.StateType.CHECKED) and Atspi.Action.do_action(check, 0)
+                wait_for(lambda: not entry.exists(), 8, 'The previous Rust login entry still exists')
             assert Atspi.Action.do_action(control('Quit', 'button'), 0)
             assert app.wait(timeout=15) == 0 and not Path(f'/proc/{watcher}').exists()
             reports.append(dict(pid=app.pid, watcherPid=watcher, arguments=arguments,
@@ -203,9 +210,10 @@ def trial(profile, added, ordinary=False, guided=False):
         recovery = damaged_selection(stack, exe, worker, root, profile, default, login) if ordinary else None
     result = dict(gnome=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(), protocol='Wayland',
                   guiSha256=sha(exe), workerSha256=sha(worker), sessions=reports, launchRecovery=recovery,
-                  loginCommand=login)
+                  loginCommand=login, disabledLoginBeforeReturn=disable_login)
     (root / 'gnome.json').write_text(json.dumps(result, indent=2) + '\n')
 
 
 if __name__ == '__main__':
-    trial(Path(sys.argv[1]), Path(sys.argv[2]), '--ordinary-launch' in sys.argv[3:], '--guided-import' in sys.argv[3:])
+    trial(Path(sys.argv[1]), Path(sys.argv[2]), '--ordinary-launch' in sys.argv[3:], '--guided-import' in sys.argv[3:],
+          '--disable-login-before-return' in sys.argv[3:])

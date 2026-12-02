@@ -8,6 +8,7 @@ import runpy
 import shutil
 import subprocess
 import threading
+import tempfile
 
 from flatpak_fixture import setup_command
 from handover import CHECK
@@ -16,6 +17,15 @@ from observe_apphost import output
 from run import sha
 from same_profile import rows, worker
 from session import wait_for
+
+
+def stopped_rows(database):
+    # Reopen a copy of the complete stopped family so reading WAL-only commits
+    # does not change the evidence's SHM or create a missing companion.
+    with tempfile.TemporaryDirectory() as work:
+        for path in database.parent.glob(database.name + '*'):
+            shutil.copyfile(path, Path(work) / path.name)
+        return rows(Path(work) / database.name, immutable=False)
 
 
 def desktop_run(root, tag, script, *args, environment=None):
@@ -285,7 +295,8 @@ def trial(root, profile, launch, ref, pins):
         peer.upload_receipt = {'id': 'rust-id'}
         desktop_run(root, 'gnome-session', 'import_desktop.py', str(destination), str(added),
                     *(['--ordinary-launch'] if pins.get('ordinaryLaunch') else []),
-                    *(['--guided-import'] if pins.get('guidedImport') else []))
+                    *(['--guided-import'] if pins.get('guidedImport') else []),
+                    *(['--disable-login-before-return'] if pins.get('ordinaryLaunch') and pins.get('repeatImport') else []))
         gui = json.loads((root / 'gnome.json').read_bytes())
         assert gui['guiSha256'] == pins['desktopSha256'] and gui['workerSha256'] == pins['workerSha256']
         if log_check:
@@ -328,6 +339,10 @@ def trial(root, profile, launch, ref, pins):
             log_check['rustSha256'] = sha(rust_day)
         # Installer operations and both writers are stopped in this private desktop.
         # Prepare both exported files before replacing the entire retired directory.
+        if pins.get('repeatImport'):
+            old_selection = json.loads(subprocess.check_output(['/worker', 'select-profile']))['selection']
+            login_entry = Path(os.environ.get('XDG_CONFIG_HOME', Path.home()/'.config'))/'autostart/immich-folder-watch-prototype.desktop'
+            assert not login_entry.exists()
         prior = profile.with_name('before-rust-import')
         stage = profile.with_name('from-rust-checkpoint')
         shutil.copytree(copy, stage)
@@ -340,9 +355,22 @@ def trial(root, profile, launch, ref, pins):
         setup_command(['flatpak', '--user', 'install', '--noninteractive', '--no-deps', '--no-related', '--bundle', '/original.flatpak'])
         blocked = subprocess.run([*rust, 'scan'], text=True, capture_output=True, timeout=15)
         assert blocked.returncode != 0 and 'Flatpak' in json.loads(blocked.stderr)['error']
+        returned = after
+        originals = [original, added]
         with launch(profile, media):
             wait_for(lambda: 'Persistent reconciliation for uploadAll queued 0 changed file(s)' in Path('/qa/desktop-2.log').read_text(),
                      20, 'The reinstalled desktop did not reconcile the post-transfer generation')
+            if pins.get('repeatImport'):
+                third = media / 'shipping-return.jpg'
+                peer.upload_receipt = {'id': 'shipping-return-id'}
+                third.write_bytes(b'Third original uploaded by the returning signed desktop.\n')
+                originals.append(third)
+                wait_for(lambda: peer.uploads == [p.read_bytes() for p in originals] and
+                         [r['asset_id'] for r in rows(state, immutable=False)['sync_entries']] ==
+                         ['shipping-id', 'rust-id', 'shipping-return-id'], 35, 'The returning .NET desktop did not record its third photo')
+                returned = rows(state, immutable=False)
+                assert returned['sync_entries'][:2] == after['sync_entries']
+                assert CHECK['utc_ticks'](returned['sync_account_status'][0]['last_successful_sync_utc']) > CHECK['utc_ticks'](latest['last_successful_sync_utc'])
             # Removing the deployment can leave its sandbox and synchronization worker alive.
             # A different runtime has no access to the first desktop's Flatpak inventory.
             setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])
@@ -354,15 +382,52 @@ def trial(root, profile, launch, ref, pins):
             assert not seen.strip() and 'io.github.voltkraft.immich-folder-watch' in output(['flatpak', 'ps', '--columns=application'])
             still_live = subprocess.run([*rust, 'scan'], text=True, capture_output=True, env=other_env, timeout=15)
             assert still_live.returncode != 0 and 'still running' in json.loads(still_live.stderr)['error']
-        assert rows(state, immutable=not (profile / 'sync-state.db-wal').exists()) == after
+        assert rows(state, immutable=not (profile / 'sync-state.db-wal').exists()) == returned
         assert media_ids == {p.name: (p.stat().st_ino, sha(p)) for p in (original, added)}
-        assert peer.uploads == [original.read_bytes(), added.read_bytes()]
+        assert peer.uploads == [p.read_bytes() for p in originals]
         stale = subprocess.run([*rust, 'scan'], text=True, capture_output=True, timeout=15)
         assert stale.returncode != 0 and 'changed since handover' in json.loads(stale.stderr)['error']
+        repeated = None
+        if pins.get('repeatImport'):
+            from repeat_import import stopped_profile, tree_files, tree_signature
+            previous_files, donor_files = stopped_profile(active), stopped_profile(profile)
+            before_files = tree_files(destination)
+            previous_tree = tree_signature(destination, before_files)
+            receipt_sha = sha(destination / 'legacy-import.json')
+            peer.upload_receipt = {'id': 'rust-repeat-id'}
+            fourth = media / 'rust-repeat.jpg'
+            desktop_run(root, 'gnome-repeat-import', 'repeat_import.py', str(root), str(profile), str(destination),
+                        str(fourth), pins['repeatImport'])
+            repeated = json.loads((root / 'repeat-import.json').read_bytes())
+            assert stopped_profile(active) == previous_files and sha(destination / 'legacy-import.json') == receipt_sha
+            assert stopped_profile(profile) == donor_files and stopped_rows(state) == returned
+            if pins['repeatImport'] == 'updated':
+                new_active = Path(repeated['destination']) / 'active'
+                final = rows(new_active / state.name, immutable=not (new_active / 'sync-state.db-wal').exists())
+                assert final['sync_entries'][:3] == returned['sync_entries']
+                assert [r['asset_id'] for r in final['sync_entries']] == ['shipping-id', 'rust-id', 'shipping-return-id', 'rust-repeat-id']
+                assert repeated['initialClock'].endswith(returned['sync_account_status'][0]['last_successful_sync_utc'])
+                assert repeated['reopenedClock'].endswith(final['sync_account_status'][0]['last_successful_sync_utc'])
+                assert sha(new_active/config.name) == sha(config)
+                originals.append(fourth)
+                repeated['newRows'] = final
+                queued = subprocess.run(['/worker', '--profile', destination, '--expect-profile', old_selection, 'describe'],
+                                        capture_output=True, timeout=15)
+                assert queued.returncode and not queued.stdout
+                repeated['staleLoginRefused'] = json.loads(queued.stderr)['error']
+            assert peer.uploads == [p.read_bytes() for p in originals]
+            assert stopped_rows(active / state.name) == after
+            current_files = tree_files(destination)
+            if pins['repeatImport'] == 'updated':
+                assert 'active/settings-transactions' not in before_files
+                assert current_files.pop('active/settings-transactions')[1] == repeated['retirementFenceSha256']
+            assert current_files == before_files and tree_signature(destination, current_files) == previous_tree
+            repeated.update(previousProfile=previous_files, previousTree=previous_tree, updatedDonor=donor_files, returnedRows=returned,
+                            loginDisabledAtReturn=not login_entry.exists())
     return dict(importReceipt=receipt, rejections=refused, directoryFlushes=flushes, refusedSavedSourceInDonor=protected, guided=guided,
                 identicalRepeat=True, refusedSecondCopy=True, defaultBeforeImport=fresh_profile,
                 refusedScanAfterReinstall=True, refusedOtherRuntimeAfterUninstall=True, before=initial_rows, importedAfterRestart=after,
                 sourceAfterRustExit=initial, interruptedRenameRecovered=True, occupiedDestinationPreserved=True,
                 refusedAfterDonorChanged=True, shippingReopenedPostTransferRows=True, gnome=gui,
                 restoredCheckpoint=recovery, relativeShippingPath=relative, originalMedia=media_ids, fileLogs=log_check,
-                ordinaryUploadBodies=[sha(p) for p in (original, added)])
+                ordinaryUploadBodies=[sha(p) for p in originals], repeatImport=repeated)

@@ -67,6 +67,8 @@ def run(args):
         test_sources += [HERE / name for name in ('import_flush.c', 'import_flush.py', 'import_profile.py',
                                                  'import_desktop.py', 'guided_import.py', 'import_pointer.py',
                                                  'same_profile.py', 'deployment_switch.py')]
+        if args.repeat_import:
+            test_sources.append(HERE / 'repeat_import.py')
         test_sources += [HERE.parent / 'worker_flow.py', QA / 'gui/desktop_input.py', QA / 'gui/native.py']
     test_sources += [HERE.parent / name for name in ('checkpoint.py', 'checkpoint_dates.py', 'checkpoint_deletion.py', 'sync_flow.py')]
     test_sources += [QA / 'instance/flatpak-apphost' / name for name in ('check.py', 'observe_apphost.py')]
@@ -88,7 +90,7 @@ def run(args):
                   publicRootsSha256=sha(public_roots), deploymentSwitch=args.deployment_switch,
                   sameProfile=args.same_profile, albumPoll=args.album_poll, importProfile=bool(args.import_profile),
                   importFileLogs=args.import_file_logs, ordinaryLaunch=args.ordinary_launch,
-                  guidedImport=args.guided_import)
+                  guidedImport=args.guided_import, repeatImport=args.repeat_import)
     HOST['save'](area / 'inputs.json', inputs)
     cmd = HOST['namespace'](area, HOST['LAUNCH'], None)
     (area / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
@@ -108,7 +110,7 @@ def run(args):
         '--dir', '/run/user/0', '--setenv', 'XDG_RUNTIME_DIR', '/run/user/0', '--chdir', '/qa',
         '--', '/usr/bin/python3', '-B', '/prototype/shipping-handover/linux_desktop.py']
     with (area / 'namespace.log').open('xb') as log:
-        timeout = 360 if args.legacy_stage_worker else 250
+        timeout = 360 if args.legacy_stage_worker or args.repeat_import else 250
         subprocess.run(cmd, check=True, timeout=timeout, stdout=log, stderr=subprocess.STDOUT)
     with ZipFile(area / 'source.zip') as archive:
         assert all(hashlib.sha256(archive.read(str(p.relative_to(ROOT)))).hexdigest() == sha(p) for p in test_sources)
@@ -131,6 +133,8 @@ if __name__ == '__main__':
                         help='start without a profile argument after import and check activation and recovery')
     parser.add_argument('--guided-import', action='store_true',
                         help='perform the first import and resume interrupted publication through the real GNOME editor')
+    parser.add_argument('--repeat-import', choices=('updated', 'blocked-control'),
+                        help='upload in the returned .NET desktop and review its newer generation in the ordinary Rust editor')
     parser.add_argument('--legacy-stage-worker', type=Path,
                         help='also resume an unpublished import created by the original 52b44ec package')
     parser.add_argument('worker', type=Path)
@@ -140,7 +144,7 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.legacy_stage_worker and not args.guided_import:
         parser.error('--legacy-stage-worker requires --guided-import')
-    if (args.import_file_logs or args.ordinary_launch or args.guided_import) and not args.import_profile:
+    if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import) and not args.import_profile:
         parser.error('the import test options require --import-profile DESKTOP')
     if not (args.deployment_switch or args.same_profile or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
         parser.error('The writable shipping handover requires --dotnet and --reader')

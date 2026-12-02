@@ -132,6 +132,28 @@ import and reopened the Rust checkpoint in the signed .NET desktop.
 [Operator steps](prototype.md#switch-from-the-installed-net-application) ·
 [Package hashes and native results](../status.md#first-net-import-through-the-desktop).
 
+### Returning to Rust with further transfers from .NET
+
+The `cbf4e11` desktop offers a fresh destination when the installed profile
+has changed after its first handover. The confirmation shows the .NET
+directory, the former Rust copy and the new destination. The importer
+holds the registry and preceding writer locks while retiring that copy.
+The history begins at `installed-profile-v1.json`. Each subsequent receipt
+names the previous selection and is published under its digest. The former
+writer checks its durable reservation before and after taking its lock.
+
+On GNOME x64 the signed 3.0.4 Flatpak wrote a third mapping after a return
+from Rust. The next Rust import recognized three originals, uploaded a fourth
+and reopened all four. Earlier profile files retained their contents and
+identities. The local Windows x64 WPF handover also reopened its three
+original asset IDs and account clock, retained the earlier profile and
+recognized four unchanged files after the next upload and restart.
+The packaged Linux worker recovered the same directory after three
+injected flush failures. A separate review verified the corrected
+registry and parent-directory checks.
+[Prototype results](../status.md#import-again-after-newer-net-transfers) ·
+[Operator procedure](prototype.md#switch-back-to-rust-after-further-net-transfers).
+
 ## Baseline and provenance
 
 The retained ordinary x64 editor at `4176ed7` passed all eleven WPF limits on

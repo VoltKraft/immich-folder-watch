@@ -486,3 +486,50 @@ The replay in
 has SHA-256 `65a0a655e876d2aa522caa55ea59b7e2bd74623594a50e64e2012950f6a86688`.
 Each of the three 2048 MiB Windows Server 2025 x64 guests shut down
 through ACPI and released the shared slot.
+
+## Import again after returning to WPF
+
+Start with the cold guest from the six-phase installed-profile switch above.
+Its signed WPF desktop has uploaded a third original after receiving the two
+earlier mappings back from Rust. In a private overlay, run the `remove` DVD
+as administrator and shut down the guest. Keep that disk as the read-only
+parent of two independent 2048 MiB Windows x64 test guests. Run them in turn
+under the same standard account with the network adapter absent.
+
+Build one DVD per test with the matching compiler archives, their SHA-256
+digests and the corresponding portable ZIP. Pass the original `rollback`
+phase's successful `guest.json` as `--returned-wpf`. The control uses the
+older portable build. The candidate uses the build that supports repeat
+import. Run each DVD's `run.cmd` from the standard desktop, collect the
+COM1 result, then shut down the guest through ACPI.
+
+```sh
+python3 -B "$tests/import_disc.py" repeat-control "$control/repeat-control" \
+  "${old_pair[@]}" --package "$old_zip" --returned-wpf "$returned"
+python3 -B "$tests/import_disc.py" repeat-import "$candidate/repeat-import" \
+  "${pair[@]}" --package "$portable_zip" --returned-wpf "$returned"
+python3 -B "$tests/verify_repeat_import.py" "$control/repeat-control" \
+  "$candidate/repeat-import" "$returned" "$portable_zip"
+```
+
+The old desktop should show the changed-profile error. In the new desktop,
+the fixture reads the WPF source, previous Rust location and proposed new
+location from the visible prompt. Quitting preserves the registration.
+Confirming should open the newer shipping clock and all three existing
+mappings. Adding a fourth original must produce one upload with those exact
+bytes. A new desktop process should then report four unchanged files.
+The verifier compares both packages' observed donor state, the retained
+Rust profile's original file identities and hashes, the rejected old login
+selection and the startup shortcuts observed in the test account.
+
+The `84103aa` desktop displayed the changed-profile error on the returned
+WPF donor. On the same frozen donor the `cbf4e11` portable package showed
+all three paths before consent. It reopened the three WPF mappings,
+uploaded only `after-second-switch.jpg` and reported four unchanged files
+after restart. All 23 existing files in the prior Rust copy retained their
+NTFS file IDs and hashes. The added retirement record blocked the old login
+selection. The test account had no Rust startup shortcut. The host verified
+both compiler archives, the package and the released 2048 MiB guest slot.
+The SHA-256 of
+`artifacts/rust/local-windows-server-2025-x64/20261201/repeat-import/verified.json`
+is `e54a1111ef6de0c8ebbbd2012aff98ff735d80ef90bc95ee591b5f58ca1a70ba`.

@@ -44,6 +44,7 @@ CFG_SKIPPED = {
         "crates/ifw-persistence/src/recovery/settings_publish.rs",
         "crates/ifw-persistence/tests/recovery_set/settings_publish.rs",
         "crates/safe-fs/src/linux.rs",
+        "crates/safe-fs/src/unlink_linux.rs",
         "crates/safe-fs/src/watch_linux.rs",
     },
 }

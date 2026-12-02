@@ -19,7 +19,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage', choices=['seed', 'installed', 'remove', 'switch', 'reinstall', 'rollback',
                                           'cut-import', 'cut-transfer', 'recover-transfer', 'cut-accepted', 'recover-accepted',
-                                          'open-logs', 'ordinary-launch', 'guided-installed', 'guided-retired', 'guided-old-stage'])
+                                          'open-logs', 'ordinary-launch', 'guided-installed', 'guided-retired', 'guided-old-stage',
+                                          'repeat-control', 'repeat-import'])
     parser.add_argument('output', type=Path)
     parser.add_argument('--revision')
     parser.add_argument('--worker', type=Path)
@@ -31,6 +32,7 @@ def main():
     parser.add_argument('--powershell', type=Path)
     parser.add_argument('--msi', type=Path)
     parser.add_argument('--previous-ack', type=Path, help='Host serial receipt from the preceding abrupt stop')
+    parser.add_argument('--returned-wpf', type=Path, help='Verified rollback guest receipt after WPF wrote its third original')
     args = parser.parse_args()
     args.output.mkdir()
     with tempfile.TemporaryDirectory(dir=args.output) as tmp:
@@ -47,7 +49,7 @@ def main():
             if args.gui:
                 MEDIA['extract'](args.gui, args.gui_sha256, args.revision, dvd, True)
             if args.stage in ('switch', 'cut-import', 'cut-accepted', 'open-logs', 'ordinary-launch',
-                              'guided-installed', 'guided-retired', 'guided-old-stage'):
+                              'guided-installed', 'guided-retired', 'guided-old-stage', 'repeat-control', 'repeat-import'):
                 if not args.package or not args.gui:
                     parser.error('Supply the portable ZIP and both compiler archives for the switch')
                 shutil.copyfile(args.package, dvd / 'prototype.zip')
@@ -93,14 +95,25 @@ def main():
                 shutil.copyfile(args.powershell, dvd / 'powershell.zip')
                 sources += [HERE / 'quit.ps1', PROTO.parent / 'windows-msi-interop/reverse/quit-source.ps1',
                             REPO / 'packaging/windows/Test-InstalledUpgrade.ps1']
+            entrypoint = HERE / 'import_trial.py'
+            if args.stage in ('repeat-control', 'repeat-import'):
+                if not args.returned_wpf:
+                    parser.error('Supply the successful WPF rollback receipt from this donor')
+                returned = json.loads(args.returned_wpf.read_bytes())
+                if (returned.get('status') != 'passed' or returned['result']['stage'] != 'rollback'
+                        or returned['result']['result']['newShippingUpload'] != 1):
+                    parser.error('Expected a real return of the two mapped originals and one new WPF upload')
+                shutil.copyfile(args.returned_wpf, dvd / 'returned-wpf.json')
+                entrypoint = HERE/'repeat_import.py'
+                sources += [entrypoint, HERE/'repeat_import.ps1', HERE/'launch_controls.ps1', PROTO/'windows_editor.py']
             for source in sources:
                 target = dvd / source.relative_to(REPO)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
-            entry = str((HERE / 'import_trial.py').relative_to(REPO)).replace('/', '\\')
             if power:
                 shutil.copyfile(HERE / 'powercut.ps1', dvd / 'run.ps1')
             else:
+                entry = str(entrypoint.relative_to(REPO)).replace('/', '\\')
                 (dvd / 'run.ps1').write_text(MEDIA['BOOTSTRAP'].replace('windows_guest.py', entry), encoding='ascii')
         (dvd / 'run.cmd').write_bytes(b'@powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0run.ps1"\r\n')
         manifest = dict(stage=args.stage, revision=args.revision,

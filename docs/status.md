@@ -2,6 +2,86 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Import again after newer .NET transfers
+
+The `cbf4e11` prototype can import a .NET profile again after returning
+to the released .NET application and synchronizing more photos. A normal foreground
+launch shows the .NET directory, the previous Rust directory and a fresh
+destination. After confirmation the new copy becomes the selected profile.
+The previous settings, database and backups remain at their original paths.
+Its `active/settings-transactions` retirement record prevents a former
+watcher or login entry from resuming writes.
+[Operator instructions](rust/prototype.md#switch-back-to-rust-after-further-net-transfers).
+
+On GNOME Shell Wayland the signed 3.0.4 Flatpak uploaded the first photo,
+the imported Rust desktop uploaded the second and the reinstalled Flatpak
+uploaded the third, using the settings and database exported from Rust.
+At `84103aa` a subsequent Rust start showed a changed-profile error. At
+`cbf4e11` the user could cancel, reopen and confirm the second import. The
+new editor initially reported three unchanged photos, uploaded the fourth
+arrival once and reported four unchanged after relaunch. The .NET database
+and previous Rust files retained their contents and identities. The earlier
+login command was refused. Two native runs covered both manual and guided
+initial imports, including the first offer and its interrupted publication.
+The upload peer was isolated on loopback.
+
+The Linux archive is
+`artifacts/rust/prototype/cbf4e11/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `d27eb25cfab22b73935097fce7c58cae3b491e275342438d6524c55bd0da6501`).
+The reports are `gnome-second-import/result.json`
+(`60d61630f882142fd1307cb0ade290b418058d0910c50a665ea428e2522712c9`)
+and `gnome-guided-second-import/result.json`
+(`ba29656fd97f906d46fbdab081ccef28982f799c16c3ab4617f00c6cb2cddf15`)
+under the same revision directory.
+
+On the local Windows Server 2025 x64 VM, the WPF application from the
+published 3.0.4 MSI wrote
+the third mapping after the return from Rust. Cancelling the next import
+left the prior selection intact. Confirming opened the three original asset
+IDs and the WPF account clock. Rust uploaded one fourth photo. After Quit
+and relaunch, the editor reported four unchanged files and zero uploads.
+All 23 files in the previous Rust profile retained their NTFS identities
+and contents. The previously bound login command was refused. The guest
+ran with 2048 MiB of RAM and shut down after the test.
+The [Windows reproduction](../tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf)
+identifies the control and native report. The SHA-256 of
+`artifacts/rust/prototype/cbf4e11/windows-x64/immich-folder-watch-windows-x64.zip`
+is `e9d7793a707845c9702e35d31d252021676e27aea79053fbd0c9e896ab2faf9c`.
+
+A third GNOME run resumed the original `52b44ec` staging generation before
+completing both switches. One earlier attempt timed out while locating a
+dialog button. The complete rerun is in `gnome-guided-legacy-second-import-02/result.json`.
+A separate GNOME first launch against a private Immich 3.4.2 instance
+retained exactly one server asset and the original bytes after restart
+(`gnome-real-server/result.json`).
+
+An independent migration review found a missing registration could admit
+a second root and a missing destination parent could invalidate valid consent.
+Both fixes passed re-review. With the packaged Linux worker, removing and
+restoring each registration in turn exercised foreground, background and
+explicit import. A destination inside the previous profile remained untouched,
+and an approved missing parent was created. Injected directory flush failures
+at retirement, registration and final rename each refused acknowledgement.
+Reopening recovered the same directory identity and the selected generation.
+See `checks/successor-flush.json` in the revision directory.
+
+The package revision passed 406 distinct Rust workspace tests across runs
+and 14 desktop tests. Five Linux filesystem tests first hit the desktop
+user's inotify quota and passed with the same executable under an isolated
+UID. Four private TLS cases used the local peers. Both Clippy runs, both
+format checks and dependency boundaries passed. The full test receipt is
+`checks/verified.json` (SHA-256 `275b221211fd973fc8d4c72462c0d76e1dcbe549b3b0a612a80fd63f21538811`).
+
+Both hosted CodeQL extractors recorded all 191 Rust files at the package
+revision. The Windows coverage verifier expected the Linux-only file
+`unlink_linux.rs` to be active. Replaying the corrected expectation with
+both original artifacts verified 175 active files on Windows and 176 on
+Linux, including the shared successor importer on both. Both scans flagged
+the read-only SQLite field-size check. The Linux scan also reported the
+two previously deferred Digest proxy hashes. See
+`checks/codeql-coverage-replay.json` and the
+[original run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46596271446).
+
 ### Uploading a photo watched by a parent and a child folder
 
 At `57ffd9e`, two nested `uploadAll` sources posted the shared photo twice
@@ -103,10 +183,9 @@ A separate [native assessment](https://github.com/VoltKraft/immich-folder-watch/
 recorded three failed jobs with zero test steps. The local package trials
 provide the x64 observations above.
 
-A remaining profile-switch case is importing again after the user has returned
-to .NET and accumulated newer transfers there. The current import receipt
-detects the changed donor and refuses to reuse it. A new import must preserve
-the earlier Rust copy and bind the user’s selection to the newer donor.
+At `84103aa`, returning to .NET and accumulating newer transfers led to
+a changed-donor refusal. The [repeat handover](#import-again-after-newer-net-transfers)
+records the subsequent prototype behavior.
 
 ### Entering several folder filters in the desktop
 
