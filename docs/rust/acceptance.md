@@ -505,6 +505,11 @@ scans with incomplete inventory, then recovered the missing download after
 a usable name became available. In a separate profile import, the signed
 3.0.4 Linux worker's literal backslash filename, asset IDs, complete SQLite
 mapping rows and account clock survived two Rust processes.
+The local NTFS trials repeated the two incomplete inventories and checked
+an older server's POSIX path. The Windows desktop showed the skipped name
+and downloaded its ordinary sibling. Replacing the previous prototype pair
+on the same Windows profile preserved all three file identities and SQL
+rows, including the shortened filename that version had already mapped.
 [Native package results](../status.md#syncing-original-filenames-on-windows-and-linux) ·
 [Filename and recovery trial](../../tools/rust-qa/prototype/README.md#a-reserved-original-filename-in-a-library-mirror).
 

@@ -59,6 +59,40 @@ tests also passed under an isolated user ID. Both Clippy runs, both format
 checks and the dependency boundary check passed. The test log digests are
 in `checks/linux-workspace-verified.json`.
 
+On the local Windows Server 2025 x64 desktop, Immich 3.4.2 supplied
+`Roll One\Slide Two.png` and a regular sibling in the same album. The old
+`18f3d65` editor downloaded the first photo as `Slide Two.png`. On a fresh
+`21ace17` profile the editor named the skipped original in both sessions.
+The server saw exactly one download of the sibling and none of the skipped
+photo. The next editor and worker queried the album again with no original
+requests. All three server originals retained their bytes and membership.
+NTFS also passed the reserved-name, new-folder length limit and POSIX
+`originalPath` worker trials. Both incomplete inventories preserved the
+existing local file and its mapping through restart. The 2048 MiB guest
+shut down cleanly. The receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261203/remote-name-fixed-02/verified.json`
+(`8f02bc28e547502fdaee15984abca3eb1905ff3ea03cd8fe229e0d21344a8ad3`).
+The Windows ZIP at `artifacts/rust/prototype/21ace17/windows-x64/immich-folder-watch-windows-x64.zip`
+has SHA-256 `72c500c1a195ea83c1043567c857654dfc10a8fddde0a18e65abadac8f5dc964`.
+[Windows reproduction](../tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-photo-alongside-a-linux-only-filename-on-windows).
+
+On a second disposable Windows profile, the old package first downloaded
+the Linux original under its shortened name. Only the two executables were
+then replaced. Both subsequent `21ace17` launches preserved the existing
+`Slide Two.png` file and its original asset ID. All three NTFS identities,
+file contents, mapped rows, saved configuration and account clock matched
+the old session. The new processes queried the server again and sent or
+retrieved no originals. The receipt is `remote-name-upgrade-02/verified.json`
+under the same guest evidence directory
+(`cf1ae7043f39b953a8495074f5c55add8ca672ac92d657e367bb082c2b831c3f`).
+
+The next desktop check concerns **Scan once** after an external edit to
+the saved settings. Code inspection found that the editor passes its
+displayed revision to Watch and Check, while a manual Scan loads the current
+file without that revision. Exercise two valid configurations with different
+folders, confirm the effect through the desktop, then check explicit reload
+and the next scan on both x64 platforms.
+
 ### Bidirectional sync of album folders and unassigned photos
 
 With the album field empty, the `18f3d65` desktop mirrors unassigned photos
