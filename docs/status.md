@@ -49,6 +49,13 @@ shut down cleanly. The report is
 (`51783a27eb08bd8860031fd71318957bc68442a580e86ea66daacee4122bd07e`).
 [Windows real-server procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#windows-first-launch-against-immich-342).
 
+The local Windows desktop also passed the adjacent subfolder, multi-value
+filter and connection-permission trials. The subfolder and live settings
+tests explicitly selected a library-only source. The filter list and
+recursion choice survived relaunch. The receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261202/folder-album-regressions/coverage/guest.json`
+(`2a301c49c75cdcdf35ee2422b7971452170a843f77cb8f71a31a7e58180279da`).
+
 The packages and results are under `artifacts/rust/prototype/81f5b6b/`.
 The SHA-256 of `linux-x64/immich-folder-watch-linux-x64.tar.gz` is
 `ddaac825dfd11f571914370da14d29ab0190229a48d7ed0cabbd3a2e288c8451`.
@@ -62,6 +69,14 @@ including five filesystem cases repeated under an isolated UID after
 the host user reached its inotify quota, and four process-local TLS cases.
 All 17 desktop tests, both Clippy and format checks, and dependency
 boundaries passed. Details are in `checks/verified.json`.
+
+The standalone Linux CodeQL query `rust/cleartext-storage-database`
+reproduced one alert at `legacy_import.rs:381` on the previous package
+and returned zero alerts on the revised SQLite import check. The local run
+covered the persistence code and its dependencies. Its comparison is in
+`checks/codeql-import-query.json`. The full hosted Rust
+scan for both target configurations remains outstanding at this package
+revision. The two previously deferred Digest proxy findings remain open.
 
 ### Import again after newer .NET transfers
 
