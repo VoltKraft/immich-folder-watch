@@ -431,7 +431,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                      'selected directory returned by the native chooser')
             return {'chooserProcess': pid, 'selectedDirectory': selected.name, 'editorMatched': True}
 
-        def worker_pid(verbs=(b'watch',)):
+        def worker_pids(verbs):
             for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
                 try:
                     children_ids = child_list.read_text().split()
@@ -443,10 +443,28 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                         if (p / 'exe').resolve().name == 'immich-folder-watch-worker':
                             arguments = (p / 'cmdline').read_bytes().split(b'\0')
                             if any(v in arguments for v in verbs):
-                                return int(pid)
+                                yield int(pid)
                     except FileNotFoundError:
                         continue
-            return None
+
+        def worker_pid(verbs=(b'watch',)):
+            return next(worker_pids(verbs), None)
+
+        def editor_unmapped():
+            try:
+                return all(n.get_role_name() != 'frame' for n in nodes())
+            except GLib.Error:
+                # AT-SPI can retire a frame between enumeration and the follow-up query.
+                return False
+
+        def hide_editor():
+            key(0xffe9, True)
+            tap(0xffc1)
+            key(0xffe9, False)
+            wait_for(editor_unmapped, 'original GNOME window to close')
+
+        def show_editor():
+            subprocess.run([str(exe), '--profile', str(profile)], env=desktop_env, timeout=12, check=True)
         if key_display:
             from types import SimpleNamespace
             def reopen_key_app():
@@ -524,8 +542,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
 
             ui = SimpleNamespace(click=click, control=control, type_field=type_field, wait=wait_for,
                                  snapshot=snapshot, worker_pid=worker_pid, relaunch=relaunch,
-                                 displayed_url=displayed_url, open_locations=open_locations)
-            gnome_logs.verify(app, exe, profile, peer, output, ui)
+                                 log_readers=lambda: sorted(set(worker_pids((b'--follow',)))),
+                                 displayed_url=displayed_url, open_locations=open_locations,
+                                 hide=hide_editor, show=show_editor)
+            gnome_logs.verify(app, exe, profile, media, peer, output, ui, check_logs)
             return
         if overlapping_uploads:
             gnome_overlapping_uploads.verify(app, exe, profile, media, peer, output, overlapping_uploads == 'duplicate-control',
@@ -1004,16 +1024,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         control('0 uploaded', ('label',), prefix=True)
         initial_worker = wait_for(worker_pid, 'actual watch process')
         first_pid = app.pid
-        key(0xffe9, True)
-        tap(0xffc1)
-        key(0xffe9, False)
-        def editor_unmapped():
-            try:
-                return all(n.get_role_name() != 'frame' for n in nodes())
-            except GLib.Error:
-                # AT-SPI can retire a frame between enumeration and the follow-up query.
-                return False
-        wait_for(editor_unmapped, 'original GNOME window to close')
+        hide_editor()
         assert app.poll() is None and worker_pid() == initial_worker
         if check_tray:
             from gnome_tray import Tooltip
@@ -1046,8 +1057,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             assert tray['transferred'][1] == 'Last Sync: ' + state['lastSuccessfulSync'].split('T')[1][:5] + ' UTC'
             tray['updateSignals'] = tooltip.updates - changes_before
             assert tray['updateSignals'] >= 4 and editor_unmapped() and worker_pid() == initial_worker
-        secondary = subprocess.run([str(exe), '--profile', str(profile)], env=desktop_env, timeout=12, check=True)
-        assert secondary.returncode == 0
+        show_editor()
         control('Stop watching', ('button',))
         assert app.pid == first_pid and worker_pid() == initial_worker
         snapshot('reopenedWhileWatching')
@@ -1289,8 +1299,8 @@ def main():
                         help='observe unresolved local uploads between album polls and verify recovery')
     parser.add_argument('--check-final-inventory', action='store_true',
                         help='stop and restart the editor watcher after an arrival outside native watch coverage')
-    parser.add_argument('--check-logs', action='store_true',
-                        help='read a prior session in the editor and open its saved relative file log in GNOME Files')
+    parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control'),
+                        help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
     large.add_argument('--large-deletion', choices=('trash', 'preserve'),
                        help="observe the 257th photo on the grouped album's live desktop and on watcher restart")
@@ -1395,7 +1405,7 @@ def main():
         if args.check_final_inventory:
             cmd.append('--check-final-inventory')
         if args.check_logs:
-            cmd.append('--check-logs')
+            cmd.extend(['--check-logs', args.check_logs])
         if args.new_folder_scope:
             cmd.extend(['--new-folder-scope', args.new_folder_scope])
         if args.overlapping_uploads:

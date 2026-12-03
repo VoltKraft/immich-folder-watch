@@ -19,9 +19,31 @@ Run `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-d
 to check **Open logs** on GNOME Wayland. The editor uploads one synthetic
 photo to a local peer and quits. A second editor opens the prior worker's
 exact timestamped entry while a new watcher and an unsaved URL edit are
-active. A third launch uses a saved relative directory for file logging.
-The [observer](gnome_logs.py) reads the directory URI from the native file
-manager on the disposable session bus.
+active. With the session log still open, another photo uploads. Match its
+full path and committed asset ID in the daily file and in that same AT-SPI
+frame. The viewer should display the exact saved line once below **Worker
+activity**, keep the older line and preserve the draft. The observer records
+the row's position near the bottom of the visible log. Closing the viewer
+must stop its read-only worker. Reopening it must start a new reader and show
+the same line once. Restart the editor and check both saved lines in the
+viewer again. Hide the editor with Alt+F4 and restore it with a second
+ordinary launch. The watcher must survive and the reader must restart.
+Quit with the log open and check that its reader exits and the transfer
+history and saved settings are intact. The control at `2261254` uses
+`--check-logs snapshot-control` to check that the new line appears only
+after reopening the viewer. A fourth launch uses a saved relative directory
+for file logging. The [observer](gnome_logs.py) reads its URI from GNOME
+Files, checks that the editor has no live log reader and compares the
+transfer history and both upload bodies across restart.
+
+Run `python3 -B tools/rust-qa/prototype/live_log.py WORKER` on Linux x64
+with the extracted worker. Its local peer holds the second upload while
+the observer checks the first committed file in the open stream. The
+separate reader test checks complete lines over a UTC day boundary, a
+partial UTF-8 write, a temporarily replaced directory and shutdown by
+input or EOF. A refused filename containing a synthetic API key exercises
+live progress, file errors and saved activity. Use `--old-control` on
+`2261254` for the earlier unmasked CLI reports.
 
 To check the permission report in the GNOME editor, run
 `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-permission-draft`.

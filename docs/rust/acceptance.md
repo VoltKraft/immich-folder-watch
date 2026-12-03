@@ -113,6 +113,14 @@ mapping store produced only an error for that file. Both installed .NET
 donors retained their daily logs after the switch.
 [Native package and reopened activity results](../status.md#individual-uploads-and-downloads-in-the-activity-log).
 
+At `7ae4fb7` the open session log displayed a newly committed transfer
+in the original GNOME window and in the local Windows x64 editor. The
+displayed file and asset ID agreed with the on-disk entry and SQLite.
+On GNOME, closing or hiding the log released the reader while the watcher
+continued. Quitting with it open released both. The Linux worker also
+showed the first completed upload while its peer held the second upload.
+[Native package and open-window checks](../status.md#live-activity-in-the-open-session-log).
+
 ### Ordinary desktop launch after an explicit import
 
 The `52b44ec` Linux x64 package reopened the registered .NET 3.0.4

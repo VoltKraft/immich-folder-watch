@@ -103,6 +103,9 @@ def trial(work, server, spec):
     env = dict(os.environ, IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(work / WIN['GUI']),
                IFW_TRIAL_URL=url, IFW_TRIAL_KEY=MARKER, IFW_TRIAL_PHOTO=str(photo),
                IFW_TRIAL_SAMPLE=str(DISC / 'sample.png'))
+    if spec.get('liveLogs'):
+        scenario = runpy.run_path(str(DISC / 'live_activity.py'))
+        return scenario['trial'](work, profile, folder, server, spec, env, WIN, describe)
     if spec.get('transferLogs'):
         scenario = runpy.run_path(str(DISC/'transfer_logs.py'))
         return scenario['guest_trial'](work, profile, server, spec, env, WIN, describe)

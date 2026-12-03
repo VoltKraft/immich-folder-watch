@@ -60,6 +60,10 @@ try {
         $result.previousSessionLine=$line.Current.Name
         Click-Control $env:IFW_CLOSE_LOG 'Button'
         if(Visible-Line){throw 'Historical line remained visible after closing the session log'}
+    } elseif($phase -in @('live-control','live-fixed')) {
+        Read-LiveActivity $result
+    } elseif($phase -eq 'event') {
+        Open-EventChannel $result
     } elseif($phase -eq 'explorer') {
         if(Find-Explorer){throw 'Private log directory already open'}
         Click-Control $env:IFW_OPEN_NAME 'Button'
@@ -72,6 +76,10 @@ try {
         $window=$null
         Activate-Editor
     } else {throw 'Unknown log observer mode'}
+    if($env:IFW_LIVE_PYTHON -and $phase -in @('explorer','event')){
+        $null=Wait-FollowReaders 0
+        $result.externalReaderCount=0
+    }
     if($watcher.HasExited -or (Select-Watcher).Id -ne $watcher.Id){throw 'Open logs displaced the monitoring worker'}
     $result.watcherPreserved=$true
     Click-Control $env:IFW_QUIT_NAME 'Button'

@@ -426,6 +426,48 @@ trial reopened both saved directories in Explorer and retained the original
 `8986b8beed7706bf0ad1076a9a59ce3c7a5a14c9380f343d3bfd136a01c1bfc3` and
 `e48c87461d02b8e12783fb52e0f62b3f5e7eaff262addf3aab73c0ec44a05148`.
 
+### Follow a new Windows upload in the open session log
+
+Use a fresh overlay of the stopped Windows x64 test installation that
+retains the WPF MSI's registered Event Log source. The Rust desktop opens
+its own disposable profile. The guest has 2048 MiB RAM. Its serial relay
+connects to the isolated Immich 3.4.2 server.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+python3 -B "$tests/real_immich.py" "$portable_zip" "$out" --live-logs fixed
+python3 -B "$tests/powercut_host.py" "$out" "$installed_overlay_control"
+```
+
+Sign in on the standard test account and run `D:\run.cmd`. The
+[observer](live_activity.py) places a private file at the configured log
+directory so **Open logs** falls back to **Session log**. From the
+**Connection** page it opens the viewer before copying the PNG into the
+watched folder. It compares the timestamped transfer line with the new
+SQLite mapping and the server's original bytes, asset ID and album.
+Closing the viewer removes the line from the page and stops its reader.
+Reopening the viewer starts a new reader and shows the same line once.
+Use `--live-logs control` with `2261254` to reproduce the earlier
+behavior, where reopening the viewer was required to see the line.
+
+On separate desktop launches the observer selects a writable file log
+and the MSI-registered Windows Event Log. It checks the Explorer
+directory, the saved settings record in the registered channel, the
+Event Viewer process and the original monitoring worker. The server
+inventory and SQLite mapping must survive these restarts with a single
+upload. The candidate then runs the [Windows file error trial](../../windows_file_error.py)
+on a separate private profile. It checks the active Unicode filename,
+the full path after the HTTP 403 and the saved error from that session.
+
+The local receipts under `artifacts/rust/local-windows-server-2025-x64/20261203/`
+include `live-activity-control-02/verified.json` for `2261254` and
+`live-activity-fixed-04/verified.json` for `7ae4fb7`. The latter's SHA-256
+is `8e23659db45de5f705d18a75810efe8fa82b90f7a290e3cd6b1ca0cab58160de`.
+The corresponding `verified-live-window.json` records one matching saved
+line, one match among six history rows and 734 ms from observing the saved
+line to reading it in the open window. Event Viewer closed normally, Windows
+shut down and the backing images retained their original metadata.
+
 ### Open the saved log destination on Windows
 
 Run the `open-logs` DVD on a fresh stopped copy of the retired WPF donor.

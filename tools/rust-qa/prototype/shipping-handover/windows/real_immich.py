@@ -41,7 +41,7 @@ def copy_pair(package, root, label=''):
 
 def disc(package, output, mirror=False, scope_hints=False, library=False, filename_case=None, previous_package=None,
          scan_revision=None, key_display=None, wpf_seed=None, permission_report=None, reserved_album=None,
-         album_separators=False, accepted_clock=None, transfer_logs=None, cleanup_retry=None, cleanup_albums=None):
+         album_separators=False, accepted_clock=None, transfer_logs=None, cleanup_retry=None, cleanup_albums=None, live_logs=None):
     output.mkdir()
     with tempfile.TemporaryDirectory(dir=output) as temp:
         root = Path(temp)
@@ -66,6 +66,12 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
                 shutil.copyfile(path, root / path.name)
             if cleanup_albums:
                 shutil.copyfile(PROTO / 'overlap_cleanup_albums.py', root / 'overlap_cleanup_albums.py')
+        if live_logs:
+            for name in ('live_activity.py', 'open_logs.ps1', 'live_activity.ps1'):
+                shutil.copyfile(HERE / name, root / name)
+            if live_logs == 'fixed':
+                for name in ('windows_file_error.py', 'worker_flow.py'):
+                    shutil.copyfile(PROTO / name, root / name)
         if transfer_logs:
             for path in (HERE/'transfer_logs.py', HERE/'transfer_logs.ps1', PROTO/'accepted_clock.py',
                          PROTO/'upload_new_stop.py', PROTO/'worker_flow.py'):
@@ -143,6 +149,8 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
             spec['acceptedClock'] = accepted_clock
         if transfer_logs:
             spec['transferLogs'] = transfer_logs
+        if live_logs:
+            spec['liveLogs'] = live_logs
         if cleanup_retry:
             spec['cleanupRetry'] = cleanup_retry
         if cleanup_albums:
@@ -351,6 +359,14 @@ def observe(work, out, spec, child, qmp, save, memory):
                             snapshots[phase] = mirror_inventory(api, key, out, snapshots['restart'], remote_asset, msg['snapshot'])
                         else:
                             snapshots[phase] = verify(api, key, sample, msg['snapshot'])
+                            if phase == 'upload' and spec.get('liveLogs'):
+                                log = msg['liveLog']
+                                assert log['mappedIdWhileOpen'] == snapshots[phase]['assetId']
+                                assert log['whileOpen'] == (spec['liveLogs'] == 'fixed') and log['afterReopen']
+                                assert log['workerHistoryMatches'] == log['savedFileMatches'] == 1
+                                save(out / 'verified-live-window.json',
+                                     dict(revision=spec['revision'], packageSha256=spec['packageSha256'],
+                                          live=log, upload=snapshots[phase]))
                             if phase == 'restart' and spec.get('filenameCase'):
                                 scenario = runpy.run_path(str(HERE / 'filename_immich.py'))
                                 filename_album = scenario['FilenameAlbum'](api, key, out, snapshots[phase], publish_remote,
@@ -371,6 +387,10 @@ def observe(work, out, spec, child, qmp, save, memory):
                 if not raw.startswith(b'IFW-PROTOTYPE '):
                     continue
                 receipt = json.loads(raw.split(b' ', 1)[1])
+                if spec.get('liveLogs') and receipt['status'] != 'passed':
+                    save(out / 'guest-failure.json', receipt)
+                    qmp(work, 'system_powerdown')
+                    assert child.wait(timeout=120) == 0
                 assert receipt['status'] == 'passed', receipt.get('error', 'Guest trial failed')
                 guest = receipt['result']
                 assert guest['revision'] == spec['revision'] and guest['packageSha256'] == spec['packageSha256']
@@ -388,6 +408,17 @@ def observe(work, out, spec, child, qmp, save, memory):
                     assert reopened['originalStatuses'] == ([200, 503, 200] if spec['cleanupRetry'] == 'fixed' else [200, 503])
                 elif spec.get('cleanupAlbums'):
                     assert not requests and not uploads
+                elif spec.get('liveLogs'):
+                    assert snapshots['upload'] == snapshots['restart'] and len(uploads) == 1
+                    assert guest['live']['whileOpen'] == (spec['liveLogs'] == 'fixed')
+                    assert guest['live']['afterReopen'] and guest['live']['watcherPreserved']
+                    assert guest['file']['watcherPreserved'] and guest['event']['watcherPreserved']
+                    assert guest['event']['target'] == 'eventLog' and guest['event']['savedRecordPresent']
+                    if spec['liveLogs'] == 'fixed':
+                        error = guest['fileErrorDesktop']
+                        assert error['normalQuit'] and error['rejectedUploads'] and error['fileId']
+                        assert error['nativeFile'] in error['overviewError'] and error['savedActivity'].endswith(error['overviewError'])
+                    assert uploads[0]['status'] in (200, 201) and uploads[0]['id'] == snapshots['restart']['assetId']
                 elif transfer_logs:
                     assert guest['transferLogs'] == spec['transferLogs'] and guest['redacted'] and guest['failureLogged']
                     assert snapshots['log-first'] == snapshots['log-restart']
@@ -451,7 +482,7 @@ def observe(work, out, spec, child, qmp, save, memory):
                     assert albums['membership']['Child'] == [albums['replacementAsset'] if correct else albums['oldAsset']]
                 receipt = dict(guest=guest, server=version, image=SERVER['SERVER'] if api is not None else None, inventories=snapshots,
                                transfers=uploads, requests=requests, guestMemoryMiB=2048)
-                if reserved or transfer_logs or spec.get('acceptedClock') or spec.get('cleanupRetry') or spec.get('cleanupAlbums'):
+                if reserved or transfer_logs or spec.get('liveLogs') or spec.get('acceptedClock') or spec.get('cleanupRetry') or spec.get('cleanupAlbums'):
                     save(out / 'verified-before-shutdown.json', receipt)
                 qmp(work, 'system_powerdown')
                 assert child.wait(timeout=120) == 0
@@ -486,6 +517,7 @@ if __name__ == '__main__':
     scenarios.add_argument('--album-separators', action='store_true', help='Reopen a real NTFS album collision created by the previous package')
     scenarios.add_argument('--accepted-clock', choices=('split', 'split-live', 'atomic'), help='Interrupt an acknowledged upload in an imported WPF profile')
     scenarios.add_argument('--transfer-logs', choices=('control','fixed'), help='Compare per-file upload and download activity with the real server')
+    scenarios.add_argument('--live-logs', choices=('control', 'fixed'), help='Follow an upload in the open Windows session log')
     scenarios.add_argument('--cleanup-retry', choices=('control', 'fixed'), help='Hold a native NTFS reader during verified local deletion')
     parser.add_argument('--overlap-cleanup-albums', choices=('old', 'fixed'),
                         help='Also verify a same-size replacement shared by two cleanup sources')
@@ -497,7 +529,7 @@ if __name__ == '__main__':
         parser.error('--scope-hints requires --mirror')
     if args.overlap_cleanup_albums and any((args.mirror, args.library, args.filename_case, args.scan_revision,
             args.key_display, args.permission_report, args.reserved_album, args.album_separators, args.accepted_clock,
-            args.transfer_logs, args.cleanup_retry == 'control')):
+            args.transfer_logs, args.live_logs, args.cleanup_retry == 'control')):
         parser.error('--overlap-cleanup-albums can run alone or with --cleanup-retry fixed')
     if args.filename_case == 'upgrade' or args.album_separators:
         if not args.previous_package:
@@ -509,4 +541,4 @@ if __name__ == '__main__':
     disc(args.package, args.output, args.mirror, args.scope_hints, args.library, args.filename_case,
          args.previous_package, args.scan_revision, args.key_display, args.wpf_seed, args.permission_report,
          args.reserved_album, args.album_separators, args.accepted_clock, args.transfer_logs, args.cleanup_retry,
-         args.overlap_cleanup_albums)
+         args.overlap_cleanup_albums, args.live_logs)

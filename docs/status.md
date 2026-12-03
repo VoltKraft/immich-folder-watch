@@ -2,6 +2,128 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Live activity in the open session log
+
+The portable x64 desktop at `7ae4fb7` displays newly saved transfers
+while its internal session log is open. Reading the log preserves the
+running watcher, unsaved settings and earlier desktop messages. Closing
+the viewer releases its read-only worker. Paths in live progress and file
+errors now mask the configured API key and keep each message on one line.
+[Operator guide](rust/prototype.md) · [Native checks](../tools/rust-qa/prototype/README.md).
+
+On GNOME Shell 51.1 with Wayland, a new upload's full path and asset ID
+appeared once in each of six observations of the original window. The
+first was 0.124 seconds after the observer saw the entry on disk. The
+test peer received each photo once. SQLite contained the same ID, the
+watcher kept its PID and the unsaved URL stayed in the editor. Closing
+and reopening the log and then restarting the desktop preserved exactly
+one copy of each entry. GNOME Files opened the configured relative log
+directory on the fourth launch. The previous package at `2261254` missed
+the new entry in all 18 observations over 7.323 seconds. See
+`artifacts/rust/prototype/7ae4fb7/gnome-live-log-restart/result.json`
+(SHA-256 `5180945ef2abb0810a9330188629a2049e78e31a621984105050c2331b4370ad`).
+
+A second GNOME run saw the saved upload after 0.635 seconds. Hiding the
+editor with the log open stopped the reader and kept the watcher running.
+Launching the desktop again restored the same editor with a new reader.
+Quitting directly from that open log stopped both processes and preserved
+the configuration and SQLite state. See `gnome-live-log-shutdown/result.json`
+(SHA-256 `5d060fbf5265f1071340c26534a1bf4db5f101cc7e55f0758d761dde46375bd5`).
+
+On the local Windows Server 2025 x64 VM, the internal log showed the
+full path and Immich 3.4.2 asset ID while the watcher was still running.
+The observer found the line and checked SQLite within 989 ms of seeing
+it on disk. Reopening the window used a new reader and showed the exact
+line once. The previous package at `2261254` missed the entry throughout
+the 9.455-second observation. After relaunch, Immich still held one
+378-byte original in Windows Camera with the same ID and NTFS mapping.
+Explorer opened the configured folder. Event Viewer opened the project's
+registered channel and the channel contained the saved settings event.
+The separate refused upload of `Café am See.jpg` kept the file. Overview
+and saved activity both reported its full NTFS path and HTTP 403.
+
+The first Windows attempt stopped at a combined comparison of the
+reopened row and saved history. Its diagnostics did not identify which
+comparison failed. The repeated test checked each condition separately
+and counted one matching entry both on disk and through a fresh worker
+read. After that successful product test the guest reported Windows stop
+code `0x7A` during shutdown. The complete results before shutdown are in
+`artifacts/rust/local-windows-server-2025-x64/20261203/live-activity-fixed-02/verified-before-shutdown.json`
+(SHA-256 `560d36cdb57a48ced523617c27c3f074cd13434576d1b7d20ae58d3fdc9e1b85`).
+On a fresh 2,048 MiB guest overlay the same package passed the live-window
+check again in 734 ms. This time the observer also retained the counts in
+its receipt. One of the six worker history entries matched the upload,
+and the daily file contained it once. See `live-activity-fixed-04/verified-live-window.json`
+in the same Windows evidence directory (SHA-256
+`325713dc718916655a4d2b5181f70fa5f2348d2d553aa2e81192c81ab7aa3459`).
+Event Viewer finished loading and closed normally, the independent HTTP
+403 trial passed and this guest shut down cleanly. The original guest
+images retained their metadata. The complete result is
+`live-activity-fixed-04/verified.json` (SHA-256
+`8e23659db45de5f705d18a75810efe8fa82b90f7a290e3cd6b1ca0cab58160de`).
+
+The packaged Linux worker reported the first committed upload while the
+peer was still holding the second upload's response. Each success appeared
+once with its own local path and returned ID. The reader retained complete
+lines across a UTC day boundary and a partially written UTF-8 character.
+Temporarily replacing its active directory made the reader report that
+the log was unavailable. Restoring the original directory recovered the
+history. With a synthetic API key embedded in a refused filename, both
+manual scan and monitoring masked the key in live progress, the error
+report and saved activity. The OS filename and original bytes survived.
+See `checks/live-history-batch.json` in the revision directory and the
+[packaged worker comparison](../tools/rust-qa/prototype/live_log.py).
+
+All 85 application and worker tests, 20 desktop tests and four separately
+configured TLS tests passed. Rustfmt, first-party Clippy and the workspace
+dependency check passed. The Documents portal test verified the displayed
+filename after restart and the saved grant in the worker's log. Upload,
+download, recoverable trash and restart passed on isolated Immich 3.4.2.
+See `checks/native-checks.json`, `gnome-grant-label/result.json` and
+`checks/immich-342.json`. Independent review covered the lifetime of the
+reader, a stale profile query and masking in live diagnostics.
+
+On the ordinary GNOME desktop, two uploads and two downloads against
+Immich 3.4.2 had distinct original bytes and IDs. All four saved entries
+were present after restart, with zero repeated transfers. The signed
+.NET 3.0.4 Flatpak also imported into Rust and read both mappings on return.
+Each application sent one photo. The .NET daily log kept its inode and
+contents. On the first attempt the test driver could not confirm the
+pointer was over **Import profile**. The unchanged programs and driver
+completed the full run on the next attempt. See
+`gnome-transfer-logs-real/result.json` and
+`gnome-guided-dotnet-return-02/result.json` in the revision directory.
+
+Both archives in `artifacts/rust/prototype/7ae4fb7/` reproduced byte
+for byte from their compiler outputs. All seven Linux manifest entries
+and all eight Windows entries matched.
+
+- `linux-x64/immich-folder-watch-linux-x64.tar.gz` has SHA-256 `25f1cbef47a5a26756d3a1113cecaad20acd2e7ae9f1c1c22692b295290dbd9c`.
+- `windows-x64/immich-folder-watch-windows-x64.zip` has SHA-256 `25b02581307fd1cc64a3c2473792172e28c8ae778a71ba91f649c46e65090922`.
+
+CodeQL analyzed the packaged Git revision with 40 queries per target.
+All 193 Rust source hashes matched. Windows reported zero findings and
+Linux reported only the two previously deferred HTTP Digest proxy findings
+at lines 28 and 29 of `digest_proxy.rs`. The latter keep the Linux check
+red. Both extractions completed with zero errors. See
+`checks/hosted-7ae4fb7-verified.json` (SHA-256
+`62233562cd581cddf79321f65a62f7e246678813d89bc41441b0b83afffcf479`).
+[Static analysis for the packaged source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47043752352).
+
+The separate Windows x64 integration compiler still uses the source
+selection from `b74fa23`. Two fresh offline resolutions of `7ae4fb7`
+reproduced all 20 files, including all 82 entries in the x64 project
+inventory. The only changes in the three inventories were the Git hashes
+of `safe-fs/src/lib.rs`, `linux.rs` and `windows.rs`. Both an independent
+review and the source-index generator checked the original files. The
+new receipt has SHA-256
+`a71bbf279c11668bfa2a0d59a41f01c5866577989071157e444fbc81f8188ffe`.
+The next integration check can use the generated `combined-selection/x64-index.json`
+and exercise its compiled programs on the local VM. See
+`combined-selection/verified.json` in the revision directory. A remaining
+user-facing Windows issue is that the portable editor still uses its
+ordinary colors after the user enables a system contrast theme.
+
 ### Retrying local cleanup after an acknowledged upload
 
 The portable x64 worker at `2261254` records a successful upload and
@@ -103,14 +225,15 @@ The portable x64 worker and desktop used their own compiler runs.
 [x64 combined-profile run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47039682220) ·
 [ARM64 combined-profile run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47039682315).
 
-The next observed desktop issue is live per-file activity on GNOME. With
+An earlier test exposed a stale session log on GNOME. With
 **Open logs** already showing the previous session, a new upload reached
 the peer and the worker saved its path and asset ID. The open viewer
 missed the line in eight observations over 7.4 seconds. Closing and
 reopening the viewer displayed the exact saved line with the same watcher
 and unsaved settings draft. The shipping GNOME viewer refreshes the session
 buffer every second. See `gnome-current-log/result.json` and
-`gnome-current-log/screens.json` in the same revision.
+`gnome-current-log/screens.json` in the same revision and the
+[subsequent fix](#live-activity-in-the-open-session-log).
 
 ### Individual uploads and downloads in the activity log
 
