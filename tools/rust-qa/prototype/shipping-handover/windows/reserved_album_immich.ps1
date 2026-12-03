@@ -14,12 +14,10 @@ function Wait-OverviewSummary {
                 $name=$current.Name
                 if($name -cnotmatch '^([0-9]+) uploaded\s+\u00b7\s+([0-9]+) downloaded\s+\u00b7\s+([0-9]+) unchanged\s+\u00b7\s+([0-9]+) pending(?:\s+\u00b7\s+[0-9]+ deleted)?\s+\u00b7\s+([0-9]+) failed$'){continue}
                 $last=@($matches[1],$matches[2],$matches[3],$matches[4],$matches[5])
-                $errors=if($mode -eq 'reserved'){1}else{0}
-                if($last[0] -ne '0' -or [int]$last[4] -ne $errors){continue}
+                if($last[0] -ne '0' -or $last[4] -ne $env:IFW_ALBUM_FAILED){continue}
                 if($last[1] -eq $env:IFW_ALBUM_COUNT){$transferred=$name}
                 if($null -eq $transferred -or $last[3] -ne '0'){continue}
-                if($mode -eq 'restart' -and ($last[1] -ne '0' -or $last[2] -ne '3')){continue}
-                if($mode -eq 'restored' -and ([int]$last[1] + [int]$last[2] -ne 3)){continue}
+                if([int]$last[1] + [int]$last[2] -ne [int]$env:IFW_ALBUM_ELIGIBLE){continue}
                 return @{transfer=$transferred;settled=$name}
             }catch [Windows.Automation.ElementNotAvailableException]{}
         }

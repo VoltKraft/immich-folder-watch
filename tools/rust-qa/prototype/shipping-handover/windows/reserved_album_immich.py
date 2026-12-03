@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import runpy
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -69,12 +70,25 @@ def guest_trial(work, folder, profile, server, spec, env, win, describe):
     script = (runpy.run_path(str(HERE / 'windows_editor.py'))['EDITOR_HOST']
               + (HERE / 'launch_controls.ps1').read_text('ascii')
               + (HERE / 'reserved_album_immich.ps1').read_text('ascii'))
-    case = spec['reservedAlbum']
-    sessions = []
-    for phase in ReservedAlbum.phases:
+    case = spec.get('reservedAlbum', 'separators')
+    if case == 'separators':
+        separator = runpy.run_path(str(HERE / 'album_separator_immich.py'))
+        plan, titles = separator['PHASES'], separator['TITLES']
+    else:
         initial = 0 if case == 'control' else 2
-        expected = {'reserved': initial, 'restored': 3-initial, 'restart': 0}[phase]
-        ui = win['run_ps'](script, env=dict(env, IFW_ALBUM_PHASE=phase, IFW_ALBUM_COUNT=str(expected)), timeout=90)
+        plan = (('reserved', initial, initial, 1, LAYOUT[:initial]),
+                ('restored', 3-initial, 3, 0, LAYOUT), ('restart', 0, 3, 0, LAYOUT))
+        titles = {rel: rel.split('/')[0] if '/' in rel else '' for rel in LAYOUT}
+    sessions = []
+    for phase, new, eligible, failed, paths in plan:
+        if case == 'separators' and phase == 'collision':
+            for exe in (win['GUI'], win['WORKER']):
+                shutil.copyfile(HERE / exe, work / exe)
+        old = case == 'separators' and phase in ('seed', 'oldConflict')
+        for exe in (win['GUI'], win['WORKER']):
+            assert hashlib.sha256((work / exe).read_bytes()).hexdigest() == spec['files'][('previous-' if old else '') + exe]
+        ui = win['run_ps'](script, env=dict(env, IFW_ALBUM_PHASE=phase, IFW_ALBUM_COUNT=str(new),
+                           IFW_ALBUM_ELIGIBLE=str(eligible), IFW_ALBUM_FAILED=str(failed)), timeout=90)
         assert ui['exit'] == 0
         state = describe()
         source, = state['sources']
@@ -82,29 +96,36 @@ def guest_trial(work, folder, profile, server, spec, env, win, describe):
         with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as db:
             db.row_factory = sqlite3.Row
             rows = {Path(r['relative_path']).as_posix():dict(r) for r in db.execute('SELECT rowid, * FROM sync_entries')}
-        count = initial if phase == 'reserved' else 3
-        assert {p.relative_to(folder).as_posix() for p in folder.rglob('*.png')} == set(rows) == set(LAYOUT[:count])
+        assert {p.relative_to(folder).as_posix() for p in folder.rglob('*.png')} == set(rows) == set(paths)
         assert not (folder / BLOCKED).exists()
         files = {}
         for rel, row in rows.items():
             path = folder / rel
             st = path.stat()
-            album = rel.split('/')[0] if '/' in rel else ''
-            assert row['album_name'] == album and row['source_path'] == str(folder)
+            assert row['album_name'] == titles[rel] and row['source_path'] == str(folder)
             assert row['direction'] == 1 and row['status'] == 0 and st.st_ino and st.st_size == row['file_size']
             files[rel] = dict(assetId=str(UUID(row['asset_id'])), fileId=st.st_ino, volume=st.st_dev,
                               sha256=hashlib.sha256(path.read_bytes()).hexdigest(), mtimeNs=st.st_mtime_ns)
+        if case == 'separators':
+            assert not (folder / 'Family').exists()
+            old_path = folder / separator['FIRST']
+            assert old_path.samefile(folder / old_path.relative_to(folder).as_posix().upper())
+            for rel in (p for p in paths if '/' in p):
+                directory = (folder / rel).parent.stat()
+                files[rel]['directoryId'] = [directory.st_dev, directory.st_ino]
+            if separator['SECOND'] in files:
+                assert files[separator['FIRST']]['directoryId'] != files[separator['SECOND']]['directoryId']
         snap = dict(files=files, rows=rows, revision=state['revision'], clock=state['lastSuccessfulSync'])
         if sessions:
             prior = sessions[-1]['snapshot']
             assert prior['revision'] == snap['revision']
             assert all(files[r] == old and rows[r] == prior['rows'][r] for r, old in prior['files'].items())
-            if phase == 'restart':
+            if phase in ('oldConflict', 'collisionRestart', 'restart'):
                 assert snap == prior
         assert server.exchange(dict(check=phase, snapshot=snap)) == {'verified': phase}
-        sessions.append(dict(ui=ui, snapshot=snap))
+        sessions.append(dict(phase=phase, revision=(spec['previous'] if old else spec)['revision'], ui=ui, snapshot=snap))
     for key in ('editorPid', 'workerPid'):
-        assert len({session['ui'][key] for session in sessions}) == 3
+        assert len({session['ui'][key] for session in sessions}) == len(plan)
 
     checks = [('reservedAlbum', 'reserved_album.py', ['--old'] if case == 'control' else [])]
     if case == 'fixed':
@@ -112,6 +133,8 @@ def guest_trial(work, folder, profile, server, spec, env, win, describe):
                        ('reservedFilename', 'remote_filenames.py', []),
                        ('longFilename', 'remote_filenames.py', ['--new-album']),
                        ('fallbackFilename', 'remote_filenames.py', ['--original-path'])])
+    elif case == 'separators':
+        checks = [('fileMoves', 'file_moves.py', []), ('largeFolderMoves', 'large_folder_moves.py', ['--guards'])]
     results = {}
     # All editors have exited. Keep the disposable console available to the
     # power button while the remaining native worker checks have no UI.
@@ -140,6 +163,6 @@ if __name__ == '__main__':
     # Isolated embedded Python does not add the read-only DVD to sys.path.
     sys.path.insert(0, str(HERE))
     script = sys.argv.pop(1)
-    if script not in ('reserved_album.py', 'duplicate_album_titles.py', 'remote_filenames.py'):
+    if script not in ('reserved_album.py', 'duplicate_album_titles.py', 'remote_filenames.py', 'file_moves.py', 'large_folder_moves.py'):
         raise ValueError('Unknown Windows worker trial')
     runpy.run_path(str(HERE / script), run_name='__main__')

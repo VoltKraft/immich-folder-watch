@@ -691,6 +691,25 @@ empty NTFS directory outside the mirror and create a replacement during
 the incomplete inventory. After the other title is corrected, removing
 the replacement must leave the original album and its member on the server.
 
+### A backslash and an underscore in Windows album titles
+
+Prepare the [Windows first-launch trial](#windows-first-launch-against-immich-342)
+with `--album-separators --previous-package "$previous_windows_zip"` and the
+current Windows x64 ZIP. Supply the archived `c432f31` package for the
+previous version. Its desktop downloads `photo.png` from the real Immich
+album `Family\2026` into `Family_2026`. The host then publishes a different
+`photo.png` in a second album named `Family_2026`.
+
+The [title collision trial](album_separator_immich.py) checks the first
+mapping with both editions of the editor. The current editor receives an
+unassigned photo and a photo in an independent album while the destination
+is ambiguous. Reopen the editor before renaming the second Immich album
+and once again after receiving its original in a separate NTFS folder.
+Compare member IDs, original bytes, mapping rows, file and directory IDs
+and the server's original requests across those starts. The same guest
+runs the [single-file move trial](../../file_moves.py) and the
+[257-photo rename with guards](../../large_folder_moves.py).
+
 ### Optional and required album permissions on Windows
 
 Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342)

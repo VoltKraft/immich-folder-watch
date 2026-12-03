@@ -40,7 +40,7 @@ def copy_pair(package, root, label=''):
 
 
 def disc(package, output, mirror=False, scope_hints=False, library=False, filename_case=None, previous_package=None,
-         scan_revision=None, key_display=None, wpf_seed=None, permission_report=None, reserved_album=None):
+         scan_revision=None, key_display=None, wpf_seed=None, permission_report=None, reserved_album=None, album_separators=False):
     output.mkdir()
     with tempfile.TemporaryDirectory(dir=output) as temp:
         root = Path(temp)
@@ -49,6 +49,8 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
         if previous_package:
             previous = dict(revision=copy_pair(previous_package, root, 'previous-'), packageSha256=sha(previous_package))
             assert previous['revision'] != revision
+            if album_separators:
+                assert previous['revision'] == 'c432f31c25c6198d5c76bdd75f0068fec01ba49e'
         for src in (HERE / 'real_immich_guest.py', HERE / 'real_immich.ps1', HERE / 'launch_controls.ps1',
                     PROTO / 'windows_guest.py', PROTO / 'windows_editor.py',
                     PROTO.parent / 'realtime/windows_system_fixture.py', PROTO.parent / 'realtime/verify.py'):
@@ -73,9 +75,14 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
         if permission_report:
             for path in (HERE / 'permission_report.py', HERE / 'permission_report.ps1', PROTO / 'worker_flow.py'):
                 shutil.copyfile(path, root / path.name)
-        if reserved_album:
+        if reserved_album or album_separators:
             for name in ('reserved_album_immich.py', 'reserved_album_immich.ps1'):
                 shutil.copyfile(HERE / name, root / name)
+        if album_separators:
+            shutil.copyfile(HERE / 'album_separator_immich.py', root / 'album_separator_immich.py')
+            for name in ('file_moves.py', 'large_folder_moves.py', 'sync_flow.py', 'upload_new_stop.py', 'worker_flow.py'):
+                shutil.copyfile(PROTO / name, root / name)
+        if reserved_album:
             for name in ('reserved_album.py', 'reserved_album_restart.py', 'reserved_album_retry.py', 'reserved_album_refresh.py',
                          'reserved_album_owned.py', 'album_title_ownership.py',
                          'duplicate_album_titles.py', 'duplicate_names.py', 'download_order.py', 'sync_flow.py',
@@ -110,6 +117,8 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
             spec['permissionReport'] = permission_report
         if reserved_album:
             spec['reservedAlbum'] = reserved_album
+        if album_separators:
+            spec['albumSeparators'] = True
         if previous:
             spec['previous'] = previous
         (root / 'inputs.json').write_text(json.dumps(spec))
@@ -235,6 +244,10 @@ def observe(work, out, spec, child, qmp, save, memory):
             observer = runpy.run_path(str(HERE / 'reserved_album_immich.py'))['ReservedAlbum']
             reserved = observer(api, key, out, spec['reservedAlbum'], publish_remote)
             phases = list(reserved.phases)
+        elif spec.get('albumSeparators'):
+            observer = runpy.run_path(str(HERE / 'album_separator_immich.py'))['SeparatorAlbums']
+            reserved = observer(api, key, out, publish_remote)
+            phases = list(reserved.phases)
         scan = None
         if spec.get('scanRevision'):
             observer = runpy.run_path(str(HERE / 'scan_revision.py'))['ScanRevision']
@@ -341,8 +354,11 @@ def observe(work, out, spec, child, qmp, save, memory):
                 elif scan:
                     assert guest['scanCase'] == spec['scanRevision'] and scan.seen_requests == len(requests)
                 elif reserved:
-                    assert guest['reservedCase'] == spec['reservedAlbum'] and not uploads
+                    assert guest['reservedCase'] == spec.get('reservedAlbum', 'separators') and not uploads
                     assert snapshots['restored'] == snapshots['restart']
+                    if spec.get('albumSeparators'):
+                        assert snapshots['collision'] == snapshots['collisionRestart']
+                        assert set(guest['workerTrials']) == {'fileMoves', 'largeFolderMoves'}
                 elif library:
                     assert snapshots['library'] == snapshots['library-restart']
                 else:
@@ -396,15 +412,16 @@ if __name__ == '__main__':
     scenarios.add_argument('--key-display', choices=('control', 'fixed', 'imported'), help='Check explicit key visibility with synthetic test values')
     scenarios.add_argument('--permission-report', choices=('control', 'fixed'), help='Check optional and required album.update refusals on Windows')
     scenarios.add_argument('--reserved-album', choices=('control', 'fixed'), help='Receive independent Immich originals alongside a reserved album title')
+    scenarios.add_argument('--album-separators', action='store_true', help='Reopen a real NTFS album collision created by the previous package')
     parser.add_argument('--wpf-seed', type=Path, help='Retained x64 WPF test upload receipt for the imported key trial')
     parser.add_argument('--previous-package', type=Path, help='Previous Windows ZIP used to create the mappings for the upgrade trial')
     parser.add_argument('--scope-hints', action='store_true', help='Check both mirror scope explanations in place of the earlier checkbox')
     args = parser.parse_args()
     if args.scope_hints and not args.mirror:
         parser.error('--scope-hints requires --mirror')
-    if bool(args.previous_package) != (args.filename_case == 'upgrade'):
-        parser.error('the upgrade trial requires both --filename-case upgrade and --previous-package')
+    if bool(args.previous_package) != (args.filename_case == 'upgrade' or args.album_separators):
+        parser.error('--filename-case upgrade and --album-separators require --previous-package')
     if bool(args.wpf_seed) != (args.key_display == 'imported'):
         parser.error('the imported key trial requires --wpf-seed')
     disc(args.package, args.output, args.mirror, args.scope_hints, args.library, args.filename_case,
-         args.previous_package, args.scan_revision, args.key_display, args.wpf_seed, args.permission_report, args.reserved_album)
+         args.previous_package, args.scan_revision, args.key_display, args.wpf_seed, args.permission_report, args.reserved_album, args.album_separators)
