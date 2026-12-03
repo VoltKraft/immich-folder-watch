@@ -2,6 +2,111 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Individual uploads and downloads in the activity log
+
+The `a4696af` worker writes an Information entry after it commits a
+transferred file's mapping and account clock. An upload names the source
+path, album and asset ID. A download names the asset ID and destination.
+This also applies to downloads initiated by album polling. An unchanged
+file, adoption of an existing local original and a rejected mapping
+produce no success entry. Logging follows the user's saved target and
+threshold. [Operator guide](rust/prototype.md) ·
+[Desktop tests](../tools/rust-qa/prototype/README.md#read-individual-transfers-after-restarting-the-desktop).
+
+On the previous package, both the private GNOME desktop and the local
+Windows x64 VM transferred four distinct originals to or from Immich
+3.4.2. After restart the activity still showed the completed batch, with
+no per-file success entries. Both editors reported a subsequent refused
+mapping. See `artifacts/rust/prototype/d11bd8f/gnome-transfer-logs-control-02/result.json`
+and `artifacts/rust/local-windows-server-2025-x64/20261203/file-log-control-03/verified.json`.
+
+On GNOME Wayland, the new desktop received two different `received.png`
+originals and uploaded two different `camera.png` originals from the root
+and an album folder. After a normal restart, **Open logs** displayed all
+four original records with their matching paths and Immich IDs. The fifth
+photo reached the album (HTTP 201) before the controlled mapping refusal.
+Its error appeared alongside the four earlier successes. See
+`artifacts/rust/prototype/a4696af/gnome-transfer-logs/result.json`
+(SHA-256 `c52dcff220099314d1832674fd4f79b28db6215b7616ac8133d7252b87fd38d9`).
+
+On the local Windows Server 2025 x64 guest, the desktop uploaded one
+`outgoing.png` and downloaded one `incoming.png` in each of two named
+albums. The four originals had distinct bytes and IDs. After restart the
+four lines visible in **Open logs** matched the private activity and
+configured daily file. A subsequent refused mapping produced a file
+error and preserved all four records and the account time. The 2,048 MiB
+guest shut down cleanly. See `file-log-fixed-02/verified.json` in the
+Windows evidence directory (SHA-256
+`8986b8beed7706bf0ad1076a9a59ce3c7a5a14c9380f343d3bfd136a01c1bfc3`).
+
+After guided import from a signed 3.0.4 Flatpak, the separate daily files
+showed one upload by .NET and one by Rust. The returning .NET desktop read
+both mapped photos from the checkpoint. The original .NET daily file kept
+its content and inode. See `gnome-import-file-logs/result.json` in the
+same package directory (SHA-256
+`b292dadb77633c7f6c869a66b95149f79bec3b35710ab4db3e860d5ff182bf81`).
+On the local Windows guest, Open logs opened both the imported WPF log
+directory and a separately configured relative directory in Explorer.
+The original WPF daily file kept its 2,232 bytes, digest and NTFS identity.
+See `file-log-wpf-01/verified.json` in the same Windows evidence directory
+(SHA-256 `e48c87461d02b8e12783fb52e0f62b3f5e7eaff262addf3aab73c0ec44a05148`).
+
+The new Linux package logged an upload and a download at Information.
+At Warning and None the same operations completed with zero success
+lines. The private history and configured daily file agreed. A synthetic
+key embedded in the folder name was redacted and its Unicode line separator
+was reduced to a space. The next process found both files unchanged in all
+three cases. See `artifacts/rust/prototype/a4696af/checks/transfer-log-settings.json`.
+After an upload was accepted but its mapping refused, one upload-only retry
+produced one success line for that file. A bidirectional folder recognized
+the existing bytes and added no download-success line when adopting them.
+See `checks/transfer-log-settings-recovery.json` in the same revision.
+For a 257-photo album the daily activity contained all 257 correct download
+paths and IDs. A new process returned the last 120 complete lines from
+that file. See `checks/large-transfer-history.json`.
+All 79 regular application-crate tests, four separate private TLS tests,
+Clippy, rustfmt and the workspace dependency check passed.
+
+The native packages are under `artifacts/rust/prototype/a4696af/`.
+The Linux archive `linux-x64/immich-folder-watch-linux-x64.tar.gz` has SHA-256
+`a24bb5f181047812097988a44c0b0b4cd27de629a64ab007c3159f2820525099`.
+The Windows archive `windows-x64/immich-folder-watch-windows-x64.zip` has SHA-256
+`fc68fcf40564b8a8d00e913ccd03076860f0f38bd65c140f47da69c1d772314f`.
+The seven Linux and eight Windows manifest entries matched their archives.
+
+CodeQL analyzed this packaged revision with 20 security rules and 40 queries per
+target. The two official archives matched all 193 source digests. Both analyses
+completed without extraction errors. The Windows configuration reported zero
+findings. The Linux job failed its findings gate on the two previously recorded
+HTTP Digest proxy hashes in `digest_proxy.rs` at lines 28 and 29. See
+`checks/hosted-a4696af-verified.json` (SHA-256
+`2b047fc6c25f26b98805f197c6001773ffbed7a1eaff7bc0c530064c40dee98c`).
+[Static analysis for the packaged source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47034232732).
+
+The next x64 issue is retrying **Permanently delete local files after verified
+upload**. On Linux, with one attempt configured, both `a4696af` and the
+preceding package retained the matching file and SQLite row when the
+directory temporarily lost write permission. After permission was
+restored, the new worker still reported the failure for 15 polls over
+14.26 seconds with native watching active. Its overview also kept the
+previous transfer time while SQLite had recorded the upload. Restarting
+monitoring reuploaded the original, received the same ID, verified the
+server bytes and removed the file. With the same transient OS error, the
+signed .NET 3.0.4 worker retried and cleaned up after 5.67 seconds in
+the same process. See `checks/cleanup-permission-native-uid.json` and
+`checks/cleanup-signed-live/verified.json`.
+
+On local Windows x64 an NTFS reader denied delete sharing through the
+first cleanup attempt. After closing that reader, the same worker still
+reported the sharing violation for four more one-second intervals. The
+restart received the same asset ID, checked its original bytes and removed
+the local file and mapping. The peer retained one asset. See
+`cleanup-retry-01/verified.json` in the Windows evidence directory
+(SHA-256 `1738fb7fe68fbf202ce7eb072af070d36a4d89ce8eafbcb12e6bdcfbd35f632c`).
+For the fix, repeat both trials in the same worker after releasing the
+restriction, retain an independent replacement and verify the account
+time while cleanup is pending.
+
 ### Transfer history after an acknowledged upload
 
 The `d11bd8f` prototype commits a completed upload or download, all
@@ -121,14 +226,8 @@ and 29. Both archives matched the 193 source digests and contained
 `59af1103d3142d6e274e197ba30107ab88cd65f71f62c43cd38d62e546b61638`).
 [Static analysis for the packaged source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47029428699).
 
-The next x64 prototype feature is a persistent activity entry for each
-successfully recorded upload or download. The shipping desktop names the
-file and asset in its log, including the album for an upload. The current
-Rust activity log records the batch counts after the same operations.
-Compare two identically named photos in different folders on both desktops,
-then reopen the log after restart and check each path and Immich ID against
-its committed mapping. A refused write and a scan of unchanged files must
-add no successful transfer entries.
+The [next prototype revision](#individual-uploads-and-downloads-in-the-activity-log)
+adds the individual transfer records previously missing from the batch log.
 
 ### Literal backslashes in Linux album directories
 

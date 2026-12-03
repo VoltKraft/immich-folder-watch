@@ -331,6 +331,43 @@ is in `real-immich-d11bd8f-mirror-01/verified.json`. The four
 The SHA-256 of that receipt is
 `c75f5aa467672d0b5ca9346b6d9f0e3119fb841d60c30b0e3bafe0f2a9c31acc`.
 
+### Per-file upload and download activity on Windows
+
+Prepare a read-only test DVD from the Windows x64 ZIP. Run it on the stopped
+Windows Server 2025 overlay with the WPF MSI retired so **Open logs** can
+display saved activity in the desktop. Use the existing 2048 MiB supervisor
+and sign in to the disposable standard-user console to run `D:\run.cmd`.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+python3 -B "$tests/real_immich.py" "$portable_zip" "$out" --transfer-logs fixed
+python3 -B "$tests/powercut_host.py" "$out" "$retired_overlay_control"
+```
+
+For the `d11bd8f` control use `--transfer-logs control`. The
+[observer](transfer_logs.py) prepares two named bidirectional folders on NTFS.
+Each uploads its own `outgoing.png` and downloads an independent `incoming.png`
+from its Immich 3.4.2 album. All four originals have different bytes. The
+observer compares each saved path, direction and asset ID with the server and
+its album. On the fixed package it requires each corresponding Information
+record exactly once in both the daily file and the private profile activity.
+It reopens the desktop, clicks **Open logs**, and reads the earlier lines
+from the window. A final upload reaches the server while a controlled SQLite
+mapping refusal blocks local completion. The failed file must have an error
+and the four successful records must retain their original counts.
+
+The local Server 2025 x64 comparison recorded zero individual transfer lines
+with `d11bd8f`. With `a4696af` the saved daily file, private activity and
+reopened **Open logs** window contained all four lines. Neither the restart
+nor the refused mapping added a success record. The separate WPF import
+trial reopened both saved directories in Explorer and retained the original
+2232-byte WPF log, including its NTFS identity. The receipts are under
+`artifacts/rust/local-windows-server-2025-x64/20261203/` in
+`file-log-control-03/verified.json`, `file-log-fixed-02/verified.json` and
+`file-log-wpf-01/verified.json`. The two candidate receipts have SHA-256
+`8986b8beed7706bf0ad1076a9a59ce3c7a5a14c9380f343d3bfd136a01c1bfc3` and
+`e48c87461d02b8e12783fb52e0f62b3f5e7eaff262addf3aab73c0ec44a05148`.
+
 ### Open the saved log destination on Windows
 
 Run the `open-logs` DVD on a fresh stopped copy of the retired WPF donor.

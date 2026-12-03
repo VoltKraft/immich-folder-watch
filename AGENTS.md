@@ -166,6 +166,10 @@ GNOME Linux x64 and the local Windows x64 guest.
 For the [GNOME Open logs test](tools/rust-qa/prototype/gnome_logs.py), check
 the previous session's exact activity line with an active watcher and an
 unsaved edit. Compare the file manager's directory URI with the saved relative path.
+For [individual transfer logs](tools/rust-qa/prototype/README.md#read-individual-transfers-after-restarting-the-desktop),
+check two pairs of identically named photos after restarting each x64
+desktop. Compare each log entry with the committed mapping and verify that
+a later refused mapping produces only a failure for the affected file.
 When changing external file logging, repeat the [signed Flatpak import](tools/rust-qa/prototype/shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
 with `--import-file-logs` and the [local Windows log test](tools/rust-qa/prototype/shipping-handover/windows/README.md#open-the-saved-log-destination-on-windows).
 Check that the original .NET daily file retains its identity and contents.

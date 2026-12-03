@@ -558,6 +558,14 @@ matching local copy and that its original bytes remain recoverable.
 
 ## Prototype limitations
 
+With **Permanently delete local files after verified upload**, the log can
+show both a successful upload and a cleanup error. A Linux folder that
+temporarily loses write access or a Windows program that holds the file
+open can prevent removal. Once the attempts are exhausted, restore write
+access or close the program holding the file, then restart monitoring.
+The worker reopens the file and verifies the server original before
+removing it. The overview can show the previous transfer time until restart.
+
 On Linux, a photo named `Roll One\Slide Two.jpg` in Immich downloads as
 one file with that exact name. On Windows, the same name cannot represent
 a single file. The watcher reports the skipped original and continues

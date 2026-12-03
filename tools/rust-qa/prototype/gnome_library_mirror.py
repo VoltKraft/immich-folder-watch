@@ -23,7 +23,7 @@ def start_library(ui, media, url, key):
     return chooser, ui.wait(ui.watcher, 'started the library mirror watcher')
 
 
-def verify(app, ui, media, profile, api, token, key):
+def verify(app, ui, media, profile, api, token, key, activity_case=None):
     headers = {'x-api-key': key}
     version = api.call('GET', '/server/version', headers=headers)
     assert (version['major'], version['minor'], version['patch']) == (3, 4, 2)
@@ -31,6 +31,12 @@ def verify(app, ui, media, profile, api, token, key):
     album_id = api.call('POST', '/albums', {'albumName': album}, headers)['id']
     downloads = [Path('remote-root.png'), Path(album, 'remote-album.png')]
     uploads = [Path('local-root.png'), Path(album, 'local-album.png')]
+    activity = None
+    if activity_case:
+        from gnome_transfer_logs import TransferLogTrial
+        downloads = [Path('received.png'), Path(album, 'received.png')]
+        uploads = [Path('camera.png'), Path(album, 'camera.png')]
+        activity = TransferLogTrial(profile, album_id, activity_case)
     files = downloads + uploads
     contents = {path: png() for path in files}
     assert len({digest(b) for b in contents.values()}) == 4
@@ -38,7 +44,8 @@ def verify(app, ui, media, profile, api, token, key):
     for path in downloads:
         seed = media.parent / path.name
         seed.write_bytes(contents[path])
-        ids[path] = publish(api, token, album_id if path.parent.name else None, seed)
+        ids[path] = publish(api, token, album_id if path.parent.name else None, seed,
+                            device_asset_id=path.as_posix() if activity else None)
 
     def search(**filters):
         page = api.call('POST', '/search/metadata', {'page': 1, 'size': 100, **filters}, headers)['assets']
@@ -69,7 +76,7 @@ def verify(app, ui, media, profile, api, token, key):
 
     assert not list(media.iterdir())
     verify_server(downloads)
-    with observe_transfers(api) as (url, transfers, reads):
+    with observe_transfers(api, assigned=activity.assigned if activity else None) as (url, transfers, reads):
         chooser, worker = start_library(ui, media, url, key)
         ui.wait(lambda: all((media / p).is_file() for p in downloads), 'both remote originals in their folders', 55)
         ui.wait(lambda: len(state(profile)[0]) == 2, 'two committed downloads')
@@ -100,6 +107,8 @@ def verify(app, ui, media, profile, api, token, key):
         assert app.wait(timeout=15) == 0
         first_requests = list(transfers)
         assert sorted(first_requests, key=lambda e: e['id']) == sorted(expected, key=lambda e: e['id']), first_requests
+        if activity:
+            activity.check_first_session(media, ids, downloads, uploads)
         album_reads = reads.count(album_id)
         assert album_reads > 0
         reopened = ui.restart()
@@ -113,15 +122,22 @@ def verify(app, ui, media, profile, api, token, key):
         assert app.pid != reopened.pid and worker != next_worker
         assert saved['revision'] == restored['revision'] and saved['sources'] == restored['sources']
         assert restored['lastSuccessfulSync'] == clock
-        ui.click('Quit')
-        assert reopened.wait(timeout=15) == 0
+        if not activity:
+            ui.click('Quit')
+            assert reopened.wait(timeout=15) == 0
         assert transfers == first_requests
         assert state(profile) == (rows, clock) and verify_server(files) == members
         local = file_identities(files)
         assert local == {**download_files, **local_files}
         assert {p.relative_to(media) for p in media.rglob('*.png')} == set(files)
+        checked = {}
+        if activity:
+            checked['transferActivity'] = activity.check_restarted(ui, media, api, headers, transfers, rows, clock)
+            ui.click('Quit')
+            assert reopened.wait(timeout=15) == 0
+            activity.finish()
     return dict(server=version, serverImage=SERVER, albumName=album, albumId=album_id, chooser=chooser,
                 transfers=first_requests, repeatedTransfers=0, mappings=rows, accountClock=clock,
                 membersAfterRestart=members, originalsAfterRestart=local, reopenedScan=scan,
                 albumReadsAfterRestart=reads.count(album_id) - album_reads, revision=saved['revision'],
-                desktopPids=[app.pid, reopened.pid], workerPids=[worker, next_worker], normalExits=[0, 0])
+                desktopPids=[app.pid, reopened.pid], workerPids=[worker, next_worker], normalExits=[0, 0], **checked)

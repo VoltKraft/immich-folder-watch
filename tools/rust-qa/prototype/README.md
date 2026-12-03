@@ -478,6 +478,27 @@ a SQLite insert refusal with the released .NET 3.0.4 worker.
 The [local Windows procedure](shipping-handover/windows/README.md#interrupt-an-acknowledged-upload-in-an-imported-wpf-profile)
 also exercises the imported WPF transfer history and the ordinary editor.
 
+### Read individual transfers after restarting the desktop
+
+On GNOME run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --library-mirror activity`.
+Use `activity-control` with the earlier `d11bd8f` package. Two pairs of
+identically named files have distinct bytes in the root and an album folder.
+Compare their direction, full local path and Immich ID in the reopened log.
+The [local Windows procedure](shipping-handover/windows/README.md#per-file-upload-and-download-activity-on-windows)
+checks two album folders. In each trial a further upload reaches the server
+while its mapping is refused. Only the original four completed transfers
+should appear as successes.
+
+Run `python3 -B tools/rust-qa/prototype/transfer_log_settings.py WORKER`
+to check the Information, Warning and None thresholds. The synthetic source
+path contains the test key and a line separator. The private activity and
+configured daily file must agree after restart. The same fixture reopens
+an accepted upload with a refused mapping. It checks which entry appears
+after a genuine upload retry or a comparison with an already present file.
+For an imported .NET
+profile, repeat the [signed Flatpak handover](shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
+with `--import-file-logs` and compare the old and new daily files.
+
 ## One original selected by two upload folders
 
 Run `overlapping_uploads.py WORKER` on each x64 platform. It checks which

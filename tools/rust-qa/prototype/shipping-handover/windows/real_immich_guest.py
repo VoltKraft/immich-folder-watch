@@ -58,6 +58,8 @@ class Relay(BaseHTTPRequestHandler):
         assert len(raw) == size
         reply = self.server.exchange(dict(method=self.command, path=self.path, authenticated=key == MARKER,
                                           contentType=self.headers.get('Content-Type'), body=base64.b64encode(raw).decode()))
+        if hook := getattr(self.server, 'after_forward', None):
+            hook(self.command, self.path, raw, reply)
         data = base64.b64decode(reply['body'], validate=True)
         self.send_response(reply['status'])
         self.send_header('Content-Length', str(len(data)))
@@ -98,6 +100,9 @@ def trial(work, server, spec):
     env = dict(os.environ, IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(work / WIN['GUI']),
                IFW_TRIAL_URL=url, IFW_TRIAL_KEY=MARKER, IFW_TRIAL_PHOTO=str(photo),
                IFW_TRIAL_SAMPLE=str(DISC / 'sample.png'))
+    if spec.get('transferLogs'):
+        scenario = runpy.run_path(str(DISC/'transfer_logs.py'))
+        return scenario['guest_trial'](work, profile, server, spec, env, WIN, describe)
     if spec.get('keyDisplay'):
         scenario = runpy.run_path(str(DISC / 'key_display.py'))
         return scenario['guest_trial'](work, profile, url, spec['keyDisplay'], WIN['run_ps'], describe)

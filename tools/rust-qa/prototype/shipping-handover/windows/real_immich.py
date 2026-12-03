@@ -41,7 +41,7 @@ def copy_pair(package, root, label=''):
 
 def disc(package, output, mirror=False, scope_hints=False, library=False, filename_case=None, previous_package=None,
          scan_revision=None, key_display=None, wpf_seed=None, permission_report=None, reserved_album=None,
-         album_separators=False, accepted_clock=None):
+         album_separators=False, accepted_clock=None, transfer_logs=None):
     output.mkdir()
     with tempfile.TemporaryDirectory(dir=output) as temp:
         root = Path(temp)
@@ -59,6 +59,11 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
         (output / 'sample.png').write_bytes(SERVER['png']())
         shutil.copyfile(output / 'sample.png', root / 'sample.png')
         originals = ('local-mirror.png', 'nested-local.png') if mirror else ()
+        if transfer_logs:
+            for path in (HERE/'transfer_logs.py', HERE/'transfer_logs.ps1', PROTO/'accepted_clock.py',
+                         PROTO/'upload_new_stop.py', PROTO/'worker_flow.py'):
+                shutil.copyfile(path, root/path.name)
+            originals = ('log-local-0.png','log-local-1.png','log-refused.png')
         if library:
             for name in ('library_immich.py', 'library_immich.ps1'):
                 shutil.copyfile(HERE / name, root / name)
@@ -129,6 +134,8 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
             spec['albumSeparators'] = True
         if accepted_clock:
             spec['acceptedClock'] = accepted_clock
+        if transfer_logs:
+            spec['transferLogs'] = transfer_logs
         if previous:
             spec['previous'] = previous
         (root / 'inputs.json').write_text(json.dumps(spec))
@@ -247,6 +254,10 @@ def observe(work, out, spec, child, qmp, save, memory):
         if spec.get('keyDisplay') or guest_peer:
             phases = []
         library = None
+        transfer_logs = None
+        if spec.get('transferLogs'):
+            transfer_logs = runpy.run_path(str(HERE/'transfer_logs.py'))['ServerTrial'](api, key, out, publish_remote)
+            phases = ['log-first','log-restart','log-refusal']
         if spec.get('library'):
             library = runpy.run_path(str(HERE / 'library_immich.py'))['LibraryMirror'](api, key, out, publish_remote)
             phases = ['library', 'library-restart']
@@ -313,7 +324,9 @@ def observe(work, out, spec, child, qmp, save, memory):
                     elif 'check' in msg:
                         phase = phases[len(snapshots)]
                         assert msg['check'] == phase
-                        if scan:
+                        if transfer_logs:
+                            snapshots[phase] = transfer_logs.check(phase, msg['snapshot'], uploads, requests)
+                        elif scan:
                             snapshots[phase] = scan.check(phase, msg['snapshot'], uploads, requests)
                         elif reserved:
                             snapshots[phase] = reserved.check(phase, msg['snapshot'], uploads, requests)
@@ -351,7 +364,12 @@ def observe(work, out, spec, child, qmp, save, memory):
                 assert guest['revision'] == spec['revision'] and guest['packageSha256'] == spec['packageSha256']
                 assert guest['directRouteRestored'] and guest['preflight']['hasNetworkAdapter'] is False
                 assert list(snapshots) == phases
-                if spec.get('acceptedClock'):
+                if transfer_logs:
+                    assert guest['transferLogs'] == spec['transferLogs'] and guest['redacted'] and guest['failureLogged']
+                    assert snapshots['log-first'] == snapshots['log-restart']
+                    assert guest['refusedAssetId'] in snapshots['log-refusal']['originals']
+                    assert len(guest['savedSuccessLines']) == (4 if spec['transferLogs'] == 'fixed' else 0)
+                elif spec.get('acceptedClock'):
                     assert not requests and not uploads and guest['acceptedClock'] == spec['acceptedClock']
                     assert guest['wpfSeedSha256'] == spec['files']['wpf-seed.json'] and guest['donorFilesPreserved']
                     assert guest['desktop']['clock'] > guest['originalClock']
@@ -404,7 +422,7 @@ def observe(work, out, spec, child, qmp, save, memory):
                             assert scenario['LITERAL'] in displayed.replace('\\\\', '\\'), displayed
                 receipt = dict(guest=guest, server=version, image=SERVER['SERVER'] if api is not None else None, inventories=snapshots,
                                transfers=uploads, requests=requests, guestMemoryMiB=2048)
-                if reserved or spec.get('acceptedClock'):
+                if reserved or transfer_logs or spec.get('acceptedClock'):
                     save(out / 'verified-before-shutdown.json', receipt)
                 qmp(work, 'system_powerdown')
                 assert child.wait(timeout=120) == 0
@@ -438,6 +456,7 @@ if __name__ == '__main__':
     scenarios.add_argument('--reserved-album', choices=('control', 'fixed'), help='Receive independent Immich originals alongside a reserved album title')
     scenarios.add_argument('--album-separators', action='store_true', help='Reopen a real NTFS album collision created by the previous package')
     scenarios.add_argument('--accepted-clock', choices=('split', 'split-live', 'atomic'), help='Interrupt an acknowledged upload in an imported WPF profile')
+    scenarios.add_argument('--transfer-logs', choices=('control','fixed'), help='Compare per-file upload and download activity with the real server')
     parser.add_argument('--wpf-seed', type=Path, help='Retained x64 WPF test upload receipt for the imported-profile trial')
     parser.add_argument('--previous-package', type=Path, help='Previous Windows ZIP used to create the mappings for the upgrade trial')
     parser.add_argument('--scope-hints', action='store_true', help='Check both mirror scope explanations in place of the earlier checkbox')
@@ -453,4 +472,4 @@ if __name__ == '__main__':
         parser.error('the imported key and interrupted upload trials require --wpf-seed')
     disc(args.package, args.output, args.mirror, args.scope_hints, args.library, args.filename_case,
          args.previous_package, args.scan_revision, args.key_display, args.wpf_seed, args.permission_report,
-         args.reserved_album, args.album_separators, args.accepted_clock)
+         args.reserved_album, args.album_separators, args.accepted_clock, args.transfer_logs)

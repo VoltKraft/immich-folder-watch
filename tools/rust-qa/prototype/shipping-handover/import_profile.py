@@ -185,7 +185,10 @@ def trial(root, profile, launch, ref, pins):
             selected = profile / 'logs'
             day, = selected.glob('immich-folder-watch-[0-9]*.log')
             assert day.stat().st_size and not day.read_bytes().startswith(b'Immich Folder Watch prototype activity')
-            log_check = dict(shippingName=day.name, shippingInode=day.stat().st_ino, shippingSha256=sha(day))
+            shipping_upload = f'Upload succeeded for {original} (Album: , AssetId: shipping-id).'
+            assert day.read_text().count(shipping_upload) == 1
+            log_check = dict(shippingName=day.name, shippingInode=day.stat().st_ino, shippingSha256=sha(day),
+                             shippingUpload=shipping_upload)
         assert sorted(p.name for p in profile.glob('sync-state.db*')) == ['sync-state.db']
         initial = retained_source()
         initial_rows = rows(state, immutable=True)
@@ -308,8 +311,11 @@ def trial(root, profile, launch, ref, pins):
             lines = rust_day.read_text()
             assert 'Worker: Scan finished. Uploaded 1,' in lines and 'Worker: Folder monitoring stopped.' in lines
             assert fixture['KEY'] not in lines and not (active / 'logs').exists()
+            rust_upload = f'Upload succeeded for {added} (Album: , AssetId: rust-id).'
+            assert lines.count(rust_upload) == 1 and log_check['shippingUpload'] not in lines
+            assert sum(line.endswith(rust_upload) for line in report['activity']) == 1
             log_check.update(rustName=rust_day.name, rustInode=rust_day.stat().st_ino, rustSha256AfterGui=sha(rust_day),
-                             directory=report['viewer']['directory'], originalUnchanged=True)
+                             directory=report['viewer']['directory'], originalUnchanged=True, rustUpload=rust_upload)
         assert peer.uploads == [original.read_bytes(), added.read_bytes()]
         after = rows(active / state.name, immutable=not (active / 'sync-state.db-wal').exists())
         assert after['sync_entries'][0] == initial_rows['sync_entries'][0]

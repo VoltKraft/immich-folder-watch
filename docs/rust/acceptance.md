@@ -105,6 +105,14 @@ ID and digest beside the day's Rust file. All three native editors quit
 normally.
 [Native package and daily log receipts](../status.md#keeping-the-net-and-rust-daily-logs-in-the-same-folder).
 
+On GNOME and Windows x64 at `a4696af`, Open logs displayed two uploads
+and two downloads from the previous desktop session. Each line identified
+the corresponding file and Immich asset, including photos with the same
+basename. A subsequent upload accepted by Immich but refused by the local
+mapping store produced only an error for that file. Both installed .NET
+donors retained their daily logs after the switch.
+[Native package and reopened activity results](../status.md#individual-uploads-and-downloads-in-the-activity-log).
+
 ### Ordinary desktop launch after an explicit import
 
 The `52b44ec` Linux x64 package reopened the registered .NET 3.0.4

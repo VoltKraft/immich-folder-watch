@@ -30,6 +30,8 @@ Add `--import-file-logs` to configure the original Flatpak with a relative
 `logs` folder. The signed .NET desktop creates the day's file before the
 switch. After two Rust GUI launches, compare that file's bytes and inode,
 the separate Rust log for the same day and the worker's resolved directory.
+Check that each desktop recorded its own upload once with the source path
+and asset ID. The Rust log reader must also return its new upload after restart.
 
 Add `--ordinary-launch` to open the imported copy without a profile
 argument. The fixture starts the packaged GNOME editor in the foreground

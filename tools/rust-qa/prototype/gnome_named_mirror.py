@@ -85,10 +85,10 @@ def observe_transfers(api, assigned=None):
             service.join()
 
 
-def publish(api, token, album_id, outside):
+def publish(api, token, album_id, outside, device_asset_id=None):
     headers = {'Authorization': 'Bearer ' + token}
     cmd = ['curl', '--disable', '--silent', '--show-error', '--fail', '--noproxy', '*', '--max-time', '20',
-           '--header', '@-', '--form-string', 'deviceId=independent-client', '--form-string', 'deviceAssetId=' + outside.name,
+           '--header', '@-', '--form-string', 'deviceId=independent-client', '--form-string', 'deviceAssetId=' + (device_asset_id or outside.name),
            '--form-string', 'filename=' + outside.name,
            '--form-string', 'fileCreatedAt=2025-01-02T03:04:05.000Z', '--form-string', 'fileModifiedAt=2025-01-02T03:04:05.000Z',
            '--form', 'assetData=@' + str(outside) + ';type=image/png', api.url + '/assets']

@@ -767,7 +767,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                         result = verify(app, ui, media, profile, api, login_token, api_key, library_mirror)
                     elif library_mirror:
                         import gnome_library_mirror
-                        result = gnome_library_mirror.verify(app, ui, media, profile, api, login_token, api_key)
+                        activity = library_mirror if library_mirror in ('activity', 'activity-control') else None
+                        result = gnome_library_mirror.verify(app, ui, media, profile, api, login_token, api_key, activity)
                     elif named_mirror:
                         import gnome_named_mirror
                         result = gnome_named_mirror.verify(app, ui, media, profile, api, login_token, api_key, named_mirror)
@@ -1263,7 +1264,8 @@ def main():
     real_cases.add_argument('--upload-clock', choices=('separate-control', 'atomic'),
                             help='observe the account transfer time after an accepted upload with a refused mapping')
     real_cases.add_argument('--library-mirror', nargs='?', const='ordinary',
-                            choices=('ordinary', 'reserved', 'reserved-control', 'separators', 'separators-control'),
+                            choices=('ordinary', 'reserved', 'reserved-control', 'separators', 'separators-control',
+                                     'activity', 'activity-control'),
                             help='sync the Immich library through a GNOME restart with the selected album titles')
     real_cases.add_argument('--named-mirror', choices=('explained', 'checkbox-control', 'linux-backslash',
                                                        'linux-backslash-control'),
