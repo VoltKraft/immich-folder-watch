@@ -331,6 +331,64 @@ is in `real-immich-d11bd8f-mirror-01/verified.json`. The four
 The SHA-256 of that receipt is
 `c75f5aa467672d0b5ca9346b6d9f0e3119fb841d60c30b0e3bafe0f2a9c31acc`.
 
+### Retrying a verified upload after an NTFS sharing violation
+
+On the local 2048 MiB Windows guest, use the retired MSI overlay, a new output
+directory, and the original portable ZIP for the revision being checked.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+python3 -B "$tests/real_immich.py" "$portable_zip" "$out" --cleanup-retry fixed
+python3 -B "$tests/powercut_host.py" "$out" "$retired_overlay_control"
+```
+
+In the standard user's console run `D:\run.cmd`. The [native reader](cleanup_retry_ntfs.py)
+opens the accepted photo without `FILE_SHARE_DELETE` as the in-guest HTTP
+peer verifies the original bytes. With one upload attempt allowed, the
+[watcher trial](../../cleanup_retry.py) checks the saved mapping and account
+clock while the reader is open, then closes it. It compares the original
+request, duplicate response and local removal within that same watcher.
+Two cases replace the original during verification with a different NTFS
+file of the same size and timestamp. One replacement also has identical
+bytes. Both must survive until the worker independently uploads and verifies
+the current file. A subsequent process must find the queue and folder quiet.
+The [restart trial](../../cleanup_retry_connection.py) also checks an HTTP
+503 during the original read after opening the profile in a new worker.
+The [Windows Overview check](cleanup_retry_overview.ps1) reads the active
+file error and transfer time before releasing an NTFS reader, then compares
+the recovered state and second time with SQLite in the same editor session.
+Use `--cleanup-retry control` to reproduce the earlier behavior with
+`a4696af`.
+Add `--overlap-cleanup-albums fixed` to the corrected cleanup trial to check
+the [two overlapping album sources](../../overlap_cleanup_albums.py).
+The peer refuses the replacement's first assignment to the second album.
+The photo must stay on NTFS until both albums accept its own asset ID.
+On `aba0d93` run `--overlap-cleanup-albums old` alone to observe the
+former membership and removal.
+
+The published WPF 3.0.4 application recovered in its original process
+5.81 seconds after the reader closed. It sent the original a second time,
+received the same asset ID and removed the NTFS file while its original
+bytes and album membership remained at the peer. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/cleanup-wpf-03/verified.json`.
+The older Rust package instead retained the file and showed ten consecutive
+failed reports after the reader closed. Its one-shot result also omitted the
+account time that SQLite had already saved. See `cleanup-retry-control-02/verified.json`
+under the same evidence directory.
+
+On `2261254`, `uploadAll` and `uploadNew` each recovered about five seconds
+after release in the original watcher. Both replacement trials retained the
+parked original. The file at the watched name survived until its own upload
+and original comparison, including the byte-identical replacement. The
+Windows Overview showed the saved account time and the file error together,
+then cleared the error and displayed the later time. The HTTP 503 at restart
+was followed by a successful original read. In the two-album case the HTTP
+403 preserved the replacement locally. After recovery the parent album
+contained both assets and the child album contained only the replacement.
+See `cleanup-final-01/verified.json` in the same directory (SHA-256
+`cef3f551ecbc5889617bfcb45811c6f34542cde002f551aeb21bf3f900d982d4`).
+The older child-album membership is in `cleanup-overlap-control-01/verified.json`.
+
 ### Per-file upload and download activity on Windows
 
 Prepare a read-only test DVD from the Windows x64 ZIP. Run it on the stopped
@@ -663,6 +721,14 @@ each Quit returned the original PNG and the same sole asset in
 **Windows Camera**. The report
 `artifacts/rust/local-windows-server-2025-x64/20261202/real-immich/verified.json`
 has SHA-256 `51783a27eb08bd8860031fd71318957bc68442a580e86ea66daacee4122bd07e`.
+
+The `2261254` package repeated this first launch on a fresh Windows overlay.
+Immich 3.4.2 accepted one 378-byte PNG. After the second desktop launch,
+**Windows Camera** held the same single asset and its original bytes.
+The saved configuration, account time and NTFS identity were unchanged.
+Both editors exited normally and Windows shut down cleanly. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/cleanup-final-immich-01/verified.json`
+(SHA-256 `3e3fe23508b9955feef1f637770db40a9d74cba279dbdf77f033ea13517bde5a`).
 
 ### Receive a newly published album original on the Windows desktop
 

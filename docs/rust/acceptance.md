@@ -690,6 +690,16 @@ installed .NET writer still needs exclusion across upgrades and rollback.
 
 ### Portable x64 inbox protection and tray status
 
+The x64 prototype at `2261254` can recover an uploaded inbox file left
+behind by a temporary OS error. Both the GNOME and local Windows desktops
+showed the recorded transfer time while unlink was blocked. The same
+worker later verified the server original and removed the inbox copy.
+A second eligible upload
+folder receives the freshly confirmed asset ID when a replacement has the
+same length and timestamp. HTTP 403 on that assignment preserved the
+local replacement and the previous mapping.
+[Package trials and results](../status.md#retrying-local-cleanup-after-an-acknowledged-upload).
+
 The two portable archives use `0184a2370ce0d5fe4850fc4cbf9d50348df3015c`.
 For an upload folder with deletion enabled, the worker requires an identified
 active asset, its complete original and any requested album assignment

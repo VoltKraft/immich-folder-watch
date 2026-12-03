@@ -14,12 +14,17 @@ HERE = Path(__file__).resolve().parent
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
+    parser.add_argument("--cleanup-retry", choices=("recover", "stuck-control"),
+                        help="exercise the verified inbox cleanup with a separate native watch quota")
     args = parser.parse_args()
+    trial = "cleanup_retry.py" if args.cleanup_retry else "native_watch.py"
+    scripts = [trial, "worker_flow.py"]
+    if args.cleanup_retry:
+        scripts.extend(["accepted_clock.py", "upload_new_stop.py"])
     with tempfile.TemporaryDirectory(prefix="ifw-native-watch-") as temporary:
         payload = Path(temporary)
         inputs = {}
-        for original, name in [(args.worker, "worker"), (HERE / "native_watch.py", "native_watch.py"),
-                               (HERE / "worker_flow.py", "worker_flow.py")]:
+        for original, name in [(args.worker, "worker"), *((HERE / name, name) for name in scripts)]:
             target = payload / name
             shutil.copyfile(original, target)
             target.chmod(0o555 if name == "worker" else 0o444)
@@ -32,7 +37,8 @@ def main():
             "--pids-limit=96", "--memory=384m", "--cpus=1", "--env", "HOME=/tmp",
             "--tmpfs", "/tmp:rw,nodev,nosuid,noexec,size=128m,mode=1777",
             "--volume", f"{payload}:/trial:ro,Z", IMAGE,
-            "python", "-IB", "/trial/native_watch.py", "/trial/worker",
+            "python", "-IB", "/trial/" + trial, "/trial/worker",
+            *(["--expected", args.cleanup_retry] if args.cleanup_retry else []),
         ], check=True, stdout=subprocess.PIPE, text=True, timeout=150)
         print(json.dumps({"image": IMAGE, "uid": 65532, "inputs": inputs, **json.loads(result.stdout)}, indent=2))
 

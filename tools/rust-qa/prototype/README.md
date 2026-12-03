@@ -478,6 +478,56 @@ a SQLite insert refusal with the released .NET 3.0.4 worker.
 The [local Windows procedure](shipping-handover/windows/README.md#interrupt-an-acknowledged-upload-in-an-imported-wpf-profile)
 also exercises the imported WPF transfer history and the ordinary editor.
 
+### Retrying local deletion after a verified upload
+
+Use the packaged desktop and worker from one revision. On Linux, run as
+an ordinary user who cannot unlink a file in a directory with mode
+`0500`. Use a fresh output directory for each GNOME run.
+
+```sh
+python3 -B tools/rust-qa/prototype/cleanup_retry.py "$worker" --output "$out/cleanup.json"
+python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$desktop" --cleanup-retry recover --output "$out/gnome-cleanup"
+```
+
+The worker trial sets one attempt, interrupts the first original-file
+response, and removes directory write access. After observing the error
+and reading the committed transfer time, it restores access. Compare
+the retry with an ordinary successful upload and a second case where an
+independent file replaces the original while the verification response
+is in flight. Both files have the same size and modification time. The
+observer holds the replacement's own upload response and checks both
+file identities before allowing cleanup. It repeats that test with
+identical bytes in the independent file. It also checks `uploadNew`
+and a normal restart. The local Windows runner supplies an NTFS reader
+that temporarily denies delete sharing to the same worker trial.
+
+If the Linux user has exhausted their native watch quota, use
+`python3 -IB tools/rust-qa/prototype/native_watch_container.py "$worker" --cleanup-retry recover`
+to run these worker cases on the same kernel with a separate unprivileged UID.
+
+Run `python3 -B tools/rust-qa/prototype/cleanup_retry_connection.py "$worker"`
+to reopen an `uploadNew` profile with a recorded upload, one attempt and
+a 120-second scan interval. The watcher retries a temporarily refused
+original before the next scheduled scan. Use `--old-package` for the control.
+
+Run `python3 -B tools/rust-qa/prototype/overlap_cleanup_albums.py "$worker"`
+to check a replacement selected through two upload folders. The files have
+the same name, size and timestamp but different contents. The peer refuses
+the replacement's admission to the second album on its first attempt.
+Compare the original and replacement asset IDs, the preserved file and
+mapping, and both album memberships after recovery. On `aba0d93` use
+`--old-package` to observe the earlier photo entering the second album.
+On Linux, add `--real-immich` to retrieve both distinct originals from
+disposable Immich 3.4.2 and compare each album's returned asset IDs.
+
+The GNOME trial selects a folder through the chooser, enables local
+deletion in the editor and uploads a PNG to an album on disposable
+Immich 3.4.2. Compare the overview time with SQLite while the deletion
+is blocked. Release the restriction and verify the duplicate response,
+original bytes, album membership, watcher PID and quiet desktop restart.
+For the previous package at `a4696af` use `--expected stuck-control` in
+the worker trial and `--cleanup-retry stuck-control` in the desktop trial.
+
 ### Read individual transfers after restarting the desktop
 
 On GNOME run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --library-mirror activity`.

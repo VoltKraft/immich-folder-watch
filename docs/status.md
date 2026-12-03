@@ -2,6 +2,116 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Retrying local cleanup after an acknowledged upload
+
+The portable x64 worker at `2261254` records a successful upload and
+displays its time even when the OS prevents the subsequent local deletion.
+With monitoring active, it retries after about five seconds. Before removing
+the inbox copy, it uploads the current file, checks the returned asset's
+original bytes, confirms the album assignments and checks that the file
+still identifies the same object. **Scan once** reports the OS error and
+returns. [Operator guide](rust/prototype.md) ·
+[Native test procedures](../tools/rust-qa/prototype/README.md#retrying-local-deletion-after-a-verified-upload).
+
+The signed .NET 3.0.4 Linux worker recovered after 5.67 seconds and the
+published WPF desktop recovered on NTFS after 5.81 seconds. The older
+Rust watcher stayed stuck on each OS. Ten deletion tests against the
+released Linux assemblies also passed. See the [earlier package controls](#individual-uploads-and-downloads-in-the-activity-log),
+`artifacts/rust/prototype/aba0d93/checks/shipping-cleanup/verified.json` and
+`artifacts/rust/local-windows-server-2025-x64/20261203/cleanup-wpf-03/verified.json`.
+
+On GNOME Wayland, the ordinary desktop showed one upload and one failed
+cleanup. Its transfer time agreed with SQLite while the folder was still
+read-only. After write access returned, the same watcher removed the file
+in 4.61 seconds. Immich 3.4.2 returned one creation and one duplicate for
+the same original. After a normal desktop restart the album still held
+one photo and no transfer ran. See `gnome-cleanup/result.json` in
+`artifacts/rust/prototype/2261254/` (SHA-256
+`66f812654ea4a1ddc47eb3c3645342f98cc726f715e0c8d22f4732bf68c6ef8f`).
+
+On the local Windows Server 2025 x64 desktop a reader held the file open
+without delete sharing. Overview reported the upload, the saved time
+and the NTFS error. The same watcher cleared the error after the reader
+closed. The native worker recovered in 5.06 seconds for **Upload all**
+and 5.03 seconds for **Upload new**. A replacement kept its own NTFS
+identity until its bytes and album were confirmed. A refused second
+album assignment retained the file and SQLite state until recovery.
+The 2,048 MiB guest shut down cleanly. The receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261203/cleanup-final-01/verified.json`
+(SHA-256 `cef3f551ecbc5889617bfcb45811c6f34542cde002f551aeb21bf3f900d982d4`).
+
+A separate ordinary first launch on that VM uploaded one 378-byte photo
+to disposable Immich 3.4.2. After the second desktop launch the Windows
+Camera album retained one asset with the original bytes. Its NTFS identity,
+stored transfer time and configuration stayed the same. Both desktops
+quit normally. See `cleanup-final-immich-01/verified.json` in the same
+Windows evidence directory (SHA-256
+`3e3fe23508b9955feef1f637770db40a9d74cba279dbdf77f033ea13517bde5a`).
+
+With native Linux filesystem notifications, both upload modes recovered
+in about five seconds. A replacement with the same size and timestamp
+stayed until its own confirmation, including a byte-identical replacement
+with a new inode. An unavailable remote original (HTTP 503) left the
+stored transfer time intact and was retried after 5.01 seconds with a
+120-second scan interval. With a one-file batch, a still-blocked older
+file let a second overdue cleanup finish after the worker resumed.
+The packaged worker also passed the ordinary stop, final inventory,
+signed overlapping-folder and older duplicate-mapping regressions.
+See `checks/cleanup-retry-linux.json`, `checks/reopened-cleanup-unavailable.json`
+and `checks/fair-cleanup.json` in the revision directory.
+
+On disposable Immich 3.4.2, two named folders selected a photo and its
+same-size, same-time replacement. The parent album kept both photos and
+the child album received only the replacement. Both remote originals
+matched the input bytes. On `aba0d93` the child had received the earlier
+photo. A separate peer refused the second assignment with HTTP 403. The
+new package retained the local replacement, the old SQLite mapping and
+the account clock until a later successful scan. See
+`checks/overlap-albums-immich.json` and `checks/overlap-albums.json`.
+
+The guided GNOME import also passed. The signed .NET 3.0.4 Flatpak
+uploaded one photo, Rust reopened the imported profile and uploaded a
+second, and the returning .NET desktop read both mappings. Each original
+was sent once. The original .NET daily log kept its inode and bytes.
+See `gnome-guided-dotnet-return/result.json` (SHA-256
+`27ac54139d08a4bd5535b985473c7ee22f3a251ff3707d599ca64b5073460aa3`).
+
+All 84 regular application tests and the four separately configured TLS tests
+passed. Rustfmt, first-party Clippy and the workspace dependency check passed.
+An independent review checked the confirmed ID, file verification and refusal
+path. It found no blocking issue in this change.
+
+Both archives are under `artifacts/rust/prototype/2261254/`. Repacking the
+same inputs reproduced each archive byte for byte. All seven Linux and
+eight Windows manifest entries matched.
+
+- `linux-x64/immich-folder-watch-linux-x64.tar.gz` has SHA-256 `7a8e26dee5cce20b4077b9df2ea4d2f1540c4f771d483c28904d294f531a3025`.
+- `windows-x64/immich-folder-watch-windows-x64.zip` has SHA-256 `7438ad01ed03e760099f6fde02f53b91383cce5d8037a26d40388aee1317e8c9`.
+
+CodeQL analyzed the exact packaged revision with 40 queries per target.
+The source digests matched all 193 Rust files on both targets and extraction
+reported zero errors. Windows reported zero findings. The Linux gate failed
+on the two previously deferred HTTP Digest proxy findings at lines 28 and
+29 of `digest_proxy.rs`. See `checks/hosted-2261254-verified.json`
+(SHA-256 `7d1221789340b453a9eafb364e851889aa60af870448d35fafe74735b1bb7204`).
+[Static analysis for the packaged source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47039689724).
+
+The separate combined Windows integration profile still stops at its
+older pinned first-party `project-sources.json`. Both x64 and ARM64
+reported the same selection mismatch at `a4696af` and `2261254`.
+The portable x64 worker and desktop used their own compiler runs.
+[x64 combined-profile run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47039682220) ·
+[ARM64 combined-profile run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47039682315).
+
+The next observed desktop issue is live per-file activity on GNOME. With
+**Open logs** already showing the previous session, a new upload reached
+the peer and the worker saved its path and asset ID. The open viewer
+missed the line in eight observations over 7.4 seconds. Closing and
+reopening the viewer displayed the exact saved line with the same watcher
+and unsaved settings draft. The shipping GNOME viewer refreshes the session
+buffer every second. See `gnome-current-log/result.json` and
+`gnome-current-log/screens.json` in the same revision.
+
 ### Individual uploads and downloads in the activity log
 
 The `a4696af` worker writes an Information entry after it commits a
@@ -83,8 +193,8 @@ HTTP Digest proxy hashes in `digest_proxy.rs` at lines 28 and 29. See
 `2b047fc6c25f26b98805f197c6001773ffbed7a1eaff7bc0c530064c40dee98c`).
 [Static analysis for the packaged source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47034232732).
 
-The next x64 issue is retrying **Permanently delete local files after verified
-upload**. On Linux, with one attempt configured, both `a4696af` and the
+The earlier x64 packages could get stuck on **Permanently delete local files
+after verified upload**. On Linux, with one attempt configured, both `a4696af` and the
 preceding package retained the matching file and SQLite row when the
 directory temporarily lost write permission. After permission was
 restored, the new worker still reported the failure for 15 polls over
@@ -103,9 +213,9 @@ restart received the same asset ID, checked its original bytes and removed
 the local file and mapping. The peer retained one asset. See
 `cleanup-retry-01/verified.json` in the Windows evidence directory
 (SHA-256 `1738fb7fe68fbf202ce7eb072af070d36a4d89ce8eafbcb12e6bdcfbd35f632c`).
-For the fix, repeat both trials in the same worker after releasing the
-restriction, retain an independent replacement and verify the account
-time while cleanup is pending.
+The [subsequent cleanup trials](#retrying-local-cleanup-after-an-acknowledged-upload)
+cover the same watcher, an independent replacement and the account time
+while cleanup is pending.
 
 ### Transfer history after an acknowledged upload
 

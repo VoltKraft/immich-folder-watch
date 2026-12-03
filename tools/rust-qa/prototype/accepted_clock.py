@@ -32,6 +32,11 @@ def digest(data):
 
 class ClockPeer(Peer):
     """The peer survives the worker's termination and returns one ID per original."""
+    expected_photos = ((FILENAME, ORIGINAL), ('existing.jpg', SEED))
+
+    def check_duplicate(self, saved, submitted):
+        assert saved == submitted
+
     def request(self):
         s = self.server
         if self.headers.get('x-api-key') != s.key:
@@ -47,12 +52,12 @@ class ClockPeer(Peer):
             data = photo.get_payload(decode=True)
             asset = digest(data)
             filename = photo.get_filename()
-            assert (filename, data) in ((FILENAME, ORIGINAL), ('existing.jpg', SEED))
+            assert (filename, data) in self.expected_photos
             metadata = dict(originalFileName=filename, fileCreatedAt=parts['fileCreatedAt'].get_content().strip(),
                             fileModifiedAt=parts['fileModifiedAt'].get_content().strip())
             duplicate = asset in s.assets
             if duplicate:
-                assert s.assets[asset] == (data, metadata)
+                self.check_duplicate(s.assets[asset], (data, metadata))
             else:
                 s.assets[asset] = (data, metadata)
             status, code = ('duplicate', 200) if duplicate else ('created', 201)
@@ -97,8 +102,8 @@ class ClockPeer(Peer):
 
 
 @contextmanager
-def running_peer(port, key):
-    with ThreadingHTTPServer(('127.0.0.1', port), ClockPeer) as peer:
+def running_peer(port, key, *, handler=ClockPeer):
+    with ThreadingHTTPServer(('127.0.0.1', port), handler) as peer:
         peer.key, peer.assets, peer.members = key, {}, set()
         peer.posts, peer.reads, peer.assignments, peer.unexpected = [], [], [], []
         peer.received, peer.release = threading.Event(), threading.Event()

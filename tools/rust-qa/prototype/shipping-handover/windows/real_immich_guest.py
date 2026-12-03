@@ -79,6 +79,9 @@ def trial(work, server, spec):
         shutil.copyfile(DISC / disc_name, work / exe)
     def describe():
         return json.loads(subprocess.check_output([work / WIN['WORKER'], '--profile', profile, 'describe'], timeout=20))
+    if spec.get('cleanupRetry') or spec.get('cleanupAlbums'):
+        scenario = runpy.run_path(str(DISC / 'cleanup_retry_ntfs.py'))
+        return scenario['guest_trial'](work / WIN['WORKER'], work, spec.get('cleanupRetry'), spec.get('cleanupAlbums'))
     if spec.get('acceptedClock'):
         scenario = runpy.run_path(str(DISC / 'accepted_clock_wpf.py'))
         return scenario['guest_trial'](work, profile, spec, WIN)
@@ -197,7 +200,8 @@ def main():
             assert hashlib.file_digest(stream, 'sha256').hexdigest() == digest
     # The WPF copy reconnects to its original loopback peer and saved port.
     # A second listener here could reuse that port on Windows.
-    own_peer = spec.get('keyDisplay') == 'imported' or spec.get('permissionReport') or spec.get('acceptedClock')
+    own_peer = (spec.get('keyDisplay') == 'imported' or spec.get('permissionReport')
+                or spec.get('acceptedClock') or spec.get('cleanupRetry') or spec.get('cleanupAlbums'))
     relay = nullcontext(None) if own_peer else ThreadingHTTPServer(('127.0.0.1', 0), Relay)
     with relay as server, tempfile.TemporaryDirectory() as work, subprocess.Popen([*WIN['PS'], PORT], text=True,
             encoding='ascii', stdin=subprocess.PIPE, stdout=subprocess.PIPE) as pipe:

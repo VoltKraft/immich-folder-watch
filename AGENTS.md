@@ -159,6 +159,12 @@ For an [upload accepted before the local mapping](tools/rust-qa/prototype/README
 observe the original at the peer before stopping the worker. Compare the
 returned duplicate ID with the first remote asset, its album and the local
 mapping, and count the bodies actually sent on retry.
+For [local cleanup after upload](tools/rust-qa/prototype/README.md#retrying-local-deletion-after-a-verified-upload),
+restore write access or release the NTFS reader in the running watcher. Check
+the transfer time while cleanup is pending, the original and a replacement at
+the same name, and a temporary refusal of the server original after restart.
+When both overlapping sources request cleanup, [check the album IDs](tools/rust-qa/prototype/overlap_cleanup_albums.py)
+after a same-size, same-time replacement and after a refused assignment.
 For [transfer history after the server reply](tools/rust-qa/prototype/README.md#transfer-history-after-immich-returns-the-asset-id),
 compare the previous worker's two SQLite commits with a refused mapping on
 the current package. Check both the upload and the published download on
