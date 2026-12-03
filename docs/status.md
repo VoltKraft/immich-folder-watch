@@ -4,6 +4,15 @@
 
 ### Literal backslashes in Linux album directories
 
+The Linux prototype now selects a native subfolder for each distinct
+backslash or underscore spelling. For existing Rust mirrors, automatic
+migration compares the mapped files with the Immich originals and checks
+the memberships again before renaming. A private profile receipt bridges
+the filesystem move and SQLite commit. Recovery verifies the selected
+folder, files, content and account mapping before sync continues.
+[Operator guide](rust/prototype.md#prototype-limitations) ·
+[Native comparison and recovery trials](../tools/rust-qa/prototype/README.md#backslashes-in-linux-album-directories).
+
 On GNOME against isolated Immich 3.4.2, the `c432f31` package treated
 `Family\2026` and `Family_2026` as one conflicting directory. It
 downloaded only the unassigned photo. Restart reported one unchanged file
@@ -106,10 +115,9 @@ the unassigned original and all three healthy album originals. It preserved
 the literal backslash in `Family\2026`, kept `Family_2026` separate and
 used `Trips_2026` for `Trips/2026`. The private peer observed four original
 requests and zero mutations. See `checks/signed-reserved-albums.json`.
-The next Linux compatibility issue is preserving distinct literal
-backslash and underscore album titles when opening a previously mapped
-Rust or .NET library. The prototype still flattens ordinary backslashes
-in album directory names. [Operator guide](rust/prototype.md#prototype-limitations).
+The `c432f31` Rust package still flattened ordinary backslashes in album
+directory names. The [Linux album directory comparison](#literal-backslashes-in-linux-album-directories)
+records the subsequent work on Rust and .NET profile handover.
 
 The local Windows Server 2025 x64 desktop reproduced the first-scan
 failure with the same three-photo inventory. Correcting the title and

@@ -21,6 +21,8 @@ compile_error!("safe-fs requires Linux or Windows on x86_64 or aarch64");
 #[cfg(target_os = "linux")]
 #[path = "linux.rs"]
 mod native;
+#[cfg(target_os = "linux")]
+pub use native::AlbumMoveContents;
 
 mod staging;
 pub use staging::{Download, PublishError};
@@ -777,6 +779,102 @@ impl TimeRepairFile {
 #[cfg(test)]
 mod identity_tests {
     use super::*;
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn recovery_finds_only_the_pinned_album_in_a_private_transaction() {
+        use std::{
+            fs,
+            os::unix::fs::{DirBuilderExt, PermissionsExt, symlink},
+        };
+        let fixture = test_support::Synthetic::new();
+        let root = fixture.root();
+        let visible = fixture.0.join("original");
+        fs::create_dir(&visible).unwrap();
+        fs::write(visible.join("photo"), b"original").unwrap();
+        let identity = root
+            .open_directory(OsStr::new("original"))
+            .unwrap()
+            .directory_identity()
+            .unwrap()
+            .to_bytes();
+        let outer = ".ifw-internal-1234567890abcdef1234567890abcdef";
+        let inner = ".ifw-internal-abcdef0123456789abcdef0123456789";
+        let transaction = Path::new(outer).join(inner);
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(fixture.0.join(outer))
+            .unwrap();
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(fixture.0.join(&transaction))
+            .unwrap();
+        let relative = transaction.join("album");
+        let staged = fixture.0.join(&relative);
+        fs::rename(&visible, &staged).unwrap();
+        fs::create_dir(&visible).unwrap();
+        fs::write(visible.join("photo"), b"replacement").unwrap();
+        assert_eq!(
+            root.staged_album_location(&identity, 3).unwrap(),
+            Some(relative)
+        );
+        assert!(root.staged_album_location(&identity, 1).is_err());
+        let replacement = root
+            .open_directory(OsStr::new("original"))
+            .unwrap()
+            .directory_identity()
+            .unwrap()
+            .to_bytes();
+        assert_eq!(root.staged_album_location(&replacement, 3).unwrap(), None);
+        fs::set_permissions(
+            fixture.0.join(&transaction),
+            fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
+        assert_eq!(root.staged_album_location(&identity, 3).unwrap(), None);
+        fs::set_permissions(
+            fixture.0.join(transaction),
+            fs::Permissions::from_mode(0o700),
+        )
+        .unwrap();
+        let saved = fixture.0.join("saved");
+        fs::rename(&staged, &saved).unwrap();
+        symlink(&saved, &staged).unwrap();
+        assert_eq!(root.staged_album_location(&identity, 4).unwrap(), None);
+        assert_eq!(fs::read(saved.join("photo")).unwrap(), b"original");
+        assert_eq!(fs::read(visible.join("photo")).unwrap(), b"replacement");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn an_album_move_accepts_only_empty_private_transaction_containers() {
+        use std::{
+            fs,
+            os::unix::fs::{DirBuilderExt, PermissionsExt, symlink},
+        };
+        let fixture = test_support::Synthetic::new();
+        let root = fixture.root();
+        fs::write(fixture.0.join("photo.jpg"), b"original").unwrap();
+        let cache = fixture
+            .0
+            .join(".ifw-internal-1234567890abcdef1234567890abcdef");
+        fs::DirBuilder::new().mode(0o700).create(&cache).unwrap();
+        let held = root.observe_album_move(1, 2).unwrap();
+        held.verify(&root).unwrap();
+        assert!(root.observe_album_move(1, 1).is_err());
+        fs::set_permissions(&cache, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(held.verify(&root).is_err());
+        fs::set_permissions(&cache, fs::Permissions::from_mode(0o700)).unwrap();
+        fs::write(cache.join("keep"), b"unrelated").unwrap();
+        assert!(held.verify(&root).is_err());
+        fs::rename(&cache, fixture.0.join(".ifw-internal-other")).unwrap();
+        symlink(fixture.0.join(".ifw-internal-other"), &cache).unwrap();
+        assert!(held.verify(&root).is_err());
+        fs::remove_file(&cache).unwrap();
+        fs::remove_dir_all(fixture.0.join(".ifw-internal-other")).unwrap();
+        fs::DirBuilder::new().mode(0o700).create(&cache).unwrap();
+        assert!(held.verify(&root).is_err());
+    }
 
     #[test]
     fn a_shared_walk_budget_counts_hidden_names_and_compares_linked_files() {

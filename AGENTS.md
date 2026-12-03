@@ -56,6 +56,11 @@ check the selected bytes, persisted asset ID and filename on both native filesys
 For [albums sharing a local directory](tools/rust-qa/prototype/README.md#albums-sharing-a-local-directory),
 check independent uploads and downloads, the original directory identity after the titles diverge,
 and the owned album after a local directory replacement.
+For [backslashes in Linux album directories](tools/rust-qa/prototype/README.md#backslashes-in-linux-album-directories),
+compare the signed .NET import with the upgrade of a real older Rust mirror.
+Check both album IDs, the original directory and file identities, and retention
+of the old mappings while another process holds the SQLite writer. Check
+the private recovery receipt against a same-size replacement after restart.
 For [reserved album titles](tools/rust-qa/prototype/README.md#reserved-album-titles-in-the-library-mirror),
 check independent downloads and the previously mapped folder through a
 remote rename, a cold restart and recovery on GNOME and the local NTFS guest.

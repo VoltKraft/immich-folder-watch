@@ -19,6 +19,7 @@ use std::sync::Arc;
 pub struct AlbumSession {
     generation: Arc<()>,
     revoked: usize,
+    native_directories: bool,
 }
 
 impl AlbumSession {
@@ -26,11 +27,19 @@ impl AlbumSession {
         self.revoked
     }
 
+    /// Use checked native Linux media-directory components in a case-sensitive
+    /// worker. The shipping storage interface keeps its portable key contract.
+    pub fn with_native_directories(mut self) -> Self {
+        self.native_directories = cfg!(target_os = "linux");
+        self
+    }
+
     fn location(&self, source: MappingSource, directory: String) -> Location {
         Location {
             generation: self.generation.clone(),
             source,
             directory,
+            native_directories: self.native_directories,
         }
     }
 }
@@ -39,6 +48,7 @@ pub(super) struct Location {
     generation: Arc<()>,
     source: MappingSource,
     directory: String,
+    native_directories: bool,
 }
 
 pub(super) enum Job {
@@ -176,7 +186,7 @@ impl State {
                 reply,
                 self.with_session(db, mode, location, |access| {
                     bounded(&id)?;
-                    let new = directory_key(access.mode, &new)?;
+                    let new = access.directory_key(&new)?;
                     access.transact(true, |store, key| {
                         let store =
                             store.ok_or(HistoryError::Album(AlbumError::OwnershipChanged))?;
@@ -206,6 +216,7 @@ impl State {
         Ok(AlbumSession {
             generation,
             revoked: revoked.removed,
+            native_directories: false,
         })
     }
 
@@ -259,6 +270,18 @@ struct SessionAccess<'a> {
 }
 
 impl SessionAccess<'_> {
+    fn native_linux(&self) -> bool {
+        self.location.native_directories && matches!(self.mode, PathMode::Sensitive)
+    }
+
+    fn directory_key(&self, name: &str) -> Result<String, HistoryError> {
+        bounded(name)?;
+        validate_directory(name, self.native_linux()).map_err(album_error)?;
+        let key = self.mode.key(name);
+        bounded(&key)?;
+        Ok(key)
+    }
+
     fn transact<T>(
         self,
         write: bool,
@@ -267,7 +290,8 @@ impl SessionAccess<'_> {
         // Resolve logical arguments before a valid request competes for SQLite's writer lock.
         let source = self.mode.key(&self.location.source.path);
         bounded(&source)?;
-        let directory = directory_key(self.mode, &self.location.directory)?;
+        let directory = self.directory_key(&self.location.directory)?;
+        let native_linux = self.native_linux();
         let key = AlbumKey {
             account_scope: &self.authority.account,
             source_key: &source,
@@ -290,7 +314,7 @@ impl SessionAccess<'_> {
         let result = operation(
             self.authority
                 .bounded_indexes
-                .then(|| store.projected_keys()),
+                .then(|| store.projected_keys(native_linux)),
             key,
         )?;
         tx.commit()?;
@@ -365,12 +389,4 @@ fn bounded(value: &str) -> Result<(), HistoryError> {
     } else {
         Err(HistoryError::MappingReadLimit)
     }
-}
-
-fn directory_key(mode: PathMode<'_>, name: &str) -> Result<String, HistoryError> {
-    bounded(name)?;
-    validate_directory(name).map_err(album_error)?;
-    let key = mode.key(name);
-    bounded(&key)?;
-    Ok(key)
 }

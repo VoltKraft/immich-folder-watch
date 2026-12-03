@@ -31,6 +31,47 @@ fn binding(db: &Connection) -> (i64, String, String, String) {
     .unwrap()
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn native_album_session_distinguishes_linux_separators_and_keeps_reserved_names_closed() {
+    let db = Database::new();
+    let observer = db.open();
+    let worker = StorageWorker::start(db.open()).unwrap();
+    let handle = worker.handle();
+    let portable = begin(&handle, ICU);
+    let native = portable.clone().with_native_directories();
+    let source = source(ACCOUNT, "here", ICU);
+    let get = |session: &AlbumSession, directory: &str| {
+        receive(handle.try_get_owned_album(session, source.clone(), directory.into()))
+    };
+    let literal = r"Family\2026";
+    assert!(get(&portable, literal).is_err());
+    for rejected in [
+        r"Family\.ifw-internal-secret",
+        "Family/2026",
+        ".",
+        "..",
+        "Bad\0Name",
+    ] {
+        assert!(get(&native, rejected).is_err());
+    }
+    receive(handle.try_save_owned_album(&native, source.clone(), literal.into(), "album".into()))
+        .unwrap();
+    assert_eq!(binding(&observer).2, literal);
+    assert_eq!(get(&native, literal).unwrap().as_deref(), Some("album"));
+    assert_eq!(get(&native, "Family_2026").unwrap(), None);
+    receive(handle.try_move_owned_album(
+        &native,
+        source.clone(),
+        literal.into(),
+        r"Family\2027".into(),
+        "album".into(),
+    ))
+    .unwrap();
+    assert_eq!(binding(&observer).2, r"Family\2027");
+    worker.shutdown().unwrap();
+}
+
 #[test]
 fn current_case_table_selects_both_physical_keys_after_revoke() {
     use LegacyTextProfile::*;

@@ -2,14 +2,14 @@ use super::staging::transaction_name;
 use super::{
     Directory, EntryKind, FileAccess, FileIdentity, ObjectInfo, PublishError, VerifiedFile, denied,
 };
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::ffi::{CString, OsStr, OsString, c_char, c_int};
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read};
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::OpenOptionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 // Linux UAPI differs between x86_64 and arm64 for these two flags.
@@ -65,11 +65,13 @@ struct Statx {
     _size_blocks_times_and_rdev: [u64; 12],
     device_major: u32,
     device_minor: u32,
-    _remaining: [u64; 14],
+    mount_id: u64,
+    _remaining: [u64; 13],
 }
 
 const _: () = assert!(size_of::<Statx>() == 256);
 const _: () = assert!(std::mem::offset_of!(Statx, device_major) == 136);
+const _: () = assert!(std::mem::offset_of!(Statx, mount_id) == 144);
 const _: () = assert!(std::mem::offset_of!(Statx, inode) == 32);
 
 unsafe extern "C" {
@@ -418,7 +420,186 @@ pub(super) fn change_stamp(file: &File) -> io::Result<[u8; 16]> {
     Ok(stamp)
 }
 
+/// Pins the exact empty private containers that may accompany verified
+/// originals during a Linux album-directory move.
+pub struct AlbumMoveContents {
+    containers: HashMap<OsString, File>,
+    expected_files: usize,
+    entry_limit: usize,
+}
+
+impl AlbumMoveContents {
+    /// Repeat the complete bounded inspection. A newly substituted empty
+    /// directory at the same internal name cannot inherit the original pin.
+    pub fn verify(&self, dir: &Directory) -> io::Result<()> {
+        let current = dir.observe_album_move(self.expected_files, self.entry_limit)?;
+        if self.containers.len() != current.containers.len() {
+            return Err(denied("the private album containers changed"));
+        }
+        for (name, pin) in &self.containers {
+            let now = current
+                .containers
+                .get(name)
+                .ok_or_else(|| denied("a private album container moved"))?;
+            if info(pin)?.identity != info(now)?.identity {
+                return Err(denied("a private album container was replaced"));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn transaction_component(name: &OsStr) -> bool {
+    name.as_bytes()
+        .strip_prefix(super::INTERNAL_PREFIX)
+        .is_some_and(|s| s.len() == 32 && s.iter().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f')))
+}
+
+fn transaction_names(parent: &File, remaining: &mut usize) -> io::Result<Vec<OsString>> {
+    let mut names = Vec::new();
+    enumerate(parent, |name| {
+        *remaining = remaining
+            .checked_sub(1)
+            .ok_or_else(|| denied("album recovery search limit reached"))?;
+        if transaction_component(&name) {
+            names.push(name);
+        }
+        Ok(())
+    })?;
+    Ok(names)
+}
+
+fn recovery_directory(
+    parent: &File,
+    name: &OsStr,
+    mount: u64,
+    private: bool,
+) -> io::Result<Option<File>> {
+    let pin = match open_at(parent, name, O_PATH | O_DIRECTORY) {
+        Ok(pin) => pin,
+        Err(e)
+            if matches!(
+                e.kind(),
+                io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+            ) =>
+        {
+            return Ok(None);
+        }
+        Err(e) => return Err(e),
+    };
+    if stat_handle(&pin, 0x1000)?.mount_id != mount {
+        return Ok(None);
+    }
+    if private {
+        match require_private(&pin) {
+            Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Ok(None),
+            result => result?,
+        }
+    }
+    Ok(Some(pin))
+}
+
 impl Directory {
+    /// Locate an interrupted two-step album rename below this held Linux directory.
+    /// Both generated transaction directories must still be private and every
+    /// component must share the root mount. The limit covers all enumerated names.
+    /// The relative path is an observation for recovery; this call moves no entries.
+    pub fn staged_album_location(
+        &self,
+        expected: &[u8; 24],
+        entry_limit: usize,
+    ) -> io::Result<Option<PathBuf>> {
+        let root = &self.0.file;
+        let mount = stat_handle(root, 0x1000)?.mount_id;
+        let mut remaining = entry_limit;
+        let album = OsStr::new("album");
+        for outer in transaction_names(root, &mut remaining)? {
+            let Some(container) = recovery_directory(root, &outer, mount, true)? else {
+                continue;
+            };
+            for inner in transaction_names(&container, &mut remaining)? {
+                let Some(transaction) = recovery_directory(&container, &inner, mount, true)? else {
+                    continue;
+                };
+                let Some(original) = recovery_directory(&transaction, album, mount, false)? else {
+                    continue;
+                };
+                if &info(&original)?.identity.to_bytes() != expected {
+                    continue;
+                }
+                for (parent, name, held, private) in [
+                    (&transaction, album, &original, false),
+                    (&container, inner.as_os_str(), &transaction, true),
+                    (root, outer.as_os_str(), &container, true),
+                ] {
+                    let current = recovery_directory(parent, name, mount, private)?
+                        .ok_or_else(|| denied("the staged album path changed during inspection"))?;
+                    if info(&current)?.identity != info(held)?.identity {
+                        return Err(denied("the staged album path changed during inspection"));
+                    }
+                }
+                return Ok(Some(Path::new(&outer).join(&inner).join(album)));
+            }
+        }
+        Ok(None)
+    }
+
+    /// Count regular files before moving a former album. Completed downloads
+    /// can leave empty private transaction containers in a shared parent.
+    /// Unknown reserved names, nonempty containers, mounts and other entries
+    /// require inspection before the containing directory can move.
+    pub fn observe_album_move(
+        &self,
+        expected_files: usize,
+        entry_limit: usize,
+    ) -> io::Result<AlbumMoveContents> {
+        let parent = &self.0.file;
+        const MOUNT_ID: u32 = 0x1000;
+        let mount = stat_handle(parent, MOUNT_ID)?.mount_id;
+        let mut files = 0;
+        let mut containers = HashMap::new();
+        let mut remaining = entry_limit;
+        enumerate(parent, |name| {
+            remaining = remaining
+                .checked_sub(1)
+                .ok_or_else(|| denied("album directory exceeds the move verification limit"))?;
+            if super::internal_name(&name) {
+                if !transaction_component(&name) {
+                    return Err(denied("album contains an unrelated reserved entry"));
+                }
+                let directory = open_directory(parent, &name)?;
+                require_private(&directory)?;
+                if stat_handle(&directory, MOUNT_ID)?.mount_id != mount {
+                    return Err(denied("album contains a mounted private directory"));
+                }
+                enumerate(&directory, |_| {
+                    Err(denied("album contains a nonempty private transaction"))
+                })?;
+                check_entry(parent, &name, &directory)?;
+                containers.insert(name, directory);
+            } else {
+                super::validate_child(&name)?;
+                let file = open_at(parent, &name, O_PATH)?;
+                info(&file)?.require(EntryKind::File)?;
+                if stat_handle(&file, MOUNT_ID)?.mount_id != mount {
+                    return Err(denied("album contains a mounted file"));
+                }
+                files += 1;
+            }
+            Ok(())
+        })?;
+        if files != expected_files {
+            return Err(denied(
+                "the previous directory has missing or unrelated entries",
+            ));
+        }
+        Ok(AlbumMoveContents {
+            containers,
+            expected_files,
+            entry_limit,
+        })
+    }
+
     /// Flush this held directory after publishing private profile entries.
     pub fn sync_entries(&self) -> io::Result<()> {
         self.0.file.sync_all()

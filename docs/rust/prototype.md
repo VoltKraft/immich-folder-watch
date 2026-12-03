@@ -184,6 +184,19 @@ the inventory is ambiguous. Give the albums distinct directory names in
 Immich to resume synchronization on the next scan. A source configured with
 one explicit album name must have a unique match.
 
+On Linux, the albums `Family\2026` and `Family_2026` use two separate
+directories. Each can hold its own `photo.jpg`. A forward slash in an
+album title still becomes an underscore. On Windows, both separators
+become underscores. If two titles conflict on Windows, rename one album
+in Immich so its local directory is unique.
+
+When opening a Linux mirror created by an earlier Rust prototype, the
+worker looks for photos it previously saved under the underscore name.
+Before renaming that directory, it verifies the saved mappings, local
+files, Immich originals and their album memberships. The migration keeps
+the original directory, files and transfer history. A mirror imported
+from .NET can already have both correctly named directories.
+
 In a whole-library mirror, a remote album with a reserved directory name
 can also be skipped. For example, an album called `.ifw-internal-test`
 cannot become a local media folder. Other albums and unassigned photos can
@@ -532,11 +545,17 @@ are skipped on both systems. While a mirror has an incomplete inventory,
 its uploads and changes that depend on proving a file or membership is
 absent wait for a complete scan. The original stays in Immich.
 
-The Linux prototype still replaces an ordinary backslash in an album title
-with an underscore for its directory. The shipping .NET application keeps
-the backslash. For example, `Family\2026` and `Family_2026` can select
-the same Rust subfolder. Check the album names when switching a library
-mirror that uses these spellings.
+An earlier Rust album directory with local edits, extra files or an occupied
+destination requires attention. Check the activity log for the affected
+directory. Preserve independent files outside the mirror before retrying.
+Automatic verification admits at most 512 originals in one former album
+and compares at most 1 GiB of originals per scan. If another program holds
+the database busy, the next scan can retry with the old directory in place.
+If a move was interrupted, the worker checks a receipt in the private
+profile against the original directory, files and saved mappings. If it
+asks for the original directory, stop the watcher. Preserve any replacement
+elsewhere and return the original directory to the exact path in the
+message. Start the watcher again to verify the files and resume.
 
 Automatic propagation of a local deletion to the Immich trash requires an
 observed file removal and an unambiguous mapping. The worker retains the

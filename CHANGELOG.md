@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep backslashes in Linux album directory names when switching from .NET. Older Rust mirrors can move a verified album to its native directory while preserving the original files and transfer history.
 - Keep downloading photos from other albums and the library root when an Immich album has a reserved local directory name. Existing photos and their mappings remain available while the album title is corrected.
 - Explain missing Immich permissions in the Rust Connection tab and show which folder settings can still be applied.
 - Show the saved API key on request after reopening or importing a profile in the Rust desktop. The Connection tab keeps a newly entered replacement separate until you save it.

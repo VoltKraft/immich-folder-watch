@@ -6,6 +6,8 @@ use std::{
     collections::HashSet,
     io::{Read, Write},
 };
+mod literal_albums;
+pub(super) use literal_albums::GuardedAlbums;
 
 const DISK_RESERVE: u64 = 1024 * 1024 * 1024;
 pub(super) const READ_SOURCE: MappingReadBudget = MappingReadBudget {
@@ -196,6 +198,7 @@ pub(super) struct Inventory {
     ids: HashSet<String>,
     flat_found: bool,
     complete: bool,
+    former_layouts: Vec<literal_albums::FormerLayout>,
 }
 
 impl RemoteFile {
@@ -370,9 +373,16 @@ impl UploadWorker {
             .map(|s| s.path_key(&s.root_path))
             .collect();
         let mut plan = Plan::default();
+        let inventories_complete = complete;
+        complete &= inventories.iter().all(|(_, i)| i.former_layouts.is_empty());
+        let (held_layouts, guarded_peers) = GuardedAlbums::conflicts(&self.sources);
         for (index, inventory) in inventories {
             let (before, rest) = self.sources.split_at_mut(index);
             let (source, after) = rest.split_first_mut().expect("inventoried source");
+            if guarded_peers.contains(&index) {
+                report.error(&source.path, "another configured source has a disputed Linux album directory; overlapping source temporarily paused");
+                continue;
+            }
             let separate = !roots.iter().enumerate().any(|(i, peer)| {
                 i != index && (roots[index].starts_with(peer) || peer.starts_with(&roots[index]))
             });
@@ -386,6 +396,7 @@ impl UploadWorker {
                     index,
                     inventory,
                     complete && separate,
+                    inventories_complete && separate && !held_layouts.contains(&index),
                     http,
                     &self.storage,
                     OtherSources { before, after },
@@ -414,6 +425,12 @@ impl UploadWorker {
                     }
                 }
             }
+        }
+        let guards = GuardedAlbums::observe(&self.sources);
+        plan.pulls
+            .retain(|p| guards.permits(&self.sources[p.source], p.source, &p.remote.path));
+        if !self.layout_ready(report) {
+            return HashMap::new();
         }
         let claimed = self.run_pulls(plan.pulls, http, report, observer).await;
         if complete && !plan.deletes.is_empty() {
@@ -695,7 +712,7 @@ fn directory_spelling(name: &str) -> String {
     name.trim()
         .chars()
         .map(|c| {
-            if c == '/' || c == '\\' || (cfg!(windows) && "<>:\"|?*".contains(c)) {
+            if c == '/' || (cfg!(windows) && "\\<>:\"|?*".contains(c)) {
                 '_'
             } else {
                 c
@@ -724,6 +741,7 @@ impl Inventory {
             ids: HashSet::new(),
             flat_found: false,
             complete: true,
+            former_layouts: Vec::new(),
         }
     }
 
@@ -753,6 +771,7 @@ impl Inventory {
         }
         let path = folder.join(filename);
         let present = source.selects_sync_file(&path)
+            && !source.former_album_paths.contains(folder)
             && match self.leaf_present(folder, OsStr::new(filename)) {
                 Ok(present) => present,
                 // The native filesystem can impose additional limits on a leaf.
@@ -925,7 +944,7 @@ impl Source {
                 // An earlier prototype flattened reserved components before
                 // checking them. Protect that spelling as well as a witnessed
                 // previous name against another album claiming the directory.
-                let legacy = directory_spelling(name);
+                let legacy = directory_spelling(name).replace('\\', "_");
                 if media_name(&legacy) {
                     budget.add(0, 64 + legacy.len())?;
                     directories
@@ -975,6 +994,11 @@ impl Source {
         report: &mut ScanReport,
         budget: &mut Budget,
     ) -> Result<Inventory, Failure> {
+        let former_layouts = if cfg!(target_os = "linux") && self.album.is_empty() {
+            literal_albums::former_layouts(self, storage)?
+        } else {
+            Vec::new()
+        };
         let root = self.held_root()?;
         self.release_unlinked_files();
         self.rename_index.release_unlinked();
@@ -983,6 +1007,7 @@ impl Source {
             budget.add(0, 64 + id.len() + name.len())?;
         }
         let mut inventory = Inventory::new(root);
+        inventory.former_layouts = former_layouts;
         let mut directories = AlbumDirectories::default();
         if self.album.is_empty() {
             // Complete the directory index before requesting any album's contents.
@@ -1064,6 +1089,7 @@ impl Source {
             .filter(|(id, folder)| self.server_folders.get(*id) != Some(*folder))
             .map(|(_, folder)| self.path_key(folder))
             .filter(|folder| !moving.contains(folder))
+            .filter(|folder| !self.former_album_paths.contains(folder))
             .collect();
         if cold.is_empty() {
             return Ok(());
@@ -1214,12 +1240,28 @@ impl Source {
         index: usize,
         mut inventory: Inventory,
         allow_changes: bool,
+        allow_layout_change: bool,
         http: &AccessHttp<'_>,
         storage: &StorageHandle,
         others: OtherSources<'_>,
         plan: &mut Plan,
         report: &mut ScanReport,
     ) -> Result<bool, Failure> {
+        if !inventory.former_layouts.is_empty()
+            && self
+                .reconcile_former_layouts(
+                    &mut inventory,
+                    allow_layout_change,
+                    http,
+                    storage,
+                    others,
+                    report,
+                )
+                .await?
+        {
+            report.pending += 1;
+            return Ok(false);
+        }
         if self.album.is_empty()
             && self
                 .bind_grouped_directories(
@@ -1238,11 +1280,11 @@ impl Source {
         let Inventory {
             root,
             albums,
-            directories: _,
             mut files,
             ids,
             flat_found,
             complete,
+            ..
         } = inventory;
         let flat_album = if complete && flat_found {
             albums
@@ -2177,6 +2219,26 @@ impl Write for Compare<'_> {
 #[cfg(test)]
 mod planning_tests {
     use super::*;
+
+    #[test]
+    fn album_titles_use_native_separator_rules_after_checking_reserved_components() {
+        assert_eq!(
+            checked_dir_name("Trips/2026").ok(),
+            Some("Trips_2026".into())
+        );
+        assert_eq!(
+            checked_dir_name(r"Trips\2026").ok(),
+            Some(
+                if cfg!(windows) {
+                    "Trips_2026"
+                } else {
+                    r"Trips\2026"
+                }
+                .into()
+            )
+        );
+        assert!(checked_dir_name(r"Trips\.IFW-internal-photo").is_err());
+    }
 
     #[test]
     fn unusable_album_preserves_former_and_flattened_directories_in_either_list_order() {

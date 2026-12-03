@@ -718,6 +718,39 @@ python3 -B tools/rust-qa/prototype/shipping_reserved_albums.py "$bin/immich-fold
   --signed-package artifacts/rust/yaml-assessment/startup-language-20261128/first/signed-package
 ```
 
+## Backslashes in Linux album directories
+
+Use the packaged GNOME desktop with the private Immich 3.4.2 server. Check
+that `Family\2026` and `Family_2026` receive different originals of the
+same name, and that each local addition reaches the intended album ID.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$bin/immich-folder-watch" \
+  --output "$out/gnome-album-separators" --library-mirror separators
+python3 -B tools/rust-qa/prototype/album_separator.py "$bin/immich-folder-watch-worker" \
+  --previous-worker artifacts/rust/prototype/c432f31/extracted/immich-folder-watch-linux-x64/immich-folder-watch-worker
+```
+
+The [worker trial](album_separator.py) creates the old directory with the
+extracted `c432f31` worker. It compares row IDs, transfer clocks, directory
+and file identities, and the original bytes. It also exercises local edits,
+an occupied directory and a SQLite writer preventing the move. The
+[substitution trial](album_separator_substitution.py) replaces the original
+folder with a different same-size photo while the writer is blocked.
+The [two-album trial](album_separator_retry.py) changes one Immich title
+while the second old directory waits for its destination. Run both with
+the same `WORKER --previous-worker PREVIOUS` arguments.
+The [bind mount trial](album_separator_mount.py) uses the positional
+arguments `WORKER PREVIOUS` and runs both source orders in a private mount
+namespace. Use `--library-mirror separators-control` for the
+earlier GNOME desktop and `--old` for its worker.
+
+Run [the .NET handover](shipping_album_handover.py) with the same signed
+package and SDK paths as the reserved-title trial above. It creates a
+shipping profile with both native directories, imports it using the Rust
+worker, transfers new photos in each direction and checks a fresh process.
+Use `--control` for the previous worker.
+
 ## Albums sharing a local directory
 
 Run `duplicate_album_titles.py WORKER` on a native x64 filesystem. Two

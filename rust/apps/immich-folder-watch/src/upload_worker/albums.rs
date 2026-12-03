@@ -9,13 +9,30 @@ pub(super) struct ObservedFolder {
     id: [u8; 24],
 }
 
+impl ObservedFolder {
+    pub(super) fn from_pin(dir: &Directory, pin: File) -> io::Result<Self> {
+        if !dir.matches_observation(&pin)? {
+            return Err(io::Error::other(
+                "album directory changed during observation",
+            ));
+        }
+        Ok(Self {
+            pin,
+            id: dir.directory_identity()?.to_bytes(),
+        })
+    }
+}
+
 fn name(folder: &Path) -> Result<&str, Failure> {
     folder
         .to_str()
         .ok_or_else(|| problem("album directory has no Unicode name"))
 }
 
-fn observe(root: &Directory, filter: &Filter) -> Result<HashMap<PathBuf, ObservedFolder>, Failure> {
+pub(super) fn observe(
+    root: &Directory,
+    filter: &Filter,
+) -> Result<HashMap<PathBuf, ObservedFolder>, Failure> {
     let mut directories = HashMap::new();
     for entry in root.entries(SCAN_LIMIT)? {
         let path = PathBuf::from(entry.name);
@@ -29,16 +46,7 @@ fn observe(root: &Directory, filter: &Filter) -> Result<HashMap<PathBuf, Observe
         }
         let pin = root.observe_child_directory(path.as_os_str())?;
         let folder = root.open_directory(path.as_os_str())?;
-        if !folder.matches_observation(&pin)? {
-            return Err(problem("album directory changed during observation"));
-        }
-        directories.insert(
-            path,
-            ObservedFolder {
-                pin,
-                id: folder.directory_identity()?.to_bytes(),
-            },
-        );
+        directories.insert(path, ObservedFolder::from_pin(&folder, pin)?);
     }
     Ok(directories)
 }
@@ -209,8 +217,16 @@ impl Source {
                 changed = true;
             }
         }
+        let remote_directories: HashSet<_> = remote
+            .iter()
+            .filter_map(|(_, name)| checked_dir_name(name).ok())
+            .map(|path| self.path_key(&path))
+            .collect();
         for (path, selected) in current.iter() {
-            if old.contains_key(path) || carried.contains(path) {
+            if old.contains_key(path)
+                || carried.contains(path)
+                || remote_directories.contains(&self.path_key(path))
+            {
                 continue;
             }
             if !self.check_album_root(root)? || !matches_current(root, path, &selected.pin)? {

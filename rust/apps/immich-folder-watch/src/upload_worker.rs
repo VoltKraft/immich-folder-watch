@@ -25,6 +25,7 @@ use std::{
 mod albums;
 mod filter;
 use filter::Filter;
+mod layout_receipt;
 mod moves;
 mod overlapping_uploads;
 mod pending;
@@ -102,6 +103,7 @@ pub struct ScanReport {
     pub unchecked_upload_failures: usize,
     pub errors: Vec<String>,
     upload_errors_start: usize,
+    layout_blocked: bool,
     pub operation: Option<TransferCounts>,
     pub sync_error: Option<String>,
     /// The latest deadline of an individual file first seen busy, including
@@ -229,6 +231,9 @@ struct Source {
     sync_ready: bool,
     sync_inventory_complete: bool,
     blocked: HashSet<PathBuf>,
+    former_album_paths: HashSet<PathBuf>,
+    layout_journal: Option<layout_receipt::Journal>,
+    former_album_cursor: usize,
     confirmed: HashMap<PathBuf, moves::ConfirmedLocal>,
     rename_index: rename_moves::Index,
     #[cfg(windows)]
@@ -264,6 +269,7 @@ struct Candidate {
 pub struct UploadWorker {
     stop_requested: Arc<AtomicBool>,
     pending_uploads: Option<pending::Journal>,
+    layout_journal: Option<layout_receipt::Journal>,
     storage: StorageHandle,
     account: String,
     sources: Vec<Source>,
@@ -331,11 +337,14 @@ impl UploadWorker {
                 sync_ready: false,
                 sync_inventory_complete: false,
                 blocked: HashSet::new(),
+                former_album_paths: HashSet::new(),
+                layout_journal: None,
+                former_album_cursor: 0,
                 confirmed: HashMap::new(),
                 rename_index: rename_moves::Index::new(sync_sources),
                 #[cfg(windows)]
                 rename_events: None,
-                albums: storage.albums().clone(),
+                albums: storage.albums().clone().with_native_directories(),
                 folders: None,
                 server_folders: HashMap::new(),
                 flat_album_id: None,
@@ -362,6 +371,7 @@ impl UploadWorker {
         Ok(Self {
             stop_requested: Arc::new(AtomicBool::new(false)),
             pending_uploads: None,
+            layout_journal: None,
             storage: storage.handle(),
             account: account.to_owned(),
             upload_roots: overlapping_uploads::Roots::new(&sources),
@@ -399,6 +409,14 @@ impl UploadWorker {
         path: &Path,
         profile_id: &[u8; 32],
     ) -> io::Result<()> {
+        if cfg!(target_os = "linux") {
+            let journal =
+                layout_receipt::Journal::new(directory.clone(), profile_id, &self.account);
+            for source in &mut self.sources {
+                source.layout_journal = Some(journal.clone());
+            }
+            self.layout_journal = Some(journal);
+        }
         let mut journal = pending::Journal::open(directory, path, profile_id, &self.account)?;
         journal.retain_sources(
             &self
@@ -412,6 +430,18 @@ impl UploadWorker {
         Ok(())
     }
 
+    fn layout_ready(&self, report: &mut ScanReport) -> bool {
+        if let Some(journal) = &self.layout_journal
+            && let Err(error) = journal.recover(&self.sources, &self.storage)
+        {
+            report.error(Path::new("Album migration"), &error.to_string());
+            report.upload_errors_start = report.errors.len();
+            report.layout_blocked = true;
+            return false;
+        }
+        true
+    }
+
     /// Observe live requests independently of the durable result of the scan.
     pub async fn scan_with_progress(
         &mut self,
@@ -419,7 +449,13 @@ impl UploadWorker {
         observer: &(dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
     ) -> io::Result<ScanReport> {
         let mut report = ScanReport::default();
+        if !self.layout_ready(&mut report) {
+            return Ok(report);
+        }
         let claimed = self.sync_downloads(http, &mut report, observer).await;
+        if report.layout_blocked {
+            return Ok(report);
+        }
         report.upload_errors_start = report.errors.len();
         let pending_pulls = report.pending;
         let failed_pulls = report.failed;
@@ -446,6 +482,9 @@ impl UploadWorker {
         observer: &(dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
     ) -> ScanReport {
         let mut report = ScanReport::default();
+        if !self.layout_ready(&mut report) {
+            return report;
+        }
         self.sync_downloads(http, &mut report, observer).await;
         report.upload_errors_start = report.errors.len();
         report.pending += self.pending_upload_count;
@@ -478,7 +517,12 @@ impl UploadWorker {
             .sources
             .iter()
             .any(|s| s.sync && !s.sync_inventory_complete);
+        let (_, guarded_peers) = reconcile::GuardedAlbums::conflicts(&self.sources);
         for (index, source) in self.sources.iter_mut().enumerate() {
+            if guarded_peers.contains(&index) {
+                report.error(&source.path, "another configured source has a disputed Linux album directory; overlapping source temporarily paused");
+                continue;
+            }
             if source.sync && !source.sync_ready {
                 continue;
             }
@@ -510,11 +554,12 @@ impl UploadWorker {
             self.last_error = Some((TransferDirection::Upload, error));
         }
         // A newly pulled path may also be visible through another configured root.
+        let guards = reconcile::GuardedAlbums::observe(&self.sources);
         ready.retain(|item| {
             let source = &self.sources[item.source];
-            claimed
-                .get(&source.destination_key(&item.relative))
-                .is_none_or(|owner| *owner == item.source)
+            let path = source.destination_key(&item.relative);
+            claimed.get(&path).is_none_or(|owner| *owner == item.source)
+                && guards.permits(source, item.source, &item.relative)
         });
         self.upload_roots
             .admit(&self.sources, &inventoried, &mut ready);

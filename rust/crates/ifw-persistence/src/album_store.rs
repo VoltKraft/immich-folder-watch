@@ -73,6 +73,7 @@ impl From<rusqlite::Error> for AlbumError {
 enum DirectoryForm {
     Supplied,
     Projected,
+    NativeLinux,
 }
 
 /// Holds an exclusive borrow of the admitted writer's transaction.
@@ -108,8 +109,12 @@ impl<'a> AlbumStore<'a> {
 
     /// The queue has validated the supplied directory names before applying
     /// the active case table. A projected key is an opaque SQLite label.
-    pub(crate) fn projected_keys(mut self) -> Self {
-        self.directory_form = DirectoryForm::Projected;
+    pub(crate) fn projected_keys(mut self, native_linux: bool) -> Self {
+        self.directory_form = if native_linux {
+            DirectoryForm::NativeLinux
+        } else {
+            DirectoryForm::Projected
+        };
         self
     }
 
@@ -223,15 +228,24 @@ pub(crate) fn validate_id(album_id: &str) -> Result<(), AlbumError> {
     Ok(())
 }
 
-pub(crate) fn validate_directory(key: &str) -> Result<(), AlbumError> {
-    DirectoryForm::Supplied.validate(key)
+pub(crate) fn validate_directory(key: &str, native_linux: bool) -> Result<(), AlbumError> {
+    if native_linux {
+        DirectoryForm::NativeLinux.validate(key)
+    } else {
+        DirectoryForm::Supplied.validate(key)
+    }
 }
 
 impl DirectoryForm {
     fn validate(self, key: &str) -> Result<(), AlbumError> {
         if key.trim().is_empty()
             || matches!(key, "." | "..")
-            || key.contains(['/', '\\'])
+            || key.contains('/')
+            || if matches!(self, Self::NativeLinux) {
+                safe_fs::validate_child(key.as_ref()).is_err()
+            } else {
+                key.contains('\\')
+            }
             || matches!(self, Self::Supplied)
                 && matches!(
                     Path::new(key).components().next(),
