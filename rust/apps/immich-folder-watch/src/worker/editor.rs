@@ -6,8 +6,8 @@ use super::{
     profile::{Profile, TEXT, publish_new},
 };
 use ifw_persistence::{
-    config_file::PrivateProfileWriter,
-    config_yaml::{DecodedConfig, MAX_FILE_BYTES, decode_with_profile},
+    config_file::{ActiveConfigFile, PrivateProfileWriter},
+    config_yaml::{DecodedConfig, EXAMPLE_API_KEY, MAX_FILE_BYTES, decode_with_profile},
 };
 use safe_fs::{Directory, VerifiedFile};
 use serde_json::{Value, json};
@@ -21,6 +21,67 @@ const EXTENSIONS: &str = include_str!("default-extensions.txt");
 
 pub(super) fn hex(bytes: [u8; 32]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn displayable_key(doc: &DecodedConfig) -> Option<&str> {
+    let key = doc.settings().immich.expose_api_key();
+    (!doc.had_decoding_errors() && !matches!(key.trim(), "" | EXAMPLE_API_KEY)).then_some(key)
+}
+
+// For this private child operation the desktop installs the write end of its
+// anonymous reply pipe as stdin. Ordinary terminal, file and log output stays
+// separate from the displayed value.
+#[cfg(unix)]
+pub(super) fn key_reply_pipe() -> io::Result<std::fs::File> {
+    use std::os::unix::{fs::FileTypeExt, io::AsFd};
+    let pipe = std::fs::File::from(io::stdin().as_fd().try_clone_to_owned()?);
+    if !pipe.metadata()?.file_type().is_fifo() {
+        return Err(io::Error::other("Expected an editor pipe."));
+    }
+    Ok(pipe)
+}
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub(super) fn key_reply_pipe() -> io::Result<std::fs::File> {
+    use std::os::windows::io::{AsHandle, AsRawHandle, RawHandle};
+    const FILE_TYPE_PIPE: u32 = 3;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetFileType(handle: RawHandle) -> u32;
+    }
+    let pipe = std::fs::File::from(io::stdin().as_handle().try_clone_to_owned()?);
+    // SAFETY: GetFileType borrows an open handle owned by this file.
+    if unsafe { GetFileType(pipe.as_raw_handle()) } != FILE_TYPE_PIPE {
+        return Err(io::Error::other("Expected an editor pipe."));
+    }
+    Ok(pipe)
+}
+
+/// Send only the explicitly selected profile's key to the editor's one-use reply pipe.
+/// A pending save is left to the ordinary editor recovery path.
+pub(super) fn show_saved_key(
+    profile: &Profile,
+    profile_id: &str,
+    revision: &str,
+    mut reply: impl io::Write,
+) -> Result<()> {
+    if profile_id != hex(profile.id) {
+        return Err("The selected profile changed.".into());
+    }
+    let directory = profile.active_directory()?.directory();
+    if transaction::pending(directory)? {
+        return Err("The selected profile has a pending save.".into());
+    }
+    let (mut original, doc) = ActiveConfigFile::open(directory, TEXT)?;
+    if revision != hex(doc.original_sha256()) {
+        return Err("The displayed settings changed.".into());
+    }
+    let key = displayable_key(&doc).ok_or("No saved key to show.")?;
+    profile.active_directory()?;
+    original.recheck_original()?;
+    reply.write_all(key.as_bytes())?;
+    Ok(())
 }
 
 pub fn describe(
@@ -46,7 +107,8 @@ pub fn describe(
     })).collect();
     Ok(json!({
         "profile":profile.live.parent(), "activity":super::activity::recent_in(profile.active_directory()?.directory()).unwrap_or_default(), "lastSuccessfulSync":last.map(|v| v.format_sql()),
-        "revision": hex(doc.original_sha256()), "serverUrl": settings.immich.server_api_url(),
+        "revision": hex(doc.original_sha256()), "profileId": hex(profile.id), "serverUrl": settings.immich.server_api_url(),
+        "canRevealSavedKey": displayable_key(doc).is_some(),
         "hasApiKey": !settings.immich.expose_api_key().is_empty(), "sources": sources,
         "allowInsecureHttp": settings.immich.allow_insecure_http(),
         "batchIntervalSeconds": watch.batch_interval_seconds, "maxBatchSize": watch.max_batch_size,

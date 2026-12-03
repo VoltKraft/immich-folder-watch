@@ -18,14 +18,18 @@ impl Home {
         Self(path)
     }
 
-    fn run(&self, args: &[&str]) -> Output {
-        Command::new(env!("CARGO_BIN_EXE_immich-folder-watch-worker"))
+    fn command(&self, args: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_immich-folder-watch-worker"));
+        command
             .args(args)
             .env("HOME", &self.0)
             .env("XDG_DATA_HOME", self.0.join("data"))
-            .env("XDG_CONFIG_HOME", self.0.join("config"))
-            .output()
-            .unwrap()
+            .env("XDG_CONFIG_HOME", self.0.join("config"));
+        command
+    }
+
+    fn run(&self, args: &[&str]) -> Output {
+        self.command(args).output().unwrap()
     }
 
     fn read(&self, args: &[&str]) -> Value {
@@ -43,6 +47,60 @@ impl Drop for Home {
     fn drop(&mut self) {
         fs::remove_dir_all(&self.0).unwrap();
     }
+}
+
+#[test]
+fn saved_key_display_is_bound_to_the_profile_and_uses_only_the_private_reply() {
+    use std::io::Read;
+    let home = Home::new("key-display");
+    let make_profile = |name| {
+        let path = home.0.join(name);
+        home.read(&["--profile", path.to_str().unwrap(), "describe"]);
+        path
+    };
+    let profile = make_profile("shown");
+    let other = make_profile("other");
+    let key = format!("sample-for-key-display-{}", std::process::id());
+    let yaml = serde_json::to_vec(&json!({"immich":{"apiKey":key}})).unwrap();
+    for path in [&profile, &other] {
+        fs::write(path.join("active/config.yaml"), &yaml).unwrap();
+    }
+    let report = home.read(&["--profile", profile.to_str().unwrap(), "describe"]);
+    assert!(report["canRevealSavedKey"] == true && !report.to_string().contains(&key));
+    let command = |path: &Path| {
+        home.command(&[
+            "--profile",
+            path.to_str().unwrap(),
+            "editor-key-view",
+            report["profileId"].as_str().unwrap(),
+            report["revision"].as_str().unwrap(),
+        ])
+    };
+    let display = |path: &Path| {
+        let (mut reader, writer) = std::io::pipe().unwrap();
+        let output = command(path).stdin(writer).output().unwrap();
+        let mut displayed = String::new();
+        reader.read_to_string(&mut displayed).unwrap();
+        assert!(
+            output.stdout.is_empty() && !String::from_utf8_lossy(&output.stderr).contains(&key)
+        );
+        (output.status.success(), displayed)
+    };
+    let (ok, shown) = display(&profile);
+    assert!(ok && shown == key);
+    let (ok, shown) = display(&other);
+    assert!(!ok && shown.is_empty());
+    let ordinary_streams = command(&profile).output().unwrap();
+    assert!(!ordinary_streams.status.success() && ordinary_streams.stdout.is_empty());
+    assert!(!String::from_utf8_lossy(&ordinary_streams.stderr).contains(&key));
+    let config = profile.join("active/config.yaml");
+    fs::write(&config, b"immich: {apiKey: REPLACE_WITH_IMMICH_API_KEY}\n").unwrap();
+    let (ok, shown) = display(&profile);
+    assert!(!ok && shown.is_empty());
+    assert!(
+        home.read(&["--profile", profile.to_str().unwrap(), "describe"])["canRevealSavedKey"]
+            == false
+    );
 }
 
 #[test]

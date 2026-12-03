@@ -60,7 +60,7 @@ pub struct App {
     reload_prompt: bool,
     status: String,
     error: bool,
-    show_key: bool,
+    key_display: KeyDisplay,
     show_log: bool,
     access: PermissionCheck,
     saved_server: String,
@@ -87,6 +87,27 @@ enum PermissionCheck {
         diagnostic: Option<String>,
     },
     Failed(String),
+}
+
+#[derive(Default)]
+enum KeyDisplay {
+    #[default]
+    Hidden,
+    Replacement,
+    Loading(controller::SavedKeyRequest),
+    Saved(String),
+    Failed,
+}
+
+impl KeyDisplay {
+    fn receive(&mut self) {
+        let Self::Loading(result) = self else { return };
+        *self = match result.result.try_recv() {
+            Ok(Ok(key)) if !key.is_empty() => Self::Saved(key),
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            _ => Self::Failed,
+        };
+    }
 }
 
 impl App {
@@ -134,7 +155,7 @@ impl App {
             reload_prompt: false,
             status: String::new(),
             error: false,
-            show_key: false,
+            key_display: KeyDisplay::Hidden,
             show_log: false,
             access: PermissionCheck::Unchecked,
             saved_server: String::new(),
@@ -169,6 +190,7 @@ impl App {
     }
 
     fn receive_queries(&mut self) {
+        self.key_display.receive();
         if let Some(result) = controller::take_query(&mut self.update_check) {
             match result {
                 Ok(report) => self.updates = Some(report),
@@ -195,6 +217,9 @@ impl App {
                 && !self.stopping;
         if self.inspection.is_some() || (self.running.is_some() && !inspect_while_watching) {
             return;
+        }
+        if matches!(action, Action::Describe | Action::Save | Action::Apply) {
+            self.key_display = KeyDisplay::Hidden;
         }
         if action == Action::Apply {
             self.apply_note = None;
@@ -330,7 +355,7 @@ impl App {
             let result = match check.events.try_recv() {
                 Ok(Event::Finished(result)) => result,
                 Ok(Event::Report(value)) if action != Action::CheckBeforeApply => {
-                    self.report(action, value);
+                    self.report(ctx, action, value);
                     continue;
                 }
                 Ok(_) => continue,
@@ -415,7 +440,7 @@ impl App {
             match running.events.try_recv() {
                 Ok(Event::Reachable(online)) => self.saved_url_check = Some(online),
                 Ok(Event::Transfer(active)) => self.active_transfer = active,
-                Ok(Event::Report(value)) => self.report(action, value),
+                Ok(Event::Report(value)) => self.report(ctx, action, value),
                 Ok(Event::Finished(result)) => {
                     self.finished(ctx, action, result);
                 }
@@ -575,7 +600,7 @@ impl App {
         }
         self.add_log(message);
     }
-    fn report(&mut self, action: Action, report: Value) {
+    fn report(&mut self, ctx: &egui::Context, action: Action, report: Value) {
         let german = self.german();
         match action {
             Action::CheckBeforeApply => {}
@@ -618,7 +643,14 @@ impl App {
                     {
                         self.folder_labels = Default::default();
                     }
-                    self.show_key = false;
+                    self.key_display = KeyDisplay::Hidden;
+                    // A previous replacement may now be saved. Undo must not bring it
+                    // into the fresh draft after Save, Apply or a profile reload.
+                    egui::TextEdit::store_state(
+                        ctx,
+                        egui::Id::unique("credential-field"),
+                        Default::default(),
+                    );
                     self.access = PermissionCheck::Unchecked;
                     self.saved_url_check = (action == Action::Apply).then_some(true);
                     self.dirty = false;
@@ -715,6 +747,16 @@ impl App {
             self.status = "Waiting for the current scan to finish…".into();
         }
     }
+    fn reload_saved_profile(&mut self, ctx: &egui::Context) {
+        self.key_display = KeyDisplay::Hidden;
+        if self.watching() {
+            self.paused = true;
+            self.after_watch = Some(Action::Describe);
+            self.stop();
+        } else {
+            self.start(ctx, Action::Describe);
+        }
+    }
     fn configured(&self) -> bool {
         self.draft.as_ref().is_some_and(|d| {
             d.document.get("hasApiKey").and_then(Value::as_bool) == Some(true)
@@ -752,6 +794,7 @@ impl App {
                 ctx.send_viewport_cmd(Window::Focus);
             }
             Some(HostCommand::Hide) => {
+                self.key_display = KeyDisplay::Hidden;
                 if self.recreate_on_hide {
                     self.suspended = true;
                     self.allow_close = true;
@@ -765,6 +808,7 @@ impl App {
                 }
             }
             Some(HostCommand::StopBackground) => {
+                self.key_display = KeyDisplay::Hidden;
                 self.quit_after_work = true;
                 if let Some(query) = &mut self.log_query {
                     query.stop();
@@ -793,6 +837,7 @@ impl App {
             Command::Open => self.lifecycle.activate(),
             Command::Close => self.lifecycle.close_window(),
             Command::Quit if self.dirty => {
+                self.key_display = KeyDisplay::Hidden;
                 self.close_prompt = true;
                 self.lifecycle.activate()
             }
@@ -1091,12 +1136,12 @@ impl App {
             "https://immich.example.com/api",
         );
         let label = ui.label(tr(ui, "API key"));
-        let hint = if draft
+        let has_saved_key = draft
             .document
             .get("hasApiKey")
             .and_then(Value::as_bool)
-            .unwrap_or(false)
-        {
+            .unwrap_or(false);
+        let hint = if has_saved_key {
             "Stored key · enter a new key to replace it"
         } else {
             "Enter API key"
@@ -1104,19 +1149,96 @@ impl App {
         let key_changed = ui
             .add(
                 egui::TextEdit::singleline(&mut draft.replacement_key)
-                    .id_salt("credential-field")
-                    .password(!self.show_key)
+                    .id(egui::Id::unique("credential-field"))
+                    .password(!matches!(self.key_display, KeyDisplay::Replacement))
                     .hint_text(tr(ui, hint))
                     .desired_width(f32::INFINITY),
             )
             .labelled_by(label.id)
             .changed();
+        let can_show_replacement = !matches!(
+            draft.replacement_key.trim(),
+            "" | "REPLACE_WITH_IMMICH_API_KEY"
+        );
+        if url_changed
+            || (key_changed
+                && !(can_show_replacement && matches!(self.key_display, KeyDisplay::Replacement)))
+        {
+            self.key_display = KeyDisplay::Hidden;
+        }
+        let mut show = matches!(
+            self.key_display,
+            KeyDisplay::Replacement | KeyDisplay::Loading(_) | KeyDisplay::Saved(_)
+        );
+        let can_reveal = if draft.replacement_key.is_empty() {
+            draft
+                .document
+                .get("canRevealSavedKey")
+                .and_then(Value::as_bool)
+                == Some(true)
+                && draft.document["serverUrl"].as_str() == Some(self.saved_server.as_str())
+        } else {
+            can_show_replacement
+        };
+        if ui
+            .add_enabled(
+                can_reveal,
+                egui::Checkbox::new(&mut show, tr(ui, "Show API key")),
+            )
+            .changed()
+        {
+            self.key_display = if !show {
+                KeyDisplay::Hidden
+            } else if !draft.replacement_key.is_empty() {
+                KeyDisplay::Replacement
+            } else if let (Some(profile), Some(revision), Some(id)) = (
+                self.profile.clone(),
+                draft.document.get("revision").and_then(Value::as_str),
+                draft.document.get("profileId").and_then(Value::as_str),
+            ) {
+                KeyDisplay::Loading(controller::saved_key(
+                    self.worker.clone(),
+                    profile,
+                    revision.to_owned(),
+                    id.to_owned(),
+                    self.desktop.control.clone(),
+                ))
+            } else {
+                KeyDisplay::Failed
+            };
+        }
+        match &self.key_display {
+            KeyDisplay::Saved(key) => {
+                let caption = ui.label(tr(ui, "Saved API key"));
+                ui.add(egui::Label::new(key.as_str()).selectable(true).wrap())
+                    .labelled_by(caption.id);
+                if ui.button(tr(ui, "Copy saved API key")).clicked() {
+                    ui.ctx().copy_text(key.clone());
+                }
+            }
+            KeyDisplay::Loading(_) => {
+                ui.label(tr(ui, "Reading the saved API key…"));
+            }
+            KeyDisplay::Failed => {
+                ui.colored_label(
+                    ui.visuals().error_fg_color,
+                    tr(
+                        ui,
+                        "Could not show the saved API key. Reload the saved profile and try again.",
+                    ),
+                );
+            }
+            KeyDisplay::Hidden | KeyDisplay::Replacement => {}
+        }
         let policy_changed = toggle(
             ui,
             &mut draft.document,
             "allowInsecureHttp",
             "Allow an unencrypted HTTP connection",
         );
+        if policy_changed {
+            self.key_display = KeyDisplay::Hidden;
+        }
         if url_changed || key_changed || policy_changed {
             self.dirty = true;
             self.access = PermissionCheck::Unchecked;
@@ -1150,7 +1272,6 @@ impl App {
         {
             self.start(ui.ctx(), Action::CheckDraft);
         }
-        ui.checkbox(&mut self.show_key, tr(ui, "Show entered API key"));
         match &self.access {
             PermissionCheck::Unchecked => {
                 ui.label(tr(
@@ -1434,6 +1555,9 @@ impl App {
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if ctx.input(|i| i.viewport().minimized == Some(true)) {
+            self.key_display = KeyDisplay::Hidden;
+        }
         self.receive(ctx);
         #[cfg(target_os = "linux")]
         if let Some(draft) = &self.draft {
@@ -1470,7 +1594,12 @@ impl eframe::App for App {
                     Page::Connection,
                     Page::Settings,
                 ] {
-                    ui.selectable_value(&mut self.page, page, tr(ui, page.title()));
+                    if ui
+                        .selectable_value(&mut self.page, page, tr(ui, page.title()))
+                        .changed()
+                    {
+                        self.key_display = KeyDisplay::Hidden;
+                    }
                 }
                 if let Some(version) = self
                     .updates
@@ -1551,15 +1680,28 @@ impl eframe::App for App {
                         self.desktop.control.clone(),
                     ));
                 }
-                if (self.error || matches!(self.access, PermissionCheck::Failed(_)))
-                    && self.running.is_none()
+                let key_read_failed = matches!(self.key_display, KeyDisplay::Failed);
+                let reload_watcher = key_read_failed && self.watching() && !self.stopping;
+                let reload_label = if reload_watcher {
+                    "Stop watching and reload saved profile"
+                } else {
+                    "Reload saved profile"
+                };
+                if (self.error
+                    || matches!(self.access, PermissionCheck::Failed(_))
+                    || key_read_failed)
+                    && (self.running.is_none() || reload_watcher)
                     && self.inspection.is_none()
-                    && ui.button(tr(ui, "Reload saved profile")).clicked()
+                    && !self.quit_after_work
+                    && ui.button(tr(ui, reload_label)).clicked()
                 {
                     if self.dirty {
+                        if !key_read_failed {
+                            self.key_display = KeyDisplay::Hidden;
+                        }
                         self.reload_prompt = true;
                     } else {
-                        self.start(ui.ctx(), Action::Describe);
+                        self.reload_saved_profile(ui.ctx());
                     }
                 }
             });
@@ -1613,7 +1755,7 @@ impl eframe::App for App {
                     }
                     if ui.button(tr(ui, "Reload saved settings")).clicked() {
                         self.reload_prompt = false;
-                        self.start(ui.ctx(), Action::Describe);
+                        self.reload_saved_profile(ui.ctx());
                     }
                 });
             });

@@ -16,8 +16,12 @@ pub use settings::{ApiKeyError, LoggingError};
 pub use sources::WatchSourceError;
 
 pub use yaml_codec::codec::{Failure, MAX_FILE_BYTES};
+
 pub use yaml_codec::encoding::Encoding;
 pub use yaml_codec::model::{Casing, TextRules};
+
+/// Example credential used by the shipping settings template.
+pub const EXAMPLE_API_KEY: &str = "REPLACE_WITH_IMMICH_API_KEY";
 
 /// Settings for inspection, including documents which contained decoding errors.
 pub struct DecodedConfig {

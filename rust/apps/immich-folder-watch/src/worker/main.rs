@@ -616,6 +616,28 @@ async fn run() -> Result<()> {
     let select = |scheduled| {
         selection::Selection::resolve(profile.as_deref(), expected.as_deref(), scheduled)
     };
+    if verb == "editor-key-view" {
+        // Only this operation uses the desktop's private response pipe. Keep
+        // profile, parser and OS diagnostics out of its result.
+        return (|| -> Result<()> {
+            let profile_id = args
+                .next()
+                .and_then(|v| v.into_string().ok())
+                .ok_or(USAGE)?;
+            let revision = args
+                .next()
+                .and_then(|v| v.into_string().ok())
+                .ok_or(USAGE)?;
+            if profile.is_none() || args.next().is_some() {
+                return Err(USAGE.into());
+            }
+            let reply = editor::key_reply_pipe()?;
+            editor::show_saved_key(&select(false)?.open(true)?, &profile_id, &revision, reply)
+        })()
+        .map_err(|_| {
+            "Could not show the saved API key. Reload the saved profile and try again.".into()
+        });
+    }
     if verb == "select-profile" {
         let (scheduled, offer) = match args.next() {
             None => (false, false),

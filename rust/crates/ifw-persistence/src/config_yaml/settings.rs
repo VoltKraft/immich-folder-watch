@@ -42,7 +42,7 @@ impl RuntimeConfig {
     pub fn api_key_error(&self) -> Option<ApiKeyError> {
         match self.settings.immich.expose_api_key() {
             "" => Some(ApiKeyError::Required),
-            "REPLACE_WITH_IMMICH_API_KEY" => Some(ApiKeyError::Placeholder),
+            super::EXAMPLE_API_KEY => Some(ApiKeyError::Placeholder),
             _ => None,
         }
     }

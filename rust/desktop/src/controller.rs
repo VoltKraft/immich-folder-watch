@@ -289,6 +289,75 @@ pub fn take_query(query: &mut Option<Running>) -> Option<Result<Value, String>> 
     Some(result)
 }
 
+pub(crate) struct SavedKeyRequest {
+    pub(crate) result: Receiver<Result<String, String>>,
+    // Disconnecting this sender on hide, navigation or Quit reaps the child.
+    _cancel: mpsc::Sender<()>,
+}
+
+/// Read a saved credential for one explicit click. The result has a dedicated
+/// receiver and can never enter the ordinary event stream or session log.
+pub(crate) fn saved_key(
+    worker: PathBuf,
+    profile: SelectedProfile,
+    revision: String,
+    profile_id: String,
+    wake: Control,
+) -> SavedKeyRequest {
+    let (send, result) = mpsc::sync_channel(1);
+    let (cancel, stopped) = mpsc::channel();
+    thread::spawn(move || {
+        let value =
+            read_saved_key(&worker, &profile, &revision, &profile_id, stopped).map_err(|_| {
+                "Could not show the saved API key. Reload the saved profile and try again."
+                    .to_owned()
+            });
+        if send.send(value).is_ok() {
+            wake.notify();
+        }
+    });
+    SavedKeyRequest {
+        result,
+        _cancel: cancel,
+    }
+}
+
+fn read_saved_key(
+    worker: &Path,
+    profile: &SelectedProfile,
+    revision: &str,
+    profile_id: &str,
+    stopped: Receiver<()>,
+) -> std::io::Result<String> {
+    // This is the upper bound for the complete decoded YAML text.
+    const LIMIT: u64 = 256 * 1024;
+    let (reader, writer) = std::io::pipe()?;
+    let child = {
+        let mut command = worker_command(worker);
+        profile_args(
+            &mut command,
+            Some(&profile.path),
+            profile.selection.as_deref(),
+        );
+        command
+            .args(["editor-key-view", profile_id, revision])
+            .stdin(writer)
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?
+    };
+    let exit = thread::spawn(move || wait_for_query(child, &stopped));
+    let mut value = String::new();
+    let received = reader.take(LIMIT + 1).read_to_string(&mut value);
+    let status = exit
+        .join()
+        .map_err(|_| std::io::Error::other("Worker stopped."))??;
+    if !status.success() || received? == 0 || value.len() as u64 > LIMIT {
+        return Err(std::io::Error::other("Saved key unavailable."));
+    }
+    Ok(value)
+}
+
 pub fn start(
     worker: PathBuf,
     profile: Option<SelectedProfile>,
@@ -320,7 +389,7 @@ pub fn start(
 }
 
 /// A query waiting for a disconnected file share must still be reaped when the desktop quits.
-fn wait_for_log_query(mut child: Child, stopped: &Receiver<()>) -> std::io::Result<ExitStatus> {
+fn wait_for_query(mut child: Child, stopped: &Receiver<()>) -> std::io::Result<ExitStatus> {
     loop {
         if let Some(status) = child.try_wait()? {
             return Ok(status);
@@ -383,7 +452,7 @@ fn run(
     let worker_exit = thread::spawn(move || -> Result<ExitStatus, String> {
         if action == Action::Logs {
             drop(input);
-            return wait_for_log_query(child, &stopped).map_err(|error| error.to_string());
+            return wait_for_query(child, &stopped).map_err(|error| error.to_string());
         }
         let written = (|| -> Result<(), String> {
             if let Input::Draft(draft) = request {
@@ -576,6 +645,6 @@ mod tests {
             .unwrap();
         let (stop, stopped) = mpsc::channel();
         stop.send(()).unwrap();
-        assert!(!wait_for_log_query(child, &stopped).unwrap().success());
+        assert!(!wait_for_query(child, &stopped).unwrap().success());
     }
 }

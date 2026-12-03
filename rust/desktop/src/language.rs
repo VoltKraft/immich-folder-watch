@@ -24,7 +24,13 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Check saved connection" => "Gespeicherte Verbindung prüfen",
         "Check edited connection" => "Geänderte Verbindung prüfen",
         "Checking the edited connection…" => "Geänderte Verbindung wird geprüft…",
-        "Show entered API key" => "Eingegebenen API-Schlüssel anzeigen",
+        "Show API key" => "API-Schlüssel anzeigen",
+        "Saved API key" => "Gespeicherter API-Schlüssel",
+        "Copy saved API key" => "Gespeicherten API-Schlüssel kopieren",
+        "Reading the saved API key…" => "Gespeicherter API-Schlüssel wird gelesen…",
+        "Could not show the saved API key. Reload the saved profile and try again." => {
+            "Der gespeicherte API-Schlüssel konnte nicht angezeigt werden. Laden Sie das gespeicherte Profil erneut und versuchen Sie es noch einmal."
+        }
         "Last permission check" => "Letzte Berechtigungsprüfung",
         "Permissions have not been checked for these settings" => {
             "Berechtigungen für diese Einstellungen noch nicht geprüft"
@@ -141,6 +147,9 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Profile opened" => "Profil geöffnet",
         "Quit" => "Beenden",
         "Reload saved profile" => "Gespeichertes Profil neu laden",
+        "Stop watching and reload saved profile" => {
+            "Überwachung stoppen und gespeichertes Profil neu laden"
+        }
         "Reload saved settings" => "Gespeicherte Einstellungen neu laden",
         "Remove folder" => "Ordner entfernen",
         "Remove from watched folders" => "Aus der Überwachung entfernen",

@@ -21,7 +21,16 @@ even before the first .NET launch. If the editor asks for a separate prototype
 profile, choose a sibling directory or start with the default profile.
 
 1. Open Connection and enter the server API URL, including its final `/api`,
-   and the test account's API key.
+   and the test account's API key. After reopening an existing profile, leave
+   the replacement field empty and choose **Show API key** to see the saved
+   key for the displayed connection. **Copy saved API key** copies it to
+   your clipboard. Uncheck **Show API key** or leave Connection to hide it.
+   To change the key, type a replacement in the editable field. You can
+   show that draft separately before saving. Viewing a key leaves the
+   saved settings and transfer history intact. If the saved settings have
+   changed since the editor loaded them, reload the profile. While monitoring,
+   **Stop watching and reload saved profile** finishes the current scan and
+   leaves monitoring paused. Review the connection before starting it again.
 2. Open Folders, add the private media directory, select its extensions and
    choose a mode. For a new upload folder, choosing or entering the local
    path suggests its final folder name as the Immich album. For example,
@@ -234,6 +243,9 @@ The worker supports `describe`, `logs`, `save`, `apply`, `check`, `check-draft`,
 `inspect-connection` for an edited URL and key before a folder is configured.
 It reads a settings edit as JSON on standard input. Use the revision from
 `describe` when saving. A blank replacement key keeps the existing key.
+`describe` reports whether a key exists (`hasApiKey`) and whether it can be
+shown (`canRevealSavedKey`). The editor uses `profileId` and `revision` to
+check the selection when you ask to view the saved value.
 Use `scan --expect-revision HASH` or `watch --expect-revision HASH` to run
 against the selected saved revision. A plain terminal `scan` uses the settings
 currently on disk.
