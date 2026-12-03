@@ -38,6 +38,7 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
             "Der gespeicherte API-Schlüssel konnte nicht angezeigt werden. Laden Sie das gespeicherte Profil erneut und versuchen Sie es noch einmal."
         }
         "Last permission check" => "Letzte Berechtigungsprüfung",
+        "View connection check" => "Verbindungsprüfung anzeigen",
         "Permissions" => "Berechtigungen",
         "Server URL" => "Serveradresse",
         "Required for these settings" => "Für diese Einstellungen erforderlich",

@@ -71,6 +71,7 @@ pub struct App {
     saved_key_readers: controller::SavedKeyReaders,
     show_log: bool,
     access: PermissionCheck,
+    reveal_check: bool,
     saved_server: String,
     saved_url_check: Option<bool>,
     pending: u64,
@@ -97,6 +98,16 @@ enum PermissionCheck {
     Failed(String),
 }
 
+impl PermissionCheck {
+    fn failed(&self) -> bool {
+        match self {
+            Self::Failed(_) => true,
+            Self::Checked { report, diagnostic } => report["ok"] == false || diagnostic.is_some(),
+            Self::Unchecked | Self::Checking(_) => false,
+        }
+    }
+}
+
 #[cfg(any(windows, test))]
 fn balloon_page(sync_problem: bool, access: &PermissionCheck, apply_failed: bool) -> Option<Page> {
     // Explorer queues balloons but its click callback identifies only the tray icon.
@@ -104,14 +115,7 @@ fn balloon_page(sync_problem: bool, access: &PermissionCheck, apply_failed: bool
     if sync_problem {
         return Some(Page::Overview);
     }
-    let access_failed = match access {
-        PermissionCheck::Failed(_) => true,
-        PermissionCheck::Checked { report, diagnostic } => {
-            report["ok"] == false || diagnostic.is_some()
-        }
-        _ => false,
-    };
-    (access_failed || apply_failed).then_some(Page::Connection)
+    (access.failed() || apply_failed).then_some(Page::Connection)
 }
 
 #[cfg(test)]
@@ -134,6 +138,21 @@ fn explorer_balloon_uses_the_current_diagnosis_when_notices_overlap() {
         Some(Page::Connection)
     ));
     assert!(balloon_page(false, &PermissionCheck::Unchecked, false).is_none());
+}
+
+#[cfg(test)]
+#[test]
+fn only_a_current_failed_connection_check_offers_its_diagnosis() {
+    let checked = |ok: bool, diagnostic: Option<String>| PermissionCheck::Checked {
+        report: serde_json::json!({"ok": ok}),
+        diagnostic,
+    };
+    assert!(!PermissionCheck::Unchecked.failed());
+    assert!(!PermissionCheck::Checking(Action::CheckDraft).failed());
+    assert!(!checked(true, None).failed());
+    assert!(checked(true, Some("closed".into())).failed());
+    assert!(checked(false, None).failed());
+    assert!(PermissionCheck::Failed("unavailable".into()).failed());
 }
 
 #[derive(Default)]
@@ -209,6 +228,7 @@ impl App {
             saved_key_readers: Default::default(),
             show_log: false,
             access: PermissionCheck::Unchecked,
+            reveal_check: false,
             saved_server: String::new(),
             saved_url_check: None,
             pending: 0,
@@ -1161,6 +1181,13 @@ impl App {
         } else {
             ui.label(tr(ui, "Inactive"));
         }
+        if self.sync_error.is_some()
+            && self.access.failed()
+            && ui.button(tr(ui, "View connection check")).clicked()
+        {
+            self.page = Page::Connection;
+            self.reveal_check = true;
+        }
         if let Some(stamp) = &self.last_sync {
             ui.label(format!("{}: {stamp}", tr(ui, "Last successful sync")));
         }
@@ -1452,6 +1479,10 @@ impl App {
         {
             self.start(ui.ctx(), Action::CheckDraft);
         }
+        let reveal_check = std::mem::take(&mut self.reveal_check) && self.access.failed();
+        if reveal_check {
+            ui.scroll_to_cursor(Some(egui::Align::Min));
+        }
         match &self.access {
             PermissionCheck::Unchecked => {
                 ui.label(tr(
@@ -1518,7 +1549,9 @@ impl App {
                         ui.label(crate::language::check_message(german, message));
                     }
                 }
-                ui.collapsing(tr(ui, "Last permission check"), |ui| {
+                let details = egui::CollapsingHeader::new(tr(ui, "Last permission check"))
+                    .open(reveal_check.then_some(true));
+                details.show(ui, |ui| {
                     if let Some(permissions) = result["permissions"].as_array() {
                         for row in permissions {
                             if let (Some(name), Some(state)) =

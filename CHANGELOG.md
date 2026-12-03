@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust desktop warns about a connection or permission failure even if a folder just failed to synchronize. Each kind of warning has its own five-minute interval. Overview links to the failed connection check when both problems are active.
 - Open the current synchronization error in Overview when a user clicks a desktop warning on GNOME or Windows. Keep the existing editor, unsaved settings and watcher.
 - Space out retries for a Rust download that would leave less than 1 GiB free. Other folders can keep syncing while the watcher waits for space.
 - Show the affected file and the 1 GiB free-space requirement when a Rust download runs out of room. The worker also checks the reserve before recording an empty original.

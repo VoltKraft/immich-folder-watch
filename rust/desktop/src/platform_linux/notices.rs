@@ -3,7 +3,7 @@ use super::{Command, Control};
 use crate::notifications::{Notice, Outbox, Post};
 use futures_lite::{StreamExt, future};
 use std::{
-    collections::{HashMap, VecDeque},
+    collections::HashMap,
     sync::{Arc, Mutex},
     task::{Poll, Waker},
 };
@@ -159,10 +159,17 @@ async fn observe(
 #[derive(Default)]
 struct Issued {
     owner: String,
-    actions: VecDeque<(u32, Command)>,
+    actions: Vec<(u32, Command)>,
 }
 
 impl Issued {
+    fn active_id(&self, command: Command) -> Option<u32> {
+        self.actions
+            .iter()
+            .find(|(_, action)| *action == command)
+            .map(|(id, _)| *id)
+    }
+
     fn remember(&mut self, owner: &str, id: u32, command: Command) {
         if id == 0 {
             return;
@@ -171,12 +178,10 @@ impl Issued {
             self.actions.clear();
             self.owner = owner.to_owned();
         }
-        self.take(owner, id);
-        // Bound memory even if a notification service never reports closures.
-        if self.actions.len() >= 128 {
-            self.actions.pop_front();
-        }
-        self.actions.push_back((id, command));
+        // Only the active sync and connection warnings have actions.
+        self.actions
+            .retain(|(previous, action)| *previous != id && *action != command);
+        self.actions.push((id, command));
     }
 
     fn take(&mut self, owner: &str, id: u32) -> Option<Command> {
@@ -184,7 +189,7 @@ impl Issued {
             return None;
         }
         let index = self.actions.iter().position(|(issued, _)| *issued == id)?;
-        self.actions.remove(index).map(|(_, command)| command)
+        Some(self.actions.remove(index).1)
     }
 
     fn forget(&mut self, owner: &str) {
@@ -212,20 +217,33 @@ async fn post_notice(
         Vec::new()
     };
     let hints = HashMap::from([("urgency", Value::from(u8::from(command.is_some())))]);
+    // Replacement IDs belong to one service connection. Address a replacement
+    // to that owner so a restarted service cannot receive a stale numeric ID.
+    // A new notice uses the well-known name to allow normal service activation.
+    let active = command.and_then(|action| issued.active_id(action));
+    let (destination, replaces_id) = if let Some(id) = active {
+        match daemon.get_name_owner(SERVICE.try_into()?).await {
+            Ok(owner) if owner.as_str() == issued.owner => (issued.owner.as_str(), id),
+            Ok(_) | Err(fdo::Error::NameHasNoOwner(_)) => (SERVICE, 0),
+            Err(error) => return Err(error.into()),
+        }
+    } else {
+        (SERVICE, 0)
+    };
     let args = (
         "Immich Folder Watch",
-        0u32,
+        replaces_id,
         "folder-pictures",
         "Immich Folder Watch",
         notice.text(german),
         actions,
         hints,
-        -1i32,
+        if command.is_some() { 0i32 } else { -1i32 },
     );
     // Both subscriptions exist before Notify. Signals arriving before its reply
     // stay queued until the issuing service and returned ID have been recorded.
     let reply = bus
-        .call_method(Some(SERVICE), PATH, Some(SERVICE), "Notify", &args)
+        .call_method(Some(destination), PATH, Some(SERVICE), "Notify", &args)
         .await?;
     let id = notification_id(&reply)?;
     let owner = daemon.get_name_owner(SERVICE.try_into()?).await?;
@@ -236,6 +254,12 @@ async fn post_notice(
     {
         return Err(zbus::Error::Failure(
             "Invalid notification acknowledgement".into(),
+        ));
+    }
+    if replaces_id != 0 && id != replaces_id {
+        issued.take(owner.as_str(), replaces_id);
+        return Err(zbus::Error::Failure(
+            "Invalid notification replacement ID".into(),
         ));
     }
     if let Some(command) = command {
@@ -274,6 +298,22 @@ mod tests {
             assert!(notification_id(&invalid).is_err());
         }
         Ok(())
+    }
+
+    #[test]
+    fn replacement_tracks_each_unclosed_warning_from_one_service() {
+        let mut issued = Issued::default();
+        issued.remember(":1.3", 42, Command::OpenOverview);
+        issued.remember(":1.3", 51, Command::OpenConnection);
+        assert_eq!(issued.active_id(Command::OpenOverview), Some(42));
+        assert_eq!(issued.active_id(Command::OpenConnection), Some(51));
+        issued.take(":1.3", 42);
+        assert_eq!(issued.active_id(Command::OpenOverview), None);
+        assert_eq!(issued.active_id(Command::OpenConnection), Some(51));
+        issued.remember(":1.7", 51, Command::OpenOverview);
+        assert_eq!(issued.active_id(Command::OpenConnection), None);
+        issued.forget(":1.3");
+        assert_eq!(issued.active_id(Command::OpenOverview), Some(51));
     }
 
     #[test]

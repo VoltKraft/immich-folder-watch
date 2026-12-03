@@ -320,6 +320,15 @@ can take you to **Connection**. On Windows, clicking a notification while
 a synchronization error is active opens **Overview**. Opening the editor
 from the tray keeps the tab you last used.
 
+Connection and synchronization warnings each have their own five-minute
+interval. If a folder fails and a connection check then finds a missing
+permission, both warnings can appear. A watcher reports a sync warning
+after two consecutive failed scans. A failed manual scan can report it
+immediately. When both problems are active, select **View connection
+check** on **Overview** to see the permission details. On GNOME a repeat
+updates the active warning of the same kind. Dismissing it allows the next
+eligible warning to appear as a new notification.
+
 If Windows or GNOME cannot accept a notification, the editor shows
 **Desktop notification could not be sent** on every page. You can reopen
 the editor and continue working with your settings. Monitoring continues.
