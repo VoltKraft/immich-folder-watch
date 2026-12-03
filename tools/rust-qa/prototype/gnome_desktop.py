@@ -367,7 +367,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     time.sleep(.04)
                 time.sleep(.25)
                 observed = Atspi.Text.get_text(control(name, roles), 0, -1)
-                if name == 'API key':
+                if name in ('API key', 'API-Schlüssel'):
                     assert value not in observed, 'Accessibility exposed the key'
                     return
                 if observed == value:
@@ -604,17 +604,26 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if check_permission_draft:
             from types import SimpleNamespace
             from gnome_permissions import verify_draft
+            def reopen_permissions():
+                nonlocal app
+                app = run(command_line, 'desktop-permissions-reopened.log')
+                return app
             ui = SimpleNamespace(click=click, select=select, type_field=type_field, control=control, pointer=pointer, tap=tap,
-                                 nodes=nodes, worker_pid=worker_pid, wait=wait_for,
+                                 nodes=nodes, worker_pid=worker_pid, wait=wait_for, relaunch=reopen_permissions,
                                  active_check=lambda: worker_pid((b'check', b'check-draft', b'inspect-connection', b'apply')))
-            result = verify_draft(app, peer, url, profile, media, ui, Atspi)
+            if check_permission_draft == 'draft':
+                result = verify_draft(app, peer, url, profile, media, ui, Atspi)
+            else:
+                from gnome_permission_scope import verify
+                result = verify(app, exe, peer, url, profile, media, ui, check_permission_draft)
             result['sha256'] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                                 for p in (exe, exe.with_name('immich-folder-watch-worker'))}
             result['desktop'] = subprocess.check_output(['gnome-shell', '--version'], text=True).strip()
             result['protocol'] = 'Wayland'
             (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
             print(json.dumps(result))
-            assert all(result['previousPermissionRowsCleared'].values()), result['previousPermissionRowsCleared']
+            if check_permission_draft == 'draft':
+                assert all(result['previousPermissionRowsCleared'].values()), result['previousPermissionRowsCleared']
             return
         if check_startup_settings:
             worker = exe.with_name('immich-folder-watch-worker')
@@ -1067,6 +1076,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         click('Save and apply')
         wait_for(lambda: peer.transient_checks == 2, 'second permission check under the writer')
         control('Immich did not accept', ('label',), prefix=True)
+        control('Connection check failed', ('label',))
+        control('Permissions (NotChecked)', ('label',))
+        final_check = [n.get_name() for n in nodes() if n.get_role_name() == 'label']
+        assert 'Connection check passed' not in final_check and 'asset.upload · Passed' not in final_check
         assert (profile / 'active/config.yaml').read_bytes() == previous_config
         click('Overview')
         wait_for(lambda: worker_pid() and worker_pid() != initial_worker, 'restored watcher with the previous saved revision')
@@ -1215,6 +1228,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                    'freshProfileIdle': True, 'foregroundWatch': True, 'explicitStop': True,
                    'connectionCheckKeptWatching': True, 'editedConnectionCheckedWithoutSaving': True, 'sessionLogOpened': True,
                    'rejectedLiveApplyKeptWatching': True, 'previousWatchRestoredAfterSecondRefusal': True,
+                   'finalRefusalReplacedSuccessfulPrecheck': True,
                    'newFolderAfterLiveApply': True, 'savedSettingsRestartFailureShown': True,
                    'staleRevisionWatchRefused': True,
                    'activityAfterRestart': True, 'uploadAllAfterRestart': True, 'scanAfterRestart': True,
@@ -1249,8 +1263,9 @@ def main():
     parser.add_argument('--check-tray', action='store_true', help='observe live connection and transfer status on the native tray item while hidden')
     parser.add_argument('--check-startup-settings', action='store_true',
                         help='check one release query per primary launch and preserve hidden folder preferences across mode changes')
-    parser.add_argument('--check-permission-draft', action='store_true',
-                        help='verify that permission reports follow the current connection and folder settings')
+    parser.add_argument('--check-permission-draft', nargs='?', const='draft',
+                        choices=('draft', 'explained', 'unexplained-control'),
+                        help='check draft attribution or the effect of a denied optional and required permission')
     parser.add_argument('--check-album-failure', action='store_true',
                         help='observe unresolved local uploads between album polls and verify recovery')
     parser.add_argument('--check-final-inventory', action='store_true',
@@ -1351,7 +1366,7 @@ def main():
         if args.check_startup_settings:
             cmd.append('--check-startup-settings')
         if args.check_permission_draft:
-            cmd.append('--check-permission-draft')
+            cmd.extend(['--check-permission-draft', args.check_permission_draft])
         if args.check_album_failure:
             cmd.append('--check-album-failure')
         if args.check_final_inventory:

@@ -217,6 +217,37 @@ Add `--native-worker` to the DVD to exercise the native file watcher, online
 and offline status changes, removal of an asset from a single album and
 operation progress across three batches.
 
+## Optional and required Immich permissions on GNOME
+
+Start the packaged desktop in the private GNOME session with an isolated
+HTTP peer that refuses `album.update`. Use a new directory for each run.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --output "$out/gnome-permission-explained" \
+  --check-permission-draft explained
+```
+
+The [observer](gnome_permission_scope.py) checks the cause and the effect on
+**Save and apply** in English and German. It uploads a photo without an
+album, then changes to a bidirectional album where the same missing right
+blocks the edit. The original watcher, saved settings and history must
+survive refusal and restart. The earlier `c0ad020` package uses
+`--check-permission-draft unexplained-control`. Omit the argument value
+to exercise delayed results while connection settings are being edited.
+[Windows x64 procedure](shipping-handover/windows/README.md#optional-and-required-album-permissions-on-windows).
+
+Run the [ordinary worker trial](permission_diagnostics.py) to compare saved
+and edited checks, both final Apply results, an inconclusive endpoint and
+HTTP failures. The [signed .NET comparison](permission_oracle.py) accepts
+the retained HTTP observations from the 3.0.4 permission checker.
+
+```sh
+python3 -B tools/rust-qa/prototype/permission_diagnostics.py "$bin/immich-folder-watch-worker"
+python3 -B tools/rust-qa/prototype/permission_oracle.py "$bin/immich-folder-watch-worker" \
+  artifacts/rust/rw03-permission-requests/signed-01/observations.jsonl
+```
+
 ## Show the saved API key on GNOME
 
 Run the [ordinary desktop observer](gnome_key_display.py) with the extracted

@@ -151,6 +151,9 @@ def verify_draft(app, peer, url, profile, media, ui, atspi):
     ui.click('Settings')
     ui.select('Language', 'Deutsch')
     ui.click('Verbindung')
+    if any(line.startswith('Verbindungsprüfung fehlgeschlagen') for line in current_labels()):
+        # A rejected Apply still describes this draft. Editing its credential invalidates it.
+        ui.type_field('API-Schlüssel', KEY + '-localized-edit')
     cleared['localizedEmptyState'] = 'Berechtigungen für diese Einstellungen noch nicht geprüft' in current_labels()
     assert ui.worker_pid() is None
     assert (profile / 'active/config.yaml').read_bytes() == stored
