@@ -21,6 +21,18 @@ ILogger<FolderWatchWorker> logger = args.Length == 3 && args[2] == "--observe-qu
 using var worker = new FolderWatchWorker(cfg, new FileReadinessChecker(), new LocalFileDeletionService(),
     new UploadBatchQueue(), client, store, status, logger);
 await worker.StartAsync(CancellationToken.None);
+if (args.Length == 3 && args[2] == "--download-status")
+{
+    for (int i = 0; i < 200 && status.LastSyncErrorMessage == null && status.LastSyncCompletedUtc == null; i++)
+        await System.Threading.Tasks.Task.Delay(50);
+    Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new
+    {
+        syncError = status.LastSyncErrorMessage,
+        lastSuccessfulSync = status.LastSyncCompletedUtc
+    }));
+    await worker.StopAsync(CancellationToken.None);
+    return;
+}
 if (args.Length == 3 && args[2] == "--wait-for-mapping-refusal")
 {
     try

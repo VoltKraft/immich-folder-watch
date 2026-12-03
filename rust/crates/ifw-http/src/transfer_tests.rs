@@ -425,6 +425,67 @@ async fn confirming_an_uploaded_original_requires_the_exact_held_length() {
 }
 
 #[tokio::test]
+async fn download_keeps_the_local_preflight_write_or_flush_failure_after_valid_headers() {
+    use crate::DownloadError;
+    use std::io::{self, Write};
+
+    struct Sink {
+        fail_write: bool,
+    }
+    impl Write for Sink {
+        fn write(&mut self, data: &[u8]) -> io::Result<usize> {
+            if self.fail_write {
+                Err(io::Error::other("local write failed"))
+            } else {
+                Ok(data.len())
+            }
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Err(io::Error::other("local flush failed"))
+        }
+    }
+    let peer = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}/api", peer.local_addr().unwrap());
+    let server = tokio::spawn(async move {
+        for (status, body) in [
+            ("503 Unavailable", ""),
+            ("200 OK", ""),
+            ("200 OK", "a"),
+            ("200 OK", "b"),
+        ] {
+            Exchange::from(&peer).await.respond(status, "", body).await;
+        }
+    });
+    let client = client(&base);
+    let mut sink = Sink { fail_write: true };
+    let refused = client
+        .download_asset_to("id", &mut sink, None, |_| {
+            panic!("HTTP failure reached the destination")
+        })
+        .await;
+    assert!(matches!(
+        refused,
+        Err(DownloadError::Request(Error::Status(503)))
+    ));
+    let empty = client
+        .download_asset_to("id", &mut sink, None, |_| {
+            Err(io::Error::other("local preflight failed"))
+        })
+        .await;
+    assert!(
+        matches!(empty, Err(DownloadError::Destination(e)) if e.to_string() == "local preflight failed")
+    );
+    for (fail_write, expected) in [(true, "local write failed"), (false, "local flush failed")] {
+        sink.fail_write = fail_write;
+        let result = client
+            .download_asset_to("id", &mut sink, None, |_| Ok(()))
+            .await;
+        assert!(matches!(result, Err(DownloadError::Destination(e)) if e.to_string() == expected));
+    }
+    server.await.unwrap();
+}
+
+#[tokio::test]
 async fn incomplete_inventory_download_or_trash_evidence_is_never_accepted() {
     let peer = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}/api", peer.local_addr().unwrap());

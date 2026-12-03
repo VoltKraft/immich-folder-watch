@@ -313,6 +313,22 @@ pub(crate) fn missing_album_guidance(
     }
 }
 
+pub(crate) fn download_space_guidance(
+    german: bool,
+    message: std::borrow::Cow<'_, str>,
+) -> std::borrow::Cow<'_, str> {
+    let Some(path) =
+        message.strip_suffix(": The download would exhaust the configured free-space reserve.")
+    else {
+        return message;
+    };
+    if german {
+        format!("{path}: Zu wenig freier Speicherplatz. Gib auf dem Ziellaufwerk so viel Speicherplatz frei, dass nach dem Download mindestens 1 GiB frei bleibt.").into()
+    } else {
+        format!("{message} Free up space on the destination drive so at least 1 GiB remains free after the download.").into()
+    }
+}
+
 /// Localize the fixed access-check sentences from the worker. HTTP status and
 /// the probed API route remain visible across languages.
 pub(crate) fn check_message(german: bool, message: &str) -> String {
@@ -441,6 +457,23 @@ pub(crate) fn system_german() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn download_space_guidance_preserves_the_filename_and_only_translates_the_reserve() {
+        let diagnostic = r"C:\Photos\Frühling 2026.jpg: The download would exhaust the configured free-space reserve.";
+        for german in [true, false] {
+            let shown = download_space_guidance(german, diagnostic.into());
+            assert!(shown.starts_with(r"C:\Photos\Frühling 2026.jpg: "));
+            assert!(shown.contains("1 GiB"));
+            assert!(shown.contains(if german {
+                "Ziellaufwerk"
+            } else {
+                "destination drive"
+            }));
+            let refused = "/Photos/a.jpg: Immich request failed (Status(503))";
+            assert_eq!(download_space_guidance(german, refused.into()), refused);
+        }
+    }
 
     #[test]
     fn missing_album_guidance_keeps_the_complete_title_and_all_three_options() {

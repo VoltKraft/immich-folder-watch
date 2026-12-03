@@ -1345,6 +1345,12 @@ impl From<io::Error> for Failure {
 
 impl From<ifw_http::Error> for Failure {
     fn from(err: ifw_http::Error) -> Self {
+        if matches!(err, ifw_http::Error::DownloadDestination(_)) {
+            return Self {
+                message: err.to_string(),
+                retry: true,
+            };
+        }
         use ifw_http::Error::{Disconnected, Status, Timeout, Transport};
         let retry = matches!(
             err,
@@ -1353,6 +1359,15 @@ impl From<ifw_http::Error> for Failure {
         Self {
             message: format!("Immich request failed ({err:?})"),
             retry,
+        }
+    }
+}
+
+impl From<ifw_http::DownloadError> for Failure {
+    fn from(error: ifw_http::DownloadError) -> Self {
+        match error {
+            ifw_http::DownloadError::Request(error) => error.into(),
+            ifw_http::DownloadError::Destination(error) => error.into(),
         }
     }
 }

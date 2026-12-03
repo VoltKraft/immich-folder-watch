@@ -973,19 +973,16 @@ impl App {
             return message;
         }
         #[cfg(target_os = "linux")]
-        {
-            self.folder_labels.sync_error(
-                error,
-                self.draft
-                    .iter()
-                    .flat_map(Draft::sources)
-                    .filter_map(|source| source["path"].as_str()),
-            )
-        }
+        let display = self.folder_labels.sync_error(
+            error,
+            self.draft
+                .iter()
+                .flat_map(Draft::sources)
+                .filter_map(|source| source["path"].as_str()),
+        );
         #[cfg(windows)]
-        {
-            error.into()
-        }
+        let display = error.into();
+        crate::language::download_space_guidance(self.german(), display)
     }
 
     fn overview(&mut self, ui: &mut Ui) {

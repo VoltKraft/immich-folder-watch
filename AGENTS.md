@@ -38,6 +38,9 @@ Pass the older worker with `--upgrade-from` to check repaired on-disk times
 and transfer history for files downloaded before the update. For
 [unavailable originals](tools/rust-qa/prototype/README.md#unavailable-originals-in-a-one-file-download-batch),
 check a one-file batch across two albums through recovery in the same watcher.
+For changes to the [download space reserve](tools/rust-qa/prototype/download_reserve_stream.py),
+compare empty and interrupted originals at the limit with the signed worker.
+Check the filename, localized guidance and automatic retry on both x64 desktops.
 For changes to the bidirectional folder editor, compare its named and unnamed
 album scope on [GNOME](tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome)
 and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop).

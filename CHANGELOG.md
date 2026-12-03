@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Show the affected file and the 1 GiB free-space requirement when a Rust download runs out of room. The worker also checks the reserve before recording an empty original.
 - Upload equally dated photos in the order they entered the queue, across watched folders and batches. Editing a queued photo keeps its place and the upload uses its current contents.
 - Show the missing Immich album on Overview when a bidirectional folder refers to a name that the server does not list. The watcher retains existing photos and resumes when the album appears.
 - Apply the local time zone for the date of an Immich original when its timestamp omits the UTC offset. Download ordering and saved file dates now use that instant.

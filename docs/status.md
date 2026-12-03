@@ -2,6 +2,21 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Downloads at the free-space reserve
+
+The signed 3.0.4 Linux worker refused an empty original when the watched
+volume had less than 1 GiB free. It accepted the same original at exactly
+1 GiB. Rust package `e581dd7` recorded the empty original below the limit.
+With a nonempty file it refused the download but reported a transport error.
+See `artifacts/rust/prototype/download-reserve-qa/signed-and-previous.json`.
+
+The updated worker checks the watched volume after Immich accepts the
+request and again as it writes. Overview names the file and explains the
+reserve in the selected language. A genuine HTTP refusal retains its
+status code. The native Linux HTTP, worker and desktop suites passed
+169 checks, including four explicit TLS tests. See
+`artifacts/rust/prototype/download-reserve-qa/native-test-summary.json`.
+
 ### Stable upload order across folders and batches
 
 The local archives in `artifacts/rust/prototype/e581dd7/` contain the
@@ -42,8 +57,8 @@ inside a selected batch, it gives the file one 750 ms interval to settle
 and inventories the folders again. A continuing writer then yields to
 other ready files. The independent re-review closed the finding after
 checking both sort directions, three reopened rows, and the continuously
-written-file test. The next x64 issue is the download error shown when
-the target volume reaches the 1 GiB free-space reserve.
+written-file test. The subsequent [free-space trial](#downloads-at-the-free-space-reserve)
+covers a download error seen on this revision.
 
 On GNOME Shell 51.1 Wayland, Overview showed the two new admissions
 separately. In both sort directions the server received the first arrival,

@@ -25,6 +25,7 @@ pub enum Error {
     Origin,
     TlsProvider,
     Transport,
+    DownloadDestination(std::io::ErrorKind),
     Status(u16),
     Protocol,
     Limit,
@@ -51,8 +52,23 @@ impl std::fmt::Display for Error {
             Self::Timeout => f.write_str("The Immich request timed out"),
             Self::Limit => f.write_str("The Immich response exceeded its size limit"),
             Self::Protocol => f.write_str("Invalid or incomplete Immich response"),
+            Self::DownloadDestination(kind) => write!(f, "Local I/O failed while processing the downloaded original: {kind}"),
             _ => f.write_str("The connection to Immich failed"),
         }
+    }
+}
+
+/// A checked download keeps the caller's destination diagnostic separate from
+/// the HTTP status, response limits and transport deadlines.
+#[derive(Debug)]
+pub enum DownloadError {
+    Request(Error),
+    Destination(std::io::Error),
+}
+
+impl From<Error> for DownloadError {
+    fn from(error: Error) -> Self {
+        Self::Request(error)
     }
 }
 

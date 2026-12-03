@@ -211,6 +211,11 @@ the failed one, including when the batch size is one. When several
 originals are unavailable, each gets a turn on later scans. Restoring
 access on the server lets the running watcher finish the download.
 
+The worker keeps 1 GiB free on the watched folder's drive. If a download
+would use that space, Overview names the file and explains how much space
+to free. The worker discards the partial copy and retries automatically
+while watching. The file appears in transfer history after it finishes.
+
 If two photos in an album have the same filename, an empty mirror downloads
 one of them under that name. **Oldest first** or **Newest first** selects the
 photo by its creation time, falling back to its modification time. Dated
@@ -667,7 +672,7 @@ A source that maps subfolders to albums accepts up to 512 eligible immediate
 subdirectories. The combined remote inventory allows 100,000 entries and
 64 MiB of estimated record data per pass. The first 16 sources can request
 native filesystem wakeups. Every configured folder participates in periodic
-scans. Downloads reserve 1 GiB of free space. Some scan totals and
+scans. Some scan totals and
 technical log messages appear in English with the German interface selected.
 
 Use a separate test profile throughout. On Windows x64 and Linux x64 the

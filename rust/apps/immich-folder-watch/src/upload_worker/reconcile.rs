@@ -1629,7 +1629,12 @@ impl Source {
                 .transfer(
                     TransferDirection::Download,
                     &self.path.join(&remote.path),
-                    http.download_asset(&remote.asset.id, &mut ReservedSpace(&mut stage)),
+                    http.download_asset_to(
+                        &remote.asset.id,
+                        &mut ReservedSpace(&mut stage),
+                        None,
+                        |destination| destination.check_space(0),
+                    ),
                 )
                 .await;
             if let Err(error) = result {
@@ -2212,14 +2217,28 @@ pub(super) fn system_time(utc: UtcTicks) -> io::Result<SystemTime> {
 }
 
 struct ReservedSpace<'a>(&'a mut safe_fs::Download);
+impl ReservedSpace<'_> {
+    fn check_space(&self, bytes: usize) -> io::Result<()> {
+        check_download_reserve(self.0.available_space()?, bytes as u64)
+    }
+}
+
+fn check_download_reserve(available: u64, bytes: u64) -> io::Result<()> {
+    if available
+        .checked_sub(bytes)
+        .is_none_or(|left| left < DISK_RESERVE)
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::StorageFull,
+            "The download would exhaust the configured free-space reserve.",
+        ));
+    }
+    Ok(())
+}
+
 impl Write for ReservedSpace<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
-        if self.0.available_space()?.saturating_sub(DISK_RESERVE) < bytes.len() as u64 {
-            return Err(io::Error::new(
-                io::ErrorKind::StorageFull,
-                "insufficient space to retain the download reserve",
-            ));
-        }
+        self.check_space(bytes.len())?;
         self.0.write(bytes)
     }
     fn flush(&mut self) -> io::Result<()> {
@@ -2255,6 +2274,28 @@ impl Write for Compare<'_> {
 #[cfg(test)]
 mod planning_tests {
     use super::*;
+
+    #[test]
+    fn download_reserve_checks_empty_originals_and_each_write_at_the_exact_boundary() {
+        for (available, bytes, fits) in [
+            (DISK_RESERVE - 1, 0, false),
+            (DISK_RESERVE, 0, true),
+            (DISK_RESERVE, 1, false),
+            (DISK_RESERVE + 1, 1, true),
+            (DISK_RESERVE + 1, 2, false),
+            (0, u64::MAX, false),
+        ] {
+            let result = check_download_reserve(available, bytes);
+            assert_eq!(result.is_ok(), fits);
+            if let Err(error) = result {
+                assert_eq!(error.kind(), io::ErrorKind::StorageFull);
+                assert_eq!(
+                    error.to_string(),
+                    "The download would exhaust the configured free-space reserve."
+                );
+            }
+        }
+    }
 
     #[test]
     fn album_titles_use_native_separator_rules_after_checking_reserved_components() {

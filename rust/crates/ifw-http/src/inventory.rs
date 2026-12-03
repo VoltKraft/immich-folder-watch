@@ -1,5 +1,6 @@
 //! Complete asset inventories and bounded original-file transfers.
 use super::{AccessHttp, Error, REQUEST_TIMEOUT};
+use crate::DownloadError;
 use ifw_legacy::timestamp::{RepairTimestamp, UtcTicks};
 use reqwest::{Method, StatusCode, header};
 use serde_json::{Value, json};
@@ -113,9 +114,27 @@ impl AccessHttp<'_> {
         writer: &mut impl Write,
         expected: Option<u64>,
     ) -> Result<(), Error> {
+        self.download_asset_to(asset_id, writer, expected, |_| Ok(()))
+            .await
+            .map_err(|error| match error {
+                DownloadError::Request(error) => error,
+                DownloadError::Destination(error) => Error::DownloadDestination(error.kind()),
+            })
+    }
+
+    /// Validate the destination after accepting the response headers and before
+    /// reading any bytes, including when the original is empty. The writer
+    /// applies its local limits to each write and owns the unpublished stage.
+    pub async fn download_asset_to<W: Write>(
+        &self,
+        asset_id: &str,
+        writer: &mut W,
+        expected: Option<u64>,
+        prepare: impl FnOnce(&mut W) -> std::io::Result<()>,
+    ) -> Result<(), DownloadError> {
         let limit = expected.unwrap_or(MAX_ORIGINAL_BYTES);
         if limit > MAX_ORIGINAL_BYTES {
-            return Err(Error::Limit);
+            return Err(Error::Limit.into());
         }
         let url = self.product_url(&["assets", asset_id, "original"])?;
         let end = tokio::time::Instant::now() + DOWNLOAD_TIMEOUT;
@@ -129,9 +148,10 @@ impl AccessHttp<'_> {
             self.transport
                 .send_with_body_budget(request, DOWNLOAD_TIMEOUT),
         )
-        .await??;
+        .await
+        .map_err(Error::from)??;
         if response.status() != StatusCode::OK {
-            return Err(Error::Status(response.status().as_u16()));
+            return Err(Error::Status(response.status().as_u16()).into());
         }
         if response.headers().contains_key(header::CONTENT_RANGE)
             || response
@@ -140,35 +160,41 @@ impl AccessHttp<'_> {
                 .iter()
                 .any(|h| !h.as_bytes().eq_ignore_ascii_case(b"identity"))
         {
-            return Err(Error::Protocol);
+            return Err(Error::Protocol.into());
         }
         let declared = response.content_length();
         if declared
             .zip(expected)
             .is_some_and(|(actual, wanted)| actual != wanted)
         {
-            return Err(Error::Protocol);
+            return Err(Error::Protocol.into());
         }
         if declared.is_some_and(|n| n > limit) {
-            return Err(Error::Limit);
+            return Err(Error::Limit.into());
         }
+        prepare(writer).map_err(DownloadError::Destination)?;
         let mut transferred = 0;
         loop {
             let idle = tokio::time::Instant::now() + Duration::from_secs(60);
-            let Some(chunk) = tokio::time::timeout_at(end.min(idle), response.chunk()).await??
+            let Some(chunk) = tokio::time::timeout_at(end.min(idle), response.chunk())
+                .await
+                .map_err(Error::from)?
+                .map_err(Error::from)?
             else {
                 break;
             };
             if chunk.len() as u64 > limit - transferred {
-                return Err(Error::Limit);
+                return Err(Error::Limit.into());
             }
-            writer.write_all(&chunk).map_err(|_| Error::Transport)?;
+            writer
+                .write_all(&chunk)
+                .map_err(DownloadError::Destination)?;
             transferred += chunk.len() as u64;
         }
         if expected.or(declared).is_some_and(|n| n != transferred) {
-            return Err(Error::Protocol);
+            return Err(Error::Protocol.into());
         }
-        writer.flush().map_err(|_| Error::Transport)
+        writer.flush().map_err(DownloadError::Destination)
     }
 }
 

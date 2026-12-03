@@ -27,6 +27,46 @@ and a successful correction without restarting the watcher. To observe the
 released .NET desktop with the same long batch interval, use the
 [private Flatpak comparison](shipping-handover/README.md).
 
+### Recover a download after freeing disk space
+
+Run these commands from this directory with the extracted Linux x64 package.
+The [worker trial](download_free_space.py) creates a private Linux mount and
+network namespace. Its loopback peer serves a 27-byte original from a named
+album. A 128 MiB tmpfs has less than the required 1 GiB reserve. The trial
+grows that same filesystem to 1.5 GiB and downloads the original, then
+reopens the profile and checks its SQLite row, account clock and file identity.
+
+```sh
+python3 -B download_free_space.py WORKER --output worker-result.json
+python3 -B gnome_desktop.py --exe DESKTOP --download-free-space reserve --output GNOME_RESULTS
+python3 -B download_reserve_stream.py WORKER --sdk SDK --signed-package FLATPAK_PAYLOAD
+```
+
+The [GNOME observer](gnome_download_free_space.py) reads the current Overview
+in English and German. It checks the destination filename, the reserve and how
+to recover. The same running watcher must download the original after capacity
+increases. On restart, the new watcher must retain the original without another
+download.
+
+The [streaming trial](download_reserve_stream.py) exercises seven cases
+against the signed .NET worker and the extracted Rust worker.
+
+| Original and free space at the destination | Expected result |
+| --- | --- |
+| Empty original, one page below 1 GiB | Report the reserve and leave the profile without a mapping. |
+| Empty original, exactly 1 GiB free | Save the zero-byte file and its mapping. |
+| One byte, exactly 1 GiB free | Report the reserve. |
+| One byte, one page above the reserve | Save the byte and its mapping. |
+| Chunked original, space reaches the reserve after the first block | Reject the final byte and remove the partial download. |
+| Server returns HTTP 503 with less than 1 GiB free | Report the server refusal. |
+| Response ends before its declared length with sufficient space | Report the failed transfer. |
+
+Both worker trials accept `--sdk SDK --signed-package FLATPAK_PAYLOAD` to
+compare the shipping .NET 3.0.4 worker. For the previous package `e581dd7`,
+add `--previous` to each worker trial and select `--download-free-space previous`
+on GNOME. Its Overview shows a transport error even though the peer returned
+HTTP 200 and delivered the complete original.
+
 ### Upload order when local modification times match
 
 Run `python3 -B upload_queue_order.py WORKER` in this directory with the
