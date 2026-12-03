@@ -131,7 +131,11 @@ enum Job {
         LegacyTextProfile,
         Reply<()>,
     ),
-    MoveMappings(Vec<(ValidatedEntry, ValidatedEntry)>, Reply<()>),
+    MoveMappings(
+        Vec<(ValidatedEntry, ValidatedEntry)>,
+        Option<crate::mapping::MovePublication>,
+        Reply<()>,
+    ),
     DeleteMapping(MappingFile, Reply<bool>),
     WriteRepair(Box<repair_write::Write>, Reply<()>),
 }
@@ -217,7 +221,18 @@ impl StorageHandle {
         &self,
         entries: Vec<(ValidatedEntry, ValidatedEntry)>,
     ) -> Result<Receipt<()>, SubmitError> {
-        self.try_submit(|reply| Job::MoveMappings(entries, reply))
+        self.try_submit(|reply| Job::MoveMappings(entries, None, reply))
+    }
+
+    /// Once the database has reserved its writer and validated every row, publish
+    /// the already verified filesystem move. An error rolls back all mapping changes.
+    /// The callback runs on the storage thread and must not wait on this queue.
+    pub fn try_move_mappings_guarded(
+        &self,
+        entries: Vec<(ValidatedEntry, ValidatedEntry)>,
+        publish: impl FnOnce() -> std::io::Result<()> + Send + 'static,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| Job::MoveMappings(entries, Some(Box::new(publish)), reply))
     }
 
     /// Delete the selected database mapping, returning whether it existed.
@@ -573,10 +588,13 @@ impl StorageWorker {
                                 ),
                             )
                         }
-                        Job::MoveMappings(entries, reply) => {
+                        Job::MoveMappings(entries, publish, reply) => {
                             proof = None;
                             read_proof = None;
-                            write_result(reply, crate::mapping::relocate(db, &entries, mode))
+                            write_result(
+                                reply,
+                                crate::mapping::relocate(db, &entries, mode, publish),
+                            )
                         }
                     };
                     if failed_write {

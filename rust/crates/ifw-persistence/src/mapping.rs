@@ -11,7 +11,7 @@ use crate::{
     repair_store::RepairError,
 };
 use ifw_legacy::casing::ReferenceCaseMap;
-pub(super) use relocate::relocate;
+pub(super) use relocate::{MovePublication, relocate};
 use rusqlite::{Connection, Transaction, TransactionBehavior, params};
 pub(super) use shared_upload::update_shared_upload;
 use std::sync::LazyLock;
@@ -45,7 +45,14 @@ pub(super) fn casing_index(profile: LegacyTextProfile) -> usize {
 }
 
 pub(super) fn begin_write(db: &mut Connection) -> Result<Transaction<'_>, HistoryError> {
-    let tx = begin_history(db, TransactionBehavior::Immediate)?;
+    begin_write_with(db, TransactionBehavior::Immediate)
+}
+
+fn begin_write_with(
+    db: &mut Connection,
+    behavior: TransactionBehavior,
+) -> Result<Transaction<'_>, HistoryError> {
+    let tx = begin_history(db, behavior)?;
     require_durable_journal(&tx)?;
     // An unexpected trigger or foreign key can change additional rows or tables.
     // Recheck the initialized shipping catalog under the same write reservation.

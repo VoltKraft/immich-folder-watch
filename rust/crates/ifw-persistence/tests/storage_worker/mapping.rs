@@ -283,9 +283,27 @@ fn folder_rekey_preserves_rows_and_rolls_back_the_entire_batch() {
         apply(pairs()),
         Err(ReceiptError::History(HistoryError::Busy))
     );
+    assert_eq!(
+        handle
+            .try_move_mappings_guarded(pairs(), || panic!("published before reserving SQLite"))
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::Busy))
+    );
     reader.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(
+        handle
+            .try_move_mappings_guarded(pairs(), || Err(std::io::Error::other("changed folder")))
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::MovePublication))
+    );
     assert_eq!(state_rows(&reader, "sync_entries"), original);
-    apply(pairs()).unwrap();
+    handle
+        .try_move_mappings_guarded(pairs(), || Ok(()))
+        .unwrap()
+        .wait()
+        .unwrap();
     let final_rows = state_rows(&reader, "sync_entries");
     assert_eq!(final_rows.len(), original.len());
     for (mut before, after) in original.into_iter().zip(final_rows) {
@@ -301,7 +319,7 @@ fn folder_rekey_preserves_rows_and_rolls_back_the_entire_batch() {
         assert_eq!(before, after);
     }
     assert_eq!(controls(&reader), unrelated);
-    assert_eq!(worker.shutdown().unwrap().failed_writes, 3);
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 5);
 }
 
 #[test]

@@ -7,12 +7,15 @@ use ifw_legacy::EntryStatus;
 use rusqlite::OptionalExtension;
 use std::{collections::HashSet, path::Path};
 
-/// The caller observed a filesystem move. Rekey only the exact rows it observed.
-/// The transaction cannot authorize changes to media or remote memberships.
+pub(crate) type MovePublication = Box<dyn FnOnce() -> std::io::Result<()> + Send>;
+
+/// Rekey the exact observed rows. Guarded publication runs only after every
+/// database update succeeds and the commit no longer needs to exclude readers.
 pub(crate) fn relocate(
     db: &mut Connection,
     entries: &[(ValidatedEntry, ValidatedEntry)],
     mode: MappingPathMode,
+    publish: Option<MovePublication>,
 ) -> Result<(), HistoryError> {
     let Some((first, _)) = entries.first() else {
         return Err(HistoryError::UnresolvedMappingKey);
@@ -25,7 +28,14 @@ pub(crate) fn relocate(
             &insensitive
         }
     };
-    let tx = begin_write(db)?;
+    let tx = begin_write_with(
+        db,
+        if publish.is_some() {
+            TransactionBehavior::Exclusive
+        } else {
+            TransactionBehavior::Immediate
+        },
+    )?;
     let batch = entries.len() > 1;
     if batch {
         require_bounded_indexes(&tx)?;
@@ -75,6 +85,9 @@ pub(crate) fn relocate(
         )? != 1 {
             return Err(HistoryError::Database);
         }
+    }
+    if let Some(publish) = publish {
+        publish().map_err(|_| HistoryError::MovePublication)?;
     }
     tx.commit()?;
     Ok(())

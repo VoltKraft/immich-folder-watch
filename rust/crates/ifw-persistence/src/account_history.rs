@@ -21,6 +21,7 @@ pub enum HistoryError {
     RepairModel(crate::repair_model::ModelError),
     RepairWrite(crate::repair_store::RepairError),
     UnresolvedMappingKey,
+    MovePublication,
     MappingReadLimit,
     Busy,
     UnsafeJournal,
@@ -46,6 +47,9 @@ impl fmt::Display for HistoryError {
             Self::MappingReadLimit => out.write_str("mapping read exceeds its resource limit"),
             Self::UnresolvedMappingKey => {
                 out.write_str("could not establish the original file key")
+            }
+            Self::MovePublication => {
+                out.write_str("could not verify or publish the album directory move")
             }
             Self::Busy => out.write_str("the SQLite database is busy"),
             Self::UnsafeJournal => out.write_str("sync history requires a durable file journal"),
