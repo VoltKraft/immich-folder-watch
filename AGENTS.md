@@ -208,6 +208,13 @@ GNOME Linux x64 and the local Windows x64 guest.
 For system color changes, run the [GNOME appearance trial](tools/rust-qa/prototype/gnome_appearance.py)
 and the [Windows contrast trial](tools/rust-qa/prototype/shipping-handover/windows/contrast.py)
 with the packaged desktops. Check the original window across theme changes and restoration.
+For error notification actions, click the real shell warning while the editor
+is hidden on [GNOME](tools/rust-qa/prototype/gnome_failure_notification.py)
+and [Windows x64](tools/rust-qa/prototype/shipping-handover/windows/notification_action.py).
+Check the selected page, current error, unsaved draft and original watcher.
+On GNOME also click the [album permission warning](tools/rust-qa/prototype/gnome_access_notification.py)
+and verify the denied permission on Connection.
+Exercise [independent profiles and notification-service restart](tools/rust-qa/prototype/notification_profiles.py).
 For the [GNOME Open logs test](tools/rust-qa/prototype/gnome_logs.py), check
 the previous session's exact activity line and one new upload in the same
 open window, with the original watcher and an unsaved edit. Compare the

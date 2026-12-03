@@ -80,7 +80,7 @@ def trial(program, profile, live_status=False):
             thread.join()
 
 
-SCRIPT = r'''
+TRAY_NATIVE = r'''
 Add-Type -AssemblyName UIAutomationClient
 Add-Type -AssemblyName UIAutomationTypes
 Add-Type -AssemblyName WindowsBase
@@ -182,6 +182,8 @@ public static class ProductTray {
   public static void Restore(Pt p) {SetCursorPos(p.X,p.Y);}
 }
 "@
+'''
+SCRIPT = TRAY_NATIVE + r'''
 $before=[ProductTray]::SetThreadDpiAwarenessContext([IntPtr](-4))
 if($before -eq [IntPtr]::Zero){throw 'Cannot bind the observer to the physical-pixel DPI context'}
 $saved=[ProductTray+Pt]::new()

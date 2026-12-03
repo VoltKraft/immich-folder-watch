@@ -1381,3 +1381,51 @@ independently published album original returned HTTP 200 exactly once.
 All three 378-byte originals retained their IDs, hashes and album
 memberships. After restarting the mirror, the editor reported three
 unchanged files. The receipt is `shared-album-spot-a46f9ad-01/verified.json`.
+
+## Open a synchronization failure from the Windows notification
+
+Run the [notification observer](notification_action.py) as the dedicated standard
+user on the local Windows x64 console. Supply the extracted portable desktop
+and its sibling worker. Keep the prototype QA directory structure on the
+test medium, or place the two notification PowerShell scripts,
+`launch_controls.ps1`, `windows_editor.py`, `windows_guest.py`, `windows_tray.py`,
+`download_order.py`, `sync_flow.py`, `duplicate_names.py`,
+`duplicate_album_titles.py` and `missing_named_album.py` beside the observer.
+
+```powershell
+python.exe -B notification_action.py .\immich-folder-watch.exe
+```
+
+The observer starts a private mirror and hides the editor from Settings. The
+current-package trial first disables HTTP in the unsaved Connection draft.
+The saved loopback profile continues to permit HTTP. The guest checks the
+normal Windows notification switches after the editor is hidden, then
+publishes a synthetic original that consistently answers HTTP 503. It
+restores the original Windows notification preferences at the end.
+
+The [shell observer](notification_action.ps1) reads the visible generic
+message and resolves the body to physical coordinates owned by the Windows
+shell. It clicks the notification and reads the resulting page in the
+original window. It also checks the watcher process, the detailed error for
+the NTFS photo and the unsaved draft. The peer then serves the original once.
+The final checks reopen SQLite and compare the file hash and saved YAML.
+Pass `--previous` with `a46f9ad` to check the former message and return to
+Settings. If a banner times out, the observer also checks Notification Center.
+An ordinary reopen after a missing notification is recorded separately and
+the click trial fails.
+
+On the Windows Server 2025 x64 console, Explorer displayed both real banners.
+Clicking the old `a46f9ad` notification reopened Settings. Clicking the
+`49c8737` notification opened Overview in the original HWND `131478`.
+Watcher PID `4972` remained active. Only Overview showed the full NTFS path
+and HTTP 503. The draft HTTP switch remained off while the saved profile
+still allowed HTTP. After 13 refused original requests, one HTTP 200
+supplied the 54-byte file. SQLite held the matching asset ID, and the next
+inventory reported one unchanged file. The editor discarded the draft at
+Quit and exited with code 0. Both Windows notification switches returned
+to their observed initial values.
+
+The guest receipts, screen captures at the click, and powered-off overlay
+checks are in `artifacts/rust/local-windows-server-2025-x64/20261203/`
+under `notification-action-control-a46f9ad-10` and
+`notification-action-fixed-49c8737-01`.
