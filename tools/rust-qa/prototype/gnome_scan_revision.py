@@ -120,6 +120,7 @@ def verify(app, exe, profile, media, first, second, expected, output, ui):
     if refused:
         error = 'Saved settings changed before the scan could start. Reload the profile.'
         ui.control(error, ('label',))
+        ui.control('Sync error', ('label',))
         ui.snapshot('staleManualScan')
         assert [first.connections, second.connections] == connections and backup_files() == backups
         assert request_counts() == counts and saved_state() == original
@@ -132,11 +133,14 @@ def verify(app, exe, profile, media, first, second, expected, output, ui):
         assert not ui.worker_pid() and request_counts() == counts and saved_state() == original
         assert [first.connections, second.connections] == connections and backup_files() == backups
         result['refusal'] = {'message': error, 'tcpConnections': 0, 'requests': 0, 'transfers': 0,
+                             'overviewShowedSyncError': True,
                              'rowsClocksAndBackupFilesUnchanged': True,
                              'explicitReloadOpenedSecondFolderWithoutStartingAWatcher': True}
         ui.click('Scan once')
     ui.wait(lambda: second.uploads == [arrived.read_bytes()], 'only the second account received its new original')
     ui.control('1 uploaded', ('label',), prefix=True)
+    if refused:
+        ui.control('Inactive', ('label',))
     ui.wait(lambda: not ui.worker_pid((b'scan',)), 'manual scan completion')
     transferred = require_transferred()
     assert request_counts()[0] == counts[0] and config.read_bytes() == saved_yaml

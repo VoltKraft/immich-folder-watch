@@ -33,6 +33,7 @@ try {
         Click-Label $app @('Scan once')
         if ($env:IFW_SCAN_CASE -eq 'fixed'){
             $result.outcome=(Wait-Label $app @('Saved settings changed before the scan could start. Reload the profile.')).Current.Name
+            $result.overviewDiagnosis=(Wait-Label $app @('Sync error') -Exact).Current.Name
             $null=Wait-Label $app @('Reload saved profile') -Exact
         }else{
             $result.outcome=(Wait-Label $app @('1 uploaded')).Current.Name
@@ -46,6 +47,7 @@ try {
     }elseif($mode -eq 'scan'){
         Click-Label $app @('Scan once')
         $result.outcome=(Wait-Label $app @('1 uploaded')).Current.Name
+        $result.overviewAfterScan=(Wait-Label $app @('Inactive') -Exact).Current.Name
         Require-Idle
     }elseif($mode -eq 'restart'){
         $null=Wait-Label $app @('Stop watching') -Exact

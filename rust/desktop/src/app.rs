@@ -628,16 +628,24 @@ impl App {
                 let german = self.german();
                 let mut message = error;
                 match action {
-                    Action::Watch => {
-                        if let Some(context) = self.watch_start_error.take() {
+                    Action::Watch | Action::Scan => {
+                        if action == Action::Watch
+                            && let Some(context) = self.watch_start_error.take()
+                        {
                             message =
                                 format!("{} {message}", crate::language::text(german, context));
                             self.apply_note = Some((message.clone(), true));
                         }
-                        self.notifications
-                            .watch(true, german, &self.desktop.primary);
+                        // The worker can exit before it produces its first scan report.
+                        self.sync_error =
+                            Some((crate::language::check_message(german, &message), None));
+                        if action == Action::Watch {
+                            self.notifications
+                                .watch(true, german, &self.desktop.primary);
+                        } else {
+                            self.notifications.scan(true, german, &self.desktop.primary);
+                        }
                     }
-                    Action::Scan => self.notifications.scan(true, german, &self.desktop.primary),
                     Action::Apply => {
                         self.notifications
                             .access_failed(german, &self.desktop.primary);
@@ -987,7 +995,7 @@ impl App {
             Command::OpenConnection => self.open_notification(Some(Page::Connection)),
             #[cfg(windows)]
             Command::OpenBalloon => self.open_notification(balloon_page(
-                self.sync_error.is_some() || self.watch_start_error.is_some(),
+                self.sync_error.is_some(),
                 &self.access,
                 self.apply_note.as_ref().is_some_and(|(_, failed)| *failed),
             )),
