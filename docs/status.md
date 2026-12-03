@@ -2,6 +2,31 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Missing named album on Overview
+
+The previous package `289cac0` reported a successful empty scan for a
+bidirectional folder pointing to a missing Immich album. Its English and
+German Windows Overviews showed the watcher as inactive. The private
+GNOME session also showed no error. The signed .NET 3.0.4 worker identified
+the configured title and explained how to recover. See
+`artifacts/rust/prototype/289cac0/{missing-album-control,gnome-missing-album-prev-03}/result.json`
+and `artifacts/rust/local-windows-server-2025-x64/20261203/missing-album-control-289cac0-02/verified.json`.
+
+The worker now reports the missing title once for each affected source
+after a successful album listing. It retains local files and their mappings.
+The Overview explains the three options in English or German. A later
+successful pull clears the current error. Duplicate titles, a refused list
+and a failed metadata query have separate diagnostics. See the
+[user procedure](rust/prototype.md) and [GNOME trial](../tools/rust-qa/prototype/README.md#a-named-album-is-missing-on-gnome).
+
+Independent review found that an upload inbox configured for local deletion
+could hide the original cause of its deferred cleanup. Before correction,
+the real Immich 3.4.2 trial displayed the secondary inbox message, and
+uploading a photo from a third folder cleared the error even though the
+named album was still missing. The worker now retains the cause on Overview
+and records the dependent holds in the scan errors. See
+`artifacts/rust/prototype/missing-album-qa/immich-before-cause.json`.
+
 ### Download dates without a UTC offset
 
 On both x64 platforms, worker `8d415dc` discarded dates without an offset
@@ -105,14 +130,6 @@ transition than this .NET runtime. Two separately measured 100 ns boundary
 instants also differed at the October 2020 Berlin clock change. These
 compatibility cases remain open. See
 `artifacts/rust/prototype/local-time-qa/{zone-comparison,boundaries}.json`.
-
-The next confirmed desktop issue is the first scan of an empty bidirectional
-folder whose named Immich album is missing. In the packaged Linux worker
-this scan appears successful with no explanation. The signed .NET worker
-identifies the missing album and explains how to select an existing one,
-clear the name, or create it by uploading a local photo. Both left the local
-folder and server untouched. See
-`artifacts/rust/prototype/289cac0/missing-album-control/result.json`.
 
 ### Pending photos from an interrupted older settings save
 

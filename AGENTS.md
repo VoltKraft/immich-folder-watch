@@ -41,6 +41,11 @@ check a one-file batch across two albums through recovery in the same watcher.
 For changes to the bidirectional folder editor, compare its named and unnamed
 album scope on [GNOME](tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome)
 and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop).
+For a missing named album, verify the current Overview and recovery on
+[GNOME](tools/rust-qa/prototype/README.md#a-named-album-is-missing-on-gnome)
+and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#a-configured-album-is-missing-on-windows).
+Check a second upload inbox and deferred cleanup against
+[isolated Immich](tools/rust-qa/prototype/missing_album_immich.py).
 On GNOME edit an exclusion that matches a literal backslash in a root filename
 and check the album and the local original across restart.
 When changing remote filename handling, verify an independently published

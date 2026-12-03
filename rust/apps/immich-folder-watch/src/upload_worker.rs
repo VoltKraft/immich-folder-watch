@@ -137,6 +137,8 @@ pub struct ScanReport {
     layout_blocked: bool,
     pub operation: Option<TransferCounts>,
     pub sync_error: Option<String>,
+    /// A consequence of an incomplete inventory, shown when there is no underlying error to report.
+    deferred_error: Option<String>,
     /// The latest deadline of an individual file first seen busy, including
     /// the stability check after its read handle becomes available.
     pub readiness_deadline: Option<Instant>,
@@ -163,6 +165,11 @@ impl ScanReport {
     fn error(&mut self, path: &Path, error: &str) {
         self.sync_error = Some(format!("{}: {error}", path.display()));
         self.report_failure(path, error);
+    }
+
+    fn deferred(&mut self, path: &Path, reason: &str) {
+        self.deferred_error = Some(format!("{}: {reason}", path.display()));
+        self.report_failure(path, reason);
     }
 
     fn report_failure(&mut self, path: &Path, error: &str) {
@@ -583,6 +590,7 @@ impl UploadWorker {
         {
             report.sync_error = Some(error.clone());
         }
+        report.sync_error = report.sync_error.or(report.deferred_error.take());
         report
     }
 
@@ -613,7 +621,7 @@ impl UploadWorker {
         let (_, guarded_peers) = reconcile::GuardedAlbums::conflicts(&self.sources);
         for (index, source) in self.sources.iter_mut().enumerate() {
             if guarded_peers.contains(&index) {
-                report.error(&source.path, "another configured source has a disputed Linux album directory; overlapping source temporarily paused");
+                report.deferred(&source.path, "another configured source has a disputed Linux album directory; overlapping source temporarily paused");
                 continue;
             }
             if source.sync && !source.sync_ready {
@@ -622,7 +630,7 @@ impl UploadWorker {
             // An unavailable source also hides physical overlap through aliases or mounts.
             // Resume destructive inbox work as soon as every sync inventory is available.
             if source.delete_after && incomplete_sync {
-                report.error(
+                report.deferred(
                     &source.path,
                     "sync inventory is incomplete; upload and local removal deferred",
                 );
@@ -805,9 +813,11 @@ impl UploadWorker {
         }
         if candidates != 0 && show_upload {
             self.last_operation = Some(operation);
-            self.last_error = error_message
-                .clone()
-                .map(|e| (TransferDirection::Upload, e));
+            if let Some(error) = &error_message {
+                self.last_error = Some((TransferDirection::Upload, error.clone()));
+            } else if matches!(self.last_error, Some((TransferDirection::Upload, _))) {
+                self.last_error = None;
+            }
         }
         if deferred {
             self.continued_upload = Some((operation.processed, error_message));
@@ -816,7 +826,11 @@ impl UploadWorker {
             journal.save()?;
         }
         report.operation = self.last_operation;
-        report.sync_error = self.last_error.as_ref().map(|(_, e)| e.clone());
+        report.sync_error = self
+            .last_error
+            .as_ref()
+            .map(|(_, e)| e.clone())
+            .or(report.deferred_error.take());
         Ok(report)
     }
 }

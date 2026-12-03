@@ -1110,3 +1110,33 @@ old flattened name. The saved configuration revision and transfer clock
 remained stable. The native upgrade report
 `artifacts/rust/local-windows-server-2025-x64/20261203/remote-name-upgrade-02/verified.json`
 has SHA-256 `cf1ae7043f39b953a8495074f5c55add8ca672ac92d657e367bb082c2b831c3f`.
+
+## A configured album is missing on Windows
+
+Run the [Windows Overview trial](missing_album.py) as the dedicated standard
+user on the unlocked, disconnected 2048 MiB Windows x64 guest. Supply the
+extracted portable pair from the same commit. The guest needs Python 3.12
+or later to record NTFS creation times. Retain the prototype QA directory
+structure or put the following files together on the test medium.
+
+- From the Windows handover directory, copy `missing_album.py`,
+  `missing_album.ps1` and `launch_controls.ps1`.
+- From the prototype QA directory, copy `windows_guest.py`, `windows_editor.py`,
+  `missing_named_album.py`, `duplicate_album_titles.py`, `duplicate_names.py`,
+  `download_order.py` and `sync_flow.py`.
+
+```powershell
+python.exe -IB .\missing_album.py .\portable\immich-folder-watch.exe .\portable\immich-folder-watch-worker.exe
+```
+
+With the earlier `289cac0` pair, append `--expect-silent` to observe the
+original English and German Overview after the initial album query.
+The ordinary test uses two fresh profiles with a bidirectional folder
+pointing to the absent album **Camera**. In the English session the peer
+publishes the album and one original, withdraws it after the download
+and restores it after restarting the editor. The German session adds a
+local photo, allowing the running watcher to create its configured album.
+The observer reads the current message above the last scan in the visible
+window, checks both watchers across restart, and compares the transferred
+bytes, album membership, NTFS identity and times, SQLite rows, and saved
+account clock with the peer's original requests.

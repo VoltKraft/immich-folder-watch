@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Show the missing Immich album on Overview when a bidirectional folder refers to a name that the server does not list. The watcher retains existing photos and resumes when the album appears.
 - Apply the local time zone for the date of an Immich original when its timestamp omits the UTC offset. Download ordering and saved file dates now use that instant.
 - Keep queued Rust uploads when the order of extensions or exclusion patterns changes. Returning to a previously configured folder or account also clears withdrawn uploads left by an older prototype.
 - Leave a photo on disk when an interrupted save from an older Rust prototype cannot establish which folder selected it for upload.

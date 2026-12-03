@@ -42,7 +42,11 @@ profile, choose a sibling directory or start with the default profile.
    **Include subfolders** to upload files in nested folders as well. In
    bidirectional mode, a named album syncs with the top level of the
    selected folder. With the album field empty, each album maps to a
-   subfolder and unassigned media syncs at the top level. The editor shows
+   subfolder and unassigned media syncs at the top level. If the named
+   album is missing, Overview identifies it. Choose an existing album,
+   clear the name to mirror the library, or add a new local photo to create
+   the named album on upload. Previously synchronized photos stay on disk.
+   The watcher clears the notice when it finds the album again. The editor shows
    the applicable layout and retains the recursion preference for upload
    mode. On Linux, **Excluded folders** also applies to names containing a
    literal backslash in the selected folder. For example, an imported

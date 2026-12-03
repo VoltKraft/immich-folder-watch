@@ -22,6 +22,32 @@ and a successful correction without restarting the watcher. To observe the
 released .NET desktop with the same long batch interval, use the
 [private Flatpak comparison](shipping-handover/README.md).
 
+### A named album is missing on GNOME
+
+Run the packaged editor with a private GNOME Shell and the [synthetic Immich peer](missing_named_album.py).
+These two trials each start with an empty folder configured for the absent album `Camera`.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$desktop" --output "$results/album-appears" --missing-named-album external
+python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$desktop" --output "$results/album-created" --missing-named-album upload
+```
+
+In the first trial, the English Overview explains the missing album. Publishing the album
+from the peer delivers a photo and clears the error in the running watcher. Removing the
+album from the listing preserves that photo through a cold start. Returning the same album
+restores monitoring with the original file and SQLite row. In the second trial, the German
+Overview shows how to recover and the next local photo creates the album. Check its
+membership and the file identity again after restarting. Both trials capture the native
+worker's first scan, the visible messages, the server requests and the reopened state.
+Use `--missing-named-album previous` with the extracted `289cac0` pair to observe the
+earlier successful empty scan and its Overview.
+
+Run `missing_album_immich.py "$worker" --output "$report"` to exercise a
+missing album alongside an independent upload inbox and an inbox configured
+for local cleanup on the isolated Immich 3.4.2 server. Check the original
+reason in the scan report, the requested album's creation by the first
+mirror upload, both recorded asset IDs and the next scan.
+
 Run `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-logs`
 to check **Open logs** on GNOME Wayland. The editor uploads one synthetic
 photo to a local peer and quits. A second editor opens the prior worker's

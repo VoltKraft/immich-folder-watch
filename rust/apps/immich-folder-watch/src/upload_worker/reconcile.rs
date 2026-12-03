@@ -380,7 +380,7 @@ impl UploadWorker {
             let (before, rest) = self.sources.split_at_mut(index);
             let (source, after) = rest.split_first_mut().expect("inventoried source");
             if guarded_peers.contains(&index) {
-                report.error(&source.path, "another configured source has a disputed Linux album directory; overlapping source temporarily paused");
+                report.deferred(&source.path, "another configured source has a disputed Linux album directory; overlapping source temporarily paused");
                 continue;
             }
             let separate = !roots.iter().enumerate().any(|(i, peer)| {
@@ -1046,6 +1046,20 @@ impl Source {
                 }
             }
         }
+        if !self.album.is_empty() && !inventory.flat_found {
+            // Only a successful list can establish that the album is missing.
+            // Keep the source available for the first upload that creates it.
+            let album = if self.album.len() <= 4096 {
+                &self.album
+            } else {
+                "[album name too long to display]"
+            };
+            let message = format!(
+                "The configured Immich album '{album}' does not exist. Choose an existing album to download its files, or clear the album name to synchronize all albums and unassigned assets. Uploading a local file will create the configured album."
+            );
+            report.report_failure(&self.path, &message);
+            report.sync_error = Some(message);
+        }
         if !directories.unusable_ids.is_empty() || self.suspended_album_names.is_some() {
             self.check_historical_directories(&mut directories, &inventory, http, storage, report)
                 .await?;
@@ -1456,7 +1470,7 @@ impl Source {
                 if allow_changes {
                     plan.deletion(index, row, DeleteKind::MissingLocal { unique })?;
                 } else {
-                    report.error(
+                    report.deferred(
                         &self.path.join(&remote.path),
                         "other sources or albums make deletion ambiguous; remote original retained",
                     );
@@ -1479,10 +1493,15 @@ impl Source {
                 continue;
             }
             if row.asset_id.as_ref().is_some_and(|id| !ids.contains(id)) {
-                if allow_changes && (self.album.is_empty() || flat_found) {
-                    plan.deletion(index, row, DeleteKind::MissingRemote)?;
-                } else {
-                    report.error(&self.path.join(relative), "missing album, incomplete or overlapping inventory; local original retained");
+                if complete && (self.album.is_empty() || flat_found) {
+                    if allow_changes {
+                        plan.deletion(index, row, DeleteKind::MissingRemote)?;
+                    } else {
+                        report.deferred(
+                            &self.path.join(relative),
+                            "incomplete or overlapping inventory; local original retained",
+                        );
+                    }
                 }
                 self.blocked.insert(self.path_key(relative));
             }

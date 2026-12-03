@@ -296,6 +296,23 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
     }
 }
 
+/// An album title is user data, including when it looks like a local path.
+pub(crate) fn missing_album_guidance(
+    german: bool,
+    message: &str,
+) -> Option<std::borrow::Cow<'_, str>> {
+    let album = message.strip_prefix("The configured Immich album '")?.strip_suffix(
+        "' does not exist. Choose an existing album to download its files, or clear the album name to synchronize all albums and unassigned assets. Uploading a local file will create the configured album.",
+    )?;
+    if german {
+        Some(format!(
+            "Das Immich-Album „{album}“ wurde nicht gefunden. Wähle ein vorhandenes Album, um dessen Dateien herunterzuladen. Leere den Albumnamen, um alle Alben und Dateien ohne Album zu synchronisieren. Wenn du eine lokale Datei hochlädst, wird das Album angelegt."
+        ).into())
+    } else {
+        Some(message.into())
+    }
+}
+
 /// Localize the fixed access-check sentences from the worker. HTTP status and
 /// the probed API route remain visible across languages.
 pub(crate) fn check_message(german: bool, message: &str) -> String {
@@ -424,6 +441,24 @@ pub(crate) fn system_german() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn missing_album_guidance_keeps_the_complete_title_and_all_three_options() {
+        let message = "The configured Immich album '/Camera/O'Brien' does not exist. Choose an existing album to download its files, or clear the album name to synchronize all albums and unassigned assets. Uploading a local file will create the configured album.";
+        assert_eq!(
+            missing_album_guidance(false, message).as_deref(),
+            Some(message)
+        );
+        assert_eq!(
+            missing_album_guidance(true, message).as_deref(),
+            Some(
+                "Das Immich-Album „/Camera/O'Brien“ wurde nicht gefunden. Wähle ein vorhandenes Album, um dessen Dateien herunterzuladen. Leere den Albumnamen, um alle Alben und Dateien ohne Album zu synchronisieren. Wenn du eine lokale Datei hochlädst, wird das Album angelegt."
+            )
+        );
+        assert!(
+            missing_album_guidance(true, "/Camera: the Immich album list is unavailable").is_none()
+        );
+    }
 
     #[test]
     fn german_access_details_preserve_the_checked_operation_route_and_status() {

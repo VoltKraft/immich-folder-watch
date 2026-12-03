@@ -696,6 +696,36 @@ fn upload_queue_recovers_latest_complete_generation_and_checks_its_contents() {
 }
 
 #[tokio::test]
+async fn cleanup_deferral_and_an_independent_upload_keep_the_failed_album_pull_visible() {
+    let fixture = Fixture::new();
+    for folder in ["cleanup", "mirror"] {
+        fs::create_dir(fixture.0.join(folder)).unwrap();
+    }
+    let config = "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
+watch:
+  sources:
+    - {path: ../mirror, syncMode: sync, albumName: Camera, extensions: [jpg]}
+    - {path: ../cleanup, syncMode: uploadAll, deleteAfterUpload: true, extensions: [jpg]}
+    - {path: ../media, syncMode: uploadAll, extensions: [jpg]}";
+    let (mut worker, _storage) = fixture.start_config(config, 1);
+    fixture.write("inbox.jpg", b"new inbox photo");
+    let server = Server::default();
+    let first = worker.scan_with(&server).await.unwrap();
+    assert!(first.sync_error.unwrap().contains("local removal deferred"));
+    advance(&mut worker);
+
+    // The full scan has just inventoried an independent sync source.
+    let error = "The configured Immich album 'Camera' does not exist.";
+    worker.last_error = Some((TransferDirection::Download, error.to_owned()));
+    let report = worker.scan_with(&server).await.unwrap();
+    assert_eq!(report.uploaded, 1);
+    assert_eq!(report.sync_error.as_deref(), Some(error));
+    assert_eq!(report.failed, 1);
+    assert!(report.errors[0].contains("local removal deferred"));
+    assert_eq!(&*server.uploads.borrow(), &[b"new inbox photo".to_vec()]);
+}
+
+#[tokio::test]
 async fn committed_cleanup_retries_in_watch_and_verifies_the_current_file_again() {
     for watch in [false, true] {
         let fixture = Fixture::new();

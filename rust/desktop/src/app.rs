@@ -968,6 +968,26 @@ impl App {
         };
         self.host(ctx, action);
     }
+    fn sync_error_text<'a>(&self, error: &'a str) -> std::borrow::Cow<'a, str> {
+        if let Some(message) = crate::language::missing_album_guidance(self.german(), error) {
+            return message;
+        }
+        #[cfg(target_os = "linux")]
+        {
+            self.folder_labels.sync_error(
+                error,
+                self.draft
+                    .iter()
+                    .flat_map(Draft::sources)
+                    .filter_map(|source| source["path"].as_str()),
+            )
+        }
+        #[cfg(windows)]
+        {
+            error.into()
+        }
+    }
+
     fn overview(&mut self, ui: &mut Ui) {
         let Some(draft) = &self.draft else {
             if self.running.is_none() && ui.button(tr(ui, "Open profile again")).clicked() {
@@ -1065,15 +1085,7 @@ impl App {
             ));
         } else if let Some((error, counts)) = &self.sync_error {
             ui.strong_label(tr(ui, "Sync error"));
-            #[cfg(target_os = "linux")]
-            let error = self.folder_labels.sync_error(
-                error,
-                self.draft
-                    .iter()
-                    .flat_map(Draft::sources)
-                    .filter_map(|source| source["path"].as_str()),
-            );
-            ui.label(&error[..]);
+            ui.label(self.sync_error_text(error).as_ref());
             if let Some((processed, total)) = counts {
                 ui.label(format!("({processed} {} {total})", tr(ui, "of")));
             }
