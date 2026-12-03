@@ -220,6 +220,17 @@ For a delivery failure, verify the running watcher and unsaved draft while
 [Windows x64](tools/rust-qa/prototype/shipping-handover/windows/notification_delivery.py)
 refuses a notice. Check the editor after the next accepted notice and
 exercise [invalid and late service replies](tools/rust-qa/prototype/notification_replies.py).
+For overlapping synchronization and access warnings, run both orders on
+[GNOME](tools/rust-qa/prototype/gnome_distinct_notifications.py) and
+[local Windows x64](tools/rust-qa/prototype/shipping-handover/windows/notification_order.py).
+Check both current diagnoses and the control transfer. On Linux, compare
+the [next five-minute warning](tools/rust-qa/prototype/notification_replacement.py)
+after retaining it, dismissing it or restarting its notification service.
+When changing folder selection, reorder two saved sources while the editor
+is open on [GNOME](tools/rust-qa/prototype/gnome_folder_selection.py) and
+[Windows x64](tools/rust-qa/prototype/shipping-handover/windows/folder_selection.py).
+Check the selected path after reload and each photo's album after a subsequent
+edit, upload and restart.
 For the [GNOME Open logs test](tools/rust-qa/prototype/gnome_logs.py), check
 the previous session's exact activity line and one new upload in the same
 open window, with the original watcher and an unsaved edit. Compare the
