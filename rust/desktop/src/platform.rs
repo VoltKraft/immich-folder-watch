@@ -8,6 +8,12 @@ use std::sync::{
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
     Open,
+    #[cfg(target_os = "linux")]
+    OpenOverview,
+    #[cfg(target_os = "linux")]
+    OpenConnection,
+    #[cfg(windows)]
+    OpenBalloon,
     Close,
     RestartWorker,
     Quit,

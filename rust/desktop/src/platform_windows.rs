@@ -47,9 +47,13 @@ impl Primary {
             tray::wake(self.window.load(Ordering::Acquire));
         }
     }
-    pub(crate) fn notify(&self, body: &'static str, problem: bool) {
+    pub(crate) fn notify(&self, notice: crate::notifications::Notice, german: bool) {
         if self.tray_available() {
-            tray::notify(self.window.load(Ordering::Acquire), body, problem);
+            tray::notify(
+                self.window.load(Ordering::Acquire),
+                notice.text(german),
+                notice != crate::notifications::Notice::Completed,
+            );
         }
     }
     pub(crate) fn attach(&mut self, _cc: &eframe::CreationContext<'_>) {}

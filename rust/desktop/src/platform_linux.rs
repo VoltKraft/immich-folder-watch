@@ -18,6 +18,7 @@ use zbus::{
 mod appearance;
 mod appearance_style;
 mod menu;
+mod notices;
 mod watcher;
 const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const APP_PATH: &str = "/io/github/voltkraft/ImmichFolderWatch/Prototype";
@@ -139,6 +140,7 @@ pub(crate) struct Primary {
     last_appearance: Option<appearance::Appearance>,
     _appearance_monitor: Option<appearance::Monitor>,
     watcher: watcher::Watcher,
+    notices: notices::Notices,
     _connection: Connection,
 }
 impl Primary {
@@ -162,47 +164,8 @@ impl Primary {
             )
             .detach();
     }
-    pub(crate) fn notify(&self, body: &'static str, problem: bool) {
-        let bus = self._connection.clone();
-        bus.executor()
-            .spawn(
-                {
-                    let bus = bus.clone();
-                    async move {
-                        let hints = HashMap::from([(
-                            "urgency",
-                            zbus::zvariant::Value::from(if problem { 1u8 } else { 0u8 }),
-                        )]);
-                        let args = (
-                            "Immich Folder Watch",
-                            0u32,
-                            "folder-pictures",
-                            "Immich Folder Watch",
-                            body,
-                            Vec::<&str>::new(),
-                            hints,
-                            -1i32,
-                        );
-                        if bus
-                            .call_method(
-                                Some("org.freedesktop.Notifications"),
-                                "/org/freedesktop/Notifications",
-                                Some("org.freedesktop.Notifications"),
-                                "Notify",
-                                &args,
-                            )
-                            .await
-                            .is_err()
-                        {
-                            eprintln!(
-                                "The desktop notification service did not accept a notification."
-                            );
-                        }
-                    }
-                },
-                "prototype desktop notification",
-            )
-            .detach();
+    pub(crate) fn notify(&self, notice: crate::notifications::Notice, german: bool) {
+        self.notices.send(notice, german);
     }
     pub(crate) fn attach(&mut self, cc: &eframe::CreationContext<'_>) {
         self.last_appearance = None;
@@ -312,6 +275,7 @@ async fn election(
         wake.notify();
     })
     .ok();
+    let notices = notices::Notices::start(&connection, control.clone());
     let watcher = watcher::Watcher::start(&connection, control, name).await;
     Ok(Some(Primary {
         tooltip,
@@ -320,6 +284,7 @@ async fn election(
         last_appearance: None,
         _appearance_monitor: appearance_monitor,
         watcher,
+        notices,
         _connection: connection,
     }))
 }

@@ -37,6 +37,7 @@ CFG_SKIPPED = {
         "desktop/src/platform_linux/appearance.rs",
         "desktop/src/platform_linux/appearance_style.rs",
         "desktop/src/platform_linux/menu.rs",
+        "desktop/src/platform_linux/notices.rs",
         "desktop/src/platform_linux/watcher.rs",
         "apps/immich-folder-watch/src/linux_launch_path.rs",
         "apps/immich-folder-watch/src/worker/legacy_import/linux.rs",

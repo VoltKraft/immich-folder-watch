@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Open the current synchronization error in Overview when a user clicks a desktop warning on GNOME or Windows. Keep the existing editor, unsaved settings and watcher.
 - Space out retries for a Rust download that would leave less than 1 GiB free. Other folders can keep syncing while the watcher waits for space.
 - Show the affected file and the 1 GiB free-space requirement when a Rust download runs out of room. The worker also checks the reserve before recording an empty original.
 - Upload equally dated photos in the order they entered the queue, across watched folders and batches. Editing a queued photo keeps its place and the upload uses its current contents.

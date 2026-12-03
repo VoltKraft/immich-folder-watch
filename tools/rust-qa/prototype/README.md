@@ -156,6 +156,27 @@ comparison against the shipping Linux worker, using its own database.
 Use `upload_queue_edits.py WORKER --selected-batch` to edit the second
 photo after the peer receives the first of three photos in one batch.
 
+### Open a synchronization warning on GNOME
+
+Run `python3 -B gnome_desktop.py --exe DESKTOP --failure-notification open --output GNOME_RESULTS`
+with the extracted Linux x64 package. In a private GNOME Shell session the trial
+changes a Connection setting without saving it, closes the window and removes
+the watched album from the test server. After two failed inventories it opens
+GNOME's notification list with Super+V and clicks the message using Mutter's
+pointer. The notification contains generic text. The original editor opens
+Overview with the missing album and recovery options, and retains its draft
+and watcher. Restoring the album downloads one photo. A cold start preserves
+its file identity, SQLite mapping and transfer time without another download.
+
+Use `--failure-notification previous` with package `a46f9ad` to observe
+GNOME dismissing the original notification. The control explicitly reopens
+the editor after confirming that the notification click left it hidden.
+
+Run `python3 -B notification_profiles.py DESKTOP --output PROFILE_RESULTS`
+to check which of two hidden editors opens when both have posted a warning.
+The private notification service then restarts and issues the same number
+to a third editor. Only the editor that received the new notification opens.
+
 ### A named album is missing on GNOME
 
 Run the packaged editor with a private GNOME Shell and the [synthetic Immich peer](missing_named_album.py).

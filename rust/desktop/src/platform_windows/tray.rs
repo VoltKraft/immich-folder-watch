@@ -43,6 +43,7 @@ thread_local! {
     static TASKBAR:Cell<u32>=const {Cell::new(0)};
     static RESTORE:Cell<bool>=const {Cell::new(false)};
     static OPEN:Cell<bool>=const {Cell::new(false)};
+    static BALLOON_CLICK:Cell<bool>=const {Cell::new(false)};
     static MENU:Cell<bool>=const {Cell::new(false)};
 }
 
@@ -53,13 +54,8 @@ unsafe extern "system" fn procedure(window: HWND, msg: u32, w: WPARAM, l: LPARAM
     }
     if msg == CALLBACK && (l.0 as u32 >> 16) == ID {
         match l.0 as u32 & 0xffff {
-            v if v == NIN_SELECT
-                || v == NIN_SELECT + 1
-                || v == WM_LBUTTONDBLCLK
-                || v == NIN_BALLOONUSERCLICK =>
-            {
-                OPEN.set(true)
-            }
+            NIN_BALLOONUSERCLICK => BALLOON_CLICK.set(true),
+            v if v == NIN_SELECT || v == NIN_SELECT + 1 || v == WM_LBUTTONDBLCLK => OPEN.set(true),
             WM_CONTEXTMENU => MENU.set(true),
             event @ (NIN_BALLOONSHOW | NIN_BALLOONHIDE | NIN_BALLOONTIMEOUT) => {
                 if std::env::var_os("IFW_OBSERVE_NOTIFICATION").as_deref()
@@ -434,6 +430,9 @@ impl Owner {
             }
             if OPEN.replace(false) {
                 enqueue(&mut pending, Command::Open);
+            }
+            if BALLOON_CLICK.replace(false) {
+                enqueue(&mut pending, Command::OpenBalloon);
             }
             if MENU.replace(false) {
                 match receiver.menu(self.german.load(Ordering::Acquire)) {

@@ -2,6 +2,17 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Open the running editor from a synchronization warning
+
+The GNOME notification emitted by `a46f9ad` contained a generic failure
+message and an empty action list. Two independent profiles each emitted
+their own warning. Ordinary activation of the second profile mapped only
+its window. See
+`artifacts/rust/prototype/notification-action-qa/profiles-before-04/result.json`.
+The Windows Explorer balloon callback opened the previously selected tab.
+The [operator guide](rust/prototype.md) describes the error and connection
+pages and how to resume work from the warning.
+
 ### Waiting for free space while other folders sync
 
 Unpack the complete archive from `artifacts/rust/prototype/a46f9ad/` and

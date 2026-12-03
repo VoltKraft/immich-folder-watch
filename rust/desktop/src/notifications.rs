@@ -11,15 +11,15 @@ pub(crate) struct Notifications {
     last_problem: Option<Instant>,
 }
 
-#[derive(Copy, Clone)]
-enum Notice {
+#[derive(Copy, Clone, PartialEq, Eq)]
+pub(crate) enum Notice {
     Access,
     Failed,
     Completed,
 }
 
 impl Notice {
-    fn text(self, german: bool) -> &'static str {
+    pub(crate) fn text(self, german: bool) -> &'static str {
         match (self, german) {
             (Self::Access, false) => {
                 "Check the server connection, API key and permissions in Connection."
@@ -27,11 +27,9 @@ impl Notice {
             (Self::Access, true) => {
                 "Prüfe unter Verbindung den Serverzugang, den API-Schlüssel und die Berechtigungen."
             }
-            (Self::Failed, false) => {
-                "Synchronization needs attention. Open the activity log for details."
-            }
+            (Self::Failed, false) => "Synchronization needs attention. Open Overview for details.",
             (Self::Failed, true) => {
-                "Die Synchronisierung benötigt deine Aufmerksamkeit. Details stehen im Protokoll."
+                "Die Synchronisierung benötigt deine Aufmerksamkeit. Details stehen in der Übersicht."
             }
             (Self::Completed, false) => "Your requested scan has finished.",
             (Self::Completed, true) => "Die angeforderte Prüfung ist abgeschlossen.",
@@ -58,7 +56,7 @@ impl Notifications {
             0
         };
         if self.failures >= 2 && self.allow_problem(Instant::now()) {
-            desktop.notify(Notice::Failed.text(german), true);
+            desktop.notify(Notice::Failed, german);
         }
     }
 
@@ -69,13 +67,13 @@ impl Notifications {
             } else {
                 Notice::Completed
             };
-            desktop.notify(notice.text(german), failed);
+            desktop.notify(notice, german);
         }
     }
 
     pub(crate) fn access_failed(&mut self, german: bool, desktop: &Primary) {
         if self.allow_problem(Instant::now()) {
-            desktop.notify(Notice::Access.text(german), true);
+            desktop.notify(Notice::Access, german);
         }
     }
 }

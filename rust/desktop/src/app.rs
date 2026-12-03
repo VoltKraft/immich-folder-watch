@@ -97,6 +97,45 @@ enum PermissionCheck {
     Failed(String),
 }
 
+#[cfg(any(windows, test))]
+fn balloon_page(sync_problem: bool, access: &PermissionCheck, apply_failed: bool) -> Option<Page> {
+    // Explorer queues balloons but its click callback identifies only the tray icon.
+    // A later notification must not replace the diagnosis in the running editor.
+    if sync_problem {
+        return Some(Page::Overview);
+    }
+    let access_failed = match access {
+        PermissionCheck::Failed(_) => true,
+        PermissionCheck::Checked { report, diagnostic } => {
+            report["ok"] == false || diagnostic.is_some()
+        }
+        _ => false,
+    };
+    (access_failed || apply_failed).then_some(Page::Connection)
+}
+
+#[cfg(test)]
+#[test]
+fn explorer_balloon_uses_the_current_diagnosis_when_notices_overlap() {
+    let denied = PermissionCheck::Checked {
+        report: serde_json::json!({"ok": false}),
+        diagnostic: None,
+    };
+    assert!(matches!(
+        balloon_page(true, &denied, false),
+        Some(Page::Overview)
+    ));
+    assert!(matches!(
+        balloon_page(false, &denied, false),
+        Some(Page::Connection)
+    ));
+    assert!(matches!(
+        balloon_page(false, &PermissionCheck::Unchecked, true),
+        Some(Page::Connection)
+    ));
+    assert!(balloon_page(false, &PermissionCheck::Unchecked, false).is_none());
+}
+
 #[derive(Default)]
 enum KeyDisplay {
     #[default]
@@ -930,9 +969,28 @@ impl App {
             None => {}
         }
     }
+    fn open_notification(&mut self, page: Option<Page>) -> Option<HostCommand> {
+        if let Some(page) = page {
+            self.page = page;
+            self.key_display = KeyDisplay::Hidden;
+            self.show_log = false;
+        }
+        self.lifecycle.activate()
+    }
+
     fn command(&mut self, ctx: &egui::Context, intent: Command) {
         let action = match intent {
             Command::Open => self.lifecycle.activate(),
+            #[cfg(target_os = "linux")]
+            Command::OpenOverview => self.open_notification(Some(Page::Overview)),
+            #[cfg(target_os = "linux")]
+            Command::OpenConnection => self.open_notification(Some(Page::Connection)),
+            #[cfg(windows)]
+            Command::OpenBalloon => self.open_notification(balloon_page(
+                self.sync_error.is_some() || self.watch_start_error.is_some(),
+                &self.access,
+                self.apply_note.as_ref().is_some_and(|(_, failed)| *failed),
+            )),
             Command::Close => self.lifecycle.close_window(),
             Command::Quit if self.dirty => {
                 self.key_display = KeyDisplay::Hidden;

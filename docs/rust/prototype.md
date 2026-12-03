@@ -310,6 +310,16 @@ GitHub release once per primary start. Settings lets you repeat the check.
 The version comparison uses the shipping 3.0.4 baseline. A newer stable
 release appears as a link in the header. This feed belongs to the .NET
 application. Continue to use the local archives for Rust prototype updates.
+
+If synchronization keeps failing while the window is hidden, click the
+system warning to open **Overview** in the running editor. It shows the
+current error, including the affected file or folder when available.
+The notification itself uses generic text. Opening it preserves unsaved
+settings and leaves the watcher running. A connection or permission warning
+can take you to **Connection**. On Windows, clicking a notification while
+a synchronization error is active opens **Overview**. Opening the editor
+from the tray keeps the tab you last used.
+
 Hover over the Windows tray icon to see
 the saved server's connection status, the time of the last successful
 transfer in UTC and the queue count. The same status is available to GNOME

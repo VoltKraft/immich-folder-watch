@@ -100,7 +100,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None, failure_notification=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -143,6 +143,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif mixed_delete:
             import gnome_mixed_mode_delete
             peer = gnome_mixed_mode_delete.prepare(stack, exe, profile, media)
+        elif failure_notification:
+            import gnome_failure_notification
+            peer = gnome_failure_notification.prepare(stack, exe, profile, media)
         elif missing_album:
             import gnome_missing_album
             peer = gnome_missing_album.prepare(stack, exe, profile, media, missing_album)
@@ -230,8 +233,11 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         def call(name, path, iface, method, params=None):
             return bus.call_sync(name, path, iface, method, params, None, Gio.DBusCallFlags.NONE, 3000, None).unpack()
         notify_log = output / 'notifications.log'
-        run(['stdbuf', '-oL', 'dbus-monitor', '--session',
-             "type='method_call',interface='org.freedesktop.Notifications',member='Notify'"], notify_log.name)
+        notification_filters = ["type='method_call',interface='org.freedesktop.Notifications',member='Notify'"]
+        if failure_notification:
+            notification_filters.append("type='signal',interface='org.freedesktop.Notifications',member='ActionInvoked'")
+            notification_filters.append("type='signal',interface='org.freedesktop.Notifications',member='NotificationClosed'")
+        run(['stdbuf', '-oL', 'dbus-monitor', '--session', *notification_filters], notify_log.name)
         def notification(sender_pid):
             for entry in re.split(r'(?m)(?=^method call )', notify_log.read_text()):
                 header = entry.splitlines()[0] if entry else ''
@@ -481,6 +487,27 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
 
         def show_editor():
             subprocess.run([str(exe), '--profile', str(profile)], env=desktop_env, timeout=12, check=True)
+        if failure_notification:
+            from types import SimpleNamespace
+            def click_screen(x, y):
+                command(session, remote + '.Session', 'NotifyPointerMotionAbsolute', GLib.Variant('(sdd)', (stream, x, y)))
+                time.sleep(.15)
+                for down in (True, False):
+                    command(session, remote + '.Session', 'NotifyPointerButton', GLib.Variant('(ib)', (0x110, down)))
+                    time.sleep(.08)
+            def relaunch():
+                nonlocal app
+                app = run(command_line, 'desktop-reopened.log')
+                return app
+            def sender_pid(name):
+                return call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                            'GetConnectionUnixProcessID', GLib.Variant('(s)', (name,)))[0]
+            ui = SimpleNamespace(click=click, control=control, nodes=nodes, worker_pid=worker_pid, wait=wait_for,
+                                 pointer=pointer, hide=hide_editor, hidden=editor_unmapped, key=key, tap=tap,
+                                 click_screen=click_screen, picture=picture, open_existing=show_editor,
+                                 relaunch=relaunch, sender_pid=sender_pid)
+            gnome_failure_notification.verify(app, exe, profile, media, peer, shell.pid, output, failure_notification, ui)
+            return
         if queue_order or download_space:
             def open_profile(profile, log):
                 nonlocal app
@@ -1398,6 +1425,8 @@ def main():
     parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
+    large.add_argument('--failure-notification', choices=('open', 'previous'),
+                       help='click a real GNOME Shell failure notification while the editor is hidden')
     large.add_argument('--download-free-space', choices=('reserve', 'previous', 'paced', 'repeated-control'),
                        help='recover a download after increasing free space on a private target volume')
     large.add_argument('--upload-queue-order', choices=('first-arrival', 'previous'),
@@ -1443,7 +1472,7 @@ def main():
     args = parser.parse_args()
     if args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry:
         args.real_server = True
-    if (args.download_free_space or args.upload_queue_order or args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.remote_timestamps or args.missing_named_album or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.failure_notification or args.download_free_space or args.upload_queue_order or args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.remote_timestamps or args.missing_named_album or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
         parser.error('the selected test runs its own configured editor and worker')
@@ -1460,7 +1489,7 @@ def main():
     if args.private_session:
         try:
             return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                                 args.check_chooser or args.real_server or bool(args.paired_desktops), args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space, args.paired_desktops)
+                                 args.check_chooser or args.real_server or bool(args.paired_desktops), args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space, args.paired_desktops, args.failure_notification)
         except Exception as error:
             if args.key_display:
                 import traceback
@@ -1531,6 +1560,8 @@ def main():
                 env.update(FLATPAK_USER_DIR=str(work / 'flatpak-user'), FLATPAK_SYSTEM_DIR=str(work / 'flatpak-system'))
         if args.scan_revision:
             cmd.extend(['--scan-revision', args.scan_revision])
+        if args.failure_notification:
+            cmd.extend(['--failure-notification', args.failure_notification])
         if args.download_free_space:
             cmd.extend(['--download-free-space', args.download_free_space])
         if args.upload_queue_order:
