@@ -502,6 +502,25 @@ memberships.
 [Platform evidence and package revisions](../status.md#reserved-album-titles-in-the-library-mirror) ·
 [Worker and desktop trials](../../tools/rust-qa/prototype/README.md#reserved-album-titles-in-the-library-mirror).
 
+### Handover of distinct Linux album directories
+
+The `8fb49b5` native GNOME desktop kept `Family\2026` and `Family_2026`
+separate through upload, download and restart against Immich 3.4.2.
+The signed .NET Linux worker produced the two-folder donor and later
+resumed a copy of the six Rust mappings. Two new originals arrived, and
+the next .NET start kept all eight. Earlier Rust folders were exercised
+with outstanding SQLite writes, an aliased source, independent edits and
+an occupied destination. The private move receipt identifies the original
+after a metadata change and withholds sync when a replacement is present.
+The same build on Windows x64 reopened its NTFS folder without creating an
+album from its local spelling. With a conflicting album left by the former
+Rust build, independent photos continued to arrive. Renaming that album in
+Immich delivered its original. The next launch retained all four files.
+The guided switches on GNOME and the local Windows guest both retained the
+shipping profile's first transfer and uploaded the next original exactly once.
+[Native package results](../status.md#literal-backslashes-in-linux-album-directories) ·
+[Worker and desktop trials](../../tools/rust-qa/prototype/README.md#backslashes-in-linux-album-directories).
+
 ### Independent transfers while two albums share a directory
 
 At `2184247` the local x64 prototype isolates ambiguous first-level album

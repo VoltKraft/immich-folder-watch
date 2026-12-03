@@ -6,11 +6,13 @@ from pathlib import Path
 import shutil
 import subprocess
 import tempfile
+import time
 
 from checkpoint import database, sha
 from duplicate_album_titles import photo, running_peer
 from duplicate_names import digest
-from shipping_reserved_albums import observe
+from overlapping_uploads import compile_oracle
+from shipping_reserved_albums import observe, stored_paths
 
 
 def stopped_database(path):
@@ -24,6 +26,65 @@ def stopped_database(path):
 def file_identity(path):
     stat = path.stat()
     return dict(device=stat.st_dev, inode=stat.st_ino, mtimeNs=stat.st_mtime_ns, sha256=sha(path))
+
+
+def return_to_shipping(sdk, package, home, peer, result):
+    """Reopen a stopped copy of the Rust state with the shipped synchronization worker."""
+    active, mirror = home / 'imported/active', home / 'mirror'
+    copy = home / 'return-to-dotnet'
+    copy.mkdir(mode=0o700)
+    shutil.copyfile(active / 'config.yaml', copy / 'config.yaml')
+    for member in active.glob('sync-state.db*'):
+        shutil.copyfile(member, copy / member.name)
+    db = copy / 'sync-state.db'
+    before = result['finalMappings']
+    assert stopped_database(db) == before
+    expected = {r['relative_path']: r['asset_id'] for r in before['sync_entries']}
+    outcomes = []
+    command, assemblies = compile_oracle(sdk, package, home / 'return-reader')
+    old_mutations = list(peer.mutations)
+    initial_files = {p: file_identity(mirror / p) for p in expected}
+    for phase in ('resume', 'newOriginals', 'restart'):
+        requests, events = len(peer.originals), len(peer.events)
+        if phase == 'newOriginals':
+            for album, title in peer.albums.items():
+                asset = 'returned-' + album
+                peer.assets[asset] = photo(album, 'after-return.jpg', asset)
+                expected[title + '/after-return.jpg'] = asset
+        with subprocess.Popen([*command, copy / 'config.yaml', db], cwd=home, text=True,
+                              env={**os.environ, 'HOME': str(home), 'NO_PROXY': '127.0.0.1'},
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
+            try:
+                end = time.monotonic() + 40
+                while time.monotonic() < end:
+                    queried = {i for kind, i in peer.events[events:] if kind == 'list'}
+                    if queried >= set(peer.albums) and stored_paths(db) == expected:
+                        break
+                    assert child.poll() is None, (phase, child.returncode)
+                    time.sleep(.05)
+                else:
+                    raise AssertionError((phase, peer.events[events:], stored_paths(db), expected))
+                child.communicate('stop\n', timeout=20)
+                assert child.returncode == 0
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                    child.wait()
+        observed = stopped_database(db)
+        if phase == 'newOriginals':
+            assert sorted(peer.originals[requests:]) == ['returned-literal', 'returned-underscore']
+            assert all(r in observed['sync_entries'] for r in before['sync_entries'])
+            assert observed['sync_account_status'][0]['last_successful_sync_utc'] > before['sync_account_status'][0]['last_successful_sync_utc']
+        else:
+            assert peer.originals[requests:] == [] and observed == before
+        assert peer.mutations == old_mutations and {p: file_identity(mirror / p) for p in initial_files} == initial_files
+        for path, asset in expected.items():
+            assert (mirror / path).read_bytes() == peer.assets[asset]['bytes']
+        before = observed
+        initial_files = {p: file_identity(mirror / p) for p in expected}
+        outcomes.append(dict(phase=phase, mappings=observed, originals=peer.originals[requests:]))
+    assert stopped_database(active / 'sync-state.db') == result['finalMappings']
+    return dict(signedAssemblies=assemblies, launches=outcomes, additionalRemoteMutations=[])
 
 
 def trial(worker, sdk, package, home, peer, control):
@@ -154,7 +215,13 @@ if __name__ == '__main__':
     parser.add_argument('--sdk', required=True, type=Path)
     parser.add_argument('--signed-package', required=True, type=Path)
     parser.add_argument('--control', action='store_true', help='verify the earlier flattened album collision')
+    parser.add_argument('--return-to-shipping', action='store_true', help='also open the stopped Rust state with the released worker')
     args = parser.parse_args()
+    if args.control and args.return_to_shipping:
+        parser.error('the return requires the corrected Rust handover')
     with tempfile.TemporaryDirectory() as work, running_peer() as peer:
-        print(json.dumps(trial(args.worker.resolve(strict=True), args.sdk.resolve(strict=True),
-                               args.signed_package.resolve(strict=True), Path(work), peer, args.control), indent=2))
+        sdk, package, home = args.sdk.resolve(strict=True), args.signed_package.resolve(strict=True), Path(work)
+        result = trial(args.worker.resolve(strict=True), sdk, package, home, peer, args.control)
+        if args.return_to_shipping:
+            result['returnToShipping'] = return_to_shipping(sdk, package, home, peer, result)
+        print(json.dumps(result, indent=2))

@@ -696,9 +696,11 @@ the replacement must leave the original album and its member on the server.
 Prepare the [Windows first-launch trial](#windows-first-launch-against-immich-342)
 with `--album-separators --previous-package "$previous_windows_zip"` and the
 current Windows x64 ZIP. Supply the archived `c432f31` package for the
-previous version. Its desktop downloads `photo.png` from the real Immich
-album `Family\2026` into `Family_2026`. The host then publishes a different
-`photo.png` in a second album named `Family_2026`.
+previous version. The current desktop downloads `photo.png` from the real
+Immich album `Family\2026` into `Family_2026`. Its fresh profile must
+reopen without creating a second album. On a separate profile the previous
+desktop creates an empty album named `Family_2026`. Verify its ID and
+empty membership, then publish a different `photo.png` into that album.
 
 The [title collision trial](album_separator_immich.py) checks the first
 mapping with both editions of the editor. The current editor receives an
@@ -709,6 +711,16 @@ Compare member IDs, original bytes, mapping rows, file and directory IDs
 and the server's original requests across those starts. The same guest
 runs the [single-file move trial](../../file_moves.py) and the
 [257-photo rename with guards](../../large_folder_moves.py).
+
+On `8fb49b5`, all eight desktop starts passed. The older worker created
+the only extra album. The candidate kept the original mapping and both
+distinct photos after the second title was corrected. The NTFS move checks
+passed on the same package. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/album-separators-03/verified.json`.
+In a separate 2048 MiB overlay the [guided WPF import](#first-import-offered-by-the-ordinary-windows-desktop)
+kept the shipping photo and its clock, uploaded one new original, and
+reported both files unchanged on restart. The receipt is
+`artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-8fb49b5-01/verified.json`.
 
 ### Optional and required album permissions on Windows
 

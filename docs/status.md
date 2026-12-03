@@ -13,6 +13,79 @@ folder, files, content and account mapping before sync continues.
 [Operator guide](rust/prototype.md#prototype-limitations) ·
 [Native comparison and recovery trials](../tools/rust-qa/prototype/README.md#backslashes-in-linux-album-directories).
 
+The GNOME x64 desktop from `8fb49b5` downloaded the two distinct album
+originals and an unassigned photo from isolated Immich 3.4.2. Two local
+additions reached their respective album IDs. After Quit and relaunch the
+overview reported five unchanged files and zero failures or transfers.
+The local Linux archive is
+`artifacts/rust/prototype/8fb49b5/linux-x64/immich-folder-watch-linux-x64.tar.gz`,
+SHA-256 `f3b8f2088e5b6b81da85fce3fa4ccd468245df4d27542b06e39bb320fcb2fd0e`.
+All seven manifest entries matched the extracted files. See
+`gnome-album-separators/result.json` and `checks/tested-linux-package.json`
+under the same revision directory.
+
+The Windows x64 ZIP from the same commit is
+`artifacts/rust/prototype/8fb49b5/windows-x64/immich-folder-watch-windows-x64.zip`,
+SHA-256 `661688650e68b26be2d30aebe3ce58711df73f438f2b723ba2e2492c0a3dff02`.
+On the local Server 2025 x64 desktop a fresh Rust profile downloaded the photo
+from `Family\2026` into `Family_2026`. The current editor reopened it without
+creating an album. The previous Rust worker created an empty second album
+from that NTFS directory name. A different photo added to the second album
+then exposed the collision. The current editor preserved the first NTFS file
+and its SQLite row while two independent originals arrived. After the second
+album was renamed in Immich, the missing original arrived and the last
+restart reported four unchanged files and zero failures. Across eight desktop
+starts the only successful server mutation by either desktop was the old
+worker creating the empty album. The single-file move and 257-photo rename
+controls also passed. See the [native procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#a-backslash-and-an-underscore-in-windows-album-titles)
+and `album-separators-03/verified.json` under
+`artifacts/rust/local-windows-server-2025-x64/20261203/`
+(SHA-256 `8c0ed3ba242512162f8b4f714a206cba61c196d42c9ac4d99682715f1f3dec23`).
+
+The released .NET 3.0.4 Linux worker created a donor with two original
+`photo.jpg` files. Rust imported the original rows and clock, downloaded
+a new original into each album and uploaded a different local file from
+each directory. A stopped copy of those six mappings opened in the signed
+shipping worker. It fetched one more new original per album. All eight
+rows and the account clock survived a fresh .NET process with no repeated
+transfer. The donor retained its original settings, database family and
+file identities. See `checks/signed-album-separator-return.json`.
+
+The same package also passed the ordinary guided switch from a privately
+installed, signed 3.0.4 Flatpak. The GNOME editor refused the switch
+while the Flatpak remained installed. After its removal, the editor opened
+the confirmed import and uploaded the second photo. Restart retained the
+selected profile, and the reinstalled Flatpak opened the post-transfer
+checkpoint. The peer received one upload for each of the two photos.
+See `gnome-guided-flatpak/result.json`.
+
+On a fresh Windows overlay, closing the guided import before consent made
+no changes. The confirmed switch reopened the transfer time, photo and
+mapping written by the installed WPF 3.0.4 application. The Rust desktop
+uploaded one new photo. The next launch reported two unchanged files and
+zero failures. The original WPF profile and NTFS photo identity survived.
+Both local Windows trials used 2048 MiB and shut down normally. See
+`guided-import-8fb49b5-01/verified.json` under the same Windows evidence
+directory (SHA-256 `5712a53ff7c5e54dc2f4e8206caa6be12f6e294ec19d9dfe833395736a7604d8`).
+
+The older Rust package populated the test mirror used for the in-place
+upgrade. The new worker moved its verified directory and retained the
+directory ID, file IDs, mapping row IDs and transfer times. Independent
+edits, an occupied destination and an aliased source preserved the originals.
+With SQLite busy, the old paths remained in place and the next start retried.
+Recovery recognized the wrong bytes at the right size and timestamp, as
+well as the original after a permissions change. Receipt replay covered a
+completed database commit and a modeled intermediate filesystem rename.
+The latter reported the exact private staging path. These two scenarios
+were exercised without cutting power to a machine.
+
+All nine Linux worker suites passed, including the 257-photo rename
+controls, existing album ownership and reserved names. The manifest,
+per-suite digests and corrected Python invocations are retained in
+`checks/verified-packaged-album-suite.json`. The ordinary library mirror
+and GNOME startup settings also passed on this package. See
+`gnome-library-mirror/result.json` and `gnome-startup-settings/result.json`.
+
 On GNOME against isolated Immich 3.4.2, the `c432f31` package treated
 `Family\2026` and `Family_2026` as one conflicting directory. It
 downloaded only the unassigned photo. Restart reported one unchanged file
@@ -25,6 +98,22 @@ SQLite rows, source files and the account clock. Four scans with the old
 Rust package kept refusing the directory conflict, including after a new
 original was added to each album. See
 `checks/signed-album-separator-control.json` in the same revision directory.
+
+The CodeQL scans checked all 193 Rust sources against the tested commit.
+Linux had 178 active files and Windows had 177. Each scan executed 40
+queries with zero extraction errors. Windows reported zero findings.
+The Linux check failed on the two previously recorded HTTP Digest proxy
+findings in `digest_proxy.rs` at lines 28 and 29. The local comparison of
+both original SARIF archives is `checks/hosted-8fb49b5-verified.json`
+under the `8fb49b5` directory (SHA-256
+`aa4d9e8d050d7135d12c289d7a42d88f5651fd35c4083dea11134e12bdf29a82`).
+[CodeQL run for the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47024813661).
+
+The next x64 recovery check concerns an upload for which Immich returned
+the asset ID and Rust committed the account clock. Interrupt the packaged
+worker before it commits the corresponding mapping, then check the stored
+ID, album membership, local original and next scan on both systems.
+[Earlier recovery before receipt of the ID](rust/acceptance.md#upload-accepted-before-the-local-mapping).
 
 ### Reserved album titles in the library mirror
 

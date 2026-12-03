@@ -749,7 +749,10 @@ Run [the .NET handover](shipping_album_handover.py) with the same signed
 package and SDK paths as the reserved-title trial above. It creates a
 shipping profile with both native directories, imports it using the Rust
 worker, transfers new photos in each direction and checks a fresh process.
-Use `--control` for the previous worker.
+Add `--return-to-shipping` to open a stopped copy of the six mappings with
+.NET 3.0.4, receive another original in each album and verify all eight
+rows through a fresh shipping process. Use `--control` for the previous
+Rust worker.
 
 ## Albums sharing a local directory
 

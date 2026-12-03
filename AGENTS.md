@@ -61,6 +61,9 @@ compare the signed .NET import with the upgrade of a real older Rust mirror.
 Check both album IDs, the original directory and file identities, and retention
 of the old mappings while another process holds the SQLite writer. Check
 the private recovery receipt against a same-size replacement after restart.
+Reopen a stopped copy with the signed Linux worker using `--return-to-shipping`.
+On [local Windows x64](tools/rust-qa/prototype/shipping-handover/windows/README.md#a-backslash-and-an-underscore-in-windows-album-titles),
+compare a fresh profile with the extra album left by the former Rust worker.
 For [reserved album titles](tools/rust-qa/prototype/README.md#reserved-album-titles-in-the-library-mirror),
 check independent downloads and the previously mapped folder through a
 remote rename, a cold restart and recovery on GNOME and the local NTFS guest.

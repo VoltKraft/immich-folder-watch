@@ -61,6 +61,8 @@ class ReservedAlbum:
 
 def guest_trial(work, folder, profile, server, spec, env, win, describe):
     worker = work / win['WORKER']
+    original_folder, original_profile = folder, profile
+    fresh_folder, fresh_profile = work / 'Fresh Windows Camera', work / 'fresh-profile'
     state = describe()
     state.update(serverUrl=env['IFW_TRIAL_URL'], apiKey=env['IFW_TRIAL_KEY'], allowInsecureHttp=True,
                  localization=dict(state['localization'], language='en'),
@@ -81,16 +83,25 @@ def guest_trial(work, folder, profile, server, spec, env, win, describe):
         titles = {rel: rel.split('/')[0] if '/' in rel else '' for rel in LAYOUT}
     sessions = []
     for phase, new, eligible, failed, paths in plan:
-        if case == 'separators' and phase == 'collision':
-            for exe in (win['GUI'], win['WORKER']):
-                shutil.copyfile(HERE / exe, work / exe)
         old = case == 'separators' and phase in ('seed', 'oldConflict')
+        if case == 'separators' and phase in ('fresh', 'seed', 'collision'):
+            for exe in (win['GUI'], win['WORKER']):
+                shutil.copyfile(HERE / (('previous-' if old else '') + exe), work / exe)
+        if phase == 'fresh':
+            fresh_folder.mkdir()
+            draft = json.loads(subprocess.check_output([worker, '--profile', fresh_profile, 'describe'], timeout=20))
+            draft.update(serverUrl=state['serverUrl'], apiKey=state['apiKey'], allowInsecureHttp=True, batchIntervalSeconds=1,
+                         localization=state['localization'], sources=[dict(state['sources'][0], path=str(fresh_folder))])
+            subprocess.run([worker, '--profile', fresh_profile, 'save'], input=json.dumps(draft).encode(),
+                           capture_output=True, check=True, timeout=30)
+        fresh = phase in ('fresh', 'freshRestart')
+        folder, profile = (fresh_folder, fresh_profile) if fresh else (original_folder, original_profile)
         for exe in (win['GUI'], win['WORKER']):
             assert hashlib.sha256((work / exe).read_bytes()).hexdigest() == spec['files'][('previous-' if old else '') + exe]
-        ui = win['run_ps'](script, env=dict(env, IFW_ALBUM_PHASE=phase, IFW_ALBUM_COUNT=str(new),
+        ui = win['run_ps'](script, env=dict(env, IFW_EDITOR_PROFILE=str(profile), IFW_ALBUM_PHASE=phase, IFW_ALBUM_COUNT=str(new),
                            IFW_ALBUM_ELIGIBLE=str(eligible), IFW_ALBUM_FAILED=str(failed)), timeout=90)
         assert ui['exit'] == 0
-        state = describe()
+        state = json.loads(subprocess.check_output([worker, '--profile', profile, 'describe'], timeout=20))
         source, = state['sources']
         assert (source['path'], source['mode'], source['albumName']) == (str(folder), 'sync', '')
         with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as db:
@@ -116,11 +127,15 @@ def guest_trial(work, folder, profile, server, spec, env, win, describe):
             if separator['SECOND'] in files:
                 assert files[separator['FIRST']]['directoryId'] != files[separator['SECOND']]['directoryId']
         snap = dict(files=files, rows=rows, revision=state['revision'], clock=state['lastSuccessfulSync'])
-        if sessions:
+        if sessions and phase == 'seed':
+            prior_original = sessions[-1]['snapshot']['files'][separator['FIRST']]
+            assert files[separator['FIRST']]['fileId'] != prior_original['fileId']
+            assert files[separator['FIRST']]['assetId'] == prior_original['assetId']
+        elif sessions:
             prior = sessions[-1]['snapshot']
             assert prior['revision'] == snap['revision']
             assert all(files[r] == old and rows[r] == prior['rows'][r] for r, old in prior['files'].items())
-            if phase in ('oldConflict', 'collisionRestart', 'restart'):
+            if phase in ('freshRestart', 'oldConflict', 'collisionRestart', 'restart'):
                 assert snap == prior
         assert server.exchange(dict(check=phase, snapshot=snap)) == {'verified': phase}
         sessions.append(dict(phase=phase, revision=(spec['previous'] if old else spec)['revision'], ui=ui, snapshot=snap))
