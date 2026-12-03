@@ -294,7 +294,12 @@ log write. A process stopped between them can retain the mapping without
 the corresponding log line. Long fields are shortened in the middle.
 On Windows it opens Event Viewer when the project's event source is available.
 GNOME journal logging and an unavailable destination show
-the latest saved worker activity together with the desktop session log.
+the internal **Session log**. Leave it open to see completed transfers from
+the running worker. The latest 120 saved lines refresh about once a second
+below the desktop messages. Closing the log or hiding the desktop stops
+the live reader. The watcher continues with the saved settings while you
+edit a draft. For a terminal view use `logs --follow` with the same profile.
+Press Enter or close standard input to stop the reader.
 The overview updates server reachability
 every 30 seconds while monitoring.
 

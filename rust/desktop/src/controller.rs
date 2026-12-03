@@ -181,6 +181,7 @@ pub(crate) fn select_profile(
 pub enum Action {
     Describe,
     Logs,
+    FollowLogs,
     Updates,
     Save,
     Apply,
@@ -198,7 +199,7 @@ impl Action {
     pub fn name(self) -> &'static str {
         match self {
             Self::Describe => "describe",
-            Self::Logs => "logs",
+            Self::Logs | Self::FollowLogs => "logs",
             Self::Updates => "updates",
             Self::Save => "save",
             Self::Apply => "apply",
@@ -268,6 +269,10 @@ pub struct Running {
     stop: Option<mpsc::Sender<()>>,
 }
 impl Running {
+    pub fn stopping(&self) -> bool {
+        self.stop.is_none()
+    }
+
     pub fn stop(&mut self) {
         if let Some(stop) = self.stop.take() {
             let _ = stop.send(());
@@ -444,8 +449,14 @@ fn run(
         );
     }
     command.arg(action.name());
-    if action == Action::Logs {
-        command.arg("--open");
+    match action {
+        Action::Logs => {
+            command.arg("--open");
+        }
+        Action::FollowLogs => {
+            command.arg("--follow");
+        }
+        _ => {}
     }
     let transfers = matches!(action, Action::Scan | Action::Watch);
     if transfers {
@@ -468,8 +479,12 @@ fn run(
     let mut input = child.stdin.take().expect("configured stdin pipe");
     let stdout = child.stdout.take().expect("configured stdout pipe");
     let worker_exit = thread::spawn(move || -> Result<ExitStatus, String> {
-        if action == Action::Logs {
-            drop(input);
+        if matches!(action, Action::Logs | Action::FollowLogs) {
+            // Hold stdin open for the life of the read-only subscription. Cancellation
+            // can still reap a reader blocked on an unavailable filesystem.
+            if action == Action::Logs {
+                drop(input);
+            }
             return wait_for_query(child, &stopped).map_err(|error| error.to_string());
         }
         let written = (|| -> Result<(), String> {
@@ -535,7 +550,7 @@ fn run(
                 break;
             }
             wake.notify();
-        } else if action == Action::Watch {
+        } else if matches!(action, Action::Watch | Action::FollowLogs) {
             if send.send(Event::Report(value)).is_err() {
                 break;
             }
@@ -546,7 +561,7 @@ fn run(
         }
     }
     // Finish the worker's current transaction even when its output is malformed.
-    if action != Action::Logs || protocol_error.is_some() {
+    if !matches!(action, Action::Logs | Action::FollowLogs) || protocol_error.is_some() {
         let _ = stop_request.send(());
     }
     if protocol_error.is_some() {
@@ -585,7 +600,7 @@ fn run(
     if let Some(report) = report {
         let _ = send.send(Event::Report(report));
         wake.notify();
-    } else if action != Action::Watch {
+    } else if !matches!(action, Action::Watch | Action::FollowLogs) {
         return Err("Worker exited without reporting its result".into());
     }
     Ok(())

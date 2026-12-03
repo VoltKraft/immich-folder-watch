@@ -77,6 +77,8 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Could not open the log viewer" => "Die Protokollanzeige konnte nicht geöffnet werden",
         "Saved activity unavailable" => "Gespeichertes Protokoll nicht verfügbar",
         "Session log" => "Sitzungsprotokoll",
+        "Desktop messages" => "Meldungen der Oberfläche",
+        "Worker activity" => "Aktivität des Hintergrunddienstes",
         "Close log" => "Protokoll schließen",
         "Checking access and applying configuration…" => {
             "Zugriff wird geprüft und Konfiguration übernommen…"

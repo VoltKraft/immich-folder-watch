@@ -138,7 +138,7 @@ fn single_line(c: char) -> char {
 
 // Bound each field before formatting so the filename and remote ID both survive
 // long paths. Three maximum fields fit in one native log record and the profile tail.
-fn transfer_field(text: &str, api_key: &str) -> String {
+pub(super) fn transfer_field(text: &str, api_key: &str) -> String {
     const MAX_BYTES: usize = 8000;
     let value = redact(text, api_key);
     if value.len() <= MAX_BYTES {
@@ -401,6 +401,35 @@ pub(super) fn report(profile: &super::profile::Profile, open: bool) -> super::Re
     Ok(json!({"viewer":destination, "activity":activity}))
 }
 
+/// Follow the admitted profile without opening a native viewer or a SQLite writer.
+/// A closed input pipe also releases this reader if its desktop exits abruptly.
+pub(super) fn follow(profile: &super::profile::Profile) -> super::Result<()> {
+    let (stop, stopped) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _ = io::stdin().read(&mut [0u8; 1]);
+        let _ = stop.send(());
+    });
+    let mut previous = None;
+    loop {
+        if profile.config_base != profile.live {
+            super::legacy_import::require_current(&profile.root_directory)?;
+        }
+        let current = profile
+            .active_directory()
+            .ok()
+            .and_then(|active| recent_in(active.directory()).ok());
+        if previous.as_ref() != Some(&current) {
+            super::emit(json!({"activity": current}))?;
+            previous = Some(current);
+        }
+        if stopped.recv_timeout(std::time::Duration::from_secs(1))
+            != Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+        {
+            return Ok(());
+        }
+    }
+}
+
 /// Read the newest 120 complete activity lines in chronological order, including
 /// prior UTC days. Scope and bounded reads are independent of any GUI cache.
 #[cfg(test)]
@@ -443,10 +472,16 @@ pub(super) fn recent_in(profile: &Directory) -> io::Result<Vec<String>> {
         } else {
             &bytes
         };
-        let rows = std::str::from_utf8(bytes)
+        // A concurrent append can end halfway through a UTF-8 character.
+        // Decode only records that have their terminating newline.
+        let end = bytes
+            .iter()
+            .rposition(|byte| *byte == b'\n')
+            .map_or(0, |i| i + 1);
+        let rows = std::str::from_utf8(&bytes[..end])
             .map_err(io::Error::other)?
             .split_inclusive('\n');
-        for row in rows.rev().filter(|row| row.ends_with('\n')) {
+        for row in rows.rev() {
             if row.len() > remaining || lines.len() == MAX_LINES {
                 break 'days;
             }
@@ -678,6 +713,21 @@ mod tests {
                 if registered { "eventLog" } else { "activity" }
             );
         }
+    }
+
+    #[test]
+    fn incomplete_multibyte_record_keeps_the_preceding_complete_line() {
+        let p = Private::new();
+        let directory = p.0.join(LOG_DIR);
+        std::fs::create_dir(&directory).unwrap();
+        let file = directory.join("immich-folder-watch-20000101.log");
+        let mut bytes = HEADER.to_vec();
+        bytes.extend_from_slice(b"previous\nnew \xc3");
+        std::fs::write(&file, &bytes).unwrap();
+        assert_eq!(recent(&p.0).unwrap(), ["previous"]);
+        bytes.extend_from_slice(b"\xa4\n");
+        std::fs::write(&file, &bytes).unwrap();
+        assert_eq!(recent(&p.0).unwrap(), ["previous", "new ä"]);
     }
 
     #[test]

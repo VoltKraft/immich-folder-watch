@@ -3,11 +3,12 @@ use crate::model::{
     AlbumSuggestion, Draft, TrayStatus, check_summary, media_summary, permissions_state,
 };
 use crate::platform::{Command, Desktop};
-use desktop_lifecycle::{DesktopLifecycle, HostCommand, TrayAvailability};
+use desktop_lifecycle::{DesktopLifecycle, HostCommand, TrayAvailability, WindowIntent};
 use eframe::egui::{self, Ui};
 use serde_json::{Map, Value};
 use std::collections::VecDeque;
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 #[derive(PartialEq, Eq, Clone, Copy)]
 enum Page {
@@ -42,6 +43,9 @@ pub struct App {
     updates: Option<serde_json::Value>,
     update_check: Option<Running>,
     log_query: Option<Running>,
+    log_reader: Option<Running>,
+    retry_log_reader: Option<Instant>,
+    log_unavailable: bool,
     update_error: Option<String>,
     notifications: crate::notifications::Notifications,
     profile: Option<controller::SelectedProfile>,
@@ -128,6 +132,9 @@ impl App {
             updates: None,
             update_check: None,
             log_query: None,
+            log_reader: None,
+            retry_log_reader: None,
+            log_unavailable: false,
             update_error: None,
             notifications: Default::default(),
             profile,
@@ -201,15 +208,66 @@ impl App {
                 Err(error) => self.update_error = Some(error),
             }
         }
+        let open_requested = self
+            .log_query
+            .as_ref()
+            .is_some_and(|query| !query.stopping());
         if let Some(result) = controller::take_query(&mut self.log_query)
+            && open_requested
             && !self.quit_after_work
         {
             match result {
-                Ok(report) => self.open_logs(&report),
+                Ok(report) => self.open_logs(report),
                 Err(error) => {
                     self.notice(error, true);
                     self.show_log = true;
+                    self.log_unavailable = true;
                 }
+            }
+        }
+    }
+
+    fn refresh_log_reader(&mut self, ctx: &egui::Context) {
+        let visible = self.show_log
+            && !self.quit_after_work
+            && self.lifecycle.window_intent() == WindowIntent::Visible
+            && !ctx.input(|input| input.viewport().minimized == Some(true));
+        if !visible && let Some(reader) = &mut self.log_reader {
+            reader.stop();
+        }
+        while let Some(reader) = &self.log_reader {
+            let cancelled = reader.stopping();
+            match reader.events.try_recv() {
+                Ok(Event::Report(report)) => {
+                    if visible && !cancelled {
+                        self.read_saved_log(report);
+                    }
+                }
+                Err(std::sync::mpsc::TryRecvError::Empty) => break,
+                _ => {
+                    self.log_reader = None;
+                    if visible && !cancelled {
+                        self.log_unavailable = true;
+                        self.retry_log_reader = Some(Instant::now() + Duration::from_secs(2));
+                    }
+                }
+            }
+        }
+        if visible && self.log_reader.is_none() {
+            if let Some(delay) = self
+                .retry_log_reader
+                .and_then(|due| due.checked_duration_since(Instant::now()))
+            {
+                ctx.request_repaint_after(delay);
+            } else {
+                self.retry_log_reader = None;
+                self.log_reader = Some(controller::start(
+                    self.worker.clone(),
+                    self.profile.clone(),
+                    Action::FollowLogs,
+                    controller::Input::None,
+                    self.desktop.control.clone(),
+                ));
             }
         }
     }
@@ -270,7 +328,9 @@ impl App {
         } else {
             self.status = match action {
                 Action::Describe => "Opening profile…",
-                Action::Updates | Action::Logs => unreachable!("independent desktop query"),
+                Action::Updates | Action::Logs | Action::FollowLogs => {
+                    unreachable!("independent desktop query")
+                }
                 Action::Save => "Saving configuration…",
                 Action::Apply | Action::CheckBeforeApply => {
                     "Checking access and applying configuration…"
@@ -353,6 +413,7 @@ impl App {
     }
     fn receive(&mut self, ctx: &egui::Context) {
         self.receive_queries();
+        self.refresh_log_reader(ctx);
         while let Some(check) = self.inspection.as_ref() {
             use std::sync::mpsc::TryRecvError;
             let action = check.action;
@@ -471,6 +532,7 @@ impl App {
             && self.inspection.is_none()
             && self.update_check.is_none()
             && self.log_query.is_none()
+            && self.log_reader.is_none()
             && self.saved_key_readers.is_idle()
     }
 
@@ -625,7 +687,9 @@ impl App {
                     diagnostic: None,
                 };
             }
-            Action::Updates | Action::Logs => unreachable!("independent desktop query"),
+            Action::Updates | Action::Logs | Action::FollowLogs => {
+                unreachable!("independent desktop query")
+            }
             Action::Apply if report["accessCheck"]["ok"] == false => {
                 self.access = PermissionCheck::Checked {
                     report: report["accessCheck"].take(),
@@ -648,6 +712,7 @@ impl App {
                             .and_then(Value::as_str)
                             .map(str::to_owned);
                         if action == Action::Describe
+                            && !self.show_log
                             && let Some(lines) =
                                 draft.document.get("activity").and_then(Value::as_array)
                         {
@@ -821,6 +886,12 @@ impl App {
             }
             Some(HostCommand::Hide) => {
                 self.key_display = KeyDisplay::Hidden;
+                if let Some(query) = &mut self.log_query {
+                    query.stop();
+                }
+                if let Some(reader) = &mut self.log_reader {
+                    reader.stop();
+                }
                 if self.recreate_on_hide {
                     self.suspended = true;
                     self.allow_close = true;
@@ -838,6 +909,9 @@ impl App {
                 self.quit_after_work = true;
                 if let Some(query) = &mut self.log_query {
                     query.stop();
+                }
+                if let Some(reader) = &mut self.log_reader {
+                    reader.stop();
                 }
                 if self.running.is_some() {
                     self.stop();
@@ -1392,23 +1466,23 @@ impl App {
             }
         }
     }
-    fn open_logs(&mut self, report: &Value) {
-        if let Some(lines) = report["activity"].as_array() {
-            self.previous_log = lines
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect();
-        } else {
-            self.notice("Saved activity unavailable".into(), true);
+    fn read_saved_log(&mut self, mut report: Value) {
+        let lines = serde_json::from_value::<Vec<String>>(report["activity"].take());
+        self.log_unavailable = lines.is_err();
+        if let Ok(lines) = lines {
+            self.previous_log = lines;
         }
+    }
+    fn open_logs(&mut self, report: Value) {
         let viewer = &report["viewer"];
         if viewer["launchFailed"] == true {
             self.notice("Could not open the log viewer".into(), true);
         }
         if !matches!(viewer["target"].as_str(), Some("eventLog" | "file")) {
             self.show_log = true;
+            self.retry_log_reader = None;
         }
+        self.read_saved_log(report);
     }
 
     fn settings(&mut self, ui: &mut Ui) {
@@ -1742,7 +1816,10 @@ impl eframe::App for App {
                 }
                 if ui
                     .add_enabled(
-                        self.draft.is_some() && self.log_query.is_none() && !self.quit_after_work,
+                        self.draft.is_some()
+                            && !self.show_log
+                            && self.log_query.is_none()
+                            && !self.quit_after_work,
                         egui::Button::new(tr(ui, "Open logs")),
                     )
                     .clicked()
@@ -1845,15 +1922,32 @@ impl eframe::App for App {
                 .default_height(340.0)
                 .show(ui.ctx(), |ui| {
                     close = ui.button(tr(ui, "Close log")).clicked();
+                    if self.log_unavailable {
+                        ui.label(tr(ui, "Saved activity unavailable"));
+                    }
                     egui::ScrollArea::both()
                         .stick_to_bottom(true)
                         .show(ui, |ui| {
-                            for line in self.previous_log.iter().chain(&self.log) {
+                            if !self.log.is_empty() {
+                                ui.strong(tr(ui, "Desktop messages"));
+                            }
+                            for line in &self.log {
+                                ui.label(tr(ui, line));
+                            }
+                            if !self.previous_log.is_empty() {
+                                ui.strong(tr(ui, "Worker activity"));
+                            }
+                            for line in &self.previous_log {
                                 ui.label(tr(ui, line));
                             }
                         });
                 });
             self.show_log &= !close;
+            if !self.show_log
+                && let Some(reader) = &mut self.log_reader
+            {
+                reader.stop();
+            }
         }
         if self.close_prompt {
             egui::Modal::new(egui::Id::unique("quit")).show(ui.ctx(), |ui| {

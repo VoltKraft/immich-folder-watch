@@ -29,11 +29,12 @@ use std::{
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check, scan or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check, scan or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
     open_logs: bool,
+    follow_logs: bool,
     progress: bool,
     connection_status: bool,
     expected_revision: Option<String>,
@@ -46,7 +47,12 @@ impl Options {
         let scan_or_watch = matches!(verb, "scan" | "watch");
         while let Some(arg) = args.next() {
             match arg.to_str() {
-                Some("--open") if verb == "logs" && !options.open_logs => options.open_logs = true,
+                Some("--open" | "--follow")
+                    if verb == "logs" && !options.open_logs && !options.follow_logs =>
+                {
+                    options.open_logs = arg == "--open";
+                    options.follow_logs = !options.open_logs;
+                }
                 Some("--progress") if scan_or_watch && !options.progress => options.progress = true,
                 Some("--checkpoint") if scan_or_watch && !options.checkpoint => {
                     options.checkpoint = true
@@ -403,10 +409,10 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         let mut last_upload_errors = std::collections::BTreeSet::new();
         let ready_timeout = Duration::from_secs(settings.watch.file_ready_timeout_seconds as u64);
         let mut deadline = tokio::time::Instant::now() + ready_timeout;
-        let progress: fn(Option<ActiveTransfer<'_>>) = if options.progress {
-            report_transfer
-        } else {
-            |_| {}
+        let progress = |active: Option<ActiveTransfer<'_>>| {
+            if options.progress {
+                report_transfer(active, settings.immich.expose_api_key());
+            }
         };
         let log_transfers = activity::enabled(
             desktop_platform_log::Level::Information,
@@ -483,10 +489,10 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 verb == "scan" && (report.pending == 0 || tokio::time::Instant::now() >= deadline);
             if verb == "watch" || done {
                 let mut summary = json!({"uploaded": if done {uploaded} else {report.uploaded}, "downloaded":if done {downloaded} else {report.downloaded}, "unchanged":report.unchanged,
-                "pending":report.pending, "failed":report.failed, "errors":report.errors,
+                "pending":report.pending, "failed":report.failed, "errors":report.errors.iter().map(diagnostic).collect::<Vec<_>>(),
                 "lastSuccessfulSync":last.map(|v| v.format_sql())});
                 summary["operation"] = report.operation.map(operation_json).into();
-                summary["syncError"] = report.sync_error.into();
+                summary["syncError"] = report.sync_error.as_ref().map(diagnostic).into();
                 if report.unchecked_upload_failures != 0 {
                     summary["uncheckedUploadFailures"] = report.unchecked_upload_failures.into();
                 }
@@ -603,14 +609,14 @@ fn operation_json(counts: TransferCounts) -> serde_json::Value {
     }, "processed": counts.processed, "total": counts.total})
 }
 
-fn report_transfer(active: Option<ActiveTransfer<'_>>) {
+fn report_transfer(active: Option<ActiveTransfer<'_>>, api_key: &str) {
     let transfer = active.map(|item| {
         json!({
             "direction": match item.direction {
                 ifw_legacy::TransferDirection::Upload => "upload",
                 ifw_legacy::TransferDirection::Download => "download",
             },
-            "path": item.path.to_string_lossy(),
+            "path": activity::transfer_field(&item.path.to_string_lossy(), api_key),
             "position": item.position,
             "candidates": item.candidates,
             "operation": operation_json(item.operation),
@@ -764,10 +770,11 @@ async fn run() -> Result<()> {
     }
     let options = Options::parse(&verb, args)?;
     if verb == "logs" {
-        return emit(activity::report(
-            &select(false)?.open(true)?,
-            options.open_logs,
-        )?);
+        let profile = select(false)?.open(true)?;
+        if options.follow_logs {
+            return activity::follow(&profile);
+        }
+        return emit(activity::report(&profile, options.open_logs)?);
     }
     if verb == "updates" {
         // The portable prototype follows the shipping project's release feed.
