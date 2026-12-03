@@ -7,6 +7,22 @@ from gnome_named_mirror import digest, observe_transfers, publish
 from immich_server import SERVER, png
 
 
+def start_library(ui, media, url, key):
+    chooser = ui.choose(media, media)
+    ui.select('Synchronization mode', 'Bidirectional sync')
+    ui.tap(0xff1b)
+    assert ui.text('Immich album') == ''
+    ui.control('Immich albums sync to subfolders. Unassigned files sync in the selected folder.', ('label',))
+    ui.snapshot('librarySource')
+    ui.click('Connection')
+    ui.type('Immich API URL', url)
+    ui.type('API key', key)
+    ui.click('Allow an unencrypted HTTP connection')
+    ui.click('Save and apply')
+    ui.control('Connection verified and configuration applied', ('label',))
+    return chooser, ui.wait(ui.watcher, 'started the library mirror watcher')
+
+
 def verify(app, ui, media, profile, api, token, key):
     headers = {'x-api-key': key}
     version = api.call('GET', '/server/version', headers=headers)
@@ -54,19 +70,7 @@ def verify(app, ui, media, profile, api, token, key):
     assert not list(media.iterdir())
     verify_server(downloads)
     with observe_transfers(api) as (url, transfers, reads):
-        chooser = ui.choose(media, media)
-        ui.select('Synchronization mode', 'Bidirectional sync')
-        ui.tap(0xff1b)
-        assert ui.text('Immich album') == ''
-        ui.control('Immich albums sync to subfolders. Unassigned files sync in the selected folder.', ('label',))
-        ui.snapshot('librarySource')
-        ui.click('Connection')
-        ui.type('Immich API URL', url)
-        ui.type('API key', key)
-        ui.click('Allow an unencrypted HTTP connection')
-        ui.click('Save and apply')
-        ui.control('Connection verified and configuration applied', ('label',))
-        worker = ui.wait(ui.watcher, 'started the library mirror watcher')
+        chooser, worker = start_library(ui, media, url, key)
         ui.wait(lambda: all((media / p).is_file() for p in downloads), 'both remote originals in their folders', 55)
         ui.wait(lambda: len(state(profile)[0]) == 2, 'two committed downloads')
         download_files = file_identities(downloads)

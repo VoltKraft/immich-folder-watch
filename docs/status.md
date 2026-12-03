@@ -2,6 +2,25 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Reserved album titles in the library mirror
+
+The `32bf9ce` GNOME editor opened a fresh bidirectional source against
+isolated Immich 3.4.2. One album was named `.ifw-internal-test`. The first
+scan showed one failure, downloaded zero photos and committed zero rows.
+Renaming the album to `Recovered` allowed the same watcher to download
+all three originals. Restart kept their identities and mappings.
+See `artifacts/rust/prototype/32bf9ce/gnome-reserved-album-control/result.json`.
+The ordinary Linux worker also stopped independent downloads when a
+previously mapped album acquired a reserved title. See
+`checks/reserved-album-watch-control.json` in the same revision directory.
+
+On an empty grouped mirror the signed Linux .NET 3.0.4 worker skipped a
+reserved title and reserved components after either slash. It downloaded
+the unassigned original and all three healthy album originals. It preserved
+the literal backslash in `Family\2026`, kept `Family_2026` separate and
+used `Trips_2026` for `Trips/2026`. The private peer observed four original
+requests and zero mutations. See `checks/signed-reserved-albums.json`.
+
 ### Optional and required permissions in the connection editor
 
 The `32bf9ce` editor shows the Immich operation, the cause, and what the
@@ -79,15 +98,12 @@ failed on the two previously deferred HTTP Digest proxy findings at lines
 digests in Git and had zero extraction errors.
 See `checks/hosted-32bf9ce-verified.json`.
 
-The next synchronization issue is reproducible with the packaged Linux
-worker. Adding one album named `.ifw-internal-test` to an unnamed
+The [reserved-title control](#reserved-album-titles-in-the-library-mirror)
+was reproducible with the packaged Linux worker. Adding one album named `.ifw-internal-test` to an unnamed
 bidirectional source stopped downloads from a healthy album and the
 library root. Changing that single title allowed all three queued originals
 to download. The existing mapping survived and the peer received zero
-mutations. See `checks/reserved-album-control.json`. The next x64 trial
-should also cover an already mapped album whose title becomes unusable,
-and verify its original and mapping after restart while the other photos
-continue to transfer.
+mutations. See `checks/reserved-album-control.json`.
 
 ### Show the saved API key after reopening or importing a profile
 

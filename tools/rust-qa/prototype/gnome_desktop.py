@@ -756,7 +756,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                          control=control, wait=wait_for, snapshot=snapshot, restart=relaunch_album,
                                          state=state, watcher=worker_pid, nodes=nodes,
                                          checked=lambda n: control(n, ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED))
-                    if library_mirror:
+                    if library_mirror in ('reserved', 'reserved-control'):
+                        from gnome_reserved_albums import verify
+                        result = verify(app, ui, media, profile, api, login_token, api_key, library_mirror)
+                    elif library_mirror:
                         import gnome_library_mirror
                         result = gnome_library_mirror.verify(app, ui, media, profile, api, login_token, api_key)
                     elif named_mirror:
@@ -1251,8 +1254,9 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
     real_cases = parser.add_mutually_exclusive_group()
-    real_cases.add_argument('--library-mirror', action='store_true',
-                            help='sync root photos and an album subfolder with Immich through a GNOME desktop restart')
+    real_cases.add_argument('--library-mirror', nargs='?', const='ordinary',
+                            choices=('ordinary', 'reserved', 'reserved-control'),
+                            help='sync the Immich library through a GNOME desktop restart, optionally with a reserved album title')
     real_cases.add_argument('--named-mirror', choices=('explained', 'checkbox-control', 'linux-backslash',
                                                        'linux-backslash-control'),
                             help='download and upload in a named mirror and compare the scope controls on GNOME')
@@ -1358,7 +1362,7 @@ def main():
         if args.real_server:
             cmd.append('--real-server')
         if args.library_mirror:
-            cmd.append('--library-mirror')
+            cmd.extend(['--library-mirror', args.library_mirror])
         if args.named_mirror:
             cmd.extend(['--named-mirror', args.named_mirror])
         if args.first_folder_album:
