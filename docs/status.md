@@ -2,6 +2,30 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Stable upload order across folders and batches
+
+The 3.0.4 Flatpak worker admitted two equally dated arrivals in separate
+scans while another folder had a backlog. After both were queued, the
+test edited the first photo and gave it a modification time one hour less
+favorable to its selected order. A third, higher-priority photo arrived
+while the peer held a different upload. The shipping worker finished that
+transfer, sent the higher-priority photo, then sent the two tied arrivals
+in admission order. It sent the edited bytes and stored the current file
+time. Both oldest-first and newest-first produced the same result.
+
+The previous Rust package `f881c67` sent the second arrival first in both
+cases. Each worker retained all 27 original mappings across restart. See
+`artifacts/rust/prototype/upload-queue-edits-qa/signed-and-control-refactored.json`.
+The original unedited-file and retry comparison is recorded
+[below](#missing-named-album-on-overview).
+
+Independent review identified another ordering difference within one
+three-file batch. After the peer received the first upload, the test
+changed the second file's contents and timestamp. The released .NET
+worker sent its edited bytes next. The previous Rust worker uploaded the
+third photo first in both sort directions. See
+`artifacts/rust/prototype/upload-queue-edits-qa/selected-batch-oracle.json`.
+
 ### Missing named album on Overview
 
 The local packages at `f881c67c1a951f437d252e81a14b132b0dac06f1`
@@ -82,8 +106,8 @@ The Linux gate remains red. The deferred Windows ARM64 runs still have the
 previous source inventory mismatch and the same 16 mapping-key failures.
 See `artifacts/rust/prototype/f881c67/checks/{hosted-f881c67-verified,supplemental-arm}.json`.
 
-The next x64 prototype issue is upload order when modification times
-match (PAR-03). With an existing backlog, the workers from the shipping
+The next x64 issue identified at this revision was upload order when
+modification times match (PAR-03). With an existing backlog, the workers from the shipping
 3.0.4 Flatpak and MSI uploaded two equally dated arrivals in the order
 they entered the queue. Rust had seen the first file in an earlier scan
 but sent the later arrival first because its filename sorted earlier. This occurred with

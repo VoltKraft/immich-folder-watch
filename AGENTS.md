@@ -60,6 +60,10 @@ local file identities and repeat transfers after restart on
 Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.
+For [upload ordering](tools/rust-qa/prototype/README.md#upload-order-when-local-modification-times-match),
+observe two equal-time photos admitted in separate scans, a due retry and a
+later edit to an already queued photo. Compare the uploaded bytes, current
+file time and mappings through restart on GNOME and local Windows x64.
 For [overlapping upload folders](tools/rust-qa/prototype/README.md#one-original-selected-by-two-upload-folders),
 compare both source orders with the signed worker and reopen the older prototype's duplicate mappings.
 For [different originals sharing a filename](tools/rust-qa/prototype/README.md#different-originals-sharing-a-filename),

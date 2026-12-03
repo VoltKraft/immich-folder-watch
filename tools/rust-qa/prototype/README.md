@@ -27,6 +27,31 @@ and a successful correction without restarting the watcher. To observe the
 released .NET desktop with the same long batch interval, use the
 [private Flatpak comparison](shipping-handover/README.md).
 
+### Upload order when local modification times match
+
+Run `python3 -B upload_queue_order.py WORKER` in this directory with the
+extracted worker. The peer refuses one upload with HTTP 503. Two photos
+with the same modification time enter a one-file batch queue in separate
+scans. Compare both sort directions, the admission reports, the first
+attempts before the eligible retry, the persisted IDs and the restart.
+Add `--previous` on package `f881c67` to observe the former order.
+
+Open the packaged GNOME desktop in a private session with
+`python3 -B gnome_desktop.py --exe DESKTOP --upload-queue-order first-arrival --output RESULTS`.
+The observer reads both admissions on Overview and reopens the editor to
+check the last scan in each direction. Use `--upload-queue-order previous`
+for the comparison with the earlier package.
+
+Run `python3 -B upload_queue_edits.py WORKER` for two independent watched
+folders. While a backlog upload is in flight, the fixture adds a
+higher-priority photo and edits the contents and time of an already
+queued file. Check its original queue position, the newly uploaded bytes,
+the saved modification time and all 27 mappings after restart. Each
+script accepts `--sdk SDK --signed-package FLATPAK_PAYLOAD` for the
+comparison against the shipping Linux worker, using its own database.
+Use `upload_queue_edits.py WORKER --selected-batch` to edit the second
+photo after the peer receives the first of three photos in one batch.
+
 ### A named album is missing on GNOME
 
 Run the packaged editor with a private GNOME Shell and the [synthetic Immich peer](missing_named_album.py).
@@ -98,7 +123,9 @@ the private profile must keep the same files, contents and backup directories.
 
 Use the [final uploadNew inventory trial](upload_new_final_inventory.py) to
 exercise an arrival after the last regular scan. A 120-second batch keeps the
-17th source idle up to Stop or end of input. The fixture checks the exact
+17th source idle up to Stop or end of input. On a Linux host with an
+exhausted inotify quota, run `native_watch_container.py WORKER --final-inventory`
+under a separate UID. The fixture checks the exact
 upload after restart, then checks another restart for duplicates. On Linux it
 also detaches one source before Stop and checks a healthy source in the same
 profile. Run `gnome_desktop.py` with `--check-final-inventory` to repeat

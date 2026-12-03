@@ -257,7 +257,9 @@ impl Source {
             Path::new(""),
             0,
             &mut remaining,
-            &mut inventory,
+            &mut |path, fingerprint| {
+                inventory.insert(path, fingerprint);
+            },
             report,
         ) {
             report.error(&self.path, &error.to_string());

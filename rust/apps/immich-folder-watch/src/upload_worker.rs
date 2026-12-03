@@ -14,6 +14,7 @@ use std::{
     collections::{HashMap, HashSet},
     ffi::OsStr,
     io,
+    num::NonZeroU64,
     path::{Component, Path, PathBuf},
     sync::{
         Arc, Mutex,
@@ -254,6 +255,14 @@ struct Observation {
     fingerprint: Fingerprint,
     state: State,
     from_previous_session: bool,
+    queued: Option<QueuedUpload>,
+}
+
+#[derive(Clone, Copy)]
+struct QueuedUpload {
+    modified: UtcTicks,
+    sequence: NonZeroU64,
+    waited_for_edit: bool,
 }
 
 struct Unreadable {
@@ -327,10 +336,44 @@ struct Candidate {
     relative: PathBuf,
     fingerprint: Fingerprint,
     attempts: u32,
+    queued: Option<QueuedUpload>,
+    eligible_at: Instant,
+    inventory_order: usize,
     cleanup_due: Option<Instant>,
     baseline_only: bool,
     pending_stamp: Option<(pending::Key, pending::Token)>,
     from_previous_session: bool,
+}
+
+impl Candidate {
+    fn retain_place(&self, next: &mut NonZeroU64) -> io::Result<QueuedUpload> {
+        if let Some(queued) = self.queued {
+            return Ok(queued);
+        }
+        let sequence = *next;
+        *next = sequence
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("upload queue sequence exhausted"))?;
+        Ok(QueuedUpload {
+            modified: self.fingerprint.modified,
+            sequence,
+            waited_for_edit: false,
+        })
+    }
+
+    fn sort_timestamp(&self) -> UtcTicks {
+        self.queued
+            .map_or(self.fingerprint.modified, |q| q.modified)
+    }
+
+    fn admission_order(&self) -> (u64, Instant, usize, usize) {
+        (
+            self.queued.map_or(u64::MAX, |q| q.sequence.get()),
+            self.eligible_at,
+            self.source,
+            self.inventory_order,
+        )
+    }
 }
 
 pub struct UploadWorker {
@@ -341,6 +384,8 @@ pub struct UploadWorker {
     account: String,
     sources: Vec<Source>,
     upload_roots: overlapping_uploads::Roots,
+    next_upload_sequence: NonZeroU64,
+    resume_batch_at: Option<Instant>,
     oldest_first: bool,
     comparison_cursor: usize,
     failed_downloads: Vec<(PathBuf, String)>,
@@ -443,6 +488,8 @@ impl UploadWorker {
             storage: storage.handle(),
             account: account.to_owned(),
             upload_roots: overlapping_uploads::Roots::new(&sources),
+            next_upload_sequence: NonZeroU64::MIN,
+            resume_batch_at: None,
             sources,
             oldest_first: settings.watch.transfer_order() == "oldestFirst",
             comparison_cursor: 0,
@@ -613,6 +660,7 @@ impl UploadWorker {
         claimed: &HashMap<PathBuf, usize>,
     ) -> io::Result<ScanReport> {
         let mut ready = Vec::new();
+        let mut pause_batch = self.resume_batch_at.is_some_and(|due| Instant::now() < due);
         let mut inventoried = vec![false; self.sources.len()];
         let incomplete_sync = self
             .sources
@@ -665,7 +713,7 @@ impl UploadWorker {
         self.upload_roots
             .admit(&self.sources, &inventoried, &mut ready);
         ready.sort_by(|left, right| {
-            let modified = left.fingerprint.modified.cmp(&right.fingerprint.modified);
+            let modified = left.sort_timestamp().cmp(&right.sort_timestamp());
             (left.attempts != 0 || left.cleanup_due.is_some())
                 .cmp(&(right.attempts != 0 || right.cleanup_due.is_some()))
                 // In a small batch, a perpetually locked file may be due again
@@ -676,8 +724,7 @@ impl UploadWorker {
                 } else {
                     modified.reverse()
                 })
-                .then(left.source.cmp(&right.source))
-                .then(left.relative.cmp(&right.relative))
+                .then_with(|| left.admission_order().cmp(&right.admission_order()))
         });
         let mut transfers = 0;
         let candidates = ready.len();
@@ -695,7 +742,19 @@ impl UploadWorker {
                 report.pending += candidates - index;
                 break;
             }
-            if transfers >= self.batch {
+            if pause_batch || transfers >= self.batch {
+                // Only entries retained for another batch need a persistent place.
+                // Newly admitted ties are already in readiness and discovery order.
+                if candidate.queued.is_none()
+                    && !candidate.baseline_only
+                    && candidate.cleanup_due.is_none()
+                {
+                    let observed = self.sources[candidate.source]
+                        .files
+                        .get_mut(&candidate.relative)
+                        .expect("inventory owns this candidate");
+                    observed.queued = Some(candidate.retain_place(&mut self.next_upload_sequence)?);
+                }
                 deferred = true;
                 report.pending += 1;
                 continue;
@@ -738,13 +797,16 @@ impl UploadWorker {
             {
                 journal.forget(key);
             }
-            operation.processed = operation.processed.saturating_add(1);
+            if !matches!(result, Ok(Outcome::ChangedBeforeUpload(_))) {
+                operation.processed = operation.processed.saturating_add(1);
+            }
             // A pass containing only already synchronized mappings is idle.
             show_upload |= !matches!(&result, Ok(Outcome::Unchanged | Outcome::Initial));
             let observation = source
                 .files
                 .get_mut(&candidate.relative)
                 .expect("inventory owns this candidate");
+            observation.queued = None;
             match result {
                 Ok(Outcome::Initial) => {
                     observation.state = State::Initial;
@@ -769,7 +831,33 @@ impl UploadWorker {
                         State::Done
                     };
                 }
-                Ok(Outcome::Changed) => {
+                Ok(Outcome::ChangedBeforeUpload(fingerprint)) => {
+                    let due = Instant::now() + DEBOUNCE;
+                    observation.fingerprint = fingerprint;
+                    let mut attempts = 0;
+                    if !cleanup_retry && candidate.cleanup_due.is_none() {
+                        let mut queued = candidate.retain_place(&mut self.next_upload_sequence)?;
+                        // Let a stable edit finish at its selected slot after a
+                        // fresh inventory. A writer still changing the file
+                        // after this one interval must let other uploads pass.
+                        if !queued.waited_for_edit {
+                            queued.waited_for_edit = true;
+                            self.resume_batch_at = Some(due);
+                            pause_batch = true;
+                        }
+                        observation.queued = Some(queued);
+                        attempts = candidate.attempts;
+                    }
+                    observation.state = State::Waiting {
+                        due,
+                        attempts,
+                        baseline_only: false,
+                    };
+                    report.wait_until(due);
+                    report.pending += 1;
+                    deferred = true;
+                }
+                Ok(Outcome::ChangedAfterUpload) => {
                     observation.state = State::Waiting {
                         due: Instant::now() + DEBOUNCE,
                         attempts: 0,
@@ -846,13 +934,17 @@ impl Source {
     ) -> io::Result<()> {
         let root = self.held_root()?;
         let mut inventory = HashMap::new();
+        let mut inventory_order = 0;
         let mut remaining = SCAN_LIMIT;
         self.inventory(
             &root,
             Path::new(""),
             0,
             &mut remaining,
-            &mut inventory,
+            &mut |path, fingerprint| {
+                inventory.insert(path, (inventory_order, fingerprint));
+                inventory_order += 1;
+            },
             report,
         )?;
         if !self.sync
@@ -876,7 +968,7 @@ impl Source {
                 inventory.keys().map(PathBuf::as_path),
             );
         }
-        for (relative, fingerprint) in inventory {
+        for (relative, (inventory_order, fingerprint)) in inventory {
             if self.album_binding(&relative) == Some(None) {
                 continue;
             }
@@ -984,6 +1076,7 @@ impl Source {
                 .or_insert_with(|| Observation {
                     fingerprint,
                     from_previous_session,
+                    queued: None,
                     state: State::Waiting {
                         due: now + DEBOUNCE,
                         attempts: 0,
@@ -993,20 +1086,26 @@ impl Source {
             if observed.fingerprint != fingerprint {
                 observed.fingerprint = fingerprint;
                 observed.from_previous_session = false;
+                // A duplicate does not replace an admitted request, but the
+                // current bytes must settle again before using that place.
+                let attempts = match (&observed.state, observed.queued) {
+                    (State::Waiting { attempts, .. }, Some(_)) => *attempts,
+                    _ => 0,
+                };
                 observed.state = State::Waiting {
                     due: now + DEBOUNCE,
-                    attempts: 0,
+                    attempts,
                     baseline_only: false,
                 };
             }
-            let (attempts, baseline_only, cleanup_due) = match &observed.state {
+            let (attempts, baseline_only, eligible_at, cleanup_due) = match &observed.state {
                 State::Waiting {
                     due,
                     attempts,
                     baseline_only,
-                } if now >= *due => (*attempts, *baseline_only, None),
+                } if now >= *due => (*attempts, *baseline_only, *due, None),
                 State::CleanupPending { due, attempts, .. } if now >= *due => {
-                    (*attempts, false, Some(*due))
+                    (*attempts, false, *due, Some(*due))
                 }
                 State::CleanupPending { due, error, .. } => {
                     report.report_failure(&self.path.join(relative), error);
@@ -1032,6 +1131,9 @@ impl Source {
                 relative,
                 fingerprint,
                 attempts,
+                queued: observed.queued,
+                eligible_at,
+                inventory_order,
                 baseline_only,
                 cleanup_due,
                 pending_stamp: key.and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
@@ -1108,11 +1210,11 @@ impl Source {
     /// Dropping a mapping in either upload mode only changes this account's
     /// SQLite rows. Recheck actual absence so changing a filter or recursion
     /// preference cannot discard a still-present mapping.
-    fn forget_missing(
+    fn forget_missing<T>(
         &self,
         storage: &StorageHandle,
         root: &Directory,
-        inventory: &HashMap<PathBuf, io::Result<Fingerprint>>,
+        inventory: &HashMap<PathBuf, T>,
     ) -> io::Result<()> {
         let budget = MappingReadBudget {
             max_rows: SCAN_LIMIT,
@@ -1147,7 +1249,7 @@ impl Source {
         parent: &Path,
         depth: usize,
         remaining: &mut usize,
-        found: &mut HashMap<PathBuf, io::Result<Fingerprint>>,
+        visit: &mut impl FnMut(PathBuf, io::Result<Fingerprint>),
         report: &mut ScanReport,
     ) -> io::Result<()> {
         if depth > 128 {
@@ -1169,13 +1271,13 @@ impl Source {
                     if self.recursive && self.filter.may_contain_files(&relative) =>
                 {
                     let child = directory.open_directory(&entry.name)?;
-                    self.inventory(&child, &relative, depth + 1, remaining, found, report)?;
+                    self.inventory(&child, &relative, depth + 1, remaining, visit, report)?;
                 }
                 EntryKind::File if self.filter.file(&relative) => {
                     let selected = directory
                         .open_file(&entry.name)
                         .and_then(|f| Fingerprint::read(&f));
-                    found.insert(relative, selected);
+                    visit(relative, selected);
                 }
                 _ => {}
             }
@@ -1222,7 +1324,8 @@ fn entry_present(root: &Directory, relative: &Path) -> io::Result<bool> {
 enum Outcome {
     Unchanged,
     Initial,
-    Changed,
+    ChangedBeforeUpload(Fingerprint),
+    ChangedAfterUpload,
     Uploaded(Option<String>),
 }
 
@@ -1440,12 +1543,13 @@ async fn process(
             return Ok(if item.from_previous_session {
                 Outcome::Unchanged
             } else {
-                Outcome::Changed
+                Outcome::ChangedBeforeUpload(Fingerprint::read(&selected)?)
             });
         }
     }
-    if Fingerprint::read(&selected)? != item.fingerprint || !selected.is_current_entry()? {
-        return Ok(Outcome::Changed);
+    let fingerprint = Fingerprint::read(&selected)?;
+    if fingerprint != item.fingerprint || !selected.is_current_entry()? {
+        return Ok(Outcome::ChangedBeforeUpload(fingerprint));
     }
     let created = match selected.metadata()?.created() {
         Ok(time) => utc(time)?,
@@ -1508,7 +1612,7 @@ async fn process(
         .lock()
         .map_err(|_| io::Error::other("upload reader interrupted"))?;
     if !still_selected(&selected)? {
-        return Ok(Outcome::Changed);
+        return Ok(Outcome::ChangedAfterUpload);
     }
     if let Some(original) = &original_digest {
         verify_local(&mut selected, original)?;

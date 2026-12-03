@@ -4,6 +4,7 @@ using System.Threading;
 using ImmichFolderWatch.Core.Configuration;
 using ImmichFolderWatch.Core.Services;
 using ImmichFolderWatch.Immich;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 
 var cfg = new AppConfigLoader().Load(args[0]);
@@ -14,8 +15,11 @@ http.DefaultRequestHeaders.Add("x-api-key", cfg.Immich.ApiKey);
 var client = new ImmichAssetClient(http, cfg.Retry, NullLogger<ImmichAssetClient>.Instance);
 var status = new SyncStatusProvider();
 var store = new SqliteSyncStateStore(args[1]);
+ILogger<FolderWatchWorker> logger = args.Length == 3 && args[2] == "--observe-queue"
+    ? new QueueObserver()
+    : NullLogger<FolderWatchWorker>.Instance;
 using var worker = new FolderWatchWorker(cfg, new FileReadinessChecker(), new LocalFileDeletionService(),
-    new UploadBatchQueue(), client, store, status, NullLogger<FolderWatchWorker>.Instance);
+    new UploadBatchQueue(), client, store, status, logger);
 await worker.StartAsync(CancellationToken.None);
 if (args.Length == 3 && args[2] == "--wait-for-mapping-refusal")
 {
@@ -33,4 +37,22 @@ if (args.Length == 3 && args[2] == "--wait-for-mapping-refusal")
 // The observer reads the committed rows from a separate connection before stopping the worker.
 if (await Console.In.ReadLineAsync() != "stop") throw new Exception("Missing stop request");
 await worker.StopAsync(CancellationToken.None);
-if (status.LastSyncErrorMessage is string error && error.Length != 0) throw new Exception(error);
+if (status.LastSyncErrorMessage is string error && error.Length != 0)
+{
+    // The released watcher keeps its last error after a later successful retry.
+    if (logger is QueueObserver && error.StartsWith("HTTP 503:", StringComparison.Ordinal))
+        Console.WriteLine("Last sync error at shutdown: " + error);
+    else
+        throw new Exception(error);
+}
+
+sealed class QueueObserver : ILogger<FolderWatchWorker>
+{
+    public IDisposable BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel level) => level >= LogLevel.Information;
+    public void Log<TState>(LogLevel level, EventId id, TState state, Exception error,
+        Func<TState, Exception, string> format)
+    {
+        if (IsEnabled(level)) Console.WriteLine($"{DateTime.UtcNow:O} {level} {format(state, error)}");
+    }
+}

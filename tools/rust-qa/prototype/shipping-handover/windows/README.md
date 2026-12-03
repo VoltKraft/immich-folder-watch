@@ -1159,3 +1159,35 @@ The two root originals stayed unassigned and the other two belonged to
 The host compared the four server originals and memberships after both
 sessions and confirmed the preserved NTFS identities and SQLite mappings.
 See `artifacts/rust/local-windows-server-2025-x64/20261203/real-immich-library-f881c67-01/verified.json`.
+
+## Upload order for files with equal modification times
+
+Run the [ordinary Windows desktop trial](upload_order.py) with the portable
+pair on the disconnected 2048 MiB Windows x64 console. It compares
+**Oldest first** and **Newest first**. Each run admits two equally dated
+photos in separate scans while an earlier batch drains and a refused upload
+awaits retry. The observer reads the transfer count from the visible editor,
+records its worker process, checks the HTTP bodies and SQLite mappings, and
+reopens the same profile to count repeat requests.
+
+For the shipping comparison, reuse the authenticated Windows MSI and
+runtime inputs from [Remote file dates on NTFS](#remote-file-dates-on-ntfs).
+Build the logging adapter against those MSI assemblies with the pinned SDK.
+
+```sh
+python3 -IB tools/rust-qa/prototype/shipping-handover/windows/upload_order.py prepare \
+  --shipping "$shipping_inputs" --sdk "$sdk" --output "$queue_observer"
+```
+
+Copy `upload_order.py`, `upload_order.ps1`, `launch_controls.ps1`, `remote_time.py`,
+the shared `upload_queue_order.py` and `overlapping_uploads.py`, `windows_editor.py`,
+`windows_guest.py` and `dotnet/OverlapReference.cs` to the guest, along with
+the portable package. Keep the directory structure or place the observer
+source and the scripts in one directory. The following commands compare the
+previous package and the original .NET worker, then check the current desktop
+in fresh synthetic profiles.
+
+```powershell
+python.exe -IB .\upload_order.py trial .\previous\immich-folder-watch.exe .\previous\immich-folder-watch-worker.exe --previous --shipping .\shipping --observer .\queue-observer
+python.exe -IB .\upload_order.py trial .\current\immich-folder-watch.exe .\current\immich-folder-watch-worker.exe
+```

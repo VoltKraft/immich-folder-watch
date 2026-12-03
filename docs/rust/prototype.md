@@ -174,6 +174,14 @@ subdirectories to albums and root media to unassigned assets. Start watching
 to pick up subsequent edits. During a media transfer the overview shows the
 direction, filename and the number of files processed in the current operation.
 The count spans batches. The final scan totals count completed transfers.
+**Oldest first** and **Newest first** sort pending uploads across folders by
+the file modification time when each upload entered the queue. Photos with
+the same time keep their queue order. Editing a photo that is still queued
+keeps its place once the new contents settle. If the file keeps changing,
+the watcher can send other ready photos while it waits.
+New first attempts take priority over eligible retries. A running transfer
+finishes before the watcher starts another.
+
 The worker keeps a local SQLite record of the
 asset ID and transfer history. If the remote inventory fails partway through,
 it preserves files and mappings. A scan with an incomplete sync inventory

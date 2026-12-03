@@ -1785,7 +1785,16 @@ impl Source {
     ) -> io::Result<bool> {
         let mut budget = SCAN_LIMIT;
         let mut report = ScanReport::default();
-        self.inventory(root, Path::new(""), 0, &mut budget, files, &mut report)?;
+        self.inventory(
+            root,
+            Path::new(""),
+            0,
+            &mut budget,
+            &mut |path, fingerprint| {
+                files.insert(path, fingerprint);
+            },
+            &mut report,
+        )?;
         Ok(report.failed == 0
             && files.iter().all(|(p, f)| {
                 let Ok(fingerprint) = f else { return false };

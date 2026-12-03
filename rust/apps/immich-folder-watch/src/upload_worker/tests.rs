@@ -7,7 +7,7 @@ use ifw_persistence::{
 use std::{
     cell::{Cell, RefCell},
     fs,
-    io::Read,
+    io::{Read, Write},
     process::Command,
     sync::atomic::{AtomicU64, Ordering},
 };
@@ -538,15 +538,256 @@ impl UploadRemote for Server {
 
 // Advance only known debounce and retry deadlines, without racing file timestamps.
 fn advance(worker: &mut UploadWorker) {
+    let now = Instant::now();
+    worker.resume_batch_at = None;
     for source in &mut worker.sources {
         for observation in source.files.values_mut() {
             if let State::Waiting { due, .. } | State::CleanupPending { due, .. } =
                 &mut observation.state
             {
-                *due = Instant::now();
+                *due = now;
             }
         }
     }
+}
+
+fn write_upload_at(path: &Path, bytes: &[u8], seconds: u64) {
+    let mut file = fs::File::create(path).unwrap();
+    file.write_all(bytes).unwrap();
+    file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(seconds))
+        .unwrap();
+}
+
+#[tokio::test]
+async fn edit_before_a_selected_slot_waits_once_then_yields_to_stable_files() {
+    for still_growing in [false, true] {
+        let fixture = Fixture::new();
+        let (mut worker, storage) = fixture.start("uploadAll", 1);
+        worker.batch = 3;
+        worker.oldest_first = true;
+        let media = fixture.0.join("media");
+        let selected = media.join("second.jpg");
+        write_upload_at(&media.join("first.jpg"), b"first", 1_600_000_000);
+        write_upload_at(&selected, b"initial second", 1_600_000_001);
+        write_upload_at(&media.join("third.jpg"), b"third", 1_600_000_002);
+        let server = Server::default();
+        let before_selected_slot = selected.clone();
+        *server.on_upload.borrow_mut() = Some(Box::new(move || {
+            write_upload_at(&before_selected_slot, b"edited second", 1_600_000_003);
+        }));
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let first = worker.scan_with(&server).await.unwrap();
+        assert_eq!((first.uploaded, first.pending), (1, 2));
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+        if still_growing {
+            write_upload_at(&selected, b"final second", 1_600_000_004);
+        }
+        advance(&mut worker);
+        let next = worker.scan_with(&server).await.unwrap();
+        if still_growing {
+            assert_eq!(next.uploaded, 1);
+            advance(&mut worker);
+            assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+            assert_eq!(
+                &*server.uploads.borrow(),
+                &[b"first".as_slice(), b"third", b"final second"]
+            );
+        } else {
+            assert_eq!(next.uploaded, 2);
+            assert_eq!(
+                &*server.uploads.borrow(),
+                &[b"first".as_slice(), b"edited second", b"third"]
+            );
+        }
+        storage.shutdown().unwrap();
+    }
+}
+
+#[tokio::test]
+async fn tied_startup_uploads_follow_the_native_inventory_across_batches() {
+    let fixture = Fixture::new();
+    let media = fixture.0.join("media");
+    for name in ["z.jpg", "a.jpg", "m.jpg"] {
+        write_upload_at(&media.join(name), name.as_bytes(), 1_600_000_000);
+    }
+    let expected: Vec<_> = Directory::open_root(&media)
+        .unwrap()
+        .entries(SCAN_LIMIT)
+        .unwrap()
+        .into_iter()
+        .filter(|entry| entry.kind == EntryKind::File)
+        .map(|entry| entry.name.to_str().unwrap().as_bytes().to_vec())
+        .collect();
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.batch = 1;
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    for _ in &expected {
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    }
+    assert_eq!(*server.uploads.borrow(), expected);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn admitted_upload_keeps_its_timestamp_and_place_until_dequeued() {
+    for mode in ["uploadAll", "uploadNew", "sync"] {
+        for order in ["oldestFirst", "newestFirst"] {
+            let fixture = Fixture::new();
+            let second_source = fixture.0.join("other");
+            fs::create_dir(&second_source).unwrap();
+            let yaml = format!(
+                "immich: {{serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}}\nwatch:\n  maxBatchSize: 1\n  transferOrder: {order}\n  sources:\n    - {{path: ../media, syncMode: {mode}, albumName: First, extensions: [jpg]}}\n    - {{path: ../other, syncMode: {mode}, albumName: Second, extensions: [jpg]}}\n"
+            );
+            let (mut worker, storage) = fixture.start_config(&yaml, 1);
+            for source in &mut worker.sources {
+                source.sync_ready = true;
+                source.sync_inventory_complete = true;
+            }
+            let server = Server::default();
+            worker.scan_with(&server).await.unwrap();
+            let media = fixture.0.join("media");
+            let z = if mode == "uploadAll" {
+                media.join("z.jpg")
+            } else {
+                second_source.join("z.jpg")
+            };
+            let write = |path: &Path, bytes: &[u8], priority: i64| {
+                let offset = if order == "oldestFirst" {
+                    -priority
+                } else {
+                    priority
+                };
+                write_upload_at(path, bytes, (1_600_000_000 + offset) as u64);
+            };
+            write(&media.join("retry.jpg"), b"retry", 4);
+            write(&media.join("gate1.jpg"), b"gate1", 3);
+            write(&media.join("gate2.jpg"), b"gate2", 2);
+            write(&media.join("gate3.jpg"), b"gate3", 1);
+            write(&z, b"z", 0);
+            worker.scan_with(&server).await.unwrap();
+            server.fail_once.set(true);
+            advance(&mut worker);
+            assert_eq!(worker.scan_with(&server).await.unwrap().failed, 1);
+            write(&media.join("a.jpg"), b"a", 0);
+            assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+            advance(&mut worker);
+            assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+            // Both ties are already queued. Editing the first changes its bytes
+            // and gives it the least favorable timestamp in this direction.
+            write(&z, b"edited z", -5);
+            assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+            advance(&mut worker);
+            for _ in 0..3 {
+                assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+            }
+            assert_eq!(
+                &*server.uploads.borrow(),
+                &[
+                    b"retry".as_slice(),
+                    b"gate1",
+                    b"gate2",
+                    b"gate3",
+                    b"edited z",
+                    b"a",
+                    b"retry"
+                ],
+                "{mode} {order}"
+            );
+            storage.shutdown().unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn an_admitted_file_must_settle_again_after_each_edit() {
+    let fixture = Fixture::new();
+    write_upload_at(&fixture.0.join("media/gate.jpg"), b"gate", 1_600_000_000);
+    fixture.write("still-growing.jpg", b"original");
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.batch = 1;
+    worker.oldest_first = true;
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    fixture.write("still-growing.jpg", b"first revision");
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    advance(&mut worker);
+    fixture.write("still-growing.jpg", b"complete revision");
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(
+        &*server.uploads.borrow(),
+        &[b"gate".as_slice(), b"complete revision"]
+    );
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn edit_after_an_attempt_gets_a_new_timestamp_and_first_attempt() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.oldest_first = true;
+    worker.batch = 1;
+    let write = |name: &str, data: &[u8], seconds| {
+        write_upload_at(&fixture.0.join("media").join(name), data, seconds);
+    };
+    write("gate.jpg", b"gate", 1_600_000_000);
+    write("retry.jpg", b"original", 1_600_000_030);
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    server.fail_once.set(true);
+    assert_eq!(worker.scan_with(&server).await.unwrap().failed, 1);
+    write("retry.jpg", b"changed", 1_600_000_010);
+    write("new.jpg", b"new", 1_600_000_020);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(
+        &*server.uploads.borrow(),
+        &[b"gate".as_slice(), b"original", b"changed", b"new"]
+    );
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn editing_an_already_queued_retry_keeps_it_behind_new_uploads() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.batch = 1;
+    worker.oldest_first = true;
+    worker.base_delay = Duration::from_secs(30);
+    let server = Server::default();
+    let write_retry = |bytes| {
+        write_upload_at(&fixture.0.join("media/retry.jpg"), bytes, 1_600_000_000);
+    };
+    write_retry(b"original");
+    worker.scan_with(&server).await.unwrap();
+    server.fail_once.set(true);
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().failed, 1);
+    fixture.write("gate.jpg", b"gate");
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    write_retry(b"edited original");
+    fixture.write("new.jpg", b"new");
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(
+        &*server.uploads.borrow(),
+        &[b"original".as_slice(), b"gate", b"new", b"edited original"]
+    );
+    storage.shutdown().unwrap();
 }
 
 #[tokio::test]
