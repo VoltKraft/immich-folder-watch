@@ -1191,3 +1191,57 @@ in fresh synthetic profiles.
 python.exe -IB .\upload_order.py trial .\previous\immich-folder-watch.exe .\previous\immich-folder-watch-worker.exe --previous --shipping .\shipping --observer .\queue-observer
 python.exe -IB .\upload_order.py trial .\current\immich-folder-watch.exe .\current\immich-folder-watch-worker.exe
 ```
+
+In the local 2 GiB Windows Server 2025 guest, both sort directions on
+`f881c67` showed the queue grow to 26 and then 27 in the ordinary desktop.
+The later-arriving `a-arrived-second.jpg` reached the peer first. With
+`e581dd7`, the peer received `z-arrived-first.jpg` first in both directions.
+The originally refused upload succeeded last. Each case had 27 committed
+asset IDs and 27 matching success log entries. A second desktop process
+reopened all 27 files without sending another upload.
+
+The same packaged workers also ran `upload_queue_edits.py` with its default
+case and with `--selected-batch`. They checked the current bytes, asset ID,
+NTFS file ID, modified time and a cold restart after the file changed. The
+default case reopened 27 mappings and the selected three-file batch reopened
+three. Both sort directions kept the earlier admission on `e581dd7`.
+The Windows packaging receipt is
+`artifacts/rust/prototype/e581dd7/checks/windows-queue-package.json`.
+The native comparison receipts are in `queue-order-prior-f881c67-02` and
+`queue-order-fixed-e581dd7-01` under
+`artifacts/rust/local-windows-server-2025-x64/20261203/`.
+
+To compare the installed WPF desktop directly, use a fresh overlay of the
+installed 3.0.4 WPF seed from the [installed-profile switch](#import-an-installed-windows-profile-into-the-portable-application).
+The guest needs the original seed receipt, its prepared PowerShell 7 tray
+helper and the current [installed WPF trial](installed_queue_order.py).
+Place `quit.ps1` beside the trial. It parks the fingerprinted synthetic
+donor, runs both sort orders with WPF's daily file logger, selects **Quit**
+in each process's own tray menu and restores the donor. Each launch reads
+only the lines appended by that WPF process.
+
+```powershell
+python.exe -IB .\installed_queue_order.py .\current\immich-folder-watch-worker.exe .\wpf-seed.json
+```
+
+The installed WPF 3.0.4 Overview showed 28 of 28 attempts after the initial
+HTTP 503. During the tray shutdown on this particular guest, Windows recorded
+exit `0xc0000006` in `System.Private.CoreLib.dll`. The WPF executable and MSI
+matched the original release hashes. On a subsequent trial the PowerShell 7
+tray helper failed inside Roslyn before it could confirm Quit. The direct
+Windows WPF ordering and restart comparison is incomplete. The optional
+`--record-runtime-exit` stores the observed WPF error and its matching
+process event if it occurs during Quit, and allows a second launch for
+comparison. The default run requires a clean exit.
+
+The native WPF screenshot is in `queue-order-installed-e581dd7-03`.
+`queue-order-installed-e581dd7-04/guest.json` contains the Windows application
+error. The final `queue-order-installed-e581dd7-05/stopped-read.json` records
+the original seed config and database hashes after shutdown. Two earlier
+attempts using the extracted MSI assemblies ended with Windows stop code
+`0x1E`. Their screenshots and incomplete-run records are in
+`queue-order-control-f881c67-01` and `queue-order-msi-f881c67-01`.
+All of these paths are under the same local `20261203` evidence directory.
+The [guided WPF profile switch](#import-an-installed-windows-profile-into-the-portable-application)
+completed with one new upload and two unchanged files on the next launch.
+Its receipt is `guided-import-e581dd7-queue-01/verified.json`.

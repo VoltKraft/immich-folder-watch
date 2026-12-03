@@ -9,9 +9,11 @@ import os
 from pathlib import Path
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import overlapping_uploads as shared
 
 
@@ -125,12 +127,12 @@ def worker_session(command, home, env, shipping):
     path.unlink()
 
 
-def trial(worker, home, order, *, previous=False, start=None, shipping=False):
+def trial(worker, home, order, *, previous=False, start=None, shipping=False, shipping_database=None):
     """Run on a fresh isolated directory; start(profile, db, env) yields a live observation callable."""
     assert order in ORDERS and not any(home.iterdir())
     profile, media = home / 'profile', home / 'Pictures'
     media.mkdir()
-    database = home / 'shipping.db' if shipping else profile / 'active/sync-state.db'
+    database = (shipping_database or home / 'shipping.db') if shipping else profile / 'active/sync-state.db'
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy')}
     env.update(HOME=str(home), XDG_CONFIG_HOME=str(home / 'config'), XDG_DATA_HOME=str(home / 'data'),
                XDG_STATE_HOME=str(home / 'state'), NO_PROXY='127.0.0.1')

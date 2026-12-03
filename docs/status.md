@@ -4,6 +4,15 @@
 
 ### Stable upload order across folders and batches
 
+The local archives in `artifacts/rust/prototype/e581dd7/` contain the
+desktop and worker from one commit. Repackaging each pair produced an
+identical archive.
+
+| Platform | Package | SHA-256 |
+| --- | --- | --- |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `b5f09df45ec60dc83d169f62273cf330450c506c8e72fff38371ae53fffe171c` |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `50db319b24ba837dd590962c57ca9a088654ddf381f92f6a1d28d9d80e6803e3` |
+
 The 3.0.4 Flatpak worker admitted two equally dated arrivals in separate
 scans while another folder had a backlog. After both were queued, the
 test edited the first photo and gave it a modification time one hour less
@@ -25,6 +34,81 @@ changed the second file's contents and timestamp. The released .NET
 worker sent its edited bytes next. The previous Rust worker uploaded the
 third photo first in both sort directions. See
 `artifacts/rust/prototype/upload-queue-edits-qa/selected-batch-oracle.json`.
+
+The fix at `e581dd7649281132d55694a34c761c8917df1f6a` keeps the
+admission sequence and sort timestamp while the file waits. The worker
+rechecks the current contents and file identity at its turn. For an edit
+inside a selected batch, it gives the file one 750 ms interval to settle
+and inventories the folders again. A continuing writer then yields to
+other ready files. The independent re-review closed the finding after
+checking both sort directions, three reopened rows, and the continuously
+written-file test. The next x64 issue is the download error shown when
+the target volume reaches the 1 GiB free-space reserve.
+
+On GNOME Shell 51.1 Wayland, Overview showed the two new admissions
+separately. In both sort directions the server received the first arrival,
+the second arrival and finally the previously refused file. Each cold
+start recognized all 27 original mappings and sent zero upload requests.
+The packaged worker and signed Flatpak worker also agreed on the edited
+photo in separate watched folders and within one three-file batch.
+See `artifacts/rust/prototype/e581dd7/{package-verified.json,gnome-upload-queue/result.json,upload-queue-order.json,upload-queue-edits.json,selected-batch.json}`.
+
+The Linux fresh-start GNOME editor selected a synthetic folder through the
+native chooser. Immich 3.4.2 held exactly one 378-byte original after
+restart. The worker passed the overlapping-folder, progress, stopped-queue
+and final-inventory trials. The final-inventory fixture used a separate
+Linux UID for its 16 native subscriptions and periodic fallback. The
+Linux application, desktop and TLS suites passed all 124 tests.
+See `gnome-first-launch-immich/result.json`, `overlapping-uploads.json`,
+`operation-progress.json`, `upload-new-stop.json`,
+`upload-new-final-inventory.json` and `native-test-summary.json` under
+`artifacts/rust/prototype/e581dd7/`.
+
+The guided GNOME import picked up the signed 3.0.4 Flatpak's existing
+photo and transfer time. Rust uploaded one new original. The next Rust
+start and the returning shipping desktop both read the two mappings.
+The host had a newer system Flatpak runtime, so the trial mounted the
+previously verified Platform and graphics commits read-only in a private
+namespace. A separate worker run against isolated Immich 3.4.2 verified
+original bytes after download, album membership, recoverable trash and
+zero duplicate transfers after restart. See
+`artifacts/rust/prototype/e581dd7/{gnome-guided-dotnet-return/result.json,real-immich-worker.json}`.
+
+The local Windows Server 2025 x64 VM reproduced the old order on
+`f881c67`. With `e581dd7`, the ordinary editor showed each admission
+before the eligible HTTP 503 retry. Both sort directions sent the first
+arrival, then the second, then the retry. Editing the first arrival in a
+separate NTFS folder and editing the second file in an open three-file
+batch both retained its place and uploaded the edited bytes. The saved
+file time, asset IDs, NTFS identities, 27 success entries and cold restarts
+matched the observations on the peer. Both 2,048 MiB test guests shut
+down cleanly. See `artifacts/rust/local-windows-server-2025-x64/20261203/{queue-order-prior-f881c67-02,queue-order-fixed-e581dd7-01}/verified.json`.
+
+After MSI removal, the guided Windows import recognized the WPF
+profile's 47-byte original on the first scan. The transfer time and
+NTFS file ID survived. After one new upload a second ordinary launch
+recognized both files and made zero transfers. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-e581dd7-queue-01/verified.json`.
+
+Two separate Windows reference setups stopped with guest bugcheck
+`0x1E`. The direct comparison instead launched the original MSI-installed
+WPF executable. Its Windows Application and .NET Runtime events recorded
+`0xc0000006` in CoreCLR 10.0.12 during tray Quit. The underlying cause
+is open. In a separate attempt the tray observer failed before it could
+confirm Quit. The extra ordering comparison with the installed WPF
+desktop lacks a verified restart. The Rust desktop and the Windows guest
+both shut down normally in the product trial. The WPF exit and event are retained in
+`artifacts/rust/local-windows-server-2025-x64/20261203/queue-order-installed-e581dd7-04/guest.json`.
+
+[CodeQL for the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47187396244)
+matched all 198 Rust sources in each target configuration. All four
+changed modules were active. Windows x64 had zero findings. The Linux
+gate reported only the two previously deferred Digest proxy findings at
+`digest_proxy.rs` lines 28 and 29. Both findings and their data flows
+matched the prior revision. The Linux x64 and Linux ARM64 workspace jobs
+passed. The deferred Windows ARM64 workspace and editor jobs retained the
+16 previously recorded mapping-key failures and the source-selection
+failure respectively. See `artifacts/rust/prototype/e581dd7/checks/{hosted-e581dd7-verified.json,supplemental-ci.json}`.
 
 ### Missing named album on Overview
 
