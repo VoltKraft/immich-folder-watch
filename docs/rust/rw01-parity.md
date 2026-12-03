@@ -63,6 +63,16 @@ filenames. Platform delivery failure becomes a visible capability/error state;
 it must not stop safe background work or bypass a denied portal. RW-06 freezes
 the exact rate-limit values with tests and verifies native delivery on all targets.
 
+The x64 prototype allows one synchronization warning and one connection
+or permission warning per five minutes in each running editor. Each interval
+starts with its own submission attempt. A failed manual scan shares the
+synchronization interval with the watcher. A successful manual scan can
+always post its completion. Automatic scans first require two consecutive
+failures. On GNOME the editor updates an active warning using the ID from
+the issuing service. On Windows, when both failures are active, a balloon
+click opens Overview and the user can open the current connection diagnosis.
+See the [desktop behavior](prototype.md).
+
 ## Baseline gaps and qualification boundaries
 
 The C# reference is an oracle for compatibility, not a universal security pass.

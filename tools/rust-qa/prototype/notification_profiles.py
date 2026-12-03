@@ -26,6 +26,7 @@ INTERFACE = Gio.DBusNodeInfo.new_for_xml(f'''<node><interface name="{SERVICE}">
 <arg type="u" direction="out"/></method>
 <method name="GetCapabilities"><arg type="as" direction="out"/></method>
 <signal name="ActionInvoked"><arg type="u"/><arg type="s"/></signal>
+<signal name="NotificationClosed"><arg type="u"/><arg type="u"/></signal>
 </interface></node>''')
 
 
@@ -49,6 +50,7 @@ def call(bus, name, path, interface, method, params):
 class Service:
     def __init__(self):
         self.items = {}
+        self.history = []
         self.bus = Gio.DBusConnection.new_for_address_sync(os.environ['DBUS_SESSION_BUS_ADDRESS'],
             Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
         self.bus.register_object(PATH, INTERFACE.interfaces[0], self.receive)
@@ -63,12 +65,14 @@ class Service:
     def receive(self, bus, sender, path, interface, method, arguments, reply):
         if method == 'GetCapabilities':
             return reply.return_value(GLib.Variant('(as)', (['actions'],)))
-        app, previous, _, title, body, actions, _, _ = arguments.unpack()
+        app, previous, _, title, body, actions, _, expiration = arguments.unpack()
         assert app == title == 'Immich Folder Watch'
         pid, = call(bus, DAEMON, '/org/freedesktop/DBus', DAEMON, 'GetConnectionUnixProcessID',
                     GLib.Variant('(s)', (sender,)))
         number = previous or (max((r['id'] for r in self.items.values()), default=0) + 1)
-        self.items[pid] = dict(id=number, client=sender, actions=actions, body=body)
+        self.items[pid] = dict(id=number, client=sender, actions=actions, body=body,
+                               replaces=previous, expires=expiration)
+        self.history.append((pid, time.monotonic(), self.items[pid]))
         reply.return_value(GLib.Variant('(u)', (number,)))
 
     def click(self, notice):
@@ -173,7 +177,7 @@ def main():
     run_private(__file__, exe, output, args.previous)
 
 
-def run_private(script, exe, output, previous):
+def run_private(script, exe, output, previous, extra=(), timeout=100):
     output.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix='ifw-proto-notices-') as name:
         area = Path(name)
@@ -185,7 +189,7 @@ def run_private(script, exe, output, previous):
         env.update(XDG_SESSION_TYPE='wayland', XDG_CURRENT_DESKTOP='GNOME', GSETTINGS_BACKEND='memory', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon', LC_ALL='C.UTF-8', NO_PROXY='127.0.0.1,localhost',
                    HTTPS_PROXY='http://127.0.0.1:9', HTTP_PROXY='http://127.0.0.1:9')
         subprocess.run(['dbus-run-session','--',sys.executable,'-IB',script,exe,'--output',output,'--private-session',area,
-                        *(['--previous'] if previous else [])], env=env, check=True, timeout=100)
+                        *(['--previous'] if previous else []), *extra], env=env, check=True, timeout=timeout)
 
 
 if __name__ == '__main__':
