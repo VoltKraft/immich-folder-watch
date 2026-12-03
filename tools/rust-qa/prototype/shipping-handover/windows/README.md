@@ -751,8 +751,9 @@ through ACPI and released the shared slot.
 ## Import again after returning to WPF
 
 Start with the cold guest from the six-phase installed-profile switch above.
-Its signed WPF desktop has uploaded a third original after receiving the two
-earlier mappings back from Rust. In a private overlay, run the `remove` DVD
+The WPF desktop installed from the SHA-256-verified release MSI has uploaded
+a third original after receiving the two earlier mappings back from Rust.
+In a private overlay, run the `remove` DVD
 as administrator and shut down the guest. Keep that disk as the read-only
 parent of two independent 2048 MiB Windows x64 test guests. Run them in turn
 under the same standard account with the network adapter absent.
@@ -1483,3 +1484,79 @@ for a second HTTP 403. Both accepted banners produced a shell show callback.
 The guest exited through ACPI and preserved its backing images. The receipt
 and three screenshots are in
 `artifacts/rust/local-windows-server-2025-x64/20261203/notification-delivery-fixed-1d00741-04`.
+
+## File and permission warnings in either order on Windows
+
+Run the [combined warning trial](notification_order.py) with the portable
+Windows x64 desktop and its worker. Copy the modules listed for the
+notification click trial and [notification_order.ps1](notification_order.ps1)
+to the same test medium.
+
+```powershell
+python.exe -B notification_order.py .\immich-folder-watch.exe
+```
+
+Each order starts a new editor with a private mirror. The peer refuses the
+required album-update permission with HTTP 403 and a remote original with
+HTTP 503. The test hides the editor from Settings before each new problem,
+reads the actual Explorer banner and clicks it. Both warnings must appear
+within five minutes. Repeated file errors and a second permission check in
+the same interval must produce no additional banner.
+
+Explorer's classic notification callback identifies the tray icon. When both
+problems are active, the click opens Overview with the current file error.
+**View connection check** must open Connection with the individual denied
+permission. The test then restores the original and verifies its bytes,
+the SQLite mapping and transfer clock in the original watcher. Run with
+`--previous` against `1d00741` to confirm that its shared interval suppressed
+the second type in either order.
+
+On the local Windows Server 2025 x64 guest, the `1d00741` control produced
+one shell show callback per editor. The `2ed9f69` package produced two.
+Explorer displayed the two generic messages 3.328 seconds apart when the
+access check failed first, and 4.279 seconds apart when the download failed
+first. Each running watcher later received exactly one 65-byte original.
+The receipts and screenshots are in
+`artifacts/rust/local-windows-server-2025-x64/20261203/notification-order-control-1d00741-02`
+and the adjacent `notification-order-fixed-2ed9f69-01`.
+
+The `3aa402b` package repeated both sequences on NTFS. The two shell
+messages appeared 3.737 and 4.254 seconds apart. Each editor showed
+`album.update · Failed` through **View connection check** and its original
+watcher then saved the photo. The final screenshots and callback receipts
+are in the adjacent `notification-order-fixed-3aa402b-01` directory.
+
+## Keep the selected folder after an external reorder on Windows
+
+Run the [native folder selection trial](folder_selection.py) with the
+portable desktop and worker. Keep [folder_selection.ps1](folder_selection.ps1),
+`launch_controls.ps1`, `notification_surface.ps1`, `windows_editor.py`,
+`windows_guest.py`, `windows_tray.py`, the [shared album peer](../../gnome_folder_selection.py)
+and its `missing_named_album.py` dependencies on the same test medium.
+
+```powershell
+python.exe -B folder_selection.py .\immich-folder-watch.exe
+```
+
+Stop the watcher in the test editor and select folder B. A separate worker
+saves the reordered sources. The editor then refuses a manual scan using
+the old revision. Reload the saved profile and verify the selected path
+before editing its album. Both folders receive a different original. The
+observer compares their bytes, album membership, SQLite mappings and NTFS
+file identities across a cold start. Pass `--previous` with `2ed9f69` to
+observe the former row-index selection and the resulting change to folder
+A's album.
+
+On the Windows x64 control, the editor showed Camera B and its album Beta
+before the external save. After reload it showed Camera A and Alpha.
+Changing the album at that point sent `from-a.jpg` to the edited album.
+`from-b.jpg` stayed in Beta. The original bytes, two assignments and
+restarted inventory are recorded alongside the screenshot in
+`artifacts/rust/local-windows-server-2025-x64/20261203/folder-selection-control-2ed9f69-02`.
+
+The `3aa402b` package kept Camera B and Beta selected after reloading the
+same reordered profile. It uploaded `from-b.jpg` to the edited album and
+`from-a.jpg` to Alpha. After a cold start both originals kept their NTFS
+file IDs and their saved mappings. The first inventory reported two
+unchanged files. Compare the receipt and screenshot in the adjacent
+`folder-selection-fixed-3aa402b-01` directory.
