@@ -13,6 +13,12 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Downloading" => "Wird heruntergeladen",
         "Inactive" => "Inaktiv",
         "Sync error" => "Synchronisationsfehler",
+        "Desktop notification could not be sent" => {
+            "Desktop-Benachrichtigung konnte nicht gesendet werden"
+        }
+        "Check your desktop notification settings. You can read the latest status in Overview." => {
+            "Prüfe die Benachrichtigungseinstellungen deines Desktops. Den aktuellen Status findest du in der Übersicht."
+        }
         "of" => "von",
         "Add folder" => "Ordner hinzufügen",
         "Add watched folder" => "Überwachten Ordner hinzufügen",

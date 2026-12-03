@@ -92,13 +92,10 @@ pub(super) fn wake(window: usize) {
     }
 }
 
-pub(super) fn notify(window: usize, body: &str, problem: bool) {
-    if window == 0 {
-        return;
-    }
+fn notify(window: HWND, body: &str, problem: bool) -> bool {
     let mut data = NOTIFYICONDATAW {
         cbSize: size_of::<NOTIFYICONDATAW>() as u32,
-        hWnd: HWND(window as _),
+        hWnd: window,
         uID: ID,
         uFlags: NIF_INFO,
         dwInfoFlags: if problem { NIIF_WARNING } else { NIIF_INFO } | NIIF_RESPECT_QUIET_TIME,
@@ -115,9 +112,11 @@ pub(super) fn notify(window: usize, body: &str, problem: bool) {
         *dest = unit;
     }
     // The existing Explorer item is identified by its owner's HWND and icon ID.
-    if !unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) }.as_bool() {
+    let accepted = unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) }.as_bool();
+    if !accepted {
         eprintln!("Explorer did not accept a desktop notification.");
     }
+    accepted
 }
 
 pub(super) fn grant_foreground(name: &str) {
@@ -335,12 +334,31 @@ pub(super) struct Owner {
     pub(super) window: Arc<AtomicUsize>,
     pub(super) german: Arc<AtomicBool>,
     pub(super) tooltip: Arc<Mutex<String>>,
+    pub(super) notices: Arc<Mutex<crate::notifications::Outbox>>,
     pub(super) control: Control,
 }
 impl Owner {
+    fn post_notices(&self, window: Option<HWND>) {
+        // Explorer can take time to answer. Release the queue before invoking
+        // it, and keep the caller's UI thread independent of its reply.
+        let mut pending =
+            std::mem::take(&mut *self.notices.lock().expect("pending desktop notices"));
+        while let Some(post) = pending.pop() {
+            let accepted = window.is_some_and(|window| {
+                notify(
+                    window,
+                    post.notice.text(post.german),
+                    post.notice != crate::notifications::Notice::Completed,
+                )
+            });
+            self.control.finish_notification(post, accepted);
+        }
+    }
+
     pub(super) fn serve_without_tray(&self, ready: SyncSender<()>) {
         self.window.store(0, Ordering::Release);
         let was = self.available.swap(false, Ordering::AcqRel);
+        self.post_notices(None);
         let _ = ready.try_send(());
         let waits = [
             HANDLE(self.stop.as_raw_handle()),
@@ -441,6 +459,7 @@ impl Owner {
                     Err(error) => eprintln!("Windows tray menu failed: {error}"),
                 }
             }
+            self.post_notices(registered.then_some(receiver.hwnd));
             let was = registered;
             let updated = {
                 let desired = self.tooltip.lock().expect("tray tooltip");
@@ -482,6 +501,7 @@ impl Owner {
 impl Drop for Owner {
     fn drop(&mut self) {
         self.window.store(0, Ordering::Release);
+        self.post_notices(None);
         if self.available.swap(false, Ordering::AcqRel) {
             let _ = self.control.send(Command::TrayStatusChanged);
         }

@@ -1,4 +1,5 @@
 //! User-scoped desktop commands wake the retained editor independently of the media worker.
+use crate::notifications::{Delivery, Notice, Post};
 use eframe::egui;
 use std::sync::{
     Arc, Mutex,
@@ -24,6 +25,7 @@ pub(crate) struct Control {
     send: SyncSender<Command>,
     main_thread: std::thread::Thread,
     wake: Arc<Mutex<Option<egui::Context>>>,
+    delivery: Arc<Mutex<Delivery>>,
 }
 impl Control {
     pub(crate) fn channel() -> (Self, Receiver<Command>) {
@@ -33,6 +35,7 @@ impl Control {
                 send,
                 main_thread: std::thread::current(),
                 wake: Arc::default(),
+                delivery: Arc::default(),
             },
             commands,
         )
@@ -42,6 +45,25 @@ impl Control {
         if let Some(ctx) = self.wake.lock().expect("desktop repaint state").as_ref() {
             ctx.request_repaint();
         }
+    }
+    pub(crate) fn request_notification(&self, notice: Notice, german: bool) -> Post {
+        self.delivery
+            .lock()
+            .expect("notification delivery")
+            .request(notice, german)
+    }
+    pub(crate) fn finish_notification(&self, post: Post, accepted: bool) {
+        let changed = self
+            .delivery
+            .lock()
+            .expect("notification delivery")
+            .finish(post, accepted);
+        if changed {
+            self.notify();
+        }
+    }
+    pub(crate) fn notification_failed(&self) -> bool {
+        self.delivery.lock().expect("notification delivery").failed
     }
     pub(crate) fn send(&self, command: Command) -> Result<(), TrySendError<Command>> {
         let result = self.send.try_send(command);

@@ -16,6 +16,7 @@ pub(crate) fn system_german() -> bool {
     instance::german()
 }
 
+use crate::notifications::{Notice, Outbox};
 use crate::platform::Control;
 use std::{
     io,
@@ -37,6 +38,8 @@ pub(crate) struct Primary {
     available: Arc<AtomicBool>,
     german: Arc<AtomicBool>,
     tooltip: Arc<Mutex<String>>,
+    notices: Arc<Mutex<Outbox>>,
+    control: Control,
 }
 impl Primary {
     pub(crate) fn set_tooltip(&self, text: String) {
@@ -47,14 +50,18 @@ impl Primary {
             tray::wake(self.window.load(Ordering::Acquire));
         }
     }
-    pub(crate) fn notify(&self, notice: crate::notifications::Notice, german: bool) {
-        if self.tray_available() {
-            tray::notify(
-                self.window.load(Ordering::Acquire),
-                notice.text(german),
-                notice != crate::notifications::Notice::Completed,
-            );
+    pub(crate) fn notify(&self, notice: Notice, german: bool) {
+        let post = self.control.request_notification(notice, german);
+        let mut queue = self.notices.lock().expect("pending desktop notices");
+        let window = self.window.load(Ordering::Acquire);
+        if window == 0 || !self.tray_available() {
+            drop(queue);
+            self.control.finish_notification(post, false);
+            return;
         }
+        queue.push(post);
+        drop(queue);
+        tray::wake(window);
     }
     pub(crate) fn attach(&mut self, _cc: &eframe::CreationContext<'_>) {}
     pub(crate) fn tray_available(&self) -> bool {
@@ -101,6 +108,7 @@ fn election(profile: &Path, background: bool, control: Control) -> io::Result<Op
         crate::model::TrayStatus::new(german.load(Ordering::Relaxed), None, false, None, 0).text(),
     ));
     let (ready, started) = mpsc::sync_channel(1);
+    let notices = Arc::<Mutex<Outbox>>::default();
     let owner = tray::Owner {
         stop: stop.clone(),
         open,
@@ -108,7 +116,8 @@ fn election(profile: &Path, background: bool, control: Control) -> io::Result<Op
         window: window.clone(),
         german: german.clone(),
         tooltip: tooltip.clone(),
-        control,
+        notices: notices.clone(),
+        control: control.clone(),
     };
     let thread = thread::Builder::new()
         .name("windows-notification-area".into())
@@ -125,6 +134,8 @@ fn election(profile: &Path, background: bool, control: Control) -> io::Result<Op
         window,
         german,
         tooltip,
+        notices,
+        control,
     };
     started
         .recv()

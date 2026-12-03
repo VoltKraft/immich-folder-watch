@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Rust editor shows when the desktop could not accept a notification. The message stays visible while you use the editor and clears when the desktop accepts another notification.
 - The Rust activity log identifies each completed upload and download by local path and Immich asset ID. Upload entries also include the album name.
 - Switch back to Rust after further transfers in .NET. The desktop shows the previous Rust profile and the new destination before importing the updated settings and history, and retains the previous copy and its backups.
 - Import the current user's .NET profile from the Rust desktop. The first-launch dialog shows the source and destination and asks before copying settings and synchronization history.

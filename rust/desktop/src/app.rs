@@ -1844,6 +1844,10 @@ impl eframe::App for App {
         });
         egui::Panel::bottom("profile-actions").show(ui, |ui| {
             ui.add_space(4.0);
+            if self.desktop.control.notification_failed() {
+                ui.strong_label(tr(ui, "Desktop notification could not be sent"));
+                ui.label(tr(ui, "Check your desktop notification settings. You can read the latest status in Overview."));
+            }
             if let Some((message, failed)) = &self.apply_note
                 && self.status != *message
             {

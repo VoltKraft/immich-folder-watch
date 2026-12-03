@@ -320,6 +320,14 @@ can take you to **Connection**. On Windows, clicking a notification while
 a synchronization error is active opens **Overview**. Opening the editor
 from the tray keeps the tab you last used.
 
+If Windows or GNOME cannot accept a notification, the editor shows
+**Desktop notification could not be sent** on every page. You can reopen
+the editor and continue working with your settings. Monitoring continues.
+Check **Overview** for synchronization errors and **Connection** for
+permission details. The delivery message clears when the system accepts
+another notification. To request a completion notification yourself, stop
+watching on **Overview** and choose **Scan once**.
+
 Hover over the Windows tray icon to see
 the saved server's connection status, the time of the last successful
 transfer in UTC and the queue count. The same status is available to GNOME

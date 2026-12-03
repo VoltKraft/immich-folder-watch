@@ -1,6 +1,6 @@
 //! Notification actions belong to the editor connection that issued the notice.
 use super::{Command, Control};
-use crate::notifications::Notice;
+use crate::notifications::{Notice, Outbox, Post};
 use futures_lite::{StreamExt, future};
 use std::{
     collections::{HashMap, VecDeque},
@@ -14,12 +14,13 @@ const PATH: &str = "/org/freedesktop/Notifications";
 
 #[derive(Default)]
 struct Pending {
-    notices: VecDeque<(Notice, bool)>,
+    notices: Outbox,
     wake: Option<Waker>,
 }
 
 pub(super) struct Notices {
     pending: Arc<Mutex<Pending>>,
+    control: Control,
     _observer: Task<()>,
 }
 
@@ -28,25 +29,33 @@ impl Notices {
         let pending = Arc::<Mutex<Pending>>::default();
         let requests = pending.clone();
         let bus = connection.clone();
+        let receiver = control.clone();
         let observer = connection.executor().spawn(
             async move {
-                if observe(&bus, requests, control).await.is_err() {
-                    eprintln!("Desktop notification observation ended.");
+                loop {
+                    // Set up subscriptions on demand. A denied or interrupted
+                    // subscription may become available on a later request.
+                    let first = next_post(&requests).await;
+                    if observe(&bus, &requests, &receiver, first).await.is_err() {
+                        receiver.finish_notification(first, false);
+                        eprintln!("Desktop notification observation ended.");
+                    }
                 }
             },
             "desktop notification actions",
         );
         Self {
             pending,
+            control,
             _observer: observer,
         }
     }
 
     pub(super) fn send(&self, notice: Notice, german: bool) {
         let mut pending = self.pending.lock().expect("pending desktop notices");
-        if !pending.notices.contains(&(notice, german)) {
-            pending.notices.push_back((notice, german));
-        }
+        pending
+            .notices
+            .push(self.control.request_notification(notice, german));
         if let Some(wake) = pending.wake.take() {
             wake.wake();
         }
@@ -54,16 +63,29 @@ impl Notices {
 }
 
 enum Event {
-    Post(Notice, bool),
+    Post(Post),
     Signal(Message),
     OwnerLost(String),
     End,
 }
 
+async fn next_post(pending: &Mutex<Pending>) -> Post {
+    future::poll_fn(|cx| {
+        let mut queue = pending.lock().expect("pending desktop notices");
+        if let Some(post) = queue.notices.pop() {
+            return Poll::Ready(post);
+        }
+        queue.wake = Some(cx.waker().clone());
+        Poll::Pending
+    })
+    .await
+}
+
 async fn observe(
     bus: &Connection,
-    pending: Arc<Mutex<Pending>>,
-    control: Control,
+    pending: &Mutex<Pending>,
+    control: &Control,
+    first: Post,
 ) -> zbus::Result<()> {
     let daemon = fdo::DBusProxy::new(bus).await?;
     let mut owners = daemon
@@ -72,6 +94,7 @@ async fn observe(
     let service = Proxy::new(bus, SERVICE, PATH, SERVICE).await?;
     let mut signals = service.receive_all_signals().await?;
     let mut issued = Issued::default();
+    let mut first = Some(first);
     loop {
         let changed = async {
             while let Some(change) = owners.next().await {
@@ -84,22 +107,20 @@ async fn observe(
             Event::End
         };
         let signal = async { signals.next().await.map_or(Event::End, Event::Signal) };
-        let post = future::poll_fn(|cx| {
-            let mut queue = pending.lock().expect("pending desktop notices");
-            if let Some((notice, german)) = queue.notices.pop_front() {
-                return Poll::Ready(Event::Post(notice, german));
-            }
-            queue.wake = Some(cx.waker().clone());
-            Poll::Pending
-        });
-        match future::or(changed, future::or(signal, post)).await {
+        let post = async { Event::Post(next_post(pending).await) };
+        let event = match first.take() {
+            Some(post) => Event::Post(post),
+            None => future::or(changed, future::or(signal, post)).await,
+        };
+        match event {
             Event::End => return Ok(()),
             Event::OwnerLost(owner) => issued.forget(&owner),
-            Event::Post(notice, german) => {
-                if post_notice(bus, &daemon, &mut issued, notice, german)
+            Event::Post(post) => {
+                let accepted = post_notice(bus, &daemon, &mut issued, post.notice, post.german)
                     .await
-                    .is_err()
-                {
+                    .is_ok();
+                control.finish_notification(post, accepted);
+                if !accepted {
                     eprintln!("The desktop notification service did not accept a notification.");
                 }
             }
@@ -206,22 +227,55 @@ async fn post_notice(
     let reply = bus
         .call_method(Some(SERVICE), PATH, Some(SERVICE), "Notify", &args)
         .await?;
+    let id = notification_id(&reply)?;
+    let owner = daemon.get_name_owner(SERVICE.try_into()?).await?;
+    if !reply
+        .header()
+        .sender()
+        .is_some_and(|sender| owner == *sender)
+    {
+        return Err(zbus::Error::Failure(
+            "Invalid notification acknowledgement".into(),
+        ));
+    }
     if let Some(command) = command {
-        let owner = daemon.get_name_owner(SERVICE.try_into()?).await?;
-        if reply
-            .header()
-            .sender()
-            .is_some_and(|sender| owner == *sender)
-        {
-            issued.remember(owner.as_str(), reply.body().deserialize()?, command);
-        }
+        issued.remember(owner.as_str(), id, command);
+    } else {
+        issued.take(owner.as_str(), id);
     }
     Ok(())
+}
+
+fn notification_id(reply: &Message) -> zbus::Result<u32> {
+    let body = reply.body();
+    if body.signature() == &zbus::zvariant::Signature::U32 && body.len() == size_of::<u32>() {
+        let id = body.deserialize::<u32>()?;
+        if id != 0 {
+            return Ok(id);
+        }
+    }
+    Err(zbus::Error::Failure("Invalid notification ID".into()))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn notify_requires_a_single_nonzero_unsigned_id() -> zbus::Result<()> {
+        let call = Message::method_call(PATH, "Notify")?.build(&())?;
+        let reply = || Message::method_return(&call.header());
+        assert_eq!(notification_id(&reply()?.build(&1u32)?)?, 1);
+        for invalid in [
+            reply()?.build(&0u32)?,
+            reply()?.build(&1i32)?,
+            reply()?.build(&(1u32, 2u32))?,
+            reply()?.build(&())?,
+        ] {
+            assert!(notification_id(&invalid).is_err());
+        }
+        Ok(())
+    }
+
     #[test]
     fn actions_require_a_live_id_from_the_issuing_owner() {
         let mut issued = Issued::default();
