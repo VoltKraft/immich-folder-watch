@@ -645,6 +645,19 @@ The guest shut down normally at 2048 MiB. The native receipt
 `artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-library-18f3d65/verified.json`
 has SHA-256 `e54a528aa687581beb93ab28d9cbcb247aab22bdb66c37597d7dfbef2de663f0`.
 
+### Manual scan after an external folder change
+
+Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342)
+using `--scan-revision fixed` when preparing the medium. Use
+`--scan-revision control` with the old `21ace17` package. The
+[observer](scan_revision.py) stops the watcher, saves a different NTFS folder
+through a second worker and leaves a distinct original in each folder.
+The [UI check](scan_revision.ps1) reads the displayed folder before and after
+the first **Scan once**. On the fixed package the host must see zero requests
+on refusal and on reload. Confirm the editor is idle after reload, explicitly
+scan the newly displayed folder, then quit and reopen. Compare the returned
+Immich original with the NTFS source, SQLite asset ID and transfer clock.
+
 ### Receive a photo alongside a Linux-only filename on Windows
 
 Follow the [Windows first-launch procedure](#windows-first-launch-against-immich-342)

@@ -217,6 +217,26 @@ Add `--native-worker` to the DVD to exercise the native file watcher, online
 and offline status changes, removal of an asset from a single album and
 operation progress across three batches.
 
+## Manual scan with externally saved settings
+
+Use the [private GNOME desktop](gnome_desktop.py) with the packaged editor.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --output "$out/gnome-scan-revision" --scan-revision reload
+```
+
+The [observer](gnome_scan_revision.py) stops monitoring in the editor and
+saves a second folder and server through another ordinary worker. It checks
+the first click against both servers' connection counters, the SQLite
+mappings, transfer clocks and saved backups. After **Reload saved profile**
+the editor must be idle and show the second folder and server. Only a further
+**Scan once** should send that folder's new photo. Quit and reopen the editor
+and compare both accounts' history and the number of transfers. For the
+previous `21ace17` package use `--scan-revision stale-control`.
+The [Windows trial](shipping-handover/windows/README.md#manual-scan-after-an-external-folder-change)
+uses the local VM and an isolated Immich server.
+
 ## GNOME first launch with Immich 3.4.2
 
 To configure the packaged application through GNOME and upload a synthetic PNG to the official server image, use the same extracted executable and a new output directory.
@@ -581,6 +601,9 @@ bwrap --unshare-all --die-with-parent --clearenv --setenv PATH /usr/bin \
 The test checks the donor's YAML and database hashes, both file identities,
 the imported asset IDs and transfer clock. Two Rust processes must leave
 both names unchanged and make no original requests after handover.
+With `--import-signed checked`, both processes also require the revision
+returned by the imported profile's `describe` command, as the desktop does
+for **Scan once**.
 
 ## Named album mirrors with an independent source
 

@@ -39,7 +39,8 @@ def copy_pair(package, root, label=''):
     return revision
 
 
-def disc(package, output, mirror=False, scope_hints=False, library=False, filename_case=None, previous_package=None):
+def disc(package, output, mirror=False, scope_hints=False, library=False, filename_case=None, previous_package=None,
+         scan_revision=None):
     output.mkdir()
     with tempfile.TemporaryDirectory(dir=output) as temp:
         root = Path(temp)
@@ -61,6 +62,11 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
             originals = ('local-root.png', 'local-album.png')
         if filename_case:
             shutil.copyfile(HERE / 'filename_immich.py', root / 'filename_immich.py')
+        if scan_revision:
+            for name in ('scan_revision.py', 'scan_revision.ps1'):
+                shutil.copyfile(HERE / name, root / name)
+            scenario = runpy.run_path(str(HERE / 'scan_revision.py'))
+            originals = (scenario['OLD'], scenario['NEW'])
         if filename_case == 'fixed':
             for name in ('remote_filenames.py', 'download_order.py', 'duplicate_names.py', 'sync_flow.py'):
                 shutil.copyfile(PROTO / name, root / name)
@@ -75,6 +81,8 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
             spec['library'] = True
         if filename_case:
             spec['filenameCase'] = filename_case
+        if scan_revision:
+            spec['scanRevision'] = scan_revision
         if previous:
             spec['previous'] = previous
         (root / 'inputs.json').write_text(json.dumps(spec))
@@ -190,6 +198,11 @@ def observe(work, out, spec, child, qmp, save, memory):
         if spec.get('library'):
             library = runpy.run_path(str(HERE / 'library_immich.py'))['LibraryMirror'](api, key, out, publish_remote)
             phases = ['library', 'library-restart']
+        scan = None
+        if spec.get('scanRevision'):
+            observer = runpy.run_path(str(HERE / 'scan_revision.py'))['ScanRevision']
+            scan = observer(api, key, out, spec['scanRevision'], inventory)
+            phases = scan.phases
         filename_album = None
         if spec.get('filenameCase'):
             phases.extend(('filename', 'filename-restart'))
@@ -238,7 +251,9 @@ def observe(work, out, spec, child, qmp, save, memory):
                     elif 'check' in msg:
                         phase = phases[len(snapshots)]
                         assert msg['check'] == phase
-                        if library:
+                        if scan:
+                            snapshots[phase] = scan.check(phase, msg['snapshot'], uploads, requests)
+                        elif library:
                             snapshots[phase] = library.check(msg['snapshot'], uploads, requests)
                         elif phase.startswith('filename'):
                             snapshots[phase] = filename_album.check(msg['snapshot'], requests)
@@ -272,7 +287,9 @@ def observe(work, out, spec, child, qmp, save, memory):
                 assert guest['revision'] == spec['revision'] and guest['packageSha256'] == spec['packageSha256']
                 assert guest['directRouteRestored'] and guest['preflight']['hasNetworkAdapter'] is False
                 assert list(snapshots) == phases
-                if library:
+                if scan:
+                    assert guest['scanCase'] == spec['scanRevision'] and scan.seen_requests == len(requests)
+                elif library:
                     assert snapshots['library'] == snapshots['library-restart']
                 else:
                     assert snapshots['upload'] == snapshots['restart']
@@ -318,6 +335,7 @@ if __name__ == '__main__':
     scenarios.add_argument('--mirror', action='store_true', help='Follow an independently published original into a Windows mirror')
     scenarios.add_argument('--library', action='store_true', help='Sync unassigned and album originals in an unnamed mirror')
     scenarios.add_argument('--filename-case', choices=('control', 'fixed', 'upgrade'), help='Receive a regular sibling of a Linux-only filename')
+    scenarios.add_argument('--scan-revision', choices=('control', 'fixed'), help='Scan after an external edit to the saved folder')
     parser.add_argument('--previous-package', type=Path, help='Previous Windows ZIP used to create the mappings for the upgrade trial')
     parser.add_argument('--scope-hints', action='store_true', help='Check both mirror scope explanations in place of the earlier checkbox')
     args = parser.parse_args()
@@ -325,4 +343,5 @@ if __name__ == '__main__':
         parser.error('--scope-hints requires --mirror')
     if bool(args.previous_package) != (args.filename_case == 'upgrade'):
         parser.error('the upgrade trial requires both --filename-case upgrade and --previous-package')
-    disc(args.package, args.output, args.mirror, args.scope_hints, args.library, args.filename_case, args.previous_package)
+    disc(args.package, args.output, args.mirror, args.scope_hints, args.library, args.filename_case,
+         args.previous_package, args.scan_revision)

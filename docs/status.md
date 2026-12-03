@@ -2,6 +2,60 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Manual scan after a change to the saved settings
+
+On GNOME Shell 51.1 with the `21ace17` package, the paused editor showed
+folder A and server A after a second worker saved folder B and server B.
+**Scan once** uploaded `only-in-second.jpg` to server B while the editor
+still displayed A. The original account's mapping and transfer clock
+survived. The control report is
+`artifacts/rust/prototype/21ace17/gnome-scan-revision-final/result.json`.
+
+The `8ebadc8` editor passes the displayed settings revision to the worker.
+The worker checks the loaded YAML before starting sync. A revision-bound
+scan also requires the selected profile to exist. An ordinary terminal
+`scan` still uses the current saved configuration.
+[Operator guide](rust/prototype.md).
+
+With the new package on GNOME, the refused scan opened zero TCP connections
+to either test server. The original account's mapping, its transfer clock
+and all seven backup files matched the snapshot before the click. Explicit
+reload showed folder B and server B with monitoring still paused. A second **Scan once** uploaded
+only the photo from B. Quit and a new process preserved both mappings and
+transfer clocks. A separate GNOME first launch against Immich 3.4.2 left one
+378-byte original with the same asset ID and bytes after restart.
+[Native desktop procedure](../tools/rust-qa/prototype/README.md#manual-scan-with-externally-saved-settings).
+The receipts under `artifacts/rust/prototype/8ebadc8/` are
+`gnome-scan-revision/result.json` and `gnome-real-server/result.json`.
+The portable Linux archive `linux-x64/immich-folder-watch-linux-x64.tar.gz`
+has SHA-256 `c18e6b7d5b9ee3e8e59b1988272fd1523b13a8c6e15fd5f720f9c44894208779`.
+
+The Linux import of a synthetic profile from the signed 3.0.4 .NET worker
+passed two revision-bound scans. Both reported two unchanged photos and zero
+transfers. The donor's YAML and database, both original file identities,
+the mapping rows and the account clock were preserved. The packaged terminal
+worker also passed its plain scan and stale checkpoint trials. The 17 worker
+unit tests, two profile integration tests, 17 desktop tests and both format
+and Clippy checks passed. See `checks/scan-import-signed.json`,
+`checks/settings-revision.json`, `checks/cli-worker-flow.json` and
+`checks/native-checks.json` in the same directory.
+
+On the local Windows Server 2025 x64 VM, the `21ace17` control uploaded
+the second folder's photo to Immich 3.4.2 while the editor showed the first
+folder. With `8ebadc8`, the refusal and the explicit reload took place in
+the same window. Immich received zero requests through those two actions.
+The next manual scan uploaded only `external-original.png`; its bytes
+matched the NTFS source and the SQLite row contained its Immich ID.
+After a normal Quit, a new editor showed one unchanged file. Both NTFS file
+identities and contents, the mapping and transfer clock matched. The
+2048 MiB guest shut down normally. The two
+[Windows trials](../tools/rust-qa/prototype/shipping-handover/windows/README.md#manual-scan-after-an-external-folder-change)
+are recorded in `scan-revision-control-02/verified.json` and
+`scan-revision-fixed-01/verified.json` under
+`artifacts/rust/local-windows-server-2025-x64/20261203/`.
+The Windows ZIP at `artifacts/rust/prototype/8ebadc8/windows-x64/immich-folder-watch-windows-x64.zip`
+has SHA-256 `139cf2d60ef451963fadb7b971af7e031b60c5bfad3896832926defa13c2158e`.
+
 ### Syncing original filenames on Windows and Linux
 
 The `21ace17` worker preserves a Linux filename such as
@@ -93,13 +147,6 @@ previously deferred HTTP Digest proxy findings at lines 28 and 29 of
 `digest_proxy.rs`. Both analyses reported zero analysis errors. All 191
 source digests in each result matched Git revision `21ace17`. The receipt is
 `artifacts/rust/prototype/21ace17/checks/hosted-21ace17-verified.json`.
-
-The next desktop check concerns **Scan once** after an external edit to
-the saved settings. Code inspection found that the editor passes its
-displayed revision to Watch and Check, while a manual Scan loads the current
-file without that revision. Exercise two valid configurations with different
-folders, confirm the effect through the desktop, then check explicit reload
-and the next scan on both x64 platforms.
 
 ### Bidirectional sync of album folders and unassigned photos
 

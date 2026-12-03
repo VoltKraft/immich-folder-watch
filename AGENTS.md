@@ -92,6 +92,10 @@ after restart on GNOME and Windows x64.
 For permission display changes, use the [delayed GNOME check](tools/rust-qa/prototype/gnome_permissions.py)
 and [Windows live settings trial](tools/rust-qa/prototype/windows_live_apply.py)
 to verify which draft receives a late worker result.
+For manual scans, change the saved settings while monitoring is paused.
+Check the refused scan, explicit reload and subsequent transfer on
+[GNOME](tools/rust-qa/prototype/README.md#manual-scan-with-externally-saved-settings)
+and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#manual-scan-after-an-external-folder-change).
 For changes to album polling, check the [disconnected watcher and local upload deadline](tools/rust-qa/prototype/remote_poll.py)
 and use the isolated Immich fixture to compare delivery with scoped and realtime-capable keys.
 For a [post-transfer recovery copy](docs/rust/prototype.md#recover-a-saved-state-after-transfers),

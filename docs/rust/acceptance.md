@@ -284,6 +284,16 @@ after its final observation.
 [Worker stop and restart trial](../../tools/rust-qa/prototype/upload_new_final_inventory.py) ·
 [Ordinary desktop control](../../tools/rust-qa/prototype/gnome_final_inventory.py).
 
+### Manual scans from the x64 prototype editor
+
+The GNOME and local Windows x64 desktops at `8ebadc8` refused a scan after
+a separate worker saved different settings. The editors kept the displayed
+folder until explicit reload. The first subsequent manual scan uploaded only
+the new folder's original. On restart both desktops retained its asset ID and
+transfer clock. On GNOME the destination server was also changed and neither
+server received a connection from the refused scan. The Windows test used
+the real Immich 3.4.2 API. [Packages, controls and native receipts](../status.md#manual-scan-after-a-change-to-the-saved-settings).
+
 ### Permission results in the x64 prototype editor
 
 The package at `9c115b9` continued to display a successful upload permission

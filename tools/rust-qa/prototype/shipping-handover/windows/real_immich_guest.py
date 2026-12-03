@@ -89,6 +89,9 @@ def trial(work, server, spec):
     env = dict(os.environ, IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(work / WIN['GUI']),
                IFW_TRIAL_URL=url, IFW_TRIAL_KEY=MARKER, IFW_TRIAL_PHOTO=str(photo),
                IFW_TRIAL_SAMPLE=str(DISC / 'sample.png'))
+    if spec.get('scanRevision'):
+        scenario = runpy.run_path(str(DISC / 'scan_revision.py'))
+        return scenario['guest_trial'](work, profile, server, spec, env, WIN['run_ps'], describe)
     if spec.get('library'):
         scenario = runpy.run_path(str(DISC / 'library_immich.py'))
         return scenario['guest_trial'](profile, folder, server, spec, script, env, WIN['run_ps'], describe)
