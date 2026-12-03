@@ -8,7 +8,9 @@ use ifw_persistence::config_file::PrivateProfileWriter;
 #[cfg(windows)]
 use ifw_persistence::config_yaml::MAX_FILE_BYTES;
 use ifw_persistence::config_yaml::decode_with_profile;
-use immich_folder_watch::upload_worker::{PendingUploadEdit, prepare_saved_uploads};
+use immich_folder_watch::upload_worker::{
+    JournalTransition, PendingApproval, PendingUploadEdit, prepare_saved_uploads,
+};
 use safe_fs::{Directory, EntryKind, VerifiedFile};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -22,6 +24,15 @@ const LIMIT: usize = 32768;
 const UNCERTAIN: &str =
     "Incomplete or unfamiliar settings transaction. Its files were preserved for inspection.";
 type Member = ([u8; 24], [u8; 32]);
+const LEGACY: &str = "ifw-prototype-settings-v1";
+const CURRENT: &str = "ifw-prototype-settings-v2";
+
+fn transitions(value: &Value) -> Result<Vec<JournalTransition>> {
+    let rows = value.as_array().filter(|v| v.len() <= 2).ok_or(UNCERTAIN)?;
+    rows.iter()
+        .map(|r| serde_json::from_value(r.clone()).map_err(|_| UNCERTAIN.into()))
+        .collect()
+}
 
 fn digest(bytes: &[u8]) -> [u8; 32] {
     Sha256::digest(bytes).into()
@@ -67,6 +78,7 @@ fn record(
     receipt_id: [u8; 24],
     old: Member,
     new: Member,
+    approved: Option<&[JournalTransition]>,
 ) -> Result<(Value, Vec<u8>)> {
     let backup_name = format!("settings-{}.yaml", hex(old.1));
     let mut backup = profile
@@ -76,15 +88,17 @@ fn record(
     if digest(&original_bytes) != old.1 || old.0 == new.0 || old.1 == new.1 {
         return Err(UNCERTAIN.into());
     }
-    Ok((
-        json!({
-            "format": "ifw-prototype-settings-v1",
-            "profile": profile.id, "backupDirectory": profile.backup_directory.directory_identity()?.to_bytes(),
-            "writer": dir.single_link_identity(OsStr::new("writer.lock"))?.to_bytes(),
-            "backup": backup.identity().to_bytes(), "receipt": receipt_id, "original": old, "replacement": new
-        }),
-        original_bytes,
-    ))
+    let mut data = json!({
+        "format": LEGACY,
+        "profile": profile.id, "backupDirectory": profile.backup_directory.directory_identity()?.to_bytes(),
+        "writer": dir.single_link_identity(OsStr::new("writer.lock"))?.to_bytes(),
+        "backup": backup.identity().to_bytes(), "receipt": receipt_id, "original": old, "replacement": new
+    });
+    if let Some(rows) = approved {
+        data["format"] = CURRENT.into();
+        data["uploadJournals"] = json!(rows);
+    }
+    Ok((data, original_bytes))
 }
 
 fn check(file: &mut VerifiedFile, expected: Member) -> Result<Vec<u8>> {
@@ -107,6 +121,7 @@ fn pending_upload_edit(
     profile: &Profile,
     old: &[u8],
     new: &[u8],
+    approval: PendingApproval<'_>,
 ) -> Result<Option<PendingUploadEdit>> {
     Ok(prepare_saved_uploads(
         profile.root_directory.clone(),
@@ -118,7 +133,60 @@ fn pending_upload_edit(
         &profile.config_base,
         decode_with_profile(old, TEXT)?,
         decode_with_profile(new, TEXT)?,
+        approval,
     )?)
+}
+
+// A v1 settings exchange could already be on disk at upgrade. Keep two
+// matching copies of its journal approval before changing either account.
+// Both names are derived from the verified original settings receipt.
+fn legacy_upload_edit(
+    profile: &Profile,
+    receipt: &[u8],
+    old: &[u8],
+    new: &[u8],
+) -> Result<Option<PendingUploadEdit>> {
+    let settings_digest = hex(digest(receipt));
+    let name = format!("upload-resume-{settings_digest}.json");
+    let root = &profile.root_directory;
+    let backup = &profile.backup_directory;
+    let entry = OsStr::new(&name);
+    if root.entry_present(entry)? {
+        let bytes = read_bytes(root, &name)?;
+        if bytes != read_bytes(backup, &name)? {
+            return Err(UNCERTAIN.into());
+        }
+        let approval: Value = serde_json::from_slice(&bytes)?;
+        let rows = transitions(&approval["uploadJournals"])?;
+        if approval != json!({"settingsReceiptSha256": settings_digest, "uploadJournals": rows}) {
+            return Err(UNCERTAIN.into());
+        }
+        return pending_upload_edit(profile, old, new, PendingApproval::Published(&rows));
+    }
+    let edit = pending_upload_edit(profile, old, new, PendingApproval::Legacy)?;
+    if let Some(plan) = &edit
+        && plan
+            .transitions()
+            .iter()
+            .any(|[_, input, output]| input != output)
+    {
+        let bytes = serde_json::to_vec(&json!({
+            "settingsReceiptSha256": settings_digest, "uploadJournals": plan.transitions()
+        }))?;
+        keep_exact(backup, &name, &bytes)?;
+        sync_directory(&profile.backups, backup)?;
+        keep_exact(root, &name, &bytes)?;
+        sync_directory(
+            profile
+                .live
+                .parent()
+                .ok_or("missing private profile root")?,
+            root,
+        )?;
+    } else if backup.entry_present(entry)? {
+        return Err(UNCERTAIN.into());
+    }
+    Ok(edit)
 }
 
 pub(super) fn publish(
@@ -129,7 +197,9 @@ pub(super) fn publish(
     new_bytes: &[u8],
 ) -> Result<()> {
     // Detect a damaged or ambiguous queue while the original settings are still active.
-    pending_upload_edit(profile, old_bytes, new_bytes)?;
+    let approved = pending_upload_edit(profile, old_bytes, new_bytes, PendingApproval::Prepare)?
+        .map(|edit| edit.transitions().to_vec())
+        .unwrap_or_default();
     let dir = writer.directory();
     #[cfg(target_os = "linux")]
     original.sync_contents()?;
@@ -146,7 +216,7 @@ pub(super) fn publish(
     candidate.write_all(new_bytes)?;
     let mut marker = dir.begin_download(OsStr::new(RECEIPT))?;
     let receipt_id = marker.identity()?.to_bytes();
-    let (receipt, _) = record(profile, dir, receipt_id, old, new)?;
+    let (receipt, _) = record(profile, dir, receipt_id, old, new, Some(&approved))?;
     let data = serde_json::to_vec(&receipt)?;
     marker.write_all(&data)?;
     keep_exact(&profile.backup_directory, &archive(&data), &data)?;
@@ -202,7 +272,19 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
     let data: Value = serde_json::from_slice(&bytes).map_err(|_| UNCERTAIN)?;
     let old: Member = serde_json::from_value(data["original"].clone()).map_err(|_| UNCERTAIN)?;
     let new: Member = serde_json::from_value(data["replacement"].clone()).map_err(|_| UNCERTAIN)?;
-    let (expected, original_bytes) = record(profile, dir, marker.identity().to_bytes(), old, new)?;
+    let approved = match data["format"].as_str() {
+        Some(LEGACY) => None,
+        Some(CURRENT) => Some(transitions(&data["uploadJournals"])?),
+        _ => return Err(UNCERTAIN.into()),
+    };
+    let (expected, original_bytes) = record(
+        profile,
+        dir,
+        marker.identity().to_bytes(),
+        old,
+        new,
+        approved.as_deref(),
+    )?;
     if data != expected || read_bytes(&profile.backup_directory, &archive(&bytes))? != bytes {
         return Err(UNCERTAIN.into());
     }
@@ -262,10 +344,21 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
     if reserved(dir)? != [true, false, false] || read_held(&mut marker)? != bytes {
         return Err(UNCERTAIN.into());
     }
-    if applied && let Some(edit) = pending_upload_edit(profile, &original_bytes, &active_bytes)? {
-        edit.commit()?;
-        profile.check_writer(writer)?;
-        check(&mut active, new)?;
+    if applied {
+        let edit = match &approved {
+            Some(rows) => pending_upload_edit(
+                profile,
+                &original_bytes,
+                &active_bytes,
+                PendingApproval::Published(rows),
+            )?,
+            None => legacy_upload_edit(profile, &bytes, &original_bytes, &active_bytes)?,
+        };
+        if let Some(edit) = edit {
+            edit.commit()?;
+            profile.check_writer(writer)?;
+            check(&mut active, new)?;
+        }
     }
     marker.delete_current()?;
     drop(marker);

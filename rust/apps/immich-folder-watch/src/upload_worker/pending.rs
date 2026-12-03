@@ -66,24 +66,68 @@ fn source_policies(config: &RuntimeConfig) -> io::Result<HashMap<Token, Token>> 
     Ok(policies)
 }
 
-/// A checked change to an existing profile's upload queue, held under its writer.
-pub struct PendingUploadEdit(Journal);
+/// Profile/account scope, approved input digest and approved output digest.
+/// An all-zero digest denotes an absent journal. Every existing digest includes its generation.
+pub type JournalTransition = [Token; 3];
+
+/// Authority for reading a queue during ordinary Save or interrupted Save recovery.
+#[derive(Clone, Copy)]
+pub enum PendingApproval<'a> {
+    Prepare,
+    Published(&'a [JournalTransition]),
+    Legacy,
+}
+
+/// Journal transitions owned by the current profile writer.
+pub struct PendingUploadEdit {
+    journals: Vec<Journal>,
+    transitions: Vec<JournalTransition>,
+}
 
 impl PendingUploadEdit {
-    /// Publish after the settings replacement. A recovery retry might already see
-    /// the new generation after an interrupted flush of the profile directory.
-    pub fn commit(mut self) -> io::Result<()> {
-        self.0.save()?;
-        #[cfg(unix)]
-        self.0.directory.sync_entries()?;
-        #[cfg(windows)]
-        self.0.directory.sync_local_ntfs_at(&self.0.path)?;
+    /// Include these exact transitions in the authenticated settings receipt.
+    pub fn transitions(&self) -> &[JournalTransition] {
+        &self.transitions
+    }
+
+    /// The caller has witnessed the active replacement. Flush even a generation
+    /// already visible after an interrupted rename, before retiring its receipt.
+    pub fn commit(self) -> io::Result<()> {
+        for (mut journal, [_, _, after]) in self.journals.into_iter().zip(self.transitions) {
+            journal.verify_slots()?;
+            journal.save()?;
+            #[cfg(unix)]
+            journal.directory.sync_entries()?;
+            #[cfg(windows)]
+            journal.directory.sync_local_ntfs_at(&journal.path)?;
+            journal.verify_slots()?;
+            if journal.digest() != after {
+                return Err(unapproved());
+            }
+        }
         Ok(())
     }
 }
 
-/// Check both verified settings generations under the profile writer. Only receipts
-/// from the same account, root and upload policy can follow a reordered filter list.
+fn unapproved() -> io::Error {
+    io::Error::other("pending upload journal does not match the confirmed settings change")
+}
+
+type Policies = HashMap<Token, Token>;
+type Entries = BTreeMap<Key, Token>;
+
+fn runtime_policies(doc: DecodedConfig, base: &Path) -> io::Result<Policies> {
+    let runtime = doc
+        .into_editable()
+        .map_err(io::Error::other)?
+        .runtime_settings(base)
+        .map_err(io::Error::other)?;
+    source_policies(&runtime)
+}
+
+/// Use only the previous account's active raw source identities as input to a
+/// new transition. Once published, recovery admits either of the two sealed
+/// generations for each account independently.
 pub fn prepare_saved_uploads(
     directory: Directory,
     path: &Path,
@@ -91,33 +135,81 @@ pub fn prepare_saved_uploads(
     config_base: &Path,
     old: DecodedConfig,
     new: DecodedConfig,
+    approval: PendingApproval<'_>,
 ) -> io::Result<Option<PendingUploadEdit>> {
-    let Ok(account) = old.sync_account_scope() else {
-        return Ok(None);
-    };
-    let same_account = new.sync_account_scope().as_ref() == Ok(&account);
-    if same_account && old.settings().watch.sources == new.settings().watch.sources {
-        return Ok(None);
-    }
-    let mut journal = Journal::open(directory, path, profile_id, &account)?;
-    if journal.generation == 0 {
-        return Ok(None);
-    }
-    if same_account && !journal.entries.is_empty() {
-        let runtime = |doc: DecodedConfig| {
-            doc.into_editable()
-                .map_err(io::Error::other)?
-                .runtime_settings(config_base)
-                .map_err(io::Error::other)
-        };
-        journal.reassign(
-            &source_policies(&runtime(old)?)?,
-            &source_policies(&runtime(new)?)?,
-        )?;
+    let previous = old.sync_account_scope().ok();
+    let next = new.sync_account_scope().ok();
+    let changed_account = previous != next;
+    let accounts = if changed_account {
+        [previous, next]
+    } else if old.settings().watch.sources != new.settings().watch.sources {
+        [previous, None]
     } else {
-        journal.retain_sources(&HashSet::new());
+        [None, None]
+    };
+    let accounts: Vec<_> = accounts.into_iter().flatten().collect();
+    if let PendingApproval::Published(expected) = approval
+        && expected.len() != accounts.len()
+    {
+        return Err(unapproved());
     }
-    Ok(Some(PendingUploadEdit(journal)))
+    let mut journals = Vec::new();
+    for account in accounts {
+        journals.push(Journal::open(
+            directory.clone(),
+            path,
+            profile_id,
+            &account,
+        )?);
+    }
+    if journals.is_empty() {
+        return Ok(None);
+    }
+    // A verified, already published result does not need to resolve the old paths
+    // again. With no captured rows, Save may also correct an invalid former path.
+    let first = &journals[0];
+    let published = matches!(approval, PendingApproval::Published(expected)
+        if expected[0][0] == first.scope && expected[0][2] == first.digest());
+    let policies = if !changed_account && !published && !first.entries.is_empty() {
+        Some((
+            runtime_policies(old, config_base)?,
+            runtime_policies(new, config_base)?,
+        ))
+    } else {
+        None
+    };
+    let mut transitions = Vec::new();
+    for (index, journal) in journals.iter_mut().enumerate() {
+        let before = journal.digest();
+        let expected = match approval {
+            PendingApproval::Published(expected) => {
+                let [scope, input, output] = expected[index];
+                if scope != journal.scope || (before != input && before != output) {
+                    return Err(unapproved());
+                }
+                if before == output {
+                    transitions.push(expected[index]);
+                    continue;
+                }
+                Some(output)
+            }
+            _ => None,
+        };
+        if let Some((old, new)) = &policies {
+            journal.reassign(old, new, matches!(approval, PendingApproval::Legacy))?;
+        } else if changed_account {
+            journal.retain_sources(&HashSet::new());
+        }
+        let after = journal.projected_digest()?;
+        if expected.is_some_and(|approved| approved != after) {
+            return Err(unapproved());
+        }
+        transitions.push([journal.scope, before, after]);
+    }
+    Ok(Some(PendingUploadEdit {
+        journals,
+        transitions,
+    }))
 }
 
 impl UploadWorker {
@@ -298,19 +390,39 @@ impl Journal {
             journal.slots[slot] = Some(digest);
             if generation > journal.generation {
                 journal.generation = generation;
-                journal.entries.clear();
-                for row in payload[HEADER..].as_chunks::<ROW>().0 {
-                    if journal
-                        .entries
-                        .insert(row[..88].try_into().unwrap(), row[88..].try_into().unwrap())
-                        .is_some()
-                    {
-                        return Err(corrupt());
-                    }
-                }
+                journal.entries = Self::decode_entries(&payload)?;
             }
         }
         Ok(journal)
+    }
+
+    fn decode_entries(payload: &[u8]) -> io::Result<Entries> {
+        let mut entries = BTreeMap::new();
+        for row in payload[HEADER..].as_chunks::<ROW>().0 {
+            if entries
+                .insert(row[..88].try_into().unwrap(), row[88..].try_into().unwrap())
+                .is_some()
+            {
+                return Err(corrupt());
+            }
+        }
+        Ok(entries)
+    }
+
+    fn digest(&self) -> Token {
+        self.slots[(self.generation % 2) as usize].unwrap_or([0; 32])
+    }
+
+    fn verify_slots(&self) -> io::Result<()> {
+        for (slot, expected) in self.slots.iter().enumerate() {
+            let present = self
+                .directory
+                .entry_present(OsStr::new(&self.names[slot]))?;
+            if present != expected.is_some() || (present && Some(self.read(slot)?.2) != *expected) {
+                return Err(unapproved());
+            }
+        }
+        Ok(())
     }
 
     fn read(&self, slot: usize) -> io::Result<(VerifiedFile, Vec<u8>, Token)> {
@@ -343,15 +455,9 @@ impl Journal {
         self.dirty |= self.entries.len() != size;
     }
 
-    fn reassign(
-        &mut self,
-        old: &HashMap<Token, Token>,
-        new: &HashMap<Token, Token>,
-    ) -> io::Result<()> {
+    fn reassign(&mut self, old: &Policies, new: &Policies, legacy: bool) -> io::Result<()> {
         let mut by_policy = HashMap::<Token, Token>::new();
         for (&scope, &policy) in new {
-            // Equivalent duplicate sources can share one receipt. Prefer an
-            // exact surviving scope below, otherwise pick a stable destination.
             let best = by_policy.entry(policy).or_insert(scope);
             *best = (*best).min(scope);
         }
@@ -366,36 +472,65 @@ impl Journal {
                 Some((scope, target))
             })
             .collect();
-        let retained: HashSet<_> = targets.values().copied().collect();
-        let mut moved = Vec::new();
-        let size = self.entries.len();
-        self.entries.retain(|key, stamp| {
-            let scope: &Token = (&key[..32]).try_into().unwrap();
-            if let Some(target) = targets.get(scope)
-                && target != scope
+
+        // Older Save receipts did not record the journal generation. A previous
+        // worker may already have published the rekey. Check the immediately
+        // preceding slot and every resulting row, including its exact file stamp.
+        if legacy && self.generation > 1 {
+            let target_only: HashSet<_> =
+                targets.values().filter(|s| !old.contains_key(*s)).collect();
+            let is_target_only =
+                |key: &Key| target_only.contains(<&Token>::try_from(&key[..32]).unwrap());
+            let prior_slot = ((self.generation - 1) % 2) as usize;
+            if self.entries.keys().any(is_target_only)
+                && let Some(digest) = self.slots[prior_slot]
             {
-                let mut next = *key;
-                next[..32].copy_from_slice(target);
-                moved.push((next, *stamp));
-                return false;
+                let (_, payload, actual) = self.read(prior_slot)?;
+                if actual != digest {
+                    return Err(unapproved());
+                }
+                let generation = u64::from_be_bytes(payload[40..48].try_into().unwrap());
+                if generation == self.generation - 1 {
+                    let before = Self::decode_entries(&payload)?;
+                    let proven = Self::project(&before, &targets)?;
+                    if proven == self.entries {
+                        return Ok(());
+                    }
+                    if proven.iter().any(|(key, stamp)| {
+                        is_target_only(key) && self.entries.get(key) == Some(stamp)
+                    }) {
+                        return Err(io::Error::other(
+                            "ambiguous legacy pending upload history; both generations were retained",
+                        ));
+                    }
+                }
             }
-            // Includes receipts already moved before a settings-recovery retry.
-            retained.contains(scope)
-        });
-        self.dirty |= size != self.entries.len();
-        for (key, stamp) in moved {
-            if self
-                .entries
-                .get(&key)
-                .is_some_and(|existing| *existing != stamp)
+        }
+        let projected = Self::project(&self.entries, &targets)?;
+        self.dirty = projected != self.entries;
+        self.entries = projected;
+        Ok(())
+    }
+
+    fn project(entries: &Entries, targets: &HashMap<Token, Token>) -> io::Result<Entries> {
+        let mut projected = Entries::new();
+        for (key, &stamp) in entries {
+            let scope: &Token = (&key[..32]).try_into().unwrap();
+            let Some(target) = targets.get(scope) else {
+                continue;
+            };
+            let mut next = *key;
+            next[..32].copy_from_slice(target);
+            if projected
+                .insert(next, stamp)
+                .is_some_and(|existing| existing != stamp)
             {
                 return Err(io::Error::other(
                     "conflicting pending uploads for the same file after a settings change",
                 ));
             }
-            self.remember(key, stamp)?;
         }
-        Ok(())
+        Ok(projected)
     }
 
     pub(super) fn retain_inventory<'a>(
@@ -437,6 +572,26 @@ impl Journal {
         self.dirty |= self.entries.remove(key).is_some();
     }
 
+    fn payload(&self, generation: u64) -> Vec<u8> {
+        let mut payload = Vec::with_capacity(HEADER + self.entries.len() * ROW);
+        payload.extend_from_slice(MAGIC);
+        payload.extend_from_slice(&self.scope);
+        payload.extend_from_slice(&generation.to_be_bytes());
+        for (key, value) in &self.entries {
+            payload.extend_from_slice(key);
+            payload.extend_from_slice(value);
+        }
+        payload
+    }
+
+    fn projected_digest(&self) -> io::Result<Token> {
+        if !self.dirty {
+            return Ok(self.digest());
+        }
+        let next = self.generation.checked_add(1).ok_or_else(corrupt)?;
+        Ok(Sha256::digest(self.payload(next)).into())
+    }
+
     pub(super) fn save(&mut self) -> io::Result<()> {
         if !self.dirty {
             return Ok(());
@@ -454,14 +609,7 @@ impl Journal {
             file.delete_current()?;
             self.slots[slot] = None;
         }
-        let mut payload = Vec::with_capacity(HEADER + self.entries.len() * ROW);
-        payload.extend_from_slice(MAGIC);
-        payload.extend_from_slice(&self.scope);
-        payload.extend_from_slice(&next.to_be_bytes());
-        for (key, value) in &self.entries {
-            payload.extend_from_slice(key);
-            payload.extend_from_slice(value);
-        }
+        let payload = self.payload(next);
         let digest: Token = Sha256::digest(&payload).into();
         let mut output = self.directory.begin_download(name)?;
         output.write_all(&payload)?;

@@ -125,7 +125,9 @@ account and folder settings to resume. This also applies after a temporary uploa
 failure. Saving the same extensions, excluded filenames or excluded directories
 in a different order preserves queued photos. Saving a different album, account
 or file selection retires the affected queue, even if you change the settings
-back before starting the watcher. A photo added while the worker is stopped counts as an existing file
+back before starting the watcher. This includes queued photos left by an older
+Rust prototype when switching away from an account or a folder. A photo
+added while the worker is stopped counts as an existing file
 when it next starts. A file replaced during downtime does not inherit the previous file's
 queued upload. The local queue stays with the profile when you export a
 YAML and SQLite recovery copy.

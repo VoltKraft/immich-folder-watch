@@ -2,6 +2,24 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Returning to a previously configured upload account or folder
+
+The settings transaction now records the input and output digest of each
+affected upload queue. Changing accounts retires pending photos for both
+accounts. When only the filter order changes, the worker carries forward
+photos from the previously selected folder policy. A second recovery can
+recognize a queue already saved before interruption. For an interrupted
+older settings transaction, the worker checks the two journal generations
+and records the approved transition before writing a changed queue.
+
+The Linux development worker passed all three previously failing upgrade
+cases and still delivered the pending photo after a filter reorder. Two
+further starts sent no duplicates. Four interruption trials used actual
+settings saves from the two older workers. Recovery preserved the three
+approved uploads. All 55 application library tests passed. See
+`artifacts/rust/prototype/pending-filter-qa/v1-debug-02` and
+`legacy-scope-fixed-debug.json` in the same QA directory.
+
 ### Pending uploads after editing folder filters
 
 The portable worker at `9bada23` omitted a previously observed photo after

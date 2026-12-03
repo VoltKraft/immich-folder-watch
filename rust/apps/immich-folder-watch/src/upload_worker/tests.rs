@@ -19,28 +19,29 @@ const SCHEMA: &str =
     include_str!("../../../../tests/fixtures/legacy/windows/sqlite/insensitive.sql");
 const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
 
+fn pending_sources(orders: &[&str]) -> ifw_persistence::config_yaml::DecodedConfig {
+    let mut yaml = String::from(
+        "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: test}\nwatch:\n  sources:\n",
+    );
+    for order in orders {
+        yaml.push_str(&format!(
+            "    - path: ../media\n      syncMode: uploadNew\n      extensions: [{order}]\n"
+        ));
+    }
+    decode_with_profile(yaml.as_bytes(), TEXT).unwrap()
+}
+
 #[test]
 fn merging_pending_filter_scopes_checks_stamps_and_replays_the_same_generation() {
     let fixture = Fixture::new();
     let profile = fixture.0.join("profile");
     let id = [79; 32];
-    let sources = |orders: &[&str]| {
-        let mut yaml = String::from(
-            "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: test}\nwatch:\n  sources:\n",
-        );
-        for order in orders {
-            yaml.push_str(&format!(
-                "    - path: ../media\n      syncMode: uploadNew\n      extensions: [{order}]\n"
-            ));
-        }
-        decode_with_profile(yaml.as_bytes(), TEXT).unwrap()
-    };
-    let original = || sources(&["jpg, png", "png, jpg"]);
-    let replacement = || sources(&["png, jpg"]);
+    let original = || pending_sources(&["jpg, png", "png, jpg"]);
+    let replacement = || pending_sources(&["png, jpg"]);
     let account = original().sync_account_scope().unwrap();
     let directory = Directory::open_root(&profile).unwrap();
     let open = || pending::Journal::open(directory.clone(), &profile, &id, &account).unwrap();
-    let prepare = || {
+    let prepare = |approval| {
         prepare_saved_uploads(
             directory.clone(),
             &profile,
@@ -48,6 +49,7 @@ fn merging_pending_filter_scopes_checks_stamps_and_replays_the_same_generation()
             &profile,
             original(),
             replacement(),
+            approval,
         )
     };
     let config = original()
@@ -66,12 +68,13 @@ fn merging_pending_filter_scopes_checks_stamps_and_replays_the_same_generation()
     journal.remember(keys[0], [1; 32]).unwrap();
     journal.remember(keys[1], [2; 32]).unwrap();
     journal.save().unwrap();
-    assert!(prepare().is_err());
+    assert!(prepare(PendingApproval::Prepare).is_err());
     assert_eq!(open().entries, journal.entries);
 
     journal.remember(keys[0], [2; 32]).unwrap();
     journal.save().unwrap();
-    let edit = prepare().unwrap().unwrap();
+    let edit = prepare(PendingApproval::Prepare).unwrap().unwrap();
+    let approval = edit.transitions().to_vec();
     assert_eq!(open().entries.len(), 2);
     edit.commit().unwrap();
     let generations = || {
@@ -89,8 +92,187 @@ fn merging_pending_filter_scopes_checks_stamps_and_replays_the_same_generation()
         open().entries.into_iter().collect::<Vec<_>>(),
         vec![(keys[1], [2; 32])]
     );
-    prepare().unwrap().unwrap().commit().unwrap();
+    prepare(PendingApproval::Published(&approval))
+        .unwrap()
+        .unwrap()
+        .commit()
+        .unwrap();
     assert_eq!(generations(), saved);
+}
+
+#[test]
+fn pending_settings_receipt_rejects_an_unapproved_target_key_and_replacement_generation() {
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let id = [79; 32];
+    let account = pending_sources(&[]).sync_account_scope().unwrap();
+    let directory = Directory::open_root(&profile).unwrap();
+    let open = || pending::Journal::open(directory.clone(), &profile, &id, &account).unwrap();
+    let prepare = |approval| {
+        prepare_saved_uploads(
+            directory.clone(),
+            &profile,
+            &id,
+            &profile,
+            pending_sources(&["jpg, png"]),
+            pending_sources(&["png, jpg"]),
+            approval,
+        )
+    };
+    let absent = prepare(PendingApproval::Prepare)
+        .unwrap()
+        .unwrap()
+        .transitions()
+        .to_vec();
+    assert_eq!(absent[0][1..], [[0; 32]; 2]);
+    let key = |order| {
+        use sha2::{Digest, Sha256};
+        let runtime = pending_sources(&[order])
+            .into_editable()
+            .unwrap()
+            .runtime_settings(&profile)
+            .unwrap();
+        let mut key = [6; 88];
+        key[..32].copy_from_slice(&Sha256::digest(
+            serde_json::to_vec(&runtime.settings().watch.sources[0]).unwrap(),
+        ));
+        key
+    };
+    let old = key("jpg, png");
+    let target = key("png, jpg");
+    let mut stale = target;
+    stale[50] = 15;
+    let mut j = open();
+    j.remember(old, [1; 32]).unwrap();
+    j.remember(stale, [2; 32]).unwrap();
+    j.save().unwrap();
+    assert!(prepare(PendingApproval::Published(&absent)).is_err());
+    let edit = prepare(PendingApproval::Prepare).unwrap().unwrap();
+    let approved = edit.transitions().to_vec();
+    assert_ne!(approved[0][1], approved[0][2]);
+    let mut wrong = approved.clone();
+    wrong[0][2][0] ^= 1;
+    assert!(prepare(PendingApproval::Published(&wrong)).is_err());
+    assert!(prepare(PendingApproval::Published(&[])).is_err());
+    prepare(PendingApproval::Published(&approved))
+        .unwrap()
+        .unwrap()
+        .commit()
+        .unwrap();
+    assert_eq!(
+        open().entries.into_iter().collect::<Vec<_>>(),
+        vec![(target, [1; 32])]
+    );
+    assert!(edit.commit().is_err());
+    let mut replacement = open();
+    replacement.remember(target, [3; 32]).unwrap();
+    replacement.save().unwrap();
+    assert!(prepare(PendingApproval::Published(&approved)).is_err());
+    assert_eq!(open().entries, replacement.entries);
+
+    // Reproduce the two generations of a v1 Save still holding its receipt:
+    // first the old raw source, then the migrated row with its original stamp.
+    replacement.forget(&target);
+    replacement.remember(old, [5; 32]).unwrap();
+    replacement.save().unwrap();
+    replacement.forget(&old);
+    replacement.remember(target, [5; 32]).unwrap();
+    replacement.save().unwrap();
+    prepare(PendingApproval::Legacy)
+        .unwrap()
+        .unwrap()
+        .commit()
+        .unwrap();
+    assert_eq!(open().entries, replacement.entries);
+    // A second Save could instead have produced a stale target without any old
+    // raw source in its immediate predecessor. Keep that target unauthorized.
+    replacement.remember(target, [6; 32]).unwrap();
+    replacement.save().unwrap();
+    prepare(PendingApproval::Legacy)
+        .unwrap()
+        .unwrap()
+        .commit()
+        .unwrap();
+    assert!(open().entries.is_empty());
+
+    // A partial coincidence with an older slot does not prove a v1 Save.
+    // Keep both generations available if only some completed rows can be derived.
+    let mut ambiguous = open();
+    ambiguous.remember(old, [7; 32]).unwrap();
+    ambiguous.save().unwrap();
+    ambiguous.forget(&old);
+    ambiguous.remember(target, [7; 32]).unwrap();
+    ambiguous.remember(stale, [8; 32]).unwrap();
+    ambiguous.save().unwrap();
+    assert!(prepare(PendingApproval::Legacy).is_err());
+    assert_eq!(open().entries, ambiguous.entries);
+}
+
+#[test]
+fn pending_settings_receipt_resumes_only_the_approved_account_pair_after_a_partial_commit() {
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let id = [84; 32];
+    let directory = Directory::open_root(&profile).unwrap();
+    let account = |key| {
+        decode_with_profile(
+            format!("immich: {{serverApiUrl: 'https://synthetic.invalid/api', apiKey: {key}}}")
+                .as_bytes(),
+            TEXT,
+        )
+        .unwrap()
+    };
+    let open = |key| {
+        pending::Journal::open(
+            directory.clone(),
+            &profile,
+            &id,
+            &account(key).sync_account_scope().unwrap(),
+        )
+        .unwrap()
+    };
+    let plan = |approval| {
+        prepare_saved_uploads(
+            directory.clone(),
+            &profile,
+            &id,
+            &profile,
+            account("old"),
+            account("new"),
+            approval,
+        )
+    };
+    for key in ["old", "new"] {
+        let mut j = open(key);
+        j.remember([8; 88], [12; 32]).unwrap();
+        j.save().unwrap();
+    }
+    let proof = plan(PendingApproval::Prepare)
+        .unwrap()
+        .unwrap()
+        .transitions()
+        .to_vec();
+    assert_eq!(proof.len(), 2);
+    assert_ne!(proof[0][0], proof[1][0]);
+    let mut switched = proof.clone();
+    switched.swap(0, 1);
+    assert!(plan(PendingApproval::Published(&switched)).is_err());
+
+    let mut outgoing = open("old");
+    outgoing.retain_sources(&HashSet::new());
+    outgoing.save().unwrap();
+    assert_eq!(open("new").entries.len(), 1);
+    let remaining = plan(PendingApproval::Published(&proof)).unwrap().unwrap();
+    assert_eq!(remaining.transitions(), proof);
+    remaining.commit().unwrap();
+    assert!(open("old").entries.is_empty() && open("new").entries.is_empty());
+    assert_eq!(
+        plan(PendingApproval::Published(&proof))
+            .unwrap()
+            .unwrap()
+            .transitions(),
+        proof
+    );
 }
 
 pub(super) struct Fixture(PathBuf);
