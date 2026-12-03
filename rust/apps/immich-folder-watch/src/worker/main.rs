@@ -12,7 +12,7 @@ use ifw_http::AccessHttp;
 use ifw_immich::access::{CheckState, connection::AccessTarget};
 use ifw_persistence::{config_file::PrivateProfileWriter, initialization::SourceJournal};
 use immich_folder_watch::{
-    check_apply_access_http,
+    check_editor_apply_access_http,
     storage_session::{StartupProfile, StorageSession, UtcTicks},
     upload_worker::{ActiveTransfer, TransferCounts, UploadWorker, WatchSources},
 };
@@ -114,7 +114,7 @@ fn exists(path: &Path) -> bool {
 async fn check_access(
     draft: &ifw_persistence::config_yaml::RuntimeConfig,
 ) -> Result<(bool, Value)> {
-    let verified = check_apply_access_http(draft, exists, env!("CARGO_PKG_VERSION"))
+    let verified = check_editor_apply_access_http(draft, exists, env!("CARGO_PKG_VERSION"))
         .await
         .map_err(access_error)?;
     Ok(format_access(verified.result()))
@@ -140,12 +140,60 @@ fn format_access(result: &ifw_immich::access::AccessCheckResult) -> (bool, Value
     let ok = result.url.state == CheckState::Passed
         && result.api_key.state == CheckState::Passed
         && result.blocking_errors().next().is_none();
-    let permissions: Vec<_> = result.permission_results.iter().map(|p|
-            json!({"name": p.permission_name, "state": format!("{:?}", p.outcome.state), "required": p.blocks_config_verification})).collect();
+    // The shipping desktop surfaces optional failures even when Apply is allowed.
+    let permission_state = match result.permissions_summary.state {
+        CheckState::Passed if result.permission_results.is_empty() => CheckState::NotChecked,
+        CheckState::Passed
+            if result
+                .permission_results
+                .iter()
+                .any(|row| row.outcome.state != CheckState::Passed) =>
+        {
+            CheckState::Warning
+        }
+        state => state,
+    };
+    let permission_message = match permission_state {
+        CheckState::Passed => "All checked permissions are available.",
+        CheckState::Warning
+            if result.permission_results.iter().any(|row| {
+                row.blocks_config_verification && row.outcome.state != CheckState::Passed
+            }) =>
+        {
+            "These settings can be applied. Immich could not verify every required permission."
+        }
+        CheckState::Warning => {
+            "These settings can be applied. Some optional permissions are missing or could not be verified."
+        }
+        CheckState::Failed => {
+            "A required permission is missing or could not be verified. These settings cannot be applied."
+        }
+        _ => &result.permissions_summary.message,
+    };
+    let permissions: Vec<_> = result
+        .permission_results
+        .iter()
+        .map(|row| {
+            json!({
+                "name": row.permission_name,
+                "state": format!("{:?}", row.outcome.state),
+                "required": row.blocks_config_verification,
+                "message": row.outcome.message,
+            })
+        })
+        .collect();
     (
         ok,
-        json!({"ok":ok, "url":format!("{:?}",result.url.state),
-        "apiKeyState":format!("{:?}",result.api_key.state), "permissions":permissions}),
+        json!({
+            "ok": ok,
+            "url": format!("{:?}", result.url.state),
+            "urlMessage": result.url.message,
+            "apiKeyState": format!("{:?}", result.api_key.state),
+            "apiKeyMessage": result.api_key.message,
+            "permissionsState": format!("{permission_state:?}"),
+            "permissionsMessage": permission_message,
+            "permissions": permissions,
+        }),
     )
 }
 
@@ -237,7 +285,11 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         record(
             profile,
             draft.settings(),
-            activity::Event::ConnectionChecked { passed: ok },
+            if ok && report["permissionsState"] == "Warning" {
+                activity::Event::ConnectionWarning
+            } else {
+                activity::Event::ConnectionChecked { passed: ok }
+            },
         );
         emit(report)?;
         if !ok {

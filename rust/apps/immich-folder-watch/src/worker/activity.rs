@@ -27,6 +27,7 @@ pub enum Event {
     ConnectionChecked {
         passed: bool,
     },
+    ConnectionWarning,
     WatchStarted,
     WatchStopped,
     Realtime {
@@ -53,6 +54,11 @@ impl Event {
             Self::ConnectionChecked { passed: false } => {
                 (2, Level::Warning, "Connection check failed.".into())
             }
+            Self::ConnectionWarning => (
+                2,
+                Level::Warning,
+                "Connection check passed with warnings.".into(),
+            ),
             Self::WatchStarted => (3, Level::Information, "Folder monitoring started.".into()),
             Self::WatchStopped => (4, Level::Information, "Folder monitoring stopped.".into()),
             Self::Realtime { connected: true } => {

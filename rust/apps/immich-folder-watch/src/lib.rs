@@ -122,8 +122,7 @@ pub async fn inspect_connection_http<'a>(
         return Err(ApplyCheckError::LocalSettings(errors));
     }
     let (requirements, target) = connection_parameters(draft);
-    let mut transport = ifw_http::AccessHttp::for_system(target, product_version)
-        .map_err(ApplyCheckError::TransportSetup)?;
+    let mut transport = editor_transport(target, product_version)?;
     ifw_immich::access::check_access(target, requirements, &mut transport)
         .await
         .map_err(ApplyCheckError::Cancelled)
@@ -182,6 +181,27 @@ pub async fn check_apply_access_http<'a>(
     let mut transport = ifw_http::AccessHttp::for_system(target, product_version)
         .map_err(ApplyCheckError::TransportSetup)?;
     check_validated_access(draft, requirements, target, &mut transport).await
+}
+
+/// Check the full immutable draft for Apply while keeping response bodies
+/// out of the report sent to the desktop.
+pub async fn check_editor_apply_access_http<'a>(
+    draft: &'a RuntimeConfig,
+    directory_exists: impl FnMut(&Path) -> bool,
+    product_version: &str,
+) -> Result<DraftAccess<'a>, ApplyCheckError<'a>> {
+    let (requirements, target) = validate_connection(draft, directory_exists)?;
+    let mut transport = editor_transport(target, product_version)?;
+    check_validated_access(draft, requirements, target, &mut transport).await
+}
+
+fn editor_transport<'a>(
+    target: AccessTarget<'a>,
+    product_version: &str,
+) -> Result<ifw_http::AccessHttp<'a>, ApplyCheckError<'a>> {
+    Ok(ifw_http::AccessHttp::for_system(target, product_version)
+        .map_err(ApplyCheckError::TransportSetup)?
+        .without_diagnostic_bodies())
 }
 
 async fn check_validated_access<'a>(

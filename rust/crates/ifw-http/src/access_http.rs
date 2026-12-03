@@ -20,6 +20,7 @@ pub struct AccessHttp<'a> {
     transport: Transport,
     user_agent: header::HeaderValue,
     worker_agent: header::HeaderValue,
+    include_diagnostic_body: bool,
 }
 
 impl<'a> AccessHttp<'a> {
@@ -105,11 +106,19 @@ impl<'a> AccessHttp<'a> {
             target,
             transport,
             user_agent,
+            include_diagnostic_body: true,
             worker_agent: header::HeaderValue::from_str(&format!(
                 "immich-folder-watch/{product_version}"
             ))
             .map_err(|_| Error::Protocol)?,
         })
+    }
+
+    /// Keep server-supplied response text out of user-visible connection reports.
+    /// Reading and validating the response still has the same limits and outcomes.
+    pub fn without_diagnostic_bodies(mut self) -> Self {
+        self.include_diagnostic_body = false;
+        self
     }
 
     /// Construct the same adapter for a host-controlled transport fixture.
@@ -209,7 +218,10 @@ impl AccessTransport for AccessHttp<'_> {
             )
         })?;
         let status = response.status().as_u16();
-        let body = crate::access_body::read(response).await?;
+        let mut body = crate::access_body::read(response).await?;
+        if !self.include_diagnostic_body && !body.is_empty() {
+            body = "Response details omitted.".into();
+        }
         Ok(AccessResponse { status, body })
     }
 }

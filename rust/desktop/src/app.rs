@@ -1,5 +1,7 @@
 use crate::controller::{self, Action, Event, Running};
-use crate::model::{AlbumSuggestion, Draft, TrayStatus, media_summary};
+use crate::model::{
+    AlbumSuggestion, Draft, TrayStatus, check_summary, media_summary, permissions_state,
+};
 use crate::platform::{Command, Desktop};
 use desktop_lifecycle::{DesktopLifecycle, HostCommand, TrayAvailability};
 use eframe::egui::{self, Ui};
@@ -224,7 +226,7 @@ impl App {
             self.key_display = KeyDisplay::Hidden;
         }
         if action == Action::Apply {
-            self.apply_note = None;
+            self.invalidate_access();
         }
         let payload = if matches!(action, Action::Save | Action::Apply | Action::CheckDraft) {
             let Some(draft) = &self.draft else {
@@ -356,7 +358,7 @@ impl App {
             let action = check.action;
             let result = match check.events.try_recv() {
                 Ok(Event::Finished(result)) => result,
-                Ok(Event::Report(value)) if action != Action::CheckBeforeApply => {
+                Ok(Event::Report(value)) => {
                     self.report(ctx, action, value);
                     continue;
                 }
@@ -417,7 +419,7 @@ impl App {
                                 let prior_scope = draft.permission_scope();
                                 draft.set_picked_path(index, path);
                                 if prior_scope != draft.permission_scope() {
-                                    self.access = PermissionCheck::Unchecked;
+                                    self.invalidate_access();
                                 }
                                 #[cfg(target_os = "linux")]
                                 {
@@ -586,6 +588,15 @@ impl App {
             _ => crate::language::system_german(),
         }
     }
+    fn invalidate_access(&mut self) {
+        self.access = PermissionCheck::Unchecked;
+        if let Some((message, _)) = self.apply_note.take()
+            && self.status == message
+        {
+            self.status.clear();
+            self.error = false;
+        }
+    }
     fn finish_connection_check(&mut self, result: Result<(), String>) {
         let Err(message) = result else { return };
         let notify = match &mut self.access {
@@ -605,74 +616,91 @@ impl App {
         }
         self.add_log(message);
     }
-    fn report(&mut self, ctx: &egui::Context, action: Action, report: Value) {
+    fn report(&mut self, ctx: &egui::Context, action: Action, mut report: Value) {
         let german = self.german();
         match action {
-            Action::CheckBeforeApply => {}
+            Action::CheckBeforeApply => {
+                self.access = PermissionCheck::Checked {
+                    report,
+                    diagnostic: None,
+                };
+            }
             Action::Updates | Action::Logs => unreachable!("independent desktop query"),
-            Action::Describe | Action::Save | Action::Apply => match Draft::read(report) {
-                Ok(draft) => {
-                    self.selected = self
-                        .selected
-                        .filter(|i| *i < draft.sources().len())
-                        .or_else(|| (!draft.sources().is_empty()).then_some(0));
-                    self.last_sync = draft
-                        .document
-                        .get("lastSuccessfulSync")
-                        .and_then(Value::as_str)
-                        .map(str::to_owned);
-                    if action == Action::Describe
-                        && let Some(lines) =
-                            draft.document.get("activity").and_then(Value::as_array)
-                    {
-                        self.previous_log = lines
-                            .iter()
-                            .filter_map(Value::as_str)
-                            .map(str::to_owned)
-                            .collect();
-                    }
-                    if action == Action::Apply {
-                        self.apply_note = Some((
-                            "Connection verified and configuration applied".into(),
-                            false,
-                        ));
-                    } else {
-                        self.apply_note = None;
-                    }
-                    self.saved_server = draft.document["serverUrl"]
-                        .as_str()
-                        .unwrap_or_default()
-                        .to_owned();
-                    self.draft = Some(draft);
-                    #[cfg(target_os = "linux")]
-                    {
-                        self.folder_labels = Default::default();
-                    }
-                    self.key_display = KeyDisplay::Hidden;
-                    // A previous replacement may now be saved. Undo must not bring it
-                    // into the fresh draft after Save, Apply or a profile reload.
-                    egui::TextEdit::store_state(
-                        ctx,
-                        egui::Id::unique("credential-field"),
-                        Default::default(),
-                    );
-                    self.access = PermissionCheck::Unchecked;
-                    self.saved_url_check = (action == Action::Apply).then_some(true);
-                    self.dirty = false;
-                    self.notice(
-                        if action == Action::Describe {
-                            "Profile opened"
-                        } else if action == Action::Apply {
-                            "Connection verified and configuration applied"
-                        } else {
-                            "Configuration saved"
+            Action::Apply if report["accessCheck"]["ok"] == false => {
+                self.access = PermissionCheck::Checked {
+                    report: report["accessCheck"].take(),
+                    diagnostic: None,
+                };
+            }
+            Action::Describe | Action::Save | Action::Apply => {
+                let check = report
+                    .as_object_mut()
+                    .and_then(|object| object.remove("accessCheck"));
+                match Draft::read(report) {
+                    Ok(draft) => {
+                        self.selected = self
+                            .selected
+                            .filter(|i| *i < draft.sources().len())
+                            .or_else(|| (!draft.sources().is_empty()).then_some(0));
+                        self.last_sync = draft
+                            .document
+                            .get("lastSuccessfulSync")
+                            .and_then(Value::as_str)
+                            .map(str::to_owned);
+                        if action == Action::Describe
+                            && let Some(lines) =
+                                draft.document.get("activity").and_then(Value::as_array)
+                        {
+                            self.previous_log = lines
+                                .iter()
+                                .filter_map(Value::as_str)
+                                .map(str::to_owned)
+                                .collect();
                         }
-                        .into(),
-                        false,
-                    );
+                        let message = match action {
+                            Action::Describe => "Profile opened",
+                            Action::Apply
+                                if check
+                                    .as_ref()
+                                    .is_some_and(|c| permissions_state(c) == "Warning") =>
+                            {
+                                "Configuration applied with permission warnings"
+                            }
+                            Action::Apply => "Connection verified and configuration applied",
+                            _ => "Configuration saved",
+                        };
+                        self.apply_note =
+                            (action == Action::Apply).then(|| (message.into(), false));
+                        self.saved_server = draft.document["serverUrl"]
+                            .as_str()
+                            .unwrap_or_default()
+                            .to_owned();
+                        self.draft = Some(draft);
+                        #[cfg(target_os = "linux")]
+                        {
+                            self.folder_labels = Default::default();
+                        }
+                        self.key_display = KeyDisplay::Hidden;
+                        // A previous replacement may now be saved. Undo must not bring it
+                        // into the fresh draft after Save, Apply or a profile reload.
+                        egui::TextEdit::store_state(
+                            ctx,
+                            egui::Id::unique("credential-field"),
+                            Default::default(),
+                        );
+                        self.access = check.map_or(PermissionCheck::Unchecked, |report| {
+                            PermissionCheck::Checked {
+                                report,
+                                diagnostic: None,
+                            }
+                        });
+                        self.saved_url_check = (action == Action::Apply).then_some(true);
+                        self.dirty = false;
+                        self.notice(message.into(), false);
+                    }
+                    Err(e) => self.notice(e.into(), true),
                 }
-                Err(e) => self.notice(e.into(), true),
-            },
+            }
             Action::Check | Action::CheckDraft => {
                 if action == Action::Check {
                     self.saved_url_check = Some(report["url"] == "Passed");
@@ -694,14 +722,7 @@ impl App {
                     self.notifications
                         .access_failed(german, &self.desktop.primary);
                 }
-                self.add_log(
-                    if ok {
-                        "Connection check passed"
-                    } else {
-                        "Connection check failed"
-                    }
-                    .into(),
-                );
+                self.add_log(check_summary(&report).into());
                 self.access = PermissionCheck::Checked {
                     report,
                     diagnostic: None,
@@ -1123,7 +1144,7 @@ impl App {
             }
         });
         if prior_scope.is_some_and(|scope| scope != draft.permission_scope()) {
-            self.access = PermissionCheck::Unchecked;
+            self.invalidate_access();
         }
     }
     fn connection(&mut self, ui: &mut Ui) {
@@ -1243,7 +1264,7 @@ impl App {
         }
         if url_changed || key_changed || policy_changed {
             self.dirty = true;
-            self.access = PermissionCheck::Unchecked;
+            self.invalidate_access();
         }
         ui.add_space(12.0);
         let ready = self.inspection.is_none() && (self.running.is_none() || self.watching());
@@ -1292,40 +1313,78 @@ impl App {
                 ));
             }
             PermissionCheck::Failed(reason) => {
-                ui.colored_label(ui.visuals().error_fg_color, tr(ui, reason));
+                ui.colored_label(
+                    ui.visuals().error_fg_color,
+                    crate::language::check_message(self.german(), reason),
+                );
             }
             PermissionCheck::Checked {
                 report: result,
                 diagnostic,
             } => {
-                let ok = result["ok"] == true;
-                let mut message = tr(
-                    ui,
-                    if ok {
-                        "Connection check passed"
-                    } else {
-                        "Connection check failed"
-                    },
-                )
-                .to_owned();
-                if let Some(state) = result["apiKeyState"].as_str() {
-                    message.push_str(&format!(" · {} {}", tr(ui, "API key"), tr(ui, state)));
-                }
-                if ok {
-                    ui.label(message);
+                let german = self.german();
+                let summary = tr(ui, check_summary(result));
+                if result["ok"] != true {
+                    ui.colored_label(ui.visuals().error_fg_color, summary);
+                } else if permissions_state(result) == "Warning" {
+                    ui.colored_label(ui.visuals().warn_fg_color, summary);
                 } else {
-                    ui.colored_label(ui.visuals().error_fg_color, message);
+                    ui.strong(summary);
                 }
                 if let Some(reason) = diagnostic {
-                    ui.colored_label(ui.visuals().error_fg_color, tr(ui, reason));
+                    ui.colored_label(
+                        ui.visuals().error_fg_color,
+                        crate::language::check_message(german, reason),
+                    );
+                }
+                for (title, state, message) in [
+                    (
+                        "Server URL",
+                        result["url"].as_str(),
+                        result["urlMessage"].as_str(),
+                    ),
+                    (
+                        "API key",
+                        result["apiKeyState"].as_str(),
+                        result["apiKeyMessage"].as_str(),
+                    ),
+                    (
+                        "Permissions",
+                        Some(permissions_state(result)),
+                        result["permissionsMessage"].as_str(),
+                    ),
+                ] {
+                    if let Some(state) = state {
+                        ui.label(format!("{} ({})", tr(ui, title), tr(ui, state)));
+                    }
+                    if let Some(message) = message {
+                        ui.label(crate::language::check_message(german, message));
+                    }
                 }
                 ui.collapsing(tr(ui, "Last permission check"), |ui| {
                     if let Some(permissions) = result["permissions"].as_array() {
-                        for permission in permissions {
+                        for row in permissions {
                             if let (Some(name), Some(state)) =
-                                (permission["name"].as_str(), permission["state"].as_str())
+                                (row["name"].as_str(), row["state"].as_str())
                             {
-                                ui.label(format!("{} · {}", name, tr(ui, state)));
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.strong(format!("{} · {}", name, tr(ui, state)));
+                                    if let Some(required) = row["required"].as_bool() {
+                                        ui.label(tr(
+                                            ui,
+                                            if required {
+                                                "Required for these settings"
+                                            } else {
+                                                "Optional for these settings"
+                                            },
+                                        ));
+                                    }
+                                });
+                                if let Some(message) = row["message"].as_str() {
+                                    ui.label(crate::language::permission_message(
+                                        german, name, message,
+                                    ));
+                                }
                             }
                         }
                     }
@@ -1631,7 +1690,10 @@ impl eframe::App for App {
                 && self.status != *message
             {
                 if *failed {
-                    ui.colored_label(ui.visuals().error_fg_color, tr(ui, message));
+                    ui.colored_label(
+                        ui.visuals().error_fg_color,
+                        crate::language::check_message(german, message),
+                    );
                 } else {
                     ui.label(tr(ui, message));
                 }
@@ -1641,7 +1703,10 @@ impl eframe::App for App {
                     ui.spinner();
                 }
                 if self.error {
-                    ui.colored_label(ui.visuals().error_fg_color, tr(ui, &self.status));
+                    ui.colored_label(
+                        ui.visuals().error_fg_color,
+                        crate::language::check_message(german, &self.status),
+                    );
                 } else {
                     ui.label(tr(ui, &self.status));
                 }
@@ -1746,10 +1811,10 @@ impl eframe::App for App {
                         if let (Some(draft), Some(index)) = (&mut self.draft, self.selected) {
                             let prior_scope = draft.permission_scope();
                             draft.remove_source(index);
-                            if prior_scope != draft.permission_scope() {
-                                self.access = PermissionCheck::Unchecked;
-                            }
                             self.selected = (!draft.sources().is_empty()).then(|| index.min(draft.sources().len() - 1)); self.dirty = true;
+                            if prior_scope != draft.permission_scope() {
+                                self.invalidate_access();
+                            }
                         }
                         self.remove_prompt = false;
                     }

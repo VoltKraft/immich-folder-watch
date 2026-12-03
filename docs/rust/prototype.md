@@ -50,13 +50,18 @@ profile, choose a sibling directory or start with the default profile.
    You can inspect and edit these rules under **File filters**.
    Save keeps an offline draft on disk. Apply first checks the
    edited connection and required permissions and keeps the previous settings
-   if the check fails. To inspect permissions before saving, select Check
-   edited connection and expand Last permission check. You can continue
+   if a required permission fails. To inspect permissions before saving, select
+   **Check edited connection** and expand **Last permission check**. Each row
+   identifies the operation, explains the result and says whether the current
+   folders require that permission. For example, an account that cannot
+   update albums can still upload to a folder without an album. The same
+   denial blocks applying a bidirectional album configuration.
+   You can continue
    editing during this check. Changing the server URL, replacement key,
    HTTP setting or the permissions required by your folders clears the
    result. Run the check again for the new settings. The current watcher
-   continues with its saved settings. After a successful Save and apply,
-   select Check saved connection to display its individual permission rows.
+   continues with its saved settings. **Save and apply** shows the result
+   of its own check. Use **Check saved connection** to check again.
 3. For `uploadNew`, wait for monitoring to start on the overview, then add a
    test photo. Start watching resumes a paused session. For `uploadAll`,
    place the photo in the folder before monitoring begins. For `sync`, add a
@@ -251,6 +256,11 @@ against the selected saved revision. A plain terminal `scan` uses the settings
 currently on disk.
 For a saved connection check, `check --expect-revision HASH` checks the same
 revision before opening a network connection. The desktop supplies this hash.
+Connection reports include `urlMessage`, `apiKeyMessage`, `permissionsState`
+and `permissionsMessage`. Each permission has a `message` and a `required`
+flag. A warning can accompany `ok: true`. An accepted `apply` includes
+its final report in `accessCheck` on the saved description. An access denial
+returns the report in `accessCheck` on standard output and exits with an error.
 A line containing `stop`, or closing standard input, ends a watch session.
 Pass `--progress` after `scan` or `watch` for newline-delimited JSON events.
 A `transfer` object identifies the in-flight request. A null value clears it

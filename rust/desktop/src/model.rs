@@ -1,5 +1,41 @@
 use serde_json::{Map, Value, json};
 
+/// Match the shipping editor when the worker admits a configuration with an
+/// optional permission failure. Its permission summary can still be Passed.
+pub(crate) fn permissions_state(report: &Value) -> &str {
+    let rows = report["permissions"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
+    let state = report["permissionsState"].as_str().unwrap_or_else(|| {
+        if rows
+            .iter()
+            .any(|row| row["required"] == true && row["state"] == "Failed")
+        {
+            "Failed"
+        } else if report["ok"] != true {
+            "NotChecked"
+        } else {
+            "Passed"
+        }
+    });
+    match state {
+        "Passed" if rows.is_empty() => "NotChecked",
+        "Passed" if rows.iter().any(|row| row["state"] != "Passed") => "Warning",
+        _ => state,
+    }
+}
+
+pub(crate) fn check_summary(report: &Value) -> &'static str {
+    if report["ok"] != true {
+        "Connection check failed"
+    } else if permissions_state(report) == "Warning" {
+        "Connection check passed with warnings"
+    } else {
+        "Connection check passed"
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TrayStatus {
     pub german: bool,
@@ -317,6 +353,25 @@ pub(crate) fn media_summary(report: &Value, german: bool) -> MediaSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_visible_permission_summary_distinguishes_optional_and_required_failures() {
+        let mut report = json!({"ok":true, "permissionsState":"Passed", "permissions":[]});
+        assert_eq!(permissions_state(&report), "NotChecked");
+        report["permissions"] = json!([{"name":"album.update","required":false,"state":"Passed"}]);
+        assert_eq!(check_summary(&report), "Connection check passed");
+        report["permissions"][0]["state"] = json!("Failed");
+        assert_eq!(permissions_state(&report), "Warning");
+        assert_eq!(
+            check_summary(&report),
+            "Connection check passed with warnings"
+        );
+        report["ok"] = json!(false);
+        report["permissionsState"] = json!("Failed");
+        report["permissions"][0]["required"] = json!(true);
+        assert_eq!(permissions_state(&report), "Failed");
+        assert_eq!(check_summary(&report), "Connection check failed");
+    }
 
     #[test]
     fn suggestions_follow_the_first_edited_path_and_then_keep_the_selected_album() {

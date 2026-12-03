@@ -558,8 +558,17 @@ fn run(
         .map_err(|_| "Worker controller stopped unexpectedly")??;
     let diagnostic = error_reader.join().unwrap_or_default();
     if !status.success() {
-        if matches!(action, Action::Scan | Action::Check | Action::CheckDraft)
+        if protocol_error.is_none()
+            && matches!(
+                action,
+                Action::Scan
+                    | Action::Check
+                    | Action::CheckDraft
+                    | Action::CheckBeforeApply
+                    | Action::Apply
+            )
             && let Some(result) = report.take()
+            && (action != Action::Apply || result["accessCheck"]["ok"] == false)
         {
             let _ = send.send(Event::Report(result));
             wake.notify();

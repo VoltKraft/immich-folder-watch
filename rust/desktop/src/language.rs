@@ -32,6 +32,13 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
             "Der gespeicherte API-Schlüssel konnte nicht angezeigt werden. Laden Sie das gespeicherte Profil erneut und versuchen Sie es noch einmal."
         }
         "Last permission check" => "Letzte Berechtigungsprüfung",
+        "Permissions" => "Berechtigungen",
+        "Server URL" => "Serveradresse",
+        "Required for these settings" => "Für diese Einstellungen erforderlich",
+        "Optional for these settings" => "Für diese Einstellungen optional",
+        "Warning" => "Warnung",
+        "NotChecked" => "Nicht geprüft",
+        "Checking" => "Prüfung läuft",
         "Permissions have not been checked for these settings" => {
             "Berechtigungen für diese Einstellungen noch nicht geprüft"
         }
@@ -95,6 +102,80 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         }
         "Connection check failed" => "Verbindungsprüfung fehlgeschlagen",
         "Connection check passed" => "Verbindungsprüfung erfolgreich",
+        "Connection check passed with warnings" => "Verbindungsprüfung mit Warnungen abgeschlossen",
+        "Configuration applied with permission warnings" => {
+            "Konfiguration mit Berechtigungswarnungen übernommen"
+        }
+        "All checked permissions are available." => "Alle geprüften Berechtigungen sind vorhanden.",
+        "These settings can be applied. Some optional permissions are missing or could not be verified." => {
+            "Diese Einstellungen können übernommen werden. Einige optionale Berechtigungen fehlen oder konnten nicht geprüft werden."
+        }
+        "These settings can be applied. Immich could not verify every required permission." => {
+            "Diese Einstellungen können übernommen werden. Immich konnte nicht alle erforderlichen Berechtigungen prüfen."
+        }
+        "A required permission is missing or could not be verified. These settings cannot be applied." => {
+            "Eine erforderliche Berechtigung fehlt oder konnte nicht geprüft werden. Diese Einstellungen können nicht übernommen werden."
+        }
+        "API key accepted by Immich." => "Immich hat den API-Schlüssel akzeptiert.",
+        "Immich rejected the API key." => "Immich hat den API-Schlüssel abgelehnt.",
+        "API key could not be validated against the current Immich API endpoints." => {
+            "Der API-Schlüssel konnte über die vorhandenen Immich-Endpunkte nicht geprüft werden."
+        }
+        "Not checked yet." => "Noch nicht geprüft.",
+        "Not checked because the Immich inputs are not valid yet." => {
+            "Die Immich-Einstellungen müssen vor der Prüfung korrigiert werden."
+        }
+        "Not checked because the URL could not be verified." => {
+            "Die Prüfung wurde übersprungen, weil die Serveradresse nicht bestätigt werden konnte."
+        }
+        "Not checked because the API key was not accepted." => {
+            "Die Prüfung wurde übersprungen, weil Immich den API-Schlüssel nicht akzeptiert hat."
+        }
+        "Not checked because the Immich access check failed unexpectedly." => {
+            "Die Prüfung wurde übersprungen, weil die Zugriffsprüfung unerwartet abgebrochen ist."
+        }
+        "immich.serverApiUrl is required." => "Geben Sie die Immich-Serveradresse ein.",
+        "immich.serverApiUrl must be a valid absolute URL." => {
+            "Geben Sie die vollständige Immich-Serveradresse ein."
+        }
+        "immich.serverApiUrl must use HTTPS (or explicitly permitted HTTP)." => {
+            "Verwenden Sie HTTPS oder erlauben Sie HTTP ausdrücklich."
+        }
+        "immich.serverApiUrl must use HTTPS. To explicitly accept unencrypted API keys and media, set immich.allowInsecureHttp: true in config.yaml." => {
+            "Verwenden Sie HTTPS oder erlauben Sie ausdrücklich eine unverschlüsselte HTTP-Verbindung."
+        }
+        "immich.serverApiUrl must not contain user credentials, a query, or a fragment." => {
+            "Entfernen Sie Zugangsdaten, Abfrageparameter und Fragmente aus der Serveradresse."
+        }
+        "immich.serverApiUrl must include '/api' at the end of the path." => {
+            "Die Immich-Serveradresse muss auf /api enden."
+        }
+        "immich.apiKey is required." => "Geben Sie einen Immich-API-Schlüssel ein.",
+        "immich.apiKey must be replaced with a real Immich API key." => {
+            "Ersetzen Sie den Platzhalter durch einen Immich-API-Schlüssel."
+        }
+        "The Immich request timed out." => "Die Zeit für die Anfrage an Immich ist abgelaufen.",
+        "The request to the configured Immich server failed." => {
+            "Die Anfrage an den konfigurierten Immich-Server ist fehlgeschlagen."
+        }
+        "The access check configuration changed." => {
+            "Die Einstellungen wurden während der Zugriffsprüfung geändert."
+        }
+        "Request headers must contain only ASCII characters." => {
+            "Die Kopfzeilen der Anfrage dürfen nur ASCII-Zeichen enthalten."
+        }
+        "Could not read the Immich response body." => {
+            "Die Antwort von Immich konnte nicht gelesen werden."
+        }
+        "Timed out reading the Immich response body." => {
+            "Die Zeit zum Lesen der Immich-Antwort ist abgelaufen."
+        }
+        "Unsupported Immich response charset." => {
+            "Der Zeichensatz der Immich-Antwort wird nicht unterstützt."
+        }
+        "Diagnostic text containing the API key was withheld." => {
+            "Der Diagnosetext wurde ausgeblendet, um den API-Schlüssel zu schützen."
+        }
         "Connection verified and configuration applied" => {
             "Verbindung geprüft und Konfiguration übernommen"
         }
@@ -213,6 +294,110 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
     }
 }
 
+/// Localize the fixed access-check sentences from the worker. HTTP status and
+/// the probed API route remain visible across languages.
+pub(crate) fn check_message(german: bool, message: &str) -> String {
+    if !german {
+        return message.into();
+    }
+    if let Some(suffix) = message.strip_prefix("Immich did not accept the proposed connection, key or required permissions; settings were preserved") {
+        return format!("Immich hat die Verbindung, den Schlüssel oder eine erforderliche Berechtigung abgelehnt{suffix}. Die bisherigen Einstellungen wurden beibehalten.");
+    }
+    if let Some(path) = message
+        .strip_prefix("Immich URL reached successfully via '")
+        .and_then(|s| s.strip_suffix("'."))
+    {
+        return format!("Der Immich-Server ist über {path} erreichbar.");
+    }
+    if let Some(path) = message
+        .strip_prefix("URL check failed. Endpoint '")
+        .and_then(|s| s.strip_suffix("' was not found."))
+    {
+        return format!("Immich hat den Endpunkt {path} nicht gefunden.");
+    }
+    if let Some(rest) = message.strip_prefix("URL check failed. URL check failed for '")
+        && let Some((path, reason)) = rest.split_once("': ")
+    {
+        return format!(
+            "Die Prüfung von {path} ist fehlgeschlagen. {}",
+            text(true, reason)
+        );
+    }
+    if let Some(rest) = message.strip_prefix("URL check failed on '")
+        && let Some((path, outcome)) = rest.split_once("' ")
+        && let Some(status) = http_status(outcome)
+    {
+        return format!("Die Prüfung von {path} ist mit HTTP {status} fehlgeschlagen.");
+    }
+    text(true, message).into()
+}
+
+pub(crate) fn permission_message(german: bool, name: &str, message: &str) -> String {
+    let (english, object, verb) = match name {
+        "asset.upload" => ("Upload assets", "Dateien", "hochladen"),
+        "album.read" => ("Read albums", "Alben", "lesen"),
+        "album.create" => ("Create albums", "Alben", "erstellen"),
+        "albumAsset.create" => ("Add assets to albums", "Dateien zu Alben", "hinzufügen"),
+        "asset.download" => ("Download assets", "Dateien", "herunterladen"),
+        "asset.read" => ("Read assets", "Dateien", "lesen"),
+        "asset.delete" => ("Trash assets", "Dateien in den Papierkorb", "verschieben"),
+        "albumAsset.delete" => (
+            "Remove assets from albums",
+            "Dateien aus Alben",
+            "entfernen",
+        ),
+        "album.delete" => ("Delete albums", "Alben", "löschen"),
+        "album.update" => ("Update albums", "Alben", "aktualisieren"),
+        _ => return check_message(german, message),
+    };
+    let Some(outcome) = message.strip_prefix(english) else {
+        // A rejected key or a skipped check has the same reason for several operations.
+        let operation = if german {
+            format!("{object} {verb}")
+        } else {
+            english.to_owned()
+        };
+        return format!("{operation} · {}", check_message(german, message));
+    };
+    if !german {
+        return message.into();
+    }
+    match outcome {
+        " is permitted." => format!("Dieser API-Schlüssel darf {object} {verb}."),
+        " is not permitted for this API key." => {
+            format!("Dieser API-Schlüssel darf {object} nicht {verb}.")
+        }
+        " could not be verified because the expected endpoint was not available." => {
+            format!("{object} {verb} – der erwartete Immich-Endpunkt ist nicht verfügbar.")
+        }
+        " could not be verified because the current Immich endpoint shape did not match the probe." =>
+        {
+            format!(
+                "{object} {verb} – diese Immich-Version unterstützt die verwendete Prüfanfrage nicht."
+            )
+        }
+        other => match http_status(other) {
+            Some(status) => {
+                format!("{object} {verb} – die Prüfung ist mit HTTP {status} fehlgeschlagen.")
+            }
+            None => format!(
+                "{object} {verb} – {}",
+                text(true, other.strip_prefix(" check failed: ").unwrap_or(other))
+            ),
+        },
+    }
+}
+
+fn http_status(outcome: &str) -> Option<u16> {
+    outcome
+        .split_once("HTTP ")?
+        .1
+        .split_once(':')?
+        .0
+        .parse()
+        .ok()
+}
+
 pub(crate) fn system_german() -> bool {
     static VALUE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *VALUE.get_or_init(|| {
@@ -232,4 +417,40 @@ pub(crate) fn system_german() -> bool {
             crate::platform_windows::system_german()
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn german_access_details_preserve_the_checked_operation_route_and_status() {
+        assert_eq!(
+            permission_message(
+                true,
+                "album.update",
+                "Update albums is not permitted for this API key."
+            ),
+            "Dieser API-Schlüssel darf Alben nicht aktualisieren."
+        );
+        assert_eq!(
+            check_message(
+                true,
+                "URL check failed on 'server/ping' with HTTP 503: Response details omitted."
+            ),
+            "Die Prüfung von server/ping ist mit HTTP 503 fehlgeschlagen."
+        );
+        assert_eq!(
+            permission_message(
+                true,
+                "asset.download",
+                "Download assets check failed with HTTP 500: Response details omitted."
+            ),
+            "Dateien herunterladen – die Prüfung ist mit HTTP 500 fehlgeschlagen."
+        );
+        assert_eq!(
+            permission_message(true, "album.read", "Immich rejected the API key."),
+            "Alben lesen · Immich hat den API-Schlüssel abgelehnt."
+        );
+    }
 }

@@ -309,13 +309,20 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
         .into_editable()?
         .runtime_settings(&profile.config_base)?;
     profile.check_sources(&checked)?;
-    if verify_access {
-        require_access(&access_report(&checked).await?)?;
-    }
+    let access = if verify_access {
+        let report = access_report(&checked).await?;
+        if let Err(reason) = require_access(&report) {
+            super::emit(json!({"accessCheck": report}))?;
+            return Err(reason);
+        }
+        Some(report)
+    } else {
+        None
+    };
     if read_held(&mut original)? != original_data {
         return Err("configuration changed before saving".into());
     }
-    if original_data != proposed {
+    let mut description = if original_data != proposed {
         transaction::publish(profile, &lock, original, &original_data, &proposed)?;
         let (_, reopened) =
             ifw_persistence::config_file::ActiveConfigFile::open(lock.directory(), TEXT)?;
@@ -327,8 +334,12 @@ pub async fn save(profile: &Profile, verify_access: bool) -> Result<Value> {
             checked.settings(),
             super::activity::Event::SettingsSaved,
         );
-        describe(profile, &reopened, Some(&lock))
+        describe(profile, &reopened, Some(&lock))?
     } else {
-        describe(profile, &doc, Some(&lock))
+        describe(profile, &doc, Some(&lock))?
+    };
+    if let Some(report) = access {
+        description["accessCheck"] = report;
     }
+    Ok(description)
 }
