@@ -645,6 +645,26 @@ The guest shut down normally at 2048 MiB. The native receipt
 `artifacts/rust/local-windows-server-2025-x64/20261202/real-immich-library-18f3d65/verified.json`
 has SHA-256 `e54a528aa687581beb93ab28d9cbcb247aab22bdb66c37597d7dfbef2de663f0`.
 
+### Show the saved API key on Windows
+
+Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342).
+Use `--key-display fixed` when preparing the medium with [real_immich.py](real_immich.py).
+The [observer](key_display.py) uses a fresh test profile and reads the native
+controls before and after **Show API key**. It compares the explicitly copied
+value, an unsaved replacement, a saved replacement after restart and the
+editor's response when another worker changes the saved key. The earlier
+`8ebadc8` package uses `--key-display control`.
+
+To check the switch from WPF, select the retired synthetic WPF profile
+overlay from the [installed-profile switch](#ordinary-launch-after-a-manual-profile-import).
+Use `--key-display imported --wpf-seed "$seed"`, where `$seed` is the
+matching `installed-profile-import-01/seed/guest.json`. The retained pair
+under `artifacts/rust/local-windows-server-2025-x64/20261130/` uses
+`installed-profile-powercut-01/runtime-control` as the read-only parent for
+a fresh guest overlay. The [import observer](key_import.py) compares the
+original NTFS file, the mapping, the account clock and the import receipt
+across two ordinary launches.
+
 ### Manual scan after an external folder change
 
 Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342)

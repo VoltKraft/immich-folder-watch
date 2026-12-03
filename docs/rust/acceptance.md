@@ -284,6 +284,19 @@ after its final observation.
 [Worker stop and restart trial](../../tools/rust-qa/prototype/upload_new_final_inventory.py) ·
 [Ordinary desktop control](../../tools/rust-qa/prototype/gnome_final_inventory.py).
 
+### Showing the saved API key in the x64 prototype editor
+
+The `8ebadc8` Windows and GNOME editors could reveal a newly entered key.
+After restart they could not reveal the key already saved in a profile.
+On both x64 desktops at `c0ad020`, **Show API key** revealed the expected
+saved value. **Copy saved API key** placed that value on the test clipboard.
+An external edit to the saved settings required an explicit reload before
+the new value could be shown. Normal worker reports and activity logs
+omitted the tested keys. The GNOME Flatpak and Windows WPF 3.0.4 donor
+profiles retained their mapping history and transfer clocks. The Windows
+original kept its NTFS identity and neither Rust launch sent it again.
+[Packages, imported profiles and native results](../status.md#show-the-saved-api-key-after-reopening-or-importing-a-profile).
+
 ### Manual scans from the x64 prototype editor
 
 The GNOME and local Windows x64 desktops at `8ebadc8` refused a scan after

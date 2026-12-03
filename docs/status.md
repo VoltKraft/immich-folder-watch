@@ -2,6 +2,86 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Show the saved API key after reopening or importing a profile
+
+The `c0ad020` desktop can reveal the saved API key in Connection after
+the user selects **Show API key**. A separate **Copy saved API key** button
+copies it to the clipboard. The editable field keeps any unsaved replacement
+separate. If another process changed the saved settings, the editor asks
+the user to reload before it can show the new value.
+[Operator guide](rust/prototype.md).
+
+The Linux x64 package is
+`artifacts/rust/prototype/c0ad020/linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `f323ebd6e0677a4a4b90138ce21a12652f4c27611c028fbceed0417ab7fb23b6`).
+All seven files in the manifest verified after extraction. The 17 worker
+unit tests, three profile integration tests, 18 desktop tests, both format
+and Clippy checks, and the workspace dependency check passed. The desktop
+test for dismissing two pending key reads verified that both child processes
+were reaped before shutdown. The worker integration test checked the
+displayed revision, physical profile identity and omission of the key from
+ordinary responses. See `checks/native-checks.json` and
+`checks/workspace-boundaries.json` in the same revision directory. The
+52 persistence and 44 application library tests also passed
+(`checks/persistence-and-app-tests.log`).
+
+The extracted Linux worker checked all ten permissions against an isolated
+Immich 3.4.2 server. The downloaded original matched the uploaded bytes,
+restart produced no duplicate, and the original remained recoverable after
+the trash trial. The local worker also refused a stale save and retained the
+previous YAML after a rejected Apply. See `checks/real-immich.json` and
+`checks/cli-worker-flow.json`.
+
+On GNOME Shell 51.1 (Wayland), a fresh profile and a profile imported from the
+signed .NET 3.0.4 Flatpak both reopened with the key masked. The observer
+revealed the expected value, copied it, pasted it into the masked input and
+discarded the edit. Switching pages, closing to the tray or focusing a
+second application hid the value again. An external edit was detected both
+while monitoring and while paused. **Keep editing** preserved the original
+watcher and draft. An explicit stop and reload left monitoring paused.
+The Flatpak donor, all three imported mappings and their account clocks
+survived. The test values stayed out of ordinary status and logs. See the
+[GNOME procedure](../tools/rust-qa/prototype/README.md#show-the-saved-api-key-on-gnome)
+and `gnome-saved-key-02/result.json`, `gnome-saved-key-import/result.json`
+and `gnome-permission-draft/result.json` in the revision directory.
+
+On the local Windows Server 2025 x64 desktop, showing the saved value kept
+the clipboard intact until the explicit copy. Navigation and closing the
+window hid it again. The native observer discarded an unsaved replacement,
+saved another replacement and reopened the editor. An external rotation
+required an explicit reload before the new key could be shown. The isolated
+Immich endpoint received zero requests during this test. The 2048 MiB guest
+shut down normally. See the [Windows procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#show-the-saved-api-key-on-windows)
+and `artifacts/rust/local-windows-server-2025-x64/20261203/key-display-fixed-01/verified.json`.
+The portable ZIP at `artifacts/rust/prototype/c0ad020/windows-x64/immich-folder-watch-windows-x64.zip`
+has SHA-256 `f1a92454c8fc55e2d6b03414e054862e749034c2de43b5639ca4303661f591ff`.
+Building the ZIP twice produced identical bytes. All eight manifest entries verified.
+
+A separate Windows trial imported the retired profile used by the signed
+WPF 3.0.4 application. Two normal launches reopened it in German. Both
+showed the imported synthetic key only on request and copied the expected
+value. The original NTFS file and its identity, the donor YAML and database,
+the imported mapping, account clock and the import receipt survived. Neither
+launch uploaded the original again. The test guest shut down normally at
+2048 MiB. The native reports are `key-display-import-03/verified.json`
+and `stopped.json` in the same Windows test directory.
+
+The [CodeQL run for the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47004039178)
+completed both analyses. The Windows configuration passed with zero
+findings. The Linux configuration failed on the two previously deferred
+HTTP Digest proxy findings at lines 28 and 29 of `digest_proxy.rs`. Both
+reports matched the 191 source digests in Git and showed zero extraction
+errors. See `checks/hosted-c0ad020-verified.json`.
+
+The next user-facing gap is the explanation of missing Immich permissions
+in Connection. The same HTTP 403 for `album.update` allowed an upload-only
+folder without an album and blocked a named bidirectional album. In both
+cases the packaged Linux worker reported nine passed permissions and one
+failed permission, but provided no explanation for the row. The .NET
+[connection view model](../src/ImmichFolderWatch.App.Shared/ViewModels/MainWindowViewModel.cs)
+also distinguishes an optional failure in its visible warning. The
+Linux control is `checks/optional-permission-control.json`.
+
 ### Manual scan after a change to the saved settings
 
 On GNOME Shell 51.1 with the `21ace17` package, the paused editor showed
@@ -63,8 +143,7 @@ in `digest_proxy.rs` at lines 28 and 29. Both reports matched the 191 source
 digests from `8ebadc8` and contained zero analysis errors.
 See `checks/hosted-8ebadc8-verified.json` in the package directory.
 
-The next user-facing parity item is the API key visibility control after
-restart or profile import. On the `8ebadc8` GNOME desktop, the control
+On the `8ebadc8` GNOME desktop, the API key visibility control
 revealed a newly typed replacement and hid it again. With a saved key and
 an empty replacement field it did not reveal the stored value. The
 3.0.4 [shared view model](../src/ImmichFolderWatch.App.Shared/ViewModels/MainWindowViewModel.cs)

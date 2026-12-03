@@ -1,6 +1,6 @@
 """Exercise the ordinary Windows desktop against the host's disposable Immich via COM2."""
 import base64
-from contextlib import closing
+from contextlib import closing, nullcontext
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
@@ -77,6 +77,9 @@ def trial(work, server, spec):
         shutil.copyfile(DISC / disc_name, work / exe)
     def describe():
         return json.loads(subprocess.check_output([work / WIN['WORKER'], '--profile', profile, 'describe'], timeout=20))
+    if spec.get('keyDisplay') == 'imported':
+        scenario = runpy.run_path(str(DISC / 'key_import.py'))
+        return scenario['guest_trial'](work, profile, WIN['run_ps'], describe)
     assert not describe()['sources']
     config = profile / 'active/config.yaml'
     config.write_text('localization:\n  language: en\nwatch:\n  sources: []\n  batchIntervalSeconds: 1\n', encoding='utf-8')
@@ -89,6 +92,9 @@ def trial(work, server, spec):
     env = dict(os.environ, IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(work / WIN['GUI']),
                IFW_TRIAL_URL=url, IFW_TRIAL_KEY=MARKER, IFW_TRIAL_PHOTO=str(photo),
                IFW_TRIAL_SAMPLE=str(DISC / 'sample.png'))
+    if spec.get('keyDisplay'):
+        scenario = runpy.run_path(str(DISC / 'key_display.py'))
+        return scenario['guest_trial'](work, profile, url, spec['keyDisplay'], WIN['run_ps'], describe)
     if spec.get('scanRevision'):
         scenario = runpy.run_path(str(DISC / 'scan_revision.py'))
         return scenario['guest_trial'](work, profile, server, spec, env, WIN['run_ps'], describe)
@@ -175,8 +181,11 @@ def main():
     for name, digest in spec['files'].items():
         with (DISC / name).open('rb') as stream:
             assert hashlib.file_digest(stream, 'sha256').hexdigest() == digest
-    with tempfile.TemporaryDirectory() as work, subprocess.Popen([*WIN['PS'], PORT], text=True, encoding='ascii',
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE) as pipe, ThreadingHTTPServer(('127.0.0.1', 0), Relay) as server:
+    # The WPF copy reconnects to its original loopback peer and saved port.
+    # A second listener here could reuse that port on Windows.
+    relay = nullcontext(None) if spec.get('keyDisplay') == 'imported' else ThreadingHTTPServer(('127.0.0.1', 0), Relay)
+    with relay as server, tempfile.TemporaryDirectory() as work, subprocess.Popen([*WIN['PS'], PORT], text=True,
+            encoding='ascii', stdin=subprocess.PIPE, stdout=subprocess.PIPE) as pipe:
         assert pipe.stdout.readline().strip() == 'ready'
         lock = threading.Lock()
         def exchange(frame):
@@ -184,16 +193,18 @@ def main():
                 pipe.stdin.write(json.dumps(frame, separators=(',', ':')) + '\n')
                 pipe.stdin.flush()
                 return json.loads(pipe.stdout.readline())
-        server.exchange = exchange
-        server.publish_path = '/test/publish/' + secrets.token_hex(16) if spec.get('mirror') else None
-        thread = threading.Thread(target=server.serve_forever)
-        thread.start()
+        if server is not None:
+            server.exchange = exchange
+            server.publish_path = '/test/publish/' + secrets.token_hex(16) if spec.get('mirror') else None
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
         try:
             connection.settings([1, None, None, None])
             report.update(trial(Path(work), server, spec))
         finally:
-            server.shutdown()
-            thread.join()
+            if server is not None:
+                server.shutdown()
+                thread.join()
             pipe.stdin.close()
             connection.settings(old)
             assert [v or None for v in connection.settings()] == [v or None for v in old]

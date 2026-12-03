@@ -40,7 +40,7 @@ def copy_pair(package, root, label=''):
 
 
 def disc(package, output, mirror=False, scope_hints=False, library=False, filename_case=None, previous_package=None,
-         scan_revision=None):
+         scan_revision=None, key_display=None, wpf_seed=None):
     output.mkdir()
     with tempfile.TemporaryDirectory(dir=output) as temp:
         root = Path(temp)
@@ -67,6 +67,16 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
                 shutil.copyfile(HERE / name, root / name)
             scenario = runpy.run_path(str(HERE / 'scan_revision.py'))
             originals = (scenario['OLD'], scenario['NEW'])
+        if key_display:
+            for name in ('key_display.py', 'key_display.ps1'):
+                shutil.copyfile(HERE / name, root / name)
+        if wpf_seed:
+            shutil.copyfile(wpf_seed, root / 'wpf-seed.json')
+            shutil.copyfile(HERE / 'key_import.py', root / 'key_import.py')
+            for path in (HERE / 'import_trial.py', PROTO / 'windows_guest.py', PROTO / 'worker_flow.py'):
+                target = root / path.relative_to(PROTO.parents[2])
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(path, target)
         if filename_case == 'fixed':
             for name in ('remote_filenames.py', 'download_order.py', 'duplicate_names.py', 'sync_flow.py'):
                 shutil.copyfile(PROTO / name, root / name)
@@ -76,13 +86,15 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
         (root / 'run.ps1').write_text(MEDIA['BOOTSTRAP'].replace('windows_guest.py', 'real_immich_guest.py'), encoding='ascii')
         (root / 'run.cmd').write_bytes(b'@powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "%~dp0run.ps1"\r\n')
         spec = dict(stage='real-immich', revision=revision, packageSha256=sha(package), mirror=mirror, scopeHints=scope_hints,
-                    files={p.name: sha(p) for p in sorted(root.iterdir())})
+                    files={p.relative_to(root).as_posix(): sha(p) for p in sorted(root.rglob('*')) if p.is_file()})
         if library:
             spec['library'] = True
         if filename_case:
             spec['filenameCase'] = filename_case
         if scan_revision:
             spec['scanRevision'] = scan_revision
+        if key_display:
+            spec['keyDisplay'] = key_display
         if previous:
             spec['previous'] = previous
         (root / 'inputs.json').write_text(json.dumps(spec))
@@ -194,6 +206,8 @@ def observe(work, out, spec, child, qmp, save, memory):
         origin = urlsplit(api.url)
         snapshots, uploads, requests = {}, [], []
         phases = ['upload', 'restart'] + (['mirror', 'mirror-restart'] if spec.get('mirror') else [])
+        if spec.get('keyDisplay'):
+            phases = []
         library = None
         if spec.get('library'):
             library = runpy.run_path(str(HERE / 'library_immich.py'))['LibraryMirror'](api, key, out, publish_remote)
@@ -287,7 +301,14 @@ def observe(work, out, spec, child, qmp, save, memory):
                 assert guest['revision'] == spec['revision'] and guest['packageSha256'] == spec['packageSha256']
                 assert guest['directRouteRestored'] and guest['preflight']['hasNetworkAdapter'] is False
                 assert list(snapshots) == phases
-                if scan:
+                if spec.get('keyDisplay'):
+                    assert guest['keyDisplay'] == spec['keyDisplay'] and guest['ordinaryOutputRedacted']
+                    assert not requests and not uploads and not inventory(api, key)
+                    if spec['keyDisplay'] == 'imported':
+                        assert guest['wpfSeedSha256'] == spec['files']['wpf-seed.json']
+                        assert guest['originalWpfFilesPreserved'] and guest['bothHistoryReadbacksMatched']
+                        assert guest['twoOrdinaryProcesses'] and guest['noRepeatedOriginalTransfers']
+                elif scan:
                     assert guest['scanCase'] == spec['scanRevision'] and scan.seen_requests == len(requests)
                 elif library:
                     assert snapshots['library'] == snapshots['library-restart']
@@ -336,6 +357,8 @@ if __name__ == '__main__':
     scenarios.add_argument('--library', action='store_true', help='Sync unassigned and album originals in an unnamed mirror')
     scenarios.add_argument('--filename-case', choices=('control', 'fixed', 'upgrade'), help='Receive a regular sibling of a Linux-only filename')
     scenarios.add_argument('--scan-revision', choices=('control', 'fixed'), help='Scan after an external edit to the saved folder')
+    scenarios.add_argument('--key-display', choices=('control', 'fixed', 'imported'), help='Check explicit key visibility with synthetic test values')
+    parser.add_argument('--wpf-seed', type=Path, help='Retained x64 WPF test upload receipt for the imported key trial')
     parser.add_argument('--previous-package', type=Path, help='Previous Windows ZIP used to create the mappings for the upgrade trial')
     parser.add_argument('--scope-hints', action='store_true', help='Check both mirror scope explanations in place of the earlier checkbox')
     args = parser.parse_args()
@@ -343,5 +366,7 @@ if __name__ == '__main__':
         parser.error('--scope-hints requires --mirror')
     if bool(args.previous_package) != (args.filename_case == 'upgrade'):
         parser.error('the upgrade trial requires both --filename-case upgrade and --previous-package')
+    if bool(args.wpf_seed) != (args.key_display == 'imported'):
+        parser.error('the imported key trial requires --wpf-seed')
     disc(args.package, args.output, args.mirror, args.scope_hints, args.library, args.filename_case,
-         args.previous_package, args.scan_revision)
+         args.previous_package, args.scan_revision, args.key_display, args.wpf_seed)

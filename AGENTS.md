@@ -92,6 +92,10 @@ after restart on GNOME and Windows x64.
 For permission display changes, use the [delayed GNOME check](tools/rust-qa/prototype/gnome_permissions.py)
 and [Windows live settings trial](tools/rust-qa/prototype/windows_live_apply.py)
 to verify which draft receives a late worker result.
+For changes to saved API key display, reopen both a fresh profile and a
+retired .NET test profile on [GNOME](tools/rust-qa/prototype/README.md#show-the-saved-api-key-on-gnome)
+and [Windows x64](tools/rust-qa/prototype/shipping-handover/windows/README.md#show-the-saved-api-key-on-windows).
+Check explicit reveal, replacement, stale settings and the imported transfer history.
 For manual scans, change the saved settings while monitoring is paused.
 Check the refused scan, explicit reload and subsequent transfer on
 [GNOME](tools/rust-qa/prototype/README.md#manual-scan-with-externally-saved-settings)
