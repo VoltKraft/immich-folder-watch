@@ -55,6 +55,14 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `289cac0` the download-date conversion changed two of the 82 Windows
+x64 first-party inputs, `ifw-legacy/src/timestamp.rs` and
+`ifw-legacy/src/timestamp/repair.rs`. Both offline selections produced the
+same 20 files, including all target graphs, notices and renderer archives.
+Their receipt SHA-256 is
+`56ddc6564fb286896f7a5ebbc0ffe01d6aa0ad36b15abd59479b7728081b82c2`.
+See `artifacts/rust/prototype/289cac0/combined-selection/{verified,source-index-controls}.json`.
+
 At `7ae4fb7`, changes to the safe-fs library and its Linux and Windows
 adapters affected three hashes. Selections built from the retained inputs
 and from fresh source archives agreed on all 20 files, including all 82
