@@ -2,7 +2,7 @@
 
 Run this trial on the [disposable Windows x64 guest](../../../windows-local/README.md).
 Use a new OS and UEFI overlay of the offline Server 2025 test installation, its
-standard `ifw-test` console account and the single 3072 MiB guest slot.
+standard `ifw-test` console account and the single 2048 MiB guest slot.
 Stage the release's original 3.0.4 x64 MSI as `shipping.msi` alongside
 [install.ps1](install.ps1) on a read-only DVD. Run that script from the VM's
 administrator console. It verifies the release asset hash, invokes Windows

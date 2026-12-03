@@ -20,6 +20,71 @@ waiting photo that an older worker had already reassigned. The
 Current settings receipts identify the exact queue before and after the
 change and can resume either stage automatically.
 
+The local package revision is `8d415dccab325d48b9eee894d19bf73372782f42`.
+The independent source review found a missing profile-directory flush when
+reopening a previously written approval. The worker now flushes that entry
+before retiring the remaining settings file. The reviewer confirmed the
+ordering in the final source. The targeted application tests use artificial
+queue entries for both accounts, a mixed queue and two identical earlier
+generations. No per-photo message is shown for an unconfirmed v1 entry.
+
+On GNOME Shell 51.1 (Wayland), the packaged application delivered the waiting
+PNG after a filter reorder. The next JPG also uploaded once and both
+mappings survived relaunch. The signed .NET Flatpak profile was imported
+through the ordinary desktop. After one additional Rust transfer, .NET
+reopened both rows and the original daily log was intact. A separate fresh
+profile against Immich 3.4.2 had exactly one original after restart and its
+378 bytes matched the local file. The Linux archive was repackaged byte
+for byte, SHA-256 `b9cb89db43eaf5ba2764734c4769ff42536a4e084dc4bb6aae48bde23c841585`.
+See `artifacts/rust/prototype/8d415dc/{package-verified.json,gnome-pending-filters/result.json,gnome-guided-dotnet-return/result.json,gnome-first-launch-immich/result.json}`.
+
+All 88 ordinary Linux application tests and the four local TLS integration
+cases passed, alongside formatting and Clippy. The packaged worker also
+passed four stop/restart scenarios. The desktop account did not reach the 16
+native watch registrations required for the final-inventory trial. The trial
+passed under the isolated Linux test UID, with one additional periodic
+source and no duplicate transfers after restart. See `native-app-tests.log`,
+`normal-stop.json` and `normal-final-inventory.json` under the same revision.
+
+On the local Windows Server 2025 x64 VM, the guided import kept the
+shipping photo and its NTFS identity. The first Rust scan found it unchanged,
+and one new file uploaded. An ordinary second launch found both unchanged.
+The first attempt ended before import when the loopback test peer could
+not bind its port. The same DVD passed on a fresh VM overlay.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-8d415dc-pending-02/verified.json`.
+The eight Windows payload files matched their manifest. Packaging the two
+compiler archives twice produced SHA-256
+`08d3058d6d6b84a11b445e54d6e2e09ad91821afdf113bb91c5ccab4e6204670`.
+See `artifacts/rust/prototype/8d415dc/checks/windows-pending-package.json`.
+
+The Windows folder editor saved the reordered extensions with **Save and
+apply**. The previously refused PNG and the subsequent JPG each uploaded
+once, with matching SQLite IDs. The PNG kept its NTFS identity. Two more
+desktop launches sent no further originals. All 47 native Windows application
+library tests passed, including the artificial legacy-queue case. The first
+editor test DVD omitted a test helper. The corrected DVD ran with the same
+product archive and test executable. The 2048 MiB guest shut down normally.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/pending-filter-ordinary-8d415dc-02/verified.json`.
+
+The local archives are `linux-x64/immich-folder-watch-linux-x64.tar.gz`
+and `windows-x64/immich-folder-watch-windows-x64.zip` under
+`artifacts/rust/prototype/8d415dc/`. The
+[prototype guide](rust/prototype.md) covers launching the desktop and
+importing a test profile.
+
+The [product CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47158996373)
+confirmed 195 source hashes per target and ran 40 queries with zero extraction
+errors. Windows reported zero findings. Linux reported only the two deferred
+HTTP Digest proxy findings at `digest_proxy.rs:28` and `:29`, so that job
+remains red. See `checks/hosted-8d415dc-verified.json`.
+
+The next known x64 behavior difference concerns timestamps without an offset.
+On the packaged Linux worker, seven downloaded originals were compared with
+the signed .NET worker. All three explicitly zoned timestamps matched.
+The four dates without an offset kept the download time in Rust and used
+the historical local time in .NET. Their download order also differed.
+See `remote-time-comparison/result.json` under the same revision.
+
 ### Returning to a previously configured upload account or folder
 
 These trials used revision `4bb6e6b0bf797e3e4ab26387fd59ab013800a33b`.
