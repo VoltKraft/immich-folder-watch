@@ -4,14 +4,108 @@
 
 ### Open the running editor from a synchronization warning
 
-The GNOME notification emitted by `a46f9ad` contained a generic failure
-message and an empty action list. Two independent profiles each emitted
-their own warning. Ordinary activation of the second profile mapped only
-its window. See
-`artifacts/rust/prototype/notification-action-qa/profiles-before-04/result.json`.
-The Windows Explorer balloon callback opened the previously selected tab.
-The [operator guide](rust/prototype.md) describes the error and connection
-pages and how to resume work from the warning.
+The [prototype](rust/prototype.md) builds from
+`49c8737872e9fc8a18eb1791d6f89100ba328b32`. A synchronization warning
+contains generic text. The running editor shows the affected folder or file
+and keeps its unsaved settings. An ordinary tray activation keeps the
+selected page.
+
+Unpack the complete archive from `artifacts/rust/prototype/49c8737/`.
+Repackaging each desktop and its matching worker reproduced the archive.
+
+| Platform | Local package | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `478f963a1ac80adf98347350028ef9417e9a9ab6c446cbfe2d44685c8f5ee121` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `ee2775030664272b2c65d82a24a0d10e9f017b044688eff266ef03015d637cfc` |
+
+On GNOME Shell 51.1 the previous package displayed a warning after a watched
+album disappeared. Clicking it dismissed the warning and left the editor
+hidden. The new package opened Overview with the missing album name and
+recovery options after two failed inventories. The same editor kept the
+unsaved Connection change and the same watcher downloaded the original
+once the album returned. The cold restart retained its inode, mapping and
+transfer time. There was one original request across both sessions.
+See `artifacts/rust/prototype/{a46f9ad,49c8737}/gnome-failure-notification/result.json`.
+
+On the local Windows Server 2025 x64 VM (2,048 MiB), a physical click on
+the previous package's Explorer banner reopened Settings. The same click
+on the new banner opened Overview in the original window and identified
+the NTFS photo and HTTP 503. The banner exposed only the generic message.
+The same watcher continued to use its saved HTTP setting, while the
+editor kept the user's unsaved change to that setting. After 13 refused
+requests, the server returned the 54-byte original once. The database
+contained its asset ID and transfer time. The following scan found one
+unchanged file. Both editors quit normally. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/{notification-action-control-a46f9ad-10,notification-action-fixed-49c8737-01}/guest.json`
+and the adjacent `observed-shell.jpg` screenshots.
+
+A second test started two hidden editors with independent profiles. Only
+the editor for the selected notification opened. After the private
+notification service restarted and reused the first ID for a third editor,
+only that third editor opened. See
+`artifacts/rust/prototype/49c8737/profile-notifications/result.json`.
+
+The private GNOME Shell also delivered the separate access warning after
+the test server denied `album.update`. Clicking the message opened Connection
+on the specific denial. The running watcher, the saved profile and an
+unsaved logging change all survived. See
+`artifacts/rust/prototype/49c8737/gnome-denied-album/result.json`.
+
+Independent review found two ways a manual scan could lose its diagnosis.
+If another process had saved a new profile revision, the scan could stop
+before its first report. The final editor showed the reload instruction
+in Overview with zero server connections and the original database intact.
+After an explicit reload it transferred only the file from the new folder.
+If an album was missing, the worker returned its name and recovery options,
+then exited with a generic process error. Package `d4d8b4b` overwrote the
+album diagnosis. The final editor kept all three recovery options after
+the process exited and cleared the warning after the album returned.
+See `artifacts/rust/prototype/49c8737/{gnome-scan-revision,gnome-failure-notification}/result.json`
+and `artifacts/rust/prototype/d4d8b4b/gnome-reported-scan-negative/reported-scan-overview.json`.
+On Windows the ordinary editor displayed the reload instruction and
+**Sync error** in the original window. The stale scan left the server and
+SQLite empty. After reloading, the editor uploaded the new folder's
+original, showed **Inactive** and reopened with one unchanged file. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/stale-manual-scan-49c8737-01/verified.json`.
+
+Against isolated Immich 3.4.2 a fresh GNOME profile selected its folder
+in the native chooser, uploaded a 378-byte PNG and reopened with one server
+original. See `artifacts/rust/prototype/49c8737/gnome-first-launch-immich/result.json`.
+The Windows first launch uploaded its selected original. After a second
+upload and an independently published album download, the restarted editor
+reported three unchanged files. The server retained all three distinct
+378-byte originals, their IDs and their album memberships. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/shared-album-spot-49c8737-01/verified.json`.
+The signed .NET Flatpak 3.0.4 test profile switched to Rust, imported its
+original and transfer history, uploaded a second file and returned both
+rows to the shipping reader. See
+`artifacts/rust/prototype/49c8737/gnome-guided-dotnet-final/result.json`.
+The corresponding Windows handover used the installed WPF 3.0.4 test
+profile. The guided import retained the original 47-byte photo's NTFS
+identity and history. After one new upload, the next Rust launch found
+both originals unchanged. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-49c8737-reserve-01/verified.json`.
+
+All 28 Rust desktop tests passed. The separate [Windows x64 WARP compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47213391143)
+also passed with its existing 82-source selection. The [ARM64 assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47213390719)
+stopped at its older source index. Five recorded source hashes differ
+from the current sources. ARM64 requalification remains deferred.
+See `artifacts/rust/prototype/49c8737/combined-selection/verified.json`.
+
+The [CodeQL run for the package commit](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47213401114)
+covered all 199 tracked Rust sources under both target configurations.
+Windows reported zero findings. The Linux gate failed on the two
+previously deferred Digest proxy findings at lines 28 and 29 of
+`digest_proxy.rs`. Both findings matched the previous package in rule,
+message, location and fingerprint. Only the rule's numeric position in the
+SARIF report changed. See
+`artifacts/rust/prototype/49c8737/checks/hosted-49c8737-verified.json`.
+
+The next x64 prototype task is to show a delivery problem in the editor
+when the desktop notification service rejects a request. Both native
+adapters currently write the rejection to standard error. Exercise a
+refusal while a folder keeps syncing, then restore the service and check
+delivery of the next warning. See the [notification policy](rust/rw01-parity.md#notification-policy-selected-from-the-plan).
 
 ### Waiting for free space while other folders sync
 
@@ -110,13 +204,9 @@ passed on Linux x64. Both architectures accepted the worker source
 receipt. The separate ARM64 test timed out waiting for its initial
 editor window. That desktop result remains open for the later candidate.
 
-The next x64 prototype task is opening the existing editor from a system
-warning with the window hidden. GNOME sent a generic failure message
-with an empty action list. Windows already handles the Explorer balloon
-click. Exercise a real click on each desktop and check the original
-window, watcher and displayed error. See
-`artifacts/rust/prototype/a46f9ad/gnome-paced-reserve/notifications.log`
-and the [notification policy](rust/rw01-parity.md#notification-policy-selected-from-the-plan).
+This package exposed the hidden-editor behavior addressed in the
+[notification trial](#open-the-running-editor-from-a-synchronization-warning).
+GNOME sent a generic failure message with an empty action list.
 
 ### Downloads at the free-space reserve
 
