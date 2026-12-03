@@ -149,6 +149,10 @@ fn legacy_upload_edit(
     let settings_digest = hex(digest(receipt));
     let name = format!("upload-resume-{settings_digest}.json");
     let root = &profile.root_directory;
+    let root_path = profile
+        .live
+        .parent()
+        .ok_or("missing private profile root")?;
     let backup = &profile.backup_directory;
     let entry = OsStr::new(&name);
     if root.entry_present(entry)? {
@@ -161,7 +165,11 @@ fn legacy_upload_edit(
         if approval != json!({"settingsReceiptSha256": settings_digest, "uploadJournals": rows}) {
             return Err(UNCERTAIN.into());
         }
-        return pending_upload_edit(profile, old, new, PendingApproval::Published(&rows));
+        let edit = pending_upload_edit(profile, old, new, PendingApproval::Published(&rows))?;
+        // The previous owner may have published the root copy just before stopping.
+        // Persist its directory entry before retiring the remaining settings file.
+        sync_directory(root_path, root)?;
+        return Ok(edit);
     }
     // The v1 receipt identifies both YAML files but never identifies the journal.
     // A row already keyed only to the replacement can belong to an earlier Save.
@@ -178,13 +186,7 @@ fn legacy_upload_edit(
         keep_exact(backup, &name, &bytes)?;
         sync_directory(&profile.backups, backup)?;
         keep_exact(root, &name, &bytes)?;
-        sync_directory(
-            profile
-                .live
-                .parent()
-                .ok_or("missing private profile root")?,
-            root,
-        )?;
+        sync_directory(root_path, root)?;
     } else if backup.entry_present(entry)? {
         return Err(UNCERTAIN.into());
     }
