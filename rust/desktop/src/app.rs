@@ -779,14 +779,18 @@ impl App {
                     .and_then(|object| object.remove("accessCheck"));
                 match Draft::read(report) {
                     Ok(draft) => {
-                        let same_folder =
-                            |index| draft.matching_source(self.draft.as_ref()?, index);
-                        let retained = self.selected.and_then(same_folder);
+                        let previous = self.draft.as_ref();
+                        let retained = self
+                            .selected
+                            .and_then(|i| draft.matching_source(previous?, i));
+                        let action_target = |index| draft.matching_action_source(previous?, index);
                         // Pending user actions belong only to their original folder.
                         // The visible selection can fall back to a neighboring row.
-                        self.remove_prompt &= retained.is_some();
+                        if self.remove_prompt {
+                            self.remove_prompt = self.selected.and_then(action_target).is_some();
+                        }
                         if let Some((index, _)) = &mut self.picker {
-                            *index = index.and_then(same_folder);
+                            *index = index.and_then(action_target);
                         }
                         self.selected = retained.or_else(|| draft.nearest_source(self.selected));
                         self.last_sync = draft

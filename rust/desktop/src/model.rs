@@ -193,6 +193,22 @@ impl Draft {
             .position(|source| source["path"].as_str() == Some(path))
     }
 
+    /// A pending change requires one identifiable target in both snapshots.
+    pub fn matching_action_source(&self, previous: &Self, index: usize) -> Option<usize> {
+        let path = previous.sources().get(index)?["path"].as_str()?;
+        let unique = |draft: &Self| {
+            let mut rows = draft
+                .sources()
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| row["path"].as_str() == Some(path));
+            let (index, _) = rows.next()?;
+            rows.next().is_none().then_some(index)
+        };
+        unique(previous)?;
+        unique(self)
+    }
+
     pub fn nearest_source(&self, index: Option<usize>) -> Option<usize> {
         let last = self.sources().len().checked_sub(1)?;
         Some(index.unwrap_or_default().min(last))
@@ -386,6 +402,18 @@ mod tests {
         let spelling_changed = folders(&["/ignored", "/camera", "/Edited/"]);
         assert_eq!(spelling_changed.matching_source(&old, 1), None);
         assert_eq!(spelling_changed.matching_source(&old, 2), None);
+    }
+
+    #[test]
+    fn pending_actions_never_follow_an_ambiguous_path_across_reload() {
+        let single = folders(&["/A", "/B"]);
+        let reordered = folders(&["/B", "/A"]);
+        let duplicate = folders(&["/B", "/A", "/B"]);
+        assert_eq!(reordered.matching_action_source(&single, 1), Some(0));
+        assert_eq!(single.matching_action_source(&duplicate, 2), None);
+        assert_eq!(duplicate.matching_action_source(&single, 1), None);
+        assert_eq!(duplicate.matching_action_source(&duplicate, 2), None);
+        assert_eq!(duplicate.matching_source(&duplicate, 2), Some(0));
     }
 
     #[test]
