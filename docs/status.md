@@ -2,6 +2,21 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Literal backslashes in Linux album directories
+
+On GNOME against isolated Immich 3.4.2, the `c432f31` package treated
+`Family\2026` and `Family_2026` as one conflicting directory. It
+downloaded only the unassigned photo. Restart reported one unchanged file
+and one failure. See `gnome-album-separators-control/result.json` under
+`artifacts/rust/prototype/c432f31/`.
+
+The signed .NET 3.0.4 worker downloaded a different `photo.jpg` into each
+of these two directories. An actual Rust profile import retained both
+SQLite rows, source files and the account clock. Four scans with the old
+Rust package kept refusing the directory conflict, including after a new
+original was added to each album. See
+`checks/signed-album-separator-control.json` in the same revision directory.
+
 ### Reserved album titles in the library mirror
 
 The `c432f31` GNOME editor opened an unnamed bidirectional source against

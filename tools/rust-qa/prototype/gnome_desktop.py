@@ -759,6 +759,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     if library_mirror in ('reserved', 'reserved-control'):
                         from gnome_reserved_albums import verify
                         result = verify(app, ui, media, profile, api, login_token, api_key, library_mirror)
+                    elif library_mirror in ('separators', 'separators-control'):
+                        from gnome_album_separators import verify
+                        result = verify(app, ui, media, profile, api, login_token, api_key, library_mirror)
                     elif library_mirror:
                         import gnome_library_mirror
                         result = gnome_library_mirror.verify(app, ui, media, profile, api, login_token, api_key)
@@ -1255,8 +1258,8 @@ def main():
     parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
     real_cases = parser.add_mutually_exclusive_group()
     real_cases.add_argument('--library-mirror', nargs='?', const='ordinary',
-                            choices=('ordinary', 'reserved', 'reserved-control'),
-                            help='sync the Immich library through a GNOME desktop restart, optionally with a reserved album title')
+                            choices=('ordinary', 'reserved', 'reserved-control', 'separators', 'separators-control'),
+                            help='sync the Immich library through a GNOME restart with the selected album titles')
     real_cases.add_argument('--named-mirror', choices=('explained', 'checkbox-control', 'linux-backslash',
                                                        'linux-backslash-control'),
                             help='download and upload in a named mirror and compare the scope controls on GNOME')
