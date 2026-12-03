@@ -92,6 +92,15 @@ def child(stack, argv, logfile, env=None):
     return p
 
 
+def start_desktop(stack, output):
+    child(stack, ['mutter', '--headless', '--no-x11', '--wayland', '--virtual-monitor', '1024x768',
+                  '--wayland-display', 'ifw-notifications'], output/'mutter.log')
+    wait(lambda: (Path(os.environ['XDG_RUNTIME_DIR'])/'ifw-notifications').is_socket(), 'private Mutter display')
+    os.environ['WAYLAND_DISPLAY'] = 'ifw-notifications'
+    child(stack, [sys.executable, '-IB', str(Path(__file__).resolve().parents[1]/'gui/watcher.py')], output/'watcher.log')
+    wait(lambda: 'WATCHER_READY' in (output/'watcher.log').read_text(), 'private tray service')
+
+
 def check_profiles(exe, area, output, previous):
     assert Path(os.environ['HOME']).parent == area and Path(os.environ['XDG_RUNTIME_DIR']).parent == area
     shell = Gio.bus_get_sync(Gio.BusType.SESSION)
@@ -101,12 +110,7 @@ def check_profiles(exe, area, output, previous):
         assert all(app.poll() is None for app in apps), 'An editor exited during activation'
         return [i for i, trace in enumerate(traces) if 'set_title("Immich Folder Watch")' in trace.read_text(errors='replace')]
     with ExitStack() as stack:
-        child(stack, ['mutter', '--headless', '--no-x11', '--wayland', '--virtual-monitor', '1024x768',
-                      '--wayland-display', 'ifw-notifications'], output/'mutter.log')
-        wait(lambda: (Path(os.environ['XDG_RUNTIME_DIR'])/'ifw-notifications').is_socket(), 'private Mutter display')
-        os.environ['WAYLAND_DISPLAY'] = 'ifw-notifications'
-        child(stack, [sys.executable, '-IB', str(Path(__file__).resolve().parents[1]/'gui/watcher.py')], output/'watcher.log')
-        wait(lambda: 'WATCHER_READY' in (output/'watcher.log').read_text(), 'private tray service')
+        start_desktop(stack, output)
         server = Service()
         stack.callback(server.close)
         owners = [server.bus.get_unique_name()]
@@ -166,6 +170,10 @@ def main():
         result = check_profiles(exe, args.private_session, output, args.previous)
         (output/'result.json').write_text(json.dumps(result, indent=2)+'\n')
         return
+    run_private(__file__, exe, output, args.previous)
+
+
+def run_private(script, exe, output, previous):
     output.mkdir(parents=True, exist_ok=False)
     with tempfile.TemporaryDirectory(prefix='ifw-proto-notices-') as name:
         area = Path(name)
@@ -174,10 +182,10 @@ def main():
         for k in ('HOME','XDG_CONFIG_HOME','XDG_STATE_HOME','XDG_CACHE_HOME','XDG_DATA_HOME','XDG_RUNTIME_DIR'):
             (area/k).mkdir(mode=0o700)
             env[k] = str(area/k)
-        env.update(XDG_SESSION_TYPE='wayland', XDG_CURRENT_DESKTOP='GNOME', GSETTINGS_BACKEND='memory', NO_PROXY='127.0.0.1,localhost',
+        env.update(XDG_SESSION_TYPE='wayland', XDG_CURRENT_DESKTOP='GNOME', GSETTINGS_BACKEND='memory', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon', LC_ALL='C.UTF-8', NO_PROXY='127.0.0.1,localhost',
                    HTTPS_PROXY='http://127.0.0.1:9', HTTP_PROXY='http://127.0.0.1:9')
-        subprocess.run(['dbus-run-session','--',sys.executable,'-IB',__file__,exe,'--output',output,'--private-session',area,
-                        *(['--previous'] if args.previous else [])], env=env, check=True, timeout=100)
+        subprocess.run(['dbus-run-session','--',sys.executable,'-IB',script,exe,'--output',output,'--private-session',area,
+                        *(['--previous'] if previous else [])], env=env, check=True, timeout=100)
 
 
 if __name__ == '__main__':

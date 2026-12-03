@@ -143,7 +143,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif mixed_delete:
             import gnome_mixed_mode_delete
             peer = gnome_mixed_mode_delete.prepare(stack, exe, profile, media)
-        elif failure_notification == 'access':
+        elif failure_notification in ('access', 'delivery', 'delivery-control'):
             import gnome_access_notification
             peer = gnome_access_notification.prepare(stack, exe, profile, media)
         elif failure_notification:
@@ -240,6 +240,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if failure_notification:
             notification_filters.append("type='signal',interface='org.freedesktop.Notifications',member='ActionInvoked'")
             notification_filters.append("type='signal',interface='org.freedesktop.Notifications',member='NotificationClosed'")
+        if failure_notification in ('delivery', 'delivery-control'):
+            notification_filters.append("type='error',sender='org.freedesktop.DBus'")
         run(['stdbuf', '-oL', 'dbus-monitor', '--session', *notification_filters], notify_log.name)
         def notification(sender_pid):
             for entry in re.split(r'(?m)(?=^method call )', notify_log.read_text()):
@@ -509,7 +511,11 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                  pointer=pointer, hide=hide_editor, hidden=editor_unmapped, key=key, tap=tap,
                                  click_screen=click_screen, picture=picture, open_existing=show_editor, select=select,
                                  relaunch=relaunch, sender_pid=sender_pid)
-            if failure_notification == 'access':
+            if failure_notification in ('delivery', 'delivery-control'):
+                import gnome_notification_delivery
+                gnome_notification_delivery.verify(app, exe, profile, media, peer, shell.pid, output,
+                                                   failure_notification == 'delivery-control', ui)
+            elif failure_notification == 'access':
                 gnome_access_notification.verify(app, exe, profile, media, peer, shell.pid, output, ui)
             else:
                 gnome_failure_notification.verify(app, exe, profile, media, peer, shell.pid, output, failure_notification, ui)
@@ -1431,8 +1437,8 @@ def main():
     parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
-    large.add_argument('--failure-notification', choices=('open', 'access', 'previous'),
-                       help='click a real GNOME Shell failure notification while the editor is hidden')
+    large.add_argument('--failure-notification', choices=('open', 'access', 'previous', 'delivery', 'delivery-control'),
+                       help='check GNOME notification actions or refuse and restore notification delivery')
     large.add_argument('--download-free-space', choices=('reserve', 'previous', 'paced', 'repeated-control'),
                        help='recover a download after increasing free space on a private target volume')
     large.add_argument('--upload-queue-order', choices=('first-arrival', 'previous'),
@@ -1528,6 +1534,9 @@ def main():
                    GIO_USE_VFS='local', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon', LC_ALL='C.UTF-8', NO_PROXY='127.0.0.1')
         cmd = ['dbus-run-session', '--', sys.executable, str(Path(__file__).resolve()), '--exe', str(args.exe.resolve()),
                '--output', str(args.output.resolve()), '--private-session', str(work)]
+        if args.failure_notification in ('delivery', 'delivery-control'):
+            import gnome_notification_delivery
+            cmd.insert(1, '--config-file=' + str(gnome_notification_delivery.bus_policy(work, True)))
         if args.paired_desktops:
             cmd.extend(['--paired-desktops', str(args.paired_desktops.resolve(strict=True))])
         if args.real_server:

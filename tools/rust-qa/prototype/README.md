@@ -180,6 +180,24 @@ Use `--failure-notification previous` with package `a46f9ad` to observe
 GNOME dismissing the original notification. The control explicitly reopens
 the editor after confirming that the notification click left it hidden.
 
+Use `--failure-notification delivery` to refuse the editor's notification
+after a permission check. The private session bus denies only
+`org.freedesktop.Notifications.Notify`. Reopen the editor, check its delivery
+guidance and verify the denied album permission separately. While the bus
+still refuses notifications, publish a photo and check its bytes and mapping
+with the same watcher and unsaved log setting. Restore the bus policy, stop
+the watcher, restore the original log setting and request a scan. The trial
+reads the accepted completion message from the real GNOME Shell notification
+list and checks that the delivery guidance clears. After a cold restart it
+checks the same mapping and a new access warning in GNOME Shell. Run
+`--failure-notification delivery-control` with `49c8737` for the previous
+editor's Overview after the same D-Bus refusal.
+
+Run `python3 -B notification_replies.py DESKTOP --output REPLY_RESULTS`
+to check the running editor against a private notification service that
+returns ID zero, withholds a timely reply, sends that reply late and then
+accepts a new notification. Add `--previous` for the `49c8737` control.
+
 Run `python3 -B notification_profiles.py DESKTOP --output PROFILE_RESULTS`
 to check which of two hidden editors opens when both have posted a warning.
 The private notification service then restarts and issues the same number

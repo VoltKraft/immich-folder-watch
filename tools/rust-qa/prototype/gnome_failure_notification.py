@@ -20,8 +20,11 @@ def prepare(stack, exe, profile, media):
     return peer
 
 
-def notice(log, body, editor, media, ui):
-    for entry in re.split(r'(?m)(?=^(?:method call|signal) )', log.read_text()):
+def notice(log, body, editor, media, ui, offset=0):
+    with log.open('rb') as trace:
+        trace.seek(offset)
+        messages = trace.read().decode()
+    for entry in re.split(r'(?m)(?=^(?:method call|signal|error) )', messages):
         if not entry.startswith('method call ') or 'destination=org.freedesktop.Notifications ' not in entry.splitlines()[0]:
             continue
         strings = re.findall(r'(?m)^   string "([^"]*)"$', entry)
