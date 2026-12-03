@@ -127,6 +127,16 @@ build inputs and all four observer sources to the revision.
 
 ## Windows contrast theme observation
 
+The portable x64 desktop at `9bada23` installs the palette observer on
+the editor and on the root of its profile selection dialogs. Its GUI
+compiler used the same Cargo lock and reviewed registry receipt as
+`7ae4fb7`. The PE import comparison identifies one additional Windows
+system library, `Comctl32.dll`, for the subclass callbacks. The original
+ZIP contains the two application executables and their receipts. See
+`artifacts/rust/prototype/9bada23/checks/windows-desktop-imports.json`,
+the [product adapter](../../rust/desktop/src/platform_windows/appearance.rs)
+and Microsoft's [SetWindowSubclass requirements](https://learn.microsoft.com/en-us/windows/win32/api/commctrl/nf-commctrl-setwindowsubclass#requirements).
+
 The shipping WPF `ThemeWatcher` reads the app light/dark preference and
 accent color. Pinned winit 0.30.13 reports a light or dark theme to egui.
 Its Windows dark-mode calculation returns light when high contrast is on.

@@ -67,7 +67,8 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
             if cleanup_albums:
                 shutil.copyfile(PROTO / 'overlap_cleanup_albums.py', root / 'overlap_cleanup_albums.py')
         if contrast:
-            for src in (HERE / 'contrast.py', HERE / 'contrast.ps1', PROTO.parent / 'appearance/windows_colors.py'):
+            for src in (HERE / 'contrast.py', HERE / 'contrast.ps1', HERE / 'contrast_pixels.ps1',
+                        HERE / 'contrast_startup.ps1', PROTO.parent / 'appearance/windows_colors.py'):
                 shutil.copyfile(src, root / src.name)
         if live_logs:
             for name in ('live_activity.py', 'open_logs.ps1', 'live_activity.ps1'):
@@ -404,6 +405,8 @@ def observe(work, out, spec, child, qmp, save, memory):
                 if spec.get('contrast'):
                     assert not requests and not uploads and not snapshots
                     test = guest['contrast']
+                    save(out / 'observed-contrast.json', dict(revision=spec['revision'], packageSha256=spec['packageSha256'],
+                         guestMemoryMiB=2048, preflight=guest['preflight'], contrast=test))
                     assert test['mode'] == spec['contrast'] and test['quitExit'] == 0
                     assert test['restoredPortable'] and test['restoredSystem']
                 elif spec.get('cleanupRetry'):
@@ -494,7 +497,13 @@ def observe(work, out, spec, child, qmp, save, memory):
                                transfers=uploads, requests=requests, guestMemoryMiB=2048)
                 if reserved or transfer_logs or spec.get('contrast') or spec.get('liveLogs') or spec.get('acceptedClock') or spec.get('cleanupRetry') or spec.get('cleanupAlbums'):
                     save(out / 'verified-before-shutdown.json', receipt)
-                qmp(work, 'system_powerdown')
+                if spec.get('contrast') and guest['contrast'].get('guestShutdownScheduled'):
+                    try:
+                        child.wait(timeout=42)
+                    except subprocess.TimeoutExpired:
+                        pass
+                if child.poll() is None:
+                    qmp(work, 'system_powerdown')
                 assert child.wait(timeout=120) == 0
                 receipt['cleanShutdown'] = True
                 if filename_album:
@@ -507,6 +516,9 @@ def observe(work, out, spec, child, qmp, save, memory):
                     if any('error' in result for result in cases.values()):
                         save(out / 'desktop-verified.json', receipt)
                         raise RuntimeError('Native filename check failed. See the worker reports in ' + str(out))
+                if spec.get('contrast') and guest['contrast'].get('mismatches'):
+                    save(out / 'contrast-mismatch.json', receipt)
+                    raise AssertionError(guest['contrast']['mismatches'])
                 save(out / 'verified.json', receipt)
                 return
         raise TimeoutError('No terminal receipt from the isolated Windows desktop')

@@ -1,6 +1,7 @@
 """Measure the running product window under two installed Windows contrast themes."""
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as c
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -39,10 +40,32 @@ def select_theme(system, path, condition):
     return COLORS['await_state'](system.read, condition, f'Windows did not apply {path.name}', timeout=32)
 
 
+@contextmanager
+def button_color(system, state, rgb):
+    # The two built-in contrast themes use the same color for the window and button.
+    # Set only the session's button face so the raster distinguishes the two roles.
+    index = c.c_int(COLORS['COLOR_INDEX']['button'])
+    set_colors = bind(c.WinDLL('user32', use_last_error=True), 'SetSysColors', c.c_int, c.c_int,
+                      c.POINTER(c.c_int), c.POINTER(c.c_uint32))
+    def apply(value):
+        native = c.c_uint32(sum(channel << shift for channel,shift in zip(value,(0,8,16),strict=True)))
+        checked(set_colors(1,c.byref(index),c.byref(native)), 'SetSysColors')
+    try:
+        apply(rgb)
+        expected = dict(state.colors, button=rgb)
+        yield COLORS['await_state'](system.read, lambda s: s.colors == expected and s.flags == state.flags,
+                                     'Distinct native button face did not settle')
+    finally:
+        apply(state.colors['button'])
+        COLORS['await_state'](system.read, lambda s: s == state, 'Failed to restore the stock button face')
+
+
 def frame(folder, phase, state):
     captures = json.loads((folder / (phase + '.json')).read_bytes())
     for name, (paper, ink) in {'label': ('window','text'), 'tab': ('highlight','highlightText'),
                                'disabled': ('button','disabledText')}.items():
+        if name not in captures['controls']:
+            continue
         bitmap = folder / f'{phase}-{name}.bmp'
         w, h, hist, digest = COLORS['label_bitmap'](bitmap)
         background, count = hist.most_common(1)[0]
@@ -79,7 +102,9 @@ def trial(work, profile, mode, windows):
     area = work / 'contrast-captures'
     area.mkdir()
     report = dict(mode=mode, initial=vars(initial), initialTheme=initial_theme.name)
-    script = runpy.run_path(str(HERE/'windows_editor.py'))['EDITOR_HOST'] + (HERE/'contrast.ps1').read_text('ascii')
+    editor = runpy.run_path(str(HERE/'windows_editor.py'))
+    pixels = (HERE/'contrast_pixels.ps1').read_text('ascii')
+    script = editor['EDITOR_HOST'] + pixels + (HERE/'contrast.ps1').read_text('ascii')
     env = dict(os.environ, IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(work/windows['GUI']),
                IFW_CONTRAST_AREA=str(area))
     assert initial.flags & COLORS['AVAILABLE']
@@ -110,10 +135,12 @@ def trial(work, profile, mode, windows):
                 observe('ordinary', normal)
                 system.set_mode(dark, True)
                 live = wait(system.read, lambda s: s.enabled and s.colors == dark.colors, 'Dark contrast did not return')
-                observe('dark', live)
+                with button_color(system, live, [28, 37, 73]) as custom:
+                    observe('dark', custom)
                 light = select_theme(system, stock/'hcwhite.theme', lambda s: s.enabled and s.scheme != dark.scheme
                                      and brightness(s.colors['window']) > brightness(s.colors['text']))
-                observe('light', light)
+                with button_color(system, light, [230, 215, 187]) as custom:
+                    observe('light', custom)
                 select_theme(system, stock/'hc1.theme', lambda s: s.enabled and s.colors == dark.colors)
                 system.set_mode(dark, False)
                 returned = wait(system.read, lambda s: s == normal, 'Named ordinary baseline was not restored')
@@ -121,6 +148,17 @@ def trial(work, profile, mode, windows):
                 report.update(gui.result(timeout=25))
             finally:
                 (area/'cancel').touch(exist_ok=True)
+        if mode == 'fixed':
+            # Run without an explicit profile so the retired WPF donor offers the real import prompt.
+            prompt_theme = select_theme(system, stock/'hc1.theme', lambda s: s.enabled and s.colors == dark.colors)
+            prompt_env = dict(env, IFW_IMPORT_HEADING='Vorhandenes .NET-Profil übernehmen?', IFW_IMPORT_QUIT='Beenden')
+            prompt = (editor['EDITOR_INPUT'] + (HERE/'launch_controls.ps1').read_text('ascii') + pixels
+                      + (HERE/'contrast_startup.ps1').read_text('ascii'))
+            try:
+                report['startup'] = windows['run_ps'](prompt, env=prompt_env, timeout=90)
+                report['startupFrame'] = frame(area, 'startup', prompt_theme)
+            except (OSError, RuntimeError, TimeoutError) as error:
+                report['startupError'] = str(error)
     finally:
         select_theme(system, initial_theme, lambda s: s.enabled == initial.enabled and s.colors == initial.colors)
         restored = system.read()
@@ -129,10 +167,12 @@ def trial(work, profile, mode, windows):
     panels = [report[name]['controls'] for name in ('ordinary','dark','light','restored')]
     report['restoredPortable'] = all(panels[0][name]['rasterSha256'] == panels[-1][name]['rasterSha256'] for name in panels[0])
     assert report['restoredPortable'], 'Returning to ordinary mode changed the static editor crops'
+    report['mismatches'] = []
     for name, controls in zip(('dark','light'), panels[1:3], strict=True):
         if mode == 'fixed':
-            for key, observed in controls.items():
-                assert observed['roleMatched'], (name, key, observed)
-        else:
-            assert not controls['label']['roleMatched'], (name, controls['label'])
+            report['mismatches'].extend(name + '/' + key for key, observed in controls.items() if not observed['roleMatched'])
+        elif controls['label']['roleMatched']:
+            report['mismatches'].append(name + '/unexpected-control-match')
+    if mode == 'fixed' and ('startupError' in report or not report['startupFrame']['controls']['label']['roleMatched']):
+        report['mismatches'].append('startup/label')
     return report

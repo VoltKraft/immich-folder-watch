@@ -445,7 +445,11 @@ its light `hcwhite.theme` and the ordinary baseline. The guest verifies the
 foreground HWND and UI Automation bounds for the static **Immich API URL**
 label, selected **Connection** tab and disabled **Save changes** button.
 It compares their visible background and glyph pixels with the six selected
-User32 color roles. The ink count excludes the button outline. The original
+User32 color roles. A temporary distinct Windows button-face color distinguishes a misplaced
+window fill, and the observer restores the installed color after each
+capture. Windows switches to the light theme while the editor is minimized.
+The candidate also opens the actual initial WPF import prompt under high
+contrast and exits before importing. The ink count excludes the button outline. The original
 three crop digests must match on return to ordinary mode. An overlay that
 originally had an empty high-contrast scheme name can remember the last
 named scheme while ordinary colors are active. The observer restores the
@@ -455,6 +459,12 @@ again, and leaves the original disks unchanged.
 Use `--contrast control` with `7ae4fb7`. The control showed the same
 light panel under both contrast themes. Its three control rasters were
 identical across all four observations.
+The control receipt is `contrast-control-01/verified-before-shutdown.json`
+under `artifacts/rust/local-windows-server-2025-x64/20261203/`. The
+candidate receipt `contrast-fixed-01/verified.json` for `9bada23` has
+SHA-256 `f1d98844f98e8430edafcfd8a7db9d6908153934374aa1ef724b8a2fc03cf60f`.
+Both palettes matched for all three controls, the import heading matched
+the dark Windows palette, and the guest shut down normally.
 
 ### Follow a new Windows upload in the open session log
 

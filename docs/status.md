@@ -10,11 +10,98 @@ observed the same label, selected tab and disabled button through both
 switches and the return to ordinary mode. The Rust desktop now reads
 the system colors for its editor and profile dialogs. Four egui render
 tests cover selection, disabled text, numeric entry, hover and restoration.
-Native package results are pending.
+
+On the local Windows Server 2025 x64 VM, the portable editor at `9bada23`
+kept the same window through both contrast themes. The connection label,
+selected tab and disabled Save button took the exact window, highlight
+and button backgrounds reported by Windows. The observer counted 82,
+79 and 99 text pixels matching their respective system colors in the
+dark theme, and 84, 52 and 99 in the light theme after minimizing and
+restoring the window. A separate .NET profile prompt opened in the dark
+theme with 521 matching heading pixels. The three ordinary editor crops
+matched their original bytes after contrast was disabled. The test
+restored all eight system colors and the guest shut down normally at
+2048 MiB. The receipt is `artifacts/rust/local-windows-server-2025-x64/20261203/contrast-fixed-01/verified.json`
+(SHA-256 `f1d98844f98e8430edafcfd8a7db9d6908153934374aa1ef724b8a2fc03cf60f`).
+The older control yielded a verified screen observation before shutdown.
+A repeat control encountered a guest stop code, `0x1E`, before its result.
+The host retains the color counts, histograms and hashes of the Windows
+crops. The individual bitmap files were measured on the guest. In the
+disabled state Windows retained the last contrast theme's name.
+
+The guided Windows profile switch then passed on a fresh WPF test overlay
+using the same ZIP. Cancelling preserved the donor. After confirmation,
+the first Rust scan found the existing photo unchanged, one new photo
+uploaded and the restarted watcher found both unchanged. The original
+database row and NTFS photo identity survived. The account clock advanced
+from `2026-11-30T20:49:15.7572055Z` to `2026-12-03T06:42:58.4366344Z`.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-9bada23-01/verified.json`
+(SHA-256 `5892c1071feee3d36572d96c3e5b378092d6b05eea8337799af345fdf9dc394e`).
+
+On GNOME Shell 51.1 with Wayland, the packaged editor at `9bada23` showed
+the same connection label through light, dark, high-contrast dark,
+high-contrast light and restored light. The observed panel/text gray
+levels were 248/80, 27/140, 0/255, 255/0 and 248/80. All five label crops
+matched the previous package byte for byte. The original watcher stayed
+alive through the switches and uploaded one photo. In a separate first
+launch against Immich 3.4.2, the native chooser selected the media folder.
+The server returned the original 378 bytes and still had one asset after
+restart. The GNOME startup settings and signed .NET import also passed.
+The returning shipping reader reopened the Rust transfer and the original
+.NET daily log kept its inode and bytes.
+
+These receipts are under `artifacts/rust/prototype/9bada23/`:
+`gnome-appearance/result.json`, `gnome-first-launch-immich/result.json`,
+`gnome-startup-settings/result.json` and `gnome-guided-dotnet-return/result.json`.
+All 85 enabled application tests and 24 desktop tests passed on Linux.
+The four TLS tests requiring a private peer passed separately, including
+the system's refusal of the untrusted issuer before any HTTP request.
+With a private UID, native watches detected the nested upload in 1.01
+seconds. With the desktop UID's watch quota exhausted, the worker
+reported the OS error and uploaded by periodic scan. Both Clippy and
+format checks passed. A second packaging reproduced the
+Linux archive, SHA-256 `aa6459fe37dc29c62a8b295ecbbae82fec7036f831bb91952dd3f4e1f715a9a1`.
+The eight Windows manifest entries matched the compiler outputs and the
+repacked ZIP reproduced SHA-256 `7c3e80af146b5ca33d8e5556afaa89c7b353cdd6b9f32219749f1fc647c546a1`.
+
+CodeQL verified all 195 Rust source hashes at the packaged commit. Both
+target configurations ran 40 queries with zero extraction errors. Windows
+reported zero findings. Linux reported the two deferred HTTP Digest proxy
+findings on lines 28 and 29 of `digest_proxy.rs`. The original archives
+and their comparison are in `checks/hosted-9bada23-verified.json`.
+[Analysis results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47049162432).
 
 The Windows x64 combined compiler rejected three stale safe-fs source
 hashes. Two independent source selections and two inventory worker builds
-agreed on their replacements. [Build inputs](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+agreed on their replacements. Under private X11 the rebuilt inventory
+worker discovered a new photo in 4.60 seconds while hidden, then
+reopened the original window and quit. A separate unprivileged,
+read-only container observed the leaf directory read through inotify
+while the host UID's watch quota was exhausted. See
+`artifacts/rust/prototype/7ae4fb7/combined-selection/hidden-native-uid65532/result.json`.
+[Build inputs](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+
+Both [Windows x64 combined builds](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47049156412)
+and the [tray compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47049156396)
+passed at `9bada23`. The two independent combined executables ran on the
+local Windows VM. SQLite, the YAML round trip, mesh generation, WebSocket
+ping and all five legacy upload cases passed in both. The guest sent the
+results before the separate renderer comparison. The original archive is
+`artifacts/rust/local-windows-server-2025-x64/20261203/ordinary-dual-9bada23-02/native-smokes.zip`
+(SHA-256 `78b339845effab7b6d9260c726deba67bd63dc7d0e8be6c90b4a75fc809ee102`).
+The first renderer comparison lost the guest during capture. Windows
+recorded a `0x1E` bugcheck with parameter `0xC0000006`. On a fresh
+2048 MiB overlay the ordinary CPU editor changed 209 field pixels and
+performed 139 full GDI transfers. The wgpu control changed 177 pixels.
+Both returned to the original input desktop and the VM shut down normally.
+See the [native integration receipt](../tools/rust-qa/windows-local/README.md)
+and `ordinary-dual-9bada23-02/verified.json` (SHA-256
+`f3fdb51cf05b26cd4edf7a94f91c91c85d8803f308719eb796f71a039a3b5815`).
+
+The optional SPDX generator for the standalone integration executable
+refused a witnessed `ifw-http` manifest absent from its 250 compiled
+packages. The compiler and native receipts are available for an offline
+replay. The local portable archives include the reviewed notices.
 
 ### Live activity in the open session log
 
@@ -124,7 +211,7 @@ red. Both extractions completed with zero errors. See
 `62233562cd581cddf79321f65a62f7e246678813d89bc41441b0b83afffcf479`).
 [Static analysis for the packaged source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47043752352).
 
-The separate Windows x64 integration compiler still uses the source
+At `7ae4fb7` the separate Windows x64 integration compiler still used the source
 selection from `b74fa23`. Two fresh offline resolutions of `7ae4fb7`
 reproduced all 20 files, including all 82 entries in the x64 project
 inventory. The only changes in the three inventories were the Git hashes
@@ -132,11 +219,8 @@ of `safe-fs/src/lib.rs`, `linux.rs` and `windows.rs`. Both an independent
 review and the source-index generator checked the original files. The
 new receipt has SHA-256
 `a71bbf279c11668bfa2a0d59a41f01c5866577989071157e444fbc81f8188ffe`.
-The next integration check can use the generated `combined-selection/x64-index.json`
-and exercise its compiled programs on the local VM. See
-`combined-selection/verified.json` in the revision directory. A remaining
-user-facing Windows issue is that the portable editor still uses its
-ordinary colors after the user enables a system contrast theme.
+See `combined-selection/verified.json` in the revision directory and the
+[subsequent Windows and GNOME work](#windows-contrast-themes-and-x64-compiler-inputs).
 
 ### Retrying local cleanup after an acknowledged upload
 

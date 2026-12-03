@@ -368,6 +368,35 @@ The first command runs the combined executable against a temporary profile and t
 
 The second command uses the dual-build editor for the CPU painter and the tray archive for its wgpu control and common inventory worker. It checks real filename edits on both private desktops, WARP/GDI transfers on the ordinary editor, worker shutdown and restoration of the console. Keep the complete output with both original archives. Add `--replay` to the second command to read the captured images and logs again from the same observer checkout. [Editor and pixel checks](cpu-painter.md)
 
+### Ordinary editor and both combined programs at 9bada23
+
+On the offline 2048 MiB Windows Server 2025 x64 guest, the standard account
+tested the dual build and the independent combined build at `9bada23`.
+Both passed the SQLite, YAML, Shell, mesh and WebSocket checks. In all five
+shipping upload cases, Windows renamed the original after the first body
+was read. Both programs retried from byte zero and sent the original bytes.
+
+The ordinary editor changed 209 pixels in the edited filename field and
+performed 139 full GDI transfers. The wgpu control changed 177 pixels.
+Both observers verified the inventory worker's exit and returned to the
+Default desktop. Windows shut down through ACPI and the backing disks kept
+their original metadata. The 52-file guest archive has SHA-256
+`0ba54d4e5b296cc170221b753fa069a7b2995f007af4129422e5425c4aa32efa`.
+The image replay and transfer comparison are in
+`artifacts/rust/local-windows-server-2025-x64/20261203/ordinary-dual-9bada23-02/verified.json`
+with SHA-256 `f3fdb51cf05b26cd4edf7a94f91c91c85d8803f308719eb796f71a039a3b5815`.
+
+During an earlier attempt Windows restarted in the wgpu control's first
+field capture. Guest System event 1001 recorded bug check `0x1E` with
+first parameter `0xC0000006`. The virtual disk reported I/O status `ok`
+after restart. The successful run used a fresh overlay, saved both smoke
+receipts before the editor test and exercised the ordinary editor first.
+
+The `independent-full` directory contains the independent program's native
+receipt and all 23 authenticated outputs. The SPDX generator at this
+revision rejected a witnessed `ifw-http` manifest outside the 250 compiled
+packages. The source and native output checks preceding SPDX assembly passed.
+
 ### Editor, uploads and Explorer menu at 3c89efc
 
 The standard user on the offline 3072 MiB Server 2025 x64 guest ran the

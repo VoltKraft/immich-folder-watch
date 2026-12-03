@@ -236,6 +236,11 @@ def main():
             connection.settings(old)
             assert [v or None for v in connection.settings()] == [v or None for v in old]
     report.update(revision=spec['revision'], packageSha256=spec['packageSha256'], directRouteRestored=True)
+    if spec.get('contrast'):
+        # The standard Server account may lack the local shutdown privilege.
+        # Leave time for the terminal serial receipt before an allowed OS-initiated shutdown.
+        stopped = subprocess.run(['shutdown.exe','/s','/t','12','/d','p:0:0'], capture_output=True, timeout=8)
+        report['contrast']['guestShutdownScheduled'] = stopped.returncode == 0
     print(json.dumps(report))
 
 
