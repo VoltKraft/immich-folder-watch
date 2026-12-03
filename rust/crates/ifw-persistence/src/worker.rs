@@ -7,7 +7,7 @@ use crate::SyncEntry;
 use crate::account_history::{HistoryError, get_last_successful_sync, record_successful_sync};
 use crate::config_file::PrivateProfileWriter;
 use crate::config_yaml::LegacyTextProfile;
-pub use crate::mapping::MappingPathMode;
+pub use crate::mapping::{MappingPathMode, MappingWrite};
 pub use crate::mapping_read::{MappingFile, MappingReadBudget, MappingSource};
 use crate::repair_model::{ValidatedEntry, ValidatedRepair};
 use ifw_legacy::timestamp::LocalClockTicks;
@@ -123,11 +123,11 @@ enum Job {
     ExpireTombstones(UtcTicks, Reply<usize>),
     RevokeAlbums(String, Reply<usize>),
     Albums(Box<albums::Job>),
-    UpsertMapping(ValidatedEntry, Reply<()>),
+    UpsertMapping(MappingWrite, Reply<()>),
     UpdateSharedUpload(
         Vec<SyncEntry>,
         Vec<MappingFile>,
-        ValidatedEntry,
+        MappingWrite,
         LegacyTextProfile,
         Reply<()>,
     ),
@@ -187,7 +187,13 @@ impl StorageHandle {
     /// Insert or update one validated synchronization mapping. Every transfer,
     /// metadata change or tombstone preserves the account's completion clock.
     pub fn try_upsert_mapping(&self, entry: ValidatedEntry) -> Result<Receipt<()>, SubmitError> {
-        self.try_submit(|reply| Job::UpsertMapping(entry, reply))
+        self.try_write_mapping(MappingWrite::MappingOnly(entry))
+    }
+
+    /// Atomically save the selected mapping and, for a completed transfer, its
+    /// timestamp as the account's latest successful sync if it advances the clock.
+    pub fn try_write_mapping(&self, update: MappingWrite) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| Job::UpsertMapping(update, reply))
     }
 
     /// Record one upload after verifying existing and absent overlapping mappings.
@@ -200,9 +206,24 @@ impl StorageHandle {
         transferred: ValidatedEntry,
         profile: LegacyTextProfile,
     ) -> Result<Receipt<()>, SubmitError> {
-        self.try_submit(|reply| {
-            Job::UpdateSharedUpload(expected, absent, transferred, profile, reply)
-        })
+        self.try_write_shared_upload(
+            expected,
+            absent,
+            MappingWrite::MappingOnly(transferred),
+            profile,
+        )
+    }
+
+    /// Verify the overlapping source mappings and commit their update and any
+    /// successful transfer time together. A stale selection rolls back both.
+    pub fn try_write_shared_upload(
+        &self,
+        expected: Vec<SyncEntry>,
+        absent: Vec<MappingFile>,
+        update: MappingWrite,
+        profile: LegacyTextProfile,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| Job::UpdateSharedUpload(expected, absent, update, profile, reply))
     }
 
     /// Move the exact synchronized mapping to a vacant name in the same source

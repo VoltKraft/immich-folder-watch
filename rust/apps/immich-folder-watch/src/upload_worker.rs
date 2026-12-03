@@ -7,7 +7,7 @@ use ifw_persistence::{
     config_yaml::RuntimeConfig,
     repair_json::RawEntry,
     repair_model::ValidatedEntry,
-    worker::{MappingReadBudget, MappingSource, Receipt, StorageHandle, SubmitError},
+    worker::{MappingReadBudget, MappingSource, MappingWrite, Receipt, StorageHandle, SubmitError},
 };
 use safe_fs::{Directory, EntryKind, VerifiedFile};
 use std::{
@@ -1237,7 +1237,7 @@ async fn process(
             updated.last_synchronized_at_utc = utc(SystemTime::now())?;
             let row =
                 ValidatedEntry::from_stored(&updated, &target.source).map_err(io::Error::other)?;
-            target.commit(storage, row)?;
+            target.commit(storage, MappingWrite::MappingOnly(row))?;
         }
         if !remove_verified_upload {
             return Ok(Outcome::Unchanged);
@@ -1353,10 +1353,7 @@ async fn process(
         &target.source,
     )
     .map_err(io::Error::other)?;
-    // A failed completion must stay eligible for retry. The successful HTTP
-    // response authorizes the account clock even if committing the row fails.
-    committed(storage.try_record_successful_sync(account.to_owned(), completed))?;
-    target.commit(storage, row)?;
+    target.commit(storage, MappingWrite::CompletedTransfer(row))?;
     if let Some(original) = original_digest {
         // A database commit can stall while an editor changes the bytes in
         // place and restores the old modification time. Recheck before unlink.

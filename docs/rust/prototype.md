@@ -71,6 +71,12 @@ profile, choose a sibling directory or start with the default profile.
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.
 
+The worker saves a completed transfer's file mapping and account time in
+one SQLite transaction. If a mapping cannot be saved, the previous transfer
+time stays visible. On a later upload attempt Immich can recognize the
+original and return its existing asset ID. The worker can then finish the
+local record without adding a second photo to the album.
+
 Under **Folders → File filters**, separate extensions, excluded folders or
 excluded filenames with a new line, comma or semicolon. For example, entering
 `private.jpg;passport.jpg` under **Excluded filenames** excludes both files.

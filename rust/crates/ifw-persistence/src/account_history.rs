@@ -102,6 +102,11 @@ fn begin<'db>(
         return Err(HistoryError::InvalidAccount);
     }
     let tx = begin_history(db, behavior)?;
+    check_clock_table(&tx)?;
+    Ok(tx)
+}
+
+pub(super) fn check_clock_table(tx: &Transaction<'_>) -> Result<(), HistoryError> {
     // The shipping definition gives account_scope and the clock BINARY collation.
     // Additional triggers or indexes could change other rows or reject a completion.
     let qualified: bool = tx.query_one(
@@ -120,11 +125,11 @@ fn begin<'db>(
     let application: i64 = tx.query_one("PRAGMA main.application_id", [], |row| row.get(0))?;
     if application != 0
         || !qualified
-        || !schema::check_history_tables(&tx).map_err(HistoryError::Source)?
+        || !schema::check_history_tables(tx).map_err(HistoryError::Source)?
     {
         return Err(HistoryError::Source(SnapshotError::UnsupportedSchema));
     }
-    Ok(tx)
+    Ok(())
 }
 
 fn current(tx: &Transaction<'_>, scope: &str) -> Result<Option<UtcTicks>, HistoryError> {
@@ -228,16 +233,26 @@ pub fn record_successful_sync(
 ) -> Result<(), HistoryError> {
     let tx = begin(db, account_scope, TransactionBehavior::Immediate)?;
     require_durable_journal(&tx)?;
+    write_completion(&tx, account_scope, completed)?;
+    tx.commit()?;
+    Ok(())
+}
+
+/// Update the clock in a durable writer transaction that checked the account table.
+pub(super) fn write_completion(
+    tx: &Transaction<'_>,
+    account_scope: &str,
+    completed: UtcTicks,
+) -> Result<(), HistoryError> {
     // Validate even an older completion under the same writer reservation. SQL
     // MAX orders canonical UTC text chronologically and preserves row identity.
-    current(&tx, account_scope)?;
+    current(tx, account_scope)?;
     tx.execute(
         "INSERT INTO main.sync_account_status(account_scope,last_successful_sync_utc) VALUES (?1,?2)
          ON CONFLICT(account_scope) DO UPDATE SET last_successful_sync_utc =
              MAX(sync_account_status.last_successful_sync_utc, excluded.last_successful_sync_utc)",
         [account_scope, &completed.format_sql()],
     )?;
-    tx.commit()?;
     Ok(())
 }
 

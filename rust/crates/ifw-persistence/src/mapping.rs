@@ -24,6 +24,38 @@ pub enum MappingPathMode {
     Insensitive,
 }
 
+/// Select whether a mapping write also records a completed media transfer.
+pub enum MappingWrite {
+    MappingOnly(ValidatedEntry),
+    CompletedTransfer(ValidatedEntry),
+}
+
+impl MappingWrite {
+    fn entry(&self) -> &ValidatedEntry {
+        match self {
+            Self::MappingOnly(entry) | Self::CompletedTransfer(entry) => entry,
+        }
+    }
+
+    fn commit(&self, tx: Transaction<'_>) -> Result<(), HistoryError> {
+        if let Self::CompletedTransfer(entry) = self {
+            if entry.status() != ifw_legacy::EntryStatus::Synchronized {
+                return Err(HistoryError::Source(SnapshotError::InvalidValue(
+                    "completed transfer status",
+                )));
+            }
+            crate::account_history::check_clock_table(&tx)?;
+            crate::account_history::write_completion(
+                &tx,
+                entry.account_scope(),
+                entry.last_synchronized_at_utc(),
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+}
+
 pub(super) static UPPERCASE: LazyLock<[ReferenceCaseMap; 3]> = LazyLock::new(|| {
     [
         include_str!("mapping/unicode-15.1.0.tsv"),
@@ -87,7 +119,7 @@ pub(super) fn identity_fits(text: &str) -> bool {
 
 pub(super) fn upsert(
     db: &mut Connection,
-    entry: &ValidatedEntry,
+    update: &MappingWrite,
     path_mode: MappingPathMode,
     proof: &mut Option<AccountProof>,
     read_proof: &mut Option<crate::mapping_read::ReadProof>,
@@ -96,6 +128,7 @@ pub(super) fn upsert(
     // operation leaves no reusable proof for a later request.
     let previous = proof.take();
     let previous_read = read_proof.take();
+    let entry = update.entry();
     if ![
         entry.account_scope(),
         entry.source_path(),
@@ -165,7 +198,7 @@ pub(super) fn upsert(
     if write_row(&tx, entry, &key, write)? != 1 {
         return Err(HistoryError::Database);
     }
-    tx.commit()?;
+    update.commit(tx)?;
     *read_proof = previous_read.and_then(|p| p.after_upsert(entry, concordant, version));
     if certify {
         *proof = Some(AccountProof {

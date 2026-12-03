@@ -3,7 +3,7 @@ use ifw_persistence::{
     SnapshotError,
     repair_json::RawEntry,
     repair_model::{ModelError, ValidatedEntry},
-    worker::MappingPathMode,
+    worker::{MappingPathMode, MappingWrite},
 };
 use rusqlite::{Connection, params};
 use std::{path::Path, time::Duration};
@@ -43,6 +43,55 @@ fn controls(db: &Connection) -> [Vec<Vec<Value>>; 3] {
         "sync_timestamp_repairs",
     ]
     .map(|t| state_rows(db, t))
+}
+
+#[test]
+fn completed_mapping_rolls_back_on_invalid_history_and_keeps_the_latest_time() {
+    let fixture = Database::new();
+    let observer = fixture.open();
+    let worker = StorageWorker::start(fixture.open()).unwrap();
+    let handle = worker.handle();
+    let initial = state_rows(&observer, "sync_entries");
+    let account = "transferred media";
+    observer
+        .execute(
+            "INSERT INTO sync_account_status VALUES (?1, 'invalid')",
+            [account],
+        )
+        .unwrap();
+    let save = |time| {
+        let mut row = mapping(account, "photo.jpg");
+        row.last_synchronized_at_utc = tick(time);
+        handle
+            .try_write_mapping(MappingWrite::CompletedTransfer(encode(row)))
+            .unwrap()
+            .wait()
+    };
+    assert_eq!(
+        save(5),
+        Err(ReceiptError::History(HistoryError::InvalidTimestamp))
+    );
+    assert_eq!(state_rows(&observer, "sync_entries"), initial);
+    assert_eq!(super::stored(&observer, account), "invalid");
+
+    observer
+        .execute(
+            "DELETE FROM sync_account_status WHERE account_scope=?1",
+            [account],
+        )
+        .unwrap();
+    save(5).unwrap();
+    save(3).unwrap();
+    assert_eq!(super::stored(&observer, account), tick(5).format_sql());
+    let time: String = observer
+        .query_one(
+            "SELECT last_synchronized_at_utc FROM sync_entries WHERE account_scope=?1",
+            [account],
+            |r| r.get(0),
+        )
+        .unwrap();
+    assert_eq!(time, tick(3).format_sql());
+    worker.shutdown().unwrap();
 }
 
 #[test]

@@ -1660,10 +1660,12 @@ impl Source {
             &self.path,
         )
         .map_err(io::Error::other)?;
-        if !present {
-            committed(storage.try_record_successful_sync(account.into(), completion))?;
-        }
-        committed(storage.try_upsert_mapping(row))?;
+        let update = if present {
+            MappingWrite::MappingOnly(row)
+        } else {
+            MappingWrite::CompletedTransfer(row)
+        };
+        committed(storage.try_write_mapping(update))?;
         self.remember_local(
             &remote.path,
             &parent,

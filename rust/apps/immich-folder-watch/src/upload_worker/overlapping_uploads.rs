@@ -258,17 +258,17 @@ impl Target {
 
     /// A shared owner or one of its historical peers may change during HTTP.
     /// Recheck all old rows in the same transaction before recording a result.
-    pub fn commit(&mut self, storage: &StorageHandle, row: ValidatedEntry) -> Result<(), Failure> {
+    pub fn commit(&mut self, storage: &StorageHandle, update: MappingWrite) -> Result<(), Failure> {
         if !self.shared {
-            committed(storage.try_upsert_mapping(row))?;
+            committed(storage.try_write_mapping(update))?;
         } else {
             let mut rows = Vec::with_capacity(self.duplicate_rows.len() + 1);
             rows.extend(self.existing.take());
             rows.append(&mut self.duplicate_rows);
-            committed(storage.try_update_shared_upload(
+            committed(storage.try_write_shared_upload(
                 rows,
                 std::mem::take(&mut self.absent),
-                row,
+                update,
                 self.mapping.text_profile(),
             ))?;
         }

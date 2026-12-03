@@ -23,11 +23,12 @@ pub(crate) fn update_shared_upload(
     db: &mut Connection,
     expected: &[SyncEntry],
     absent: &[MappingFile],
-    transferred: &ValidatedEntry,
+    update: &MappingWrite,
     mode: MappingPathMode,
     profile: LegacyTextProfile,
 ) -> Result<(), HistoryError> {
     let conflict = || HistoryError::UnresolvedMappingKey;
+    let transferred = update.entry();
     if transferred.status() != EntryStatus::Synchronized
         || transferred.direction() != TransferDirection::Upload
         || transferred.tombstone_expires_at_utc().is_some()
@@ -77,8 +78,7 @@ pub(crate) fn update_shared_upload(
         if write_row(&tx, transferred, &key, RowWrite::Insert)? != 1 {
             return Err(HistoryError::Database);
         }
-        tx.commit()?;
-        return Ok(());
+        return update.commit(tx);
     };
     if transferred.account_scope() != owner.account_scope
         || transferred.source_path() != owner.source_path
@@ -155,8 +155,7 @@ pub(crate) fn update_shared_upload(
             return Err(HistoryError::Database);
         }
     }
-    tx.commit()?;
-    Ok(())
+    update.commit(tx)
 }
 
 fn check_selected(

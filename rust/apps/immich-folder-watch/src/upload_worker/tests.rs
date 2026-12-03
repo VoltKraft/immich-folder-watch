@@ -759,6 +759,17 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     };
     let previous_other = secondary();
     let previous_owner = fixture.mapping(&storage, file).unwrap();
+    let account = worker.account.clone();
+    let clock = || {
+        committed(
+            storage
+                .handle()
+                .try_get_last_successful_sync(account.clone()),
+        )
+        .unwrap()
+        .unwrap()
+    };
+    let previous_clock = clock();
     let other_rowid = previous_other.rowid;
     worker.scan_with(&server).await.unwrap();
     advance(&mut worker);
@@ -780,6 +791,7 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     advance(&mut worker);
     let failed = worker.scan_with(&server).await.unwrap();
     assert_eq!((failed.failed, failed.uploaded), (1, 0));
+    assert_eq!(clock(), previous_clock);
     assert_eq!(
         fixture.mapping(&storage, file).unwrap().asset_id.as_deref(),
         Some("synthetic-asset")
@@ -804,6 +816,8 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     assert_eq!((retried.failed, retried.uploaded), (0, 1));
     let main = fixture.mapping(&storage, file).unwrap();
     let other = read_secondary();
+    assert_eq!(clock(), main.last_synchronized_at_utc);
+    assert_eq!(clock(), other.last_synchronized_at_utc);
     assert_eq!(
         (main.source_path.as_str(), main.relative_path.as_str()),
         (
