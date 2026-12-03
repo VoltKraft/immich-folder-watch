@@ -700,6 +700,15 @@ and preserve both originals. Run this trial separately with `--control`
 on the intermediate `104e1c5` worker to reproduce the misdirected upload
 request and the stalled rename.
 
+The same trial parks one album's original directory outside the mirror and
+has another album claim its former name. Verify both pairs of directory
+and file IDs and the existing mapping rows. The
+[owned directory test](reserved_album_owned.py) replaces a newly created
+directory during an incomplete listing. After the user removes the
+replacement, verify the worker has relinquished the old lease, Immich has
+received zero album deletion requests and the surviving member downloads
+under its original album ID.
+
 Run the signed Linux .NET 3.0.4 worker against a fresh mirror to check
 reserved components and the native spellings of ordinary album titles.
 

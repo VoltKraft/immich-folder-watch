@@ -678,12 +678,18 @@ failure counts in Overview, then quit normally. The host compares the
 remote memberships and original bytes with the NTFS files and SQLite rows.
 
 The host renames the reserved album to **Recovered album** while the
-editor is closed. Check that the next launch receives the remaining
-originals and that the third launch reuses the same NTFS files, mappings
-and transfer time. The same guest runs the
+editor is closed. The observer records the transfer count from Overview
+and waits for the pending count to reach zero. A later scan can report
+the first two files unchanged after checking their readiness. Check that
+the third launch reuses the same three NTFS files, mappings and transfer
+time. The same guest runs the
 [mapped-album watcher trial](../../reserved_album.py) against its loopback
 peer. The fixed package also exercises duplicate album titles and the
-reserved, overlong and fallback original filename cases.
+reserved, overlong and fallback original filename cases. In the
+[owned-album trial](../../reserved_album_owned.py), park the original
+empty NTFS directory outside the mirror and create a replacement during
+the incomplete inventory. After the other title is corrected, removing
+the replacement must leave the original album and its member on the server.
 
 ### Optional and required album permissions on Windows
 

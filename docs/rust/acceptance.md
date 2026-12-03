@@ -489,6 +489,19 @@ verifies excluded server originals and album memberships after restart.
 [Native package results](../status.md#new-upload-folders-start-at-the-selected-level-only) ·
 [Shipping filter and transfer comparison](../../tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile).
 
+### Reserved album titles in the library mirror
+
+The x64 prototype checks each Immich album title against its selected
+filesystem. A reserved component or an overlong title prevents using
+that album directory. Existing album files and mappings survive while
+independently attributable transfers can continue. A working directory
+name from a different album does not authorize an old folder's pending
+upload. If the local directory of a worker-created album was replaced,
+removing its replacement must preserve the original Immich album and its
+memberships.
+[Platform evidence and package revisions](../status.md#reserved-album-titles-in-the-library-mirror) ·
+[Worker and desktop trials](../../tools/rust-qa/prototype/README.md#reserved-album-titles-in-the-library-mirror).
+
 ### Independent transfers while two albums share a directory
 
 At `2184247` the local x64 prototype isolates ambiguous first-level album

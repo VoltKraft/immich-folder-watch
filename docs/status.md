@@ -4,6 +4,77 @@
 
 ### Reserved album titles in the library mirror
 
+The `c432f31` GNOME editor opened an unnamed bidirectional source against
+isolated Immich 3.4.2. It downloaded the original in `Family` and the
+unassigned photo, named the skipped album and displayed how to resume its
+sync. Renaming that album in Immich delivered the third original to the
+same watcher. The second launch kept all three file identities, mapping rows
+and transfer time. The server observed exactly three original downloads
+across both sessions. See `gnome-reserved-album/result.json` under
+`artifacts/rust/prototype/c432f31/`.
+
+The Linux archive `linux-x64/immich-folder-watch-linux-x64.tar.gz` in
+that directory has SHA-256
+`a1777d2137c83cc97142dd51220ead89430f75af96d8cb6ef3cf2f2e0623aeab`.
+All seven files in its manifest verified after extraction. The ordinary
+worker also passed its existing upload, download, album ownership, rename
+and timestamp repair tests. See `checks/sync-flow.json`.
+
+The ordinary GNOME library mirror downloaded two originals and uploaded
+two new photos, one in an album and one at the library root in each
+direction. Restart repeated zero transfers. See
+`gnome-library-mirror/result.json`. The host account had exhausted its
+inotify quota. The packaged worker passed its periodic fallback there and
+its native recursive filesystem tests under a separate UID. See
+`checks/native-watch-host-fallback.json` and
+`checks/native-watch-isolated-uid.json`.
+
+The archive passed all nine Linux worker suites, including seven album
+conflict cases, three filename trials and twelve deletion cases using
+independent upload inboxes. During a cold restart, a new album claiming a
+previous title could neither use its files nor receive its pending upload.
+In the live post-creation relist, the eventual upload went to the original
+album ID. Both independent remote renames finished after the occupied
+destination was freed. A parked directory, an independently created
+replacement and a pair of crossed album names preserved the original
+file identities. Removing the replacement of a newly owned folder left
+its Immich album and membership intact. See
+`checks/reserved-album-watch.json` and `checks/verified-album-suite.json`.
+The separate real Immich trial with two matching album titles also passed
+(`checks/duplicate-album-titles-immich.json`).
+
+The Windows archive in `windows-x64/immich-folder-watch-windows-x64.zip`
+has SHA-256 `ae2f50d44fb4f357094c5113a620b25af6d22b43c9c442663d8f6b6f2e80fbed`.
+Two builds produced identical archives and all eight manifest entries verified.
+
+On the local Windows Server 2025 x64 desktop, the first launch retrieved
+the unassigned original and the healthy album member. After correcting
+the held title in Immich, the second launch downloaded the third original.
+The third launch reused the NTFS file IDs, SQLite rows, account clock and
+remote memberships. The observer checked the download count on the transfer
+scan and the pending count after the other two files completed their
+readiness checks. [Windows procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#downloads-alongside-a-reserved-album-title-on-windows).
+
+The same Windows worker passed the reserved-title trials, the existing
+album conflict and three remote filename cases on NTFS. The pending
+upload went only to its original album ID, both eligible renames
+completed, and removing the independent replacement preserved the
+original remote album and its member. The guest returned passing results
+in `reserved-album-fixed-03/passed-guest.json` before an ACPI timeout.
+The full rerun passed and the 2,048 MiB guest shut down normally. Its
+original backing disks remained intact. The final report under
+`artifacts/rust/local-windows-server-2025-x64/20261203/reserved-album-fixed-04/verified.json`
+has SHA-256 `6e47a17208edf504d43d8e54137ce5a1713a8765b5c3c348445c80bb110cb078`.
+Independent review of the final code and packaged Linux evidence closed
+the reported directory and album ownership findings for these scenarios.
+
+The [CodeQL run for the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47015905068)
+completed both analyses. Windows returned zero findings. The Linux job
+failed on the two previously deferred HTTP Digest proxy findings at lines
+28 and 29 of `digest_proxy.rs`. Both reports matched all 191 tracked source
+hashes against this commit, with zero extraction errors and the same
+coverage as `32bf9ce`. See `checks/hosted-c432f31-verified.json`.
+
 The `32bf9ce` GNOME editor opened a fresh bidirectional source against
 isolated Immich 3.4.2. One album was named `.ifw-internal-test`. The first
 scan showed one failure, downloaded zero photos and committed zero rows.
@@ -20,6 +91,10 @@ the unassigned original and all three healthy album originals. It preserved
 the literal backslash in `Family\2026`, kept `Family_2026` separate and
 used `Trips_2026` for `Trips/2026`. The private peer observed four original
 requests and zero mutations. See `checks/signed-reserved-albums.json`.
+The next Linux compatibility issue is preserving distinct literal
+backslash and underscore album titles when opening a previously mapped
+Rust or .NET library. The prototype still flattens ordinary backslashes
+in album directory names. [Operator guide](rust/prototype.md#prototype-limitations).
 
 The local Windows Server 2025 x64 desktop reproduced the first-scan
 failure with the same three-photo inventory. Correcting the title and

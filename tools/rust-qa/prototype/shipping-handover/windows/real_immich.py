@@ -362,10 +362,13 @@ def observe(work, out, spec, child, qmp, save, memory):
                         if spec['filenameCase'] != 'control' and observation['binaryRevision'] == spec['revision']:
                             displayed = observation['ui']['filenameError']
                             assert scenario['LITERAL'] in displayed.replace('\\\\', '\\'), displayed
+                receipt = dict(guest=guest, server=version, image=SERVER['SERVER'] if api is not None else None, inventories=snapshots,
+                               transfers=uploads, requests=requests, guestMemoryMiB=2048)
+                if reserved:
+                    save(out / 'verified-before-shutdown.json', receipt)
                 qmp(work, 'system_powerdown')
                 assert child.wait(timeout=120) == 0
-                receipt = dict(guest=guest, server=version, image=SERVER['SERVER'] if api is not None else None, inventories=snapshots,
-                               transfers=uploads, requests=requests, guestMemoryMiB=2048, cleanShutdown=True)
+                receipt['cleanShutdown'] = True
                 if filename_album:
                     receipt['filenameSessions'] = dict(zip(phases[2:], filename_album.sessions, strict=True))
                 if spec.get('filenameCase') == 'fixed':

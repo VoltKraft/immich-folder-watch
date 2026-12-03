@@ -1,5 +1,6 @@
 """Compare a reserved Immich album, independent downloads and their native Windows mappings."""
 from contextlib import closing
+import ctypes
 import hashlib
 import json
 from pathlib import Path
@@ -7,6 +8,7 @@ import runpy
 import sqlite3
 import subprocess
 import sys
+import threading
 from uuid import UUID
 
 HERE = Path(__file__).resolve().parent
@@ -111,12 +113,26 @@ def guest_trial(work, folder, profile, server, spec, env, win, describe):
                        ('longFilename', 'remote_filenames.py', ['--new-album']),
                        ('fallbackFilename', 'remote_filenames.py', ['--original-path'])])
     results = {}
-    for label, script_name, flags in checks:
-        child = subprocess.run([sys.executable, '-X', 'utf8', '-IB', __file__, script_name, worker, *flags],
-                               cwd=work, capture_output=True, encoding='utf-8', timeout=540)
-        if child.returncode:
-            raise RuntimeError(label + ': ' + child.stderr[-2500:])
-        results[label] = json.loads(child.stdout)
+    # All editors have exited. Keep the disposable console available to the
+    # power button while the remaining native worker checks have no UI.
+    finished = threading.Event()
+    def keep_console_awake():
+        while not finished.is_set():
+            ctypes.windll.user32.keybd_event(0x7E, 0, 0, 0)  # F15
+            ctypes.windll.user32.keybd_event(0x7E, 0, 2, 0)
+            finished.wait(30)
+    awake = threading.Thread(target=keep_console_awake)
+    awake.start()
+    try:
+        for label, script_name, flags in checks:
+            child = subprocess.run([sys.executable, '-X', 'utf8', '-IB', __file__, script_name, worker, *flags],
+                                   cwd=work, capture_output=True, encoding='utf-8', timeout=540)
+            if child.returncode:
+                raise RuntimeError(label + ': ' + child.stderr[-2500:])
+            results[label] = json.loads(child.stdout)
+    finally:
+        finished.set()
+        awake.join()
     return dict(reservedCase=case, desktopSessions=sessions, workerTrials=results)
 
 
