@@ -97,12 +97,16 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
     profile, media = work / 'synthetic-profile', work / ('Synthetic media folder' if check_chooser else 'synthetic-media')
     media.mkdir()
+    if key_display:
+        evidence = output
+        output = work / 'key-display-diagnostics'
+        output.mkdir(mode=0o700)
     reports = {}
     sensitive = [KEY, sync_flow.KEY]
     children = []
@@ -150,6 +154,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             threading.Thread(target=peer.serve_forever, daemon=True).start()
             stack.callback(peer.shutdown)
             filter_trial = gnome_exclusions.prepare(exe, profile, imported_exclusions, peer)
+        elif key_display:
+            import gnome_key_display
+            trial = gnome_key_display.prepare(stack, exe, profile, media, key_import)
         elif scan_revision:
             import gnome_scan_revision
             peer, second = gnome_scan_revision.prepare(stack, exe, profile, media)
@@ -240,8 +247,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         video, = wait_for(video_node, 'GNOME screen capture node')
         capture_dir = work / 'frames'
         capture_dir.mkdir()
-        run(['gst-launch-1.0', '-q', 'pipewiresrc', f'path={video}', '!', 'videoconvert', '!', 'pngenc', '!', 'multifilesink', 'max-files=2',
-             'location=' + str(capture_dir / 'frame-%07d.png')], 'screenshots.log')
+        if not key_display:
+            run(['gst-launch-1.0', '-q', 'pipewiresrc', f'path={video}', '!', 'videoconvert', '!', 'pngenc', '!', 'multifilesink', 'max-files=2',
+                 'location=' + str(capture_dir / 'frame-%07d.png')], 'screenshots.log')
         def picture(name):
             for image in sorted(capture_dir.glob('*.png'), reverse=True):
                 try: data = image.read_bytes()
@@ -257,7 +265,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if check_logs:
             import gnome_logs
             gnome_logs.prepare(exe, profile, media, url)
-        command_line = [str(exe)] if imported_exclusions else [str(exe), '--profile', str(profile)]
+        command_line = [str(exe)] if imported_exclusions or key_import else [str(exe), '--profile', str(profile)]
         app = run(command_line, 'desktop-first.log')
 
         def nodes():
@@ -290,6 +298,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             try:
                 return wait_for(find, f'{roles or "control"} {name}')
             except RuntimeError:
+                if key_display:
+                    raise
                 picture('failed')
                 tree = [(x.get_role_name(), x.get_name()) for x in nodes()]
                 for value in sensitive:
@@ -437,6 +447,40 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     except FileNotFoundError:
                         continue
             return None
+        if key_display:
+            from types import SimpleNamespace
+            def reopen_key_app():
+                nonlocal app
+                app = run(command_line, f'desktop-key-{len(children)}.log')
+                return app
+            def focus_away():
+                marker = work / 'other-window-focus'
+                child = run([sys.executable, '-B', gnome_key_display.__file__, '--focus-witness', str(marker)], 'gtk-focus.log')
+                wait_for(lambda: marker.with_suffix('.mapped').exists(), 'second native window to appear')
+                time.sleep(.4)
+                if not marker.exists():
+                    key(0xffe9, True)
+                    tap(0xff09)
+                    key(0xffe9, False)
+                wait_for(marker.is_file, 'other native window to hold the keyboard focus')
+                def close():
+                    still_active = marker.is_file()
+                    stop(child)
+                    assert still_active, 'The focus witness lost focus before the saved field was checked'
+                return close
+            def tray_reopen():
+                from gnome_tray import Tooltip
+                tooltip = Tooltip(bus, app.pid)
+                try:
+                    call(tooltip.owner, '/StatusNotifierItem', 'org.kde.StatusNotifierItem', 'Activate',
+                         GLib.Variant('(ii)', (0, 0)))
+                finally:
+                    tooltip.close()
+            ui = SimpleNamespace(click=click, control=control, nodes=nodes, worker_pid=worker_pid,
+                                 focus=focus_editor, key=key, tap=tap, wait=wait_for, relaunch=reopen_key_app,
+                                 focus_away=focus_away, tray_reopen=tray_reopen, enter=lambda value: type_field('API key', value, focus_accessible=True))
+            gnome_key_display.verify(app, exe, profile, trial, key_display, output, evidence, ui, Atspi)
+            return
         if scan_revision:
             from types import SimpleNamespace
             def reopen_scan_app():
@@ -1228,6 +1272,10 @@ def main():
                        help='test uploads before and after enabling subfolders on a new folder')
     large.add_argument('--overlapping-uploads', choices=('first-source', 'duplicate-control'),
                        help='watch two overlapping upload folders with different albums through restart')
+    large.add_argument('--key-display', choices=('saved', 'replacement-control'),
+                       help='observe explicit credential display without recording the screen or test values')
+    parser.add_argument('--key-display-import', type=Path, metavar='RETIRED_SYNTHETIC_PROFILE',
+                        help='use the signed GNOME handover test profile with the saved-key trial')
     large.add_argument('--scan-revision', choices=('reload', 'stale-control'),
                        help='replace the saved folder and server while the manual scan editor remains open')
     large.add_argument('--filter-entry', choices=('separated', 'newline-control'),
@@ -1237,11 +1285,12 @@ def main():
     parser.add_argument('--check-grant-label', action='store_true', help='check a real Documents grant in the folder editor and Overview')
     parser.add_argument('--patched-documents', type=Path,
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
+    parser.add_argument('--isolated-key-import', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.first_folder_album or args.named_mirror or args.library_mirror:
         args.real_server = True
-    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.overlapping_uploads or args.scan_revision) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
         parser.error('the selected test runs its own configured editor and worker')
@@ -1249,9 +1298,24 @@ def main():
                                 args.real_server, args.check_startup_settings, args.check_permission_draft,
                                 args.check_album_failure, args.check_final_inventory, args.patched_documents]):
         parser.error('--check-logs runs its own configured editor and worker')
+    if args.key_display_import and not args.key_display:
+        parser.error('--key-display-import requires --key-display')
+    if args.key_display_import and not args.private_session and not args.isolated_key_import:
+        from gnome_exclusions import isolated_desktop
+        return isolated_desktop(args.exe, args.output, args.key_display_import, '/signed-donor',
+                                ['--key-display', args.key_display, '--key-display-import', '/signed-donor', '--isolated-key-import'])
     if args.private_session:
-        return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision)
+        try:
+            return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
+                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import)
+        except Exception as error:
+            if args.key_display:
+                import traceback
+                frames = traceback.extract_tb(error.__traceback__)
+                report = {'errorType': type(error).__name__, 'frames': [
+                    f'{Path(f.filename).name}:{f.lineno} {f.name}' for f in frames]}
+                (args.output / 'failure.json').write_text(json.dumps(report, indent=2) + '\n')
+            raise
     if args.check_final_inventory and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft or args.check_album_failure):
         parser.error('--check-final-inventory runs its own configured editor and worker')
     if args.check_album_failure and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft):
@@ -1298,6 +1362,11 @@ def main():
             cmd.extend(['--new-folder-scope', args.new_folder_scope])
         if args.overlapping_uploads:
             cmd.extend(['--overlapping-uploads', args.overlapping_uploads])
+        if args.key_display:
+            cmd.extend(['--key-display', args.key_display])
+            if args.key_display_import:
+                cmd.extend(['--key-display-import', str(args.key_display_import.resolve(strict=True))])
+                env.update(FLATPAK_USER_DIR=str(work / 'flatpak-user'), FLATPAK_SYSTEM_DIR=str(work / 'flatpak-system'))
         if args.scan_revision:
             cmd.extend(['--scan-revision', args.scan_revision])
         if args.filter_entry:
@@ -1334,7 +1403,8 @@ def main():
             service.parent.mkdir(parents=True)
             service.write_text(f'[D-BUS Service]\nName=org.freedesktop.portal.Documents\nExec={launcher}\n')
             cmd.extend(['--patched-documents', str(binary)])
-        with (args.output / 'private-session.log').open('w') as log:
+        session_log = (work if args.key_display else args.output) / 'private-session.log'
+        with session_log.open('w') as log:
             try:
                 subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=280 if args.check_tray or args.first_folder_album or args.named_mirror or args.library_mirror else 180)
             finally:

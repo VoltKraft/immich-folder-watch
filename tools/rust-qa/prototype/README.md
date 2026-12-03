@@ -217,6 +217,25 @@ Add `--native-worker` to the DVD to exercise the native file watcher, online
 and offline status changes, removal of an asset from a single album and
 operation progress across three batches.
 
+## Show the saved API key on GNOME
+
+Run the [ordinary desktop observer](gnome_key_display.py) with the extracted
+Linux x64 package and a fresh output directory for each trial.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --output "$out/gnome-key-display" --key-display saved
+```
+
+For the import trial, add `--key-display-import` and the path to the
+`run/resumed-profile` directory from the signed `cbf4e11` Flatpak
+[repeat-import trial](shipping-handover/README.md#import-an-updated-net-profile-on-gnome).
+The observer verifies the donor fingerprint before it imports the YAML and
+SQLite history. It starts the registered Rust desktop normally. Compare
+the saved value after reopening, the unsaved replacement, and the explicit
+reload after an external edit. Each run uses a private GNOME session.
+The earlier `8ebadc8` control uses `--key-display replacement-control`.
+
 ## Manual scan with externally saved settings
 
 Use the [private GNOME desktop](gnome_desktop.py) with the packaged editor.

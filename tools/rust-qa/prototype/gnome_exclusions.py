@@ -94,10 +94,14 @@ def main():
     parser.add_argument('--shipping-db', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    desktop = args.desktop.resolve(strict=True)
+    isolated_desktop(args.desktop, args.output, args.shipping_db, '/shipping.db', ['--imported-exclusions', '/shipping.db'])
+
+
+def isolated_desktop(exe, destination, fixture, mounted_name, arguments):
+    desktop = exe.resolve(strict=True)
     worker = desktop.with_name('immich-folder-watch-worker').resolve(strict=True)
-    source_db = args.shipping_db.resolve(strict=True)
-    output = args.output.resolve()
+    source = fixture.resolve(strict=True)
+    output = destination.resolve()
     output.mkdir(parents=True, mode=0o700)
     # Keep the host Flatpak session outside the test and create a private root
     # whose ownership the ordinary importer can validate.
@@ -109,10 +113,10 @@ def main():
                     '--dev', '/dev', '--dev-bind-try', '/dev/dri', '/dev/dri', '--proc', '/proc',
                     '--ro-bind', '/sys', '/sys', '--tmpfs', '/tmp', '--dir', '/run', '--dir', '/var',
                     '--ro-bind', filters.HERE, '/prototype', '--ro-bind', desktop, '/portable/immich-folder-watch',
-                    '--ro-bind', worker, '/portable/immich-folder-watch-worker', '--ro-bind', source_db, '/shipping.db',
+                    '--ro-bind', worker, '/portable/immich-folder-watch-worker', '--ro-bind', source, mounted_name,
                     '--bind', output, '/evidence', '--chdir', '/tmp', '--', '/usr/bin/python3', '-B',
                     '/prototype/gnome_desktop.py', '--exe', '/portable/immich-folder-watch',
-                    '--output', '/evidence', '--imported-exclusions', '/shipping.db'], check=True, timeout=215)
+                    '--output', '/evidence', *arguments], check=True, timeout=215)
 
 
 if __name__ == '__main__':
