@@ -97,7 +97,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -262,7 +262,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             import gnome_final_inventory
             roots = gnome_final_inventory.prepare(exe, work, peer)
             profile = work / 'profile'
-        if check_logs:
+        if check_logs or check_appearance:
             import gnome_logs
             gnome_logs.prepare(exe, profile, media, url)
         command_line = [str(exe)] if imported_exclusions or key_import else [str(exe), '--profile', str(profile)]
@@ -465,6 +465,11 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
 
         def show_editor():
             subprocess.run([str(exe), '--profile', str(profile)], env=desktop_env, timeout=12, check=True)
+        if check_appearance:
+            import gnome_appearance
+            gnome_appearance.verify(app, exe, profile, peer, output, control, click, focus_editor,
+                                    picture, worker_pid, wait_for)
+            return
         if key_display:
             from types import SimpleNamespace
             def reopen_key_app():
@@ -1302,6 +1307,8 @@ def main():
     parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
+    large.add_argument('--check-appearance', action='store_true',
+                       help='observe the active GNOME editor as light, dark and high contrast settings change')
     large.add_argument('--large-deletion', choices=('trash', 'preserve'),
                        help="observe the 257th photo on the grouped album's live desktop and on watcher restart")
     large.add_argument('--large-album-unassign', choices=('recover', 'preserve'),
@@ -1351,7 +1358,7 @@ def main():
     if args.private_session:
         try:
             return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry)
+                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance)
         except Exception as error:
             if args.key_display:
                 import traceback
@@ -1404,6 +1411,9 @@ def main():
             cmd.append('--check-album-failure')
         if args.check_final_inventory:
             cmd.append('--check-final-inventory')
+        if args.check_appearance:
+            env['GSETTINGS_BACKEND'] = 'dconf'
+            cmd.append('--check-appearance')
         if args.check_logs:
             cmd.extend(['--check-logs', args.check_logs])
         if args.new_folder_scope:

@@ -15,6 +15,7 @@ CFG_SKIPPED = {
     "x86_64-unknown-linux-gnu": {
         "apps/immich-folder-watch/src/worker/legacy_import/windows.rs",
         "desktop/src/platform_windows.rs",
+        "desktop/src/platform_windows/appearance.rs",
         "desktop/src/platform_windows/instance.rs",
         "desktop/src/platform_windows/tray.rs",
         "crates/desktop-platform-log/src/windows.rs",

@@ -169,6 +169,9 @@ For [transfer history after the server reply](tools/rust-qa/prototype/README.md#
 compare the previous worker's two SQLite commits with a refused mapping on
 the current package. Check both the upload and the published download on
 GNOME Linux x64 and the local Windows x64 guest.
+For system color changes, run the [GNOME appearance trial](tools/rust-qa/prototype/gnome_appearance.py)
+and the [Windows contrast trial](tools/rust-qa/prototype/shipping-handover/windows/contrast.py)
+with the packaged desktops. Check the original window across theme changes and restoration.
 For the [GNOME Open logs test](tools/rust-qa/prototype/gnome_logs.py), check
 the previous session's exact activity line and one new upload in the same
 open window, with the original watcher and an unsaved edit. Compare the

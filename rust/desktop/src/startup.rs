@@ -1,5 +1,6 @@
 //! A failed import selection has no profile of its own for tray or IPC election.
 use crate::{
+    appearance::EditorUi as _,
     controller::ImportOffer,
     platform::{Command, Desktop},
 };
@@ -47,7 +48,7 @@ pub(super) fn retry(detail: String) -> Result<bool, eframe::Error> {
         "Immich Folder Watch",
         options,
         Box::new(move |cc| {
-            crate::install_fonts(&cc.egui_ctx);
+            crate::configure_window(cc);
             Ok(Box::new(Problem {
                 detail,
                 retry,
@@ -200,7 +201,7 @@ impl eframe::App for ImportDialog {
                 if let Some(error) = &self.detail { ui.colored_label(ui.visuals().error_fg_color, error); }
             });
             if self.progress.pending.is_some() { ui.spinner(); ui.label(text("Importing profile…")); }
-            ui.add_enabled_ui(self.progress.pending.is_none(), |ui| ui.horizontal_wrapped(|ui| {
+            ui.available_ui(self.progress.pending.is_none(), |ui| ui.horizontal_wrapped(|ui| {
                 if let Some(offer) = &self.offer
                     && ui.button(text(confirm)).clicked() {
                     let (send, receive) = mpsc::channel();
@@ -251,7 +252,7 @@ pub(super) fn import(
         "Immich Folder Watch",
         dialog_options([660., 350.]),
         Box::new(move |cc| {
-            crate::install_fonts(&cc.egui_ctx);
+            crate::configure_window(cc);
             dialog.desktop.borrow_mut().attach(cc);
             Ok(Box::new(dialog))
         }),

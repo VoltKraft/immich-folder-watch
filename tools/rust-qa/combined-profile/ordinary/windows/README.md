@@ -55,6 +55,16 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `7ae4fb7`, changes to the safe-fs library and its Linux and Windows
+adapters affected three hashes. Selections built from the retained inputs
+and from fresh source archives agreed on all 20 files, including all 82
+Windows x64 source entries. Their receipt SHA-256 is
+`a71bbf279c11668bfa2a0d59a41f01c5866577989071157e444fbc81f8188ffe`.
+The tray compiler also consumes the [inventory worker inputs](../../../performance/worker-inputs.json).
+Two offline builds produced the same Linux inventory worker, SHA-256
+`03d7a98fadf2acbe70ab7dab97590b9e67fc479f54c46f5c2e5f3e6cfc1cbc4a`.
+See `artifacts/rust/prototype/7ae4fb7/combined-selection/{verified,worker-rebuild}.json`.
+
 At `b74fa23` two independent offline selections reproduced all 20 files
 after the shared YAML model exposed its invariant lowercase mapping. The
 receipt SHA-256 is `bd26569eb9f3ff1272728081e95c1065f05c90a8c1cc4fba9ecf847c94add448`.

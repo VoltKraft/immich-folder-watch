@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Apply Windows contrast colors to the Rust editor and profile import dialogs, including changes made while a window is open.
 - Refresh the open Rust session log as the worker records transfers. Live file errors and progress paths mask the configured API key.
 - Use the current upload's Immich ID when assigning a replacement photo to another overlapping folder's album before local cleanup. Keep the replacement if that assignment fails.
 - Retry local removal after a verified upload when a folder becomes writable or a file is unlocked. The Rust watcher shows the recorded transfer time and checks the current file against Immich again before removing it.

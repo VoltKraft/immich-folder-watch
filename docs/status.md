@@ -2,6 +2,20 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Windows contrast themes and x64 compiler inputs
+
+The previous portable Windows editor at `7ae4fb7` retained its ordinary
+palette under two Windows Server 2025 contrast themes. The local guest
+observed the same label, selected tab and disabled button through both
+switches and the return to ordinary mode. The Rust desktop now reads
+the system colors for its editor and profile dialogs. Four egui render
+tests cover selection, disabled text, numeric entry, hover and restoration.
+Native package results are pending.
+
+The Windows x64 combined compiler rejected three stale safe-fs source
+hashes. Two independent source selections and two inventory worker builds
+agreed on their replacements. [Build inputs](../tools/rust-qa/combined-profile/ordinary/windows/README.md#reproduce-or-update-the-source-index).
+
 ### Live activity in the open session log
 
 The portable x64 desktop at `7ae4fb7` displays newly saved transfers

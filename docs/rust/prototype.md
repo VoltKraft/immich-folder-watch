@@ -654,8 +654,9 @@ errors on the overview show the original folder path once the portal identifies
 it. Until then the overview shows the access path. Saved settings and worker
 logs keep the grant path. Some Documents portal versions lack shared
 file locks. If the worker reports this error, select the original folder
-directly in the unpacked desktop. On Windows the portable editor uses its
-ordinary palette in high-contrast mode. Start at login is available under
+directly in the unpacked desktop. On Windows the portable editor and profile
+import dialogs follow the active Windows contrast theme. Changing themes
+updates the open window. Start at login is available under
 Settings and is initially off.
 
 The repository [status record](../status.md) tracks the observed desktop results,

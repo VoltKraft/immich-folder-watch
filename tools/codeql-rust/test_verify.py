@@ -10,6 +10,7 @@ SHARED_PATH = "rust/crates/ifw-persistence/src/config_yaml/sources.rs"
 WINDOWS_ONLY = {
     "rust/apps/immich-folder-watch/src/worker/legacy_import/windows.rs",
     "rust/desktop/src/platform_windows.rs",
+    "rust/desktop/src/platform_windows/appearance.rs",
     "rust/desktop/src/platform_windows/instance.rs",
     "rust/desktop/src/platform_windows/tray.rs",
     WINDOWS_PATH,
@@ -44,6 +45,7 @@ LINUX_ONLY = {
 }
 TRACKED = WINDOWS_ONLY | LINUX_ONLY | {
     SHARED_PATH,
+    "rust/desktop/src/appearance.rs",
     "rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs",
     "rust/apps/immich-folder-watch/src/worker/legacy_import/successor.rs",
     "rust/crates/safe-fs/src/unlink_windows.rs",

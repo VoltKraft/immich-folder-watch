@@ -1,5 +1,12 @@
 # Local x64 Linux prototype
 
+Run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --check-appearance`
+to check the editor with GNOME's light, dark and high-contrast settings.
+The [observer](gnome_appearance.py) switches themes inside the private
+session, reads the Settings portal and compares the visible connection
+label and panel in PipeWire frames. A synthetic photo should upload once
+and the same watcher should survive each switch.
+
 Run [the remote polling trial](remote_poll.py) with the extracted worker.
 It refuses the Socket.IO routes and adds a photo at the private peer after
 the initial inventory. A mixed profile uses a 120-second local batch

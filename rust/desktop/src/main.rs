@@ -2,6 +2,7 @@
 #![deny(unsafe_code)]
 
 mod app;
+mod appearance;
 mod autostart;
 mod controller;
 mod language;
@@ -125,7 +126,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     .window_handle()
                     .is_ok_and(|h| matches!(h.as_raw(), RawWindowHandle::Wayland(_)));
                 state.borrow_mut().mapped(cc, wayland);
-                install_fonts(&cc.egui_ctx);
+                configure_window(cc);
                 Ok(Box::new(window::Window(
                     state,
                     wayland && mailbox.load(std::sync::atomic::Ordering::Acquire),
@@ -139,7 +140,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-fn install_fonts(ctx: &egui::Context) {
+fn configure_window(cc: &eframe::CreationContext<'_>) {
+    #[cfg(windows)]
+    platform_windows::install_appearance(cc);
+    let ctx = &cc.egui_ctx;
     use egui::FontFamily::{Monospace, Proportional};
     let mut fonts = egui::FontDefinitions::empty();
     for (name, bytes, families) in [

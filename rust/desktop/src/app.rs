@@ -1,3 +1,4 @@
+use crate::appearance::EditorUi as _;
 use crate::controller::{self, Action, Event, Running};
 use crate::model::{
     AlbumSuggestion, Draft, TrayStatus, check_summary, media_summary, permissions_state,
@@ -1011,7 +1012,7 @@ impl App {
         }
         if count == 0
             && ui
-                .add_enabled(
+                .available(
                     self.can_edit(),
                     egui::Button::new(tr(ui, "Add watched folder")),
                 )
@@ -1026,7 +1027,7 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             if watch {
                 if ui
-                    .add_enabled(!self.stopping, egui::Button::new(tr(ui, "Stop watching")))
+                    .available(!self.stopping, egui::Button::new(tr(ui, "Stop watching")))
                     .clicked()
                 {
                     self.paused = true;
@@ -1039,14 +1040,14 @@ impl App {
             } else {
                 let ready = self.running.is_none() && !self.dirty && has_connection && count > 0;
                 if ui
-                    .add_enabled(ready, egui::Button::new(tr(ui, "Start watching")))
+                    .available(ready, egui::Button::new(tr(ui, "Start watching")))
                     .clicked()
                 {
                     self.paused = false;
                     self.start(ui.ctx(), Action::Watch);
                 }
                 if ui
-                    .add_enabled(ready, egui::Button::new(tr(ui, "Scan once")))
+                    .available(ready, egui::Button::new(tr(ui, "Scan once")))
                     .clicked()
                 {
                     self.start(ui.ctx(), Action::Scan);
@@ -1054,7 +1055,7 @@ impl App {
             }
         });
         if let Some(active) = &self.active_transfer {
-            ui.strong(tr(ui, active.label));
+            ui.strong_label(tr(ui, active.label));
             ui.label(active.file_name());
             ui.label(format!(
                 "({} {} {})",
@@ -1063,7 +1064,7 @@ impl App {
                 active.total
             ));
         } else if let Some((error, counts)) = &self.sync_error {
-            ui.strong(tr(ui, "Sync error"));
+            ui.strong_label(tr(ui, "Sync error"));
             #[cfg(target_os = "linux")]
             let error = self.folder_labels.sync_error(
                 error,
@@ -1084,7 +1085,7 @@ impl App {
         }
         if let Some(summary) = &self.transfer {
             ui.add_space(8.0);
-            ui.strong(tr(ui, "Last scan"));
+            ui.strong_label(tr(ui, "Last scan"));
             ui.label(summary);
         }
         ui.add_space(16.0);
@@ -1124,7 +1125,7 @@ impl App {
             #[cfg(target_os = "linux")]
             let path = self.folder_labels.display(path).unwrap_or(path);
             let label = if path.is_empty() { "New folder" } else { path };
-            ui.selectable_value(&mut self.selected, Some(index), tr(ui, label));
+            ui.choose(&mut self.selected, Some(index), tr(ui, label));
         }
         let Some(index) = self.selected else {
             return;
@@ -1144,7 +1145,7 @@ impl App {
             let portal_label: Option<&str> = None;
             if let Some(mut label) = portal_label {
                 let title = ui.label(tr(ui, "Local folder"));
-                ui.add(
+                ui.text_edit(
                     egui::TextEdit::singleline(&mut label)
                         .id_salt("path")
                         .desired_width(f32::INFINITY),
@@ -1244,7 +1245,7 @@ impl App {
             "Enter API key"
         };
         let key_changed = ui
-            .add(
+            .text_edit(
                 egui::TextEdit::singleline(&mut draft.replacement_key)
                     .id(egui::Id::unique("credential-field"))
                     .password(!matches!(self.key_display, KeyDisplay::Replacement))
@@ -1278,9 +1279,10 @@ impl App {
             can_show_replacement
         };
         if ui
-            .add_enabled(
+            .check(
                 can_reveal && !self.quit_after_work,
-                egui::Checkbox::new(&mut show, tr(ui, "Show API key")),
+                &mut show,
+                tr(ui, "Show API key"),
             )
             .changed()
         {
@@ -1343,7 +1345,7 @@ impl App {
         ui.add_space(12.0);
         let ready = self.inspection.is_none() && (self.running.is_none() || self.watching());
         if ui
-            .add_enabled(
+            .available(
                 ready,
                 egui::Button::new(tr(
                     ui,
@@ -1364,7 +1366,7 @@ impl App {
         }
         if self.dirty
             && ui
-                .add_enabled(ready, egui::Button::new(tr(ui, "Check edited connection")))
+                .available(ready, egui::Button::new(tr(ui, "Check edited connection")))
                 .clicked()
         {
             self.start(ui.ctx(), Action::CheckDraft);
@@ -1403,7 +1405,7 @@ impl App {
                 } else if permissions_state(result) == "Warning" {
                     ui.colored_label(ui.visuals().warn_fg_color, summary);
                 } else {
-                    ui.strong(summary);
+                    ui.strong_label(summary);
                 }
                 if let Some(reason) = diagnostic {
                     ui.colored_label(
@@ -1442,7 +1444,7 @@ impl App {
                                 (row["name"].as_str(), row["state"].as_str())
                             {
                                 ui.horizontal_wrapped(|ui| {
-                                    ui.strong(format!("{} · {}", name, tr(ui, state)));
+                                    ui.strong_label(format!("{} · {}", name, tr(ui, state)));
                                     if let Some(required) = row["required"].as_bool() {
                                         ui.label(tr(
                                             ui,
@@ -1492,9 +1494,10 @@ impl App {
         if let Some(Ok(value)) = &self.autostart {
             let mut checked = *value;
             if ui
-                .add_enabled(
+                .check(
                     self.autostart_request.is_none(),
-                    egui::Checkbox::new(&mut checked, tr(ui, "Start in background at login")),
+                    &mut checked,
+                    tr(ui, "Start in background at login"),
                 )
                 .changed()
             {
@@ -1506,7 +1509,7 @@ impl App {
                 format!("Login startup: {error}"),
             );
             if ui
-                .add_enabled(
+                .available(
                     self.autostart_request.is_none(),
                     egui::Button::new(tr(ui, "Check login startup again")),
                 )
@@ -1608,7 +1611,7 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 let label = ui.label(tr(ui, label));
                 if ui
-                    .add(egui::DragValue::new(&mut value).range(1..=i32::MAX))
+                    .number_edit(egui::DragValue::new(&mut value).range(1..=i32::MAX))
                     .labelled_by(label.id)
                     .changed()
                 {
@@ -1618,7 +1621,7 @@ impl App {
             });
         }
         ui.add_space(12.0);
-        ui.strong(tr(ui, "Profile directory"));
+        ui.strong_label(tr(ui, "Profile directory"));
         let path = self
             .profile
             .as_ref()
@@ -1633,9 +1636,9 @@ impl App {
             .unwrap_or_else(|| "Default prototype profile".into());
         ui.label(path);
         ui.separator();
-        ui.strong(tr(ui, "Updates"));
+        ui.strong_label(tr(ui, "Updates"));
         if ui
-            .add_enabled(
+            .available(
                 self.update_check.is_none(),
                 egui::Button::new(tr(ui, "Check for updates")),
             )
@@ -1738,7 +1741,7 @@ impl eframe::App for App {
                     Page::Settings,
                 ] {
                     if ui
-                        .selectable_value(&mut self.page, page, tr(ui, page.title()))
+                        .choose(&mut self.page, page, tr(ui, page.title()))
                         .changed()
                     {
                         self.key_display = KeyDisplay::Hidden;
@@ -1785,13 +1788,13 @@ impl eframe::App for App {
                     ui.label(tr(ui, &self.status));
                 }
                 if self.dirty {
-                    ui.strong(tr(ui, "Unsaved changes"));
+                    ui.strong_label(tr(ui, "Unsaved changes"));
                 }
                 if self.dirty
                     && self.page != Page::Connection
                     && (self.running.is_none() || self.watching())
                     && ui
-                        .add_enabled(
+                        .available(
                             !self.stopping && self.picker.is_none() && self.inspection.is_none(),
                             egui::Button::new(tr(ui, "Save and apply")),
                         )
@@ -1800,7 +1803,7 @@ impl eframe::App for App {
                     self.start(ui.ctx(), Action::Apply);
                 }
                 if ui
-                    .add_enabled(
+                    .available(
                         self.dirty
                             && self.running.is_none()
                             && self.picker.is_none()
@@ -1815,7 +1818,7 @@ impl eframe::App for App {
                     self.command(ui.ctx(), Command::Quit);
                 }
                 if ui
-                    .add_enabled(
+                    .available(
                         self.draft.is_some()
                             && !self.show_log
                             && self.log_query.is_none()
@@ -1869,7 +1872,7 @@ impl eframe::App for App {
                     if self.page == Page::Overview {
                         self.overview(ui);
                     } else {
-                        ui.add_enabled_ui(self.can_edit(), |ui| match self.page {
+                        ui.available_ui(self.can_edit(), |ui| match self.page {
                             Page::Folders => self.folders(ui, frame),
                             Page::Connection => self.connection(ui),
                             Page::Settings => self.settings(ui),
@@ -1929,13 +1932,13 @@ impl eframe::App for App {
                         .stick_to_bottom(true)
                         .show(ui, |ui| {
                             if !self.log.is_empty() {
-                                ui.strong(tr(ui, "Desktop messages"));
+                                ui.strong_label(tr(ui, "Desktop messages"));
                             }
                             for line in &self.log {
                                 ui.label(tr(ui, line));
                             }
                             if !self.previous_log.is_empty() {
-                                ui.strong(tr(ui, "Worker activity"));
+                                ui.strong_label(tr(ui, "Worker activity"));
                             }
                             for line in &self.previous_log {
                                 ui.label(tr(ui, line));
@@ -1982,7 +1985,7 @@ fn text_field(
 
 fn edit_text(ui: &mut Ui, text: &mut String, key: &str, label: &str, hint: &str) -> egui::Response {
     let label = ui.label(tr(ui, label));
-    ui.add(
+    ui.text_edit(
         egui::TextEdit::singleline(text)
             .id_salt(key)
             .hint_text(tr(ui, hint))
@@ -1995,7 +1998,7 @@ fn toggle(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &str) 
     let Some(Value::Bool(value)) = object.get_mut(key) else {
         return false;
     };
-    ui.checkbox(value, tr(ui, label)).changed()
+    ui.check(true, value, tr(ui, label)).changed()
 }
 
 fn choice(
@@ -2017,9 +2020,7 @@ fn choice(
         .selected_text(tr(ui, selected))
         .show_ui(ui, |ui| {
             for &(entry, title) in choices {
-                if ui
-                    .selectable_label(entry == value.as_str(), tr(ui, title))
-                    .clicked()
+                if ui.option(entry == value.as_str(), tr(ui, title)).clicked()
                     && entry != value.as_str()
                 {
                     *value = entry.to_owned();
@@ -2049,7 +2050,7 @@ fn list_field(ui: &mut Ui, object: &mut Map<String, Value>, key: &str, label: &s
     };
     let label = ui.label(tr(ui, label));
     let field = ui
-        .add(
+        .text_edit(
             egui::TextEdit::multiline(&mut text)
                 .id_salt(key)
                 .desired_rows(2)

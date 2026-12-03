@@ -426,6 +426,36 @@ trial reopened both saved directories in Explorer and retained the original
 `8986b8beed7706bf0ad1076a9a59ce3c7a5a14c9380f343d3bfd136a01c1bfc3` and
 `e48c87461d02b8e12783fb52e0f62b3f5e7eaff262addf3aab73c0ec44a05148`.
 
+### Change the Windows contrast theme with the editor open
+
+Use the offline Windows Server 2025 x64 guest, a fresh OS and firmware
+overlay, the standard console account and 2048 MiB RAM. Prepare the DVD
+from an exact portable desktop and worker pair and run `D:\run.cmd`.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+python3 -B "$tests/real_immich.py" "$portable_zip" "$out" --contrast fixed
+python3 -B "$tests/powercut_host.py" "$out" "$retired_overlay_control"
+```
+
+The [native observer](contrast.py) opens the ordinary desktop with an empty
+private profile. While the same Connection page and window are visible,
+Windows switches between ordinary colors, its installed dark `hc1.theme`,
+its light `hcwhite.theme` and the ordinary baseline. The guest verifies the
+foreground HWND and UI Automation bounds for the static **Immich API URL**
+label, selected **Connection** tab and disabled **Save changes** button.
+It compares their visible background and glyph pixels with the six selected
+User32 color roles. The ink count excludes the button outline. The original
+three crop digests must match on return to ordinary mode. An overlay that
+originally had an empty high-contrast scheme name can remember the last
+named scheme while ordinary colors are active. The observer restores the
+original Windows theme, reads the eight system colors and enabled flag
+again, and leaves the original disks unchanged.
+
+Use `--contrast control` with `7ae4fb7`. The control showed the same
+light panel under both contrast themes. Its three control rasters were
+identical across all four observations.
+
 ### Follow a new Windows upload in the open session log
 
 Use a fresh overlay of the stopped Windows x64 test installation that

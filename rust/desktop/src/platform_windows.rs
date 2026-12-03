@@ -1,7 +1,16 @@
 //! Windows notification-area integration and per-profile desktop election.
 #![allow(unsafe_code)]
+pub(crate) mod appearance;
 mod instance;
 mod tray;
+
+pub(crate) fn install_appearance(cc: &eframe::CreationContext<'_>) {
+    if let Err(error) = appearance::attach(cc) {
+        eprintln!("Windows contrast observation unavailable: {error}");
+    }
+    cc.egui_ctx
+        .add_plugin(crate::appearance::Contrast::default());
+}
 
 pub(crate) fn system_german() -> bool {
     instance::german()
