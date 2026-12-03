@@ -19,6 +19,7 @@ WINDOWS_ONLY = {
     "rust/crates/safe-fs/src/watch_windows.rs",
     "rust/crates/safe-fs/src/watch_windows_overflow_test.rs",
     "rust/crates/desktop-platform-log/src/windows.rs",
+    "rust/crates/ifw-http/src/local_time/windows.rs",
     "rust/crates/ifw-http/src/windows_settings.rs",
     "rust/crates/ifw-persistence/src/recovery/settings_original.rs",
     "rust/crates/ifw-persistence/src/recovery/settings_publish_windows.rs",
@@ -37,6 +38,7 @@ LINUX_ONLY = {
     "rust/apps/immich-folder-watch/src/linux_legacy.rs",
     "rust/apps/immich-folder-watch/src/worker/recovery/mounts.rs",
     "rust/crates/ifw-http/src/digest_proxy.rs",
+    "rust/crates/ifw-http/src/local_time/linux.rs",
     "rust/crates/ifw-persistence/src/recovery/settings_publish.rs",
     "rust/crates/ifw-persistence/tests/recovery_set/settings_publish.rs",
     "rust/crates/safe-fs/src/linux.rs",
@@ -45,6 +47,7 @@ LINUX_ONLY = {
 }
 TRACKED = WINDOWS_ONLY | LINUX_ONLY | {
     SHARED_PATH,
+    "rust/crates/ifw-http/src/local_time.rs",
     "rust/desktop/src/appearance.rs",
     "rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs",
     "rust/apps/immich-folder-watch/src/worker/legacy_import/successor.rs",
