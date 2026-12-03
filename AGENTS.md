@@ -215,6 +215,11 @@ Check the selected page, current error, unsaved draft and original watcher.
 On GNOME also click the [album permission warning](tools/rust-qa/prototype/gnome_access_notification.py)
 and verify the denied permission on Connection.
 Exercise [independent profiles and notification-service restart](tools/rust-qa/prototype/notification_profiles.py).
+For a delivery failure, verify the running watcher and unsaved draft while
+[GNOME](tools/rust-qa/prototype/gnome_notification_delivery.py) or
+[Windows x64](tools/rust-qa/prototype/shipping-handover/windows/notification_delivery.py)
+refuses a notice. Check the editor after the next accepted notice and
+exercise [invalid and late service replies](tools/rust-qa/prototype/notification_replies.py).
 For the [GNOME Open logs test](tools/rust-qa/prototype/gnome_logs.py), check
 the previous session's exact activity line and one new upload in the same
 open window, with the original watcher and an unsaved edit. Compare the

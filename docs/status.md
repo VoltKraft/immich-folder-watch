@@ -2,6 +2,109 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### When the desktop cannot send a notification
+
+The [prototype](rust/prototype.md) at
+`1d0074113277d51f0a44d642b03950c187c07bc6` reports a rejected
+notification on every editor page. An accepted later notification clears
+the message. The delivery state belongs to the running editor. It survives
+hiding the window, switching pages and successful file transfers.
+
+Extract the entire archive and follow the [local launch instructions](rust/prototype.md).
+Both archives reproduced byte for byte from the compiler outputs.
+
+| Platform | Archive under `artifacts/rust/prototype/1d00741/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `f2e7f9f5813e06ffb0efd4a96604fe991a4b5cac74470034740b0c2a6ba1f948` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `d69fc1760d4e48351314e6af7da4e55b4242d7e002f807f55205bc1bb2f0ec1c` |
+
+The GNOME Shell 51.1 trial denied only the editor's notification request on
+its private session bus. Connection still showed the specific
+`album.update` denial. The watcher downloaded the newly published
+36-byte original once while the editor retained the unsaved logging change.
+Restoring the bus policy left the message in place. The same editor's
+next successful manual scan produced a visible Shell notification and
+cleared the message. The original file identity, SQLite mapping and transfer
+clock survived restart. GNOME then displayed a new permission warning.
+The previous package received the same refusal and showed no delivery
+message. The [GNOME trial](../tools/rust-qa/prototype/gnome_notification_delivery.py)
+recorded both results in
+`artifacts/rust/prototype/{1d00741/gnome-delivery-refusal,49c8737/gnome-delivery-refusal-control}/result.json`.
+
+A separate private D-Bus service returned a zero ID, withheld a reply and
+released it after a later refusal. The running editor detected the timeout
+after 3.04 seconds. Settings and Folders remained usable and the obsolete
+reply left the failure visible. A new accepted ID cleared it. Removing and
+restoring the service worked in the same editor. The three-profile
+activation trial also passed after the service reused a numeric ID. See
+`artifacts/rust/prototype/1d00741/{notification-replies-tabs,profile-notifications}/result.json`.
+
+The local 2 GiB Windows Server 2025 x64 VM returned a real rejection from
+`Shell_NotifyIconW` while its user shell restarted. The same editor showed
+the delivery message and the separate failed permission check. The original
+watcher downloaded one 65-byte photo and the editor retained the logging
+draft. Explorer showed the requested scan completion in that session and
+the message cleared. After a cold start, Explorer displayed a new permission
+warning and the NTFS file identity, mapping and clock were intact. The old
+package logged the rejection and kept syncing without displaying the delivery
+message. See the [Windows procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#a-windows-desktop-notification-was-refused)
+and `artifacts/rust/local-windows-server-2025-x64/20261203/{notification-delivery-fixed-1d00741-04,notification-delivery-control-49c8737-01}/`.
+
+One Windows limitation from source review remains. While the tray context
+menu is held open, outgoing notifications wait for it to close. The editor
+and its separate worker process continue running.
+
+The GNOME first launch against Immich 3.4.2 left exactly one 378-byte
+original after restarting. Both action tests opened the original editor on
+the specific synchronization or permission diagnosis. The signed .NET
+Flatpak profile passed the guided switch and reopen checks with the new
+desktop and worker. See `artifacts/rust/prototype/1d00741/` under
+`gnome-first-launch-immich`, `gnome-click-sync`, `gnome-click-access`
+and `gnome-guided-dotnet-final`.
+
+On the local Windows Server 2025 x64 VM, clicking a real synchronization
+warning opened Overview in the hidden editor. Its original watcher
+finished the download after the test peer recovered. The separate guided
+switch from WPF preserved the 47-byte photo and its NTFS file ID. The
+first Rust inventory found it unchanged. One new upload followed, and
+the next launch reported two unchanged files and zero failures.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/` under
+`notification-action-fixed-1d00741-01` and `guided-import-1d00741-reserve-01`.
+
+The Windows first launch against Immich 3.4.2 uploaded one original.
+After restart the editor reported one unchanged file. In the named mirror
+a second local photo uploaded once and an independently published original
+downloaded once. The next launch reported three unchanged files, zero
+failures and no repeat transfers. The VM shut down cleanly. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/shared-album-spot-1d00741-01/verified.json`.
+
+All 31 Rust desktop tests and seven shipping Linux .NET notification
+reference tests passed. The Rust desktop also passed formatting and Clippy.
+See `artifacts/rust/prototype/notification-delivery-qa/`.
+
+The [Windows x64 WARP compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47219304238)
+also built both assessment executables. Its 82 selected inputs match
+the preceding qualification. The automatically triggered
+[ARM64 assessment](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47219304136)
+stopped at its older source index. The same five source hashes differ
+as in the preceding assessment. ARM64 requalification remains deferred.
+See `artifacts/rust/prototype/1d00741/combined-selection/verified.json`.
+
+The [CodeQL run for the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47219315386)
+accounted for all 199 tracked Rust sources under both target configurations.
+Windows reported zero findings. The Linux gate failed on the two previously
+deferred Digest proxy findings at lines 28 and 29 of `digest_proxy.rs`.
+The complete SARIF findings match those of `49c8737`, including the
+locations, messages, fingerprints and flows.
+See `artifacts/rust/prototype/1d00741/checks/hosted-1d00741-verified.json`.
+
+The next x64 prototype check concerns distinct problems in quick succession.
+The current five-minute limit is shared by permission warnings and
+synchronization warnings. A new permission loss can therefore stay silent
+after a folder error. Exercise this sequence and its reverse on each native
+desktop, preserving the limit for repeated reports of the same condition.
+See the [notification policy](rust/rw01-parity.md#notification-policy-selected-from-the-plan).
+
 ### Open the running editor from a synchronization warning
 
 The [prototype](rust/prototype.md) builds from
@@ -101,11 +204,8 @@ message, location and fingerprint. Only the rule's numeric position in the
 SARIF report changed. See
 `artifacts/rust/prototype/49c8737/checks/hosted-49c8737-verified.json`.
 
-The next x64 prototype task is to show a delivery problem in the editor
-when the desktop notification service rejects a request. Both native
-adapters currently write the rejection to standard error. Exercise a
-refusal while a folder keeps syncing, then restore the service and check
-delivery of the next warning. See the [notification policy](rust/rw01-parity.md#notification-policy-selected-from-the-plan).
+The subsequent [delivery failure trial](#when-the-desktop-cannot-send-a-notification)
+covers the previously missing editor state after a service rejects a request.
 
 ### Waiting for free space while other folders sync
 
