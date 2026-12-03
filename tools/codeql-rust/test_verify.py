@@ -32,6 +32,7 @@ LINUX_ONLY = {
     "rust/desktop/src/platform_linux/appearance.rs",
     "rust/desktop/src/platform_linux/appearance_style.rs",
     "rust/desktop/src/platform_linux/menu.rs",
+    "rust/desktop/src/platform_linux/notices.rs",
     "rust/desktop/src/platform_linux/watcher.rs",
     "rust/apps/immich-folder-watch/src/linux_launch_path.rs",
     "rust/apps/immich-folder-watch/src/worker/legacy_import/linux.rs",
