@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -55,11 +56,16 @@ def prepare(worker, home, media, peer, language='en'):
 
 
 def media_state(media):
-    paths = sorted(media.rglob('*'))
-    assert all(not p.is_symlink() and (p.is_file() or p.is_dir()) for p in paths), paths
-    files = {p.relative_to(media).as_posix(): dict(sha256=digest(p), length=p.stat().st_size,
-              fileId=p.stat().st_ino, mtimeNs=p.stat().st_mtime_ns) for p in paths if p.is_file()}
-    return dict(entries=[p.relative_to(media).as_posix() for p in paths], files=files)
+    entries, files = [], {}
+    for path in sorted(media.rglob('*')):
+        info = path.lstat()
+        name = path.relative_to(media).as_posix()
+        entries.append(name)
+        if stat.S_ISREG(info.st_mode):
+            files[name] = dict(sha256=digest(path), length=info.st_size, fileId=info.st_ino, mtimeNs=info.st_mtime_ns)
+        else:
+            assert stat.S_ISDIR(info.st_mode), path
+    return dict(entries=entries, files=files)
 
 
 def snapshot(database, media):

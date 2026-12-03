@@ -1342,3 +1342,42 @@ four seconds and recovered 6.019 seconds after space became available.
 The HTTP receipts and the post-restart file and database identities are
 in `reserve-retry-old-27e52c1-01/verified.json` in the same Windows
 evidence directory.
+
+A second run kept source 17 below reserve for 14.054 seconds. Its three
+responses arrived at 0, 10.059 and 12.061 seconds. The recovered download
+finished its response at 22.115 seconds. In the native desktop case of
+that run, the blocked destination received 79 responses in 20.181
+seconds. The receipt is `reserve-retry-old-27e52c1-02/verified.json`.
+
+On `a46f9ad`, each desktop requested the blocked original once while
+NTFS had 1,065,353,216 bytes available. The German desktop stayed below
+reserve for 19.455 seconds and the English desktop for 16.967 seconds.
+The other album supplied its photo 0.018 and 0.041 seconds after
+publication, respectively. Both desktop sessions kept the warning,
+including the blocked file's path, after the healthy transfer. The
+original watcher recovered 0.596 and 3.086 seconds after the filler
+was removed. Each cold start reopened both files with unchanged NTFS
+identities and no further transfers.
+
+The separate worker trial recorded one request from source 17 over
+14.090 seconds below reserve. Its next request succeeded 5.969 seconds
+after space was freed. The verified desktop and worker observations are
+in `reserve-retry-new-a46f9ad-02/verified.json`, SHA-256
+`e8584134fe3afb6dd2e1cd54d6131ed8435faf92b2f69ac54b5693404aa4ed30`.
+The report also identifies the first observation in
+`reserve-retry-new-a46f9ad-01/guest.json`. Its file reader encountered
+an NTFS sharing refusal while the product was publishing the healthy
+photo. The second observation waited for its SQLite mapping to commit
+before inspecting the bytes.
+
+The same ZIP passed the retired WPF 3.0.4 profile switch. The first
+Rust scan recognized the WPF original. The next scan uploaded one new
+photo, and the restarted editor reopened both files without a transfer. See
+`guided-import-a46f9ad-reserve-01/verified.json`.
+
+The local guest also synchronized with the isolated Immich 3.4.2 server
+through its serial relay. Two Windows uploads returned HTTP 201 and the
+independently published album original returned HTTP 200 exactly once.
+All three 378-byte originals retained their IDs, hashes and album
+memberships. After restarting the mirror, the editor reported three
+unchanged files. The receipt is `shared-album-spot-a46f9ad-01/verified.json`.

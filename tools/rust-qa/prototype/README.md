@@ -93,7 +93,9 @@ The [partial-download retry trial](download_reserve_partial_retry.py) lets one
 block reach disk before the last byte crosses the reserve. Each case recovers
 by increasing the available space, publishing a different asset at the same
 name, or serving a shorter original under the same ID. Check cleanup, the
-HTTP request times and the mapped bytes after restart. Use `--previous` to
+HTTP request times and the mapped bytes after restart. When space returns
+as another photo takes the only batch slot, check that the waiting photo
+is pending and the space warning clears. Use `--previous` to
 compare the repeated downloads by `27e52c1`.
 
 The [Immich 3.4.2 trial](reserve_retry_immich.py) accepts an independent local

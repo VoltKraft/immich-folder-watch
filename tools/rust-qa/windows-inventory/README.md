@@ -1,6 +1,6 @@
 # Windows inventory workload
 
-The paired Windows recorder stages the reviewed Rust GUI beside a native inventory worker on a disposable GitHub-hosted Windows x64 or ARM64 machine. The development workload reads one synthetic YAML configuration, verifies its owner token beneath `RUNNER_TEMP`, opens the configured directory by handle, and fingerprints each permitted JPEG by size and modification time. It makes two initial inventories and continues on the existing five-second reconciliation interval until the supervisor closes its pipe. The endpoint is an exclusively reserved local loopback port. There are no uploads. [Shared read-only inventory](../performance/worker/src/main.rs) · [Windows handle operations](../../../rust/crates/safe-fs/src/windows.rs)
+The paired recorder runs the reviewed Rust GUI and native inventory worker on the local Windows x64 VM. GitHub compiles their inputs. The development workload reads one synthetic YAML configuration, verifies its owner token beneath `RUNNER_TEMP`, opens the configured directory by handle, and fingerprints each permitted JPEG by size and modification time. It makes two initial inventories and continues on the existing five-second reconciliation interval until the supervisor closes its pipe. The endpoint is an exclusively reserved local loopback port. There are no uploads. [Shared read-only inventory](../performance/worker/src/main.rs) · [Windows handle operations](../../../rust/crates/safe-fs/src/windows.rs)
 
 The builder verifies the original Cargo manifest, lock and worker source checksum. It adapts configuration acquisition, the offline port and the startup barrier in an isolated build tree. All registry inputs come from the YAML assessment's checksum-bound filtered archive. Cargo resolves only previously reviewed packages and features on the native target, then runs frozen Clippy and a release build. The build receipt binds the compiled entry, source files, actual executables, ETW observer and dependency selection. The GUI starts its worker with a private inherited pipe. In regular desktop assessments the worker is disabled. [Staging and source checks](subject.py) · [Windows profile adapter](windows_profile.rs)
 
@@ -24,3 +24,10 @@ The native filesystem source must match the
 [shared worker input list](../performance/worker-inputs.json). Windows
 checks every current source file and records the list's digest with the build.
 The frozen inventory and its Cargo manifest and lock are checked independently.
+
+At `a46f9ad` the new free-space query on a held directory changed one of the
+23 inputs, `rust/crates/safe-fs/src/lib.rs`. Two clean offline builds of this
+revision on Fedora 45 x64 produced the same inventory worker, SHA-256
+`db8cade77b111b3ccc16583a871c82e63b7b0174db4fbe08063d5dcea7cfd511`.
+The Windows adapter staging tests passed with the updated input list.
+See `artifacts/rust/prototype/a46f9ad/inventory-qualification/measured.json`.

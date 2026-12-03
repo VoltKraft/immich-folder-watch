@@ -1,9 +1,10 @@
 """Observe two ordinary Windows download folders while one NTFS volume stays below reserve."""
 import argparse
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 import hashlib
 import json
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -49,8 +50,9 @@ def saved(database, paths, expected):
 def ready(database, path, asset):
     if not path.is_file():
         return False
-    state = free_space.fixture.snapshot(database, path.parent)
-    return any(row['asset_id'] == asset and row['status'] == 0 for row in state['mappings'])
+    # The published file can still be held with exclusive Windows sharing until its mapping commits.
+    with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as sql:
+        return sql.execute('SELECT 1 FROM sync_entries WHERE asset_id=? AND status=0', (asset,)).fetchone() is not None
 
 
 def trial(gui, worker, area, marker, language, previous):

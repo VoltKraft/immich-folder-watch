@@ -4,21 +4,108 @@
 
 ### Waiting for free space while other folders sync
 
-With one download per batch and repeated filesystem notifications, package
-`27e52c1` requested a blocked original 27 times in 12.5 seconds on Linux.
-The signed .NET 3.0.4 worker requested it twice. On the local Windows x64
-guest, the same Rust package requested a blocked original 74 times in
-18.8 seconds. Both Rust watchers received a photo on the other drive
-within a quarter of a second. See
-`artifacts/rust/prototype/27e52c1/reserve-retry/signed-and-worker.json` and
-`artifacts/rust/local-windows-server-2025-x64/20261203/reserve-retry-old-27e52c1-01/verified.json`.
+Unpack the complete archive from `artifacts/rust/prototype/a46f9ad/` and
+start the desktop following the [prototype guide](rust/prototype.md).
+Repacking each archive from the same compiler outputs reproduced its bytes.
 
-The revised watcher checks capacity at the affected destination every ten
-seconds. It records how far an interrupted original got before the reserve
-refused a write. The next check admits a transfer if those bytes now fit.
-It can also re-read a changed original after a minute if at least 1 GiB is
-available. A different asset selected for the same filename gets its own
-turn. See the [prototype guide](rust/prototype.md).
+| Platform | Package | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `a9e04544db1effd013cb3e6c35b4b5d6fcde199d9f56ebfaff0670ce7c7c4dba` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `138416ff47b145f8fd3f8320953da69ec2a1ebd1375cf8a8404359844a20c51b` |
+
+The packages were built from `a46f9ad34168511732be3b8ea53f49732ce73d67`.
+The watcher checks the affected drive about every ten seconds. An original
+that ran out of space partway through can retry once the known prefix fits.
+After a minute it can also discover that the original has become smaller,
+provided at least 1 GiB is free. Other folders keep their transfer slots.
+
+| Packaged desktop | Requests for the blocked original while below reserve | Independent album and recovery |
+| --- | --- | --- |
+| Local Windows Server 2025 x64, 2,048 MiB | One in 19.46 s (German), one in 16.97 s (English). The preceding package made 79 in 20.18 s. | The healthy photo was served within 0.05 s. The same watcher recovered 0.60 and 3.09 s after space was freed. |
+| GNOME Shell 51.1 x64 | One in 12.67 s with 14 filesystem changes. The preceding desktop made 13 in 12.75 s. | The second drive received the healthy photo in 1.04 s. The same watcher recovered the original 20.02 s after the first request. |
+
+Both editors showed the affected path and 1 GiB guidance in English and
+German. After restart the file identities, mappings and transfer clocks
+survived without another download. Windows source 17, on periodic scans,
+recovered 5.97 s after space was freed. One early Windows observer tried
+to hash the new NTFS file while its writer still held it. The repeated
+trial checked the committed row before reading the file. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/{reserve-retry-old-27e52c1-02,reserve-retry-new-a46f9ad-02}/verified.json`
+and `artifacts/rust/prototype/a46f9ad/{gnome-paced-reserve,gnome-download-free-space}/result.json`.
+
+With the Linux worker started directly, package `27e52c1` made 27 requests
+in 12.5 s. The new package requested the blocked original once before
+space returned despite 26 filesystem changes. Its healthy download arrived
+at 0.248 s. Under the same pressure the signed .NET 3.0.4 worker requested
+the blocked original twice and received the healthy photo at 10.02 s.
+The new periodic-source control also recovered in the same worker. See
+`artifacts/rust/prototype/27e52c1/reserve-retry/signed-and-worker.json`
+and `artifacts/rust/prototype/a46f9ad/{reserve-retry,reserve-retry-periodic}.json`.
+
+After a stream ran out of space at byte 81,921 the Linux watcher discarded
+the partial file. It retried 7.54 s after space was supplied. A new asset
+ID under the same name arrived in 1.05 s. A shorter original under the
+same ID arrived at 60.08 s. A fresh photo could take the only batch slot
+on recovery with one pending and zero failed downloads. Independent
+source review identified this last case before the builds. The seven
+.NET reserve and HTTP controls passed, as did download ordering,
+server-refusal recovery, album polling and 155 Rust tests. See
+`artifacts/rust/prototype/a46f9ad/{partial-retry,partial-retry-with-reports,reserve-stream,download-order,download-retry,remote-poll}.json`
+and `artifacts/rust/prototype/download-reserve-retry-qa/{native-worker.log,recovered-batch-slot.json}`.
+
+Against isolated Immich 3.4.2, the Linux worker uploaded an independent
+photo while the mirror waited. Removing the blocked photo from its album
+cleared the warning and retained the server original. A new ID published
+under the same name downloaded correctly. A fresh GNOME profile selected
+its folder in the native chooser and uploaded one 378-byte PNG. On Windows,
+two uploads and an independent album download produced the same three IDs,
+bytes and memberships after restart. See
+`artifacts/rust/prototype/a46f9ad/{reserve-immich.json,gnome-first-launch-immich/result.json}` and
+`artifacts/rust/local-windows-server-2025-x64/20261203/shared-album-spot-a46f9ad-01/verified.json`.
+
+The guided imports from the retired WPF and signed Flatpak 3.0.4 test
+profiles preserved the existing photo and its history. Each Rust desktop
+added a photo and reopened both mappings. Windows retained the first
+file's NTFS identity. The returning Linux .NET desktop read both rows.
+See `artifacts/rust/prototype/a46f9ad/gnome-guided-dotnet-final/result.json`
+and `artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-a46f9ad-reserve-01/verified.json`.
+
+CodeQL verified 198 sources per x64 configuration. All five changed Rust
+files were active in both. Windows had zero findings. The Linux gate
+failed on the two previously deferred Digest proxy findings at the MD5
+and SHA-256 calls. Both full result sets matched the preceding package.
+See `artifacts/rust/prototype/a46f9ad/checks/hosted-a46f9ad-verified.json`
+and the [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47201201550).
+
+Two Windows x64 assessment compilers initially rejected the changed
+`safe-fs/src/lib.rs`. Two independent resolutions reproduced all 20
+selection files. One of 82 Windows x64 project sources and one of 23
+inventory-worker inputs had changed. Commit `b1b0949` bound both checks
+to the verified inputs. Two clean Fedora 45 x64 builds produced the same
+inventory worker. A third build reproduced the previous worker. The four
+Windows adapter staging tests passed locally. See
+`artifacts/rust/prototype/a46f9ad/{combined-selection/verified.json,combined-selection/source-index-controls.json,inventory-qualification/measured.json}`.
+
+The [Windows x64 Explorer tray compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47205684319)
+passed the previously blocked step. Its compiler artifact contained all
+50 expected files and the 28 recorded compiler inputs matched the checkout.
+The [Windows x64 WARP compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47205684109)
+also passed. Its 15 outputs, seven selection files and 82 archived
+project sources matched the verified selection. See
+`artifacts/rust/prototype/a46f9ad/checks/b1b0949-assessments.json`.
+
+The [Plasma control](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47205683999)
+passed on Linux x64. Both architectures accepted the worker source
+receipt. The separate ARM64 test timed out waiting for its initial
+editor window. That desktop result remains open for the later candidate.
+
+The next x64 prototype task is opening the existing editor from a system
+warning with the window hidden. GNOME sent a generic failure message
+with an empty action list. Windows already handles the Explorer balloon
+click. Exercise a real click on each desktop and check the original
+window, watcher and displayed error. See
+`artifacts/rust/prototype/a46f9ad/gnome-paced-reserve/notifications.log`
+and the [notification policy](rust/rw01-parity.md#notification-policy-selected-from-the-plan).
 
 ### Downloads at the free-space reserve
 

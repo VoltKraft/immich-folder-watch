@@ -58,7 +58,23 @@ def publish_healthy(peer):
 
 
 def state(database, low, high):
-    smaller, larger = space.media_state(low), space.snapshot(database, high)
+    # A worker may publish the file between the directory listing and stat.
+    # Require the staging tree to finish and inspect it again before recording.
+    deadline = time.monotonic() + 2
+    while True:
+        try:
+            smaller, larger = space.media_state(low), space.snapshot(database, high)
+        except FileNotFoundError as error:
+            if not error.filename or not Path(error.filename).name.startswith('.ifw-internal-'):
+                raise
+        else:
+            staging = [name for item in (smaller, larger) for name in item['entries']
+                       if '/' in name and name.startswith('.ifw-internal-')]
+            if not staging:
+                break
+        if time.monotonic() >= deadline:
+            raise AssertionError('The worker still has activity in the private staging tree')
+        time.sleep(.025)
     for item in (smaller, larger):
         space.verify_directories(item)
     assert all(Path(row['source_path']) == {BLOCKED: low, HEALTHY: high}[row['asset_id']] for row in larger['mappings'])

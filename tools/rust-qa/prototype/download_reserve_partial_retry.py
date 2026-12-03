@@ -61,7 +61,7 @@ def trial(worker, home, volume, peer, mode, previous):
             due = time.monotonic() + 10.1
             def competing_photo(_album):
                 time.sleep(max(0, due - time.monotonic()))
-                stream.set_free_capacity(volume.path, stream.RESERVE + len(initial) + stream.PAGE * 4)
+                stream.set_free_capacity(volume.path, stream.RESERVE + len(stream.PREFIX) + stream.PAGE * 4)
                 peer.assets['other-original'] = dict(asset, name='other.jpg', bytes=b'o')
                 peer.after_listing = None
             peer.after_listing = competing_photo
@@ -104,9 +104,12 @@ def trial(worker, home, volume, peer, mode, previous):
     reopened, = session.call('scan')
     assert reopened['unchanged'] == len(expected) and not (reopened['uploaded'] or reopened['downloaded'] or reopened['failed'])
     assert len(peer.requests) == count and disk.snapshot(db, media) == saved
-    return dict(firstResponse=initial_reply, freeAfterCleanup=free_after_cleanup, requests=requests,
-                secondsAfterChange=round(delay, 3), watcherPid=watcher.pid, finalMapping=row,
-                transferClock=saved['clocks'], file=saved['files'][name], reopened=reopened)
+    evidence = dict(firstResponse=initial_reply, freeAfterCleanup=free_after_cleanup, requests=requests,
+                    secondsAfterChange=round(delay, 3), watcherPid=watcher.pid, finalMapping=row,
+                    transferClock=saved['clocks'], file=saved['files'][name], reopened=reopened)
+    if mode == 'contended':
+        evidence['competingTransferReport'] = other
+    return evidence
 
 
 def main():
