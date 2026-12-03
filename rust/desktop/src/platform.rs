@@ -20,6 +20,17 @@ pub(crate) struct Control {
     wake: Arc<Mutex<Option<egui::Context>>>,
 }
 impl Control {
+    pub(crate) fn channel() -> (Self, Receiver<Command>) {
+        let (send, commands) = mpsc::sync_channel(32);
+        (
+            Self {
+                send,
+                main_thread: std::thread::current(),
+                wake: Arc::default(),
+            },
+            commands,
+        )
+    }
     pub(crate) fn notify(&self) {
         self.main_thread.unpark();
         if let Some(ctx) = self.wake.lock().expect("desktop repaint state").as_ref() {
@@ -47,12 +58,7 @@ impl Desktop {
         profile: &std::path::Path,
         background: bool,
     ) -> Result<Option<Self>, String> {
-        let (send, commands) = mpsc::sync_channel(32);
-        let control = Control {
-            send,
-            main_thread: std::thread::current(),
-            wake: Arc::default(),
-        };
+        let (control, commands) = Control::channel();
         Ok(
             native::elect(profile, background, control.clone())?.map(|primary| Self {
                 primary,

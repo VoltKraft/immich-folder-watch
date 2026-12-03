@@ -4,7 +4,10 @@ use serde_json::Value;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{self, Receiver, SyncSender};
+use std::sync::{
+    Arc,
+    mpsc::{self, Receiver, SyncSender},
+};
 use std::thread;
 
 #[derive(Clone)]
@@ -295,30 +298,42 @@ pub(crate) struct SavedKeyRequest {
     _cancel: mpsc::Sender<()>,
 }
 
-/// Read a saved credential for one explicit click. The result has a dedicated
-/// receiver and can never enter the ordinary event stream or session log.
-pub(crate) fn saved_key(
-    worker: PathBuf,
-    profile: SelectedProfile,
-    revision: String,
-    profile_id: String,
-    wake: Control,
-) -> SavedKeyRequest {
-    let (send, result) = mpsc::sync_channel(1);
-    let (cancel, stopped) = mpsc::channel();
-    thread::spawn(move || {
-        let value =
-            read_saved_key(&worker, &profile, &revision, &profile_id, stopped).map_err(|_| {
-                "Could not show the saved API key. Reload the saved profile and try again."
-                    .to_owned()
-            });
-        if send.send(value).is_ok() {
+/// The desktop owns one reference. Each reader holds one more until it has
+/// reaped its worker, including requests already dismissed by the editor.
+#[derive(Default)]
+pub(crate) struct SavedKeyReaders(Arc<()>);
+
+impl SavedKeyReaders {
+    pub(crate) fn is_idle(&self) -> bool {
+        Arc::strong_count(&self.0) == 1
+    }
+
+    pub(crate) fn start(
+        &self,
+        worker: PathBuf,
+        profile: SelectedProfile,
+        revision: String,
+        profile_id: String,
+        wake: Control,
+    ) -> SavedKeyRequest {
+        let reader = Arc::clone(&self.0);
+        let (send, result) = mpsc::sync_channel(1);
+        let (cancel, stopped) = mpsc::channel();
+        thread::spawn(move || {
+            let value =
+                read_saved_key(&worker, &profile, &revision, &profile_id, stopped).map_err(|_| {
+                    "Could not show the saved API key. Reload the saved profile and try again."
+                        .to_owned()
+                });
+            let _ = send.send(value);
+            drop(reader);
+            // A dismissed request may be the last child a quitting desktop is waiting for.
             wake.notify();
+        });
+        SavedKeyRequest {
+            result,
+            _cancel: cancel,
         }
-    });
-    SavedKeyRequest {
-        result,
-        _cancel: cancel,
     }
 }
 
@@ -331,6 +346,9 @@ fn read_saved_key(
 ) -> std::io::Result<String> {
     // This is the upper bound for the complete decoded YAML text.
     const LIMIT: u64 = 256 * 1024;
+    if stopped.try_recv() != Err(mpsc::TryRecvError::Empty) {
+        return Err(std::io::Error::other("Saved key request dismissed."));
+    }
     let (reader, writer) = std::io::pipe()?;
     let child = {
         let mut command = worker_command(worker);
@@ -646,5 +664,69 @@ mod tests {
         let (stop, stopped) = mpsc::channel();
         stop.send(()).unwrap();
         assert!(!wait_for_query(child, &stopped).unwrap().success());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn dismissed_saved_key_requests_keep_the_desktop_alive_until_children_are_reaped() {
+        use std::{
+            fs,
+            os::unix::fs::{DirBuilderExt, PermissionsExt},
+            time::{Duration, Instant},
+        };
+        let directory =
+            std::env::temp_dir().join(format!("ifw-key-reader-test-{}", std::process::id()));
+        fs::DirBuilder::new()
+            .mode(0o700)
+            .create(&directory)
+            .unwrap();
+        let worker = directory.join("waiting-worker");
+        fs::write(
+            &worker,
+            "#!/bin/sh\nprintf '%s' \"$$\" > \"$2\"\nexec sleep 30\n",
+        )
+        .unwrap();
+        fs::set_permissions(&worker, fs::Permissions::from_mode(0o700)).unwrap();
+        let readers = SavedKeyReaders::default();
+        let (control, _commands) = Control::channel();
+        let start = |name| {
+            let marker = directory.join(name);
+            let request = readers.start(
+                worker.clone(),
+                SelectedProfile {
+                    path: marker.clone(),
+                    selection: None,
+                },
+                String::new(),
+                String::new(),
+                control.clone(),
+            );
+            let deadline = Instant::now() + Duration::from_secs(5);
+            loop {
+                if let Some(pid) = fs::read_to_string(&marker)
+                    .ok()
+                    .and_then(|s| s.parse::<u32>().ok())
+                {
+                    break (request, PathBuf::from(format!("/proc/{pid}")));
+                }
+                assert!(Instant::now() < deadline, "test child did not start");
+                thread::sleep(Duration::from_millis(5));
+            }
+        };
+        let (first, first_process) = start("first");
+        let (second, second_process) = start("second");
+        drop(first);
+        assert!(!readers.is_idle());
+        drop(second);
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while !readers.is_idle() {
+            assert!(
+                Instant::now() < deadline,
+                "dismissed readers did not finish"
+            );
+            thread::park_timeout(Duration::from_millis(50));
+        }
+        assert!(!first_process.exists() && !second_process.exists());
+        fs::remove_dir_all(directory).unwrap();
     }
 }

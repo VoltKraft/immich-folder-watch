@@ -61,6 +61,7 @@ pub struct App {
     status: String,
     error: bool,
     key_display: KeyDisplay,
+    saved_key_readers: controller::SavedKeyReaders,
     show_log: bool,
     access: PermissionCheck,
     saved_server: String,
@@ -156,6 +157,7 @@ impl App {
             status: String::new(),
             error: false,
             key_display: KeyDisplay::Hidden,
+            saved_key_readers: Default::default(),
             show_log: false,
             access: PermissionCheck::Unchecked,
             saved_server: String::new(),
@@ -455,16 +457,19 @@ impl App {
                 }
             }
         }
-        if self.quit_after_work
-            && self.running.is_none()
-            && self.inspection.is_none()
-            && self.update_check.is_none()
-            && self.log_query.is_none()
-        {
+        if self.quit_after_work && self.workers_idle() {
             let command = self.lifecycle.background_stopped();
             self.host(ctx, command);
         }
         self.update_tray();
+    }
+
+    fn workers_idle(&self) -> bool {
+        self.running.is_none()
+            && self.inspection.is_none()
+            && self.update_check.is_none()
+            && self.log_query.is_none()
+            && self.saved_key_readers.is_idle()
     }
 
     fn update_tray(&mut self) {
@@ -815,10 +820,7 @@ impl App {
                 }
                 if self.running.is_some() {
                     self.stop();
-                } else if self.inspection.is_none()
-                    && self.update_check.is_none()
-                    && self.log_query.is_none()
-                {
+                } else if self.workers_idle() {
                     let next = self.lifecycle.background_stopped();
                     self.host(ctx, next);
                 }
@@ -1182,7 +1184,7 @@ impl App {
         };
         if ui
             .add_enabled(
-                can_reveal,
+                can_reveal && !self.quit_after_work,
                 egui::Checkbox::new(&mut show, tr(ui, "Show API key")),
             )
             .changed()
@@ -1196,7 +1198,7 @@ impl App {
                 draft.document.get("revision").and_then(Value::as_str),
                 draft.document.get("profileId").and_then(Value::as_str),
             ) {
-                KeyDisplay::Loading(controller::saved_key(
+                KeyDisplay::Loading(self.saved_key_readers.start(
                     self.worker.clone(),
                     profile,
                     revision.to_owned(),
@@ -1210,7 +1212,7 @@ impl App {
         match &self.key_display {
             KeyDisplay::Saved(key) => {
                 let caption = ui.label(tr(ui, "Saved API key"));
-                ui.add(egui::Label::new(key.as_str()).selectable(true).wrap())
+                ui.add(egui::Label::new(key.as_str()).selectable(false).wrap())
                     .labelled_by(caption.id);
                 if ui.button(tr(ui, "Copy saved API key")).clicked() {
                     ui.ctx().copy_text(key.clone());
@@ -1555,7 +1557,15 @@ impl App {
 
 impl eframe::App for App {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        if ctx.input(|i| i.viewport().minimized == Some(true)) {
+        if ctx.input(|i| {
+            i.viewport().minimized == Some(true)
+                || (self.recreate_on_hide
+                    && i.events.contains(&egui::Event::WindowFocused(false))
+                    && matches!(
+                        self.key_display,
+                        KeyDisplay::Replacement | KeyDisplay::Loading(_) | KeyDisplay::Saved(_)
+                    ))
+        }) {
             self.key_display = KeyDisplay::Hidden;
         }
         self.receive(ctx);
