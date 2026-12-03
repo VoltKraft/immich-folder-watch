@@ -4,18 +4,68 @@
 
 ### Download dates without a UTC offset
 
-The previous x64 worker discarded local calendar dates in the Immich inventory.
-On Linux, four of seven originals consequently kept the download time and
-sorted behind the three explicitly zoned dates. The signed .NET worker used
-the local time zone for winter, summer and both 2020 transitions in Berlin.
-The updated debug worker matched all seven .NET times and original requests.
-Their bytes, SQLite IDs and filesystem identities survived a second scan.
-See `artifacts/rust/prototype/remote-timestamps-qa/{linux-control,linux-fixed-debug}.json`.
-On local Windows x64 the original 3.0.4 MSI reader requested the same seven
-IDs in the signed Linux reader's order. It set both distinct NTFS times on
-the summer photo. The previous Rust worker kept the download times on all
-four offset-free originals. See
+On both x64 platforms, worker `8d415dc` discarded dates without an offset
+in the Immich inventory. Four of seven photos kept the download time and
+sorted behind the three photos with explicitly zoned dates. The .NET 3.0.4
+worker interpreted all four dates in the configured Berlin time zone.
+See `artifacts/rust/prototype/remote-timestamps-qa/linux-control.json` and
 `artifacts/rust/local-windows-server-2025-x64/20261203/remote-time-8d415dc-02/verified.json`.
+
+The Linux x64 package at `289cac03b18a168014c4303bb42b8476f55056c2`
+matched the signed .NET worker on all seven original requests and file
+times. In the GNOME Shell 51.1 Wayland session these same files kept their
+contents, filesystem identities and SQLite mappings after restarting the
+desktop and worker. The second launch requested no originals.
+Opening a profile populated by `8d415dc` corrected all four affected file
+times and SQLite modification times on the first scan. Both scans retained
+the seven original inodes, mapping rows and transfer times without fetching
+asset details or file contents. See
+`artifacts/rust/prototype/289cac0/{linux-remote-dates-upgrade.json,gnome-remote-dates/result.json,remote-time-upgrade/profile-run/result.json}`.
+
+The guided handover imported the retained Flatpak profile into a writable
+copy. After one Rust transfer, the signed .NET application reopened both
+mapping rows. A separate first launch against Immich 3.4.2 registered one
+378-byte original through restart. The packaged worker passed the cross-source
+download ordering trial. The GNOME desktop retained its source settings after
+restart and its secondary launch issued no update request.
+All 145 Linux application, HTTP and legacy tests passed,
+as did the four separately invoked TLS cases. Repackaging the extracted
+Linux pair reproduced the archive byte for byte, SHA-256
+`f4e80ad38976c43e63e7113d668ee7cee92ada1e8fbb9f214ba8fac2a6067d57`.
+See `artifacts/rust/prototype/289cac0/{package-verified.json,gnome-guided-dotnet-return/result.json,gnome-first-launch-immich/result.json,gnome-startup-settings/result.json,download-order.json,native-app-tests.log,tls/result.json,tls-untrusted/result.json}`.
+
+The local Windows Server 2025 x64 guest compared the same seven downloads
+with the original 3.0.4 MSI worker. The request order and the NTFS creation
+and modification times matched exactly, including their 100 ns fractions.
+On a profile populated by `8d415dc`, the corrected worker repaired the four
+offset-free dates. All seven files and SQLite rows retained their identities
+and transfer history through a further restart. Neither new scan uploaded
+or downloaded any file. All three native Windows timezone tests passed.
+Repackaging reproduced the ZIP, SHA-256
+`12549b6cf21d9db12960f9e8dd955d8c6e5596fe229447793ff5625712bd92ae`.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/remote-time-289cac0-01/verified.json`
+and `artifacts/rust/prototype/289cac0/checks/windows-pending-package.json`.
+
+On a second clean local Windows guest, the guided desktop imported the
+retired WPF profile. The first Rust scan recognized the shipping photo
+and preserved its NTFS identity. One new photo then uploaded once, and
+the second launch found both photos unchanged. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-289cac0-dates-01/verified.json`.
+
+The separate WARP editor [compiler run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47167961443)
+stopped at its pinned x64 first-party source inventory. Two independent
+offline selections of the corrected sources reproduced the same 20 files.
+The two timestamp source files were the only changed entries among the
+82 x64 inputs. The updated index accepted both selections and rejected the
+previous inventory. All eight compiler and index tests passed. See
+`artifacts/rust/prototype/289cac0/combined-selection/{verified,source-index-controls}.json`.
+The [corrected Windows x64 compiler run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47171897158)
+at `e61dfb0` built both the WARP editor and the companion executable.
+The local x64 guest opened both 640 × 400 test windows. Editing changed
+209 pixels in the reference window and 177 in the ordinary CPU renderer.
+Both returned to the default desktop and the separate companion test
+passed. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/ordinary-dual-e61dfb0-01/verified.json`.
 
 The transport now resolves each offset-free value through the local system's
 zone rules before comparing dates or publishing the download. An explicit
@@ -31,6 +81,22 @@ target graphs. Linux adds a direct edge to the previously reviewed libc
 original archive hashes and notices are unchanged. See
 `artifacts/rust/prototype/remote-timestamps-qa/transport-graphs/review-delta.json`.
 
+The [product revision's CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47167975235)
+passed. [Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47167974824)
+accounted for all 198 tracked sources on both x64 targets, with the shared
+time conversion active on both and each native adapter active on its target.
+Windows had no findings. The Linux job failed solely on the two previously
+deferred HTTP Digest proxy findings. See
+`artifacts/rust/prototype/289cac0/checks/hosted-289cac0-verified.json`.
+
+The supplemental [Windows ARM64 build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47167961361)
+stopped at its pinned project-source index before compilation, as in the
+[previous revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47158982691).
+The [ARM64 workspace run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47167961715)
+also reported `UnresolvedMappingKey` in the upload-worker test setup. The
+Linux x64 and Linux ARM64 jobs in that run passed. The Windows x64 prototype
+desktop and worker have separate compiler receipts.
+
 A Linux comparison with .NET 10.0.12 in 21 IANA zones included Dublin's
 negative daylight adjustment, Lord Howe's half-hour change and Samoa's
 date-line shift. Of 52,747 sampled wall-clock values, 204 differed. Those
@@ -39,6 +105,14 @@ transition than this .NET runtime. Two separately measured 100 ns boundary
 instants also differed at the October 2020 Berlin clock change. These
 compatibility cases remain open. See
 `artifacts/rust/prototype/local-time-qa/{zone-comparison,boundaries}.json`.
+
+The next confirmed desktop issue is the first scan of an empty bidirectional
+folder whose named Immich album is missing. In the packaged Linux worker
+this scan appears successful with no explanation. The signed .NET worker
+identifies the missing album and explains how to select an existing one,
+clear the name, or create it by uploading a local photo. Both left the local
+folder and server untouched. See
+`artifacts/rust/prototype/289cac0/missing-album-control/result.json`.
 
 ### Pending photos from an interrupted older settings save
 
