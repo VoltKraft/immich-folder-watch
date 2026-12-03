@@ -281,7 +281,9 @@ impl UploadRemote for Server {
 fn advance(worker: &mut UploadWorker) {
     for source in &mut worker.sources {
         for observation in source.files.values_mut() {
-            if let State::Waiting { due, .. } = &mut observation.state {
+            if let State::Waiting { due, .. } | State::CleanupPending { due, .. } =
+                &mut observation.state
+            {
                 *due = Instant::now();
             }
         }
@@ -432,6 +434,123 @@ fn upload_queue_recovers_latest_complete_generation_and_checks_its_contents() {
     fs::write(&newest, &corrupt).unwrap();
     assert!(matches!(open(), Err(e) if e.kind() == io::ErrorKind::InvalidData));
     assert_eq!(fs::read(newest).unwrap(), corrupt);
+}
+
+#[tokio::test]
+async fn committed_cleanup_retries_in_watch_and_verifies_the_current_file_again() {
+    for watch in [false, true] {
+        let fixture = Fixture::new();
+        let (mut worker, storage) = fixture.start("uploadAll", 1);
+        worker.sources[0].delete_after = true;
+        worker.retries = 1;
+        if !watch {
+            worker.disable_cleanup_sweeps();
+        }
+        let name = "photo.jpg";
+        let photo = fixture.0.join("media").join(name);
+        let outside = fixture.0.join("original.jpg");
+        fixture.write(name, b"sent");
+        let server = Server::default();
+        server.original.replace(Some(b"sent".to_vec()));
+        worker.scan_with(&server).await.unwrap();
+        advance(&mut worker);
+        let start = Instant::now();
+        let report = worker
+            .scan_uploads(
+                &server,
+                ScanReport::default(),
+                TransferObserver {
+                    progress: &|_| {},
+                    completed: &|transfer| {
+                        let CompletedTransfer::Uploaded { path, asset_id, .. } = transfer else {
+                            panic!("expected an upload");
+                        };
+                        assert_eq!(asset_id, Some("synthetic-asset"));
+                        // This new link disqualifies the selected file after the mapping commit.
+                        fs::hard_link(path, &outside).unwrap();
+                    },
+                },
+                &HashMap::new(),
+            )
+            .await
+            .unwrap();
+        assert_eq!((report.uploaded, report.failed, report.pending), (1, 1, 0));
+        assert!(report.sync_error.unwrap().contains("upload was recorded"));
+        let row = fixture.mapping(&storage, name).unwrap();
+        assert_eq!(row.asset_id.as_deref(), Some("synthetic-asset"));
+        let account = worker.account.clone();
+        let clock = || {
+            committed(
+                storage
+                    .handle()
+                    .try_get_last_successful_sync(account.clone()),
+            )
+            .unwrap()
+        };
+        assert_eq!(clock(), Some(row.last_synchronized_at_utc));
+        fs::remove_file(&outside).unwrap();
+        let waiting = worker.scan_with(&server).await.unwrap();
+        assert_eq!(
+            (waiting.uploaded, waiting.failed, waiting.pending),
+            (0, 1, 0)
+        );
+        assert_eq!(server.uploads.borrow().len(), 1);
+        if !watch {
+            assert!(report.cleanup_deadline.is_none() && waiting.cleanup_deadline.is_none());
+            advance(&mut worker);
+            assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+            assert_eq!(fs::read(&photo).unwrap(), b"sent");
+            storage.shutdown().unwrap();
+            continue;
+        }
+        assert!(report.cleanup_deadline.unwrap() >= start + CLEANUP_RETRY_INTERVAL);
+        assert_eq!(waiting.cleanup_deadline, report.cleanup_deadline);
+        server.fail_once.set(true);
+        advance(&mut worker);
+        let unavailable = worker.scan_with(&server).await.unwrap();
+        assert_eq!((unavailable.uploaded, unavailable.failed), (0, 1));
+        assert!(unavailable.cleanup_deadline.is_some());
+        assert_eq!(clock(), Some(row.last_synchronized_at_utc));
+
+        let modified = fs::metadata(&photo).unwrap().modified().unwrap();
+        fs::rename(&photo, &outside).unwrap();
+        fixture.write(name, b"next");
+        fs::File::options()
+            .write(true)
+            .open(&photo)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+        server.returned_id.set(Some("replacement-id"));
+        advance(&mut worker);
+        let mismatch = worker.scan_with(&server).await.unwrap();
+        assert_eq!((mismatch.uploaded, mismatch.failed), (0, 1));
+        assert_eq!(fs::read(&photo).unwrap(), b"next");
+        assert_eq!(fixture.mapping(&storage, name).unwrap(), row);
+        assert_eq!(clock(), Some(row.last_synchronized_at_utc));
+
+        server.original.replace(Some(b"next".to_vec()));
+        advance(&mut worker);
+        let recovered = worker.scan_with(&server).await.unwrap();
+        assert_eq!(
+            (recovered.uploaded, recovered.failed, recovered.pending),
+            (1, 0, 0)
+        );
+        assert!(clock().unwrap() >= row.last_synchronized_at_utc);
+        assert!(!photo.exists() && fixture.mapping(&storage, name).is_none());
+        assert_eq!(fs::read(&outside).unwrap(), b"sent");
+        assert_eq!(
+            &*server.original_requests.borrow(),
+            &["synthetic-asset", "replacement-id", "replacement-id"]
+        );
+        assert!(recovered.cleanup_deadline.is_none());
+        assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+        assert_eq!(
+            &*server.uploads.borrow(),
+            &[b"sent", b"sent", b"next", b"next"]
+        );
+        storage.shutdown().unwrap();
+    }
 }
 
 #[tokio::test]

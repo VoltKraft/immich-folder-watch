@@ -39,6 +39,8 @@ pub use watch::WatchSources;
 mod tests;
 
 const DEBOUNCE: Duration = Duration::from_millis(750);
+// The shipping worker revisits synchronized upload inbox entries at its five-second sweep.
+const CLEANUP_RETRY_INTERVAL: Duration = Duration::from_secs(5);
 const SCAN_LIMIT: usize = 100_000;
 const READ_ONE: MappingReadBudget = MappingReadBudget {
     max_rows: 1,
@@ -137,6 +139,8 @@ pub struct ScanReport {
     /// The latest deadline of an individual file first seen busy, including
     /// the stability check after its read handle becomes available.
     pub readiness_deadline: Option<Instant>,
+    /// Next full local inventory needed for a recorded upload with unfinished cleanup.
+    pub cleanup_deadline: Option<Instant>,
 }
 
 impl ScanReport {
@@ -149,6 +153,10 @@ impl ScanReport {
             self.readiness_deadline
                 .map_or(deadline, |old| old.max(deadline)),
         );
+    }
+
+    fn revisit_cleanup(&mut self, due: Instant) {
+        self.cleanup_deadline = Some(self.cleanup_deadline.map_or(due, |old| old.min(due)));
     }
 
     fn error(&mut self, path: &Path, error: &str) {
@@ -210,6 +218,28 @@ enum State {
     Done,
     Initial,
     Failed(String),
+    CleanupPending {
+        due: Instant,
+        attempts: u32,
+        error: String,
+    },
+}
+
+impl State {
+    fn retry_cleanup(
+        report: &mut ScanReport,
+        delay: Duration,
+        attempts: u32,
+        error: String,
+    ) -> Self {
+        let due = Instant::now() + delay;
+        report.revisit_cleanup(due);
+        Self::CleanupPending {
+            due,
+            attempts,
+            error,
+        }
+    }
 }
 
 struct Observation {
@@ -289,6 +319,7 @@ struct Candidate {
     relative: PathBuf,
     fingerprint: Fingerprint,
     attempts: u32,
+    cleanup_retry: bool,
     baseline_only: bool,
     pending_stamp: Option<(pending::Key, pending::Token)>,
     from_previous_session: bool,
@@ -313,6 +344,7 @@ pub struct UploadWorker {
     batch: usize,
     retries: u32,
     base_delay: Duration,
+    cleanup_sweeps: bool,
 }
 
 impl UploadWorker {
@@ -415,7 +447,14 @@ impl UploadWorker {
             batch: settings.watch.max_batch_size as usize,
             retries: settings.retry.max_attempts as u32,
             base_delay: Duration::from_millis(settings.retry.base_delay_milliseconds as u64),
+            cleanup_sweeps: true,
         })
+    }
+
+    /// A finite manual scan attempts local cleanup once per recorded transfer.
+    /// A later manual scan or watcher can retry from the committed mapping.
+    pub fn disable_cleanup_sweeps(&mut self) {
+        self.cleanup_sweeps = false;
     }
 
     /// Run on the application worker thread. Each pass observes new and changed
@@ -618,8 +657,8 @@ impl UploadWorker {
             .admit(&self.sources, &inventoried, &mut ready);
         ready.sort_by(|left, right| {
             let modified = left.fingerprint.modified.cmp(&right.fingerprint.modified);
-            (left.attempts != 0)
-                .cmp(&(right.attempts != 0))
+            (left.attempts != 0 || left.cleanup_retry)
+                .cmp(&(right.attempts != 0 || right.cleanup_retry))
                 .then(if self.oldest_first {
                     modified
                 } else {
@@ -651,6 +690,13 @@ impl UploadWorker {
             }
             let target =
                 overlapping_uploads::Target::select(&self.storage, &self.sources, &candidate);
+            let cleanup_retry = self.cleanup_sweeps
+                && (candidate.cleanup_retry
+                    || target.as_ref().is_ok_and(|t| {
+                        t.delete_after
+                            && t.matching(candidate.fingerprint)
+                                .is_some_and(|entry| entry.direction == TransferDirection::Upload)
+                    }));
             let source = &mut self.sources[candidate.source];
             let progress = CandidateProgress {
                 observer,
@@ -675,7 +721,7 @@ impl UploadWorker {
             };
             if !candidate.baseline_only
                 && let Some((key, _)) = &candidate.pending_stamp
-                && matches!(&result, Ok(Outcome::Uploaded | Outcome::Unchanged))
+                && matches!(&result, Ok(Outcome::Uploaded(_) | Outcome::Unchanged))
                 && let Some(journal) = &mut self.pending_uploads
             {
                 journal.forget(key);
@@ -696,10 +742,20 @@ impl UploadWorker {
                     observation.state = State::Done;
                     report.unchanged += 1;
                 }
-                Ok(Outcome::Uploaded) => {
-                    observation.state = State::Done;
+                Ok(Outcome::Uploaded(cleanup_error)) => {
                     report.uploaded += 1;
                     transfers += 1;
+                    observation.state = if let Some(reason) = cleanup_error {
+                        report.error(&source.path.join(&candidate.relative), &reason);
+                        error_message.clone_from(&report.sync_error);
+                        if self.cleanup_sweeps {
+                            State::retry_cleanup(&mut report, CLEANUP_RETRY_INTERVAL, 0, reason)
+                        } else {
+                            State::Failed(reason)
+                        }
+                    } else {
+                        State::Done
+                    };
                 }
                 Ok(Outcome::Changed) => {
                     observation.state = State::Waiting {
@@ -719,12 +775,24 @@ impl UploadWorker {
                             .base_delay
                             .saturating_mul(1u32 << (attempt - 1).min(30))
                             .min(Duration::from_secs(30));
-                        observation.state = State::Waiting {
-                            due: Instant::now() + delay,
-                            attempts: attempt,
-                            baseline_only: candidate.baseline_only,
-                        };
-                        report.pending += 1;
+                        if cleanup_retry {
+                            observation.state =
+                                State::retry_cleanup(&mut report, delay, attempt, error.message);
+                        } else {
+                            observation.state = State::Waiting {
+                                due: Instant::now() + delay,
+                                attempts: attempt,
+                                baseline_only: candidate.baseline_only,
+                            };
+                            report.pending += 1;
+                        }
+                    } else if cleanup_retry {
+                        observation.state = State::retry_cleanup(
+                            &mut report,
+                            CLEANUP_RETRY_INTERVAL,
+                            0,
+                            error.message,
+                        );
                     } else {
                         observation.state = State::Failed(error.message);
                     }
@@ -913,28 +981,42 @@ impl Source {
                     baseline_only: false,
                 };
             }
-            match &observed.state {
+            let (attempts, baseline_only) = match &observed.state {
                 State::Waiting {
                     due,
                     attempts,
                     baseline_only,
-                } if now >= *due => {
-                    ready.push(Candidate {
-                        others: Vec::new(),
-                        source: index,
-                        relative,
-                        fingerprint,
-                        attempts: *attempts,
-                        baseline_only: *baseline_only,
-                        pending_stamp: key
-                            .and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
-                        from_previous_session: observed.from_previous_session,
-                    });
+                } if now >= *due => (*attempts, *baseline_only),
+                State::CleanupPending { due, attempts, .. } if now >= *due => (*attempts, false),
+                State::CleanupPending { due, error, .. } => {
+                    report.report_failure(&self.path.join(relative), error);
+                    report.revisit_cleanup(*due);
+                    continue;
                 }
-                State::Waiting { .. } => report.pending += 1,
-                State::Failed(error) => report.report_failure(&self.path.join(relative), error),
-                State::Done | State::Initial => report.unchanged += 1,
-            }
+                State::Waiting { .. } => {
+                    report.pending += 1;
+                    continue;
+                }
+                State::Failed(error) => {
+                    report.report_failure(&self.path.join(relative), error);
+                    continue;
+                }
+                State::Done | State::Initial => {
+                    report.unchanged += 1;
+                    continue;
+                }
+            };
+            ready.push(Candidate {
+                others: Vec::new(),
+                source: index,
+                relative,
+                fingerprint,
+                attempts,
+                baseline_only,
+                cleanup_retry: matches!(observed.state, State::CleanupPending { .. }),
+                pending_stamp: key.and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
+                from_previous_session: observed.from_previous_session,
+            });
         }
         self.baseline = true;
         Ok(())
@@ -1121,7 +1203,7 @@ enum Outcome {
     Unchanged,
     Initial,
     Changed,
-    Uploaded,
+    Uploaded(Option<String>),
 }
 
 struct Failure {
@@ -1267,11 +1349,7 @@ async fn process(
     progress: &CandidateProgress<'_>,
 ) -> Result<Outcome, Failure> {
     let album = source.album_for(&item.relative)?;
-    let matches = target.existing.as_ref().filter(|entry| {
-        entry.status == EntryStatus::Synchronized
-            && entry.file_size == item.fingerprint.size
-            && entry.last_write_time_utc == item.fingerprint.modified
-    });
+    let matches = target.matching(item.fingerprint);
     if let Some(entry) = matches {
         let remove_verified_upload =
             target.delete_after && entry.direction == TransferDirection::Upload;
@@ -1412,15 +1490,25 @@ async fn process(
         asset_id: asset.as_deref(),
     });
     if let Some(original) = original_digest {
-        // A database commit can stall while an editor changes the bytes in
-        // place and restores the old modification time. Recheck before unlink.
-        verify_local(&mut selected, &original)?;
-        selected.delete_current()?;
-        let key = target
-            .mapping
-            .file(&target.relative)
-            .map_err(io::Error::other)?;
-        committed(storage.try_delete_mapping(key))?;
+        // A committed upload remains a completed transfer if a subsequent local
+        // operation fails. Each cleanup retry must upload and verify a fresh lease.
+        let cleanup = (|| -> Result<(), Failure> {
+            // The mapping commit may have stalled while the bytes changed in place.
+            verify_local(&mut selected, &original)?;
+            selected.delete_current()?;
+            let key = target
+                .mapping
+                .file(&target.relative)
+                .map_err(io::Error::other)?;
+            committed(storage.try_delete_mapping(key))?;
+            Ok(())
+        })();
+        return Ok(Outcome::Uploaded(cleanup.err().map(|error| {
+            format!(
+                "The upload was recorded, but local cleanup could not finish: {}",
+                error.message
+            )
+        })));
     } else if source.sync
         && let Some(id) = asset
     {
@@ -1433,5 +1521,5 @@ async fn process(
             moves::LocalFile::Transferred(&selected),
         );
     }
-    Ok(Outcome::Uploaded)
+    Ok(Outcome::Uploaded(None))
 }

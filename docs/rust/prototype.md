@@ -163,6 +163,13 @@ asset is active and compares the server bytes with the local file before
 removing it. This reads the original back over the network and requires
 permission to read and download the asset. If verification fails, the
 inbox file stays in place and the activity report explains the failure.
+If the upload was recorded and local removal fails, the overview shows
+the successful transfer time and the file error. Restore write access
+to the folder or close the program holding the file open. The running
+watcher retries automatically. It uploads the file currently at that path
+and checks the original again before removal. Immich can return the same
+asset ID when it receives the same photo. **Scan once** reports the error
+and finishes. Choose **Start watching** for automatic retries.
 Use completed synthetic files in that folder. On Linux a program that keeps
 a writable file open can ignore the advisory lock and modify it after the
 last comparison. Close the file in the program that creates it before using
@@ -557,14 +564,6 @@ It also verifies that moving an asset to the Immich trash removes only the
 matching local copy and that its original bytes remain recoverable.
 
 ## Prototype limitations
-
-With **Permanently delete local files after verified upload**, the log can
-show both a successful upload and a cleanup error. A Linux folder that
-temporarily loses write access or a Windows program that holds the file
-open can prevent removal. Once the attempts are exhausted, restore write
-access or close the program holding the file, then restart monitoring.
-The worker reopens the file and verifies the server original before
-removing it. The overview can show the previous transfer time until restart.
 
 On Linux, a photo named `Roll One\Slide Two.jpg` in Immich downloads as
 one file with that exact name. On Windows, the same name cannot represent

@@ -326,6 +326,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         || utc,
     )?;
     let mut worker = UploadWorker::new(&draft, session.account_scope(), &session)?;
+    if verb == "scan" {
+        worker.disable_cleanup_sweeps();
+    }
     worker.resume_uploads(
         profile.root_directory.clone(),
         profile
@@ -509,6 +512,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 let now = tokio::time::Instant::now();
                 if full_scan {
                     next_local_scan = now + delay;
+                    if let Some(due) = report.cleanup_deadline {
+                        next_local_scan = next_local_scan.min(tokio::time::Instant::from_std(due));
+                    }
                 }
                 let album_delay = if report.pending != 0 {
                     Duration::from_millis(750)
