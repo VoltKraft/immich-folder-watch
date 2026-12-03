@@ -90,8 +90,8 @@ def resolve_conflict(peer):
 
 
 @contextmanager
-def running_peer():
-    with ThreadingHTTPServer(('127.0.0.1', 0), Peer) as peer:
+def running_peer(handler=Peer):
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as peer:
         initialize(peer)
         thread = threading.Thread(target=peer.serve_forever, daemon=True)
         thread.start()

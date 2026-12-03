@@ -101,6 +101,9 @@ def trial(work, server, spec):
     if spec.get('scanRevision'):
         scenario = runpy.run_path(str(DISC / 'scan_revision.py'))
         return scenario['guest_trial'](work, profile, server, spec, env, WIN['run_ps'], describe)
+    if spec.get('reservedAlbum'):
+        scenario = runpy.run_path(str(DISC / 'reserved_album_immich.py'))
+        return scenario['guest_trial'](work, folder, profile, server, spec, env, WIN, describe)
     if spec.get('library'):
         scenario = runpy.run_path(str(DISC / 'library_immich.py'))
         return scenario['guest_trial'](profile, folder, server, spec, script, env, WIN['run_ps'], describe)

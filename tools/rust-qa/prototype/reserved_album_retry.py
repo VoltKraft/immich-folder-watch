@@ -14,13 +14,13 @@ from upload_new_stop import monitoring, stop, wait_report
 
 
 @contextmanager
-def watching(worker, area):
+def watching(worker, area, handler=albums.Peer):
     area.mkdir()
     media, profile = area / 'mirror', area / 'profile'
     media.mkdir()
     env = {k:v for k,v in os.environ.items() if not k.lower().endswith('_proxy')}
     env['NO_PROXY'] = '127.0.0.1'
-    with albums.running_peer() as peer:
+    with albums.running_peer(handler) as peer:
         settings(worker, profile, media, peer, env)
         with monitoring([str(worker), '--profile', str(profile)], env) as (proc, reports):
             def rounds():

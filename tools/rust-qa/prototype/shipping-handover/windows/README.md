@@ -665,6 +665,26 @@ a fresh guest overlay. The [import observer](key_import.py) compares the
 original NTFS file, the mapping, the account clock and the import receipt
 across two ordinary launches.
 
+### Downloads alongside a reserved album title on Windows
+
+Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342)
+and pass `--reserved-album fixed` when preparing the medium. Use
+`--reserved-album control` with `32bf9ce`. The [observer](reserved_album_immich.py)
+publishes three distinct PNGs to disposable Immich 3.4.2. One is unassigned,
+one belongs to **Family album** and one belongs to **.ifw-internal-test**.
+The [Windows desktop](reserved_album_immich.ps1) opens a private
+bidirectional folder with an empty album field. Inspect the download and
+failure counts in Overview, then quit normally. The host compares the
+remote memberships and original bytes with the NTFS files and SQLite rows.
+
+The host renames the reserved album to **Recovered album** while the
+editor is closed. Check that the next launch receives the remaining
+originals and that the third launch reuses the same NTFS files, mappings
+and transfer time. The same guest runs the
+[mapped-album watcher trial](../../reserved_album.py) against its loopback
+peer. The fixed package also exercises duplicate album titles and the
+reserved, overlong and fallback original filename cases.
+
 ### Optional and required album permissions on Windows
 
 Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342)

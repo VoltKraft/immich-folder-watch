@@ -56,6 +56,9 @@ check the selected bytes, persisted asset ID and filename on both native filesys
 For [albums sharing a local directory](tools/rust-qa/prototype/README.md#albums-sharing-a-local-directory),
 check independent uploads and downloads, the original directory identity after the titles diverge,
 and the owned album after a local directory replacement.
+For [reserved album titles](tools/rust-qa/prototype/README.md#reserved-album-titles-in-the-library-mirror),
+check independent downloads and the previously mapped folder through a
+remote rename, a cold restart and recovery on GNOME and the local NTFS guest.
 For [local deletion with independent upload inboxes](tools/rust-qa/prototype/README.md#local-mirror-deletion-with-independent-upload-inboxes),
 verify the exact soft-trash request and all surviving mappings after restart.
 Exercise copies appearing during the global album query and local comparison.

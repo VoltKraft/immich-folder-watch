@@ -193,7 +193,11 @@ if __name__ == '__main__':
         if not args.old:
             import reserved_album_restart
             import reserved_album_retry
+            import reserved_album_refresh
+            import reserved_album_owned
             result['guards'] = protected_files(worker, Path(name))
             result['coldRestart'] = reserved_album_restart.verify(worker, Path(name))
             result['liveRetries'] = reserved_album_retry.verify(worker, Path(name))
+            result['folderChanges'] = reserved_album_refresh.verify(worker, Path(name))
+            result['ownedReplacement'] = reserved_album_owned.verify(worker, Path(name))
         print(json.dumps(result, indent=2))

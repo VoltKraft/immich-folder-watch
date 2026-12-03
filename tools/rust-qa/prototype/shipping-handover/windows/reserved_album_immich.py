@@ -1,0 +1,129 @@
+"""Compare a reserved Immich album, independent downloads and their native Windows mappings."""
+from contextlib import closing
+import hashlib
+import json
+from pathlib import Path
+import runpy
+import sqlite3
+import subprocess
+import sys
+from uuid import UUID
+
+HERE = Path(__file__).resolve().parent
+BLOCKED = '.ifw-internal-test'
+CORRECTED = 'Recovered album'
+HEALTHY = 'Family album'
+NAMES = ('root-original.png', 'album-original.png', 'waiting-original.png')
+LAYOUT = (NAMES[0], HEALTHY + '/' + NAMES[1], CORRECTED + '/' + NAMES[2])
+
+
+class ReservedAlbum:
+    phases = ('reserved', 'restored', 'restart')
+
+    def __init__(self, api, key, out, case, publish):
+        self.api, self.out, self.case = api, out, case
+        self.headers = {'x-api-key': key}
+        self.albums = [api.call('POST', '/albums', {'albumName': title}, self.headers)['id']
+                       for title in (HEALTHY, BLOCKED)]
+        self.assets = [publish(api, key, out / name, parent)
+                       for name, parent in zip(NAMES, [None, *self.albums], strict=True)]
+        assert len(set(self.assets)) == 3 and len(set(self.albums)) == 2
+
+    def check(self, phase, snap, uploads, requests):
+        count = (0 if self.case == 'control' else 2) if phase == 'reserved' else 3
+        assert set(snap['files']) == set(LAYOUT[:count])
+        assert not uploads and not [(m, p) for m, p, status in requests
+            if m != 'GET' and 200 <= status < 300 and (m, p) != ('POST', '/api/search/metadata')]
+        downloads = sorted(p for m, p, status in requests if m == 'GET' and status == 200 and p.endswith('/original'))
+        assert downloads == sorted('/api/assets/' + identifier + '/original' for identifier in self.assets[:count])
+        expected = [HEALTHY, BLOCKED if phase == 'reserved' else CORRECTED]
+        inventory = self.api.call('GET', '/albums', headers=self.headers)
+        assert {a['id']: a['albumName'] for a in inventory} == dict(zip(self.albums, expected, strict=True))
+        hashes = {}
+        for i, (name, identifier, selection) in enumerate(zip(NAMES, self.assets,
+                 ({'isNotInAlbum': True}, *({'albumIds': [a]} for a in self.albums)), strict=True)):
+            assets = self.api.call('POST', '/search/metadata', {'page': 1, 'size': 100, **selection}, self.headers)['assets']
+            only, = assets['items']
+            assert not assets.get('nextPage') and only['id'] == identifier and only['originalFileName'] == name
+            data = self.api.call('GET', '/assets/' + identifier + '/original', headers=self.headers, raw=True)
+            assert data == (self.out / name).read_bytes()
+            hashes[name] = hashlib.sha256(data).hexdigest()
+            if i < count:
+                row = snap['files'][LAYOUT[i]]
+                assert (row['assetId'], row['sha256']) == (identifier, hashes[name])
+        if phase == 'reserved':
+            self.api.call('PATCH', '/albums/' + self.albums[1], {'albumName': CORRECTED}, self.headers)
+        return dict(albumIds=self.albums, originalIds=self.assets, originalHashes=hashes, downloaded=downloads)
+
+
+def guest_trial(work, folder, profile, server, spec, env, win, describe):
+    worker = work / win['WORKER']
+    state = describe()
+    state.update(serverUrl=env['IFW_TRIAL_URL'], apiKey=env['IFW_TRIAL_KEY'], allowInsecureHttp=True,
+                 localization=dict(state['localization'], language='en'),
+                 sources=[dict(path=str(folder), albumName='', mode='sync', extensions=['.png'])])
+    subprocess.run([worker, '--profile', profile, 'save'], input=json.dumps(state).encode(),
+                   capture_output=True, check=True, timeout=30)
+    script = (runpy.run_path(str(HERE / 'windows_editor.py'))['EDITOR_HOST']
+              + (HERE / 'launch_controls.ps1').read_text('ascii')
+              + (HERE / 'reserved_album_immich.ps1').read_text('ascii'))
+    case = spec['reservedAlbum']
+    sessions = []
+    for phase in ReservedAlbum.phases:
+        initial = 0 if case == 'control' else 2
+        expected = {'reserved': initial, 'restored': 3-initial, 'restart': 0}[phase]
+        ui = win['run_ps'](script, env=dict(env, IFW_ALBUM_PHASE=phase, IFW_ALBUM_COUNT=str(expected)), timeout=90)
+        assert ui['exit'] == 0
+        state = describe()
+        source, = state['sources']
+        assert (source['path'], source['mode'], source['albumName']) == (str(folder), 'sync', '')
+        with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as db:
+            db.row_factory = sqlite3.Row
+            rows = {Path(r['relative_path']).as_posix():dict(r) for r in db.execute('SELECT rowid, * FROM sync_entries')}
+        count = initial if phase == 'reserved' else 3
+        assert {p.relative_to(folder).as_posix() for p in folder.rglob('*.png')} == set(rows) == set(LAYOUT[:count])
+        assert not (folder / BLOCKED).exists()
+        files = {}
+        for rel, row in rows.items():
+            path = folder / rel
+            st = path.stat()
+            album = rel.split('/')[0] if '/' in rel else ''
+            assert row['album_name'] == album and row['source_path'] == str(folder)
+            assert row['direction'] == 1 and row['status'] == 0 and st.st_ino and st.st_size == row['file_size']
+            files[rel] = dict(assetId=str(UUID(row['asset_id'])), fileId=st.st_ino, volume=st.st_dev,
+                              sha256=hashlib.sha256(path.read_bytes()).hexdigest(), mtimeNs=st.st_mtime_ns)
+        snap = dict(files=files, rows=rows, revision=state['revision'], clock=state['lastSuccessfulSync'])
+        if sessions:
+            prior = sessions[-1]['snapshot']
+            assert prior['revision'] == snap['revision']
+            assert all(files[r] == old and rows[r] == prior['rows'][r] for r, old in prior['files'].items())
+            if phase == 'restart':
+                assert snap == prior
+        assert server.exchange(dict(check=phase, snapshot=snap)) == {'verified': phase}
+        sessions.append(dict(ui=ui, snapshot=snap))
+    for key in ('editorPid', 'workerPid'):
+        assert len({session['ui'][key] for session in sessions}) == 3
+
+    checks = [('reservedAlbum', 'reserved_album.py', ['--old'] if case == 'control' else [])]
+    if case == 'fixed':
+        checks.extend([('duplicateAlbum', 'duplicate_album_titles.py', ['--case', 'existing']),
+                       ('reservedFilename', 'remote_filenames.py', []),
+                       ('longFilename', 'remote_filenames.py', ['--new-album']),
+                       ('fallbackFilename', 'remote_filenames.py', ['--original-path'])])
+    results = {}
+    for label, script_name, flags in checks:
+        child = subprocess.run([sys.executable, '-X', 'utf8', '-IB', __file__, script_name, worker, *flags],
+                               cwd=work, capture_output=True, encoding='utf-8', timeout=540)
+        if child.returncode:
+            raise RuntimeError(label + ': ' + child.stderr[-2500:])
+        results[label] = json.loads(child.stdout)
+    return dict(reservedCase=case, desktopSessions=sessions, workerTrials=results)
+
+
+if __name__ == '__main__':
+    # Isolated embedded Python does not add the read-only DVD to sys.path.
+    sys.path.insert(0, str(HERE))
+    script = sys.argv.pop(1)
+    if script not in ('reserved_album.py', 'duplicate_album_titles.py', 'remote_filenames.py'):
+        raise ValueError('Unknown Windows worker trial')
+    runpy.run_path(str(HERE / script), run_name='__main__')

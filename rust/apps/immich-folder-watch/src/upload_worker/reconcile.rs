@@ -1040,11 +1040,30 @@ impl Source {
         storage: &StorageHandle,
         report: &mut ScanReport,
     ) -> Result<(), Failure> {
+        // A live rename will vacate the old directory before another album
+        // can use it. manage_folders verifies the original pin and contents,
+        // and a refused move stops transfers for this source.
+        let moving: HashSet<_> = self
+            .server_folders
+            .iter()
+            .filter(|(id, prior)| {
+                directories
+                    .by_id
+                    .get(*id)
+                    .is_some_and(|dest| dest != *prior)
+                    && self
+                        .folders
+                        .as_ref()
+                        .is_some_and(|old| old.contains_key(*prior))
+            })
+            .map(|(_, prior)| self.path_key(prior))
+            .collect();
         let cold: HashSet<_> = directories
             .by_id
             .iter()
             .filter(|(id, folder)| self.server_folders.get(*id) != Some(*folder))
             .map(|(_, folder)| self.path_key(folder))
+            .filter(|folder| !moving.contains(folder))
             .collect();
         if cold.is_empty() {
             return Ok(());
@@ -1148,12 +1167,12 @@ impl Source {
         if let Some(previous) = &mut self.suspended_album_names {
             std::mem::swap(previous, &mut self.album_names);
         }
-        let changed = if allow_changes {
+        let previous_folders = if allow_changes {
             match self
                 .manage_folders(http, storage, &inventory.root, &inventory.albums, report)
                 .await
             {
-                Ok(changed) => changed,
+                Ok(previous) => previous,
                 Err(error) => {
                     if let Some(previous) = &mut self.suspended_album_names {
                         std::mem::swap(previous, &mut self.album_names);
@@ -1162,20 +1181,28 @@ impl Source {
                 }
             }
         } else {
-            false
+            None
         };
-        self.suspended_album_names = None;
-        if changed {
-            // Album management can change the listing. Only fresh, unique
-            // bindings may become witnesses for the next directory rename.
-            self.server_folders.clear();
+        let changed = previous_folders.is_some();
+        if let Some(previous) = previous_folders {
+            // Until the server confirms the new listing, keep the names and
+            // physical directory observations that qualified the mutations.
+            let recovering = self.suspended_album_names.is_some();
+            self.suspended_album_names = Some(std::mem::take(&mut self.album_names));
+            let after = self.folders.replace(previous);
             *directories = self.album_directories(
                 &inventory.root,
                 &http.list_albums().await?,
                 budget,
                 report,
             )?;
+            if !directories.unusable_ids.is_empty() || recovering && !directories.complete() {
+                self.album_names = std::mem::take(&mut directories.names);
+                return Ok(true);
+            }
+            self.folders = after;
         }
+        self.suspended_album_names = None;
         self.server_folders = std::mem::take(&mut directories.by_id);
         self.album_names = std::mem::take(&mut directories.names);
         Ok(changed)

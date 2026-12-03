@@ -668,6 +668,47 @@ The file and directory bind tests introduce the alias while the worker is
 checking the removed membership. A permanent ambiguous source must retain
 the file without fetching the full original repeatedly.
 
+## Reserved album titles in the library mirror
+
+Use the packaged desktop to open an unnamed bidirectional source against
+the isolated Immich 3.4.2 server. A test account contains one photo in
+`.ifw-internal-test`, one in another album and one at the library root.
+The [GNOME observer](gnome_reserved_albums.py) reads the actual transfer
+requests, files and mappings before and after the album title is corrected
+and reopens the editor to check all three originals.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$bin/immich-folder-watch" \
+  --output "$out/gnome-reserved-album" --library-mirror reserved
+```
+
+Use `--library-mirror reserved-control` for the older `32bf9ce` package.
+The ordinary [worker trial](reserved_album.py) starts with an already
+synchronized album, changes its title on the peer, and checks whether
+its original file and SQLite row survive the next scan and restart.
+Run `python3 -B tools/rust-qa/prototype/reserved_album.py "$bin/immich-folder-watch-worker"`.
+Add `--old` for the control. On NTFS, use the
+[local Windows procedure](shipping-handover/windows/README.md#downloads-alongside-a-reserved-album-title-on-windows).
+
+The [folder change trial](reserved_album_refresh.py) covers a reserved
+title seen only on the second album listing after an unrelated album
+creation. A second album claims the old folder name. Check the original
+file and directory IDs and the destination album of a pending local upload.
+It also corrects two reserved titles at once with one destination occupied.
+After the destination is freed, the same watcher must finish both renames
+and preserve both originals. Run this trial separately with `--control`
+on the intermediate `104e1c5` worker to reproduce the misdirected upload
+request and the stalled rename.
+
+Run the signed Linux .NET 3.0.4 worker against a fresh mirror to check
+reserved components and the native spellings of ordinary album titles.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping_reserved_albums.py "$bin/immich-folder-watch-worker" \
+  --sdk artifacts/flatpak-local-2.11.2/sdk \
+  --signed-package artifacts/rust/yaml-assessment/startup-language-20261128/first/signed-package
+```
+
 ## Albums sharing a local directory
 
 Run `duplicate_album_titles.py WORKER` on a native x64 filesystem. Two

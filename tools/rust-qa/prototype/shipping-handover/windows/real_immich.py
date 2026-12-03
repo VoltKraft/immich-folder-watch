@@ -40,7 +40,7 @@ def copy_pair(package, root, label=''):
 
 
 def disc(package, output, mirror=False, scope_hints=False, library=False, filename_case=None, previous_package=None,
-         scan_revision=None, key_display=None, wpf_seed=None, permission_report=None):
+         scan_revision=None, key_display=None, wpf_seed=None, permission_report=None, reserved_album=None):
     output.mkdir()
     with tempfile.TemporaryDirectory(dir=output) as temp:
         root = Path(temp)
@@ -73,6 +73,14 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
         if permission_report:
             for path in (HERE / 'permission_report.py', HERE / 'permission_report.ps1', PROTO / 'worker_flow.py'):
                 shutil.copyfile(path, root / path.name)
+        if reserved_album:
+            for name in ('reserved_album_immich.py', 'reserved_album_immich.ps1'):
+                shutil.copyfile(HERE / name, root / name)
+            for name in ('reserved_album.py', 'reserved_album_restart.py', 'reserved_album_retry.py', 'reserved_album_refresh.py',
+                         'reserved_album_owned.py', 'album_title_ownership.py',
+                         'duplicate_album_titles.py', 'duplicate_names.py', 'download_order.py', 'sync_flow.py',
+                         'upload_new_stop.py', 'worker_flow.py', 'remote_filenames.py'):
+                shutil.copyfile(PROTO / name, root / name)
         if wpf_seed:
             shutil.copyfile(wpf_seed, root / 'wpf-seed.json')
             shutil.copyfile(HERE / 'key_import.py', root / 'key_import.py')
@@ -100,6 +108,8 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
             spec['keyDisplay'] = key_display
         if permission_report:
             spec['permissionReport'] = permission_report
+        if reserved_album:
+            spec['reservedAlbum'] = reserved_album
         if previous:
             spec['previous'] = previous
         (root / 'inputs.json').write_text(json.dumps(spec))
@@ -220,6 +230,11 @@ def observe(work, out, spec, child, qmp, save, memory):
         if spec.get('library'):
             library = runpy.run_path(str(HERE / 'library_immich.py'))['LibraryMirror'](api, key, out, publish_remote)
             phases = ['library', 'library-restart']
+        reserved = None
+        if spec.get('reservedAlbum'):
+            observer = runpy.run_path(str(HERE / 'reserved_album_immich.py'))['ReservedAlbum']
+            reserved = observer(api, key, out, spec['reservedAlbum'], publish_remote)
+            phases = list(reserved.phases)
         scan = None
         if spec.get('scanRevision'):
             observer = runpy.run_path(str(HERE / 'scan_revision.py'))['ScanRevision']
@@ -276,6 +291,8 @@ def observe(work, out, spec, child, qmp, save, memory):
                         assert msg['check'] == phase
                         if scan:
                             snapshots[phase] = scan.check(phase, msg['snapshot'], uploads, requests)
+                        elif reserved:
+                            snapshots[phase] = reserved.check(phase, msg['snapshot'], uploads, requests)
                         elif library:
                             snapshots[phase] = library.check(msg['snapshot'], uploads, requests)
                         elif phase.startswith('filename'):
@@ -323,6 +340,9 @@ def observe(work, out, spec, child, qmp, save, memory):
                         assert guest['twoOrdinaryProcesses'] and guest['noRepeatedOriginalTransfers']
                 elif scan:
                     assert guest['scanCase'] == spec['scanRevision'] and scan.seen_requests == len(requests)
+                elif reserved:
+                    assert guest['reservedCase'] == spec['reservedAlbum'] and not uploads
+                    assert snapshots['restored'] == snapshots['restart']
                 elif library:
                     assert snapshots['library'] == snapshots['library-restart']
                 else:
@@ -372,6 +392,7 @@ if __name__ == '__main__':
     scenarios.add_argument('--scan-revision', choices=('control', 'fixed'), help='Scan after an external edit to the saved folder')
     scenarios.add_argument('--key-display', choices=('control', 'fixed', 'imported'), help='Check explicit key visibility with synthetic test values')
     scenarios.add_argument('--permission-report', choices=('control', 'fixed'), help='Check optional and required album.update refusals on Windows')
+    scenarios.add_argument('--reserved-album', choices=('control', 'fixed'), help='Receive independent Immich originals alongside a reserved album title')
     parser.add_argument('--wpf-seed', type=Path, help='Retained x64 WPF test upload receipt for the imported key trial')
     parser.add_argument('--previous-package', type=Path, help='Previous Windows ZIP used to create the mappings for the upgrade trial')
     parser.add_argument('--scope-hints', action='store_true', help='Check both mirror scope explanations in place of the earlier checkbox')
@@ -383,4 +404,4 @@ if __name__ == '__main__':
     if bool(args.wpf_seed) != (args.key_display == 'imported'):
         parser.error('the imported key trial requires --wpf-seed')
     disc(args.package, args.output, args.mirror, args.scope_hints, args.library, args.filename_case,
-         args.previous_package, args.scan_revision, args.key_display, args.wpf_seed, args.permission_report)
+         args.previous_package, args.scan_revision, args.key_display, args.wpf_seed, args.permission_report, args.reserved_album)

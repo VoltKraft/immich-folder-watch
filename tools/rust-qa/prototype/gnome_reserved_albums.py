@@ -59,6 +59,12 @@ def verify(app, ui, media, profile, api, token, key, case):
         chooser, watcher = start_library(ui, media, url, key)
         ui.click('Overview')
         first_status = ui.wait(visible_report, 'reported the reserved title in the library scan', 60)
+        cause = None
+        if case == 'reserved':
+            def reported_title():
+                return next((n.get_name() for n in ui.nodes() if n.get_role_name() == 'label'
+                             and title in n.get_name() and 'rename the album' in n.get_name()), None)
+            cause = ui.wait(reported_title, 'visible reserved album title and recovery instruction')
         admitted = [] if case == 'reserved-control' else ['Family/family.png', 'root.png']
         before, _, witnesses = local(admitted)
         assert not (media / title).exists()
@@ -88,7 +94,7 @@ def verify(app, ui, media, profile, api, token, key, case):
         assert (rows, reopened_clock) == (recovered, clock) and len(transfers) == 3
         assert all(os.path.samestat(final[p], files[p]) for p in sources)
         server_state('Recovered')
-    return dict(case=case, server=version, image=SERVER, chooser=chooser, firstScan=first_status,
+    return dict(case=case, server=version, image=SERVER, chooser=chooser, firstScan=first_status, diagnosis=cause,
                 duringRefusal=before, recoveredRows=rows, clockAfterRestart=clock, albumIds=[held, healthy],
                 assetIds=ids, transfers=transfers, fileIdsAfterRestart={p: s.st_ino for p, s in final.items()},
                 workerPids=[watcher, after], normalQuitExitCodes=[0, 0])

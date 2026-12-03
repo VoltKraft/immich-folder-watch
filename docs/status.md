@@ -21,6 +21,19 @@ the literal backslash in `Family\2026`, kept `Family_2026` separate and
 used `Trips_2026` for `Trips/2026`. The private peer observed four original
 requests and zero mutations. See `checks/signed-reserved-albums.json`.
 
+The local Windows Server 2025 x64 desktop reproduced the first-scan
+failure with the same three-photo inventory. Correcting the title and
+restarting the editor left three mapped originals on NTFS. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/reserved-album-control-02/verified.json`.
+
+On the intermediate `104e1c5` Linux package, a reserved title returned
+only by the inventory after an unrelated album creation allowed a pending
+local photo to be sent to the wrong album ID. The private peer recorded
+the membership request and refused it. In a separate run, one of two
+remote renames remained blocked after its destination became available.
+Both observations are recorded in
+`artifacts/rust/prototype/104e1c5/checks/reserved-refresh-control.json`.
+
 ### Optional and required permissions in the connection editor
 
 The `32bf9ce` editor shows the Immich operation, the cause, and what the

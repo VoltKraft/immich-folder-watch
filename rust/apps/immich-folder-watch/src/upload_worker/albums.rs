@@ -59,27 +59,35 @@ impl Source {
         root: &Directory,
         remote: &[(String, String)],
         report: &mut ScanReport,
-    ) -> Result<bool, Failure> {
+    ) -> Result<Option<HashMap<PathBuf, ObservedFolder>>, Failure> {
         let mut current = observe(root, &self.filter)?;
-        let Some(before) = self.folders.take() else {
+        let Some(mut before) = self.folders.take() else {
             self.folders = Some(current);
-            return Ok(false);
+            return Ok(None);
         };
         let result = self
-            .folder_changes(http, storage, root, remote, &before, &current, report)
+            .folder_changes(
+                http,
+                storage,
+                root,
+                remote,
+                &mut before,
+                &mut current,
+                report,
+            )
             .await;
-        // Re-observe after the mutations. A failed network acknowledgement must
-        // not transfer the old lease to the next directory that uses its name.
-        if result.is_ok() {
-            current = observe(root, &self.filter)?;
-        } else if self.suspended_album_names.is_some() {
-            // A replacement may occupy the former album's directory. Keep the
-            // original pin until a retry can verify that very same directory.
-            self.folders = Some(before);
-            return result;
+        match result {
+            Ok(changed) => {
+                self.folders = Some(current);
+                // A changed listing must be verified before its new
+                // observations can replace the last qualified bindings.
+                Ok(changed.then_some(before))
+            }
+            Err(error) => {
+                self.folders = Some(before);
+                Err(error)
+            }
         }
-        self.folders = Some(current);
-        result
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -89,8 +97,8 @@ impl Source {
         storage: &StorageHandle,
         root: &Directory,
         remote: &[(String, String)],
-        old: &HashMap<PathBuf, ObservedFolder>,
-        current: &HashMap<PathBuf, ObservedFolder>,
+        old: &mut HashMap<PathBuf, ObservedFolder>,
+        current: &mut HashMap<PathBuf, ObservedFolder>,
         report: &mut ScanReport,
     ) -> Result<bool, Failure> {
         let mut changed = false;
@@ -100,7 +108,11 @@ impl Source {
             .map(|(name, folder)| (folder.id, name))
             .collect();
         let mut renamed_ids = HashSet::new();
-        for (prior, held) in old {
+        let previous_names: Vec<_> = old.keys().cloned().collect();
+        for prior in &previous_names {
+            let Some(held) = old.get(prior) else {
+                continue;
+            };
             if current.get(prior).is_some_and(|now| now.id == held.id) {
                 continue;
             }
@@ -147,6 +159,7 @@ impl Source {
             if let Some(dest) = dest {
                 let target = name(dest)?;
                 if !matches_current(root, dest, &held.pin)?
+                    || old.contains_key(dest)
                     || remote.iter().any(|(_, n)| n == target)
                     || committed(storage.try_get_owned_album(
                         &self.albums,
@@ -172,8 +185,14 @@ impl Source {
                         &self.albums,
                         self.mapping.clone(),
                         target.into(),
-                        album,
+                        album.clone(),
                     ))?;
+                    let observation = old.remove(prior).expect("held source directory");
+                    old.insert(dest.clone(), observation);
+                    self.server_folders.insert(album, dest.clone());
+                    self.album_names.remove(&self.path_key(prior));
+                    self.album_names
+                        .insert(self.path_key(dest), Some(target.into()));
                 }
             } else {
                 if !Directory::observation_is_unlinked(&held.pin)?
@@ -184,10 +203,13 @@ impl Source {
                 }
                 // Delete the collection only; never trash its assets as a group.
                 http.delete_album(&album).await?;
+                old.remove(prior);
+                self.server_folders.remove(&album);
+                self.album_names.remove(&self.path_key(prior));
                 changed = true;
             }
         }
-        for (path, selected) in current {
+        for (path, selected) in current.iter() {
             if old.contains_key(path) || carried.contains(path) {
                 continue;
             }
@@ -198,12 +220,25 @@ impl Source {
             if let Some(id) = http.create_owned_album(target).await? {
                 changed = true;
                 if matches_current(root, path, &selected.pin)? {
+                    let pin = selected.pin.try_clone()?;
                     committed(storage.try_save_owned_album(
                         &self.albums,
                         self.mapping.clone(),
                         target.into(),
-                        id,
+                        id.clone(),
                     ))?;
+                    // This very directory received the lease. A partial
+                    // post-create listing must retain its identity as well.
+                    old.insert(
+                        path.clone(),
+                        ObservedFolder {
+                            pin,
+                            id: selected.id,
+                        },
+                    );
+                    self.server_folders.insert(id, path.clone());
+                    self.album_names
+                        .insert(self.path_key(path), Some(target.into()));
                 }
             }
         }
@@ -225,10 +260,23 @@ impl Source {
             }) {
                 return Err(problem("remote album rename has an ambiguous destination"));
             }
+            let destination_key = self.path_key(&dest);
+            if self
+                .server_folders
+                .iter()
+                .any(|(other, former)| other != id && self.path_key(former) == destination_key)
+            {
+                return Err(problem(
+                    "remote album rename selects another album's previous directory; choose separate album names",
+                ));
+            }
             let Some(held) = old.get(prior) else {
                 continue;
             };
-            if !matches_current(root, prior, &held.pin)? || root.entry_present(dest.as_os_str())? {
+            if !current.get(prior).is_some_and(|seen| seen.id == held.id)
+                || !matches_current(root, prior, &held.pin)?
+                || root.entry_present(dest.as_os_str())?
+            {
                 return Err(problem(
                     "remote album rename cannot move the original local directory into a vacant name",
                 ));
@@ -278,6 +326,17 @@ impl Source {
                     id.clone(),
                 ))?;
             }
+            // This individual rename and its mappings have committed. If
+            // another destination is occupied, retry it with this same pin
+            // already at the qualified name.
+            let observation = old.remove(prior).expect("held source directory");
+            old.insert(dest.clone(), observation);
+            let observed = current.remove(prior).expect("verified current directory");
+            current.insert(dest.clone(), observed);
+            self.album_names.remove(&prefix);
+            self.album_names
+                .insert(destination_key, Some(new_name.clone()));
+            self.server_folders.insert(id.clone(), dest);
         }
         Ok(changed)
     }

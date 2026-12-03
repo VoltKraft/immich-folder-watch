@@ -532,6 +532,12 @@ are skipped on both systems. While a mirror has an incomplete inventory,
 its uploads and changes that depend on proving a file or membership is
 absent wait for a complete scan. The original stays in Immich.
 
+The Linux prototype still replaces an ordinary backslash in an album title
+with an underscore for its directory. The shipping .NET application keeps
+the backslash. For example, `Family\2026` and `Family_2026` can select
+the same Rust subfolder. Check the album names when switching a library
+mirror that uses these spellings.
+
 Automatic propagation of a local deletion to the Immich trash requires an
 observed file removal and an unambiguous mapping. The worker retains the
 server original if multiple sources or album memberships make attribution
