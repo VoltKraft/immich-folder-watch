@@ -40,12 +40,17 @@ def control_in(app, log, name, role):
 def watcher_pid(app, worker):
     for child_list in Path(f'/proc/{app.pid}/task').glob('*/children'):
         try:
-            for pid in child_list.read_text().split():
+            children = child_list.read_text().split()
+        except (FileNotFoundError, ProcessLookupError):
+            continue
+        for pid in children:
+            try:
                 proc = Path('/proc', pid)
                 if worker.samefile(proc / 'exe') and b'watch' in (proc / 'cmdline').read_bytes().split(b'\0'):
                     return int(pid)
-        except FileNotFoundError:
-            continue
+            except (FileNotFoundError, ProcessLookupError):
+                # Short-lived children can exit between the task listing and either procfs read.
+                continue
     return None
 
 

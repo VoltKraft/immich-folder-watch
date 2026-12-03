@@ -175,13 +175,21 @@ def click_dialog_button(app, output, label):
         neutral = first[0].crop((left+W-32, top+H-32, left+W-18, top+H-18))
         if neutral.getcolors(1) != [(neutral.width * neutral.height, fill)]:
             raise RuntimeError('Expected empty space in the selected import dialog')
-        motion(left+W-25, top+H-25)
-        input_call('NotifyPointerButton', GLib.Variant('(ib)', (0x110, True)))
-        input_call('NotifyPointerButton', GLib.Variant('(ib)', (0x110, False)))
-        time.sleep(.35)
-        before, geometry = wait_for(visible_frame, 6, 'The dialog did not reappear after pointer motion')
-        if geometry != origin:
-            raise RuntimeError('The selected import dialog moved before hit testing')
+        def focus_client():
+            motion(left+W-25, top+H-25)
+            time.sleep(.12)
+            input_call('NotifyPointerButton', GLib.Variant('(ib)', (0x110, True)))
+            try:
+                time.sleep(.08)
+            finally:
+                input_call('NotifyPointerButton', GLib.Variant('(ib)', (0x110, False)))
+            time.sleep(.35)
+            before, geometry = wait_for(visible_frame, 6, 'The dialog did not reappear after pointer motion')
+            if geometry != origin or boxes != current_boxes():
+                raise RuntimeError('The selected import dialog moved before hit testing')
+            return before
+
+        before = focus_client()
         before.save(output/'before.png')
         motion(*target)
         crop = (left+x+2, top+y+2, left+x+w-2, top+y+h-2)
@@ -202,12 +210,25 @@ def click_dialog_button(app, output, label):
             if sum(changed[4:]) > (w-4)*(h-4)//5 and not overview():
                 return image
             return None
-        after = wait_for(hover, 7, f'{label} did not visibly respond to the pointer')
+        try:
+            after = wait_for(hover, 7, f'{label} did not visibly respond to the pointer')
+            focus_attempts = 1
+        except TimeoutError:
+            # A newly mapped client can miss the initial pointer focus. Recheck its
+            # geometry and focus only its empty area before attempting hover again.
+            if not (scene := visible_frame()) or scene[1] != origin or current_boxes() != boxes:
+                raise
+            before = focus_client()
+            before.save(output/'before-second-focus.png')
+            initial = before.crop(crop)
+            motion(*target)
+            after = wait_for(hover, 7, f'{label} did not visibly respond after refocusing the dialog')
+            focus_attempts = 2
         after.save(output/'hover.png')
         if overview() or boxes != current_boxes() or app.poll() is not None:
             raise RuntimeError('The selected import dialog changed before the click')
         (output/'hit.json').write_text(json.dumps({'pid':app.pid,'label':label,'client':[left,top,W,H],
-             'fill':fill,'controls':boxes,'pointer':target,'monitor':monitor}, indent=2)+'\n')
+             'fill':fill,'controls':boxes,'pointer':target,'monitor':monitor,'focusAttempts':focus_attempts}, indent=2)+'\n')
         input_call('NotifyPointerButton',GLib.Variant('(ib)',(0x110,True)))
         try:
             time.sleep(.08)
