@@ -75,6 +75,7 @@ pub type JournalTransition = [Token; 3];
 pub enum PendingApproval<'a> {
     Prepare,
     Published(&'a [JournalTransition]),
+    /// Settings v1 supplied no journal proof. Project only the old active raw sources.
     Legacy,
 }
 
@@ -196,7 +197,7 @@ pub fn prepare_saved_uploads(
             _ => None,
         };
         if let Some((old, new)) = &policies {
-            journal.reassign(old, new, matches!(approval, PendingApproval::Legacy))?;
+            journal.reassign(old, new)?;
         } else if changed_account {
             journal.retain_sources(&HashSet::new());
         }
@@ -455,7 +456,7 @@ impl Journal {
         self.dirty |= self.entries.len() != size;
     }
 
-    fn reassign(&mut self, old: &Policies, new: &Policies, legacy: bool) -> io::Result<()> {
+    fn reassign(&mut self, old: &Policies, new: &Policies) -> io::Result<()> {
         let mut by_policy = HashMap::<Token, Token>::new();
         for (&scope, &policy) in new {
             let best = by_policy.entry(policy).or_insert(scope);
@@ -473,39 +474,6 @@ impl Journal {
             })
             .collect();
 
-        // Older Save receipts did not record the journal generation. A previous
-        // worker may already have published the rekey. Check the immediately
-        // preceding slot and every resulting row, including its exact file stamp.
-        if legacy && self.generation > 1 {
-            let target_only: HashSet<_> =
-                targets.values().filter(|s| !old.contains_key(*s)).collect();
-            let is_target_only =
-                |key: &Key| target_only.contains(<&Token>::try_from(&key[..32]).unwrap());
-            let prior_slot = ((self.generation - 1) % 2) as usize;
-            if self.entries.keys().any(is_target_only)
-                && let Some(digest) = self.slots[prior_slot]
-            {
-                let (_, payload, actual) = self.read(prior_slot)?;
-                if actual != digest {
-                    return Err(unapproved());
-                }
-                let generation = u64::from_be_bytes(payload[40..48].try_into().unwrap());
-                if generation == self.generation - 1 {
-                    let before = Self::decode_entries(&payload)?;
-                    let proven = Self::project(&before, &targets)?;
-                    if proven == self.entries {
-                        return Ok(());
-                    }
-                    if proven.iter().any(|(key, stamp)| {
-                        is_target_only(key) && self.entries.get(key) == Some(stamp)
-                    }) {
-                        return Err(io::Error::other(
-                            "ambiguous legacy pending upload history; both generations were retained",
-                        ));
-                    }
-                }
-            }
-        }
         let projected = Self::project(&self.entries, &targets)?;
         self.dirty = projected != self.entries;
         self.entries = projected;

@@ -163,6 +163,8 @@ fn legacy_upload_edit(
         }
         return pending_upload_edit(profile, old, new, PendingApproval::Published(&rows));
     }
+    // The v1 receipt identifies both YAML files but never identifies the journal.
+    // A row already keyed only to the replacement can belong to an earlier Save.
     let edit = pending_upload_edit(profile, old, new, PendingApproval::Legacy)?;
     if let Some(plan) = &edit
         && plan
@@ -332,6 +334,14 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
         .map(|(name, member)| checked(dir, name, member))
         .transpose()?;
     sync_directory(&profile.live, dir)?;
+    // Seal a v1 transition before removing the last witness of the exchange.
+    // If recovery stops here, the next owner resumes the same approval.
+    let legacy_edit = if applied && approved.is_none() {
+        let active_bytes = check(&mut active, new)?;
+        legacy_upload_edit(profile, &bytes, &original_bytes, &active_bytes)?
+    } else {
+        None
+    };
     if let Some(file) = remaining {
         file.delete_current()?;
         drop(file);
@@ -352,7 +362,7 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
                 &active_bytes,
                 PendingApproval::Published(rows),
             )?,
-            None => legacy_upload_edit(profile, &bytes, &original_bytes, &active_bytes)?,
+            None => legacy_edit,
         };
         if let Some(edit) = edit {
             edit.commit()?;

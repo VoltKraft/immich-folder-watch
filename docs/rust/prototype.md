@@ -132,6 +132,13 @@ when it next starts. A file replaced during downtime does not inherit the previo
 queued upload. The local queue stays with the profile when you export a
 YAML and SQLite recovery copy.
 
+If an older Rust prototype stopped in the middle of saving new folder filters,
+the new worker can recover uploads still recorded under the previous filters.
+Some older saves had already rewritten a queue entry before stopping and
+left no record tying it to that save. Such a photo stays on disk. To send it
+deliberately, start watching an empty **Upload new files** folder with the
+intended album, then copy the selected photo into that folder.
+
 Opening a configured profile starts monitoring. A fresh profile stays idle.
 To change folders or the connection while monitoring, edit the draft and select
 Save and apply. The existing watcher continues during the initial access check.

@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Keep queued Rust uploads when the order of extensions or exclusion patterns changes. Returning to a previously configured folder or account also clears withdrawn uploads left by an older prototype.
+- Leave a photo on disk when an interrupted save from an older Rust prototype cannot establish which folder selected it for upload.
 - Apply Windows contrast colors to the Rust editor and profile import dialogs, including changes made while a window is open.
 - Refresh the open Rust session log as the worker records transfers. Live file errors and progress paths mask the configured API key.
 - Use the current upload's Immich ID when assigning a replacement photo to another overlapping folder's album before local cleanup. Keep the replacement if that assignment fails.

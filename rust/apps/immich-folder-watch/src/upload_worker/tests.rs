@@ -170,42 +170,41 @@ fn pending_settings_receipt_rejects_an_unapproved_target_key_and_replacement_gen
     assert!(prepare(PendingApproval::Published(&approved)).is_err());
     assert_eq!(open().entries, replacement.entries);
 
-    // Reproduce the two generations of a v1 Save still holding its receipt:
-    // first the old raw source, then the migrated row with its original stamp.
+    // A v1 receipt does not identify a journal generation. Even an exact
+    // projection in consecutive slots could belong to an earlier folder edit.
     replacement.forget(&target);
     replacement.remember(old, [5; 32]).unwrap();
     replacement.save().unwrap();
     replacement.forget(&old);
     replacement.remember(target, [5; 32]).unwrap();
     replacement.save().unwrap();
-    prepare(PendingApproval::Legacy)
-        .unwrap()
-        .unwrap()
-        .commit()
-        .unwrap();
-    assert_eq!(open().entries, replacement.entries);
-    // A second Save could instead have produced a stale target without any old
-    // raw source in its immediate predecessor. Keep that target unauthorized.
-    replacement.remember(target, [6; 32]).unwrap();
-    replacement.save().unwrap();
-    prepare(PendingApproval::Legacy)
+    let legacy = prepare(PendingApproval::Legacy).unwrap().unwrap();
+    let sealed = legacy.transitions().to_vec();
+    assert_ne!(sealed[0][1], sealed[0][2]);
+    legacy.commit().unwrap();
+    assert!(open().entries.is_empty());
+    prepare(PendingApproval::Published(&sealed))
         .unwrap()
         .unwrap()
         .commit()
         .unwrap();
     assert!(open().entries.is_empty());
 
-    // A partial coincidence with an older slot does not prove a v1 Save.
-    // Keep both generations available if only some completed rows can be derived.
-    let mut ambiguous = open();
-    ambiguous.remember(old, [7; 32]).unwrap();
-    ambiguous.save().unwrap();
-    ambiguous.forget(&old);
-    ambiguous.remember(target, [7; 32]).unwrap();
-    ambiguous.remember(stale, [8; 32]).unwrap();
-    ambiguous.save().unwrap();
-    assert!(prepare(PendingApproval::Legacy).is_err());
-    assert_eq!(open().entries, ambiguous.entries);
+    // Preserve each row still under the old active source, even when the
+    // journal also contains a different file keyed only to the replacement.
+    let mut mixed = open();
+    mixed.remember(old, [7; 32]).unwrap();
+    mixed.remember(stale, [8; 32]).unwrap();
+    mixed.save().unwrap();
+    prepare(PendingApproval::Legacy)
+        .unwrap()
+        .unwrap()
+        .commit()
+        .unwrap();
+    assert_eq!(
+        open().entries.into_iter().collect::<Vec<_>>(),
+        vec![(target, [7; 32])]
+    );
 }
 
 #[test]

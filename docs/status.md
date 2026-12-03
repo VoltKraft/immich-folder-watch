@@ -2,7 +2,29 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Pending photos from an interrupted older settings save
+
+Two older Rust versions could each save the same filter order in one
+profile. If the second save stopped before completing, its v1 receipt
+identified the YAML change but did not identify which save had produced a
+queue entry. The Linux control at `4bb6e6b` sent a withdrawn original and
+recorded its ID. See
+`artifacts/rust/prototype/4bb6e6b/legacy-repeated-filter-save/result.json`.
+
+During recovery of a v1 save, the worker now carries forward only entries
+from the previously active folder configuration. It records that decision
+before removing the remaining settings file. A photo recorded only under
+the replacement configuration stays local. This can include a legitimately
+waiting photo that an older worker had already reassigned. The
+[prototype guide](rust/prototype.md) explains how to upload it deliberately.
+Current settings receipts identify the exact queue before and after the
+change and can resume either stage automatically.
+
 ### Returning to a previously configured upload account or folder
+
+These trials used revision `4bb6e6b0bf797e3e4ab26387fd59ab013800a33b`.
+Unpack the complete archive and start the desktop alongside its worker as
+described in the [prototype guide](rust/prototype.md).
 
 The settings transaction now records the input and output digest of each
 affected upload queue. Changing accounts retires pending photos for both
@@ -19,6 +41,41 @@ settings saves from the two older workers. Recovery preserved the three
 approved uploads. All 55 application library tests passed. See
 `artifacts/rust/prototype/pending-filter-qa/v1-debug-02` and
 `legacy-scope-fixed-debug.json` in the same QA directory.
+
+On GNOME Shell 51.1 (Wayland), the packaged application sent the waiting
+PNG once after **Stop**, reordering the file filters and **Save and apply**.
+A later JPG uploaded once and both mappings survived the next desktop launch.
+Returning to an earlier account, completing an unconfigured profile and
+returning to a former folder all left the withdrawn photo on disk. Two
+additional starts in each case sent no duplicate. The `9bada23` worker
+could also read the saved queue. The four ordinary stop scenarios and
+the final inventory with up to 18 sources passed. A separate first launch
+against Immich 3.4.2 returned the original 378 bytes and one asset after restart.
+See `artifacts/rust/prototype/4bb6e6b/gnome-pending-filters/result.json`,
+`pending-native/` and `gnome-first-launch-immich/result.json`.
+
+Seven packaged Linux trials interrupted the workers nine times during
+saves by the current worker and by the two previous workers. Each
+profile recovered the three permitted photos and their album assignments.
+Two further launches per trial sent no more data. The local Ubuntu x64
+archive matched a second packaging byte for byte, SHA-256
+`9fe451160c01eab822be973662973e4ffb63a721ef88b924e6e82152cbfdc8ba`.
+See `interrupted-profile-switch.json` and `package-verified.json` under the
+same revision.
+
+The guided GNOME import opened the signed shipping Flatpak profile and
+preserved the original daily log. Following one new Rust transfer, the
+shipping application reopened both transfer rows. The normal desktop
+also resumed the registered profile. See
+`gnome-guided-dotnet-return/result.json`. Both trusted and untrusted
+loopback TLS trials passed with the native application integration binary.
+
+On local Windows Server 2025 x64, all three older profile cases left the
+withdrawn photo on NTFS. The previous package sent it in each control.
+The worker also resumed two interrupted account changes with four original
+file identities intact. Only one newly added photo transferred, and the next
+two starts were quiet. The 2048 MiB guest shut down normally. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/pending-filter-fixed-4bb6e6b-01/verified.json`.
 
 ### Pending uploads after editing folder filters
 
