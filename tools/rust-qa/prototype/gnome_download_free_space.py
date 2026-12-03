@@ -44,8 +44,14 @@ def verify(exe, work, output, previous, launch, click, nodes, worker_pid, wait, 
                 shown = overview(language)
                 if error_label in shown or ('Inaktiv' if german else 'Inactive') not in shown:
                     return None
-                summary = '1 unchanged' if unchanged else '1 downloaded'
-                return shown if any(summary in label and '0 failed' in label for label in shown) else None
+                heading = 'Letzter Durchlauf' if german else 'Last scan'
+                if heading not in shown:
+                    return None
+                index = shown.index(heading) + 1
+                summary = shown[index] if index < len(shown) else ''
+                # Another scheduled scan can replace the one-transfer summary before AT-SPI reads it.
+                counts = ('1 unchanged',) if unchanged else ('1 downloaded', '1 unchanged')
+                return shown if '0 failed' in summary and any(n in summary for n in counts) else None
 
             app = launch(profile, 'reserve-' + language + '.log')
             editor = app.pid

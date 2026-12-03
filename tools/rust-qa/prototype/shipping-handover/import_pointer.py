@@ -170,7 +170,14 @@ def click_dialog_button(app, output, label):
         left, top, fill = origin = first[1]
         x, y, w, h = boxes['button']
         target = (left+x+w/2, top+y+h/2)
+        # A second launch can leave the import dialog visible without pointer focus.
+        # Focus an empty area of this client before checking its button hover.
+        neutral = first[0].crop((left+W-32, top+H-32, left+W-18, top+H-18))
+        if neutral.getcolors(1) != [(neutral.width * neutral.height, fill)]:
+            raise RuntimeError('Expected empty space in the selected import dialog')
         motion(left+W-25, top+H-25)
+        input_call('NotifyPointerButton', GLib.Variant('(ib)', (0x110, True)))
+        input_call('NotifyPointerButton', GLib.Variant('(ib)', (0x110, False)))
         time.sleep(.35)
         before, geometry = wait_for(visible_frame, 6, 'The dialog did not reappear after pointer motion')
         if geometry != origin:

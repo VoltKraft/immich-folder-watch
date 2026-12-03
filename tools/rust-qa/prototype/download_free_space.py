@@ -141,7 +141,11 @@ def small_volume(path):
         volume = Volume(path)
         assert volume.info()['capacityBytes'] == 128 << 20
         yield volume
-    finally:
+    except BaseException:
+        # A failed desktop assertion can leave its watcher open until the outer harness exits.
+        subprocess.run(['umount', '--lazy', path], check=False)
+        raise
+    else:
         subprocess.run(['umount', path], check=True)
 
 

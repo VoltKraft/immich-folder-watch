@@ -163,6 +163,9 @@ For [read-only profile inspection](docs/rust/prototype.md#inspect-a-net-test-pro
 exercise the ordinary worker beside a [synthetic active SQLite writer](tools/rust-qa/prototype/inspect_legacy.py).
 For the [x64 installed-profile switch](docs/rust/prototype.md#switch-from-the-installed-net-application),
 verify retirement of the original package, the first Rust scan and a second launch with the same imported state.
+For the [photo exchange between the two x64 desktops](tools/rust-qa/prototype/README.md#exchange-photos-between-gnome-and-windows),
+start both packaged editors against the same disposable Immich album.
+Compare original bytes, asset IDs, and repeat transfers after restart on both sides.
 For changes to the first-import dialog, exercise `--guided-import` with
 the signed Flatpak donor and the guided switch on the local Windows guest.
 Check the source and destination shown before consent, refusal while the old

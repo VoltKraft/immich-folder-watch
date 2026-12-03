@@ -4,6 +4,15 @@
 
 ### Downloads at the free-space reserve
 
+Unpack the complete archive from `artifacts/rust/prototype/27e52c1/`
+and start the desktop following the [prototype guide](rust/prototype.md).
+Both archives reproduced byte for byte from the same compiler outputs.
+
+| Platform | Package | SHA-256 |
+| --- | --- | --- |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `076fd40f9b89ca47645803a91199dc427e3370ca7d03e6abd659043981c7fafc` |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `68f4080f6c70d2ce528cbe82351b08ed0b3f415529846387ddcb953098bd1ac6` |
+
 The signed 3.0.4 Linux worker refused an empty original when the watched
 volume had less than 1 GiB free. It accepted the same original at exactly
 1 GiB. Rust package `e581dd7` recorded the empty original below the limit.
@@ -16,6 +25,92 @@ reserve in the selected language. A genuine HTTP refusal retains its
 status code. The native Linux HTTP, worker and desktop suites passed
 169 checks, including four explicit TLS tests. See
 `artifacts/rust/prototype/download-reserve-qa/native-test-summary.json`.
+
+The package from `27e52c1f04b6fb208b27ff4e3ff0ab1c4e753e64`
+matched the shipping worker in seven Linux trials. A short HTTP response
+reported a transport failure and HTTP 503 kept its status. When a chunked
+response ran out of room after 81,920 bytes, both workers removed the
+partial original and left its mapping and account clock empty. See
+`artifacts/rust/prototype/27e52c1/download-reserve-stream.json`.
+
+On GNOME Shell 51.1, the open editor showed the affected path and the
+1 GiB requirement in both English and German. Increasing the private
+filesystem from 128 MiB to 1.5 GiB let the same watcher finish. After
+restarting the editor, the file identity, SQLite row and transfer time
+were unchanged, with zero further downloads. On a separate first launch,
+the editor selected a watched folder through the native chooser. The
+worker uploaded one 378-byte PNG to Immich 3.4.2. The server still held
+one original after the desktop reopened.
+See `artifacts/rust/prototype/27e52c1/{gnome-download-reserve-observed/result.json,gnome-first-launch-immich/result.json,download-retry.json,download-order.json}`.
+
+The isolated Immich 3.4.2 worker trial confirmed the original bytes at
+both ends, remote album removal while another mirror kept its file, and
+recovery of the original from Immich trash. See
+`artifacts/rust/prototype/27e52c1/real-immich-worker.json`.
+
+The guided GNOME switch imported the retired 3.0.4 Flatpak's photo and
+account clock. Rust added one new photo. The second ordinary Rust launch
+and the returning .NET desktop read both rows. Two initial trials stopped
+before the confirmation click because the visible dialog did not react
+to pointer motion after a second launch. The observer now focuses a
+visibly empty area of the same dialog, then checks the target button's
+hover before clicking it. The complete switch passed with the packaged
+programs. See `artifacts/rust/prototype/27e52c1/gnome-guided-dotnet-focus/result.json`.
+
+The local 2,048 MiB Windows Server 2025 x64 guest used a separate NTFS
+volume. With 1,065,349,120 bytes available, the English and German editors
+showed the full path and reserve guidance. The failed transfer left no
+original, partial file, mapping or account clock. After freeing space, the
+same watcher received one more original response and recorded the file.
+Both cold restarts recognized one unchanged file with zero further transfers.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/{download-reserve-old-e581dd7-03,download-reserve-new-27e52c1-01}/verified.json`.
+
+The guided Windows switch from the retired WPF 3.0.4 test profile retained
+its 47-byte original, NTFS identity and transfer time. Rust uploaded one
+new photo. Its second launch recognized both files and sent neither again.
+On the first guest boot the donor's loopback port was unavailable. The
+repeat used a fresh VM overlay, the original address and the same donor.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-27e52c1-reserve-02/verified.json`.
+
+CodeQL verified all 198 source files in both target configurations. All
+seven changed Rust files were active. The Windows configuration had zero
+findings. The Linux gate still failed on the two previously deferred
+Digest proxy findings. Both complete results matched the preceding
+package. See `artifacts/rust/prototype/27e52c1/checks/hosted-27e52c1-verified.json`
+and the [CodeQL run for the package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47194833266).
+
+The Windows watcher retried frequently while the volume stayed full. The
+test peer served the 27-byte original 18 times in 4.149 seconds in the
+German trial and 15 times in 3.455 seconds in the English trial, with a
+one-second batch interval. In a separate eight-second Linux trial with a
+60-second batch interval, both
+Rust packages requested the original twice with a native watch on the
+target and once with the target on periodic scanning. Windows creates and
+removes a staging directory in the watched root for every attempt.
+Filesystem notifications from that directory could trigger the short
+retry interval. The test recorded the HTTP requests but did not trace
+individual NTFS events. The next x64 issue is to space out retries for
+the affected original while continuing to process other files and to
+recover automatically on the same watcher. See
+`artifacts/rust/prototype/27e52c1/reserve-retry/result.json`.
+
+### Photo exchange between the GNOME and Windows desktops
+
+The two packaged editors synchronized one album on the same disposable
+Immich 3.4.2 server. GNOME downloaded the first Windows photo, published
+one of its own for Windows to download, then received a third original
+from the running Windows mirror. Independent reads through the API found
+the same three asset IDs and the same three 378-byte originals as the
+GNOME and NTFS mappings. After a normal Quit and restart on both sides,
+each desktop counted three unchanged files, zero uploads and zero downloads.
+
+The Windows editor also checked its permission to read originals using an
+invalid asset ID. The first test counted that HTTP 400 response as a file
+download. The repeated test recorded the permission check separately and
+confirmed zero requests for original bytes on both desktops after restart.
+The guest shut down cleanly with its backing files intact. See the
+[test procedure](../tools/rust-qa/prototype/README.md#exchange-photos-between-gnome-and-windows)
+and `artifacts/rust/local-windows-server-2025-x64/20261203/desktop-exchange-27e52c1-02/verified.json`.
 
 ### Stable upload order across folders and batches
 

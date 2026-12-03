@@ -100,7 +100,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -174,7 +174,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif scan_revision:
             import gnome_scan_revision
             peer, second = gnome_scan_revision.prepare(stack, exe, profile, media)
-        elif not real_server and not (queue_order or download_space):
+        elif not real_server and not (queue_order or download_space or paired):
             peer_type = DesktopPeer
             if filter_entry or pending_filters:
                 from unicode_filters import FilterPeer
@@ -669,6 +669,18 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
         snapshot('folders')
+        if paired:
+            from types import SimpleNamespace
+            from paired_desktops import gnome_trial
+
+            def reopen_paired():
+                nonlocal app
+                app = run(command_line, 'desktop-paired-reopened.log')
+                return app
+
+            ui = SimpleNamespace(choose=choose_folder, select=select, tap=tap, type=type_field, click=click,
+                                 control=control, wait=wait_for, watcher=worker_pid, snapshot=snapshot, restart=reopen_paired)
+            return gnome_trial(app, ui, media, profile, paired, output, sensitive)
         if filter_entry or pending_filters:
             from types import SimpleNamespace
             def reopen_filters_app():
@@ -1422,6 +1434,7 @@ def main():
     parser.add_argument('--patched-documents', type=Path,
                         help='start the qualified private flock-enabled Documents executable in the disposable bus')
     parser.add_argument('--isolated-key-import', action='store_true', help=argparse.SUPPRESS)
+    parser.add_argument('--paired-desktops', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     if args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry:
@@ -1443,7 +1456,7 @@ def main():
     if args.private_session:
         try:
             return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space)
+                                 args.check_chooser or args.real_server or bool(args.paired_desktops), args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space, args.paired_desktops)
         except Exception as error:
             if args.key_display:
                 import traceback
@@ -1476,6 +1489,8 @@ def main():
                    GIO_USE_VFS='local', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon', LC_ALL='C.UTF-8', NO_PROXY='127.0.0.1')
         cmd = ['dbus-run-session', '--', sys.executable, str(Path(__file__).resolve()), '--exe', str(args.exe.resolve()),
                '--output', str(args.output.resolve()), '--private-session', str(work)]
+        if args.paired_desktops:
+            cmd.extend(['--paired-desktops', str(args.paired_desktops.resolve(strict=True))])
         if args.real_server:
             cmd.append('--real-server')
         if args.cleanup_retry:
@@ -1562,7 +1577,7 @@ def main():
         session_log = (work if args.key_display else args.output) / 'private-session.log'
         with session_log.open('w') as log:
             try:
-                subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=280 if args.check_tray or args.first_folder_album or args.named_mirror or args.library_mirror else 180)
+                subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=330 if args.paired_desktops else 280 if args.check_tray or args.first_folder_album or args.named_mirror or args.library_mirror else 180)
             finally:
                 # The Documents service can still be releasing its FUSE mount after the private bus exits.
                 mount = Path(env['XDG_RUNTIME_DIR']) / 'doc'

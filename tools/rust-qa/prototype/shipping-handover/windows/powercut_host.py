@@ -50,7 +50,7 @@ def cut(work, out, child, pidfd, receipt):
                               childPid=child.pid, diskFlushes=stats['flush_operations']))
 
 
-def observe(work, out, cfg, child, pidfd, upload_peer):
+def observe(work, out, cfg, child, pidfd, upload_peer, paired_gnome=None):
     deadline = time.monotonic() + 1000
     while not (work / 'monitor.sock').is_socket():
         assert child.poll() is None and time.monotonic() < deadline
@@ -65,7 +65,7 @@ def observe(work, out, cfg, child, pidfd, upload_peer):
     print('Ready for the disconnected standard-user console', flush=True)
     if cfg['stage'] == 'real-immich':
         trial = runpy.run_path(str(Path(__file__).with_name('real_immich.py')))
-        return trial['observe'](work, out, cfg, child, qmp, save, memory)
+        return trial['observe'](work, out, cfg, child, qmp, save, memory, paired_gnome)
     offset = 0
     ready = None
     baseline = None
@@ -158,9 +158,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('stage_dir', type=Path, help='Fresh phase directory containing inputs.json and inputs.iso')
     parser.add_argument('parent_control', type=Path, help='Runtime control directory of the preceding, stopped test overlay')
+    parser.add_argument('--paired-gnome', type=Path, help='Run the Linux desktop from the same package revision alongside the Windows mirror')
     args = parser.parse_args()
     out, parent = args.stage_dir.resolve(strict=True), args.parent_control.resolve(strict=True)
     cfg = json.loads((out/'inputs.json').read_bytes())
+    if args.paired_gnome and not (cfg['stage'] == 'real-immich' and cfg.get('mirror')):
+        parser.error('--paired-gnome requires the real Immich mirror DVD')
     upload_peer = cfg['stage'] in ('cut-accepted','recover-accepted','real-immich')
     assert upload_peer or cfg['stage'] in ('cut-import','cut-transfer','recover-transfer','open-logs','ordinary-launch',
                                           'guided-installed','guided-retired','guided-old-stage')
@@ -195,7 +198,7 @@ def main():
         command = arguments(out/'inputs.iso',fd,upload_peer)
         save(control/'command.json', command)
         with HOST['supervised_guest'](command,work,cfg['stage'],fd) as (child,pidfd):
-            observe(work,out,cfg,child,pidfd,upload_peer)
+            observe(work,out,cfg,child,pidfd,upload_peer,args.paired_gnome)
         assert before == {str(p): HOST['metadata'](p) for p in paths}
         save(out/'stopped.json',dict(backingsPreserved=True, parent=str(base), observation=cfg['stage']))
 

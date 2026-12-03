@@ -215,6 +215,9 @@ The worker keeps 1 GiB free on the watched folder's drive. If a download
 would use that space, Overview names the file and explains how much space
 to free. The worker discards the partial copy and retries automatically
 while watching. The file appears in transfer history after it finishes.
+On the local Windows x64 test system a full NTFS volume caused about four
+requests per second for the affected original. You can stop watching
+while freeing space, then select **Start watching** to resume.
 
 If two photos in an album have the same filename, an empty mirror downloads
 one of them under that name. **Oldest first** or **Newest first** selects the

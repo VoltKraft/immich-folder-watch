@@ -67,6 +67,28 @@ add `--previous` to each worker trial and select `--download-free-space previous
 on GNOME. Its Overview shows a transport error even though the peer returned
 HTTP 200 and delivered the complete original.
 
+### Exchange photos between GNOME and Windows
+
+Use the extracted Linux desktop and the Windows ZIP from the same Git commit.
+Prepare the [local Windows mirror DVD](shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop)
+and start its supervisor with the GNOME executable.
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+python3 -B "$tests/real_immich.py" "$windows_zip" "$trial" --mirror --scope-hints
+python3 -B "$tests/powercut_host.py" "$trial" "$stopped_overlay_control" --paired-gnome "$linux_desktop"
+```
+
+Run `D:\run.cmd` from the guest's standard-user desktop. Both applications
+watch the same album on a disposable Immich 3.4.2 server. GNOME downloads
+the first Windows photo. While both watchers are running, GNOME uploads a
+second photo and Windows downloads it. Windows then uploads a third photo
+and GNOME downloads it. Each desktop reopens its saved folder and reports
+three unchanged files. The [paired desktop check](paired_desktops.py)
+compares all three Immich IDs, album memberships and original bytes with
+the local mappings. The supervisor writes both desktops' observations
+and the transfer counts after restart to `$trial/verified.json`.
+
 ### Upload order when local modification times match
 
 Run `python3 -B upload_queue_order.py WORKER` in this directory with the

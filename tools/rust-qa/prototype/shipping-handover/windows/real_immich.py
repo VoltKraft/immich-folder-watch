@@ -1,7 +1,7 @@
 """Prepare the Windows test DVD and verify its two desktop sessions against disposable Immich."""
 import argparse
 import base64
-from contextlib import closing, nullcontext
+from contextlib import ExitStack, closing, nullcontext
 import hashlib
 import http.client
 import json
@@ -260,13 +260,13 @@ def forward(origin, key, msg, uploads):
         return dict(status=response.status, contentType=response.getheader('Content-Type'), body=base64.b64encode(raw).decode())
 
 
-def observe(work, out, spec, child, qmp, save, memory):
+def observe(work, out, spec, child, qmp, save, memory, paired_gnome=None):
     sample = (out / 'sample.png').read_bytes()
     assert hashlib.sha256(sample).hexdigest() == spec['files']['sample.png']
     guest_peer = (spec.get('contrast') or spec.get('permissionReport') or spec.get('acceptedClock')
                   or spec.get('cleanupRetry') or spec.get('cleanupAlbums'))
     server = nullcontext((None, None)) if guest_peer else SERVER['disposable_server']()
-    with server as (_, api), closing(socket.socket(socket.AF_UNIX)) as port:
+    with server as (_, api), closing(socket.socket(socket.AF_UNIX)) as port, ExitStack() as stack:
         version = None
         if api is not None:
             _, (key,) = SERVER['create_api_keys'](api, SERVER['PERMISSIONS'])
@@ -274,6 +274,10 @@ def observe(work, out, spec, child, qmp, save, memory):
             version = api.call('GET', '/server/version', headers={'x-api-key': key})
             assert [version[k] for k in ('major', 'minor', 'patch')] == [3, 4, 2]
             origin = urlsplit(api.url)
+        pair = None
+        if paired_gnome:
+            paired = runpy.run_path(str(PROTO / 'paired_desktops.py'))['PairedDesktop']
+            pair = paired(stack, paired_gnome, out, spec['revision'])
         port.connect(str(work / 'peer.sock'))
         snapshots, uploads, requests = {}, [], []
         phases = ['upload', 'restart'] + (['mirror', 'mirror-restart'] if spec.get('mirror') else [])
@@ -307,17 +311,22 @@ def observe(work, out, spec, child, qmp, save, memory):
             if spec['filenameCase'] == 'upgrade':
                 phases.extend(('filename-upgrade', 'filename-upgrade-restart'))
         remote_asset = None
+        mirror_restart_offsets = None
         offset, buffer = 0, bytearray()
         deadline = time.monotonic() + 780  # Boot and standard-user logon.
         next_sample = 0
         high_pressure = 0
-        guest_started = False
-        while child.poll() is None and time.monotonic() < deadline:
+        def check_host():
+            nonlocal high_pressure, next_sample
             if time.monotonic() >= next_sample:
                 health = memory()
                 high_pressure = high_pressure + 1 if health['some'] >= 6 or health['full'] >= 3 else 0
                 assert health['availableMiB'] >= 2048 and high_pressure < 2, health
                 next_sample = time.monotonic() + 4
+
+        guest_started = False
+        while child.poll() is None and time.monotonic() < deadline:
+            check_host()
             if select.select([port], [], [], .08)[0]:
                 part = port.recv(32768)
                 assert part, 'Guest serial connection closed'
@@ -344,7 +353,8 @@ def observe(work, out, spec, child, qmp, save, memory):
                     msg = json.loads(line[len(b'IFW-IMMICH '):])
                     if msg.get('publishRemote'):
                         assert spec.get('mirror') and list(snapshots) == phases[:2] and remote_asset is None
-                        remote_asset = publish_remote(api, key, out / 'remote-camera.png', snapshots['restart']['albumId'])
+                        remote_asset = (pair.publish(check_host) if pair else
+                                        publish_remote(api, key, out / 'remote-camera.png', snapshots['restart']['albumId']))
                         print('Published the independent Immich original for the running Windows mirror', flush=True)
                         reply = {'assetId': remote_asset}
                     elif 'check' in msg:
@@ -363,8 +373,12 @@ def observe(work, out, spec, child, qmp, save, memory):
                         elif phase.startswith('mirror'):
                             assert remote_asset
                             snapshots[phase] = mirror_inventory(api, key, out, snapshots['restart'], remote_asset, msg['snapshot'])
+                            if pair and phase == 'mirror':
+                                mirror_restart_offsets = len(requests), len(uploads)
                         else:
                             snapshots[phase] = verify(api, key, sample, msg['snapshot'])
+                            if pair and phase == 'upload':
+                                pair.start(api, key, snapshots[phase])
                             if phase == 'upload' and spec.get('liveLogs'):
                                 log = msg['liveLog']
                                 assert log['mappedIdWhileOpen'] == snapshots[phase]['assetId']
@@ -506,6 +520,17 @@ def observe(work, out, spec, child, qmp, save, memory):
                     qmp(work, 'system_powerdown')
                 assert child.wait(timeout=120) == 0
                 receipt['cleanShutdown'] = True
+                if pair:
+                    request_offset, upload_offset = mirror_restart_offsets
+                    resumed = requests[request_offset:]
+                    probe = ['GET', '/api/assets/not-a-valid-id/original', 400]
+                    originals = [r for r in resumed if r[0] == 'GET' and r[1].endswith('/original') and r != probe]
+                    receipt['windowsMirrorRestart'] = dict(requests=resumed, uploads=len(uploads) - upload_offset,
+                                                           originalDownloads=len(originals), permissionProbes=resumed.count(probe))
+                    save(out / 'paired-session.json', receipt)
+                    assert ['POST', '/api/search/metadata', 200] in resumed, resumed
+                    assert not uploads[upload_offset:] and not originals, receipt['windowsMirrorRestart']
+                    receipt['gnome'] = pair.finish(snapshots['mirror-restart'])
                 if filename_album:
                     receipt['filenameSessions'] = dict(zip(phases[2:], filename_album.sessions, strict=True))
                 if spec.get('filenameCase') == 'fixed':

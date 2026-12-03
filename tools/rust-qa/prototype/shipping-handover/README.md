@@ -50,8 +50,10 @@ and occupies the displayed destination before another confirmation. It checks
 that each refusal preserves the original and the occupied name. It then
 confirms a new suggestion and reads the original clock in the same process.
 The observer uses the private Mutter screen capture and virtual pointer to
-locate the visible dialog, match its accessible controls and verify the hover
-before clicking. It dismisses the GNOME overview with Escape when needed.
+locate the visible dialog and match its accessible controls. It focuses an
+empty part of that dialog, then verifies that the target button visibly
+responds to the pointer before clicking it. It dismisses the GNOME overview
+with Escape when needed.
 The confirm receipt records whether Quit and path review worked directly
 or needed the compositor's Alt+F4 and a fresh launch.
 

@@ -843,6 +843,10 @@ Both editors exited normally and Windows shut down cleanly. See
 
 ### Receive a newly published album original on the Windows desktop
 
+To run the other side of this album on a real GNOME desktop, use the
+[paired desktop procedure](../../README.md#exchange-photos-between-gnome-and-windows).
+It uses the same Windows DVD and checks the mappings on both desktops.
+
 Add `--mirror` when preparing the DVD for the `81f5b6b` control. For a
 desktop that displays the synchronization scope for named and unnamed
 albums, add `--mirror --scope-hints`. Use a new output directory and start
@@ -1245,3 +1249,60 @@ All of these paths are under the same local `20261203` evidence directory.
 The [guided WPF profile switch](#import-an-installed-windows-profile-into-the-portable-application)
 completed with one new upload and two unchanged files on the next launch.
 Its receipt is `guided-import-e581dd7-queue-01/verified.json`.
+
+## Download recovery after freeing space on NTFS
+
+Create a separate 1152 MiB NTFS image for the disposable test guest on the
+Linux host. [The volume generator](space_volume.py) creates an ordinary new
+file, labels its MBR partition `IFWRESERVE` and writes a random marker.
+
+```sh
+python3 -IB space_volume.py space.raw > volume.json
+qemu-img create -f qcow2 -F raw -b "$PWD/space.raw" space.qcow2
+```
+
+Attach `space.qcow2` to the offline 2048 MiB Windows guest as a removable
+USB storage device. Include `volume.json`, the shared
+[download fixture](../../download_free_space.py) and its imports on the
+test DVD. Reuse the ordinary Windows editor and guest helpers,
+[the NTFS allocation information structure](../../windows_delete_name.py),
+`launch_controls.ps1` and `missing_album.ps1`, beside [the native trial](free_space.py).
+
+```powershell
+python.exe -IB .\free_space.py .\current\immich-folder-watch.exe .\volume.json --language de
+```
+
+Repeat with `--language en`. Use `--previous` and the `e581dd7` pair for
+the generic transport-error control. The standard user creates a bounded
+filler in a fresh directory on the marked volume. The trial measures its
+actual allocated size and the caller's available bytes. It checks the
+current Overview, staged files, SQLite mappings and transfer clock while
+space is below 1 GiB. While the watcher's next request is waiting at the
+loopback peer, it frees the filler and lets that response through. The
+same watcher must commit the original and clear the error. A second
+desktop session must reopen it and send no further request for its bytes.
+
+On the local Windows Server 2025 x64 guest, the `e581dd7` control showed
+`Immich request failed (Transport)` beside the actual NTFS filename.
+With `27e52c1`, both English and German Overview messages named the file,
+explained the reserve and recommended freeing enough space to leave 1 GiB
+after the download. The guest measured 1,065,349,120 bytes available in
+the German case and 1,065,353,216 bytes in the English case. Releasing
+the filler made 1,190,748,160 bytes available in each case.
+
+While the reserve blocked the download there was no original, partial
+file, mapping or account clock at the completed check. The peer delivered
+18 original responses over 4.149 seconds in the German trial and 15
+over 3.455 seconds in the English trial. After freeing space, exactly one
+further response supplied the 27-byte original in each language. The
+same watcher saved the file, mapping and clock. A cold start preserved
+the NTFS identity and received no additional body.
+The source-matched portable ZIP was produced twice with SHA-256
+`68f4080f6c70d2ce528cbe82351b08ed0b3f415529846387ddcb953098bd1ac6`.
+The verified receipts are in `download-reserve-old-e581dd7-03` and
+`download-reserve-new-27e52c1-01` under
+`artifacts/rust/local-windows-server-2025-x64/20261203/`.
+The same ZIP also passed the guided import of the retired WPF 3.0.4
+profile in `guided-import-27e52c1-reserve-02/verified.json`. The first
+Rust scan retained the WPF original and its NTFS identity. The desktop
+uploaded one new photo, quit and reopened with both files unchanged.
