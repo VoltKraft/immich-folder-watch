@@ -443,6 +443,41 @@ and [Windows guest trial](shipping-handover/windows/README.md) exercise hard
 stops on imported .NET profiles with host-owned peers that retain their state
 when the guest stops.
 
+### Transfer history after Immich returns the asset ID
+
+Use the packaged worker from `8fb49b5` for the split-commit control and
+the current packaged worker for recovery. Each command creates private
+profiles and a local HTTP peer. Run the tests on both native x64 systems.
+
+```sh
+python3 -B tools/rust-qa/prototype/accepted_clock.py "$previous_worker" --expected split --live --output "$out/old.json"
+python3 -B tools/rust-qa/prototype/accepted_clock.py "$previous_worker" --expected split --live --recovery-worker "$worker" --output "$out/upgrade.json"
+python3 -B tools/rust-qa/prototype/accepted_clock.py "$worker" --expected atomic --output "$out/current.json"
+python3 -B tools/rust-qa/prototype/download_clock.py "$worker" --expected atomic --output "$out/download.json"
+```
+
+In the live control, a second SQLite connection reserves the writer after
+the old worker commits its account time. The observer reads the advanced
+clock and the missing row before terminating the live worker. For a
+repeatable comparison of both versions, omit `--live` and select `split`
+or `atomic`. A temporary inert trigger makes the synthetic mapping schema
+ineligible for a write. The observer waits for the failed scan, terminates
+the worker and removes the marker before recovery. The download trial
+installs the marker during the original-file request. Compare the locally
+published file, its identity, the saved time and its adopted mapping on restart.
+
+On GNOME run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --upload-clock atomic`.
+Use `separate-control` for the original build. The editor selects a folder
+and sends two PNGs to a named album on private Immich 3.4.2. The observer
+installs the marker after the second original reaches the album. Check
+the failed scan, terminate its watcher, then reopen the desktop twice.
+Compare the created and duplicate replies, both album members and the
+last scan on the overview. The [signed .NET comparison](shipping_upload_clock.py)
+takes `WORKER --sdk SDK_DIRECTORY --signed-package FLATPAK_DIRECTORY` and exercises
+a SQLite insert refusal with the released .NET 3.0.4 worker.
+The [local Windows procedure](shipping-handover/windows/README.md#interrupt-an-acknowledged-upload-in-an-imported-wpf-profile)
+also exercises the imported WPF transfer history and the ordinary editor.
+
 ## One original selected by two upload folders
 
 Run `overlapping_uploads.py WORKER` on each x64 platform. It checks which

@@ -77,6 +77,11 @@ time stays visible. On a later upload attempt Immich can recognize the
 original and return its existing asset ID. The worker can then finish the
 local record without adding a second photo to the album.
 
+When reopening a bidirectional folder, the worker can find the photo
+both on disk and in the remote album before a local record exists. It
+reads the server original and compares the bytes. A match links the existing
+file to that asset ID and preserves the previous successful transfer time.
+
 Under **Folders → File filters**, separate extensions, excluded folders or
 excluded filenames with a new line, comma or semicolon. For example, entering
 `private.jpg;passport.jpg` under **Excluded filenames** excludes both files.

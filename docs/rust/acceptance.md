@@ -70,9 +70,18 @@ saw two bodies for one new asset. The separate real Immich 3.4.2 trial
 verified HTTP 201 and HTTP 200, the original and the album on the server
 in all three sync modes. It also exercised a reply that omitted the ID
 with local deletion enabled. This covers the cut before receipt of the
-response. The account clock and mapping are subsequently written in separate
+response. That version wrote the account clock and mapping in separate
 transactions.
 [Source revisions, native evidence and package hashes](../status.md#recovering-an-upload-accepted-before-its-local-mapping).
+
+After acknowledgement, the packaged `8fb49b5` worker was stopped with its
+clock committed and its new mapping still missing on Linux and Windows x64.
+The later `d11bd8f` worker commits the successful transfer's mapping and
+account time in the same SQLite transaction. Existing-file adoption in a
+bidirectional folder compares the local and remote bytes and preserves the
+account time. The released .NET worker also retained its previous time
+when SQLite refused the upload mapping.
+[Comparative results and native package revisions](../status.md#transfer-history-after-an-acknowledged-upload).
 
 ### Reading logs from the saved profile
 

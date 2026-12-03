@@ -21,7 +21,7 @@ def digest(body):
 
 
 @contextmanager
-def observe_transfers(api):
+def observe_transfers(api, assigned=None):
     """Forward only to the fixture's fixed private origin and count actual original-file requests."""
     origin = urlsplit(api.url)
     transfers = []
@@ -62,6 +62,10 @@ def observe_transfers(api):
                 match = re.fullmatch(r'/api/assets/([0-9a-fA-F-]{36})/original', path.path)
                 if match:
                     transfers.append(dict(method='GET', id=str(uuid.UUID(match[1])), sha256=digest(data), status=status))
+            if assigned and self.command == 'PUT' and 200 <= status < 300:
+                match = re.fullmatch(r'/api/albums/([0-9a-fA-F-]{36})/assets', path.path)
+                if match:
+                    assigned(match[1], json.loads(body)['ids'])
             self.send_response(status)
             if kind:
                 self.send_header('Content-Type', kind)

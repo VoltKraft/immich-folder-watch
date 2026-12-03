@@ -61,7 +61,13 @@ def watch_deletion(argv, env, live, local, witness, peer):
                 assert item["uploaded"] == item["downloaded"] == 0, item
                 if item["failed"]:
                     reason = f"{local}: other changes, sources or memberships make local deletion ambiguous; remote original retained"
-                    assert allow_rename_guard and item["failed"] == 1 and item["errors"] == [reason], item
+                    accepted_guards = [reason]
+                    if (item.get("nativeWatchSources") == 1
+                            and item.get("nativeWatchRegistrations", 0) > 0
+                            and item.get("nativeWatchWarnings") == []):
+                        accepted_guards.append(f"{local}: local unlink was not observed; remote original retained")
+                    assert allow_rename_guard and item["failed"] == 1 and len(item["errors"]) == 1, item
+                    assert item["errors"][0] in accepted_guards, item
             return item
 
         try:

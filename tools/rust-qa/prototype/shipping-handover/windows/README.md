@@ -276,6 +276,61 @@ the same cut passed with the identical recovery DVD. The replay at
 `artifacts/rust/local-windows-server-2025-x64/20261201/accepted-before-mapping-11351e8/verified.json`
 has SHA-256 `74f5ac8a6ef4f378f27b1d1511b5347bb24cf84aa8386f3c216e7bd67fc12a8b`.
 
+### Interrupt an acknowledged upload in an imported WPF profile
+
+Select the stopped synthetic WPF donor after MSI removal. Prepare the
+test DVD from the Windows x64 ZIP and the receipt of the original WPF
+upload. Run the new overlay with the same 2048 MiB host procedure and
+standard-user console as the [guided import](#first-import-offered-by-the-ordinary-windows-desktop).
+
+```sh
+tests=tools/rust-qa/prototype/shipping-handover/windows
+python3 -B "$tests/real_immich.py" "$portable_zip" "$out" --accepted-clock split --wpf-seed "$wpf_seed_receipt"
+python3 -B "$tests/powercut_host.py" "$out" "$retired_overlay_control"
+```
+
+Use `split` for the older worker that commits the transfer time separately
+and `atomic` for a worker that commits the mapping and transfer time in one
+transaction. Both install an inert mapping-table trigger in the disposable
+database to induce the worker's schema check. For a live control on the older
+worker, select `split-live` on a fresh overlay. It requests a SQLite writer
+reservation immediately after the clock commit and requires the new mapping
+to be absent when it terminates the worker. The [Windows observer](accepted_clock_wpf.py) reads the WPF
+database, imports the profile and checks its original photo and transfer
+time. The [upload trial](../../accepted_clock.py) runs on the donor's private
+loopback port, using a second inbox for the interrupted upload. Compare the
+HTTP receipts, on-disk database and NTFS original through worker termination
+and retry. The ordinary desktop then reopens the registered profile. Its
+Overview must report both originals unchanged with the recovered clock.
+The `atomic` trial also runs the packaged worker against fresh NTFS profiles
+in upload-all, upload-new, bidirectional and delete-after-upload modes. Each
+case records the accepted original, the requests during recovery and the
+date, file identity, mapping and clock after the last restart.
+An independent [download trial](../../download_clock.py) refuses the mapping
+of a newly downloaded original and checks its local bytes and account clock
+through recovery. Add `--previous-package "$previous_zip"` to the `atomic`
+trial to refuse the four previous-worker mappings. The older worker publishes
+its account time and is killed after reporting the refusal. The current
+packaged worker reopens the same NTFS profile and reaches the same peer.
+Each case records the interruption and both executable hashes.
+
+On Windows Server 2025 x64, the original `8fb49b5` worker advanced the
+account time before its mapping existed. With `d11bd8f`, the refused upload
+and incoming download both left the previous mapping and account time
+intact. The imported WPF photo and its SQLite row survived the successful
+retry. The normal desktop reported two unchanged files on reopening.
+The three receipts under
+`artifacts/rust/local-windows-server-2025-x64/20261203/` are
+`accepted-clock-split-01/verified.json` for the live old-worker cutoff,
+`accepted-clock-split-03/verified.json` for the old upload and download
+refusals and `accepted-clock-atomic-03/verified.json` for the corrected
+worker. The independent Immich 3.4.2 mirror trial on the same package
+is in `real-immich-d11bd8f-mirror-01/verified.json`. The four
+`8fb49b5` → `d11bd8f` recoveries on the same NTFS profiles passed in
+`accepted-clock-atomic-06/verified.json` using the controlled refusal.
+The SHA-256 of that receipt is
+`c75f5aa467672d0b5ca9346b6d9f0e3119fb841d60c30b0e3bafe0f2a9c31acc`.
+
 ### Open the saved log destination on Windows
 
 Run the `open-logs` DVD on a fresh stopped copy of the retired WPF donor.

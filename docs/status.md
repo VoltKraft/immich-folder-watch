@@ -2,6 +2,134 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Transfer history after an acknowledged upload
+
+The `d11bd8f` prototype commits a completed upload or download, all
+applicable mapping rows and the account's latest transfer time in one
+SQLite transaction. An overlapping source can change its mapping during
+an upload. The old worker reported zero completed uploads in that case
+but advanced the account clock. The same test on the revised worker
+preserved the previous time and both original mappings. After a successful
+retry it updated the rows and clock together. Both versions use the
+shipping version 1 database layout.
+[Operator guide](rust/prototype.md) ·
+[Native recovery procedures](../tools/rust-qa/prototype/README.md#transfer-history-after-immich-returns-the-asset-id).
+
+On Linux x64 and on the local Windows Server 2025 x64 guest, a separate
+SQLite connection took the writer reservation immediately after the
+`8fb49b5` worker committed its account time. It verified that the new
+mapping was absent, then terminated the worker. On both systems the
+upload-only folder retried the same original, received the original asset
+ID and reopened quietly. The Linux probe covered all three modes and an
+inbox with local deletion enabled. On Windows the seed was the retained
+profile and NTFS photo from the WPF 3.0.4 MSI. Its original data survived.
+See `artifacts/rust/prototype/8fb49b5/checks/accepted-clock-live.json` and
+`artifacts/rust/local-windows-server-2025-x64/20261203/accepted-clock-split-01/verified.json`.
+
+The new Windows worker imported that WPF profile. A refused write kept the
+original row and transfer time. On retry the new row and account recorded
+the same time, and an ordinary desktop launch found both photos unchanged.
+The donor YAML, database, NTFS original and import receipt survived. Fresh
+NTFS profiles passed the same four modes as Linux, plus a download whose
+mapping was refused after the original appeared on disk. Two later launches
+verified the original and reopened the new mapping. See
+`accepted-clock-atomic-03/verified.json` in the same Windows evidence directory
+(SHA-256 `3747ffa8d3889c8712cb960f1b1308b2a139a2749930dfc437a384119e18eaac`).
+
+The Windows upgrade trial then stopped the old worker after a controlled
+mapping refusal in each of the four modes. The new worker reopened each
+same NTFS profile against its original peer. Upload-only retries received
+the original asset ID. The bidirectional folder verified the existing photo
+with one original request. The final starts saw two unchanged files in the
+first three modes and one in the cleanup inbox. See
+`accepted-clock-atomic-06/verified.json` (SHA-256
+`c75f5aa467672d0b5ca9346b6d9f0e3119fb841d60c30b0e3bafe0f2a9c31acc`).
+
+The GNOME Wayland desktop selected a folder and uploaded two PNGs to a
+named album on isolated Immich 3.4.2. After Immich accepted the second
+album assignment, the observer made the disposable mapping table
+ineligible for a write. The ordinary editor reported one failed item.
+The old package had already advanced the clock. The new one kept the
+first photo's time and row. After the worker was killed and the refusal
+removed, Immich recognized a second body for the same original and
+returned HTTP 200 with its first asset ID. The next editor start reported
+two unchanged files. Both files retained their identities and bytes.
+See `gnome-upload-clock-control/result.json` under `8fb49b5` and
+`gnome-upload-clock/result.json` under `artifacts/rust/prototype/d11bd8f/`.
+
+The ordinary Windows editor uploaded two distinct PNGs to a named album
+and downloaded a third original from isolated Immich 3.4.2. The next
+launch found three unchanged photos. Their NTFS file identities, bytes,
+Immich IDs, complete album membership and account time matched the first
+session. The local guest ran with 2,048 MiB of RAM. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/real-immich-d11bd8f-mirror-01/verified.json`
+(SHA-256 `644a4121d1f78a5b9ff6a3faa19328de753b62583c5ecc41cd87444b64203ffc`).
+
+The extracted Linux worker also recovered four old, interrupted profiles
+with their original SQLite schemas. Upload-only sources repeated the
+original once. An inbox configured for cleanup verified the server bytes
+before it removed the local file. In bidirectional mode the asset was
+already listed in its album. The worker read its original once, verified
+the local bytes and adopted the existing file with the shipping Download
+direction. This preserved the previously committed account time. The
+corresponding download test refused the mapping after receipt of the file
+and verified the same on-disk identity across two restarts. See
+`checks/accepted-clock-confirmed-upgrade.json`, `checks/accepted-clock-refusal.json`
+and `checks/download-clock-confirmed.json` under the new package revision.
+
+The signed .NET 3.0.4 Linux worker also kept its previous time when SQLite
+refused a new upload's mapping. It received the same asset ID on retry and
+kept both mappings and its clock on the next launch. Both generations of a
+separate Rust checkpoint passed the shipping mapping and clock readers.
+See `checks/signed-worker-clock.json` and
+`shipping-checkpoint/checkpoint-result.json`. The real-server response-loss
+and missing-ID trials also passed (`checks/real-immich-accepted-upload.json`).
+The shipping readers also opened three generations around the removal of
+one local original and a subsequent remote date correction. Each retained
+the same account clock. Immich received one recoverable trash request and
+the surviving local photo kept its identity and bytes. The Linux probe used
+an isolated user because the host account had exhausted its inotify quota.
+See `checkpoint-dates-verified/run/result.json`. The 257-file rename and
+independent-copy controls passed in `checks/large-folder-moves.json`.
+Native Rust tests passed for the two changed crates, including 285 regular
+tests and four private TLS cases. Clippy, rustfmt and the workspace
+dependency checks passed.
+
+In a separate GNOME handover, the signed Flatpak 3.0.4 produced the
+donor profile. The import dialog identified both paths and refused the
+switch while the Flatpak was installed. After its removal the first Rust
+scan showed the imported photo as unchanged. The returning .NET desktop
+read the Rust transfer from its restored checkpoint. See
+`gnome-guided-flatpak/result.json` (SHA-256
+`1c09c7c3790493879a0cbb620435d47c2ec7a9daabe6ab8737f1a1460a2d8e3f`).
+
+Both native archives are under `artifacts/rust/prototype/d11bd8f/`.
+The Linux archive is
+`linux-x64/immich-folder-watch-linux-x64.tar.gz`, SHA-256
+`0c641d272884256eb5f3a3b73d0d21aa741198141d53bd35774b83c5cf2ad3c5`.
+The Windows archive is `windows-x64/immich-folder-watch-windows-x64.zip`,
+SHA-256
+`02a688475bb6d3d3e099d281194a329848d42ad167bcd54ca588def9971f8b73`.
+All seven Linux and eight Windows manifest entries matched.
+
+CodeQL analyzed the exact packaged source on Ubuntu for both target
+configurations. The Windows configuration passed. The Linux job failed
+on the two deferred Digest proxy findings at `digest_proxy.rs` lines 28
+and 29. Both archives matched the 193 source digests and contained
+40 executed queries with zero extraction errors. See
+`checks/hosted-d11bd8f-verified.json` (SHA-256
+`59af1103d3142d6e274e197ba30107ab88cd65f71f62c43cd38d62e546b61638`).
+[Static analysis for the packaged source](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47029428699).
+
+The next x64 prototype feature is a persistent activity entry for each
+successfully recorded upload or download. The shipping desktop names the
+file and asset in its log, including the album for an upload. The current
+Rust activity log records the batch counts after the same operations.
+Compare two identically named photos in different folders on both desktops,
+then reopen the log after restart and check each path and Immich ID against
+its committed mapping. A refused write and a scan of unchanged files must
+add no successful transfer entries.
+
 ### Literal backslashes in Linux album directories
 
 The Linux prototype now selects a native subfolder for each distinct
@@ -109,11 +237,8 @@ under the `8fb49b5` directory (SHA-256
 `aa4d9e8d050d7135d12c289d7a42d88f5651fd35c4083dea11134e12bdf29a82`).
 [CodeQL run for the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47024813661).
 
-The next x64 recovery check concerns an upload for which Immich returned
-the asset ID and Rust committed the account clock. Interrupt the packaged
-worker before it commits the corresponding mapping, then check the stored
-ID, album membership, local original and next scan on both systems.
-[Earlier recovery before receipt of the ID](rust/acceptance.md#upload-accepted-before-the-local-mapping).
+The [next recovery trial](#transfer-history-after-an-acknowledged-upload)
+exercised the old clock-only state and its replacement on the x64 prototype.
 
 ### Reserved album titles in the library mirror
 

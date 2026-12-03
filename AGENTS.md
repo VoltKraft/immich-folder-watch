@@ -159,6 +159,10 @@ For an [upload accepted before the local mapping](tools/rust-qa/prototype/README
 observe the original at the peer before stopping the worker. Compare the
 returned duplicate ID with the first remote asset, its album and the local
 mapping, and count the bodies actually sent on retry.
+For [transfer history after the server reply](tools/rust-qa/prototype/README.md#transfer-history-after-immich-returns-the-asset-id),
+compare the previous worker's two SQLite commits with a refused mapping on
+the current package. Check both the upload and the published download on
+GNOME Linux x64 and the local Windows x64 guest.
 For the [GNOME Open logs test](tools/rust-qa/prototype/gnome_logs.py), check
 the previous session's exact activity line with an active watcher and an
 unsaved edit. Compare the file manager's directory URI with the saved relative path.

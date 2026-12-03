@@ -97,7 +97,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -708,7 +708,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if real_server:
             import immich_server
             worker = exe.with_name('immich-folder-watch-worker')
-            if not (first_folder_album or named_mirror or library_mirror):
+            if not (first_folder_album or named_mirror or library_mirror or upload_clock):
                 chooser = choose_folder()
                 select('Synchronization mode', 'Upload all files')
                 click('Connection')
@@ -743,7 +743,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     return page['items']
 
                 assert assets() == []
-                if first_folder_album or named_mirror or library_mirror:
+                if first_folder_album or named_mirror or library_mirror or upload_clock:
                     from types import SimpleNamespace
 
                     def relaunch_album():
@@ -756,7 +756,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                          control=control, wait=wait_for, snapshot=snapshot, restart=relaunch_album,
                                          state=state, watcher=worker_pid, nodes=nodes,
                                          checked=lambda n: control(n, ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED))
-                    if library_mirror in ('reserved', 'reserved-control'):
+                    if upload_clock:
+                        from gnome_upload_clock import verify
+                        result = verify(app, ui, media, profile, api, api_key, upload_clock)
+                    elif library_mirror in ('reserved', 'reserved-control'):
                         from gnome_reserved_albums import verify
                         result = verify(app, ui, media, profile, api, login_token, api_key, library_mirror)
                     elif library_mirror in ('separators', 'separators-control'):
@@ -1257,6 +1260,8 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
     real_cases = parser.add_mutually_exclusive_group()
+    real_cases.add_argument('--upload-clock', choices=('separate-control', 'atomic'),
+                            help='observe the account transfer time after an accepted upload with a refused mapping')
     real_cases.add_argument('--library-mirror', nargs='?', const='ordinary',
                             choices=('ordinary', 'reserved', 'reserved-control', 'separators', 'separators-control'),
                             help='sync the Immich library through a GNOME restart with the selected album titles')
@@ -1310,7 +1315,7 @@ def main():
     parser.add_argument('--isolated-key-import', action='store_true', help=argparse.SUPPRESS)
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.first_folder_album or args.named_mirror or args.library_mirror:
+    if args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock:
         args.real_server = True
     if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
@@ -1329,7 +1334,7 @@ def main():
     if args.private_session:
         try:
             return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import)
+                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock)
         except Exception as error:
             if args.key_display:
                 import traceback
@@ -1364,6 +1369,8 @@ def main():
                '--output', str(args.output.resolve()), '--private-session', str(work)]
         if args.real_server:
             cmd.append('--real-server')
+        if args.upload_clock:
+            cmd.extend(['--upload-clock', args.upload_clock])
         if args.library_mirror:
             cmd.extend(['--library-mirror', args.library_mirror])
         if args.named_mirror:
