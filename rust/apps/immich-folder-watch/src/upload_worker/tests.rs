@@ -771,9 +771,39 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     };
     let previous_clock = clock();
     let other_rowid = previous_other.rowid;
+    let handle = storage.handle();
+    let owner_key = worker.sources[0].mapping.clone().file(file).unwrap();
+    let completed = AtomicU64::new(0);
+    let observer = TransferObserver {
+        progress: &|_| {},
+        completed: &|transfer| {
+            let CompletedTransfer::Uploaded {
+                path,
+                album,
+                asset_id,
+            } = transfer
+            else {
+                panic!("unexpected download")
+            };
+            let saved = committed(handle.try_get_mapping(owner_key.clone(), READ_ONE))
+                .unwrap()
+                .unwrap();
+            assert_eq!(saved.asset_id.as_deref(), asset_id);
+            assert_eq!(asset_id, Some("replacement-asset"));
+            assert_eq!(album, saved.album_name);
+            assert_eq!(
+                fs::canonicalize(path).unwrap(),
+                fs::canonicalize(child.join("old.jpg")).unwrap()
+            );
+            completed.fetch_add(1, Ordering::Relaxed);
+        },
+    };
     worker.scan_with(&server).await.unwrap();
     advance(&mut worker);
-    let unchanged = worker.scan_with(&server).await.unwrap();
+    let unchanged = worker
+        .scan_uploads(&server, ScanReport::default(), observer, &HashMap::new())
+        .await
+        .unwrap();
     assert_eq!((unchanged.uploaded, unchanged.failed), (0, 0));
     #[cfg(windows)]
     fs::rename(child.join("old.jpg"), child.join("OLD.jpg")).unwrap();
@@ -789,7 +819,11 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     }));
     worker.scan_with(&server).await.unwrap();
     advance(&mut worker);
-    let failed = worker.scan_with(&server).await.unwrap();
+    let failed = worker
+        .scan_uploads(&server, ScanReport::default(), observer, &HashMap::new())
+        .await
+        .unwrap();
+    assert_eq!(completed.load(Ordering::Relaxed), 0);
     assert_eq!((failed.failed, failed.uploaded), (1, 0));
     assert_eq!(clock(), previous_clock);
     assert_eq!(
@@ -812,7 +846,11 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     assert_eq!(other.album_name, "concurrent metadata");
     assert_eq!(other.asset_id.as_deref(), Some("synthetic-asset"));
     advance(&mut worker);
-    let retried = worker.scan_with(&server).await.unwrap();
+    let retried = worker
+        .scan_uploads(&server, ScanReport::default(), observer, &HashMap::new())
+        .await
+        .unwrap();
+    assert_eq!(completed.load(Ordering::Relaxed), 1);
     assert_eq!((retried.failed, retried.uploaded), (0, 1));
     let main = fixture.mapping(&storage, file).unwrap();
     let other = read_secondary();

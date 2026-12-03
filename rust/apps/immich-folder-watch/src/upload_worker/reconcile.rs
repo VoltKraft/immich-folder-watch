@@ -319,7 +319,7 @@ impl UploadWorker {
         &mut self,
         http: &AccessHttp<'_>,
         report: &mut ScanReport,
-        observer: ProgressObserver<'_>,
+        observer: TransferObserver<'_>,
     ) -> HashMap<PathBuf, usize> {
         for source in &mut self.sources {
             source.sync_ready = false;
@@ -458,7 +458,7 @@ impl UploadWorker {
         mut pulls: Vec<Pull>,
         http: &AccessHttp<'_>,
         report: &mut ScanReport,
-        observer: ProgressObserver<'_>,
+        observer: TransferObserver<'_>,
     ) -> HashMap<PathBuf, usize> {
         // Stable ties retain the source, album and asset enumeration order.
         pulls.sort_by(|a, b| {
@@ -1666,6 +1666,12 @@ impl Source {
             MappingWrite::CompletedTransfer(row)
         };
         committed(storage.try_write_mapping(update))?;
+        if !present {
+            (progress.observer.completed)(CompletedTransfer::Downloaded {
+                path: &self.path.join(&remote.path),
+                asset_id: &remote.asset.id,
+            });
+        }
         self.remember_local(
             &remote.path,
             &parent,

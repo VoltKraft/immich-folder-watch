@@ -269,6 +269,16 @@ For file logging it opens the configured directory when available. Relative
 paths use the configuration base of the running worker, including after import.
 New Rust entries go to `immich-folder-watch-rust-YYYYMMDD.log` beside existing
 .NET and earlier Rust logs. The date is UTC.
+At the Information level, each completed upload names the local file, its
+album and the Immich asset ID. A download names the asset ID and the
+destination file. An upload with no album shows an empty album name. If an
+upload can complete without an ID and Immich omits it, the entry shows
+`n/a`. These entries appear after the worker saves the transfer.
+Reopening the same profile keeps them available. An unchanged file or
+a rejected mapping adds no success entry. Choose Warning or a higher
+minimum level to omit these entries. The database commit precedes the
+log write. A process stopped between them can retain the mapping without
+the corresponding log line. Long fields are shortened in the middle.
 On Windows it opens Event Viewer when the project's event source is available.
 GNOME journal logging and an unavailable destination show
 the latest saved worker activity together with the desktop session log.

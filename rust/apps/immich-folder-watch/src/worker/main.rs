@@ -14,7 +14,7 @@ use ifw_persistence::{config_file::PrivateProfileWriter, initialization::SourceJ
 use immich_folder_watch::{
     check_editor_apply_access_http,
     storage_session::{StartupProfile, StorageSession, UtcTicks},
-    upload_worker::{ActiveTransfer, TransferCounts, UploadWorker, WatchSources},
+    upload_worker::{ActiveTransfer, TransferCounts, TransferObserver, UploadWorker, WatchSources},
 };
 use profile::Profile;
 use serde_json::{Value, json};
@@ -400,22 +400,38 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         let mut last_upload_errors = std::collections::BTreeSet::new();
         let ready_timeout = Duration::from_secs(settings.watch.file_ready_timeout_seconds as u64);
         let mut deadline = tokio::time::Instant::now() + ready_timeout;
-        let observer: fn(Option<ActiveTransfer<'_>>) = if options.progress {
+        let progress: fn(Option<ActiveTransfer<'_>>) = if options.progress {
             report_transfer
         } else {
             |_| {}
+        };
+        let log_transfers = activity::enabled(
+            desktop_platform_log::Level::Information,
+            settings.logging.level(),
+        );
+        let observer = TransferObserver {
+            progress: &progress,
+            completed: &|transfer| {
+                if log_transfers {
+                    record(
+                        profile,
+                        settings,
+                        activity::Event::completed(transfer, settings.immich.expose_api_key()),
+                    );
+                }
+            },
         };
         loop {
             let started = tokio::time::Instant::now();
             let report = if full_scan {
                 let inventories = watches.as_mut().map(|w| w.begin_scan(&mut worker));
-                let report = worker.scan_with_progress(&http, &observer).await?;
+                let report = worker.scan_observed(&http, observer).await?;
                 for inventory in inventories.into_iter().flatten() {
                     inventory.finish(report.failed == 0);
                 }
                 report
             } else {
-                worker.poll_albums(&http, &observer).await
+                worker.poll_albums_observed(&http, observer).await
             };
             if let Some(file_deadline) = report.readiness_deadline {
                 deadline = deadline.max(tokio::time::Instant::from_std(file_deadline));

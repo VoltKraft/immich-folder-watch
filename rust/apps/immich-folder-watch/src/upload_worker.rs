@@ -63,10 +63,38 @@ pub struct ActiveTransfer<'a> {
     pub operation: TransferCounts,
 }
 
-type ProgressObserver<'a> = &'a (dyn Fn(Option<ActiveTransfer<'_>>) + Sync);
+/// Called once the worker has committed a transfer's mapping and account clock.
+pub enum CompletedTransfer<'a> {
+    Uploaded {
+        path: &'a Path,
+        album: &'a str,
+        asset_id: Option<&'a str>,
+    },
+    Downloaded {
+        path: &'a Path,
+        asset_id: &'a str,
+    },
+}
+
+/// Live requests and committed results are independent. In particular a request
+/// can finish successfully before a changed local mapping prevents its commit.
+#[derive(Clone, Copy)]
+pub struct TransferObserver<'a> {
+    pub progress: &'a (dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
+    pub completed: &'a (dyn Fn(CompletedTransfer<'_>) + Sync),
+}
+
+impl<'a> TransferObserver<'a> {
+    fn progress_only(progress: &'a (dyn Fn(Option<ActiveTransfer<'_>>) + Sync)) -> Self {
+        Self {
+            progress,
+            completed: &|_| {},
+        }
+    }
+}
 
 struct CandidateProgress<'a> {
-    observer: ProgressObserver<'a>,
+    observer: TransferObserver<'a>,
     position: usize,
     candidates: usize,
     operation: TransferCounts,
@@ -79,7 +107,7 @@ impl CandidateProgress<'_> {
         path: &Path,
         request: impl std::future::Future<Output = T>,
     ) -> T {
-        (self.observer)(Some(ActiveTransfer {
+        (self.observer.progress)(Some(ActiveTransfer {
             direction,
             path,
             position: self.position,
@@ -87,7 +115,7 @@ impl CandidateProgress<'_> {
             operation: self.operation,
         }));
         let result = request.await;
-        (self.observer)(None);
+        (self.observer.progress)(None);
         result
     }
 }
@@ -448,6 +476,16 @@ impl UploadWorker {
         http: &AccessHttp<'_>,
         observer: &(dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
     ) -> io::Result<ScanReport> {
+        self.scan_observed(http, TransferObserver::progress_only(observer))
+            .await
+    }
+
+    /// Run a full pass and deliver each completed transfer before moving to the next file.
+    pub async fn scan_observed(
+        &mut self,
+        http: &AccessHttp<'_>,
+        observer: TransferObserver<'_>,
+    ) -> io::Result<ScanReport> {
         let mut report = ScanReport::default();
         if !self.layout_ready(&mut report) {
             return Ok(report);
@@ -481,6 +519,16 @@ impl UploadWorker {
         http: &AccessHttp<'_>,
         observer: &(dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
     ) -> ScanReport {
+        self.poll_albums_observed(http, TransferObserver::progress_only(observer))
+            .await
+    }
+
+    /// Reconcile the current album inventories with per-transfer observation.
+    pub async fn poll_albums_observed(
+        &mut self,
+        http: &AccessHttp<'_>,
+        observer: TransferObserver<'_>,
+    ) -> ScanReport {
         let mut report = ScanReport::default();
         if !self.layout_ready(&mut report) {
             return report;
@@ -500,15 +548,20 @@ impl UploadWorker {
 
     #[cfg(test)]
     async fn scan_with(&mut self, http: &impl UploadRemote) -> io::Result<ScanReport> {
-        self.scan_uploads(http, ScanReport::default(), &|_| {}, &HashMap::new())
-            .await
+        self.scan_uploads(
+            http,
+            ScanReport::default(),
+            TransferObserver::progress_only(&|_| {}),
+            &HashMap::new(),
+        )
+        .await
     }
 
     async fn scan_uploads(
         &mut self,
         http: &impl UploadRemote,
         mut report: ScanReport,
-        observer: ProgressObserver<'_>,
+        observer: TransferObserver<'_>,
         claimed: &HashMap<PathBuf, usize>,
     ) -> io::Result<ScanReport> {
         let mut ready = Vec::new();
@@ -1335,14 +1388,13 @@ async fn process(
         verify_local(&mut selected, original)?;
     }
     let completed = utc(SystemTime::now())?;
-    let observed_asset = if source.sync { asset.clone() } else { None };
     let row = ValidatedEntry::from_raw(
         RawEntry {
             account_scope: Some(account.to_owned()),
             source_path: target.source.to_str().map(str::to_owned),
             relative_path: Some(target.relative.clone()),
-            asset_id: asset,
-            album_name: Some(album),
+            asset_id: asset.clone(),
+            album_name: Some(album.clone()),
             file_size: i64::try_from(item.fingerprint.size).map_err(io::Error::other)?,
             last_write_time_utc: item.fingerprint.modified,
             direction: TransferDirection::Upload as i32,
@@ -1354,6 +1406,11 @@ async fn process(
     )
     .map_err(io::Error::other)?;
     target.commit(storage, MappingWrite::CompletedTransfer(row))?;
+    (progress.observer.completed)(CompletedTransfer::Uploaded {
+        path: &full,
+        album: &album,
+        asset_id: asset.as_deref(),
+    });
     if let Some(original) = original_digest {
         // A database commit can stall while an editor changes the bytes in
         // place and restores the old modification time. Recheck before unlink.
@@ -1364,7 +1421,9 @@ async fn process(
             .file(&target.relative)
             .map_err(io::Error::other)?;
         committed(storage.try_delete_mapping(key))?;
-    } else if let Some(id) = observed_asset {
+    } else if source.sync
+        && let Some(id) = asset
+    {
         source.remember_local(
             &item.relative,
             &parent,

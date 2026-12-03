@@ -2,6 +2,7 @@
 use desktop_platform_log::{Level, Record};
 use ifw_legacy::timestamp::UtcTicks;
 use ifw_persistence::{config_file::ActiveConfigFile, config_yaml::DecodedConfig};
+use immich_folder_watch::upload_worker::CompletedTransfer;
 use safe_fs::{Directory, EntryKind, FileIdentity, VerifiedFile};
 use serde_json::{Value, json};
 use std::ffi::OsStr;
@@ -42,9 +43,32 @@ pub enum Event {
     },
     OperationFailed,
     FileFailed(String),
+    FileTransferred(String),
 }
 
 impl Event {
+    pub fn completed(transfer: CompletedTransfer<'_>, api_key: &str) -> Self {
+        let field = |value: &str| transfer_field(value, api_key);
+        let message = match transfer {
+            CompletedTransfer::Uploaded {
+                path,
+                album,
+                asset_id,
+            } => format!(
+                "Upload succeeded for {} (Album: {}, AssetId: {}).",
+                field(&path.to_string_lossy()),
+                field(album),
+                field(asset_id.unwrap_or("n/a")),
+            ),
+            CompletedTransfer::Downloaded { path, asset_id } => format!(
+                "Downloaded asset {} to {}.",
+                field(asset_id),
+                field(&path.to_string_lossy()),
+            ),
+        };
+        Self::FileTransferred(message)
+    }
+
     fn fields(self) -> (i32, Level, String) {
         match self {
             Self::SettingsSaved => (1, Level::Information, "Settings saved.".into()),
@@ -91,30 +115,55 @@ impl Event {
             }
             Self::OperationFailed => (6, Level::Error, "Worker operation failed.".into()),
             Self::FileFailed(detail) => (8, Level::Error, detail),
+            Self::FileTransferred(message) => (9, Level::Information, message),
         }
     }
 }
 
-pub fn diagnostic(text: &str, api_key: &str) -> String {
-    let redacted = if api_key.is_empty() {
-        std::borrow::Cow::Borrowed(text)
-    } else {
+fn redact<'a>(text: &'a str, api_key: &str) -> std::borrow::Cow<'a, str> {
+    if !api_key.is_empty() && text.contains(api_key) {
         std::borrow::Cow::Owned(text.replace(api_key, "[redacted]"))
-    };
-    redacted
+    } else {
+        std::borrow::Cow::Borrowed(text)
+    }
+}
+
+fn single_line(c: char) -> char {
+    if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') {
+        ' '
+    } else {
+        c
+    }
+}
+
+// Bound each field before formatting so the filename and remote ID both survive
+// long paths. Three maximum fields fit in one native log record and the profile tail.
+fn transfer_field(text: &str, api_key: &str) -> String {
+    const MAX_BYTES: usize = 8000;
+    let value = redact(text, api_key);
+    if value.len() <= MAX_BYTES {
+        return value.chars().map(single_line).collect();
+    }
+    let half = (MAX_BYTES - 3) / 2;
+    let start = &value[..value.floor_char_boundary(half)];
+    let end = &value[value.ceil_char_boundary(value.len() - half)..];
+    start
         .chars()
-        .take(8192)
-        .map(|c| {
-            if c.is_control() || matches!(c, '\u{2028}' | '\u{2029}') {
-                ' '
-            } else {
-                c
-            }
-        })
+        .chain("...".chars())
+        .chain(end.chars())
+        .map(single_line)
         .collect()
 }
 
-fn enabled(level: Level, minimum: &str) -> bool {
+pub fn diagnostic(text: &str, api_key: &str) -> String {
+    redact(text, api_key)
+        .chars()
+        .take(8192)
+        .map(single_line)
+        .collect()
+}
+
+pub(super) fn enabled(level: Level, minimum: &str) -> bool {
     let minimum = match minimum.to_ascii_lowercase().as_str() {
         "trace" => Level::Trace,
         "debug" => Level::Debug,
@@ -644,6 +693,46 @@ mod tests {
         assert_eq!(recent(&p.0).unwrap(), ["ok"]);
         let detail = diagnostic("media/a\nÄ secret\u{2028}key", "secret");
         assert_eq!(detail, "media/a Ä [redacted] key");
+    }
+
+    #[test]
+    fn long_transfer_fields_keep_the_filename_and_asset_in_one_filtered_record() {
+        let p = Private::new();
+        let path = PathBuf::from(format!("Photos/key/{}file\nÄ.jpg", "曲".repeat(9000)));
+        let upload = || {
+            Event::completed(
+                CompletedTransfer::Uploaded {
+                    path: &path,
+                    album: "Album\u{2028}key",
+                    asset_id: Some("immich-key"),
+                },
+                "key",
+            )
+        };
+        record(&p.0, "file", "Warning", "", upload()).unwrap();
+        assert!(recent(&p.0).unwrap().is_empty());
+        record(&p.0, "file", "Information", "", upload()).unwrap();
+        let rows = recent(&p.0).unwrap();
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].contains("Upload succeeded for Photos/[redacted]/"));
+        assert!(rows[0].contains("..."));
+        assert!(
+            rows[0].ends_with("file Ä.jpg (Album: Album [redacted], AssetId: immich-[redacted]).")
+        );
+        assert!(!rows[0].contains("key"));
+        let (_, _, missing) = Event::completed(
+            CompletedTransfer::Uploaded {
+                path: Path::new("one.jpg"),
+                album: "",
+                asset_id: None,
+            },
+            "",
+        )
+        .fields();
+        assert_eq!(
+            missing,
+            "Upload succeeded for one.jpg (Album: , AssetId: n/a)."
+        );
     }
 
     #[test]
