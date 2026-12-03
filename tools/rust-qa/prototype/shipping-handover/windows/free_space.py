@@ -174,15 +174,17 @@ def trial(gui, worker, area, marker, language, old):
                 warning = observe('hint')
                 assert warning['hint'] == expected and warning['report'].endswith('1 failed'), warning
                 refused = completed_failure(database, media)
-                # Hold the reply to the watcher's next automatic request while observing the exact transfer boundary.
+                # Gate the next allowed body across the capacity change.
                 arm.set()
-                assert waiting.wait(40), 'The running watcher did not retry the download'
+                if old:
+                    assert waiting.wait(40), 'The previous watcher did not repeat the refused download'
                 rejected = list(peer.bodies)
                 original_sha = hashlib.sha256(fixture.DATA).hexdigest()
                 assert rejected and all(r['status'] == 200 and r['length'] == len(fixture.DATA) and r['sha256'] == original_sha for r in rejected)
                 filler.unlink()
                 space['restored'] = capacity(root)
                 assert space['restored']['available'] > fixture.RESERVE + len(fixture.DATA)
+                assert waiting.wait(45), 'The running watcher did not resume after space became available'
                 arm.clear()
                 release.set()
                 healthy = observe('quiet')

@@ -212,12 +212,14 @@ originals are unavailable, each gets a turn on later scans. Restoring
 access on the server lets the running watcher finish the download.
 
 The worker keeps 1 GiB free on the watched folder's drive. If a download
-would use that space, Overview names the file and explains how much space
-to free. The worker discards the partial copy and retries automatically
-while watching. The file appears in transfer history after it finishes.
-On the local Windows x64 test system a full NTFS volume caused about four
-requests per second for the affected original. You can stop watching
-while freeing space, then select **Start watching** to resume.
+would use that space, Overview names the file and shows the reserve. You
+can leave the watcher running while you free space. It discards the partial
+copy and checks the destination about every ten seconds. Other folders
+can still upload and download photos, even with a batch size of one.
+If an original ran out of room partway through, the watcher remembers how
+many bytes it needed. Once the drive has at least 1 GiB free, it can also
+retry after a minute in case the server now has a smaller original.
+The file appears in transfer history when the download finishes.
 
 If two photos in an album have the same filename, an empty mirror downloads
 one of them under that name. **Oldest first** or **Newest first** selects the

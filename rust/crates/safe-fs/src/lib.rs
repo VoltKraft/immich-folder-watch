@@ -238,6 +238,11 @@ enum FileAccess {
 }
 
 impl Directory {
+    /// Bytes available to the caller on the filesystem of this held directory.
+    pub fn available_space(&self) -> io::Result<u64> {
+        native::available_space(&self.0.file)
+    }
+
     /// Observe a generation-bearing identity through this directory's held handle.
     pub fn rename_token(&self) -> io::Result<Option<RenameToken>> {
         native::rename_token(&self.0.file)

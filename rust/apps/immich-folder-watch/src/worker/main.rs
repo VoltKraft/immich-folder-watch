@@ -14,7 +14,10 @@ use ifw_persistence::{config_file::PrivateProfileWriter, initialization::SourceJ
 use immich_folder_watch::{
     check_editor_apply_access_http,
     storage_session::{StartupProfile, StorageSession, UtcTicks},
-    upload_worker::{ActiveTransfer, TransferCounts, TransferObserver, UploadWorker, WatchSources},
+    upload_worker::{
+        ALBUM_POLL_INTERVAL, ActiveTransfer, TransferCounts, TransferObserver, UploadWorker,
+        WatchSources,
+    },
 };
 use profile::Profile;
 use serde_json::{Value, json};
@@ -28,7 +31,6 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
 const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check, scan or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
@@ -527,6 +529,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 } else {
                     ALBUM_POLL_INTERVAL
                 };
+                let space_check = report
+                    .download_space_deadline
+                    .map(tokio::time::Instant::from_std);
                 let (local, hint) = tokio::select! {
                     biased;
                     _ = &mut stopped => break,
@@ -534,6 +539,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     Some(()) = local_hints.recv() => (true, true),
                     Some(()) = remote_hints.recv(), if use_realtime => (false, true),
                     _ = tokio::time::sleep(album_delay), if use_realtime => (false, false),
+                    _ = tokio::time::sleep_until(space_check.unwrap_or(next_local_scan)), if space_check.is_some() => (false, false),
                 };
                 if hint {
                     tokio::select! {

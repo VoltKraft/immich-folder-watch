@@ -54,19 +54,24 @@ def prepare(worker, home, media, peer, language='en'):
     return session
 
 
-def snapshot(database, media):
+def media_state(media):
     paths = sorted(media.rglob('*'))
     assert all(not p.is_symlink() and (p.is_file() or p.is_dir()) for p in paths), paths
     files = {p.relative_to(media).as_posix(): dict(sha256=digest(p), length=p.stat().st_size,
               fileId=p.stat().st_ino, mtimeNs=p.stat().st_mtime_ns) for p in paths if p.is_file()}
+    return dict(entries=[p.relative_to(media).as_posix() for p in paths], files=files)
+
+
+def snapshot(database, media):
+    observed = media_state(media)
     with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as sql:
         sql.row_factory = sqlite3.Row
         sql.execute('BEGIN')
-        mappings = [dict(r) for r in sql.execute('SELECT rowid, relative_path, asset_id, file_size, direction, status, '
+        mappings = [dict(r) for r in sql.execute('SELECT rowid, source_path, relative_path, asset_id, file_size, direction, status, '
                           'last_write_time_utc, last_synchronized_at_utc FROM sync_entries ORDER BY rowid')]
         clocks = [dict(r) for r in sql.execute('SELECT account_scope, last_successful_sync_utc '
                                                'FROM sync_account_status ORDER BY account_scope')]
-    return dict(entries=[p.relative_to(media).as_posix() for p in paths], files=files, mappings=mappings, clocks=clocks)
+    return dict(observed, mappings=mappings, clocks=clocks)
 
 
 def verify_empty(state):

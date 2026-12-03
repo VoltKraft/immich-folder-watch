@@ -41,6 +41,11 @@ check a one-file batch across two albums through recovery in the same watcher.
 For changes to the [download space reserve](tools/rust-qa/prototype/download_reserve_stream.py),
 compare empty and interrupted originals at the limit with the signed worker.
 Check the filename, localized guidance and automatic retry on both x64 desktops.
+Measure original requests while a second drive receives a photo. After a
+[partial download](tools/rust-qa/prototype/download_reserve_partial_retry.py),
+check space recovery, a replacement ID and a shorter original. Exercise
+[album removal during the wait](tools/rust-qa/prototype/reserve_retry_immich.py)
+against isolated Immich alongside an independent upload.
 For changes to the bidirectional folder editor, compare its named and unnamed
 album scope on [GNOME](tools/rust-qa/prototype/README.md#named-bidirectional-album-on-gnome)
 and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#receive-a-newly-published-album-original-on-the-windows-desktop).

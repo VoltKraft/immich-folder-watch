@@ -90,3 +90,56 @@ def verify(exe, work, output, previous, launch, click, nodes, worker_pid, wait, 
                     editorPids=[editor, app.pid], watcherPids=[watcher, reopened_watcher],
                     failure=failure, recovered=completed, reopened=reopened)
     (output/'result.json').write_text(json.dumps(result, indent=2, ensure_ascii=False) + '\n')
+
+
+def retry_trial(exe, work, output, previous, launch, click, nodes, worker_pid, wait, stale_node):
+    from contextlib import contextmanager
+    import re
+    import reserve_retry
+
+    worker = exe.with_name('immich-folder-watch-worker')
+    sessions = []
+    @contextmanager
+    def start(profile, db, phase):
+        app = launch(profile, 'spaced-' + phase + '.log')
+        watcher = wait(worker_pid, 'the reserve trial watcher')
+        assert Path(f'/proc/{watcher}/exe').samefile(worker)
+        sessions.append(dict(editorPid=app.pid, watcherPid=watcher))
+
+        def observe():
+            assert app.poll() is None and worker_pid() == watcher
+            try:
+                labels = [node.get_name() for node in nodes() if node.get_role_name() == 'label']
+            except stale_node:
+                return {}
+            if 'Activity log' not in labels:
+                return {}
+            current = labels[:labels.index('Activity log')]
+            error = None
+            if 'Sync error' in current:
+                index = current.index('Sync error') + 1
+                if index < len(current):
+                    error = current[index]
+            sample = dict(syncError=error, overview=current)
+            if 'Last scan' in current:
+                index = current.index('Last scan') + 1
+                if index < len(current):
+                    sample.update({k:int(n) for n,k in
+                                   re.findall(r'(\d+) (uploaded|downloaded|unchanged|pending|failed)', current[index])})
+            return sample
+
+        try:
+            yield watcher, observe
+        finally:
+            click('Quit')
+            assert app.wait(timeout=15) == 0
+
+    area = work/'reserve-pacing'
+    area.mkdir()
+    evidence = reserve_retry.trial(worker, area, previous=previous, start=start)
+    assert len(sessions) == 2 and sessions[0]['editorPid'] != sessions[1]['editorPid']
+    result = dict(revision=exe.with_name('REVISION.txt').read_text().strip(),
+                  executableSha256={p.name: fixture.digest(p) for p in (exe, worker)},
+                  gnome=subprocess.check_output(['gnome-shell','--version'],text=True).strip(),
+                  sessions=sessions, trial=evidence)
+    (output/'result.json').write_text(json.dumps(result, indent=2, ensure_ascii=False)+'\n')

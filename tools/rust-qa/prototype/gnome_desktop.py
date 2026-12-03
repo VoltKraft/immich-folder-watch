@@ -488,8 +488,12 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 return app
             if download_space:
                 import gnome_download_free_space
-                gnome_download_free_space.verify(exe, work, output, download_space == 'previous', open_profile,
-                                                 click, nodes, worker_pid, wait_for, GLib.Error)
+                if download_space in ('paced', 'repeated-control'):
+                    gnome_download_free_space.retry_trial(exe, work, output, download_space == 'repeated-control',
+                                                          open_profile, click, nodes, worker_pid, wait_for, GLib.Error)
+                else:
+                    gnome_download_free_space.verify(exe, work, output, download_space == 'previous', open_profile,
+                                                     click, nodes, worker_pid, wait_for, GLib.Error)
             else:
                 import gnome_upload_queue_order
                 gnome_upload_queue_order.verify(exe, work, output, queue_order == 'previous', open_profile,
@@ -1394,7 +1398,7 @@ def main():
     parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
-    large.add_argument('--download-free-space', choices=('reserve', 'previous'),
+    large.add_argument('--download-free-space', choices=('reserve', 'previous', 'paced', 'repeated-control'),
                        help='recover a download after increasing free space on a private target volume')
     large.add_argument('--upload-queue-order', choices=('first-arrival', 'previous'),
                        help='observe the admission and upload order of new photos with equal file times')

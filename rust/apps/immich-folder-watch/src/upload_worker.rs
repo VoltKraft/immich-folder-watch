@@ -41,6 +41,8 @@ pub use watch::WatchSources;
 mod tests;
 
 const DEBOUNCE: Duration = Duration::from_millis(750);
+/// Shipping interval for revisiting remote albums in the running watcher.
+pub const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
 // The shipping worker revisits synchronized upload inbox entries at its five-second sweep.
 const CLEANUP_RETRY_INTERVAL: Duration = Duration::from_secs(5);
 const SCAN_LIMIT: usize = 100_000;
@@ -145,6 +147,8 @@ pub struct ScanReport {
     pub readiness_deadline: Option<Instant>,
     /// Next full local inventory needed for a recorded upload with unfinished cleanup.
     pub cleanup_deadline: Option<Instant>,
+    /// Next album pass needed to check the destination of a refused download.
+    pub download_space_deadline: Option<Instant>,
 }
 
 impl ScanReport {
@@ -161,6 +165,11 @@ impl ScanReport {
 
     fn revisit_cleanup(&mut self, due: Instant) {
         self.cleanup_deadline = Some(self.cleanup_deadline.map_or(due, |old| old.min(due)));
+    }
+
+    fn revisit_download_space(&mut self, due: Instant) {
+        self.download_space_deadline =
+            Some(self.download_space_deadline.map_or(due, |old| old.min(due)));
     }
 
     fn error(&mut self, path: &Path, error: &str) {
@@ -388,7 +397,7 @@ pub struct UploadWorker {
     resume_batch_at: Option<Instant>,
     oldest_first: bool,
     comparison_cursor: usize,
-    failed_downloads: Vec<(PathBuf, String)>,
+    failed_downloads: Vec<reconcile::FailedDownload>,
     last_operation: Option<TransferCounts>,
     last_error: Option<(TransferDirection, String)>,
     pending_upload_count: usize,

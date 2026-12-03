@@ -67,6 +67,46 @@ add `--previous` to each worker trial and select `--download-free-space previous
 on GNOME. Its Overview shows a transport error even though the peer returned
 HTTP 200 and delivered the complete original.
 
+### Limit retries on a full drive while a second album downloads
+
+The [two-volume trial](reserve_retry.py) runs a one-file batch with two named
+albums on separate private Linux tmpfs mounts. The older original initially
+targets a 128 MiB filesystem. The peer publishes a photo in the second album
+after the first failure. Its target has 1.5 GiB available. The trial creates
+filtered filesystem events during at least 12 seconds of continued pressure.
+Check the original-request times, the healthy photo's committed mapping, the
+reserve warning and the watcher PID before growing the first volume. A cold
+restart must preserve both files and mappings without fetching another original.
+
+```sh
+python3 -B reserve_retry.py WORKER --sdk SDK --signed-package FLATPAK_PAYLOAD --output worker-result.json
+python3 -B gnome_desktop.py --exe DESKTOP --download-free-space paced --output GNOME_RESULTS
+```
+
+Add `--previous` to the worker command and select
+`--download-free-space repeated-control` on GNOME for package `27e52c1`.
+That worker fetched the blocked original again after filtered filesystem
+events. The signed .NET worker's periodic album pulls provide a separate
+comparison for timing and delivery of the second photo.
+
+The [partial-download retry trial](download_reserve_partial_retry.py) lets one
+block reach disk before the last byte crosses the reserve. Each case recovers
+by increasing the available space, publishing a different asset at the same
+name, or serving a shorter original under the same ID. Check cleanup, the
+HTTP request times and the mapped bytes after restart. Use `--previous` to
+compare the repeated downloads by `27e52c1`.
+
+The [Immich 3.4.2 trial](reserve_retry_immich.py) accepts an independent local
+upload while a remote album download is waiting for space. Remove the blocked
+asset from its album, grow the volume and publish a new original at the same
+name. The test compares the actual upload and two download responses, all
+three server assets, final album membership and local mappings.
+
+```sh
+python3 -B download_reserve_partial_retry.py WORKER --output partial-result.json
+python3 -B reserve_retry_immich.py WORKER --output immich-result.json
+```
+
 ### Exchange photos between GNOME and Windows
 
 Use the extracted Linux desktop and the Windows ZIP from the same Git commit.

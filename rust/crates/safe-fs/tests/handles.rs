@@ -1402,6 +1402,7 @@ fn download_identity_capacity_and_timestamps_follow_the_staged_file() {
             )
             .unwrap()
     );
+    assert!(parent.available_space().unwrap() > 0);
     let mut staged = parent.begin_download(OsStr::new("photo.jpg")).unwrap();
     assert!(staged.available_space().unwrap() > 0);
     let time = SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);

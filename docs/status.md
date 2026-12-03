@@ -2,6 +2,24 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Waiting for free space while other folders sync
+
+With one download per batch and repeated filesystem notifications, package
+`27e52c1` requested a blocked original 27 times in 12.5 seconds on Linux.
+The signed .NET 3.0.4 worker requested it twice. On the local Windows x64
+guest, the same Rust package requested a blocked original 74 times in
+18.8 seconds. Both Rust watchers received a photo on the other drive
+within a quarter of a second. See
+`artifacts/rust/prototype/27e52c1/reserve-retry/signed-and-worker.json` and
+`artifacts/rust/local-windows-server-2025-x64/20261203/reserve-retry-old-27e52c1-01/verified.json`.
+
+The revised watcher checks capacity at the affected destination every ten
+seconds. It records how far an interrupted original got before the reserve
+refused a write. The next check admits a transfer if those bytes now fit.
+It can also re-read a changed original after a minute if at least 1 GiB is
+available. A different asset selected for the same filename gets its own
+turn. See the [prototype guide](rust/prototype.md).
+
 ### Downloads at the free-space reserve
 
 Unpack the complete archive from `artifacts/rust/prototype/27e52c1/`
@@ -89,9 +107,8 @@ target and once with the target on periodic scanning. Windows creates and
 removes a staging directory in the watched root for every attempt.
 Filesystem notifications from that directory could trigger the short
 retry interval. The test recorded the HTTP requests but did not trace
-individual NTFS events. The next x64 issue is to space out retries for
-the affected original while continuing to process other files and to
-recover automatically on the same watcher. See
+individual NTFS events. This led to the
+[two-drive retry comparison](#waiting-for-free-space-while-other-folders-sync). See
 `artifacts/rust/prototype/27e52c1/reserve-retry/result.json`.
 
 ### Photo exchange between the GNOME and Windows desktops

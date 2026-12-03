@@ -10,6 +10,9 @@ mod literal_albums;
 pub(super) use literal_albums::GuardedAlbums;
 
 const DISK_RESERVE: u64 = 1024 * 1024 * 1024;
+const RESERVE_MESSAGE: &str = "The download would exhaust the configured free-space reserve.";
+// The earlier byte count is a hint. An original can shrink without changing its ID.
+const RESERVE_ORIGINAL_RECHECK: Duration = Duration::from_secs(60);
 pub(super) const READ_SOURCE: MappingReadBudget = MappingReadBudget {
     max_rows: SCAN_LIMIT,
     max_bytes: 64 << 20,
@@ -215,7 +218,55 @@ struct Pull {
     remote: RemoteFile,
     rowid: Option<i64>,
     compare_existing: bool,
-    retry_order: Option<usize>,
+    retry: Option<PullRetry>,
+}
+
+pub(super) struct FailedDownload {
+    source: usize,
+    destination: PathBuf,
+    id: String,
+    space: Option<SpaceWait>,
+}
+
+#[derive(Clone, Copy)]
+struct PullRetry {
+    order: usize,
+    space: Option<SpaceWait>,
+}
+
+#[derive(Clone, Copy)]
+struct SpaceWait {
+    check_at: Instant,
+    refresh_at: Instant,
+    original_prefix: u64,
+}
+
+impl SpaceWait {
+    fn new(now: Instant, original_prefix: u64) -> Self {
+        Self {
+            check_at: now + ALBUM_POLL_INTERVAL,
+            refresh_at: now + RESERVE_ORIGINAL_RECHECK,
+            original_prefix,
+        }
+    }
+
+    fn still_waiting(
+        mut self,
+        now: Instant,
+        available: impl FnOnce() -> io::Result<u64>,
+    ) -> io::Result<Option<Self>> {
+        if now >= self.check_at {
+            let headroom = available()?.checked_sub(DISK_RESERVE);
+            if headroom.is_some_and(|n| n >= self.original_prefix || now >= self.refresh_at) {
+                return Ok(None);
+            }
+            self.check_at = now + ALBUM_POLL_INTERVAL;
+            if now < self.refresh_at {
+                self.check_at = self.check_at.min(self.refresh_at);
+            }
+        }
+        Ok(Some(self))
+    }
 }
 
 enum DeleteKind {
@@ -281,7 +332,7 @@ impl Plan {
             remote,
             rowid: row.map(|r| r.rowid),
             compare_existing,
-            retry_order: None,
+            retry: None,
         });
         Ok(())
     }
@@ -312,6 +363,7 @@ enum PullOutcome {
     Downloaded,
     Existing,
     Deferred,
+    WaitingForSpace(SpaceWait),
 }
 
 impl UploadWorker {
@@ -432,7 +484,9 @@ impl UploadWorker {
         if !self.layout_ready(report) {
             return HashMap::new();
         }
-        let claimed = self.run_pulls(plan.pulls, http, report, observer).await;
+        let claimed = self
+            .run_pulls(plan.pulls, &mut plan.budget, http, report, observer)
+            .await;
         if complete && !plan.deletes.is_empty() {
             // Transfers may have taken time since the peer roots were listed.
             for source in self.sources.iter().filter(|s| s.sync) {
@@ -456,6 +510,7 @@ impl UploadWorker {
     async fn run_pulls(
         &mut self,
         mut pulls: Vec<Pull>,
+        budget: &mut Budget,
         http: &AccessHttp<'_>,
         report: &mut ScanReport,
         observer: TransferObserver<'_>,
@@ -484,7 +539,7 @@ impl UploadWorker {
                 false
             }
         });
-        self.order_download_retries(&mut pulls);
+        self.order_download_retries(&mut pulls, &claimed, budget, report);
         let candidates = pulls.iter().filter(|item| !item.remote.present).count();
         // Comparisons stream full originals too. Rotate their independent allowance
         // so recurring mismatches cannot starve later local files or new downloads.
@@ -516,6 +571,7 @@ impl UploadWorker {
                     .next()
                     .is_some_and(|slot| slot < self.batch);
             let before = available;
+            let previous_wait = item.retry.and_then(|retry| retry.space);
             let result = match source.planned_row(&self.storage, &item.remote.path, item.rowid) {
                 Ok(row) => {
                     source
@@ -529,30 +585,53 @@ impl UploadWorker {
                             &progress,
                             &mut available,
                             allow_comparison,
+                            previous_wait,
                         )
                         .await
                 }
                 Err(error) => Err(error),
             };
-            if before != available && result.is_err() {
-                failed_attempts.push((
-                    source.destination_key(&item.remote.path),
-                    item.remote.asset.id.clone(),
-                ));
-            } else if item.retry_order.is_some() && matches!(&result, Ok(PullOutcome::Deferred)) {
-                self.failed_downloads.push((
-                    source.destination_key(&item.remote.path),
-                    item.remote.asset.id.clone(),
-                ));
-            }
-            if !item.remote.present && !matches!(&result, Ok(PullOutcome::Deferred)) {
+            let used_slot = before != available;
+            if !item.remote.present && (used_slot || result.is_err()) {
                 operation.processed += 1;
             }
+            let retry = |space| FailedDownload {
+                source: item.source,
+                destination: source.destination_key(&item.remote.path),
+                id: item.remote.asset.id,
+                space,
+            };
             match result {
                 Ok(PullOutcome::Downloaded) => report.downloaded += 1,
                 Ok(PullOutcome::Existing) => continue,
-                Ok(PullOutcome::Deferred) => report.pending += 1,
-                Err(error) => report.error(&source.path.join(&item.remote.path), &error.message),
+                Ok(PullOutcome::Deferred) => {
+                    report.pending += 1;
+                    if previous_wait.is_some() {
+                        // Space returned, but another original got this batch slot.
+                        report.revisit_download_space(Instant::now() + DEBOUNCE);
+                    }
+                    if item.retry.is_some() {
+                        self.failed_downloads.push(retry(None));
+                    }
+                }
+                Ok(PullOutcome::WaitingForSpace(wait)) => {
+                    report.error(&source.path.join(&item.remote.path), RESERVE_MESSAGE);
+                    report.revisit_download_space(wait.check_at);
+                    if used_slot {
+                        failed_attempts.push(retry(Some(wait)));
+                    } else {
+                        self.failed_downloads.push(retry(Some(wait)));
+                    }
+                }
+                Err(error) => {
+                    report.error(&source.path.join(&item.remote.path), &error.message);
+                    if used_slot {
+                        failed_attempts.push(retry(None));
+                    } else if previous_wait.is_some() {
+                        report.revisit_download_space(Instant::now() + ALBUM_POLL_INTERVAL);
+                        self.failed_downloads.push(retry(previous_wait));
+                    }
+                }
             }
             source.blocked.insert(source.path_key(&item.remote.path));
         }
@@ -563,27 +642,52 @@ impl UploadWorker {
         claimed
     }
 
-    fn order_download_retries(&mut self, pulls: &mut [Pull]) {
+    fn order_download_retries(
+        &mut self,
+        pulls: &mut [Pull],
+        claimed: &HashMap<PathBuf, usize>,
+        budget: &mut Budget,
+        report: &mut ScanReport,
+    ) {
         if self.failed_downloads.is_empty() {
             return;
         }
-        // Keep only failures whose selected local path and remote ID are still current.
-        let mut previous: HashMap<_, _> = self
-            .failed_downloads
-            .drain(..)
+        let previous = std::mem::take(&mut self.failed_downloads);
+        let by_path: HashMap<_, _> = previous
+            .iter()
             .enumerate()
-            .map(|(order, (path, id))| (path, (id, order)))
+            .map(|(order, failure)| (failure.destination.as_path(), (order, failure)))
             .collect();
         for item in pulls.iter_mut().filter(|item| !item.remote.present) {
             let path = self.sources[item.source].destination_key(&item.remote.path);
-            if let Some((id, order)) = previous.remove(&path)
-                && id == item.remote.asset.id
+            if let Some(&(order, failure)) = by_path.get(path.as_path())
+                && failure.id == item.remote.asset.id
             {
-                item.retry_order = Some(order);
+                item.retry = Some(PullRetry {
+                    order,
+                    space: failure.space,
+                });
+            }
+        }
+        // An unavailable album page cannot retire a known reserve refusal. Keep
+        // unresolved pairs within the same count and byte limits as the plan.
+        for failure in previous {
+            if failure.space.is_some()
+                && !self.sources[failure.source].sync_inventory_complete
+                && !claimed.contains_key(&failure.destination)
+                && budget
+                    .add(
+                        1,
+                        256 + failure.destination.as_os_str().len() + failure.id.len(),
+                    )
+                    .is_ok()
+            {
+                self.failed_downloads.push(failure);
+                report.revisit_download_space(Instant::now() + ALBUM_POLL_INTERVAL);
             }
         }
         // A stable sort keeps fresh originals in transfer order, ahead of the retry queue.
-        pulls.sort_by_key(|item| item.retry_order);
+        pulls.sort_by_key(|item| item.retry.map(|retry| retry.order));
     }
 
     async fn run_deletion_checks(
@@ -1521,6 +1625,7 @@ impl Source {
         progress: &CandidateProgress<'_>,
         available: &mut usize,
         allow_comparison: bool,
+        space: Option<SpaceWait>,
     ) -> Result<PullOutcome, Failure> {
         let name = remote
             .path
@@ -1620,10 +1725,21 @@ impl Source {
             }
             before
         } else {
+            if let Some(wait) = space
+                && let Some(wait) =
+                    wait.still_waiting(Instant::now(), || parent.available_space())?
+            {
+                return Ok(PullOutcome::WaitingForSpace(wait));
+            }
             if *available == 0 {
                 return Ok(PullOutcome::Deferred);
             }
             let mut stage = parent.begin_download(name)?;
+            let mut destination = ReservedSpace {
+                stage: &mut stage,
+                written: 0,
+                refused_prefix: None,
+            };
             *available -= 1;
             let result = progress
                 .transfer(
@@ -1631,14 +1747,21 @@ impl Source {
                     &self.path.join(&remote.path),
                     http.download_asset_to(
                         &remote.asset.id,
-                        &mut ReservedSpace(&mut stage),
+                        &mut destination,
                         None,
                         |destination| destination.check_space(0),
                     ),
                 )
                 .await;
             if let Err(error) = result {
+                let refused = destination.refused_prefix;
                 stage.cancel()?;
+                if let Some(prefix) = refused {
+                    return Ok(PullOutcome::WaitingForSpace(SpaceWait::new(
+                        Instant::now(),
+                        prefix,
+                    )));
+                }
                 return Err(error.into());
             }
             if let Some(created) = remote.asset.created {
@@ -2216,10 +2339,20 @@ pub(super) fn system_time(utc: UtcTicks) -> io::Result<SystemTime> {
         .ok_or_else(|| io::Error::other("original timestamp exceeds the filesystem clock range"))
 }
 
-struct ReservedSpace<'a>(&'a mut safe_fs::Download);
+struct ReservedSpace<'a> {
+    stage: &'a mut safe_fs::Download,
+    written: u64,
+    refused_prefix: Option<u64>,
+}
+
 impl ReservedSpace<'_> {
-    fn check_space(&self, bytes: usize) -> io::Result<()> {
-        check_download_reserve(self.0.available_space()?, bytes as u64)
+    fn check_space(&mut self, bytes: usize) -> io::Result<()> {
+        let available = self.stage.available_space()?;
+        check_download_reserve(available, bytes as u64).inspect_err(|_| {
+            // Cancel releases this stage's allocation. Remember how much of
+            // the original a fresh attempt would need to reach this write.
+            self.refused_prefix = Some(self.written.saturating_add(bytes as u64));
+        })
     }
 }
 
@@ -2228,10 +2361,7 @@ fn check_download_reserve(available: u64, bytes: u64) -> io::Result<()> {
         .checked_sub(bytes)
         .is_none_or(|left| left < DISK_RESERVE)
     {
-        return Err(io::Error::new(
-            io::ErrorKind::StorageFull,
-            "The download would exhaust the configured free-space reserve.",
-        ));
+        return Err(io::Error::new(io::ErrorKind::StorageFull, RESERVE_MESSAGE));
     }
     Ok(())
 }
@@ -2239,10 +2369,12 @@ fn check_download_reserve(available: u64, bytes: u64) -> io::Result<()> {
 impl Write for ReservedSpace<'_> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         self.check_space(bytes.len())?;
-        self.0.write(bytes)
+        let written = self.stage.write(bytes)?;
+        self.written += written as u64;
+        Ok(written)
     }
     fn flush(&mut self) -> io::Result<()> {
-        self.0.flush()
+        self.stage.flush()
     }
 }
 
@@ -2274,6 +2406,115 @@ impl Write for Compare<'_> {
 #[cfg(test)]
 mod planning_tests {
     use super::*;
+
+    #[test]
+    fn incomplete_inventory_keeps_only_unresolved_reserve_failures() {
+        let fixture = super::super::tests::Fixture::new();
+        let (mut worker, storage) = fixture.start("sync", 1);
+        let path = worker.sources[0].destination_key(Path::new("low.jpg"));
+        let mut report = ScanReport::default();
+        for (name, space) in [
+            ("network.jpg", None),
+            ("low.jpg", Some(SpaceWait::new(Instant::now(), 128))),
+        ] {
+            worker.failed_downloads.push(FailedDownload {
+                source: 0,
+                destination: worker.sources[0].destination_key(Path::new(name)),
+                id: name.into(),
+                space,
+            });
+        }
+        worker.sources[0].sync_inventory_complete = false;
+        worker.order_download_retries(
+            &mut [],
+            &HashMap::new(),
+            &mut Budget::default(),
+            &mut report,
+        );
+        assert_eq!(worker.failed_downloads.len(), 1);
+        assert!(report.download_space_deadline.is_some());
+        let mut replacement = Pull {
+            source: 0,
+            remote: RemoteFile {
+                path: "low.jpg".into(),
+                album: "Test".into(),
+                asset: RemoteAsset {
+                    id: "replacement".into(),
+                    filename: "low.jpg".into(),
+                    modified: None,
+                    created: None,
+                },
+                present: false,
+            },
+            rowid: None,
+            compare_existing: false,
+            retry: None,
+        };
+        let mut report = ScanReport::default();
+        worker.order_download_retries(
+            std::slice::from_mut(&mut replacement),
+            &HashMap::from([(path, 0)]),
+            &mut Budget::default(),
+            &mut report,
+        );
+        assert!(replacement.retry.is_none() && report.download_space_deadline.is_none());
+        assert!(worker.failed_downloads.is_empty());
+        storage.shutdown().unwrap();
+    }
+
+    #[test]
+    fn reserve_wait_checks_the_held_volume_at_intervals_and_recovers_at_equality() {
+        let start = Instant::now();
+        let wait = SpaceWait::new(start, 0);
+        let before = wait.check_at - Duration::from_millis(1);
+        let wait = wait
+            .still_waiting(before, || panic!("early capacity query"))
+            .unwrap()
+            .unwrap();
+        let wait = wait
+            .still_waiting(wait.check_at, || Ok(DISK_RESERVE - 1))
+            .unwrap()
+            .unwrap();
+        assert_eq!(wait.check_at, start + ALBUM_POLL_INTERVAL * 2);
+        assert!(
+            wait.still_waiting(wait.check_at, || Ok(DISK_RESERVE))
+                .unwrap()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn cancelled_stage_remembers_the_entire_prefix_but_rechecks_the_original() {
+        let start = Instant::now();
+        let mut wait = SpaceWait::new(start, 80_000 + 32_000);
+        assert!(
+            wait.still_waiting(wait.check_at, || Ok(DISK_RESERVE + 112_000))
+                .unwrap()
+                .is_none()
+        );
+        // The discarded prefix now fits on its own. A fresh request could
+        // still fail at the same write, so revalidate only at the upper bound.
+        while wait.check_at < wait.refresh_at {
+            wait = wait
+                .still_waiting(wait.check_at, || Ok(DISK_RESERVE + 111_999))
+                .unwrap()
+                .unwrap();
+        }
+        assert_eq!(wait.check_at, start + RESERVE_ORIGINAL_RECHECK);
+        assert!(
+            wait.still_waiting(wait.check_at, || Ok(DISK_RESERVE))
+                .unwrap()
+                .is_none()
+        );
+        let wait = wait
+            .still_waiting(wait.check_at, || Ok(DISK_RESERVE - 1))
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            wait.check_at,
+            start + RESERVE_ORIGINAL_RECHECK + ALBUM_POLL_INTERVAL
+        );
+    }
 
     #[test]
     fn download_reserve_checks_empty_originals_and_each_write_at_the_exact_boundary() {

@@ -1277,8 +1277,8 @@ the generic transport-error control. The standard user creates a bounded
 filler in a fresh directory on the marked volume. The trial measures its
 actual allocated size and the caller's available bytes. It checks the
 current Overview, staged files, SQLite mappings and transfer clock while
-space is below 1 GiB. While the watcher's next request is waiting at the
-loopback peer, it frees the filler and lets that response through. The
+space is below 1 GiB. It frees the filler and lets the watcher's next
+request through the loopback peer. The
 same watcher must commit the original and clear the error. A second
 desktop session must reopen it and send no further request for its bytes.
 
@@ -1306,3 +1306,39 @@ The same ZIP also passed the guided import of the retired WPF 3.0.4
 profile in `guided-import-27e52c1-reserve-02/verified.json`. The first
 Rust scan retained the WPF original and its NTFS identity. The desktop
 uploaded one new photo, quit and reopened with both files unchanged.
+
+### Download another photo while the destination is full
+
+Use the same marked USB image, standard account and native pair as in the
+reserve trial. Add [space_retry.py](space_retry.py) and the shared
+[two-album peer](../../reserve_retry.py) to the DVD. In the first command the
+ordinary desktop watches a folder on the marked volume and an independent
+folder in the standard user's temporary directory. Only the marked volume
+receives a filler. The two albums share a one-photo batch and a 12-second
+scan interval.
+
+```powershell
+python.exe -IB .\space_retry.py .\current\immich-folder-watch.exe .\volume.json --language de
+python.exe -IB .\space_retry.py .\current\immich-folder-watch.exe .\volume.json --periodic
+```
+
+Repeat the desktop case with `--language en`. Pass `--previous` to the
+desktop case with the `27e52c1` package to measure its immediate retries.
+Publish the later photo after the first failure and wake the independent
+folder. The peer records the asset ID, byte count, SHA-256 and monotonic
+time of each original it serves. The trial compares those receipts with
+the files, SQLite mappings and transfer clock while the destination
+remains full, after freeing it and after restarting the editor.
+The `--periodic` case places the blocked destination at source 17 and
+checks the packaged watcher's own counts for 16 native subscriptions and
+one periodically scanned source.
+
+On the local Server 2025 x64 guest, the `27e52c1` desktop received 74
+complete HTTP 200 responses for the blocked original over 18.834 seconds.
+The shortest interval was 0.188 seconds. The independent folder received
+its photo 0.203 seconds after publication. With the blocked folder at
+source 17, the same package requested its original once during the first
+four seconds and recovered 6.019 seconds after space became available.
+The HTTP receipts and the post-restart file and database identities are
+in `reserve-retry-old-27e52c1-01/verified.json` in the same Windows
+evidence directory.
