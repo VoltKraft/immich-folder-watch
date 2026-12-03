@@ -167,6 +167,14 @@ pointer. The notification contains generic text. The original editor opens
 Overview with the missing album and recovery options, and retains its draft
 and watcher. Restoring the album downloads one photo. A cold start preserves
 its file identity, SQLite mapping and transfer time without another download.
+Pause the restarted watcher and repeat the missing-album scan. The trial
+reads the specific album diagnosis after the one-shot process exits, then
+restores the album and verifies that the next scan clears the error.
+
+Use `--failure-notification access` to revoke the test key's album-update
+permission after the initial connection check. A click on that warning
+reopens Connection with the denied permission. The watcher stays active
+and Settings retains the unsaved file logging choice.
 
 Use `--failure-notification previous` with package `a46f9ad` to observe
 GNOME dismissing the original notification. The control explicitly reopens

@@ -10,8 +10,8 @@ from gnome_logs import invoke
 
 
 
-def prepare(stack, exe, profile, media, mode):
-    peer = stack.enter_context(albums.running_peer(fixture.Peer))
+def prepare(stack, exe, profile, media, mode, peer_type=fixture.Peer):
+    peer = stack.enter_context(albums.running_peer(peer_type))
     fixture.initialize(peer)
     draft = invoke(exe, profile, 'describe')
     draft.update(serverUrl=f'http://127.0.0.1:{peer.server_port}/api', apiKey=albums.download_order.KEY,

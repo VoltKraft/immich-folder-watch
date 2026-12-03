@@ -161,6 +161,29 @@ def verify(app, exe, profile, media, peer, shell_pid, output, mode, ui):
     next_watcher = ui.wait(ui.worker_pid, 'a new watcher after cold start')
     assert next_watcher != watcher and restored.pid != editor
     ui.wait(lambda: any('1 unchanged' in line for line in (healthy() or [])), 'unchanged original after cold start')
+    manual = None
+    if not previous:
+        ui.click('Stop watching')
+        ui.control('Watching stopped', ('label',))
+        assert ui.worker_pid() is None
+
+        def scan_once():
+            earlier = peer.album_reads
+            ui.click('Scan once')
+            ui.wait(lambda: peer.album_reads > earlier and ui.worker_pid((b'scan',)) is None
+                    and ui.control('Scan once', ('button',)).get_state_set().contains(Atspi.StateType.ENABLED),
+                    'finished one-off inventory and re-enabled Scan once')
+
+        fixture.hide(peer)
+        scan_once()
+        shown = ui.wait(lambda: (labels if 'Sync error' in (labels := overview()) else None),
+                        'completed manual scan with a current error')
+        manual = dict(overview=shown, reason=shown[shown.index('Sync error') + 1])
+        (output/'reported-scan-overview.json').write_text(json.dumps(manual, indent=2)+'\n')
+        assert manual['reason'] == fixture.ENGLISH, manual
+        fixture.publish(peer)
+        scan_once()
+        ui.wait(lambda: any('1 unchanged' in line for line in (healthy() or [])), 'next healthy manual scan')
     ui.click('Quit')
     assert restored.wait(timeout=12) == 0
     assert peer.originals == [fixture.REMOTE_ID] and not peer.mutations
@@ -171,7 +194,7 @@ def verify(app, exe, profile, media, peer, shell_pid, output, mode, ui):
                   desktop=subprocess.check_output(['gnome-shell','--version'],text=True).strip(),
                   mode=mode, editorPids=[editor,restored.pid], watcherPids=[watcher,next_watcher],
                   hiddenBeforeClick=True, clickedActor=actor, notification=received, notificationId=notification_id,
-                  missingInventories=failed_reads,
+                  missingInventories=failed_reads, manualScan=manual,
                   openedByNotification=not previous, overview=details, unsavedDraftRetained=True,
                   configurationSha256=sha256(initial_config).hexdigest(), downloadedSha256=sha256(payload).hexdigest(),
                   originalRequests=peer.originals, mappings=saved[0], clock=saved[1], fileInode=inode,

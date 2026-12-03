@@ -143,6 +143,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif mixed_delete:
             import gnome_mixed_mode_delete
             peer = gnome_mixed_mode_delete.prepare(stack, exe, profile, media)
+        elif failure_notification == 'access':
+            import gnome_access_notification
+            peer = gnome_access_notification.prepare(stack, exe, profile, media)
         elif failure_notification:
             import gnome_failure_notification
             peer = gnome_failure_notification.prepare(stack, exe, profile, media)
@@ -466,7 +469,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                             arguments = (p / 'cmdline').read_bytes().split(b'\0')
                             if any(v in arguments for v in verbs):
                                 yield int(pid)
-                    except FileNotFoundError:
+                    except (FileNotFoundError, ProcessLookupError):
                         continue
 
         def worker_pid(verbs=(b'watch',)):
@@ -504,9 +507,12 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                             'GetConnectionUnixProcessID', GLib.Variant('(s)', (name,)))[0]
             ui = SimpleNamespace(click=click, control=control, nodes=nodes, worker_pid=worker_pid, wait=wait_for,
                                  pointer=pointer, hide=hide_editor, hidden=editor_unmapped, key=key, tap=tap,
-                                 click_screen=click_screen, picture=picture, open_existing=show_editor,
+                                 click_screen=click_screen, picture=picture, open_existing=show_editor, select=select,
                                  relaunch=relaunch, sender_pid=sender_pid)
-            gnome_failure_notification.verify(app, exe, profile, media, peer, shell.pid, output, failure_notification, ui)
+            if failure_notification == 'access':
+                gnome_access_notification.verify(app, exe, profile, media, peer, shell.pid, output, ui)
+            else:
+                gnome_failure_notification.verify(app, exe, profile, media, peer, shell.pid, output, failure_notification, ui)
             return
         if queue_order or download_space:
             def open_profile(profile, log):
@@ -1425,7 +1431,7 @@ def main():
     parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
-    large.add_argument('--failure-notification', choices=('open', 'previous'),
+    large.add_argument('--failure-notification', choices=('open', 'access', 'previous'),
                        help='click a real GNOME Shell failure notification while the editor is hidden')
     large.add_argument('--download-free-space', choices=('reserve', 'previous', 'paced', 'repeated-control'),
                        help='recover a download after increasing free space on a private target volume')
