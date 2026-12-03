@@ -176,6 +176,29 @@ permission after the initial connection check. A click on that warning
 reopens Connection with the denied permission. The watcher stays active
 and Settings retains the unsaved file logging choice.
 
+Run `--failure-notification access-first` and `--failure-notification sync-first`
+to deny album-update permission and remove the watched album in either order.
+The trial counts the editor's notification requests while both problems recur.
+In the GNOME notification list, click both warnings and check the permission
+details and missing-album diagnosis in the original editor. From Overview,
+follow **View connection check** to the permission failure. Restoring the album
+downloads one original, which stays unchanged after restart. Run
+`access-first-control` and `sync-first-control` on package `1d00741` to observe
+the second warning suppressed by the previous five-minute limit.
+
+Run `python3 -B notification_replacement.py DESKTOP --output OUT` for the
+next occurrence after a full five minutes. Check the ID of the notification
+that each warning replaces. Add `--restart-service` to replace the private
+notification service during the interval, or `--previous` for the `1d00741`
+control.
+
+With `--failure-notification retained`, leave the synchronization warning
+open in the private GNOME Shell notification list for the full five-minute
+interval. Match each request to the returned ID on both D-Bus connections,
+including the editor's replacement addressed to the service's unique name.
+Check the single visible notification before and after the replacement, then
+click it and compare the ID of the default action with both replies.
+
 Use `--failure-notification previous` with package `a46f9ad` to observe
 GNOME dismissing the original notification. The control explicitly reopens
 the editor after confirming that the notification click left it hidden.
@@ -583,6 +606,15 @@ the editor must be idle and show the second folder and server. Only a further
 **Scan once** should send that folder's new photo. Quit and reopen the editor
 and compare both accounts' history and the number of transfers. For the
 previous `21ace17` package use `--scan-revision stale-control`.
+
+Use `--scan-revision folder-reorder` to select the second of two upload
+folders, pause monitoring and reverse the saved sources with an external
+worker. After the stale scan and explicit reload, edit the selected
+folder's album. The test uploads a different photo from each folder and
+checks the received bytes, album memberships and SQLite source keys.
+A cold start reopens both saved folders and preserves both mappings
+without another upload. Use `--scan-revision folder-reorder-control`
+with `2ed9f69` to observe which folder the previous editor modified.
 The [Windows trial](shipping-handover/windows/README.md#manual-scan-after-an-external-folder-change)
 uses the local VM and an isolated Immich server.
 

@@ -143,7 +143,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif mixed_delete:
             import gnome_mixed_mode_delete
             peer = gnome_mixed_mode_delete.prepare(stack, exe, profile, media)
-        elif failure_notification in ('access', 'delivery', 'delivery-control'):
+        elif failure_notification and failure_notification not in ('open', 'previous'):
             import gnome_access_notification
             peer = gnome_access_notification.prepare(stack, exe, profile, media)
         elif failure_notification:
@@ -177,6 +177,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif key_display:
             import gnome_key_display
             trial = gnome_key_display.prepare(stack, exe, profile, media, key_import)
+        elif scan_revision in ('folder-reorder', 'folder-reorder-control'):
+            import gnome_folder_selection
+            peer = gnome_folder_selection.prepare(stack, exe, profile, media)
         elif scan_revision:
             import gnome_scan_revision
             peer, second = gnome_scan_revision.prepare(stack, exe, profile, media)
@@ -511,7 +514,14 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                  pointer=pointer, hide=hide_editor, hidden=editor_unmapped, key=key, tap=tap,
                                  click_screen=click_screen, picture=picture, open_existing=show_editor, select=select,
                                  relaunch=relaunch, sender_pid=sender_pid)
-            if failure_notification in ('delivery', 'delivery-control'):
+            if failure_notification == 'retained':
+                import gnome_notification_replacement
+                gnome_notification_replacement.verify(app, exe, profile, media, peer, shell.pid, output, ui)
+            elif failure_notification.startswith(('access-first', 'sync-first')):
+                import gnome_distinct_notifications
+                gnome_distinct_notifications.verify(app, exe, profile, media, peer, shell.pid, output,
+                                                    failure_notification, ui)
+            elif failure_notification in ('delivery', 'delivery-control'):
                 import gnome_notification_delivery
                 gnome_notification_delivery.verify(app, exe, profile, media, peer, shell.pid, output,
                                                    failure_notification == 'delivery-control', ui)
@@ -586,8 +596,12 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             def field(name):
                 return Atspi.Text.get_text(control(name, ('entry', 'text')), 0, -1)
             ui = SimpleNamespace(click=click, control=control, field=field, snapshot=snapshot, wait=wait_for,
-                                 worker_pid=worker_pid, relaunch=reopen_scan_app)
-            gnome_scan_revision.verify(app, exe, profile, media, peer, second, scan_revision, output, ui)
+                                 worker_pid=worker_pid, relaunch=reopen_scan_app, type=type_field)
+            if scan_revision in ('folder-reorder', 'folder-reorder-control'):
+                gnome_folder_selection.verify(app, exe, profile, media, peer, scan_revision == 'folder-reorder-control',
+                                             output, ui)
+            else:
+                gnome_scan_revision.verify(app, exe, profile, media, peer, second, scan_revision, output, ui)
             return
         if imported_exclusions:
             from types import SimpleNamespace
@@ -1437,7 +1451,8 @@ def main():
     parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
-    large.add_argument('--failure-notification', choices=('open', 'access', 'previous', 'delivery', 'delivery-control'),
+    large.add_argument('--failure-notification', choices=('open', 'access', 'previous', 'delivery', 'delivery-control',
+                       'access-first', 'sync-first', 'access-first-control', 'sync-first-control', 'retained'),
                        help='check GNOME notification actions or refuse and restore notification delivery')
     large.add_argument('--download-free-space', choices=('reserve', 'previous', 'paced', 'repeated-control'),
                        help='recover a download after increasing free space on a private target volume')
@@ -1463,7 +1478,7 @@ def main():
                        help='observe explicit credential display without recording the screen or test values')
     parser.add_argument('--key-display-import', type=Path, metavar='RETIRED_SYNTHETIC_PROFILE',
                         help='use the signed GNOME handover test profile with the saved-key trial')
-    large.add_argument('--scan-revision', choices=('reload', 'stale-control'),
+    large.add_argument('--scan-revision', choices=('reload', 'stale-control', 'folder-reorder', 'folder-reorder-control'),
                        help='replace the saved folder and server while the manual scan editor remains open')
     large.add_argument('--missing-named-album', choices=('external', 'upload', 'previous'),
                        help='observe a missing album, its recovery and the original after cold restart')
@@ -1627,7 +1642,9 @@ def main():
         session_log = (work if args.key_display else args.output) / 'private-session.log'
         with session_log.open('w') as log:
             try:
-                subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=330 if args.paired_desktops else 280 if args.check_tray or args.first_folder_album or args.named_mirror or args.library_mirror else 180)
+                timeout = (395 if args.failure_notification == 'retained' else 330 if args.paired_desktops
+                           else 280 if args.check_tray or args.first_folder_album or args.named_mirror or args.library_mirror else 180)
+                subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=timeout)
             finally:
                 # The Documents service can still be releasing its FUSE mount after the private bus exits.
                 mount = Path(env['XDG_RUNTIME_DIR']) / 'doc'

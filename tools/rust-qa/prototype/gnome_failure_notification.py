@@ -56,7 +56,8 @@ def find_shell_notice(pid, body, output):
             node.clear_cache()
             name, role = node.get_name(), node.get_role_name()
             tree.append([role, name])
-            if body in name or name.startswith('Synchronization needs attention.'):
+            if body in name or (body.startswith('Synchronization needs attention.')
+                                and name.startswith('Synchronization needs attention.')):
                 rect = Atspi.Component.get_extents(node, Atspi.CoordType.SCREEN)
                 x, y = rect.x + rect.width/2, rect.y + rect.height/2
                 if 0 < x < 1024 and 0 < y < 768 and rect.width > 0 and rect.height > 0:
