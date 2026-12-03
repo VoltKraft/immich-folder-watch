@@ -554,6 +554,62 @@ async fn committed_cleanup_retries_in_watch_and_verifies_the_current_file_again(
 }
 
 #[tokio::test]
+async fn an_older_cleanup_deadline_gets_the_next_single_file_batch() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.sources[0].delete_after = true;
+    let server = Server::default();
+    server.original.replace(Some(b"sent".to_vec()));
+    let modified = SystemTime::now();
+    for name in ["a.jpg", "b.jpg"] {
+        fixture.write(name, b"sent");
+        fs::File::options()
+            .write(true)
+            .open(fixture.0.join("media").join(name))
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+    }
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let report = worker
+        .scan_uploads(
+            &server,
+            ScanReport::default(),
+            TransferObserver {
+                progress: &|_| {},
+                completed: &|transfer| {
+                    if let CompletedTransfer::Uploaded { path, .. } = transfer {
+                        fs::hard_link(path, fixture.0.join(path.file_name().unwrap())).unwrap();
+                    }
+                },
+            },
+            &HashMap::new(),
+        )
+        .await
+        .unwrap();
+    assert_eq!((report.uploaded, report.failed), (2, 2));
+    fs::remove_file(fixture.0.join("b.jpg")).unwrap();
+    worker.batch = 1;
+    // Both are overdue. The first filename has already had a more recent turn.
+    let now = Instant::now();
+    for (name, age) in [("a.jpg", 1), ("b.jpg", 2)] {
+        let observed = worker.sources[0].files.get_mut(Path::new(name)).unwrap();
+        let State::CleanupPending { due, .. } = &mut observed.state else {
+            panic!("expected a committed upload awaiting cleanup");
+        };
+        *due = now - Duration::from_secs(age);
+    }
+    let next = worker.scan_with(&server).await.unwrap();
+    assert_eq!((next.uploaded, next.failed, next.pending), (1, 0, 1));
+    assert!(fixture.mapping(&storage, "b.jpg").is_none());
+    assert!(!fixture.0.join("media/b.jpg").exists());
+    assert!(fixture.mapping(&storage, "a.jpg").is_some());
+    assert_eq!(fs::read(fixture.0.join("media/a.jpg")).unwrap(), b"sent");
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn cleanup_requires_a_fresh_id_and_matching_original_after_each_restart() {
     let fixture = Fixture::new();
     let photo = fixture.0.join("media/photo.jpg");

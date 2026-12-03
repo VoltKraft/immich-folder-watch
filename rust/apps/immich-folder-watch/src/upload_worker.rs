@@ -319,7 +319,7 @@ struct Candidate {
     relative: PathBuf,
     fingerprint: Fingerprint,
     attempts: u32,
-    cleanup_retry: bool,
+    cleanup_due: Option<Instant>,
     baseline_only: bool,
     pending_stamp: Option<(pending::Key, pending::Token)>,
     from_previous_session: bool,
@@ -657,8 +657,11 @@ impl UploadWorker {
             .admit(&self.sources, &inventoried, &mut ready);
         ready.sort_by(|left, right| {
             let modified = left.fingerprint.modified.cmp(&right.fingerprint.modified);
-            (left.attempts != 0 || left.cleanup_retry)
-                .cmp(&(right.attempts != 0 || right.cleanup_retry))
+            (left.attempts != 0 || left.cleanup_due.is_some())
+                .cmp(&(right.attempts != 0 || right.cleanup_due.is_some()))
+                // In a small batch, a perpetually locked file may be due again
+                // before all other cleanup retries have had their turn.
+                .then(left.cleanup_due.cmp(&right.cleanup_due))
                 .then(if self.oldest_first {
                     modified
                 } else {
@@ -691,7 +694,7 @@ impl UploadWorker {
             let target =
                 overlapping_uploads::Target::select(&self.storage, &self.sources, &candidate);
             let cleanup_retry = self.cleanup_sweeps
-                && (candidate.cleanup_retry
+                && (candidate.cleanup_due.is_some()
                     || target.as_ref().is_ok_and(|t| {
                         t.delete_after
                             && t.matching(candidate.fingerprint)
@@ -981,13 +984,15 @@ impl Source {
                     baseline_only: false,
                 };
             }
-            let (attempts, baseline_only) = match &observed.state {
+            let (attempts, baseline_only, cleanup_due) = match &observed.state {
                 State::Waiting {
                     due,
                     attempts,
                     baseline_only,
-                } if now >= *due => (*attempts, *baseline_only),
-                State::CleanupPending { due, attempts, .. } if now >= *due => (*attempts, false),
+                } if now >= *due => (*attempts, *baseline_only, None),
+                State::CleanupPending { due, attempts, .. } if now >= *due => {
+                    (*attempts, false, Some(*due))
+                }
                 State::CleanupPending { due, error, .. } => {
                     report.report_failure(&self.path.join(relative), error);
                     report.revisit_cleanup(*due);
@@ -1013,7 +1018,7 @@ impl Source {
                 fingerprint,
                 attempts,
                 baseline_only,
-                cleanup_retry: matches!(observed.state, State::CleanupPending { .. }),
+                cleanup_due,
                 pending_stamp: key.and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
                 from_previous_session: observed.from_previous_session,
             });
