@@ -269,6 +269,30 @@ the three watcher PIDs, reopened source count and payload hashes to
 `liveApply` in its serial result. Use `--download-order` on the same media
 to exercise both download orders and overlapping sources.
 
+### Remote timestamps without an offset
+
+[remote_timestamps.py](remote_timestamps.py) downloads seven originals in
+one-file batches, then opens the same profile again. It checks Berlin
+winter and summer dates, both clock changes, explicit UTC and signed
+offsets, byte hashes, file identities and SQLite mappings. On Windows the
+summer original has distinct creation and last-write times. Run the Linux
+worker and the shipping reader with the qualified SDK and signed Flatpak
+assembly directory:
+
+```sh
+python3 -B tools/rust-qa/prototype/remote_timestamps.py "$worker" \
+  --sdk "$dotnet_sdk" --signed-package "$signed_assemblies" --output "$report"
+python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$desktop" \
+  --remote-timestamps --output "$gnome_results"
+```
+
+The GNOME trial waits for the seven committed rows, quits the desktop,
+reopens the same folder and checks the new watcher's completed scan.
+For the previous worker at `8d415dc`, add `--old` to the worker trial to
+observe the four local dates sorting last.
+On the [local Windows guest](shipping-handover/windows/README.md#remote-file-dates-on-ntfs),
+use the original MSI reader and compare both native file times.
+
 For builds whose desktop starts its watcher with `--connection-status`,
 include `--live-apply --connection-tools`. The Windows observer checks both
 an invalid and a valid edited key while holding the original watcher process

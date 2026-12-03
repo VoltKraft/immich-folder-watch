@@ -154,8 +154,7 @@ impl UtcTicks {
         Self::parse_sql(&padded)
     }
 
-    /// Emit UTC `.NET O` text with seven fractional digits for lexical SQL ordering.
-    pub fn format_sql(self) -> String {
+    fn calendar(self) -> ([u16; 3], [u16; 3]) {
         let mut days = self.0 / TICKS_PER_DAY;
         let mut low = 1;
         let mut high = 10_000;
@@ -180,7 +179,16 @@ impl UtcTicks {
         let hour = seconds / 3600;
         let minute = (seconds % 3600) / 60;
         let second = seconds % 60;
-        let fraction = remainder % TICKS_PER_SECOND;
+        (
+            [year as u16, month as u16, day as u16],
+            [hour as u16, minute as u16, second as u16],
+        )
+    }
+
+    /// Emit UTC `.NET O` text with seven fractional digits for lexical SQL ordering.
+    pub fn format_sql(self) -> String {
+        let ([year, month, day], [hour, minute, second]) = self.calendar();
+        let fraction = self.0 % TICKS_PER_SECOND;
         format!(
             "{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{fraction:07}+00:00"
         )

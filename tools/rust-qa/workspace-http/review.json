@@ -2,12 +2,12 @@
   "graphs": {
     "aarch64-pc-windows-msvc": {
       "ordinary": {
-        "metadata": "356711a13388fc912c224f7980d1b4318e9324dc8a9c0df3696e90f895bf4221",
-        "normalBuild": "ba6dd142f535cf3892dbda6becd4dfdd386346b6155a6f3cf6e68fe7804cf6c7"
+        "metadata": "ad4a853137692eab0a2a62179aef8e38580c43c80f8d9efefe93cf74474c676b",
+        "normalBuild": "a119a6e6fb316bb43ff44d738a9e237a3014e09a642a29e6931a93d6a2735fa1"
       },
       "realtime": {
-        "metadata": "356711a13388fc912c224f7980d1b4318e9324dc8a9c0df3696e90f895bf4221",
-        "normalBuild": "ba6dd142f535cf3892dbda6becd4dfdd386346b6155a6f3cf6e68fe7804cf6c7"
+        "metadata": "ad4a853137692eab0a2a62179aef8e38580c43c80f8d9efefe93cf74474c676b",
+        "normalBuild": "a119a6e6fb316bb43ff44d738a9e237a3014e09a642a29e6931a93d6a2735fa1"
       }
     },
     "aarch64-unknown-linux-gnu": {
@@ -22,12 +22,12 @@
     },
     "x86_64-pc-windows-msvc": {
       "ordinary": {
-        "metadata": "8ab097a35096428168de7ac772538b122a413e6fd2a1fd8e1e22e89622c463d0",
-        "normalBuild": "4c23c2b8538e3fa628f4a9f1809af264d2351ef520bf70d9f58d674930ef178b"
+        "metadata": "102181d3a2eb7f2d11d854cedd46ea9ccae4fd4216caf442cc1e521cdbf07fd0",
+        "normalBuild": "777eeeb1a885b3d8526adb90482cd320ad78a3e0fdfe0a590249fe457292b387"
       },
       "realtime": {
-        "metadata": "8ab097a35096428168de7ac772538b122a413e6fd2a1fd8e1e22e89622c463d0",
-        "normalBuild": "4c23c2b8538e3fa628f4a9f1809af264d2351ef520bf70d9f58d674930ef178b"
+        "metadata": "102181d3a2eb7f2d11d854cedd46ea9ccae4fd4216caf442cc1e521cdbf07fd0",
+        "normalBuild": "777eeeb1a885b3d8526adb90482cd320ad78a3e0fdfe0a590249fe457292b387"
       }
     },
     "x86_64-unknown-linux-gnu": {

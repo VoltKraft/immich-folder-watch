@@ -4,6 +4,7 @@
 mod access_body;
 #[cfg(target_os = "linux")]
 mod digest_proxy;
+mod local_time;
 mod plaintext_proxy;
 #[cfg(feature = "realtime")]
 pub mod realtime;

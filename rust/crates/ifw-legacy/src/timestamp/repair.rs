@@ -18,6 +18,28 @@ impl LocalClockTicks {
         self.0
     }
 
+    /// Local Gregorian `[year, month, day]` and `[hour, minute, second]` before conversion.
+    pub fn calendar(self) -> ([u16; 3], [u16; 3]) {
+        UtcTicks(self.0).calendar()
+    }
+
+    /// Calendar fields from a native time-zone transition, in 100 ns units.
+    pub fn from_calendar(
+        date: [u32; 3],
+        time: [u32; 3],
+        fraction: u32,
+    ) -> Result<Self, TimestampError> {
+        if fraction >= TICKS_PER_SECOND as u32 {
+            return Err(TimestampError::Range);
+        }
+        Ok(Self(UtcTicks::from_calendar(date, time, fraction)?.ticks()))
+    }
+
+    /// Whole seconds from the Unix epoch on the wall clock, before applying an offset.
+    pub fn unix_wall_seconds(self) -> i64 {
+        UtcTicks(self.0).to_unix_time().0
+    }
+
     /// Apply the signed local-minus-UTC offset for this wall-clock time.
     pub fn at_offset(self, minutes: i16) -> Result<UtcTicks, TimestampError> {
         if !(-840..=840).contains(&minutes) {

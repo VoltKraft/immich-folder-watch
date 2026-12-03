@@ -45,6 +45,31 @@ receipts, final SQLite rows, original media bytes and the donor hashes on the ho
 python3 -B tools/rust-qa/prototype/shipping-handover/windows/verify.py "$new_disc"
 ```
 
+## Remote file dates on NTFS
+
+Use [remote_time.py](remote_time.py) with the original 3.0.4 x64 MSI,
+its install/repair evidence ZIP, the Windows x64 .NET 10.0.12 runtime ZIP
+and SDK 10.0.401. Prepare fresh read-only inputs on the host:
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/remote_time.py prepare \
+  --msi "$msi" --evidence "$install_evidence" --runtime "$windows_runtime" \
+  --sdk "$sdk" --output "$shipping_inputs"
+```
+
+In the offline x64 guest, run the observer with the prepared directory,
+the unpacked Rust worker and the shared `remote_timestamps.py`,
+`download_order.py` and `sync_flow.py` fixtures on its test medium:
+
+```powershell
+python.exe -B remote_time.py run .\immich-folder-watch-worker.exe --shipping .\shipping
+```
+
+The observer uses the Windows Central European time zone in the disposable
+guest. It compares seven originals through a second launch of each worker
+and reads both NTFS time attributes with `GetFileTime`. Add `--old` for
+the previous Rust worker at `8d415dc`.
+
 ## Windows x64 result for 77977c7
 
 The original 3.0.4 x64 MSI installed with exit code 0 on the offline

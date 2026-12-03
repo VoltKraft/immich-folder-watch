@@ -530,6 +530,7 @@ dependencies = [
  "hyper-util",
  "ifw-immich",
  "ifw-legacy",
+ "libc",
  "md-5",
  "percent-encoding",
  "reqwest",

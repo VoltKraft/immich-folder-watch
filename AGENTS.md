@@ -30,6 +30,10 @@ with the extracted desktop and confirm one original after restart. Exercise the
 [cross-source download order](tools/rust-qa/prototype/download_order.py) and
 [overlapping folders and concurrent changes](tools/rust-qa/prototype/overlap_delete.py)
 with the packaged worker on both x64 systems. For
+[remote timestamps without an offset](tools/rust-qa/prototype/README.md#remote-timestamps-without-an-offset),
+compare the signed or installed .NET worker with the native Rust package
+across the two clock changes. Check download order, file times and identities
+after a second start, including both NTFS time attributes on the local VM. For
 [unavailable originals](tools/rust-qa/prototype/README.md#unavailable-originals-in-a-one-file-download-batch),
 check a one-file batch across two albums through recovery in the same watcher.
 For changes to the bidirectional folder editor, compare its named and unnamed

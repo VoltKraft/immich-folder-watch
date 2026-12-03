@@ -234,7 +234,7 @@ fn remote_asset(row: &Value) -> Result<RemoteAsset, Error> {
     };
     let timestamp = |k| match RepairTimestamp::parse(text(k)?).ok()? {
         RepairTimestamp::Utc(utc) => Some(utc),
-        RepairTimestamp::Local(_) => None,
+        RepairTimestamp::Local(clock) => crate::local_time::to_utc(clock),
     };
     let created = timestamp("fileCreatedAt");
     Ok(RemoteAsset {

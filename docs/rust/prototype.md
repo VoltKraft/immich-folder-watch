@@ -206,6 +206,11 @@ photos come first. A tie uses the order returned by Immich. Both originals
 stay in the album. Once the worker has recorded the local copy, changing the
 sort order or restarting the application keeps it linked to the same photo.
 If the selected download fails, the worker retries it on a later scan.
+When Immich returns a date without a UTC offset, the worker interprets it
+in the computer's local time zone for that date. Dates ending in `Z` or
+an explicit offset keep their stated instant. On Linux the file's modification
+time represents the original creation date. On Windows the worker can store
+the original creation and modification dates separately.
 If an unrelated local file already occupies the name, the worker keeps it
 and reports the conflict in the activity log.
 If the linked photo later leaves the album while another original has the

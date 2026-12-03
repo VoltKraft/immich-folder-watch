@@ -100,7 +100,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -143,6 +143,13 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif mixed_delete:
             import gnome_mixed_mode_delete
             peer = gnome_mixed_mode_delete.prepare(stack, exe, profile, media)
+        elif remote_dates:
+            import remote_timestamps
+            peer = stack.enter_context(remote_timestamps.receiver())
+            remote_timestamps.download_order.Session(exe.with_name('immich-folder-watch-worker'), work, peer,
+                                                    [media], batch=1, selection=('One',))
+            remote_timestamps.populate(peer)
+            profile = work / 'profile'
         elif check_album_failure:
             import gnome_album_poll
             peer, failed_upload = gnome_album_poll.prepare(stack, exe, profile, media)
@@ -187,6 +194,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         stack.callback(proxy.shutdown)
         address = f'http://127.0.0.1:{proxy.server_port}'
         desktop_env = dict(os.environ, https_proxy=address, HTTPS_PROXY=address)
+        if remote_dates:
+            desktop_env['TZ'] = 'Europe/Berlin'
         for schema, key_name in [('org.gnome.desktop.interface', 'enable-hot-corners'), ('org.gnome.desktop.interface', 'enable-animations'), ('org.gnome.desktop.notifications', 'show-banners')]:
             subprocess.run(['gsettings','set',schema,key_name,'false'],check=True)
         run(['pipewire'], 'pipewire.log')
@@ -584,6 +593,37 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             from types import SimpleNamespace
             ui = SimpleNamespace(click=click, control=control, worker_pid=worker_pid, snapshot=snapshot, wait=wait_for)
             gnome_final_inventory.verify(app, exe, work, peer, roots, output, ui)
+            return
+        if remote_dates:
+            database = profile / 'active/sync-state.db'
+            wanted = {name + '.jpg': name for name in remote_timestamps.DATES}
+            def complete():
+                return remote_timestamps.rows(database) == wanted
+            watcher = wait_for(worker_pid, 'first timestamp watcher')
+            wait_for(complete, 'all seven downloaded originals', 40)
+            files = remote_timestamps.checked_originals(media, peer)
+            requests = list(peer.originals)
+            snapshot('originalDates')
+            first_editor = app.pid
+            click('Quit')
+            assert app.wait(timeout=12) == 0
+            peer.originals.clear()
+            peer.events.clear()
+            app = run(command_line, 'desktop-timestamps-reopened.log')
+            next_watcher = wait_for(worker_pid, 'restarted timestamp watcher')
+            wait_for(lambda: any(n.get_role_name() == 'label' and '7 unchanged' in n.get_name() for n in nodes()),
+                     'seven unchanged originals after relaunch', 35)
+            assert next_watcher != watcher and complete() and remote_timestamps.snapshot(media) == files
+            assert not peer.originals and ('list', 'one') in peer.events
+            snapshot('reopenedOriginalDates')
+            click('Quit')
+            assert app.wait(timeout=12) == 0
+            result = dict(revision=exe.with_name('REVISION.txt').read_text().strip(),
+                          session=os.environ['XDG_SESSION_TYPE'], zone=desktop_env['TZ'],
+                          gnome=subprocess.check_output(['gnome-shell','--version'],text=True).strip(),
+                          originals=requests, files=files, reopenedOriginals=peer.originals,
+                          editorPids=[first_editor,app.pid], watcherPids=[watcher,next_watcher])
+            (output / 'result.json').write_text(json.dumps(result, indent=2)+'\n')
             return
         if check_album_failure:
             from types import SimpleNamespace
@@ -1336,6 +1376,8 @@ def main():
                         help='use the signed GNOME handover test profile with the saved-key trial')
     large.add_argument('--scan-revision', choices=('reload', 'stale-control'),
                        help='replace the saved folder and server while the manual scan editor remains open')
+    large.add_argument('--remote-timestamps', action='store_true',
+                       help='compare seven downloaded dates and restart the GNOME editor')
     large.add_argument('--pending-filters', choices=('recover', 'old-control'),
                        help='stop a queued upload, reorder the extension list and resume it in the editor')
     large.add_argument('--filter-entry', choices=('separated', 'newline-control'),
@@ -1350,7 +1392,7 @@ def main():
     args = parser.parse_args()
     if args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry:
         args.real_server = True
-    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.remote_timestamps or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
         parser.error('the selected test runs its own configured editor and worker')
@@ -1367,7 +1409,7 @@ def main():
     if args.private_session:
         try:
             return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters)
+                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps)
         except Exception as error:
             if args.key_display:
                 import traceback
@@ -1436,6 +1478,8 @@ def main():
                 env.update(FLATPAK_USER_DIR=str(work / 'flatpak-user'), FLATPAK_SYSTEM_DIR=str(work / 'flatpak-system'))
         if args.scan_revision:
             cmd.extend(['--scan-revision', args.scan_revision])
+        if args.remote_timestamps:
+            cmd.append('--remote-timestamps')
         if args.pending_filters:
             cmd.extend(['--pending-filters', args.pending_filters])
         if args.filter_entry:

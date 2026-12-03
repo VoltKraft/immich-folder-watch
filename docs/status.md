@@ -2,6 +2,44 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Download dates without a UTC offset
+
+The previous x64 worker discarded local calendar dates in the Immich inventory.
+On Linux, four of seven originals consequently kept the download time and
+sorted behind the three explicitly zoned dates. The signed .NET worker used
+the local time zone for winter, summer and both 2020 transitions in Berlin.
+The updated debug worker matched all seven .NET times and original requests.
+Their bytes, SQLite IDs and filesystem identities survived a second scan.
+See `artifacts/rust/prototype/remote-timestamps-qa/{linux-control,linux-fixed-debug}.json`.
+On local Windows x64 the original 3.0.4 MSI reader requested the same seven
+IDs in the signed Linux reader's order. It set both distinct NTFS times on
+the summer photo. The previous Rust worker kept the download times on all
+four offset-free originals. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/remote-time-8d415dc-02/verified.json`.
+
+The transport now resolves each offset-free value through the local system's
+zone rules before comparing dates or publishing the download. An explicit
+UTC designator or offset bypasses this lookup and retains the original
+100 ns precision. The Linux adapter uses the existing reviewed libc archive
+and the Windows adapter uses the time-zone functions of the existing
+windows-sys package. [Native comparison](../tools/rust-qa/prototype/README.md#remote-timestamps-without-an-offset).
+
+The existing dependency and license checks passed for all four configured
+target graphs. Linux adds a direct edge to the previously reviewed libc
+0.2.191. On Windows the only additional selected feature is
+`Win32_System_Time` in windows-sys 0.61.2. The normalized package identities,
+original archive hashes and notices are unchanged. See
+`artifacts/rust/prototype/remote-timestamps-qa/transport-graphs/review-delta.json`.
+
+A Linux comparison with .NET 10.0.12 in 21 IANA zones included Dublin's
+negative daylight adjustment, Lord Howe's half-hour change and Samoa's
+date-line shift. Of 52,747 sampled wall-clock values, 204 differed. Those
+values were in Nuuk from 2038 onwards, where libc uses a different future
+transition than this .NET runtime. Two separately measured 100 ns boundary
+instants also differed at the October 2020 Berlin clock change. These
+compatibility cases remain open. See
+`artifacts/rust/prototype/local-time-qa/{zone-comparison,boundaries}.json`.
+
 ### Pending photos from an interrupted older settings save
 
 Two older Rust versions could each save the same filter order in one
