@@ -55,6 +55,15 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `a46f9ad` the download worker gained a free-space query on a held
+directory. Among the 82 Windows x64 compiler inputs, only
+`rust/crates/safe-fs/src/lib.rs` changed since `289cac0`. One offline
+resolution used the retained registry and another unpacked the original
+archives. The two produced identical bytes for all 20 selection files
+and receipt SHA-256
+`ae633f9c438d874a0fb445de4454c34c73b9de5dceed4478cf4db51ee952bece`.
+The comparison is in `artifacts/rust/prototype/a46f9ad/combined-selection/verified.json`.
+
 At `289cac0` the download-date conversion changed two of the 82 Windows
 x64 first-party inputs, `ifw-legacy/src/timestamp.rs` and
 `ifw-legacy/src/timestamp/repair.rs`. Both offline selections produced the
