@@ -1,6 +1,7 @@
 //! Preserve observed uploadNew work through a normal Stop without waiting for the network.
 //! Digests select candidates from a fresh, filtered inventory. They never open a media path.
 use super::{Fingerprint, SCAN_LIMIT, ScanReport, Source, State, UploadWorker};
+use ifw_persistence::config_yaml::{DecodedConfig, RuntimeConfig};
 use safe_fs::{Directory, FileIdentity, VerifiedFile};
 use sha2::{Digest, Sha256};
 use std::{
@@ -39,6 +40,84 @@ fn corrupt() -> io::Error {
         io::ErrorKind::InvalidData,
         "the pending upload journal is damaged; original files were retained",
     )
+}
+
+// Keep the journal's original source digest, including its serialization order, so
+// older workers can read it. Compare a second digest only while applying a saved edit.
+fn source_policies(config: &RuntimeConfig) -> io::Result<HashMap<Token, Token>> {
+    let mut policies = HashMap::new();
+    for source in &config.settings().watch.sources {
+        if source.sync_mode() != "uploadNew" {
+            continue;
+        }
+        let scope = Sha256::digest(serde_json::to_vec(source)?).into();
+        let mut policy = serde_json::to_value(source)?;
+        for (field, values) in [
+            ("extensions", source.extensions()),
+            ("excludeDirectories", source.exclude_directories()),
+            ("excludeFileNames", source.exclude_file_names()),
+        ] {
+            let mut sorted = values.to_vec();
+            sorted.sort_unstable();
+            policy[field] = sorted.into();
+        }
+        policies.insert(scope, Sha256::digest(serde_json::to_vec(&policy)?).into());
+    }
+    Ok(policies)
+}
+
+/// A checked change to an existing profile's upload queue, held under its writer.
+pub struct PendingUploadEdit(Journal);
+
+impl PendingUploadEdit {
+    /// Publish after the settings replacement. A recovery retry might already see
+    /// the new generation after an interrupted flush of the profile directory.
+    pub fn commit(mut self) -> io::Result<()> {
+        self.0.save()?;
+        #[cfg(unix)]
+        self.0.directory.sync_entries()?;
+        #[cfg(windows)]
+        self.0.directory.sync_local_ntfs_at(&self.0.path)?;
+        Ok(())
+    }
+}
+
+/// Check both verified settings generations under the profile writer. Only receipts
+/// from the same account, root and upload policy can follow a reordered filter list.
+pub fn prepare_saved_uploads(
+    directory: Directory,
+    path: &Path,
+    profile_id: &Token,
+    config_base: &Path,
+    old: DecodedConfig,
+    new: DecodedConfig,
+) -> io::Result<Option<PendingUploadEdit>> {
+    let Ok(account) = old.sync_account_scope() else {
+        return Ok(None);
+    };
+    let same_account = new.sync_account_scope().as_ref() == Ok(&account);
+    if same_account && old.settings().watch.sources == new.settings().watch.sources {
+        return Ok(None);
+    }
+    let mut journal = Journal::open(directory, path, profile_id, &account)?;
+    if journal.generation == 0 {
+        return Ok(None);
+    }
+    if same_account && !journal.entries.is_empty() {
+        let runtime = |doc: DecodedConfig| {
+            doc.into_editable()
+                .map_err(io::Error::other)?
+                .runtime_settings(config_base)
+                .map_err(io::Error::other)
+        };
+        journal.reassign(
+            &source_policies(&runtime(old)?)?,
+            &source_policies(&runtime(new)?)?,
+        )?;
+    } else {
+        journal.retain_sources(&HashSet::new());
+    }
+    Ok(Some(PendingUploadEdit(journal)))
 }
 
 impl UploadWorker {
@@ -262,6 +341,61 @@ impl Journal {
         self.entries
             .retain(|key, _| sources.contains(<&Token>::try_from(&key[..32]).unwrap()));
         self.dirty |= self.entries.len() != size;
+    }
+
+    fn reassign(
+        &mut self,
+        old: &HashMap<Token, Token>,
+        new: &HashMap<Token, Token>,
+    ) -> io::Result<()> {
+        let mut by_policy = HashMap::<Token, Token>::new();
+        for (&scope, &policy) in new {
+            // Equivalent duplicate sources can share one receipt. Prefer an
+            // exact surviving scope below, otherwise pick a stable destination.
+            let best = by_policy.entry(policy).or_insert(scope);
+            *best = (*best).min(scope);
+        }
+        let targets: HashMap<_, _> = old
+            .iter()
+            .filter_map(|(&scope, policy)| {
+                let target = if new.contains_key(&scope) {
+                    scope
+                } else {
+                    *by_policy.get(policy)?
+                };
+                Some((scope, target))
+            })
+            .collect();
+        let retained: HashSet<_> = targets.values().copied().collect();
+        let mut moved = Vec::new();
+        let size = self.entries.len();
+        self.entries.retain(|key, stamp| {
+            let scope: &Token = (&key[..32]).try_into().unwrap();
+            if let Some(target) = targets.get(scope)
+                && target != scope
+            {
+                let mut next = *key;
+                next[..32].copy_from_slice(target);
+                moved.push((next, *stamp));
+                return false;
+            }
+            // Includes receipts already moved before a settings-recovery retry.
+            retained.contains(scope)
+        });
+        self.dirty |= size != self.entries.len();
+        for (key, stamp) in moved {
+            if self
+                .entries
+                .get(&key)
+                .is_some_and(|existing| *existing != stamp)
+            {
+                return Err(io::Error::other(
+                    "conflicting pending uploads for the same file after a settings change",
+                ));
+            }
+            self.remember(key, stamp)?;
+        }
+        Ok(())
     }
 
     pub(super) fn retain_inventory<'a>(

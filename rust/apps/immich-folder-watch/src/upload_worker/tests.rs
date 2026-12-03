@@ -19,6 +19,80 @@ const SCHEMA: &str =
     include_str!("../../../../tests/fixtures/legacy/windows/sqlite/insensitive.sql");
 const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
 
+#[test]
+fn merging_pending_filter_scopes_checks_stamps_and_replays_the_same_generation() {
+    let fixture = Fixture::new();
+    let profile = fixture.0.join("profile");
+    let id = [79; 32];
+    let sources = |orders: &[&str]| {
+        let mut yaml = String::from(
+            "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: test}\nwatch:\n  sources:\n",
+        );
+        for order in orders {
+            yaml.push_str(&format!(
+                "    - path: ../media\n      syncMode: uploadNew\n      extensions: [{order}]\n"
+            ));
+        }
+        decode_with_profile(yaml.as_bytes(), TEXT).unwrap()
+    };
+    let original = || sources(&["jpg, png", "png, jpg"]);
+    let replacement = || sources(&["png, jpg"]);
+    let account = original().sync_account_scope().unwrap();
+    let directory = Directory::open_root(&profile).unwrap();
+    let open = || pending::Journal::open(directory.clone(), &profile, &id, &account).unwrap();
+    let prepare = || {
+        prepare_saved_uploads(
+            directory.clone(),
+            &profile,
+            &id,
+            &profile,
+            original(),
+            replacement(),
+        )
+    };
+    let config = original()
+        .into_editable()
+        .unwrap()
+        .runtime_settings(&profile)
+        .unwrap();
+    let mut keys = Vec::new();
+    for source in &config.settings().watch.sources {
+        use sha2::{Digest, Sha256};
+        let mut key = [6; 88];
+        key[..32].copy_from_slice(&Sha256::digest(serde_json::to_vec(source).unwrap()));
+        keys.push(key);
+    }
+    let mut journal = open();
+    journal.remember(keys[0], [1; 32]).unwrap();
+    journal.remember(keys[1], [2; 32]).unwrap();
+    journal.save().unwrap();
+    assert!(prepare().is_err());
+    assert_eq!(open().entries, journal.entries);
+
+    journal.remember(keys[0], [2; 32]).unwrap();
+    journal.save().unwrap();
+    let edit = prepare().unwrap().unwrap();
+    assert_eq!(open().entries.len(), 2);
+    edit.commit().unwrap();
+    let generations = || {
+        let mut files: Vec<_> = fs::read_dir(&profile)
+            .unwrap()
+            .map(Result::unwrap)
+            .filter(|entry| entry.path().extension() == Some(OsStr::new("pending")))
+            .map(|entry| (entry.file_name(), fs::read(entry.path()).unwrap()))
+            .collect();
+        files.sort();
+        files
+    };
+    let saved = generations();
+    assert_eq!(
+        open().entries.into_iter().collect::<Vec<_>>(),
+        vec![(keys[1], [2; 32])]
+    );
+    prepare().unwrap().unwrap().commit().unwrap();
+    assert_eq!(generations(), saved);
+}
+
 pub(super) struct Fixture(PathBuf);
 
 impl Fixture {

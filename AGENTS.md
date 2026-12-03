@@ -125,7 +125,9 @@ inherited NTFS permissions on the local x64 VM. For a
 verify the recoverable Immich trash request and read both generations with
 the shipping mapping and account-clock readers. Run the [uploadNew stop and restart test](tools/rust-qa/prototype/upload_new_stop.py)
 and the [final inventory of new arrivals](tools/rust-qa/prototype/upload_new_final_inventory.py)
-with the packaged worker after a change to pending uploads. For a
+with the packaged worker after a change to pending uploads. Use `--reorder-from`
+with the previous worker to verify a saved queue across reordered filters, an
+album changed and restored before restart, and a replaced original. For a
 [writable restart of the shipping desktop](tools/rust-qa/prototype/shipping-handover/README.md),
 select the later checkpoint after a remote date correction and observe the
 new download, preserved clock on restart and original file identities.

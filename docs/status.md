@@ -2,6 +2,22 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Pending uploads after editing folder filters
+
+The portable worker at `9bada23` omitted a previously observed photo after
+the editor saved the same extensions in a different order. It also uploaded
+a queued photo after the operator changed its destination album and then
+restored the former album before starting the watcher. Both behaviors were
+observed on Linux x64 and on the local Windows Server 2025 x64 guest.
+The [restart trial](../tools/rust-qa/prototype/upload_new_stop.py) checks
+the received bytes, album assignments, SQLite rows and two further starts.
+
+The revised Save checks the old queue before publishing settings. After
+publication it carries receipts across equivalent filter orders, retires
+receipts for changed policies, and flushes the profile directory before
+retiring the settings transaction. An upgrade from the older Linux worker
+passed with the development build. Packaged native results are pending.
+
 ### Windows contrast themes and x64 compiler inputs
 
 The previous portable Windows editor at `7ae4fb7` retained its ordinary

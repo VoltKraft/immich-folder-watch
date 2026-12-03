@@ -142,6 +142,18 @@ after restart should reach the peer.
 The last scenario finishes writing the four files during the running
 watch. Their new bytes must remain eligible through Stop and restart.
 
+Run `upload_new_stop.py CURRENT_WORKER --reorder-from PREVIOUS_WORKER` on
+each x64 platform to upgrade a stopped queue. The previous worker observes
+five photos in four folders while a loopback peer refuses every upload.
+Before starting the current worker, the test saves three edits through its
+normal editor protocol. It reverses the order of the extensions, excluded
+filenames and excluded directories. It also changes one destination album
+and changes another album twice before resuming the watch. Check the
+accepted bytes, album assignments, saved asset IDs and local file identities
+through two further starts. The original `9bada23` package used as both
+arguments with `--expect-reorder-loss` reproduces the lost upload and
+the revived queue entry for the restored album.
+
 From the repository root, select a commit containing the Rust worker and
 desktop and build both executables in Cargo release mode.
 

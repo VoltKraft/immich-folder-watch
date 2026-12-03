@@ -3,10 +3,12 @@
 //! A separate copy in the backup directory prevents a substituted live receipt from
 //! authorizing cleanup. No filename from a receipt is ever used as a path.
 use super::{Profile, Result, hex, keep_exact, read_bytes, read_held};
-use crate::profile::sync_directory;
+use crate::profile::{TEXT, sync_directory};
 use ifw_persistence::config_file::PrivateProfileWriter;
 #[cfg(windows)]
 use ifw_persistence::config_yaml::MAX_FILE_BYTES;
+use ifw_persistence::config_yaml::decode_with_profile;
+use immich_folder_watch::upload_worker::{PendingUploadEdit, prepare_saved_uploads};
 use safe_fs::{Directory, EntryKind, VerifiedFile};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -65,25 +67,32 @@ fn record(
     receipt_id: [u8; 24],
     old: Member,
     new: Member,
-) -> Result<Value> {
+) -> Result<(Value, Vec<u8>)> {
     let backup_name = format!("settings-{}.yaml", hex(old.1));
     let mut backup = profile
         .backup_directory
         .open_single_link_file(OsStr::new(&backup_name))?;
-    if digest(&read_held(&mut backup)?) != old.1 || old.0 == new.0 || old.1 == new.1 {
+    let original_bytes = read_held(&mut backup)?;
+    if digest(&original_bytes) != old.1 || old.0 == new.0 || old.1 == new.1 {
         return Err(UNCERTAIN.into());
     }
-    Ok(json!({
-        "format": "ifw-prototype-settings-v1",
-        "profile": profile.id, "backupDirectory": profile.backup_directory.directory_identity()?.to_bytes(),
-        "writer": dir.single_link_identity(OsStr::new("writer.lock"))?.to_bytes(),
-        "backup": backup.identity().to_bytes(), "receipt": receipt_id, "original": old, "replacement": new
-    }))
+    Ok((
+        json!({
+            "format": "ifw-prototype-settings-v1",
+            "profile": profile.id, "backupDirectory": profile.backup_directory.directory_identity()?.to_bytes(),
+            "writer": dir.single_link_identity(OsStr::new("writer.lock"))?.to_bytes(),
+            "backup": backup.identity().to_bytes(), "receipt": receipt_id, "original": old, "replacement": new
+        }),
+        original_bytes,
+    ))
 }
 
-fn check(file: &mut VerifiedFile, expected: Member) -> Result<()> {
-    if file.identity().to_bytes() == expected.0 && digest(&read_held(file)?) == expected.1 {
-        return Ok(());
+fn check(file: &mut VerifiedFile, expected: Member) -> Result<Vec<u8>> {
+    if file.identity().to_bytes() == expected.0 {
+        let contents = read_held(file)?;
+        if digest(&contents) == expected.1 {
+            return Ok(contents);
+        }
     }
     Err(UNCERTAIN.into())
 }
@@ -94,6 +103,24 @@ fn checked(dir: &Directory, name: &str, expected: Member) -> Result<VerifiedFile
     Ok(file)
 }
 
+fn pending_upload_edit(
+    profile: &Profile,
+    old: &[u8],
+    new: &[u8],
+) -> Result<Option<PendingUploadEdit>> {
+    Ok(prepare_saved_uploads(
+        profile.root_directory.clone(),
+        profile
+            .live
+            .parent()
+            .ok_or("missing private profile root")?,
+        &profile.id,
+        &profile.config_base,
+        decode_with_profile(old, TEXT)?,
+        decode_with_profile(new, TEXT)?,
+    )?)
+}
+
 pub(super) fn publish(
     profile: &Profile,
     writer: &PrivateProfileWriter,
@@ -101,6 +128,8 @@ pub(super) fn publish(
     old_bytes: &[u8],
     new_bytes: &[u8],
 ) -> Result<()> {
+    // Detect a damaged or ambiguous queue while the original settings are still active.
+    pending_upload_edit(profile, old_bytes, new_bytes)?;
     let dir = writer.directory();
     #[cfg(target_os = "linux")]
     original.sync_contents()?;
@@ -117,7 +146,8 @@ pub(super) fn publish(
     candidate.write_all(new_bytes)?;
     let mut marker = dir.begin_download(OsStr::new(RECEIPT))?;
     let receipt_id = marker.identity()?.to_bytes();
-    let data = serde_json::to_vec(&record(profile, dir, receipt_id, old, new)?)?;
+    let (receipt, _) = record(profile, dir, receipt_id, old, new)?;
+    let data = serde_json::to_vec(&receipt)?;
     marker.write_all(&data)?;
     keep_exact(&profile.backup_directory, &archive(&data), &data)?;
     sync_directory(&profile.backups, &profile.backup_directory)?;
@@ -172,9 +202,8 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
     let data: Value = serde_json::from_slice(&bytes).map_err(|_| UNCERTAIN)?;
     let old: Member = serde_json::from_value(data["original"].clone()).map_err(|_| UNCERTAIN)?;
     let new: Member = serde_json::from_value(data["replacement"].clone()).map_err(|_| UNCERTAIN)?;
-    if data != record(profile, dir, marker.identity().to_bytes(), old, new)?
-        || read_bytes(&profile.backup_directory, &archive(&bytes))? != bytes
-    {
+    let (expected, original_bytes) = record(profile, dir, marker.identity().to_bytes(), old, new)?;
+    if data != expected || read_bytes(&profile.backup_directory, &archive(&bytes))? != bytes {
         return Err(UNCERTAIN.into());
     }
 
@@ -227,11 +256,16 @@ pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Resul
         sync_directory(&profile.live, dir)?;
     }
     profile.check_writer(writer)?;
-    check(&mut active, if applied { new } else { old })?;
+    let active_bytes = check(&mut active, if applied { new } else { old })?;
     // On Windows an unrelated reader can keep a delete-pending witness visible.
     // Retain the receipt until every recorded cleanup has actually taken effect.
     if reserved(dir)? != [true, false, false] || read_held(&mut marker)? != bytes {
         return Err(UNCERTAIN.into());
+    }
+    if applied && let Some(edit) = pending_upload_edit(profile, &original_bytes, &active_bytes)? {
+        edit.commit()?;
+        profile.check_writer(writer)?;
+        check(&mut active, new)?;
     }
     marker.delete_current()?;
     drop(marker);

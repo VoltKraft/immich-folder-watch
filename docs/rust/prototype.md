@@ -122,7 +122,10 @@ path and saves the verified work from the other folders. A process killed
 before the final check can miss a recent arrival.
 If you quit with transfers pending, open the same prototype profile with the same
 account and folder settings to resume. This also applies after a temporary upload
-failure. A photo added while the worker is stopped counts as an existing file
+failure. Saving the same extensions, excluded filenames or excluded directories
+in a different order preserves queued photos. Saving a different album, account
+or file selection retires the affected queue, even if you change the settings
+back before starting the watcher. A photo added while the worker is stopped counts as an existing file
 when it next starts. A file replaced during downtime does not inherit the previous file's
 queued upload. The local queue stays with the profile when you export a
 YAML and SQLite recovery copy.

@@ -29,6 +29,7 @@ mod layout_receipt;
 mod moves;
 mod overlapping_uploads;
 mod pending;
+pub use pending::{PendingUploadEdit, prepare_saved_uploads};
 mod reconcile;
 mod rename_moves;
 mod repairs;
