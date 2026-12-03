@@ -13,6 +13,7 @@ import queue
 import runpy
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -32,7 +33,11 @@ class UploadPeer(flow["Peer"]):
             return self.respond(401, {})
         message = email.message_from_bytes(
             b"Content-Type: " + self.headers["Content-Type"].encode() + b"\r\n\r\n" + body, policy=policy.default)
-        part, = [p for p in message.iter_parts() if p.get_param("name", header="content-disposition") == "assetData"]
+        parts = [p for p in message.iter_parts() if p.get_param("name", header="content-disposition") == "assetData"]
+        if not parts:
+            # Save and apply checks upload permission with an empty multipart request.
+            return self.respond(400, {})
+        part, = parts
         data = part.get_payload(decode=True)
         status = 503 if self.server.reject.is_set() else 201
         self.server.receipts.append((status, data))
@@ -326,11 +331,22 @@ def reordered(previous, worker, home, peer, expect_loss):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
-    parser.add_argument("--reorder-from", type=Path, help="seed the pending queue with this previously packaged worker")
+    previous = parser.add_mutually_exclusive_group()
+    previous.add_argument("--reorder-from", type=Path, help="seed the pending queue with this previously packaged worker")
+    previous.add_argument("--legacy-scope-from", type=Path, help="leave a queued account or folder using the previous editor")
     parser.add_argument("--expect-reorder-loss", action="store_true", help="check the previous release as the reopening worker")
+    parser.add_argument("--expect-stale-return", action="store_true", help="check the retired queue behavior at 9bf70e5")
     args = parser.parse_args()
     if args.expect_reorder_loss and not args.reorder_from:
         parser.error("--expect-reorder-loss requires --reorder-from")
+    if args.expect_stale_return and not args.legacy_scope_from:
+        parser.error("--expect-stale-return requires --legacy-scope-from")
+    if args.legacy_scope_from:
+        legacy = runpy.run_path(str(Path(__file__).with_name("upload_new_legacy_scope.py")))
+        result = legacy["trial"](args.legacy_scope_from.resolve(strict=True), args.worker.resolve(strict=True),
+                                 args.expect_stale_return, sys.modules[__name__])
+        print(json.dumps(result, indent=2))
+        return
     handler = AlbumPeer if args.reorder_from else UploadPeer
     with tempfile.TemporaryDirectory() as temp, ThreadingHTTPServer(("127.0.0.1", 0), handler) as peer:
         peer.reject = threading.Event()

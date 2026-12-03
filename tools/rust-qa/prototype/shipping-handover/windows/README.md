@@ -982,6 +982,30 @@ folder and checks its permissions again. Each session records the complete
 visible summary from Windows UI Automation. The older editor appends
 ` · API key Passed` to that summary.
 
+### Resume a queued upload after editing the file filter
+
+On the disposable Windows x64 console, run the [editor trial](pending_filters.py)
+with the extracted desktop and worker as its two arguments. Copy
+`pending_filters.py`, [its UI observer](pending_filters.ps1),
+`launch_controls.ps1`, `windows_editor.py`, `windows_guest.py`,
+`worker_flow.py` and `upload_new_stop.py` together when staging a test DVD.
+The profile starts in `uploadNew` mode with a JPG and PNG filter. The peer
+refuses an observed PNG. The trial clicks **Stop watching**, reverses the
+extensions in **Folders**, confirms **Save and apply** and resumes the watch.
+Compare the two accepted originals and their SQLite IDs after quitting and
+reopening the editor. The original JPG and a JPG added during the pause
+should stay in the local folder. The former package at `9bada23` can be
+tested with `--expect-old-loss` to observe the missing queued upload.
+
+For the [account and folder return trial](../../upload_new_legacy_scope.py),
+also stage `upload_new_legacy_scope.py` alongside `upload_new_stop.py`.
+Run `python.exe -B upload_new_stop.py CURRENT_WORKER --legacy-scope-from
+PREVIOUS_WORKER` in the guest with `9bada23` as the previous worker.
+Compare the old queued NTFS original with the transfers and stored mappings
+after returning to the account, restoring its initial configuration or
+returning to the previous folder. To see the stale upload, use `9bf70e5`
+as the current worker and add `--expect-stale-return`.
+
 ### Manual scan after an external folder change
 
 Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342)

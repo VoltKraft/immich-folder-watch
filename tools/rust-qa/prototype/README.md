@@ -154,6 +154,26 @@ through two further starts. The original `9bada23` package used as both
 arguments with `--expect-reorder-loss` reproduces the lost upload and
 the revived queue entry for the restored album.
 
+Run `upload_new_stop.py CURRENT_WORKER --legacy-scope-from PREVIOUS_WORKER`
+with the packaged `9bada23` worker to check a queue left behind by its editor.
+First change to a second account using the previous version, upload a new
+photo there, then return to the first account using the current editor.
+Repeat with the original account-free YAML restored while stopped. Finally
+leave the original folder and return with the extensions reversed in the
+old editor, then restore their original order with the current editor.
+In each case check which bytes reach the peer, their saved account and asset
+IDs, the identity of the earlier queued file and two quiet restarts. Pass
+`--expect-stale-return` with `9bf70e5` as the current worker to reproduce
+the outdated upload.
+
+On GNOME, run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY
+--pending-filters recover` with the extracted desktop and worker installed
+together. The [desktop trial](gnome_pending_filters.py) stops monitoring after
+the peer refuses the PNG, reverses the extensions in the open folder editor
+and uses **Save and apply**. Compare the original bytes and saved asset IDs
+after restarting monitoring and after relaunching the desktop. Use
+`--pending-filters old-control` with the previous package at `9bada23`.
+
 From the repository root, select a commit containing the Rust worker and
 desktop and build both executables in Cargo release mode.
 

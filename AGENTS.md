@@ -128,6 +128,12 @@ and the [final inventory of new arrivals](tools/rust-qa/prototype/upload_new_fin
 with the packaged worker after a change to pending uploads. Use `--reorder-from`
 with the previous worker to verify a saved queue across reordered filters, an
 album changed and restored before restart, and a replaced original. For a
+legacy queue left behind by a previously selected account or source, use
+[`--legacy-scope-from`](tools/rust-qa/prototype/upload_new_legacy_scope.py).
+Exercise the normal Save and apply path with reordered filters on
+[GNOME](tools/rust-qa/prototype/gnome_pending_filters.py) and
+[Windows](tools/rust-qa/prototype/shipping-handover/windows/pending_filters.py).
+For a
 [writable restart of the shipping desktop](tools/rust-qa/prototype/shipping-handover/README.md),
 select the later checkpoint after a remote date correction and observe the
 new download, preserved clock on restart and original file identities.

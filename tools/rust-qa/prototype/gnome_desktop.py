@@ -66,6 +66,9 @@ class DesktopPeer(Peer):
                     return self.respond(status, {})
         if getattr(self.server, 'tray_offline', False) and self.path in ('/api/server/ping', '/api/server-info/ping', '/api/server-info'):
             return self.respond(503, {})
+        if self.command == 'POST' and self.path == '/api/assets' and hasattr(self.server, 'reject') and self.server.reject.is_set():
+            from upload_new_stop import UploadPeer
+            return UploadPeer.do_POST(self)
         if self.command == 'POST' and self.path == '/api/assets' and getattr(self.server, 'hold_upload', False):
             self.server.upload_started.set()
             if not self.server.release_upload.wait(20):
@@ -97,7 +100,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -162,7 +165,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             peer, second = gnome_scan_revision.prepare(stack, exe, profile, media)
         elif not real_server:
             peer_type = DesktopPeer
-            if filter_entry:
+            if filter_entry or pending_filters:
                 from unicode_filters import FilterPeer
                 class DesktopFilterPeer(DesktopPeer, FilterPeer):
                     """Use the ordinary album routes and a distinct asset ID for each filtered original."""
@@ -598,9 +601,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         click('Add watched folder')
         control('Local folder', ('entry', 'text'))
         snapshot('folders')
-        if filter_entry:
+        if filter_entry or pending_filters:
             from types import SimpleNamespace
-            import gnome_filter_entry
             def reopen_filters_app():
                 nonlocal app
                 app = run(command_line, 'desktop-filter-reopened.log')
@@ -611,7 +613,12 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             ui = SimpleNamespace(click=click, select=select, type_field=type_field, control=control, worker_pid=worker_pid,
                                  snapshot=snapshot, wait=wait_for, relaunch=reopen_filters_app, open_filters=open_filters,
                                  edit_list=lambda name, value: type_field(name, value, focus_accessible=True))
-            gnome_filter_entry.verify(app, exe, profile, media, peer, url, filter_entry, output, ui)
+            if pending_filters:
+                import gnome_pending_filters
+                gnome_pending_filters.verify(app, exe, profile, media, peer, url, pending_filters, output, ui)
+            else:
+                import gnome_filter_entry
+                gnome_filter_entry.verify(app, exe, profile, media, peer, url, filter_entry, output, ui)
             return
         if new_folder_scope:
             from types import SimpleNamespace
@@ -1329,6 +1336,8 @@ def main():
                         help='use the signed GNOME handover test profile with the saved-key trial')
     large.add_argument('--scan-revision', choices=('reload', 'stale-control'),
                        help='replace the saved folder and server while the manual scan editor remains open')
+    large.add_argument('--pending-filters', choices=('recover', 'old-control'),
+                       help='stop a queued upload, reorder the extension list and resume it in the editor')
     large.add_argument('--filter-entry', choices=('separated', 'newline-control'),
                        help='test comma, semicolon and multiline filter entries from the ordinary editor')
     large.add_argument('--mixed-mode-delete', choices=('trash', 'preserve'),
@@ -1341,7 +1350,7 @@ def main():
     args = parser.parse_args()
     if args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry:
         args.real_server = True
-    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
         parser.error('the selected test runs its own configured editor and worker')
@@ -1358,7 +1367,7 @@ def main():
     if args.private_session:
         try:
             return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance)
+                                 args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters)
         except Exception as error:
             if args.key_display:
                 import traceback
@@ -1427,6 +1436,8 @@ def main():
                 env.update(FLATPAK_USER_DIR=str(work / 'flatpak-user'), FLATPAK_SYSTEM_DIR=str(work / 'flatpak-system'))
         if args.scan_revision:
             cmd.extend(['--scan-revision', args.scan_revision])
+        if args.pending_filters:
+            cmd.extend(['--pending-filters', args.pending_filters])
         if args.filter_entry:
             cmd.extend(['--filter-entry', args.filter_entry])
         if args.imported_exclusions:

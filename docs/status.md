@@ -12,11 +12,83 @@ observed on Linux x64 and on the local Windows Server 2025 x64 guest.
 The [restart trial](../tools/rust-qa/prototype/upload_new_stop.py) checks
 the received bytes, album assignments, SQLite rows and two further starts.
 
-The revised Save checks the old queue before publishing settings. After
+At `9bf70e5`, Save checks the old queue before publishing settings. After
 publication it carries receipts across equivalent filter orders, retires
 receipts for changed policies, and flushes the profile directory before
-retiring the settings transaction. An upgrade from the older Linux worker
-passed with the development build. Packaged native results are pending.
+retiring the settings transaction. The old worker can read the resulting
+queue. The saved order of all three filter lists stays visible to the editor.
+
+On GNOME Shell 51.1 with Wayland, the operator stopped after an HTTP 503,
+reordered the extensions in the folder editor and restarted monitoring.
+The packaged worker sent `queue.png` once. The existing photo and the file
+added during the pause stayed local. The next arrival uploaded once, and
+the second desktop launch reopened both IDs. A separate upgrade from the
+`9bada23` worker checked exclusion lists, album changes, an independent
+source and a same-size replacement. Returning to the original account before
+restart also kept its withdrawn upload out of the queue. The earlier worker
+read the edited queue and produced the same three expected mappings.
+See `artifacts/rust/prototype/9bf70e5/gnome-filter-reorder/result.json`
+and `pending-native/{reorder,stop,final,account,legacy-readback}.json`.
+The checked-in GNOME trial repeated the change with **Save and apply**.
+See `gnome-pending-filters-apply-02/result.json`.
+
+Three Linux process interruptions covered the settings exchange and the
+publication of the changed journal. Before the settings exchange the first
+journal generation survived. After the exchange, recovery either published
+the second generation or reopened it. Two subsequent starts sent no
+duplicates in each case. The separate first launch against Immich 3.4.2
+returned the original 378 bytes and one asset after restart. The signed
+Flatpak profile switch also passed, including reopening both transfer rows
+with .NET and preserving the original daily log. The Linux archive was
+repacked byte for byte, SHA-256 `32dd7754f24ff80980d3a9bdd2694119ab9eefbf35d720410779676773a48ac8`.
+See `pending-save-interruption/verified.json`, `gnome-first-launch-immich/result.json`
+and `gnome-guided-dotnet-return/result.json` under the same revision.
+
+On the local Windows Server 2025 x64 guest, the older worker left five
+refused uploads. With the new pair, `keep.png` reached its original album
+once, the control photo kept its assignment and the new photo reached
+its selected album. The replacement, offline arrival and the withdrawn
+album assignment produced no uploads. Two subsequent starts were quiet.
+The four ordinary stop scenarios and the final-inventory trials also
+passed. With a held NTFS settings file and a populated older queue, the
+worker recovered on both sides of the settings replacement. Each profile
+sent its queued photo once. The 2048 MiB guest shut down normally. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/pending-filter-fixed-9bf70e5-01/verified.json`.
+All eight Windows package entries matched the hashes from the two
+compiler archives or the selected project files. Packaging twice produced
+SHA-256 `dddb5f33ca38c84a85788129cd4db68c57dba1ac86d6168bf4038f50bdccd3d8`.
+The ordinary Windows editor saved the reordered list and uploaded
+the queued photo once. The control editor at `9bada23` skipped it.
+All 45 Windows application library tests passed in the guest, including
+the conflicting file-stamp test. See `pending-filter-editor-9bf70e5-03/verified.json`.
+
+The guided handover on a separate Windows overlay kept the installed WPF
+profile intact when the import was cancelled. After confirmation, Rust
+reopened the original NTFS photo and mapping, transferred one new photo
+and found both unchanged after restarting. Both packaged x64 desktops
+therefore ran with an imported shipping profile at this revision.
+See `guided-import-9bf70e5-pending-01/verified.json` in the same VM evidence directory.
+
+The x64 [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47149047819)
+covered all 195 Git source files, including all four changed modules.
+Each target ran 40 queries with zero extraction errors. Windows reported
+zero findings. Linux reported the two deferred HTTP Digest proxy findings.
+
+An upgrade trial subsequently found a stale queue at `9bf70e5`. The old
+worker queued a photo for account B and its editor switched to A. Saving B
+again with the new editor sent the old photo. Restoring settings without
+an account or revisiting an older order of the same source filters also
+revived an old upload. All three reached the test peer and SQLite.
+See `pending-native/legacy-scope-control.json` and the
+[upgrade fixture](../tools/rust-qa/prototype/upload_new_legacy_scope.py).
+
+A separate seven-photo download comparison found an open timestamp case.
+UTC and explicit offsets produced identical file times in Rust and .NET,
+including an offset timestamp with 16 fractional digits. If the server
+omitted the offset, the Rust worker downloaded those files last and kept
+their download times. The signed .NET worker used the local time zone for
+the date. The Linux trial covered winter, summer and both 2020 clock
+changes in Europe/Berlin. See `remote-time-comparison/result.json`.
 
 ### Windows contrast themes and x64 compiler inputs
 
@@ -117,7 +189,7 @@ and `ordinary-dual-9bada23-02/verified.json` (SHA-256
 The original SPDX generator refused the witnessed `ifw-http` manifest
 because the standalone integration program uses its own HTTP client. The
 corrected generator matched all 250 compiled Windows crates and 338 Linux
-crates to the native compiler receipts. On each host two offline generations
+crates to the native compiler receipts. For each target two offline generations
 produced identical SPDX documents and notice ZIPs. The separate Windows
 editor and combined build also passed. The portable product archive still
 uses the earlier reviewed notices. Its executable-specific inventory remains
