@@ -1300,13 +1300,15 @@ fn album_asset<'a>(
 
 async fn upload_and_confirm(
     http: &impl UploadRemote,
-    held: Arc<Mutex<VerifiedFile>>,
+    held: &Arc<Mutex<VerifiedFile>>,
     info: UploadInfo<'_>,
     album: &str,
     delete_after: bool,
+    cleanup_albums: Option<&[String]>,
+    verify_local: impl Fn(&mut VerifiedFile, &str) -> Result<(), Failure>,
 ) -> Result<(Option<String>, Option<String>), Failure> {
     let expected = info.length;
-    let asset = http.upload(held, info).await?;
+    let asset = http.upload(Arc::clone(held), info).await?;
     // A repeat upload can return the existing ID if the first reply omitted it.
     let album_id = album_asset(album, asset.as_deref(), true)?;
     let cleanup_id = if delete_after {
@@ -1323,21 +1325,39 @@ async fn upload_and_confirm(
     } else {
         None
     };
-    if let Some(id) = album_id {
+    if let Some(id) = album_id
+        && cleanup_albums.is_none()
+    {
         http.assign(album, id).await?;
     }
     let original_digest = if let Some(id) = cleanup_id {
-        Some(
-            http.active_original_digest(id, expected)
-                .await
-                .map_err(|error| Failure {
-                    message: format!(
-                        "Could not verify the uploaded original; local file retained: {}",
-                        error.message
-                    ),
-                    retry: error.retry,
-                })?,
-        )
+        let digest = http
+            .active_original_digest(id, expected)
+            .await
+            .map_err(|error| Failure {
+                message: format!(
+                    "Could not verify the uploaded original; local file retained: {}",
+                    error.message
+                ),
+                retry: error.retry,
+            })?;
+        if let Some(cleanup_albums) = cleanup_albums {
+            // A replacement may have the saved path, size and timestamp. Confirm
+            // the returned original against this lease before changing its albums.
+            {
+                let mut selected = held
+                    .lock()
+                    .map_err(|_| io::Error::other("upload reader interrupted"))?;
+                verify_local(&mut selected, &digest)?;
+            }
+            let mut assigned = HashSet::new();
+            for name in std::iter::once(album).chain(cleanup_albums.iter().map(String::as_str)) {
+                if !name.is_empty() && assigned.insert(name) {
+                    http.assign(name, id).await?;
+                }
+            }
+        }
+        Some(digest)
     } else {
         None
     };
@@ -1355,9 +1375,11 @@ async fn process(
 ) -> Result<Outcome, Failure> {
     let album = source.album_for(&item.relative)?;
     let matches = target.matching(item.fingerprint);
-    if let Some(entry) = matches {
-        let remove_verified_upload =
-            target.delete_after && entry.direction == TransferDirection::Upload;
+    let retry_cleanup = target.delete_after
+        && matches.is_some_and(|entry| entry.direction == TransferDirection::Upload);
+    if let Some(entry) = matches
+        && !retry_cleanup
+    {
         let mut current = &entry.album_name;
         for desired in std::iter::once(&album).chain(&target.also_assign) {
             if current != desired {
@@ -1367,7 +1389,7 @@ async fn process(
                 current = desired;
             }
         }
-        if *current != entry.album_name && !(target.shared && remove_verified_upload) {
+        if *current != entry.album_name {
             let mut updated = entry.clone();
             updated.album_name.clone_from(current);
             updated.last_synchronized_at_utc = utc(SystemTime::now())?;
@@ -1375,12 +1397,9 @@ async fn process(
                 ValidatedEntry::from_stored(&updated, &target.source).map_err(io::Error::other)?;
             target.commit(storage, MappingWrite::MappingOnly(row))?;
         }
-        if !remove_verified_upload {
-            return Ok(Outcome::Unchanged);
-        }
-        // An older mapping proves no identity for this file. Repeat the upload
-        // on an anchored lease before considering local deletion, also at startup.
-    } else if item.baseline_only {
+        return Ok(Outcome::Unchanged);
+    }
+    if !retry_cleanup && item.baseline_only {
         return Ok(Outcome::Initial);
     }
 
@@ -1431,31 +1450,12 @@ async fn process(
         created_ticks: created.ticks(),
         modified_ticks: item.fingerprint.modified.ticks(),
     };
-    let (asset, original_digest) = progress
-        .transfer(
-            TransferDirection::Upload,
-            &full,
-            upload_and_confirm(http, Arc::clone(&media), info, &album, target.delete_after),
-        )
-        .await?;
-    if asset.as_deref().is_none_or(|id| id.trim().is_empty()) && target.shared {
-        return Err(Failure {
-            message: "Immich returned no asset ID for the overlapping upload sources".into(),
-            retry: true,
-        });
-    }
-    let mut selected = media
-        .lock()
-        .map_err(|_| io::Error::other("upload reader interrupted"))?;
     let still_selected = |file: &VerifiedFile| -> io::Result<bool> {
         Ok(file.is_current_entry()?
             && Fingerprint::read(file)? == item.fingerprint
             && source.parent(&item.relative)?.same_directory(&parent)?
             && source.check_root(source.root.as_ref().expect("root selected"))?)
     };
-    if !still_selected(&selected)? {
-        return Ok(Outcome::Changed);
-    }
     let verify_local = |file: &mut VerifiedFile, original: &str| -> Result<(), Failure> {
         if !file.is_current_single_link()?
             || repairs::digest(file)? != original
@@ -1467,6 +1467,34 @@ async fn process(
         }
         Ok(())
     };
+    let cleanup_albums = retry_cleanup.then_some(target.also_assign.as_slice());
+    let (asset, original_digest) = progress
+        .transfer(
+            TransferDirection::Upload,
+            &full,
+            upload_and_confirm(
+                http,
+                &media,
+                info,
+                &album,
+                target.delete_after,
+                cleanup_albums,
+                verify_local,
+            ),
+        )
+        .await?;
+    if asset.as_deref().is_none_or(|id| id.trim().is_empty()) && target.shared {
+        return Err(Failure {
+            message: "Immich returned no asset ID for the overlapping upload sources".into(),
+            retry: true,
+        });
+    }
+    let mut selected = media
+        .lock()
+        .map_err(|_| io::Error::other("upload reader interrupted"))?;
+    if !still_selected(&selected)? {
+        return Ok(Outcome::Changed);
+    }
     if let Some(original) = &original_digest {
         verify_local(&mut selected, original)?;
     }

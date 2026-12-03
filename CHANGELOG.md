@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Use the current upload's Immich ID when assigning a replacement photo to another overlapping folder's album before local cleanup. Keep the replacement if that assignment fails.
 - Retry local removal after a verified upload when a folder becomes writable or a file is unlocked. The Rust watcher shows the recorded transfer time and checks the current file against Immich again before removing it.
 - Keep the previous successful sync time when saving a photo's transfer mapping fails. The Rust worker now saves the completed upload or download and its account time in one SQLite transaction.
 - Keep backslashes in Linux album directory names when switching from .NET. Older Rust mirrors can move a verified album to its native directory while preserving the original files and transfer history.

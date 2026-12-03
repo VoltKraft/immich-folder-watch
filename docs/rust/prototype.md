@@ -101,6 +101,12 @@ the same photo, the first eligible folder in the list uploads it once.
 Each folder still applies its own extension and exclusion rules. On the next
 scan the worker can add the same asset to the other folder’s album. If either
 eligible folder keeps local originals, the photo stays on disk.
+When both folders request deletion, a fresh upload that is removed on its
+first pass goes to the first folder's album. If a file matches a recorded
+upload's size and modification time, the cleanup attempt uploads the current
+file again. It uses the returned ID to reconcile the overlapping albums. A
+refused assignment keeps the file on disk. A replacement can therefore have
+its own album membership while the earlier photo keeps its existing memberships.
 
 Older Rust prototypes could record the photo under both folders. After an edit,
 the worker keeps both original SQLite rows and updates them together when their
