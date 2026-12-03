@@ -540,12 +540,15 @@ impl App {
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
             }
         }
-        while let Some(running) = self.running.as_ref() {
+        while let Some(running) = self.running.as_mut() {
             let action = running.action;
             match running.events.try_recv() {
                 Ok(Event::Reachable(online)) => self.saved_url_check = Some(online),
                 Ok(Event::Transfer(active)) => self.active_transfer = active,
-                Ok(Event::Report(value)) => self.report(ctx, action, value),
+                Ok(Event::Report(value)) => {
+                    running.received_report = true;
+                    self.report(ctx, action, value);
+                }
                 Ok(Event::Finished(result)) => {
                     self.finished(ctx, action, result);
                 }
@@ -600,7 +603,7 @@ impl App {
         }
     }
     fn finished(&mut self, ctx: &egui::Context, action: Action, result: Result<(), String>) {
-        self.running = None;
+        let received_report = self.running.take().is_some_and(|run| run.received_report);
         self.active_transfer = None;
         if matches!(action, Action::Watch | Action::Scan) {
             self.pending = 0;
@@ -636,9 +639,12 @@ impl App {
                                 format!("{} {message}", crate::language::text(german, context));
                             self.apply_note = Some((message.clone(), true));
                         }
-                        // The worker can exit before it produces its first scan report.
-                        self.sync_error =
-                            Some((crate::language::check_message(german, &message), None));
+                        // A failed one-shot scan can publish the specific file error before
+                        // exiting with a generic process diagnostic. Keep that report.
+                        if action != Action::Scan || !received_report || self.sync_error.is_none() {
+                            self.sync_error =
+                                Some((crate::language::check_message(german, &message), None));
+                        }
                         if action == Action::Watch {
                             self.notifications
                                 .watch(true, german, &self.desktop.primary);

@@ -266,6 +266,7 @@ impl LiveTransfer {
 pub struct Running {
     pub action: Action,
     pub events: Receiver<Event>,
+    pub received_report: bool,
     stop: Option<mpsc::Sender<()>>,
 }
 impl Running {
@@ -407,6 +408,7 @@ pub fn start(
     Running {
         action,
         events,
+        received_report: false,
         stop: Some(stop),
     }
 }
