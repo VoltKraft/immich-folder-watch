@@ -14,13 +14,23 @@ HERE = Path(__file__).resolve().parent
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)
-    parser.add_argument("--cleanup-retry", choices=("recover", "stuck-control"),
+    trials = parser.add_mutually_exclusive_group()
+    trials.add_argument("--cleanup-retry", choices=("recover", "stuck-control"),
                         help="exercise the verified inbox cleanup with a separate native watch quota")
+    trials.add_argument("--remote-poll", action="store_true",
+                        help="check album polling, local scan deadlines and recovery of a refused upload")
     args = parser.parse_args()
-    trial = "cleanup_retry.py" if args.cleanup_retry else "native_watch.py"
-    scripts = [trial, "worker_flow.py"]
+    trial = "native_watch.py"
+    scripts = ["worker_flow.py"]
     if args.cleanup_retry:
+        trial = "cleanup_retry.py"
         scripts.extend(["accepted_clock.py", "upload_new_stop.py"])
+    elif args.remote_poll:
+        trial = "remote_poll.py"
+        scripts.append("native_watch.py")
+    scripts.append(trial)
+    # The remote poll downloads one small original while retaining the 1 GiB free-space reserve.
+    tmpfs_size = "1536m" if args.remote_poll else "128m"
     with tempfile.TemporaryDirectory(prefix="ifw-native-watch-") as temporary:
         payload = Path(temporary)
         inputs = {}
@@ -35,7 +45,7 @@ def main():
             "docker", "run", "--rm", "--pull=never", "--network=none", "--read-only",
             "--user", "65532:65532", "--cap-drop=ALL", "--security-opt=no-new-privileges",
             "--pids-limit=96", "--memory=384m", "--cpus=1", "--env", "HOME=/tmp",
-            "--tmpfs", "/tmp:rw,nodev,nosuid,noexec,size=128m,mode=1777",
+            "--tmpfs", f"/tmp:rw,nodev,nosuid,noexec,size={tmpfs_size},mode=1777",
             "--volume", f"{payload}:/trial:ro,Z", IMAGE,
             "python", "-IB", "/trial/" + trial, "/trial/worker",
             *(["--expected", args.cleanup_retry] if args.cleanup_retry else []),

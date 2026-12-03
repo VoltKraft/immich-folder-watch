@@ -1140,3 +1140,22 @@ The observer reads the current message above the last scan in the visible
 window, checks both watchers across restart, and compares the transferred
 bytes, album membership, NTFS identity and times, SQLite rows, and saved
 account clock with the peer's original requests.
+
+On `289cac0`, both languages showed a successful empty scan. On `f881c67`,
+the English Overview named **Camera** and displayed all three remedies.
+Publishing the album downloaded `downloaded.jpg` once. Removing the album,
+restarting the editor and restoring the album preserved the original NTFS
+file and SQLite row. The German Overview displayed the translated guidance.
+Adding `arrival.jpg` uploaded the original, created **Camera** and assigned
+the asset once. Both restarted watchers retained the transfer clock.
+The native receipts are
+`artifacts/rust/local-windows-server-2025-x64/20261203/missing-album-control-289cac0-02/verified.json`
+and `artifacts/rust/local-windows-server-2025-x64/20261203/missing-album-fixed-f881c67-01/verified.json`.
+
+A separate `f881c67` Windows session left the album field empty and ran
+against Immich 3.4.2. The desktop downloaded two PNGs and uploaded two.
+The two root originals stayed unassigned and the other two belonged to
+**Window Archive**. The second launch reported four unchanged files.
+The host compared the four server originals and memberships after both
+sessions and confirmed the preserved NTFS identities and SQLite mappings.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/real-immich-library-f881c67-01/verified.json`.

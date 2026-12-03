@@ -128,6 +128,8 @@ Check the refused scan, explicit reload and subsequent transfer on
 and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#manual-scan-after-an-external-folder-change).
 For changes to album polling, check the [disconnected watcher and local upload deadline](tools/rust-qa/prototype/remote_poll.py)
 and use the isolated Immich fixture to compare delivery with scoped and realtime-capable keys.
+When the Linux host user has exhausted its inotify quota, run this worker trial with
+[`native_watch_container.py --remote-poll`](tools/rust-qa/prototype/native_watch_container.py) under a separate UID.
 For a [post-transfer recovery copy](docs/rust/prototype.md#recover-a-saved-state-after-transfers),
 compare both generations through the [shipping readers](tools/rust-qa/prototype/checkpoint.py).
 Exercise a [Linux bind mount](tools/rust-qa/prototype/checkpoint_mount.py) and the

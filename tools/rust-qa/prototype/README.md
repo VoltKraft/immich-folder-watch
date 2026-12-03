@@ -14,6 +14,11 @@ interval. A second mixed profile checks the regular local deadline across
 successive album polls. A profile containing only upload sources provides
 the control. Keep the synthetic mirror and upload inbox outside the first
 16 native registrations to observe the timers independently of filesystem events.
+If the host user cannot add another inotify watch, run
+`native_watch_container.py "$worker" --remote-poll` with Python. This
+uses the local kernel under a separate UID with loopback networking.
+The GNOME upload-failure trial also accepts the next scheduled local scan
+when the worker reports periodic scanning for the inbox.
 
 Run `gnome_desktop.py --exe /path/to/immich-folder-watch --output /private/new-directory --check-album-failure`
 to follow a failed local upload across an album poll. The fixture checks the

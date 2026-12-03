@@ -49,7 +49,7 @@ def prepare(stack, exe, profile, media):
     worker = [str(exe.with_name('immich-folder-watch-worker')), '--profile', str(profile)]
     draft = json.loads(subprocess.check_output([*worker, 'describe'], text=True, timeout=15))
     draft.update(serverUrl=f'http://127.0.0.1:{peer.server_port}/api', allowInsecureHttp=True,
-                 apiKey=remote_poll.flow['KEY'], batchIntervalSeconds=120,
+                 apiKey=remote_poll.flow['KEY'], batchIntervalSeconds=remote_poll.BATCH_SECONDS,
                  sources=[dict(remote_poll.native['source'](mirror, False), mode='sync', albumName='Test album'),
                           remote_poll.native['source'](inbox, False)])
     subprocess.run([*worker, 'save'], input=json.dumps(draft), text=True, capture_output=True, check=True, timeout=15)
@@ -57,10 +57,12 @@ def prepare(stack, exe, profile, media):
 
 
 def verify(app, exe, profile, peer, file, notify_log, output, ui):
-    def summary_ending(suffix):
-        return next((node.get_name() for node in ui.nodes()
-                     if node.get_role_name() == 'label' and node.get_name().startswith(('0 uploaded', '1 uploaded'))
-                     and node.get_name().endswith(suffix)), None)
+    def last_scan_ending(suffix):
+        labels = (node.get_name() for node in ui.nodes() if node.get_role_name() == 'label')
+        for label in labels:
+            if label in ('Last scan', 'Letzter Durchlauf'):
+                report = next(labels, '')
+                return report if report.endswith(suffix) else None
 
     def durable_failures():
         return sum('failed.jpg' in line and '403' in line for p in (profile / 'active/activity').glob('*.log')
@@ -68,12 +70,12 @@ def verify(app, exe, profile, peer, file, notify_log, output, ui):
 
     watcher = ui.wait(ui.worker_pid, 'automatically started monitoring')
     ui.wait(lambda: peer.upload_attempts and durable_failures() == 1, 'one rejected local upload')
-    english = ui.wait(lambda: summary_ending('Local errors awaiting recheck (1)'), 'English partial scan report')
+    english = ui.wait(lambda: last_scan_ending('Local errors awaiting recheck (1)'), 'English partial scan report')
     ui.snapshot('unresolvedEnglish')
     ui.click('Settings')
     ui.select('Language', 'Deutsch')
     ui.click('Übersicht')
-    german = ui.wait(lambda: summary_ending('Lokale Fehler, erneute Prüfung ausstehend (1)'), 'German partial scan report')
+    german = ui.wait(lambda: last_scan_ending('Lokale Fehler, erneute Prüfung ausstehend (1)'), 'German partial scan report')
     ui.snapshot('unresolvedGerman')
     assert english.startswith('0 uploaded') and german.startswith('0 uploaded')
     assert len(peer.upload_attempts) == 1 and durable_failures() == 1
@@ -82,14 +84,18 @@ def verify(app, exe, profile, peer, file, notify_log, output, ui):
     assert 'Check the server connection' not in messages and 'Prüfe unter Verbindung' not in messages
     peer.deny_upload = False
     changed = remote_poll.LOCAL + b' after correction'
+    inbox_watched = file.parent.stat().st_ino in remote_poll.native['registered_inodes'](watcher)
     file.write_bytes(changed)
-    ui.wait(lambda: peer.uploads == [changed] and summary_ending('0 failed')
-            and not summary_ending('Lokale Fehler, erneute Prüfung ausstehend (1)'), 'successful upload after correction')
+    # A worker with no native filesystem subscription sees the edit on its next local scan.
+    recovered = ui.wait(lambda: peer.uploads == [changed] and last_scan_ending('0 failed'),
+                        'successful upload after correction', 18 if inbox_watched else remote_poll.BATCH_SECONDS + 15)
+    ui.snapshot('recoveredGerman')
     assert len(peer.upload_attempts) == 2 and durable_failures() == 1 and ui.worker_pid() == watcher
     ui.click('Beenden')
     ui.click('Verwerfen und beenden')
     assert app.wait(timeout=10) == 0
-    evidence = {'english': english, 'german': german, 'singleUploadFailureLogged': True,
+    evidence = {'english': english, 'german': german, 'lastScanAfterRecovery': recovered,
+                'inboxWatchedByInotify': inbox_watched, 'singleUploadFailureLogged': True,
                 'noRepeatFailureNotification': True, 'sameWatcher': True, 'recovered': True,
                 'desktop': subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
                 'protocol': 'Wayland', 'sha256': {p.name: hashlib.sha256(p.read_bytes()).hexdigest()

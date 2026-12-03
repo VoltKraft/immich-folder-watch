@@ -4,28 +4,103 @@
 
 ### Missing named album on Overview
 
-The previous package `289cac0` reported a successful empty scan for a
-bidirectional folder pointing to a missing Immich album. Its English and
-German Windows Overviews showed the watcher as inactive. The private
-GNOME session also showed no error. The signed .NET 3.0.4 worker identified
-the configured title and explained how to recover. See
-`artifacts/rust/prototype/289cac0/{missing-album-control,gnome-missing-album-prev-03}/result.json`
+The local packages at `f881c67c1a951f437d252e81a14b132b0dac06f1`
+identify a missing named bidirectional album on Overview in German and
+English. Users can select an existing album, clear its name to mirror the
+whole library, or add a new local photo to create it. The watcher retains
+existing files and mappings while the album is missing. Both portable
+archives reproduced byte for byte under `artifacts/rust/prototype/f881c67/`.
+
+| Platform | Local package | SHA-256 |
+| --- | --- | --- |
+| GNOME Linux x64 | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `0d2dc44b8204bb7f47148e6cf48c607b1f0bf82f287fee704fe28870a7d4c8b3` |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `61b8aca8100542ac3f0c0d861805be7488cd33a31808b76c87a51a0dd3108889` |
+
+The previous package `289cac0` showed an inactive watcher and a successful
+empty scan on both desktops. The shipping .NET 3.0.4 worker identified
+the missing title and explained how to recover.
+See `artifacts/rust/prototype/289cac0/{missing-album-control,gnome-missing-album-prev-03}/result.json`
 and `artifacts/rust/local-windows-server-2025-x64/20261203/missing-album-control-289cac0-02/verified.json`.
 
-The worker now reports the missing title once for each affected source
-after a successful album listing. It retains local files and their mappings.
-The Overview explains the three options in English or German. A later
-successful pull clears the current error. Duplicate titles, a refused list
-and a failed metadata query have separate diagnostics. See the
-[user procedure](rust/prototype.md) and [GNOME trial](../tools/rust-qa/prototype/README.md#a-named-album-is-missing-on-gnome).
+On GNOME Shell 51.1 Wayland and the local Windows Server 2025 x64 VM,
+publishing the requested album delivered one photo to the running watcher.
+Withdrawing the album and restarting preserved the file identity, SQLite
+row and transfer time. Restoring it cleared the notice without another
+download. In German, adding a new local photo caused one upload, one album
+creation and one assignment. Restart preserved that photo on each platform.
+See `artifacts/rust/prototype/f881c67/gnome-missing-album-{external,upload}/result.json`
+and `artifacts/rust/local-windows-server-2025-x64/20261203/missing-album-fixed-f881c67-01/verified.json`.
+[User procedure](rust/prototype.md) and [GNOME trial](../tools/rust-qa/prototype/README.md#a-named-album-is-missing-on-gnome).
 
-Independent review found that an upload inbox configured for local deletion
-could hide the original cause of its deferred cleanup. Before correction,
-the real Immich 3.4.2 trial displayed the secondary inbox message, and
-uploading a photo from a third folder cleared the error even though the
-named album was still missing. The worker now retains the cause on Overview
-and records the dependent holds in the scan errors. See
-`artifacts/rust/prototype/missing-album-qa/immich-before-cause.json`.
+Independent review found that an upload folder configured for local deletion
+could hide the missing-album message, and a third folder's successful
+upload could clear it. After correction, the isolated Immich 3.4.2 trial
+retained the primary cause throughout the independent upload. The first
+mirror upload created the album. Immich received exactly two upload bodies,
+and only the mirror photo belonged to the album. Both mappings survived
+restart. Review closed the finding. The packaged worker also distinguished
+a missing album from a denied list (HTTP 403), unavailable contents (HTTP
+503) and a duplicate title. A different album continued downloading.
+See `artifacts/rust/prototype/missing-album-qa/immich-before-cause.json` and
+`artifacts/rust/prototype/f881c67/{missing-album-immich,independent-albums}.json`.
+
+The guided .NET handover on GNOME and the local NTFS guest recognized the
+existing photo. Both uploaded one new original, then reopened two unchanged
+photos and their transfer history. The returning Flatpak read both mappings.
+A fresh GNOME launch against Immich retained a single 378-byte original.
+See `artifacts/rust/prototype/f881c67/{gnome-guided-dotnet-return,gnome-first-launch-immich}/result.json`
+and `artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-f881c67-album-01/verified.json`.
+
+With the album field empty, each native desktop uploaded two photos and
+downloaded two against isolated Immich 3.4.2. The two root photos stayed
+unassigned and the other two belonged to the expected album. A second
+launch found four unchanged originals with the same IDs, bytes and local
+file identities. It sent no more transfers.
+See `artifacts/rust/prototype/f881c67/gnome-library-mirror/result.json`
+and `artifacts/rust/local-windows-server-2025-x64/20261203/real-immich-library-f881c67-01/verified.json`.
+
+With the host inotify quota exhausted, the GNOME editor recognized a
+corrected upload on its next local scan. The test reads **Last scan** and
+uses the worker's inbox subscription to select the expected deadline.
+Under a separate local UID with 16 native subscriptions, the same worker
+received a disconnected album update in 10 seconds, met the 28-second
+local batch deadline and recovered from a denied upload. See
+`artifacts/rust/prototype/f881c67/{watch-coverage-host.json,gnome-upload-failure-final/result.json,remote-poll-container.json}`.
+
+The Linux application passed 89 tests, the portable desktop passed 25,
+and four TLS cases ran separately with private and default trust. The
+packaged worker passed the ordinary sync, cross-source download order,
+album removal and overlapping cleanup trials. See `native-worker-tests.log`,
+`tls/result.json`, `tls-untrusted/result.json`, `package-verified.json`
+and `checks/windows-album-package.json` under `artifacts/rust/prototype/f881c67/`.
+
+The [static analysis of the packaged revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47180075874)
+matched all 198 source files on both targets and analyzed all five changed
+modules. Windows x64 reported zero findings. Linux x64 reported the same
+two deferred Digest proxy findings at `digest_proxy.rs` lines 28 and 29.
+The Linux gate remains red. The deferred Windows ARM64 runs still have the
+previous source inventory mismatch and the same 16 mapping-key failures.
+See `artifacts/rust/prototype/f881c67/checks/{hosted-f881c67-verified,supplemental-arm}.json`.
+
+The next x64 prototype issue is upload order when modification times
+match (PAR-03). With an existing backlog, the workers from the shipping
+3.0.4 Flatpak and MSI uploaded two equally dated arrivals in the order
+they entered the queue. Rust had seen the first file in an earlier scan
+but sent the later arrival first because its filename sorted earlier. This occurred with
+both oldest-first and newest-first selected. Each run recorded all 21
+photos with the expected asset IDs and bytes. Fresh uploads preceded the
+eligible retry in all six runs. These comparisons ran on Linux, including
+the assemblies extracted from the Windows MSI. Repeat on native NTFS when
+fixing the queue order.
+See `artifacts/rust/prototype/f881c67/upload-retry-order/{summary,stable-ties}.json`.
+
+A second known issue affects the reason shown for a stopped download.
+On a private volume with 128 MiB free, the shipping Linux worker identified
+its 1 GiB free-space reserve. Rust preserved the same reserve but reported
+a transport failure after the server returned HTTP 200. Neither worker left
+a local file, mapping or transfer time. Both recovered on the same volume
+after it grew to 1.5 GiB and retained the photo on restart.
+See `artifacts/rust/prototype/f881c67/download-free-space/results.json`.
 
 ### Download dates without a UTC offset
 
