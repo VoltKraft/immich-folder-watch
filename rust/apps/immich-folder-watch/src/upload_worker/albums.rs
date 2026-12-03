@@ -72,6 +72,11 @@ impl Source {
         // not transfer the old lease to the next directory that uses its name.
         if result.is_ok() {
             current = observe(root, &self.filter)?;
+        } else if self.suspended_album_names.is_some() {
+            // A replacement may occupy the former album's directory. Keep the
+            // original pin until a retry can verify that very same directory.
+            self.folders = Some(before);
+            return result;
         }
         self.folders = Some(current);
         result

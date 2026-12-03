@@ -240,6 +240,9 @@ struct Source {
     flat_album_in_inventory: bool,
     missing_since: HashMap<PathBuf, Instant>,
     album_names: HashMap<PathBuf, Option<String>>,
+    // Keep the names paired with the last directory observations until a
+    // complete album listing can establish a change to those directories.
+    suspended_album_names: Option<HashMap<PathBuf, Option<String>>>,
     delete_after: bool,
     recursive: bool,
     album: String,
@@ -339,6 +342,7 @@ impl UploadWorker {
                 flat_album_in_inventory: false,
                 missing_since: HashMap::new(),
                 album_names: HashMap::new(),
+                suspended_album_names: None,
                 recursive: if source.sync_mode() == "sync" {
                     source.album_name().is_empty()
                 } else {
@@ -689,7 +693,7 @@ impl Source {
             );
         }
         for (relative, fingerprint) in inventory {
-            if self.album_binding(&relative).is_some_and(Option::is_none) {
+            if self.album_binding(&relative) == Some(None) {
                 continue;
             }
             let initial = !self.baseline && self.upload_new;
@@ -874,11 +878,13 @@ impl Source {
         Ok(self.root.as_ref().expect("watch root was admitted").clone())
     }
 
-    fn album_binding(&self, relative: &Path) -> Option<&Option<String>> {
+    fn album_binding(&self, relative: &Path) -> Option<Option<&str>> {
         let parent = relative.parent()?;
         let folder = parent.components().next()?;
         self.album_names
             .get(&self.path_key(Path::new(folder.as_os_str())))
+            .map(|name| name.as_deref())
+            .or_else(|| self.suspended_album_names.as_ref().map(|_| None))
     }
 
     fn album_for(&self, relative: &Path) -> Result<String, Failure> {
@@ -889,9 +895,9 @@ impl Source {
         {
             let key = Path::new(name.as_os_str());
             return match self.album_binding(relative) {
-                Some(Some(name)) => Ok(name.clone()),
+                Some(Some(name)) => Ok(name.to_owned()),
                 Some(None) => Err(reconcile::problem(
-                    "multiple Immich albums select the same local directory",
+                    "the album directory has no unique verified binding",
                 )),
                 None => Ok(key.to_string_lossy().into_owned()),
             };

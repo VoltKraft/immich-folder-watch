@@ -179,6 +179,13 @@ struct AlbumDirectories {
     names: HashMap<PathBuf, Option<String>>,
     by_id: HashMap<String, PathBuf>,
     ambiguous: bool,
+    unusable_ids: Vec<String>,
+}
+
+impl AlbumDirectories {
+    fn complete(&self) -> bool {
+        !self.ambiguous && self.unusable_ids.is_empty()
+    }
 }
 
 pub(super) struct Inventory {
@@ -321,12 +328,12 @@ impl UploadWorker {
         let mut complete = true;
         for (index, source) in self.sources.iter_mut().enumerate().filter(|(_, s)| s.sync) {
             match source
-                .remote_inventory(http, report, &mut inventory_budget)
+                .remote_inventory(http, &self.storage, report, &mut inventory_budget)
                 .await
             {
                 Ok(inventory) => {
                     complete &= inventory.complete
-                        && !inventory.directories.ambiguous
+                        && inventory.directories.complete()
                         && (source.album.is_empty() || inventory.flat_found);
                     inventories.push((index, inventory));
                 }
@@ -372,7 +379,7 @@ impl UploadWorker {
             let pulls = plan.pulls.len();
             let deletes = plan.deletes.len();
             let fully_listed = inventory.complete
-                && !inventory.directories.ambiguous
+                && inventory.directories.complete()
                 && (source.album.is_empty() || inventory.flat_found);
             match source
                 .prepare_pulls(
@@ -389,8 +396,9 @@ impl UploadWorker {
             {
                 Ok(ready) => {
                     source.sync_ready = ready;
-                    source.sync_inventory_complete = ready && fully_listed;
-                    complete &= ready;
+                    source.sync_inventory_complete =
+                        ready && fully_listed && source.suspended_album_names.is_none();
+                    complete &= ready && source.suspended_album_names.is_none();
                 }
                 Err(error) => {
                     plan.pulls.truncate(pulls);
@@ -683,9 +691,8 @@ pub(super) fn ordinal_units(
     result
 }
 
-pub(super) fn checked_dir_name(name: &str) -> Result<PathBuf, Failure> {
-    let text: String = name
-        .trim()
+fn directory_spelling(name: &str) -> String {
+    name.trim()
         .chars()
         .map(|c| {
             if c == '/' || c == '\\' || (cfg!(windows) && "<>:\"|?*".contains(c)) {
@@ -694,8 +701,12 @@ pub(super) fn checked_dir_name(name: &str) -> Result<PathBuf, Failure> {
                 c
             }
         })
-        .collect();
-    if !media_name(&text) {
+        .collect()
+}
+
+pub(super) fn checked_dir_name(name: &str) -> Result<PathBuf, Failure> {
+    let text = directory_spelling(name);
+    if safe_fs::internal_name(OsStr::new(name)) || !media_name(&text) {
         return Err(problem(
             "album name cannot be represented by a safe local directory",
         ));
@@ -884,16 +895,49 @@ impl Source {
 
     fn album_directories(
         &self,
+        root: &Directory,
         albums: &[(String, String)],
         budget: &mut Budget,
         report: &mut ScanReport,
     ) -> Result<AlbumDirectories, Failure> {
         let mut directories = AlbumDirectories::default();
         for (id, name) in albums {
-            let folder = checked_dir_name(name)?;
-            if !self.filter.permits_album_directory(&folder) {
+            let folder = if let Ok(path) = checked_dir_name(name) {
+                if !self.filter.permits_album_directory(&path) {
+                    continue;
+                }
+                // Test the component on the held volume even for an empty album.
+                match root.entry_present(path.as_os_str()) {
+                    Ok(_) => Some(path),
+                    Err(error) if error.kind() == io::ErrorKind::InvalidFilename => None,
+                    Err(error) => return Err(error.into()),
+                }
+            } else {
+                None
+            };
+            let Some(folder) = folder else {
+                budget.add(0, 32 + id.len())?;
+                directories.unusable_ids.push(id.clone());
+                let preview: String = name.chars().take(80).collect();
+                report.error(&self.path, &format!(
+                    "Immich album {preview:?} cannot be represented by a safe local directory; rename the album to resume its sync"
+                ));
+                // An earlier prototype flattened reserved components before
+                // checking them. Protect that spelling as well as a witnessed
+                // previous name against another album claiming the directory.
+                let legacy = directory_spelling(name);
+                if media_name(&legacy) {
+                    budget.add(0, 64 + legacy.len())?;
+                    directories
+                        .names
+                        .insert(self.path_key(Path::new(&legacy)), None);
+                }
+                if let Some(prior) = self.server_folders.get(id) {
+                    budget.add(0, 64 + prior.as_os_str().len())?;
+                    directories.names.insert(self.path_key(prior), None);
+                }
                 continue;
-            }
+            };
             budget.add(
                 0,
                 144 + id.len() + 2 * folder.as_os_str().len() + name.len(),
@@ -914,7 +958,7 @@ impl Source {
             }
             directories.by_id.insert(id.clone(), folder);
         }
-        if directories.ambiguous {
+        if !directories.complete() {
             directories
                 .by_id
                 .retain(|_, folder| directories.names[&self.path_key(folder)].is_some());
@@ -927,6 +971,7 @@ impl Source {
     async fn remote_inventory(
         &mut self,
         http: &AccessHttp<'_>,
+        storage: &StorageHandle,
         report: &mut ScanReport,
         budget: &mut Budget,
     ) -> Result<Inventory, Failure> {
@@ -941,7 +986,7 @@ impl Source {
         let mut directories = AlbumDirectories::default();
         if self.album.is_empty() {
             // Complete the directory index before requesting any album's contents.
-            directories = self.album_directories(&albums, budget, report)?;
+            directories = self.album_directories(&inventory.root, &albums, budget, report)?;
             match http.unassigned_assets().await {
                 Ok(assets) => {
                     inventory.append_album(self, Path::new(""), "", assets, budget, report)?
@@ -976,16 +1021,171 @@ impl Source {
                 }
             }
         }
+        if !directories.unusable_ids.is_empty() || self.suspended_album_names.is_some() {
+            self.check_historical_directories(&mut directories, &inventory, http, storage, report)
+                .await?;
+        }
         inventory.directories = directories;
         inventory.albums = albums;
         Ok(inventory)
+    }
+
+    // On a cold restart an old row records the remote title and asset ID, but
+    // does not record an album ID. A different album may now own that title.
+    async fn check_historical_directories(
+        &self,
+        directories: &mut AlbumDirectories,
+        inventory: &Inventory,
+        http: &AccessHttp<'_>,
+        storage: &StorageHandle,
+        report: &mut ScanReport,
+    ) -> Result<(), Failure> {
+        let cold: HashSet<_> = directories
+            .by_id
+            .iter()
+            .filter(|(id, folder)| self.server_folders.get(*id) != Some(*folder))
+            .map(|(_, folder)| self.path_key(folder))
+            .collect();
+        if cold.is_empty() {
+            return Ok(());
+        }
+        let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
+        let mut historical = Vec::new();
+        for row in &rows {
+            if row.status != EntryStatus::Synchronized {
+                continue;
+            }
+            let relative = Path::new(&row.relative_path);
+            if let Some(folder) = relative.parent().and_then(|p| p.components().next()) {
+                let key = self.path_key(Path::new(folder.as_os_str()));
+                if cold.contains(&key) {
+                    historical.push((key, row));
+                }
+            }
+        }
+        if historical.is_empty() {
+            return Ok(());
+        }
+        let mut memberships: HashMap<&str, Option<&str>> = HashMap::new();
+        for remote in &inventory.files {
+            memberships
+                .entry(&remote.asset.id)
+                .and_modify(|name| *name = None)
+                .or_insert(Some(&remote.album));
+        }
+        // A missing or oversized membership proof can only close previously
+        // mapped folders. Keep the ordinary inventory budget for independent work.
+        let mut membership_budget = Budget::default();
+        'hidden: for id in &directories.unusable_ids {
+            let assets = match http.album_assets(id).await {
+                Ok(assets) => assets,
+                Err(_) => {
+                    memberships.clear();
+                    break;
+                }
+            };
+            for asset in assets {
+                if membership_budget
+                    .add(1, 64 + asset.id.len() + asset.filename.len())
+                    .is_err()
+                {
+                    memberships.clear();
+                    break 'hidden;
+                }
+                memberships.remove(asset.id.as_str());
+            }
+        }
+        for (folder, row) in historical {
+            let Some(Some(name)) = directories.names.get(&folder) else {
+                continue;
+            };
+            let evidence = row
+                .asset_id
+                .as_deref()
+                .and_then(|id| memberships.get(id))
+                .copied()
+                .flatten();
+            if name != &row.album_name || evidence != Some(name.as_str()) {
+                report.error(&self.path.join(&folder), "the previous album membership cannot verify this directory; existing files and mappings retained");
+                directories.names.insert(folder, None);
+                directories.ambiguous = true;
+            }
+        }
+        directories
+            .by_id
+            .retain(|_, folder| directories.names[&self.path_key(folder)].is_some());
+        Ok(())
+    }
+
+    async fn bind_grouped_directories(
+        &mut self,
+        inventory: &mut Inventory,
+        allow_changes: bool,
+        http: &AccessHttp<'_>,
+        storage: &StorageHandle,
+        budget: &mut Budget,
+        report: &mut ScanReport,
+    ) -> Result<bool, Failure> {
+        let directories = &mut inventory.directories;
+        if !directories.unusable_ids.is_empty()
+            || self.suspended_album_names.is_some() && !allow_changes
+        {
+            self.suspended_album_names
+                .get_or_insert_with(|| std::mem::take(&mut self.album_names));
+            for (id, prior) in &self.server_folders {
+                if directories.by_id.get(id) != Some(prior) {
+                    directories.names.insert(self.path_key(prior), None);
+                    if let Some(dest) = directories.by_id.get(id) {
+                        directories.names.insert(self.path_key(dest), None);
+                    }
+                }
+            }
+            self.album_names = std::mem::take(&mut directories.names);
+            return Ok(false);
+        }
+
+        // Folder changes must use the names paired with the original pins.
+        if let Some(previous) = &mut self.suspended_album_names {
+            std::mem::swap(previous, &mut self.album_names);
+        }
+        let changed = if allow_changes {
+            match self
+                .manage_folders(http, storage, &inventory.root, &inventory.albums, report)
+                .await
+            {
+                Ok(changed) => changed,
+                Err(error) => {
+                    if let Some(previous) = &mut self.suspended_album_names {
+                        std::mem::swap(previous, &mut self.album_names);
+                    }
+                    return Err(error);
+                }
+            }
+        } else {
+            false
+        };
+        self.suspended_album_names = None;
+        if changed {
+            // Album management can change the listing. Only fresh, unique
+            // bindings may become witnesses for the next directory rename.
+            self.server_folders.clear();
+            *directories = self.album_directories(
+                &inventory.root,
+                &http.list_albums().await?,
+                budget,
+                report,
+            )?;
+        }
+        self.server_folders = std::mem::take(&mut directories.by_id);
+        self.album_names = std::mem::take(&mut directories.names);
+        Ok(changed)
     }
 
     #[allow(clippy::too_many_arguments)]
     async fn prepare_pulls(
         &mut self,
         index: usize,
-        inventory: Inventory,
+        mut inventory: Inventory,
         allow_changes: bool,
         http: &AccessHttp<'_>,
         storage: &StorageHandle,
@@ -993,10 +1193,25 @@ impl Source {
         plan: &mut Plan,
         report: &mut ScanReport,
     ) -> Result<bool, Failure> {
+        if self.album.is_empty()
+            && self
+                .bind_grouped_directories(
+                    &mut inventory,
+                    allow_changes,
+                    http,
+                    storage,
+                    &mut plan.budget,
+                    report,
+                )
+                .await?
+        {
+            report.pending += 1;
+            return Ok(false);
+        }
         let Inventory {
             root,
             albums,
-            mut directories,
+            directories: _,
             mut files,
             ids,
             flat_found,
@@ -1022,26 +1237,8 @@ impl Source {
             }
             self.rename_index.clear_album_membership();
         }
-        if self.album.is_empty() {
-            let changed = allow_changes
-                && self
-                    .manage_folders(http, storage, &root, &albums, report)
-                    .await?;
-            if changed {
-                // Album management can change the listing. Only fresh, unique
-                // bindings may become witnesses for the next directory rename.
-                self.server_folders.clear();
-                directories =
-                    self.album_directories(&http.list_albums().await?, &mut plan.budget, report)?;
-                self.server_folders = directories.by_id;
-                self.album_names = directories.names;
-                report.pending += 1;
-                return Ok(false);
-            }
-            self.server_folders = directories.by_id;
-        }
-        self.album_names = directories.names;
-        if complete && (self.album.is_empty() || flat_found) {
+        if complete && self.suspended_album_names.is_none() && (self.album.is_empty() || flat_found)
+        {
             self.recover_times(storage)?;
         }
         let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
@@ -1953,6 +2150,50 @@ impl Write for Compare<'_> {
 #[cfg(test)]
 mod planning_tests {
     use super::*;
+
+    #[test]
+    fn unusable_album_preserves_former_and_flattened_directories_in_either_list_order() {
+        let fixture = super::super::tests::Fixture::new();
+        let (mut worker, storage) = fixture.start("sync", 1);
+        let source = &mut worker.sources[0];
+        source
+            .server_folders
+            .insert("reserved".into(), "Prior".into());
+        let root = Directory::open_root(&source.path).unwrap();
+        let long = "x".repeat(300);
+        for separator in ["/", "\\"] {
+            let mut albums = vec![
+                ("alias".into(), "Trips_.IFW-Internal-work".into()),
+                (
+                    "reserved".into(),
+                    format!("Trips{separator}.IFW-Internal-work"),
+                ),
+                ("other".into(), "Prior".into()),
+                ("healthy".into(), "Family".into()),
+                ("long".into(), long.clone()),
+            ];
+            for _ in 0..2 {
+                let mut report = ScanReport::default();
+                let directories = source
+                    .album_directories(&root, &albums, &mut Budget::default(), &mut report)
+                    .unwrap_or_else(|e| panic!("{}", e.message));
+                assert_eq!(directories.unusable_ids.len(), 2);
+                assert!(!directories.complete());
+                assert_eq!(
+                    directories.by_id,
+                    HashMap::from([("healthy".into(), PathBuf::from("Family"))])
+                );
+                for folder in ["Prior", "Trips_.IFW-Internal-work"] {
+                    assert_eq!(directories.names[&source.path_key(Path::new(folder))], None);
+                }
+                assert_eq!(report.failed, 2);
+                assert!(report.errors.iter().any(|e| e.contains("Internal-work")));
+                assert!(report.errors.iter().all(|e| !e.contains(&long)));
+                albums.reverse();
+            }
+        }
+        storage.shutdown().unwrap();
+    }
 
     #[test]
     fn new_album_rejects_an_overlong_leaf_before_treating_the_inventory_as_complete() {

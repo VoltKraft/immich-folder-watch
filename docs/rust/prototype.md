@@ -184,6 +184,14 @@ the inventory is ambiguous. Give the albums distinct directory names in
 Immich to resume synchronization on the next scan. A source configured with
 one explicit album name must have a unique match.
 
+In a whole-library mirror, a remote album with a reserved directory name
+can also be skipped. For example, an album called `.ifw-internal-test`
+cannot become a local media folder. Other albums and unassigned photos can
+still download. The worker keeps existing copies and defers deletions
+while the inventory is incomplete. If a previously synchronized album was
+renamed, restoring its original title in Immich lets the watcher reopen
+the corresponding folder and catch up on pending photos.
+
 In a large two-way folder, keep the watcher running while renaming a photo.
 For files beyond the first 256 open observations, the worker can update the
 existing mapping when a photo stays in its original folder and album. On

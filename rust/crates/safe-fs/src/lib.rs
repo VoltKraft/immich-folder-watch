@@ -50,7 +50,9 @@ mod windows_identity;
 
 const INTERNAL_PREFIX: &[u8] = b".ifw-internal-";
 
-fn internal_name(name: &OsStr) -> bool {
+/// Whether any component uses the application's reserved prefix. Both separator
+/// spellings are significant in remote names, including on Linux.
+pub fn internal_name(name: &OsStr) -> bool {
     name.as_encoded_bytes()
         .split(|b| matches!(b, b'/' | b'\\'))
         .any(|part| {

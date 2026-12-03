@@ -63,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Keep downloading photos from other albums and the library root when an Immich album has a reserved local directory name. Existing photos and their mappings remain available while the album title is corrected.
 - Explain missing Immich permissions in the Rust Connection tab and show which folder settings can still be applied.
 - Show the saved API key on request after reopening or importing a profile in the Rust desktop. The Connection tab keeps a newly entered replacement separate until you save it.
 - Bind **Scan once** in the Rust desktop to the settings shown in the editor. After another process saves a different folder or server, the editor asks you to reload before scanning.
