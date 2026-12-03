@@ -1387,7 +1387,7 @@ unchanged files. The receipt is `shared-album-spot-a46f9ad-01/verified.json`.
 Run the [notification observer](notification_action.py) as the dedicated standard
 user on the local Windows x64 console. Supply the extracted portable desktop
 and its sibling worker. Keep the prototype QA directory structure on the
-test medium, or place the two notification PowerShell scripts,
+test medium, or place `notification_action.ps1`, `notification_surface.ps1`, `notification_settings.ps1`,
 `launch_controls.ps1`, `windows_editor.py`, `windows_guest.py`, `windows_tray.py`,
 `download_order.py`, `sync_flow.py`, `duplicate_names.py`,
 `duplicate_album_titles.py` and `missing_named_album.py` beside the observer.
@@ -1428,4 +1428,58 @@ to their observed initial values.
 The guest receipts, screen captures at the click, and powered-off overlay
 checks are in `artifacts/rust/local-windows-server-2025-x64/20261203/`
 under `notification-action-control-a46f9ad-10` and
-`notification-action-fixed-49c8737-01`.
+`notification-action-fixed-49c8737-01`. The same physical click on
+`1d00741` again opened Overview in the original window, preserved the
+unsaved HTTP setting and downloaded the original after 13 refused requests.
+Its receipt and screenshot are in `notification-action-fixed-1d00741-01`.
+
+## A Windows desktop notification was refused
+
+Run the [delivery trial](notification_delivery.py) on a fresh overlay
+of the same local Windows Server 2025 x64 guest. Include the modules
+listed above and [notification_delivery.ps1](notification_delivery.ps1)
+on the read-only medium. The trial restarts the dedicated test user's
+Explorer in the disconnected guest session.
+
+```powershell
+python.exe -B notification_delivery.py .\immich-folder-watch.exe
+```
+
+The test holds a required album permission response from the private server.
+It identifies the Explorer process through the current taskbar and verifies
+the process image, user and session before stopping that process. The
+server releases its HTTP 403 as the old Explorer exits. The product's
+specific diagnostic records a negative return from
+`Shell_NotifyIconW(NIM_MODIFY, NIF_INFO)`. The observer requires that
+diagnostic and verifies the replacement Explorer taskbar in the same session.
+
+The editor must report the delivery problem separately from its healthy
+mirror. The original watcher downloads a new photo and commits its mapping
+while the delivery message is visible. The observer reopens Settings in
+the same window and compares the unsaved log directory and the saved YAML.
+It then stops the watcher, restores the original setting and requests a scan.
+The restored shell must show the scan-completion banner. The delivery
+message must clear in the same editor. A cold restart and a second refused
+permission check exercise the regular access warning. The observer checks
+the original bytes, file identity, SQLite mapping and clock. Use
+`--previous` with `49c8737` to measure the former stderr-only rejection
+and independent download.
+
+The `49c8737` control recorded the native rejection while Explorer PID
+3580 exited. Its replacement owned the taskbar as PID 3816. The original
+watcher received the independent 65-byte photo once and committed its
+Immich ID. The editor displayed no delivery guidance and retained the
+unsaved log directory. The receipt and shutdown record are in
+`artifacts/rust/local-windows-server-2025-x64/20261203/notification-delivery-control-49c8737-01`.
+
+With `1d00741`, Explorer PID 1156 exited during the pending permission
+check. The product recorded the native rejection. Explorer PID 2208 then
+owned the taskbar. Overview showed the delivery guidance and the ordinary
+media status. Watcher PID 2516 downloaded `continued.jpg` once. SQLite
+recorded the 65-byte original, and Settings retained the log-directory
+draft. The next scan-completion banner cleared the guidance in the original
+editor. After a cold start, Windows displayed the regular connection warning
+for a second HTTP 403. Both accepted banners produced a shell show callback.
+The guest exited through ACPI and preserved its backing images. The receipt
+and three screenshots are in
+`artifacts/rust/local-windows-server-2025-x64/20261203/notification-delivery-fixed-1d00741-04`.

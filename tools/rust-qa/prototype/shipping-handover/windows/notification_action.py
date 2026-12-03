@@ -63,6 +63,7 @@ def trial(gui, home, previous):
 
     script = (windows_editor.EDITOR_INPUT + windows_tray.TRAY_NATIVE
               + (HERE/'launch_controls.ps1').read_text('ascii')
+              + (HERE/'notification_surface.ps1').read_text('ascii')
               + (HERE/'notification_action.ps1').read_text('ascii'))
     with missing_named_album.albums.running_peer(Peer) as peer:
         missing_named_album.initialize(peer)
