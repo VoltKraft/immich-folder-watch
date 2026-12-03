@@ -335,6 +335,16 @@ at the peer rejected the new key. The original watcher and YAML survived.
 [Saved-revision cases](../../tools/rust-qa/prototype/settings_races.py) ·
 [Packages and native receipts](../status.md#local-windows-x64-and-gnome-x64-prototype).
 
+At `32bf9ce` both x64 editors explained a refusal of `album.update`.
+The optional case allowed saving an upload-only folder without an album.
+The named bidirectional case kept the previous watcher and saved revision.
+Both editors reopened the saved upload configuration and discarded an
+outdated result after the folder mode changed. On GNOME the package also
+uploaded one original with the limited key. A separate GNOME run accepted
+the precheck and rejected the key during final Apply. The visible report
+showed the final refusal and the resumed watcher used the previous settings.
+[Controls, packages and native receipts](../status.md#optional-and-required-permissions-in-the-connection-editor).
+
 ### Same-folder renames in a 257-photo x64 prototype
 
 The earlier packaged worker at `245af6b` downloaded 257 distinct originals.

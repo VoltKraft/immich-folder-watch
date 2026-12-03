@@ -2,6 +2,93 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Optional and required permissions in the connection editor
+
+The `32bf9ce` editor shows the Immich operation, the cause, and what the
+result means for the current folders. Unexpected HTTP responses also show
+the status code. An upload folder without an album can be saved with a
+warning when Immich refuses
+`album.update`. For a named bidirectional folder the same refusal blocks
+the change. An inconclusive response for a required operation is also
+identified. Save and apply returns the result of its own check. The
+diagnostic text comes from the application and excludes server-supplied
+response text. [Operator guide](rust/prototype.md).
+
+On GNOME Shell 51.1 (Wayland), the extracted editor showed both outcomes
+in English and German. The optional case transferred one original and
+reopened its mapping after restart. The refusal kept the saved YAML and
+watcher process. A separate trial changed eight draft settings while
+observing the permission report and the original watcher. The older
+`c0ad020` desktop reproduced the missing explanation. See the
+[GNOME procedure](../tools/rust-qa/prototype/README.md#optional-and-required-immich-permissions-on-gnome)
+and `gnome-permission-scope-exact/result.json` and
+`gnome-permission-draft-final/result.json` under
+`artifacts/rust/prototype/32bf9ce/`.
+
+The full GNOME desktop trial accepted the precheck and rejected the same
+synthetic key at final Apply. The editor showed the final refusal, resumed
+monitoring with the previous settings and uploaded a newly added photo
+from the original folder. Bidirectional transfer and foreground restart
+also passed. In a separate first launch, the GNOME file chooser selected a
+test folder and the desktop uploaded a 378-byte PNG to isolated Immich
+3.4.2. The second launch kept a single original with the expected bytes.
+See `gnome-live-apply/result.json` and `gnome-real-server/result.json`.
+
+The local Windows Server 2025 x64 guest opened three native editor
+processes from the same package. The private peer returned ten HTTP 403
+responses for the album update probe. The user could save the upload-only
+edit with a warning and reopen it in a new process. A named bidirectional
+edit displayed the missing required permission and kept the saved revision
+and original watcher. A delayed result after a mode change stayed out of
+the new draft. This test transferred zero originals. The 2,048 MiB guest
+shut down cleanly. [Windows procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md#optional-and-required-album-permissions-on-windows).
+The reports are `permissions-control-02/verified.json` and
+`permissions-fixed-02/verified.json` under
+`artifacts/rust/local-windows-server-2025-x64/20261203/`.
+
+The ordinary Windows desktop also uploaded a 378-byte PNG to the
+`Windows Camera` album on isolated Immich 3.4.2. The second launch
+kept the same server original, album membership, NTFS identity, SQLite
+mapping and transfer clock. Immich received a single upload. See
+`real-immich-32bf9ce/verified.json` under the same Windows test directory.
+
+The packaged Linux worker replayed all 704 HTTP cases from the signed
+.NET 3.0.4 permission fixture. All 8,628 requests, 7,040 permission rows
+and decisions matched (224 passed, 264 warnings and 216 failed). The
+remaining 40 reference cases inject an in-process transport exception.
+Four native private-TLS tests also passed. On isolated Immich 3.4.2 all
+ten checks passed, the delivered bytes matched, restart produced no
+duplicate, and the original was recoverable from trash. The 17 worker
+tests, three profile integration tests, 20 desktop tests, formatting,
+Clippy and workspace dependency checks passed. See
+`checks/signed-permission-replay-final.json`, `checks/permission-diagnostics.json`,
+`checks/tls-run/result.json`, `checks/tls-untrusted/result.json`, `checks/real-immich.json` and
+`checks/native-checks.json` in the revision directory.
+
+The Linux archive is `linux-x64/immich-folder-watch-linux-x64.tar.gz`
+(SHA-256 `8dec31918bcff3e0dc2632446353b6095d3905938ca696f4c41ddd7e3364cd63`).
+All seven packaged files verified after extraction.
+The portable Windows ZIP is `windows-x64/immich-folder-watch-windows-x64.zip`
+(SHA-256 `98a0c89eaf78b68d787327b95fe62160e482aab3386ca2864d26c37ffc0bb451`).
+Two builds produced identical archives and all eight manifest entries verified.
+
+The [CodeQL run for the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47008655307)
+completed both analyses. Windows passed with zero findings. The Linux job
+failed on the two previously deferred HTTP Digest proxy findings at lines
+28 and 29 of `digest_proxy.rs`. Both reports matched all 191 source file
+digests in Git and had zero extraction errors.
+See `checks/hosted-32bf9ce-verified.json`.
+
+The next synchronization issue is reproducible with the packaged Linux
+worker. Adding one album named `.ifw-internal-test` to an unnamed
+bidirectional source stopped downloads from a healthy album and the
+library root. Changing that single title allowed all three queued originals
+to download. The existing mapping survived and the peer received zero
+mutations. See `checks/reserved-album-control.json`. The next x64 trial
+should also cover an already mapped album whose title becomes unusable,
+and verify its original and mapping after restart while the other photos
+continue to transfer.
+
 ### Show the saved API key after reopening or importing a profile
 
 The `c0ad020` desktop can reveal the saved API key in Connection after
@@ -73,8 +160,8 @@ HTTP Digest proxy findings at lines 28 and 29 of `digest_proxy.rs`. Both
 reports matched the 191 source digests in Git and showed zero extraction
 errors. See `checks/hosted-c0ad020-verified.json`.
 
-The next user-facing gap is the explanation of missing Immich permissions
-in Connection. The same HTTP 403 for `album.update` allowed an upload-only
+The control for the [permission explanation](#optional-and-required-permissions-in-the-connection-editor)
+reproduced the missing cause in Connection. The same HTTP 403 for `album.update` allowed an upload-only
 folder without an album and blocked a named bidirectional album. In both
 cases the packaged Linux worker reported nine passed permissions and one
 failed permission, but provided no explanation for the row. The .NET

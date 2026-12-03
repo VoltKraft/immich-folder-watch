@@ -665,6 +665,26 @@ a fresh guest overlay. The [import observer](key_import.py) compares the
 original NTFS file, the mapping, the account clock and the import receipt
 across two ordinary launches.
 
+### Optional and required album permissions on Windows
+
+Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342)
+with a new output directory. Add `--permission-report fixed` when preparing
+the DVD with [real_immich.py](real_immich.py). Use `--permission-report control`
+for the earlier `c0ad020` package. The [private HTTP peer](permission_report.py)
+returns HTTP 403 for the `album.update` probe and accepts the other nine
+permissions. It runs inside the disconnected Windows guest.
+
+The [native editor observer](permission_report.ps1) checks an upload-only
+folder with the album field empty, saves a change and reopens it. It then
+selects bidirectional sync and enters an album name. Check the explanation
+beside `album.update`, the status of the entire permission check and whether
+**Save and apply** keeps the original watcher and saved YAML after the
+required refusal. A delayed response tests changing the folder mode while
+the earlier check is still running. A third launch reads the saved upload
+folder and checks its permissions again. Each session records the complete
+visible summary from Windows UI Automation. The older editor appends
+` · API key Passed` to that summary.
+
 ### Manual scan after an external folder change
 
 Follow the [local Windows first-launch procedure](#windows-first-launch-against-immich-342)

@@ -92,6 +92,10 @@ after restart on GNOME and Windows x64.
 For permission display changes, use the [delayed GNOME check](tools/rust-qa/prototype/gnome_permissions.py)
 and [Windows live settings trial](tools/rust-qa/prototype/windows_live_apply.py)
 to verify which draft receives a late worker result.
+Compare optional and required permission denials through **Save and apply** on
+[GNOME](tools/rust-qa/prototype/README.md#optional-and-required-immich-permissions-on-gnome)
+and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#optional-and-required-album-permissions-on-windows).
+Check the reason, the original watcher and the saved folder after restart.
 For changes to saved API key display, reopen both a fresh profile and a
 retired .NET test profile on [GNOME](tools/rust-qa/prototype/README.md#show-the-saved-api-key-on-gnome)
 and [Windows x64](tools/rust-qa/prototype/shipping-handover/windows/README.md#show-the-saved-api-key-on-windows).

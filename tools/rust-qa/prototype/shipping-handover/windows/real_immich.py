@@ -1,7 +1,7 @@
 """Prepare the Windows test DVD and verify its two desktop sessions against disposable Immich."""
 import argparse
 import base64
-from contextlib import closing
+from contextlib import closing, nullcontext
 import hashlib
 import http.client
 import json
@@ -40,7 +40,7 @@ def copy_pair(package, root, label=''):
 
 
 def disc(package, output, mirror=False, scope_hints=False, library=False, filename_case=None, previous_package=None,
-         scan_revision=None, key_display=None, wpf_seed=None):
+         scan_revision=None, key_display=None, wpf_seed=None, permission_report=None):
     output.mkdir()
     with tempfile.TemporaryDirectory(dir=output) as temp:
         root = Path(temp)
@@ -70,6 +70,9 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
         if key_display:
             for name in ('key_display.py', 'key_display.ps1'):
                 shutil.copyfile(HERE / name, root / name)
+        if permission_report:
+            for path in (HERE / 'permission_report.py', HERE / 'permission_report.ps1', PROTO / 'worker_flow.py'):
+                shutil.copyfile(path, root / path.name)
         if wpf_seed:
             shutil.copyfile(wpf_seed, root / 'wpf-seed.json')
             shutil.copyfile(HERE / 'key_import.py', root / 'key_import.py')
@@ -95,6 +98,8 @@ def disc(package, output, mirror=False, scope_hints=False, library=False, filena
             spec['scanRevision'] = scan_revision
         if key_display:
             spec['keyDisplay'] = key_display
+        if permission_report:
+            spec['permissionReport'] = permission_report
         if previous:
             spec['previous'] = previous
         (root / 'inputs.json').write_text(json.dumps(spec))
@@ -197,16 +202,19 @@ def forward(origin, key, msg, uploads):
 def observe(work, out, spec, child, qmp, save, memory):
     sample = (out / 'sample.png').read_bytes()
     assert hashlib.sha256(sample).hexdigest() == spec['files']['sample.png']
-    with SERVER['disposable_server']() as (_, api), closing(socket.socket(socket.AF_UNIX)) as port:
-        _, (key,) = SERVER['create_api_keys'](api, SERVER['PERMISSIONS'])
-        assert not inventory(api, key)
-        version = api.call('GET', '/server/version', headers={'x-api-key': key})
-        assert [version[k] for k in ('major', 'minor', 'patch')] == [3, 4, 2]
+    server = nullcontext((None, None)) if spec.get('permissionReport') else SERVER['disposable_server']()
+    with server as (_, api), closing(socket.socket(socket.AF_UNIX)) as port:
+        version = None
+        if api is not None:
+            _, (key,) = SERVER['create_api_keys'](api, SERVER['PERMISSIONS'])
+            assert not inventory(api, key)
+            version = api.call('GET', '/server/version', headers={'x-api-key': key})
+            assert [version[k] for k in ('major', 'minor', 'patch')] == [3, 4, 2]
+            origin = urlsplit(api.url)
         port.connect(str(work / 'peer.sock'))
-        origin = urlsplit(api.url)
         snapshots, uploads, requests = {}, [], []
         phases = ['upload', 'restart'] + (['mirror', 'mirror-restart'] if spec.get('mirror') else [])
-        if spec.get('keyDisplay'):
+        if spec.get('keyDisplay') or spec.get('permissionReport'):
             phases = []
         library = None
         if spec.get('library'):
@@ -256,6 +264,7 @@ def observe(work, out, spec, child, qmp, save, memory):
                             continue
                     if not line.startswith(b'IFW-IMMICH '):
                         raise RuntimeError(f'Unexpected COM2 frame prefix {line[:16].hex()} after {list(snapshots)} and {len(requests)} API requests')
+                    assert api is not None, 'The permission trial must contact only its guest loopback peer'
                     msg = json.loads(line[len(b'IFW-IMMICH '):])
                     if msg.get('publishRemote'):
                         assert spec.get('mirror') and list(snapshots) == phases[:2] and remote_asset is None
@@ -301,7 +310,11 @@ def observe(work, out, spec, child, qmp, save, memory):
                 assert guest['revision'] == spec['revision'] and guest['packageSha256'] == spec['packageSha256']
                 assert guest['directRouteRestored'] and guest['preflight']['hasNetworkAdapter'] is False
                 assert list(snapshots) == phases
-                if spec.get('keyDisplay'):
+                if spec.get('permissionReport'):
+                    assert guest['permissionReport'] == spec['permissionReport'] and guest['originalTransfers'] == 0
+                    assert guest['optionalApplied'] and guest['blockedDraftNotSaved'] and guest['redactedOutput']
+                    assert not requests and not uploads
+                elif spec.get('keyDisplay'):
                     assert guest['keyDisplay'] == spec['keyDisplay'] and guest['ordinaryOutputRedacted']
                     assert not requests and not uploads and not inventory(api, key)
                     if spec['keyDisplay'] == 'imported':
@@ -331,7 +344,7 @@ def observe(work, out, spec, child, qmp, save, memory):
                             assert scenario['LITERAL'] in displayed.replace('\\\\', '\\'), displayed
                 qmp(work, 'system_powerdown')
                 assert child.wait(timeout=120) == 0
-                receipt = dict(guest=guest, server=version, image=SERVER['SERVER'], inventories=snapshots,
+                receipt = dict(guest=guest, server=version, image=SERVER['SERVER'] if api is not None else None, inventories=snapshots,
                                transfers=uploads, requests=requests, guestMemoryMiB=2048, cleanShutdown=True)
                 if filename_album:
                     receipt['filenameSessions'] = dict(zip(phases[2:], filename_album.sessions, strict=True))
@@ -358,6 +371,7 @@ if __name__ == '__main__':
     scenarios.add_argument('--filename-case', choices=('control', 'fixed', 'upgrade'), help='Receive a regular sibling of a Linux-only filename')
     scenarios.add_argument('--scan-revision', choices=('control', 'fixed'), help='Scan after an external edit to the saved folder')
     scenarios.add_argument('--key-display', choices=('control', 'fixed', 'imported'), help='Check explicit key visibility with synthetic test values')
+    scenarios.add_argument('--permission-report', choices=('control', 'fixed'), help='Check optional and required album.update refusals on Windows')
     parser.add_argument('--wpf-seed', type=Path, help='Retained x64 WPF test upload receipt for the imported key trial')
     parser.add_argument('--previous-package', type=Path, help='Previous Windows ZIP used to create the mappings for the upgrade trial')
     parser.add_argument('--scope-hints', action='store_true', help='Check both mirror scope explanations in place of the earlier checkbox')
@@ -369,4 +383,4 @@ if __name__ == '__main__':
     if bool(args.wpf_seed) != (args.key_display == 'imported'):
         parser.error('the imported key trial requires --wpf-seed')
     disc(args.package, args.output, args.mirror, args.scope_hints, args.library, args.filename_case,
-         args.previous_package, args.scan_revision, args.key_display, args.wpf_seed)
+         args.previous_package, args.scan_revision, args.key_display, args.wpf_seed, args.permission_report)

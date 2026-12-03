@@ -77,6 +77,9 @@ def trial(work, server, spec):
         shutil.copyfile(DISC / disc_name, work / exe)
     def describe():
         return json.loads(subprocess.check_output([work / WIN['WORKER'], '--profile', profile, 'describe'], timeout=20))
+    if spec.get('permissionReport'):
+        scenario = runpy.run_path(str(DISC / 'permission_report.py'))
+        return scenario['guest_trial'](work, profile, folder, spec['permissionReport'], WIN, describe)
     if spec.get('keyDisplay') == 'imported':
         scenario = runpy.run_path(str(DISC / 'key_import.py'))
         return scenario['guest_trial'](work, profile, WIN['run_ps'], describe)
@@ -183,7 +186,8 @@ def main():
             assert hashlib.file_digest(stream, 'sha256').hexdigest() == digest
     # The WPF copy reconnects to its original loopback peer and saved port.
     # A second listener here could reuse that port on Windows.
-    relay = nullcontext(None) if spec.get('keyDisplay') == 'imported' else ThreadingHTTPServer(('127.0.0.1', 0), Relay)
+    own_peer = spec.get('keyDisplay') == 'imported' or spec.get('permissionReport')
+    relay = nullcontext(None) if own_peer else ThreadingHTTPServer(('127.0.0.1', 0), Relay)
     with relay as server, tempfile.TemporaryDirectory() as work, subprocess.Popen([*WIN['PS'], PORT], text=True,
             encoding='ascii', stdin=subprocess.PIPE, stdout=subprocess.PIPE) as pipe:
         assert pipe.stdout.readline().strip() == 'ready'
