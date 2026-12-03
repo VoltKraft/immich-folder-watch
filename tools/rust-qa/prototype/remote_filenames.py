@@ -113,7 +113,13 @@ def signed_linux(worker, home, peer, sdk, package, check_import):
         assert sorted((r[1], name) for name, r in initial[0].items()) == rows and initial[1]
         assert shipping_state(destination / "active/sync-state.db") == shipping_rows
         peer.originals.clear()
-        scans = [run("scan") for _ in range(2)]
+        displayed_revision = None
+        scan_args = []
+        if check_import == "checked":
+            displayed_revision = run("describe")["revision"]
+            assert displayed_revision == hashlib.sha256((destination / "active/config.yaml").read_bytes()).hexdigest()
+            scan_args = ["--expect-revision", displayed_revision]
+        scans = [run("scan", *scan_args) for _ in range(2)]
         for scan in scans:
             assert scan["unchanged"] == 2 and scan["failed"] == scan["uploaded"] == scan["downloaded"] == 0, scan
         assert state(destination) == initial and not peer.originals and not peer.uploads
@@ -121,6 +127,7 @@ def signed_linux(worker, home, peer, sdk, package, check_import):
         assert ids == {p.name: (p.stat().st_dev, p.stat().st_ino) for p in root.glob("*.jpg")}
         assert hashes == {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (config, database)}
         result["import"] = {"sourceHashes": hashes, "originalFileIds": ids, "transferClock": initial[1],
+                            "expectedRevision": displayed_revision,
                             "identicalMappingRows": len(shipping_rows[0]), "identicalAccountRows": len(shipping_rows[1]),
                             "unchangedAfterImportAndRestart": [s["unchanged"] for s in scans], "repeatTransfers": 0}
     return result
@@ -200,7 +207,8 @@ def main():
     cases.add_argument("--original-path", action="store_true", help="Read a Linux server path when originalFileName is absent")
     parser.add_argument("--sdk", type=Path, help="Run the signed Linux worker instead")
     parser.add_argument("--signed-package", type=Path)
-    parser.add_argument("--import-signed", action="store_true", help="Import the signed worker's test profile and restart")
+    parser.add_argument("--import-signed", nargs="?", const="plain", choices=("plain", "checked"),
+                        help="Import the signed worker's test profile and restart. Use checked to bind both scans to its saved revision.")
     args = parser.parse_args()
     if bool(args.sdk) != bool(args.signed_package) or args.sdk and (args.prior or args.new_album or args.original_path):
         parser.error("Use --sdk and --signed-package together for the separate shipping trial")

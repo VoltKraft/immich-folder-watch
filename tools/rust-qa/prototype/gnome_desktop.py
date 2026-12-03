@@ -97,7 +97,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -150,6 +150,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             threading.Thread(target=peer.serve_forever, daemon=True).start()
             stack.callback(peer.shutdown)
             filter_trial = gnome_exclusions.prepare(exe, profile, imported_exclusions, peer)
+        elif scan_revision:
+            import gnome_scan_revision
+            peer, second = gnome_scan_revision.prepare(stack, exe, profile, media)
         elif not real_server:
             peer_type = DesktopPeer
             if filter_entry:
@@ -434,6 +437,18 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     except FileNotFoundError:
                         continue
             return None
+        if scan_revision:
+            from types import SimpleNamespace
+            def reopen_scan_app():
+                nonlocal app
+                app = run(command_line, 'desktop-scan-reopened.log')
+                return app
+            def field(name):
+                return Atspi.Text.get_text(control(name, ('entry', 'text')), 0, -1)
+            ui = SimpleNamespace(click=click, control=control, field=field, snapshot=snapshot, wait=wait_for,
+                                 worker_pid=worker_pid, relaunch=reopen_scan_app)
+            gnome_scan_revision.verify(app, exe, profile, media, peer, second, scan_revision, output, ui)
+            return
         if imported_exclusions:
             from types import SimpleNamespace
             def reopen_import():
@@ -1213,6 +1228,8 @@ def main():
                        help='test uploads before and after enabling subfolders on a new folder')
     large.add_argument('--overlapping-uploads', choices=('first-source', 'duplicate-control'),
                        help='watch two overlapping upload folders with different albums through restart')
+    large.add_argument('--scan-revision', choices=('reload', 'stale-control'),
+                       help='replace the saved folder and server while the manual scan editor remains open')
     large.add_argument('--filter-entry', choices=('separated', 'newline-control'),
                        help='test comma, semicolon and multiline filter entries from the ordinary editor')
     large.add_argument('--mixed-mode-delete', choices=('trash', 'preserve'),
@@ -1224,7 +1241,7 @@ def main():
     args = parser.parse_args()
     if args.first_folder_album or args.named_mirror or args.library_mirror:
         args.real_server = True
-    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.overlapping_uploads) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.overlapping_uploads or args.scan_revision) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
         parser.error('the selected test runs its own configured editor and worker')
@@ -1234,7 +1251,7 @@ def main():
         parser.error('--check-logs runs its own configured editor and worker')
     if args.private_session:
         return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror)
+                             args.check_chooser or args.real_server, args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision)
     if args.check_final_inventory and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft or args.check_album_failure):
         parser.error('--check-final-inventory runs its own configured editor and worker')
     if args.check_album_failure and (args.check_autostart or args.check_chooser or args.check_grant_label or args.check_tray or args.real_server or args.check_startup_settings or args.check_permission_draft):
@@ -1281,6 +1298,8 @@ def main():
             cmd.extend(['--new-folder-scope', args.new_folder_scope])
         if args.overlapping_uploads:
             cmd.extend(['--overlapping-uploads', args.overlapping_uploads])
+        if args.scan_revision:
+            cmd.extend(['--scan-revision', args.scan_revision])
         if args.filter_entry:
             cmd.extend(['--filter-entry', args.filter_entry])
         if args.imported_exclusions:
