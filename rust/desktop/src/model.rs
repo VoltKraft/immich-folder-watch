@@ -185,6 +185,19 @@ impl Draft {
             .and_then(Value::as_array)
             .map_or(&[], Vec::as_slice)
     }
+
+    pub fn matching_source(&self, previous: &Self, index: usize) -> Option<usize> {
+        let path = previous.sources().get(index)?["path"].as_str()?;
+        self.sources()
+            .iter()
+            .position(|source| source["path"].as_str() == Some(path))
+    }
+
+    pub fn nearest_source(&self, index: Option<usize>) -> Option<usize> {
+        let last = self.sources().len().checked_sub(1)?;
+        Some(index.unwrap_or_default().min(last))
+    }
+
     fn sources_mut(&mut self) -> &mut Vec<Value> {
         self.document
             .get_mut("sources")
@@ -353,6 +366,42 @@ pub(crate) fn media_summary(report: &Value, german: bool) -> MediaSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn folders(paths: &[&str]) -> Draft {
+        let sources: Vec<_> = paths
+            .iter()
+            .map(|path| json!({"path":path,"mode":"uploadAll"}))
+            .collect();
+        Draft::read(json!({"serverUrl":"", "sources": sources})).unwrap()
+    }
+
+    #[test]
+    fn reload_finds_the_current_draft_path_by_exact_spelling() {
+        let mut old = folders(&["/Album", "/Camera", "/old"]);
+        old.set_picked_path(2, "/Edited".into());
+        let new = folders(&["/Camera", "/edited", "/Album", "/Edited", "/Edited"]);
+        assert_eq!(new.matching_source(&old, 0), Some(2));
+        assert_eq!(new.matching_source(&old, 1), Some(0));
+        assert_eq!(new.matching_source(&old, 2), Some(3));
+        let spelling_changed = folders(&["/ignored", "/camera", "/Edited/"]);
+        assert_eq!(spelling_changed.matching_source(&old, 1), None);
+        assert_eq!(spelling_changed.matching_source(&old, 2), None);
+    }
+
+    #[test]
+    fn a_missing_folder_has_no_action_target_but_selection_stays_near_the_old_row() {
+        let old = folders(&["/A", "/B", "/C", "/D"]);
+        let new = folders(&["/C", "/A"]);
+        assert_eq!(new.matching_source(&old, 1), None);
+        assert_eq!(new.nearest_source(Some(1)), Some(1));
+        assert_eq!(new.matching_source(&old, 3), None);
+        assert_eq!(new.nearest_source(Some(3)), Some(1));
+        assert_eq!(new.nearest_source(None), Some(0));
+        let empty = folders(&[]);
+        assert_eq!(empty.matching_source(&old, 3), None);
+        assert_eq!(empty.nearest_source(Some(3)), None);
+        assert_eq!(empty.nearest_source(None), None);
+    }
 
     #[test]
     fn the_visible_permission_summary_distinguishes_optional_and_required_failures() {

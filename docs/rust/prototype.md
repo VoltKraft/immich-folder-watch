@@ -31,6 +31,9 @@ profile, choose a sibling directory or start with the default profile.
    changed since the editor loaded them, reload the profile. While monitoring,
    **Stop watching and reload saved profile** finishes the current scan and
    leaves monitoring paused. Review the connection before starting it again.
+   If the saved folders have been reordered, **Folders** keeps the path you
+   were editing selected. If that path was removed, the editor selects a
+   neighboring row and discards any pending folder choice for the removed path.
 2. Open Folders, add the private media directory, select its extensions and
    choose a mode. For a new upload folder, choosing or entering the local
    path suggests its final folder name as the Immich album. For example,

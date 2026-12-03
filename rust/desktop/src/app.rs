@@ -54,7 +54,10 @@ pub struct App {
     draft: Option<Draft>,
     dirty: bool,
     selected: Option<usize>,
-    picker: Option<(usize, std::sync::mpsc::Receiver<crate::picker::Selection>)>,
+    picker: Option<(
+        Option<usize>,
+        std::sync::mpsc::Receiver<crate::picker::Selection>,
+    )>,
     #[cfg(target_os = "linux")]
     folder_labels: crate::picker::document_labels::FolderLabels,
     running: Option<Running>,
@@ -536,7 +539,7 @@ impl App {
                     self.picker = None;
                     match result {
                         Ok(Some(path)) => {
-                            if let Some(draft) = &mut self.draft {
+                            if let (Some(draft), Some(index)) = (&mut self.draft, index) {
                                 let prior_scope = draft.permission_scope();
                                 draft.set_picked_path(index, path);
                                 if prior_scope != draft.permission_scope() {
@@ -776,10 +779,16 @@ impl App {
                     .and_then(|object| object.remove("accessCheck"));
                 match Draft::read(report) {
                     Ok(draft) => {
-                        self.selected = self
-                            .selected
-                            .filter(|i| *i < draft.sources().len())
-                            .or_else(|| (!draft.sources().is_empty()).then_some(0));
+                        let same_folder =
+                            |index| draft.matching_source(self.draft.as_ref()?, index);
+                        let retained = self.selected.and_then(same_folder);
+                        // Pending user actions belong only to their original folder.
+                        // The visible selection can fall back to a neighboring row.
+                        self.remove_prompt &= retained.is_some();
+                        if let Some((index, _)) = &mut self.picker {
+                            *index = index.and_then(same_folder);
+                        }
+                        self.selected = retained.or_else(|| draft.nearest_source(self.selected));
                         self.last_sync = draft
                             .document
                             .get("lastSuccessfulSync")
@@ -1240,11 +1249,14 @@ impl App {
         };
         let prior_scope =
             (!matches!(self.access, PermissionCheck::Unchecked)).then(|| draft.permission_scope());
+        // A reloaded row can have another folder's index. Keep its text edit and
+        // undo state separate while the current draft remains editable.
+        let editor_id = egui::IdSalt::new((draft.document["revision"].as_str(), index));
         let Some((source, suggestion)) = draft.edit_source(index) else {
             return;
         };
         ui.separator();
-        ui.push_id(index, |ui| {
+        ui.push_id(editor_id, |ui| {
             #[cfg(target_os = "linux")]
             let portal_label = source["path"]
                 .as_str()
@@ -1273,7 +1285,7 @@ impl App {
                 }
             }
             if ui.button(tr(ui, "Choose folder…")).clicked() {
-                self.picker = Some((index, crate::picker::start(frame, ui.ctx().clone())));
+                self.picker = Some((Some(index), crate::picker::start(frame, ui.ctx().clone())));
             }
             if text_field(ui, source, "albumName", "Immich album", "Album name") {
                 *suggestion = AlbumSuggestion::Fixed;
@@ -2009,7 +2021,7 @@ impl eframe::App for App {
                         if let (Some(draft), Some(index)) = (&mut self.draft, self.selected) {
                             let prior_scope = draft.permission_scope();
                             draft.remove_source(index);
-                            self.selected = (!draft.sources().is_empty()).then(|| index.min(draft.sources().len() - 1)); self.dirty = true;
+                            self.selected = draft.nearest_source(Some(index)); self.dirty = true;
                             if prior_scope != draft.permission_scope() {
                                 self.invalidate_access();
                             }
