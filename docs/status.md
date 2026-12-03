@@ -56,6 +56,25 @@ are recorded in `scan-revision-control-02/verified.json` and
 The Windows ZIP at `artifacts/rust/prototype/8ebadc8/windows-x64/immich-folder-watch-windows-x64.zip`
 has SHA-256 `139cf2d60ef451963fadb7b971af7e031b60c5bfad3896832926defa13c2158e`.
 
+The [CodeQL run for the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/46998454627)
+completed both analyses. The Windows configuration passed with zero findings.
+The Linux job failed on the two previously deferred HTTP Digest proxy findings
+in `digest_proxy.rs` at lines 28 and 29. Both reports matched the 191 source
+digests from `8ebadc8` and contained zero analysis errors.
+See `checks/hosted-8ebadc8-verified.json` in the package directory.
+
+The next user-facing parity item is the API key visibility control after
+restart or profile import. On the `8ebadc8` GNOME desktop, the control
+revealed a newly typed replacement and hid it again. With a saved key and
+an empty replacement field it did not reveal the stored value. The
+3.0.4 [shared view model](../src/ImmichFolderWatch.App.Shared/ViewModels/MainWindowViewModel.cs)
+loads the saved key for both .NET frontends. A separate native X11 trial of
+the signed Linux Flatpak reopened a synthetic profile. The private clipboard
+matched the saved value only while the eye control was active. The
+comparison outcomes are in `gnome-key-display/result.json` for the
+GNOME Rust editor and `gnome-key-display/reference-05/result.json` for the
+signed desktop under `artifacts/rust/prototype/8ebadc8/`.
+
 ### Syncing original filenames on Windows and Linux
 
 The `21ace17` worker preserves a Linux filename such as
