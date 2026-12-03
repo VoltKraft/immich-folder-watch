@@ -1,6 +1,7 @@
 """Compare the dates, download order and restart of originals in a Central European test zone."""
 import argparse
 from contextlib import closing, contextmanager
+from datetime import datetime, timezone
 import hashlib
 from http.server import ThreadingHTTPServer
 import json
@@ -73,6 +74,10 @@ def checked_originals(media, peer, old=False):
     requests = list(peer.originals)
     expected_requests = ['offset', 'long', 'utc', 'winter', 'gap', 'overlap', 'local'] if old else expected_order
     assert requests == expected_requests, (requests, expected_requests)
+    return checked_files(media, peer, old)
+
+
+def checked_files(media, peer, old=False):
     originals = snapshot(media)
     assert originals.keys() == DATES.keys()
     for key, (_, created_ns) in DATES.items():
@@ -88,16 +93,21 @@ def checked_originals(media, peer, old=False):
     return originals
 
 
-def observe(worker, folder, peer, *, run_shipping=None, zone=None, old=False):
-    """Scan twice with one private profile. The optional shipping callback starts the real .NET worker."""
-    folder = folder.resolve()
-    media = folder / 'album'
-    session = download_order.Session(worker, folder, peer, [media], batch=1, selection=('One',))
+def private_session(worker, folder, peer, zone):
+    session = download_order.Session(worker, folder, peer, [folder / 'album'], batch=1, selection=('One',))
     if zone:
         session.env['TZ'] = zone
     session.env.update(HOME=str(folder), XDG_CONFIG_HOME=str(folder / 'config'),
                        XDG_DATA_HOME=str(folder / 'data'), XDG_STATE_HOME=str(folder / 'state'))
     populate(peer)
+    return session
+
+
+def observe(worker, folder, peer, *, run_shipping=None, zone=None, old=False):
+    """Scan twice with one private profile. The optional shipping callback starts the real .NET worker."""
+    folder = folder.resolve()
+    media = folder / 'album'
+    session = private_session(worker, folder, peer, zone)
     database = folder / 'profile/active/sync-state.db' if run_shipping is None else folder / 'shipping.db'
     expected_rows = {key + '.jpg': key for key in DATES}
 
@@ -122,6 +132,70 @@ def observe(worker, folder, peer, *, run_shipping=None, zone=None, old=False):
         assert first['downloaded'] == len(DATES) and second['downloaded'] == 0
     return {'originalRequests': requests, 'secondRequests': list(peer.originals), 'files': originals,
             'rows': expected_rows, 'firstScan': first, 'secondScan': second}
+
+
+def upgrade_scan(session, executable, folder, peer, *, initial, read_file_times):
+    media = folder / 'album'
+    database = folder / 'profile/active/sync-state.db'
+    session.argv[0] = str(executable)
+    for events in (peer.originals, peer.events, peer.details, peer.uploads, peer.trash):
+        events.clear()
+    report, = session.call('scan')
+    assert any(event == 'list' for event, _ in peer.events), peer.events
+    assert not peer.uploads and not peer.trash
+    assert report['failed'] == report['pending'] == report['uploaded'] == 0, report
+    assert report['downloaded'] == (len(DATES) if initial else 0), report
+    if initial:
+        files = checked_originals(media, peer, old=True)
+    else:
+        assert not peer.originals, peer.events
+        files = checked_files(media, peer)
+
+    with closing(sqlite3.connect(database.as_uri() + '?mode=ro', uri=True)) as db:
+        db.row_factory = sqlite3.Row
+        entries = {row['asset_id']: dict(row) for row in db.execute(
+            'SELECT _rowid_ AS physicalRowId,* FROM sync_entries ORDER BY asset_id')}
+        history = [dict(row) for row in db.execute('SELECT * FROM sync_account_status')]
+        assert db.execute('SELECT COUNT(*) FROM sync_timestamp_repairs').fetchone()[0] == 0
+    assert entries.keys() == DATES.keys()
+    for key, row in entries.items():
+        seconds, nanos = divmod(files[key]['mtimeNs'], 1_000_000_000)
+        stamp = datetime.fromtimestamp(seconds, timezone.utc).strftime('%Y-%m-%dT%H:%M:%S.')
+        assert row['last_write_time_utc'] == stamp + f'{nanos // 100:07d}+00:00'
+    return {'files': files, 'entries': entries, 'account': history, 'databaseFileId': database.stat().st_ino,
+            'fileTimes': {key: read_file_times(media / (key + '.jpg')) for key in files} if read_file_times
+                         else {key: row['mtimeNs'] for key, row in files.items()},
+            'configSha256': hashlib.sha256(database.with_name('config.yaml').read_bytes()).hexdigest(),
+            'originalRequests': list(peer.originals), 'detailRequests': list(peer.details), 'report': report}
+
+
+def observe_upgrade(previous, current, folder, shipping, *, zone=None, read_file_times=None):
+    """Reopen the old worker's seven files twice, keeping the original profile and storage objects."""
+    folder = folder.resolve()
+    with receiver() as peer:
+        session = private_session(previous, folder, peer, zone)
+        def scan(executable, initial=False):
+            return upgrade_scan(session, executable, folder, peer, initial=initial, read_file_times=read_file_times)
+
+        before = scan(previous, True)
+        changed = scan(current)
+        restarted = scan(current)
+    repaired = {key for key in DATES if before['fileTimes'][key] != changed['fileTimes'][key]}
+    assert repaired == LOCAL, repaired
+    expected_times = shipping['fileTimes'] if read_file_times else {
+        key: row['mtimeNs'] for key, row in shipping['files'].items()}
+    assert changed['fileTimes'] == expected_times
+    for key, entry in before['entries'].items():
+        assert all(before['files'][key][field] == changed['files'][key][field] for field in ('fileId', 'sha256'))
+        updated = dict(entry, last_write_time_utc=changed['entries'][key]['last_write_time_utc'])
+        assert updated == changed['entries'][key], key
+    for field in ('account', 'databaseFileId', 'configSha256'):
+        assert before[field] == changed[field], field
+    for field in ('files', 'fileTimes', 'entries', 'account', 'databaseFileId', 'configSha256'):
+        assert changed[field] == restarted[field], field
+    return {'oldWorkerSha256': hashlib.sha256(previous.read_bytes()).hexdigest(),
+            'newWorkerSha256': hashlib.sha256(current.read_bytes()).hexdigest(),
+            'beforeUpgrade': before, 'firstNewProcess': changed, 'secondNewProcess': restarted}
 
 
 def shipping_runner(command, peer):
@@ -152,10 +226,13 @@ def main():
     parser.add_argument('--sdk', type=Path)
     parser.add_argument('--signed-package', type=Path)
     parser.add_argument('--old', action='store_true', help='verify the previous worker discards offsetless dates')
+    parser.add_argument('--upgrade-from', type=Path, help='populate a second profile with the 8d415dc worker')
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     if bool(args.sdk) != bool(args.signed_package):
         parser.error('Supply both the .NET SDK and the signed Flatpak assemblies')
+    if args.upgrade_from and (args.old or not args.sdk):
+        parser.error('For an upgrade supply the corrected worker and the signed reference')
     worker = args.worker.resolve(strict=True)
     with tempfile.TemporaryDirectory() as work, receiver() as peer:
         home = Path(work)
@@ -167,6 +244,9 @@ def main():
             result['shipping'] = observe(worker, home/'shipping', peer, run_shipping=shipping_runner(command, peer),
                                          zone='Europe/Berlin')
             result['shippingAssemblies'] = assemblies
+            if args.upgrade_from:
+                result['upgrade'] = observe_upgrade(args.upgrade_from.resolve(strict=True), worker,
+                                                    home/'upgrade', result['shipping'], zone='Europe/Berlin')
     args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
 
 

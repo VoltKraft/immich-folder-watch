@@ -153,7 +153,7 @@ def native_file_times(path):
     return result
 
 
-def guest_trial(worker, shipping, old):
+def guest_trial(worker, shipping, old, previous_worker=None):
     sys.path.insert(0,str(HERE if (HERE/'remote_timestamps.py').is_file() else HERE.parents[1]))
     from remote_timestamps import observe, receiver
     import windows_guest
@@ -162,7 +162,7 @@ def guest_trial(worker, shipping, old):
     claim = json.loads((shipping/'shipping-worker.json').read_bytes())
     assert claim['msiSha256']==MSI and claim['installRecordSha256']==INSTALL_RECORD and digest(shipping/'runtime.zip')==claim['runtimeSha256']==RUNTIME
     assert digest(shipping/'msi-worker.zip')==claim['workerArchiveSha256']
-    with tempfile.TemporaryDirectory() as temp, historical_zone() as previous:
+    with tempfile.TemporaryDirectory() as temp, historical_zone() as previous_zone:
         root = Path(temp)
         with zipfile.ZipFile(shipping/'runtime.zip') as archive:
             archive.extractall(root/'dotnet')
@@ -173,7 +173,7 @@ def guest_trial(worker, shipping, old):
         assert digest(stub)==claim['observerSha256']
         command = [root/'dotnet/dotnet.exe', 'exec', '--depsfile', root/'msi/ImmichFolderWatch.deps.json',
                    '--runtimeconfig', root/'msi/ImmichFolderWatch.runtimeconfig.json', stub]
-        result = dict(previousZone=previous,zone=ZONE,workerSha256=digest(worker),msi=claim,preflight=pre,shippingSessions=[])
+        result = dict(previousZone=previous_zone,zone=ZONE,workerSha256=digest(worker),msi=claim,preflight=pre,shippingSessions=[])
         for name in ('shipping','rust'):
             folder = root/name
             with receiver() as peer:
@@ -185,6 +185,11 @@ def guest_trial(worker, shipping, old):
         assert all(result['rust']['files'][key]['sha256']==row['sha256'] for key,row in result['shipping']['files'].items())
         if not old:
             assert result['shipping']['originalRequests']==result['rust']['originalRequests'] and result['shipping']['fileTimes']==result['rust']['fileTimes']
+        if previous_worker is not None:
+            from remote_timestamps import observe_upgrade
+            assert not old
+            result['upgrade'] = observe_upgrade(previous_worker, worker, root/'upgrade', result['shipping'],
+                                                read_file_times=native_file_times)
     result['zoneRestored'] = True
     return result
 
@@ -198,9 +203,12 @@ if __name__=='__main__':
     trial=sub.add_parser('run')
     trial.add_argument('worker',type=Path)
     trial.add_argument('--shipping',type=Path,required=True)
-    trial.add_argument('--old',action='store_true')
+    inputs=trial.add_mutually_exclusive_group()
+    inputs.add_argument('--old',action='store_true')
+    inputs.add_argument('--upgrade-from',type=Path)
     args=parser.parse_args()
     if args.operation=='prepare':
         prepare(args.msi.resolve(),args.evidence.resolve(),args.runtime.resolve(),args.sdk.resolve(),args.output.resolve())
     else:
-        print(json.dumps(guest_trial(args.worker.resolve(strict=True),args.shipping.resolve(strict=True),args.old)))
+        print(json.dumps(guest_trial(args.worker.resolve(strict=True),args.shipping.resolve(strict=True),args.old,
+                                     args.upgrade_from.resolve(strict=True) if args.upgrade_from else None)))

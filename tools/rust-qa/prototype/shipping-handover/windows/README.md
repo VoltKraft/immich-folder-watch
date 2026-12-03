@@ -68,7 +68,11 @@ python.exe -B remote_time.py run .\immich-folder-watch-worker.exe --shipping .\s
 The observer uses the Windows Central European time zone in the disposable
 guest. It compares seven originals through a second launch of each worker
 and reads both NTFS time attributes with `GetFileTime`. Add `--old` for
-the previous Rust worker at `8d415dc`.
+the previous Rust worker at `8d415dc`. To test the same files through an
+upgrade, pass the corrected worker as the executable and supply
+`--upgrade-from .\previous\immich-folder-watch-worker.exe` with that earlier
+binary on the test medium. The worker must repair the affected NTFS
+timestamps while retaining file IDs, SQLite row IDs and transfer history.
 
 ## Windows x64 result for 77977c7
 

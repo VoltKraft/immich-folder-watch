@@ -289,7 +289,12 @@ python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$desktop" \
 The GNOME trial waits for the seven committed rows, quits the desktop,
 reopens the same folder and checks the new watcher's completed scan.
 For the previous worker at `8d415dc`, add `--old` to the worker trial to
-observe the four local dates sorting last.
+observe the four local dates sorting last. To exercise an upgrade, supply
+`--upgrade-from "$previous_worker"` to the corrected worker trial with the
+signed assemblies. It downloads all seven photos with the previous worker,
+then opens the same profile twice with the corrected one. The observer
+compares the repaired file times with .NET and checks the physical file and
+SQLite identities, transfer history and original requests across both scans.
 On the [local Windows guest](shipping-handover/windows/README.md#remote-file-dates-on-ntfs),
 use the original MSI reader and compare both native file times.
 
