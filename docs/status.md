@@ -114,10 +114,14 @@ See the [native integration receipt](../tools/rust-qa/windows-local/README.md)
 and `ordinary-dual-9bada23-02/verified.json` (SHA-256
 `f3fdb51cf05b26cd4edf7a94f91c91c85d8803f308719eb796f71a039a3b5815`).
 
-The optional SPDX generator for the standalone integration executable
-refused a witnessed `ifw-http` manifest absent from its 250 compiled
-packages. The compiler and native receipts are available for an offline
-replay. The local portable archives include the reviewed notices.
+The original SPDX generator refused the witnessed `ifw-http` manifest
+because the standalone integration program uses its own HTTP client. The
+corrected generator matched all 250 compiled Windows crates and 338 Linux
+crates to the native compiler receipts. On each host two offline generations
+produced identical SPDX documents and notice ZIPs. The separate Windows
+editor and combined build also passed. The portable product archive still
+uses the earlier reviewed notices. Its executable-specific inventory remains
+open. [Native component results](rust/rw02-combined-sbom.md).
 
 ### Live activity in the open session log
 

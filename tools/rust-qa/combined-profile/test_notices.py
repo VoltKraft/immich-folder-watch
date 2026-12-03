@@ -134,7 +134,8 @@ def check_native(args):
     receipt, digest, files = sbom.read_run(args.input, args.target, args.archive_sha256)
     native_inventory, _, units, _, _ = sbom.verify(receipt, files, args.revision, args.target)
     inventory = source_notices.qualified(native_inventory, args.source_inventory)
-    local = sbom.first_party(args.revision, receipt["sources"])
+    reviewed = {row["name"] + " v" + row["version"] for row in inventory["packages"]}
+    local = sbom.first_party(args.revision, receipt["sources"], units.keys(), reviewed)
     expected = {"repository/LICENSE": sbom.sha(sbom.blob(args.revision, "LICENSE"))}
     with ZipFile(args.notices) as archive:
         manifest = json.loads(archive.read("manifest.json"))

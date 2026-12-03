@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
 import sbom
@@ -79,6 +80,32 @@ class Controls(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Source checksum"):
             sbom.source_matches(b"other", windows_hash, True, "fixture.rs")
 
+    def test_only_the_witnessed_standalone_transport_may_be_absent_from_compilation(self):
+        project = sbom.PROFILE + "/Cargo.toml"
+        transport = "rust/crates/ifw-http/Cargo.toml"
+        workspace = b'[workspace.package]\nversion="1"\nlicense="AGPL-3.0-only"'
+        manifest = b'[package]\nname="ifw-http"\nversion.workspace=true\nlicense.workspace=true'
+        files = {"rust/Cargo.toml": workspace, project: manifest.replace(b"ifw-http", b"fixture"), transport: manifest}
+        def select(compiled, reviewed=()):
+            hashes = {path: sbom.sha(data) for path, data in files.items()}
+            with patch.object(sbom, "blob", side_effect=lambda revision, path: files[path]):
+                return sbom.first_party("revision", hashes, set(compiled), set(reviewed))
+
+        self.assertEqual(set(select(["fixture v1"])), {"fixture v1"})
+        active = select(["fixture v1", "ifw-http v1"])["ifw-http v1"]
+        self.assertEqual((active["licenseDeclared"], active["licenseConcluded"]), ("AGPL-3.0-only", "AGPL-3.0-only"))
+        self.assertIn(sbom.sha(manifest), active["sourceInfo"])
+        for path, data in (("rust/crates/another/Cargo.toml", manifest),
+                           (transport, manifest.replace(b"ifw-http", b"unrelated")),
+                           (transport, manifest.replace(b"license.workspace=true", b'license="MIT"'))):
+            with self.subTest(path=path, data=data), patch.dict(files, {path: data}):
+                with self.assertRaisesRegex(ValueError, "Unexpected uncompiled"):
+                    select(["fixture v1"])
+        with self.assertRaisesRegex(ValueError, "Unreviewed or missing"):
+            select(["fixture v1", "missing v1"])
+        with self.assertRaisesRegex(ValueError, "Unreviewed or missing"):
+            select(["fixture v1", "ifw-http v1"], ["ifw-http v1"])
+
 
 def check_build(args):
     case = unittest.TestCase()
@@ -95,6 +122,14 @@ def check_build(args):
     packages = {p["SPDXID"]: p for p in doc["packages"]}
     cargo = {k: v for k, v in packages.items() if k.startswith("SPDXRef-Cargo-")}
     case.assertEqual(len(cargo), receipt["native"]["compilerUnits"]["packages"])
+    case.assertEqual({p["name"] + " v" + p["versionInfo"] for p in cargo.values()},
+                     {u["package"] for u in json.loads(files["compiler-units.json"])["units"]})
+    transport = "rust/crates/ifw-http/Cargo.toml"
+    if transport in receipt["sources"]:
+        altered = copy.deepcopy(receipt)
+        altered["sources"][transport] = "0" * 64
+        with case.assertRaisesRegex(ValueError, "Source checksum"):
+            sbom.verify(altered, files, args.revision, args.target)
     case.assertEqual(packages[sbom.BINARY]["checksums"][0]["checksumValue"], receipt["native"]["binarySha256"])
     case.assertEqual(len([k for k in packages if k.startswith("SPDXRef-Font-")]), 5)
     case.assertEqual(packages["SPDXRef-SQLiteSource"]["licenseConcluded"], "blessing")

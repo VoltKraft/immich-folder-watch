@@ -29,7 +29,46 @@ python3 -B tools/rust-qa/combined-profile/test_sbom.py --target "$target" \
 
 For an existing native combined run directory containing `result.json`, pass that directory to `--input` and omit `--archive-sha256`. Both paths authenticate the same input schema and emit identical content. ZIP mode verifies the published digest before accessing the archive. Directory mode trusts the supplied runner receipt for the measured executable hash. Both modes verify every indexed output, the revision's source witnesses, the canonical source inventory, the target graph and the original notice files. The checker rebuilds the host/target compiler units and link directives from the original Cargo JSON log. [Combined source review](../../tools/rust-qa/combined-profile/review.json) · [Compiler verification](../../tools/rust-qa/combined-profile/units.py)
 
-The stand-alone command `python3 -B tools/rust-qa/combined-profile/test_sbom.py` exercises six small offline controls. Supplying a native input also exercises its package, build-role, link, font, license and platform assertions, both forms of inventory tampering, altered compiler-unit ownership, wrong source revision and wrong target. The optional `--schema PATH` on this test command uses the locally installed Python `jsonschema` validator and checks the schema file's SHA-256 first. The pinned official SPDX 2.3.1 schema digest is `4126dc29f15e92feec92e9622f4939131ad58b125d6f578aa93e980a6e6f3212`. [Test controls](../../tools/rust-qa/combined-profile/test_sbom.py) · [Official JSON schema](https://raw.githubusercontent.com/spdx/spdx-spec/v2.3.1/schemas/spdx-schema.json)
+The stand-alone command `python3 -B tools/rust-qa/combined-profile/test_sbom.py` exercises seven small offline controls. Supplying a native input also exercises its package, build-role, link, font, license and platform assertions, both forms of inventory tampering, altered compiler-unit ownership, wrong source revision and wrong target. The optional `--schema PATH` on this test command uses the locally installed Python `jsonschema` validator and checks the schema file's SHA-256 first. The pinned official SPDX 2.3.1 schema digest is `4126dc29f15e92feec92e9622f4939131ad58b125d6f578aa93e980a6e6f3212`. [Test controls](../../tools/rust-qa/combined-profile/test_sbom.py) · [Official JSON schema](https://raw.githubusercontent.com/spdx/spdx-spec/v2.3.1/schemas/spdx-schema.json)
+
+## Native x64 development builds at `9bada23`
+
+The standalone assessment witnesses the `ifw-http` manifest and its sources for
+its transport review. Its executable links its own transport. The SPDX and
+notice generators verify the witnessed Git blobs and include precisely the
+Cargo packages present in the native compiler log. A compiled `ifw-http`
+receives the repository license and the hash of its own manifest. An unexpected
+uncompiled first-party manifest stops report generation. [Graph selection](../../tools/rust-qa/combined-profile/graphs.py) · [Compiler checks](../../tools/rust-qa/combined-profile/test_sbom.py).
+
+On Linux x64 and Windows x64, the original generator at
+`9bada23ad51689aae294893df9334efcd113e498` refused the
+`ifw-http` manifest. The corrected documents passed the pinned SPDX 2.3.1
+schema and reproduced byte for byte with their notice ZIPs. Both standalone
+receipts verify 159 Git sources, including the 17 transport witnesses.
+The Linux receipt verifies 29 native outputs. The Windows receipt verifies 23.
+The portable desktop and worker remain separate deliverables under the
+[product acceptance criteria](acceptance.md).
+
+| Native development build | Compiled Cargo packages | SPDX packages / relationships | Notice ZIP entries |
+| --- | ---: | ---: | ---: |
+| Linux x64 standalone combined | 338 | 447 / 1,067 | 1,805 |
+| Windows x64 standalone combined | 250 | 258 / 615 | 1,517 |
+| Windows x64 ordinary editor and combined | 255 | 294 / 692 | 1,537 |
+
+The native Linux build ran the SQLite, YAML, drawing and transport tests,
+the five legacy upload cases, Clippy and the offline relink. Its 403 compiler
+units identified all 338 Cargo packages in both the SPDX and notice manifest.
+Generating the SPDX document from the native directory and from its receipt ZIP
+reproduced SHA-256 `b4cefeaa19296fbf12a03caeecff075a1d6fad3206b7cc0722e65415fc2d4052`.
+The notice ZIP reproduced SHA-256 `cf3206a3699ef86d27802916e234f591d34d7a75ef34f9a93e0f2d3c7eceaa8e`.
+The inputs and checked outputs are recorded in
+`artifacts/rust/prototype/9bada23/component-reports/linux-x64/verified.json`.
+
+The two Windows SPDX SHA-256 values are `6ce19ae93ed3368e09e4a8b65faeef90684cfd78ec0b88a60a97a36573674fc5`
+and `594e3cca685da3ed419d1b55a29a0c9d35555a0e49c680f7fc54cfc819b4c2c6`, respectively.
+The Windows input and output checks are retained in
+`artifacts/rust/prototype/9bada23/windows-sbom/{inputs-verified,verified}.json`.
+[Windows compiler archives](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47049156412).
 
 ## Evidence and interpretation
 

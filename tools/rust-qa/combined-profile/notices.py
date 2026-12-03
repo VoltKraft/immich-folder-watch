@@ -156,9 +156,8 @@ def assemble(receipt, receipt_sha, files, revision, target, archive_sha, supplem
     inventory = source_notices.qualified(inventory, supplemental)
     reuse = source_notices.protocol_license_texts(inventory, units)
     reviewed = {row["name"] + " v" + row["version"]: row for row in inventory["packages"]}
-    local = sbom.first_party(revision, receipt["sources"])
-    require(local.keys() <= units.keys() and root in local and not (local.keys() & reviewed.keys()),
-            "Inconsistent first-party package identities")
+    local = sbom.first_party(revision, receipt["sources"], units.keys(), reviewed.keys())
+    require(root in local, "Missing first-party root manifest")
     executable, = (u["targetName"] for u in units[root] if "bin" in u["kinds"] and target in u["compiledFor"])
     manifest = {"format": 2, "scope": "Combined development executable", "revision": revision, "target": target,
                 "executable": executable + (".exe" if "windows" in target else ""),

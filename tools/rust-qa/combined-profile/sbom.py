@@ -333,7 +333,7 @@ def external_package(key, row, extracted):
     return entry
 
 
-def first_party(revision, witnesses):
+def first_party(revision, witnesses, compiled, reviewed):
     workspace = tomllib.loads(blob(revision, "rust/Cargo.toml").decode())["workspace"]["package"]
     result = {}
     for path in witnesses:
@@ -344,9 +344,16 @@ def first_party(revision, witnesses):
             return workspace[name] if fields[name] == {"workspace": True} else fields[name]
         name, version, license_id = fields["name"], field("version"), field("license")
         key = name + " v" + version
+        if key not in compiled:
+            # The source selection also audits the standalone transport, which uses this crate.
+            require((path, name, license_id) == ("rust/crates/ifw-http/Cargo.toml", "ifw-http", "AGPL-3.0-only"),
+                    "Unexpected uncompiled first-party manifest: " + path)
+            continue
+        require(key not in result, "Duplicate first-party manifest: " + key)
         entry = package(ident("Cargo", key), name, "SOURCE", license_id, license_id)
         entry.update(versionInfo=version, sourceInfo=f"Git {revision}, {path}, witnessed SHA-256 {witnesses[path]}")
         result[key] = entry
+    require(result.keys() == compiled - reviewed, "Unreviewed or missing first-party package identity")
     return result
 
 
@@ -398,8 +405,8 @@ def assemble(receipt, result_hash, files, revision, target, supplemental=None):
     inventory = source_notices.qualified(inventory, supplemental)
     reuse = source_notices.protocol_license_texts(inventory, units)
     checked = {p["name"] + " v" + p["version"]: p for p in inventory["packages"]}
-    local = first_party(revision, receipt["sources"])
-    require(local.keys() <= units.keys() and root in local, "Incomplete first-party source manifest set")
+    local = first_party(revision, receipt["sources"], units.keys(), checked.keys())
+    require(root in local, "Missing first-party root manifest")
     entries, extracted, edges = [], {}, set()
     for key, compiled in sorted(units.items()):
         if key in local:
