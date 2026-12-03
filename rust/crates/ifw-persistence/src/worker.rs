@@ -131,7 +131,7 @@ enum Job {
         LegacyTextProfile,
         Reply<()>,
     ),
-    MoveMapping(Box<(ValidatedEntry, ValidatedEntry)>, Reply<()>),
+    MoveMappings(Vec<(ValidatedEntry, ValidatedEntry)>, Reply<()>),
     DeleteMapping(MappingFile, Reply<bool>),
     WriteRepair(Box<repair_write::Write>, Reply<()>),
 }
@@ -208,7 +208,16 @@ impl StorageHandle {
         expected: ValidatedEntry,
         target: ValidatedEntry,
     ) -> Result<Receipt<()>, SubmitError> {
-        self.try_submit(|reply| Job::MoveMapping(Box::new((expected, target)), reply))
+        self.try_move_mappings(vec![(expected, target)])
+    }
+
+    /// Move synchronized mappings in one source together. All expected rows,
+    /// destination keys and repair journals are checked before the first update.
+    pub fn try_move_mappings(
+        &self,
+        entries: Vec<(ValidatedEntry, ValidatedEntry)>,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| Job::MoveMappings(entries, reply))
     }
 
     /// Delete the selected database mapping, returning whether it existed.
@@ -564,13 +573,10 @@ impl StorageWorker {
                                 ),
                             )
                         }
-                        Job::MoveMapping(entries, reply) => {
+                        Job::MoveMappings(entries, reply) => {
                             proof = None;
                             read_proof = None;
-                            write_result(
-                                reply,
-                                crate::mapping::relocate(db, &entries.0, &entries.1, mode),
-                            )
+                            write_result(reply, crate::mapping::relocate(db, &entries, mode))
                         }
                     };
                     if failed_write {

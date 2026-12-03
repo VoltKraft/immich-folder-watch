@@ -477,6 +477,18 @@ pub(super) fn require_bounded_indexes(db: &Connection) -> Result<(), HistoryErro
     }
 }
 
+/// Batch rekeys also seek the journal's primary index. Bound its neighboring
+/// keys across all accounts before allowing those seeks in this transaction.
+pub(super) fn require_bounded_journal_index(db: &Connection) -> Result<(), HistoryError> {
+    let sql = format!(
+        "SELECT EXISTS(SELECT 1 FROM main.sync_timestamp_repairs NOT INDEXED WHERE {PRIMARY_WIDTH})"
+    );
+    if db.query_one(&sql, [SQL_IDENTITY_BYTES], |r| r.get::<_, bool>(0))? {
+        return Err(HistoryError::MappingReadLimit);
+    }
+    Ok(())
+}
+
 fn seek_file(
     db: &Connection,
     source: &MappingSource,

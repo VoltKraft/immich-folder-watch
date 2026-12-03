@@ -247,6 +247,107 @@ fn move_mapping_rolls_back_busy_commit_and_rejects_stale_or_occupied_targets() {
 }
 
 #[test]
+fn folder_rekey_preserves_rows_and_rolls_back_the_entire_batch() {
+    let fixture = Database::with_sql(native_fixture!("sensitive.sql"));
+    let db = fixture.open();
+    db.pragma_update(None, "journal_mode", "DELETE").unwrap();
+    db.busy_timeout(Duration::ZERO).unwrap();
+    let reader = fixture.open();
+    let worker = StorageWorker::start_with_path_mode(db, MappingPathMode::Sensitive).unwrap();
+    let handle = worker.handle();
+    let entry = |name| encode(mapping("an earlier album", name));
+    let pairs = || {
+        vec![
+            (entry("old/a.jpg"), entry("new/a.jpg")),
+            (entry("old/b.jpg"), entry("new/b.jpg")),
+        ]
+    };
+    for (before, _) in pairs() {
+        handle.try_upsert_mapping(before).unwrap().wait().unwrap();
+    }
+    let original = state_rows(&reader, "sync_entries");
+    let unrelated = controls(&reader);
+    let apply = |batch| handle.try_move_mappings(batch).unwrap().wait();
+    let mut stale = pairs();
+    stale[1].0 = entry("old/missing.jpg");
+    assert!(apply(stale).is_err());
+    // Both destinations look vacant in the preflight. The second update
+    // fails on the unique index and must roll back the first update.
+    let mut duplicate_target = pairs();
+    duplicate_target[1].1 = duplicate_target[0].1.clone();
+    assert!(apply(duplicate_target).is_err());
+    assert_eq!(state_rows(&reader, "sync_entries"), original);
+    reader.execute_batch("BEGIN").unwrap();
+    assert_eq!(state_rows(&reader, "sync_entries"), original);
+    assert_eq!(
+        apply(pairs()),
+        Err(ReceiptError::History(HistoryError::Busy))
+    );
+    reader.execute_batch("ROLLBACK").unwrap();
+    assert_eq!(state_rows(&reader, "sync_entries"), original);
+    apply(pairs()).unwrap();
+    let final_rows = state_rows(&reader, "sync_entries");
+    assert_eq!(final_rows.len(), original.len());
+    for (mut before, after) in original.into_iter().zip(final_rows) {
+        // The helper returns ROWID followed by the shipping table columns.
+        if before[1] == Value::Text("an earlier album".into()) {
+            for index in [4, 5] {
+                let Value::Text(text) = &mut before[index] else {
+                    panic!("expected path text")
+                };
+                *text = text.replacen("old", "new", 1);
+            }
+        }
+        assert_eq!(before, after);
+    }
+    assert_eq!(controls(&reader), unrelated);
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 3);
+}
+
+#[test]
+fn folder_rekey_refuses_an_orphan_repair_at_a_later_destination() {
+    let fixture = Database::with_sql(native_fixture!("sensitive.sql"));
+    let reader = fixture.open();
+    let (account, source, reserved): (String, String, String) = reader
+        .query_one(
+            "SELECT account_scope,source_key,relative_path_key FROM sync_timestamp_repairs",
+            [],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .unwrap();
+    reader.execute("DELETE FROM sync_entries WHERE account_scope=?1 AND source_key=?2 AND relative_path_key=?3",
+        params![account, source, reserved]).unwrap();
+    let worker =
+        StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Sensitive).unwrap();
+    let handle = worker.handle();
+    let entry = |name| {
+        let mut raw = mapping(&account, name);
+        raw.source_path = Some(source.clone());
+        encode(raw)
+    };
+    let moves = vec![
+        (entry("old-a.jpg"), entry("new-a.jpg")),
+        (entry("old-b.jpg"), entry(&reserved)),
+    ];
+    for (before, _) in &moves {
+        handle
+            .try_upsert_mapping(before.clone())
+            .unwrap()
+            .wait()
+            .unwrap();
+    }
+    let rows = state_rows(&reader, "sync_entries");
+    let other = controls(&reader);
+    assert_eq!(
+        handle.try_move_mappings(moves).unwrap().wait(),
+        Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+    );
+    assert_eq!(state_rows(&reader, "sync_entries"), rows);
+    assert_eq!(controls(&reader), other);
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 1);
+}
+
+#[test]
 fn upserts_preserve_physical_identity_and_keep_transfer_clocks_and_pending_journals() {
     for (mode, schema) in [
         (MappingPathMode::Sensitive, native_fixture!("sensitive.sql")),
