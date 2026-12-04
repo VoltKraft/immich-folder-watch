@@ -48,7 +48,7 @@ def retain(*paths):
 
 def msi(stage):
     result = RUNTIME / ('msi-' + stage + '.json')
-    if not result.exists() and stage in ('remove', 'reinstall'):
+    if not result.exists() and stage in ('remove', 'reinstall', 'remove-again'):
         (WORK / ('msi-' + stage + '.request')).touch(exist_ok=True)
     end = time.monotonic() + 160
     while not result.exists():
@@ -60,8 +60,9 @@ def msi(stage):
         time.sleep(.25)
     data = json.loads(result.read_bytes())
     assert data['stage'] == stage and data['exitCode'] == 0 and data['msiSha256'] == MSI
-    assert data['imagePresent'] is (stage != 'remove')
-    if stage == 'remove':
+    removed = stage in ('remove', 'remove-again')
+    assert data['imagePresent'] is (not removed)
+    if removed:
         assert data['productState'] == -1 and data['wpfSha256'] in (None, {})
     else:
         assert data['productState'] == 5 and data['wpfSha256'] == TRIAL['WPF_HASH']
@@ -120,7 +121,7 @@ def visible_clock(process, stamp):
     return TRIAL['WINDOWS']['run_ps'](script, env=dict(os.environ, IFW_WPF_PID=str(process.pid), IFW_WPF_STAMP=stamp))
 
 
-def seal(seed, editor):
+def seal(seed, editor, *, capture_login=False):
     # An unconfirmed entry/retry runs on the same stopped donor with an empty import destination.
     assert TRIAL['fingerprints']() == seed['files'] and not TRIAL['APP'].exists()
     retain(DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT'], GUIDED['PHOTO'])
@@ -133,7 +134,8 @@ def seal(seed, editor):
         assert clock(rows) > clock(seed['before']) and server.uploads == [GUIDED['NEW']]
         uploads = {'import': bodies(server)}
         server.uploads.clear()
-        reopened = GUIDED['observe']('reopen', editor, clock(rows))
+        token = TRIAL['digest'](GUIDED['CLAIM']) if capture_login else None
+        reopened = GUIDED['observe']('reopen', editor, clock(rows), capture_login=token)
         again = TRIAL['rows'](ACTIVE, stopped=True)
         assert rows == again and not server.uploads
         uploads['reopen'] = bodies(server)
@@ -214,7 +216,8 @@ def main():
     spec = json.loads((disk / 'manifest.json').read_bytes())
     revision = editor.with_name('REVISION.txt').read_text(encoding='ascii').strip()
     hashes = {p.name: TRIAL['digest'](p) for p in (editor, worker)}
-    assert spec['mode'] == 'guided-handover' and spec['sourceRevision'] == revision and spec['packageExecutables'] == hashes
+    assert spec['mode'] in ('guided-handover', 'guided-repeat') and spec['sourceRevision'] == revision and spec['packageExecutables'] == hashes
+    repeat = spec['mode'] == 'guided-repeat'
     descriptor = dict(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=hashes)
     if not STATE.exists():
         assert not any(p.exists() for p in (SOURCE, AREA, DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT']))
@@ -245,7 +248,7 @@ def main():
 
     rejection = saved('rejection', reject)
     removal = msi('remove')
-    switched = saved('rust', lambda: seal(seed, editor))
+    switched = saved('rust', lambda: seal(seed, editor, capture_login=repeat))
     reinstalled = msi('reinstall')
     retained = AREA / 'original-shipping-profile'
 
@@ -259,12 +262,12 @@ def main():
         return returned_visit(seed, switched['restoredRows'], add_witness=True)
 
     returned = saved('returned', return_to_wpf)
-    reopened = returned_visit(seed, returned['after'], add_witness=False)
+    reopened = saved('wpf-reopened', lambda: returned_visit(seed, returned['after'], add_witness=False))
     donor_after = {name:[(retained / name).stat().st_ino,TRIAL['digest'](retained / name)] for name in seed['files']}
     assert donor_after == seed['files'] and TRIAL['rows'](retained, stopped=True) == seed['before']
     assert switched['rustRows'] == TRIAL['rows'](ACTIVE, stopped=True)
     assert original == GUIDED['photo'](MEDIA / 'from-dotnet.jpg') and switched['photo'] == GUIDED['photo'](GUIDED['PHOTO'])
-    report = dict(**descriptor, standardUser=True, architecture=platform.machine(), wpfSha256=TRIAL['digest'](TRIAL['APP']),
+    report = dict(**descriptor, standardUser=True, architecture=platform.machine(), wpfSha256=reinstalled['wpfSha256'],
                   source=str(SOURCE), destination=str(DEST), msi=dict(install=installation, remove=removal, reinstall=reinstalled),
                   donorBefore=seed['files'], donorAfter=donor_after, claim=switched['claim'], claimSha256=switched['claimSha256'],
                   checkpoint=switched['checkpoint'], checkpointSequences=switched['checkpointSequences'], restoredCopy=switched['restoredCopy'],
@@ -275,6 +278,10 @@ def main():
                   photos={'seed':original, 'rust':switched['photo'], 'return':GUIDED['photo'](WITNESS_PATH)},
                   uploads={'seed':seed['uploads'], 'reject':rejection['uploads'], **switched['uploads'],
                            'return':returned['uploads'], 'wpfReopen':reopened['uploads']})
+    if repeat:
+        report['msi']['remove-again'] = msi('remove-again')
+        follow = runpy.run_path(str(HERE / 'repeat_import.py'))
+        report['repeat'] = follow['fresh'](report, seed['port'], editor, saved)
     args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 
 

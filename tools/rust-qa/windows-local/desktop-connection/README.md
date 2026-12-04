@@ -71,7 +71,7 @@ After the standard account confirms that the credential medium is gone,
 the second private QMP Unix socket. `click X Y` addresses the original
 pixel coordinates and `key alt-tab` selects a window through Windows.
 
-If the UI observer exits with an error, inspect `observer-failure-N.json`
+If the connection-history observer exits with an error, inspect `observer-failure-N.json`
 while the supervisor continues to enforce the resource limits. After correcting
 the four observer inputs in the checkout, create an empty `retry-ui` file in
 the printed scratch directory within four minutes. Each retry mounts a
@@ -150,3 +150,15 @@ seven fractional digits of the account clock in each transfer record.
 An observer retry resumes the successful guided phases on the same NTFS
 volume. Read the native startup, import, transfer and return results together
 with the installation receipt, guest shutdown and RAM-disk cleanup.
+
+### Second import after a WPF transfer
+
+Use the same command with `--trial guided-repeat` and a new evidence
+directory. This runs the entire first switch and return on a fresh NTFS
+volume. After WPF uploads the third photo and quits, the standard account
+requests one final uninstall of the original MSI. Only the read-only setup
+medium selects this additional `remove-again` stage during provisioning.
+The host verifies all four MSI operations against the guest's serial records.
+Follow the [second guided import](../../prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf)
+to compare the original Rust profile, the WPF account clock and the next
+upload across another ordinary Rust restart.

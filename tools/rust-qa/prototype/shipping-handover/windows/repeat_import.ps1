@@ -1,57 +1,98 @@
 $gui=$env:IFW_LAUNCH_GUI
 $mode=$env:IFW_REPEAT_MODE
-$app=Start-Editor ''
+$app=if($mode -ceq 'stale'){
+    Start-Process -FilePath $env:IFW_REPEAT_LOGIN_TARGET -ArgumentList $env:IFW_REPEAT_LOGIN_ARGS -PassThru
+}else{Start-Editor ''}
 try {
-    $launch=Get-CimInstance Win32_Process -Filter ('ProcessId = '+$app.Id)
-    if($launch.ExecutablePath -ine $gui -or $launch.CommandLine -match '\s--profile(?:\s|$)'){throw 'Expected ordinary desktop launch'}
     $held=$app.Handle
+    $launch=Get-CimInstance Win32_Process -Filter ('ProcessId = '+$app.Id)
+    if($launch.ExecutablePath -ine $gui){throw 'Wrong executable for the Windows profile switch'}
+    if($mode -ceq 'stale'){
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class RepeatLoginArguments {
+    [DllImport("shell32.dll", CharSet=CharSet.Unicode, ExactSpelling=true, SetLastError=true)]
+    private static extern IntPtr CommandLineToArgvW(string command, out int count);
+    [DllImport("kernel32.dll")]
+    private static extern IntPtr LocalFree(IntPtr block);
+    public static string[] Parse(string command) {
+        int count;
+        var argv=CommandLineToArgvW(command, out count);
+        if(argv==IntPtr.Zero) throw new System.ComponentModel.Win32Exception();
+        try {
+            var args=new string[count];
+            for(int i=0;i<count;i++) args[i]=Marshal.PtrToStringUni(Marshal.ReadIntPtr(argv, i*IntPtr.Size));
+            return args;
+        } finally { LocalFree(argv); }
+    }
+}
+'@
+        $actualArgs=[RepeatLoginArguments]::Parse($launch.CommandLine)
+        $wantedArgs=[RepeatLoginArguments]::Parse(('"'+$env:IFW_REPEAT_LOGIN_TARGET+'" '+$env:IFW_REPEAT_LOGIN_ARGS))
+        if($actualArgs.Count -ne $wantedArgs.Count -or $actualArgs[0] -ine $env:IFW_REPEAT_LOGIN_TARGET){
+            throw ("Windows login argument count or executable differs: "+$launch.CommandLine+" / "+$env:IFW_REPEAT_LOGIN_ARGS)
+        }
+        for($i=1;$i -lt $wantedArgs.Count;$i++){
+            if($actualArgs[$i] -cne $wantedArgs[$i]){throw ("Different Windows login argument "+$i+": "+$actualArgs[$i]+" / "+$wantedArgs[$i])}
+        }
+    }elseif($launch.CommandLine -match '\s--profile(?:\s|$)'){throw 'Expected ordinary desktop launch'}
     $r=@{pid=$app.Id;mode=$mode;command=$launch.CommandLine}
+    if($mode -ceq 'stale'){$r.loginArgv=$actualArgs}
     $startup=[Environment]::GetFolderPath('Startup')
     $shell=New-Object -ComObject WScript.Shell
     $r.startupLinks=@(Get-ChildItem -LiteralPath $startup -Filter 'Immich Folder Watch Prototype *.lnk' | ForEach-Object {
         $link=$shell.CreateShortcut($_.FullName)
         @{name=$_.Name;target=$link.TargetPath;arguments=$link.Arguments}
     })
-    if($mode -ceq 'old'){
-        $heading=Wait-Label $app @('Could not open the saved profile',$env:IFW_REPEAT_ERROR) -Exact
-        $detail=Wait-Label $app @('changed since handover')
-        $null=Wait-Label $app @('Try again','Erneut versuchen') -Exact
+    if($mode -in 'old','stale'){
+        $heading=Wait-LabelText $app @('Could not open the saved profile',$env:IFW_REPEAT_ERROR) -Exact
+        $reason=if($mode -ceq 'old'){'changed since handover'}else{'reserved for an earlier import'}
+        $detail=Wait-LabelText $app @($reason)
+        $null=Wait-LabelText $app @('Try again','Erneut versuchen') -Exact
         if(@(Watcher $app).Count -ne 0){throw 'Blocked profile launched a watcher'}
-        $r.heading=$heading.Current.Name
-        $r.detail=$detail.Current.Name
+        $r.heading=$heading
+        $r.detail=$detail
+        $r.watcherCount=@(Watcher $app).Count
     }
     if($mode -in 'cancel','confirm'){
-        $heading=Wait-Label $app @('Import the updated .NET profile?',$env:IFW_REPEAT_TITLE) -Exact
-        $previousLabel=Wait-Label $app @('Previous Rust profile','Bisheriges Rust-Profil') -Exact
-        $from=Wait-Label $app @($env:IFW_REPEAT_SOURCE) -Exact
-        $previous=Wait-Label $app @($env:IFW_REPEAT_PREVIOUS) -Exact
-        $to=Wait-Label $app @($env:IFW_REPEAT_DEST) -Exact
-        $confirm=Wait-Label $app @('Import updated profile',$env:IFW_REPEAT_CONFIRM) -Exact
+        $heading=Wait-LabelText $app @('Import the updated .NET profile?',$env:IFW_REPEAT_TITLE) -Exact
+        $previousLabel=Wait-LabelText $app @('Previous Rust profile','Bisheriges Rust-Profil') -Exact
+        $from=Wait-LabelText $app @($env:IFW_REPEAT_SOURCE) -Exact
+        $previous=Wait-LabelText $app @($env:IFW_REPEAT_PREVIOUS) -Exact
+        $to=Wait-LabelText $app @($env:IFW_REPEAT_DEST) -Exact
+        $confirm=Wait-LabelText $app @('Import updated profile',$env:IFW_REPEAT_CONFIRM) -Exact
         if(@(Watcher $app).Count -ne 0 -or (Test-Path -LiteralPath $env:IFW_REPEAT_DEST)){throw 'Unconfirmed import created a watcher or destination'}
-        $r.prompt=@{heading=$heading.Current.Name;previousLabel=$previousLabel.Current.Name;source=$from.Current.Name;
-                    previous=$previous.Current.Name;destination=$to.Current.Name;confirm=$confirm.Current.Name}
-        if($mode -ceq 'confirm'){Click-Label $app @($confirm.Current.Name)}
+        $r.prompt=@{heading=$heading;previousLabel=$previousLabel;source=$from;
+                    previous=$previous;destination=$to;confirm=$confirm}
+        $r.watcherCount=@(Watcher $app).Count
+        if($mode -ceq 'confirm'){
+            if($env:IFW_REPEAT_FRESH -eq '1'){
+                $button=Wait-Label $app @($confirm) -Exact
+                $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+            }else{Click-Label $app @($confirm)}
+        }
     }
     if($mode -in 'confirm','arrival','reopen'){
         $count=if($mode -ceq 'reopen'){4}else{3}
-        $clock=Wait-Label $app @($env:IFW_REPEAT_CLOCK)
-        $scan=Wait-Label $app @("$count unchanged")
-        if(-not $scan.Current.Name.Contains('0 uploaded')){throw 'Repeated a previously mapped original'}
+        $clock=Wait-LabelText $app @($env:IFW_REPEAT_CLOCK)
+        $scan=Wait-LabelText $app @("$count unchanged")
+        if(-not $scan.Contains('0 uploaded')){throw 'Repeated a previously mapped original'}
         $watch=@(Watcher $app)
         if($watch.Count -ne 1 -or -not $watch[0].CommandLine.Contains($env:IFW_REPEAT_DEST)){throw 'The watcher did not use the updated destination'}
         $r.watcher=@{pid=$watch[0].ProcessId;command=$watch[0].CommandLine}
-        $r.clock=$clock.Current.Name
-        $r.scan=$scan.Current.Name
+        $r.clock=$clock
+        $r.scan=$scan
         if($mode -ceq 'arrival'){
             $photo=[Convert]::FromBase64String($env:IFW_REPEAT_BYTES)
             $f=[IO.File]::Open($env:IFW_REPEAT_FILE,[IO.FileMode]::CreateNew,[IO.FileAccess]::Write,[IO.FileShare]::None)
             try{$f.Write($photo,0,$photo.Length);$f.Flush($true)}finally{$f.Dispose()}
-            $updated=Wait-Label $app @('1 uploaded')
-            $r.arrival=$updated.Current.Name
+            $updated=Wait-LabelText $app @('1 uploaded')
+            $r.arrival=$updated
         }
     }
     $r.hwnd=$app.MainWindowHandle.ToInt64()
-    Click-Label $app @('Quit','Beenden')
+    if($env:IFW_REPEAT_FRESH -eq '1'){Quit-Editor $app}else{Click-Label $app @('Quit','Beenden')}
     $r.exit=[NativeEditor]::ExitCode($held,15000)
     if($r.exit -ne 0){throw 'The ordinary editor did not exit after Quit'}
     $r|ConvertTo-Json -Compress -Depth 4

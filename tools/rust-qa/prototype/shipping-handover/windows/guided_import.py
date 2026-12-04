@@ -19,7 +19,7 @@ CLAIM = REGISTRY/'installed-profile-v1.json'
 PHOTO = MEDIA/'guided-rust.jpg'
 
 
-def observe(mode, gui, clock, *, quit_on_refusal=False):
+def observe(mode, gui, clock, *, quit_on_refusal=False, capture_login=None):
     env = dict(os.environ,IFW_LAUNCH_CASE=mode,IFW_LAUNCH_GUI=str(gui),IFW_GUIDED_CLOCK=clock,
                IFW_GUIDED_SOURCE=str(SOURCE),IFW_GUIDED_DEST=str(DEST),IFW_GUIDED_DEFAULT=str(DEFAULT),
                IFW_GUIDED_REGISTRY=str(REGISTRY),IFW_GUIDED_NEW=str(PHOTO),IFW_GUIDED_PHOTO=base64.b64encode(NEW).decode(),
@@ -27,6 +27,9 @@ def observe(mode, gui, clock, *, quit_on_refusal=False):
                IFW_GUIDED_CONTINUE='Ohne Übernahme fortfahren', IFW_GUIDED_DEST_LABEL='Ziel für das Rust-Profil')
     if quit_on_refusal:
         env['IFW_GUIDED_QUIT_ON_REFUSAL'] = '1'
+    if capture_login:
+        env['IFW_LAUNCH_SELECTION'] = capture_login
+        env['IFW_GUIDED_CAPTURE_LOGIN'] = '1'
     controls = (HERE/'launch_controls.ps1').read_text(encoding='ascii')
     observer = (HERE/'guided_import.ps1').read_text(encoding='ascii')
     return TRIAL['WINDOWS']['run_ps'](EDITOR + controls + observer,env=env,timeout=140)

@@ -2,32 +2,6 @@ $ErrorActionPreference='Stop'
 $gui=$env:IFW_LAUNCH_GUI
 $mode=$env:IFW_LAUNCH_CASE
 $profile=$env:IFW_LAUNCH_PROFILE
-function Check-StartupLink([Diagnostics.Process]$app){
-    $folder=[Environment]::GetFolderPath('Startup')
-    $pattern='Immich Folder Watch Prototype *.lnk'
-    $existing=@(Get-ChildItem -LiteralPath $folder -Filter $pattern | ForEach-Object {$_.FullName})
-    Click-Label $app @('Einstellungen','Settings')
-    $labels=@('Bei Anmeldung im Hintergrund starten','Start in background at login')
-    Click-Label $app $labels
-    $end=(Get-Date).AddSeconds(10)
-    do {
-        $new=@(Get-ChildItem -LiteralPath $folder -Filter $pattern | Where-Object {$_.FullName -notin $existing})
-        if($new.Count -ne 1){Start-Sleep -Milliseconds 120}
-    } until($new.Count -eq 1 -or (Get-Date) -ge $end)
-    if($new.Count -ne 1){throw 'Imported-profile startup shortcut was not created'}
-    $entry=$new[0]
-    $shell=New-Object -ComObject WScript.Shell
-    $actual=$shell.CreateShortcut($entry.FullName)
-    $expected='--autostart --profile "'+$profile+'" --expect-profile '+$env:IFW_LAUNCH_SELECTION
-    if($actual.TargetPath -ine $gui -or $actual.Arguments -cne $expected -or
-       $actual.Description -cne 'Immich Folder Watch Rust prototype autostart'){throw 'Incorrect imported-profile startup command'}
-    $observed=@{name=$entry.Name;target=$actual.TargetPath;arguments=$actual.Arguments}
-    Click-Label $app $labels
-    $end=(Get-Date).AddSeconds(8)
-    while([IO.File]::Exists($entry.FullName) -and (Get-Date) -lt $end){Start-Sleep -Milliseconds 100}
-    if([IO.File]::Exists($entry.FullName)){throw 'Disabling startup kept the registered shortcut'}
-    return $observed
-}
 function Secondary([string]$path){
     $next=Start-Editor $path
     try{

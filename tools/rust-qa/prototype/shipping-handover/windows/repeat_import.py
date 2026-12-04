@@ -34,15 +34,144 @@ def selected(worker, *args, refused=False):
     return json.loads(result.stdout)
 
 
-def observe(gui, mode, destination=None, clock=''):
+def observe(gui, mode, destination=None, clock='', *, previous=PREVIOUS, fresh_desktop=False, login=None):
     editor = runpy.run_path(str(trial['PROTO'] / 'windows_editor.py'))['EDITOR_INPUT']
     script = editor + (HERE/'launch_controls.ps1').read_text(encoding='ascii') + (HERE/'repeat_import.ps1').read_text(encoding='ascii')
     env = dict(os.environ, IFW_LAUNCH_GUI=str(gui), IFW_REPEAT_MODE=mode, IFW_REPEAT_SOURCE=str(SOURCE),
-               IFW_REPEAT_PREVIOUS=str(PREVIOUS), IFW_REPEAT_DEST=str(destination or ''), IFW_REPEAT_CLOCK=clock,
+               IFW_REPEAT_PREVIOUS=str(previous), IFW_REPEAT_DEST=str(destination or ''), IFW_REPEAT_CLOCK=clock,
                IFW_REPEAT_FILE=str(PHOTO), IFW_REPEAT_BYTES=base64.b64encode(RUST_ARRIVAL).decode(),
                IFW_REPEAT_TITLE='Aktualisiertes .NET-Profil übernehmen?', IFW_REPEAT_CONFIRM='Aktualisiertes Profil übernehmen',
                IFW_REPEAT_ERROR='Das gespeicherte Profil konnte nicht geöffnet werden')
+    if fresh_desktop:
+        env['IFW_REPEAT_FRESH'] = '1'
+    if login:
+        assert Path(login['target']) == gui
+        env.update(IFW_REPEAT_LOGIN_TARGET=login['target'], IFW_REPEAT_LOGIN_ARGS=login['arguments'])
     return trial['WINDOWS']['run_ps'](script, env=env, timeout=100)
+
+
+def fresh(roundtrip, port, gui, saved):
+    """Re-import the WPF return from this guest, then replay its previous real login shortcut."""
+    worker = gui.with_name(trial['WINDOWS']['WORKER'])
+    previous = Path(roundtrip['destination'])
+    prior = roundtrip['rows']['rust']
+    donor = roundtrip['rows']['wpfReopened']
+    login = roundtrip['rust']['reopened']['loginShortcut']
+    token = roundtrip['claimSha256']
+    assert not trial['APP'].exists() and login['disabled'] and Path(login['target']) == gui
+    assert login['arguments'] == f'--autostart --profile "{previous}" --expect-profile {token}'
+    assert donor['sync_entries'][:2] == prior['sync_entries'] and len(donor['sync_entries']) == 3
+    old_claim = roundtrip['claim']
+    successor = REGISTRY / ('successor-' + token + '.json')
+    metadata = lambda p: [p.stat().st_ino, trial['digest'](p)]
+    clock = lambda rows: rows['sync_account_status'][0]['last_successful_sync_utc']
+    read = lambda p: trial['rows'](p, stopped=True)
+
+    def initial():
+        assert not successor.exists() and not PHOTO.exists() and read(SOURCE) == donor
+        assert json.loads(CLAIM.read_bytes()) == old_claim == json.loads((previous/'legacy-import.json').read_bytes())
+        assert read(previous/'active') == prior and trial['digest'](CLAIM) == token
+        offer = selected(worker, 'select-profile', '--offer-import')['importOffer']
+        dest = Path(offer['destination'])
+        assert Path(offer['source']) == SOURCE and Path(offer['previousDestination']) == previous
+        assert dest.parent == LOCAL and dest != previous and not dest.exists() and not offer['resume']
+        prior_files = inventory(previous)
+        assert 'active/settings-transactions' not in prior_files and any(k.startswith('backups/') for k in prior_files)
+        photos = inventory(MEDIA)
+        assert photos == {Path(p['path']).name: [p['ntfsId'], p['sha256']] for p in roundtrip['photos'].values()}
+        return dict(offer=offer, priorFiles=prior_files, donorFiles=inventory(SOURCE), photos=photos, claimFile=metadata(CLAIM))
+
+    baseline = saved('repeat-baseline', initial)
+    offer = baseline['offer']
+    dest = Path(offer['destination'])
+    active = dest / 'active'
+
+    def retained(claim=None):
+        assert metadata(CLAIM) == baseline['claimFile'] and read(previous/'active') == prior
+        assert read(SOURCE) == donor and inventory(SOURCE) == baseline['donorFiles']
+        checked = inventory(previous)
+        if claim is None:
+            assert not successor.exists()
+        else:
+            assert json.loads(successor.read_bytes()) == claim
+            assert json.loads((previous/'active/settings-transactions').read_bytes()) == {
+                'format':'ifw-retired-import-v1', 'successor':claim}
+            del checked['active/settings-transactions']
+        assert checked == baseline['priorFiles']
+        for name, identity in baseline['photos'].items():
+            assert metadata(MEDIA / name) == identity
+
+    def phase(name, stamp='', *, login_command=None):
+        with trial['peer'](port, 'after-second-switch-id') as server:
+            ui = observe(gui, name, dest, stamp, previous=previous, fresh_desktop=True, login=login_command)
+            assert not ui['startupLinks'] and ui['hwnd'] > 0 and ui['exit'] == 0
+            assert server.uploads == ([RUST_ARRIVAL] if name == 'arrival' else [])
+            return dict(ui=ui, posted=[hashlib.sha256(body).hexdigest() for body in server.uploads])
+
+    def cancel():
+        assert not dest.exists() and selected(worker, 'select-profile', '--offer-import')['importOffer'] == offer
+        result = phase('cancel')
+        retained()
+        assert not dest.exists() and selected(worker, 'select-profile', '--offer-import')['importOffer'] == offer
+        return result
+
+    before = saved('repeat-cancelled', cancel)
+
+    def confirm():
+        assert not dest.exists()
+        result = phase('confirm', clock(donor))
+        imported = read(active)
+        assert imported == donor and trial['digest'](active/'config.yaml') == baseline['donorFiles']['config.yaml'][1]
+        claim = json.loads(successor.read_bytes())
+        assert claim == json.loads((dest/'legacy-import.json').read_bytes())
+        assert (claim['source'], claim['previousDestination'], claim['destination']) == (str(SOURCE), str(previous), str(dest))
+        assert claim['retainedDestinations'] == [str(previous)] and claim['previousSelection'] == token
+        assert claim['sourceGeneration'] != old_claim['sourceGeneration']
+        choice = selected(worker, 'select-profile')
+        assert choice['selection'] == trial['digest'](successor) != token and Path(choice['path']) == dest
+        retained(claim)
+        return dict(**result, rows=imported, claim=claim, choice=choice, successorFile=metadata(successor))
+
+    accepted = saved('repeat-accepted', confirm)
+    claim = accepted['claim']
+
+    def reject_stale():
+        stale = selected(worker, '--profile', str(previous), '--expect-profile', token, 'select-profile', '--background', refused=True)
+        result = phase('stale', login_command=login)
+        assert 'reserved for an earlier import' in stale and result['ui']['detail'] == stale and result['ui']['watcherCount'] == 0
+        rows = read(active)
+        assert rows == donor and metadata(successor) == accepted['successorFile']
+        retained(claim)
+        return dict(**result, rows=rows, refusal=stale)
+
+    stale = saved('repeat-stale', reject_stale)
+
+    def transfer():
+        assert not PHOTO.exists()
+        result = phase('arrival', clock(donor))
+        latest = read(active)
+        assert len(latest['sync_entries']) == 4 and latest['sync_entries'][:3] == donor['sync_entries']
+        fourth = latest['sync_entries'][-1]
+        assert fourth['relative_path'] == PHOTO.name and fourth['asset_id'] == 'after-second-switch-id'
+        assert clock(latest) > clock(donor) and PHOTO.read_bytes() == RUST_ARRIVAL
+        retained(claim)
+        return dict(**result, rows=latest)
+
+    arrival = saved('repeat-arrival', transfer)
+    final = phase('reopen', clock(arrival['rows']))
+    reopened = read(active)
+    assert reopened == arrival['rows'] and metadata(successor) == accepted['successorFile']
+    retained(claim)
+    new_token = accepted['choice']['selection']
+    assert all(new_token in visit['ui']['watcher']['command'] for visit in (accepted,arrival,final))
+    return dict(offer=offer, priorClaim=old_claim, priorClaimSha256=token, newClaim=claim, newClaimSha256=new_token,
+                selection=accepted['choice'], staleLoginRefusal=stale['refusal'], loginShortcut=login,
+                cancelled=before['ui'], accepted=accepted['ui'], staleLogin=stale['ui'], arrival=arrival['ui'], reopened=final['ui'],
+                rows=dict(donor=donor,imported=accepted['rows'],afterStaleLogin=stale['rows'],latest=arrival['rows'],reopened=reopened),
+                uploads={name:visit['posted'] for name,visit in [('cancel',before),('confirm',accepted),('staleLogin',stale),('arrival',arrival),('reopen',final)]},
+                photosBefore=baseline['photos'], photosAfter=inventory(MEDIA), priorFilesBefore=baseline['priorFiles'], priorFilesAfter=inventory(previous),
+                donorFilesBefore=baseline['donorFiles'], donorFilesAfter=inventory(SOURCE), claimFileBefore=baseline['claimFile'], claimFileAfter=metadata(CLAIM),
+                fence=json.loads((previous/'active/settings-transactions').read_bytes()), successorFile=metadata(successor))
 
 
 def run():

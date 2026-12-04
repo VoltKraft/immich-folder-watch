@@ -34,7 +34,9 @@ try {
         Copy-Item (Join-Path $PSScriptRoot 'shipping_msi.ps1') $runtime
         & 'C:\ifw-runtime\shipping_msi.ps1' -Operation install
         $port.WriteLine('IFW-DESKTOP MSI ' + [IO.File]::ReadAllText('C:\ifw-runtime\msi-install.json'))
-        $msi = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\shipping_msi.ps1 -Operation handover'
+        $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\shipping_msi.ps1 -Operation handover'
+        if ([IO.File]::Exists((Join-Path $PSScriptRoot 'repeat-import'))) { $arguments += ' -RepeatImport' }
+        $msi = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument $arguments
         Register-ScheduledTask -TaskName IFWDesktopShippingMsi -Action $msi -Trigger $logon -Principal $system | Out-Null
     }
     $clear = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\clear-logon.ps1'

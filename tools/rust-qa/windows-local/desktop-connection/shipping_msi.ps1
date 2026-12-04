@@ -1,5 +1,5 @@
 # Run from the administrator-owned runtime directory of the disposable NTFS guest.
-param([Parameter(Mandatory)][ValidateSet('install','handover')][string]$Operation)
+param([Parameter(Mandatory)][ValidateSet('install','handover')][string]$Operation, [switch]$RepeatImport)
 $ErrorActionPreference = 'Stop'
 $runtime = 'C:\ifw-runtime'
 $image = 'C:\Program Files\Immich Folder Watch\bin\ImmichFolderWatch.exe'
@@ -32,7 +32,7 @@ function Install-Stage([string]$stage) {
     if (@(Get-Process ImmichFolderWatch,immich-folder-watch,immich-folder-watch-worker -ErrorAction SilentlyContinue).Count) {
         throw 'Close and quit all test editors and workers before changing the MSI.'
     }
-    $remove = $stage -ceq 'remove'
+    $remove = $stage -in 'remove','remove-again'
     $state = [ShippingInstaller]::MsiQueryProductStateW($product)
     if ($remove) {
         if ($state -ne 5 -or (Get-FileHash $image).Hash -ine $wpf) { throw 'Expected installed WPF 3.0.4.' }
@@ -63,10 +63,12 @@ function Install-Stage([string]$stage) {
 $current = 'install'
 try {
     if ($Operation -eq 'install') { Install-Stage $current; return }
-    foreach ($current in 'remove','reinstall') {
+    $stages = @('remove','reinstall')
+    if ($RepeatImport) { $stages += 'remove-again' }
+    foreach ($current in $stages) {
         $signal = 'C:\ifw-ui\msi-' + $current + '.request'
         $until = [DateTime]::UtcNow.AddMinutes(35)
-        # A standard user can request only these two fixed operations in this order.
+        # A standard user can request only the fixed operations selected during provisioning.
         # Never read the marker contents or use any caller-provided command or path.
         while (-not [IO.File]::Exists($signal)) {
             if ([DateTime]::UtcNow -gt $until) { throw "Deadline waiting for $current." }

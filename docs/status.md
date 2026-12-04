@@ -2,6 +2,34 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Import again after returning to installed WPF on Windows x64
+
+The local Windows Server 2025 x64 desktop ran the `5b4bdbe` archive
+through two guided imports. After returning to WPF 3.0.4, the installed
+desktop uploaded a third photo. Rust displayed the source, former Rust
+profile and new destination. Cancel left the former selection intact.
+After confirmation, the watcher recognized three unchanged photos and
+displayed the original WPF clock, `2026-12-04T06:34:25.5328434+00:00`.
+Only the fourth photo caused a new upload. An ordinary restart reported
+four unchanged photos, zero transfers and `2026-12-04T06:37:08.2197036+00:00`.
+
+All 22 existing files in the former Rust profile, including its backups,
+retained their NTFS IDs and hashes. The editor refused the previous
+Windows login shortcut with zero watchers. The first observer required a
+literal command-line suffix and stopped on one trailing space. The second
+observer compared Windows' parsed arguments with the original shortcut.
+It resumed after the successful second import. Windows shut down normally
+and released the 2 GiB guest.
+
+The [independent verifier](../tools/rust-qa/prototype/shipping-handover/windows/verify_fresh_handover.py)
+confirmed the second switch from the four MSI receipts, package hashes,
+SQLite rows, desktop observations and original bytes. See
+`artifacts/rust/prototype/5b4bdbe/checks/windows-guided-repeat-fresh/verified-second-import.json`.
+One sample from the first import in this run read `Inaktiv` instead of
+the initial WPF timestamp. The full-run verifier rejected that sample.
+The [earlier first-switch trial](#installed-wpf-profile-and-writable-return-on-windows-x64)
+captured the expected time on the same package.
+
 ### Installed WPF profile and writable return on Windows x64
 
 The Windows x64 archive at `5b4bdbe` completed the guided profile switch
@@ -33,9 +61,8 @@ available throughout.
 
 See `artifacts/rust/prototype/5b4bdbe/checks/windows-guided-wpf-fresh/verified.json`
 (SHA-256 `0a86f8361fdf35761f99f32d8771e4da20c5ae2ca0a59f44c170988b9baabe3d`).
-The next Windows profile check on this archive is the second guided import
-after a returning WPF session has made additional transfers. The equivalent
-GNOME repeat import is recorded below.
+The second Windows import is recorded above. The corresponding GNOME
+switch follows below.
 
 ### Return to .NET and import its newer transfers on GNOME
 

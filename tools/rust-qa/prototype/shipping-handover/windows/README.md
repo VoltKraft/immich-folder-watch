@@ -786,6 +786,26 @@ through ACPI and released the shared slot.
 
 ## Import again after returning to WPF
 
+For a fresh disposable desktop, use the [local installer](../../../windows-local/desktop-connection/README.md#guided-switch-from-installed-wpf-and-return)
+with `--trial guided-repeat`. In the first Rust profile, the observer enables
+the Windows login option, reads the actual startup shortcut and disables it
+through Settings. WPF then uploads its third photo and reopens it after
+restart. Once the MSI is removed again, the Rust editor should show the .NET
+source, the first Rust directory and a new destination. Cancel and reopen
+the offer before confirming.
+
+The [host verifier](verify_fresh_handover.py) compares the second imported
+database with WPF's last state. Replaying the former shortcut's exact target
+and arguments must show a refusal for the retired profile. Check the original
+database, backups and registration, the fourth upload in the new profile and
+the four unchanged photos on the next launch. Run the same verifier command
+as for the [first switch](#guided-round-trip-on-a-fresh-windows-desktop).
+Use `--second-import-only` to check the second switch separately against
+the returned WPF rows. Its receipt also retains the observed and expected
+clock text from the first import. Omit the option for full-run acceptance.
+
+### Comparison with the earlier Windows prototype
+
 Start with the cold guest from the six-phase installed-profile switch above.
 The WPF desktop installed from the SHA-256-verified release MSI has uploaded
 a third original after receiving the two earlier mappings back from Rust.

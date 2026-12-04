@@ -106,13 +106,17 @@ def verify_files(result):
     assert sequences == sorted(set(sequences)) and int(copy['sequence']) == sequences[-1]
 
 
-def verify_msi(stages, release):
+def verify_msi(stages, release, repeat):
     log_digests = set()
-    for name in ('install', 'remove', 'reinstall'):
+    expected = ['install', 'remove', 'reinstall']
+    if repeat:
+        expected.append('remove-again')
+    assert set(stages) == set(expected)
+    for name in expected:
         stage = stages[name]
         assert stage['stage'] == name and stage['exitCode'] == 0 and stage['msiSha256'] == release['sha256']
         assert stage['productCode'].upper() == '{50554B02-DB63-4388-A959-8F0B25856F5A}'
-        present = name != 'remove'
+        present = name in ('install', 'reinstall')
         assert stage['productState'] == (5 if present else -1) and stage['imagePresent'] is present
         if present:
             assert stage['wpfSha256'] == WPF
@@ -123,14 +127,100 @@ def verify_msi(stages, release):
             assert stage['actorSid'] == 'S-1-5-18'
         assert re.fullmatch('[a-f0-9]{64}', stage['logSha256'])
         log_digests.add(stage['logSha256'])
-    assert len(log_digests) == 3
+    assert len(log_digests) == len(expected)
 
 
-def verify(run, msi, package):
+def verify_retained_profiles(report, repeat):
+    former = report['destination']
+    offer = repeat['offer']
+    assert offer['source'] == report['source'] and offer['previousDestination'] == former and not offer['resume']
+    assert PureWindowsPath(offer['destination']).parent == PureWindowsPath(former).parent
+    assert len({offer['destination'], former, report['source']}) == 3
+    old, new = repeat['priorClaim'], repeat['newClaim']
+    assert old == report['claim'] and new['previousDestination'] == former
+    assert new['source'] == old['source'] and new['destination'] == offer['destination']
+    assert new['sourceGeneration'] != old['sourceGeneration']
+    assert new['previousSelection'] == repeat['priorClaimSha256'] == report['claimSha256']
+    assert new['retainedDestinations'] == [former] and repeat['newClaimSha256'] != report['claimSha256']
+    assert repeat['claimFileBefore'] == repeat['claimFileAfter'] and repeat['claimFileAfter'][1] == report['claimSha256']
+    assert repeat['successorFile'][1] == repeat['newClaimSha256']
+    assert repeat['selection']['path'] == offer['destination']
+    assert repeat['selection']['selection'] == repeat['newClaimSha256']
+    assert repeat['fence'] == {'format': 'ifw-retired-import-v1', 'successor': new}
+    old_files = repeat['priorFilesBefore']
+    assert 'active/config.yaml' in old_files and 'active/sync-state.db' in old_files
+    assert any(p.startswith('backups/') and p.endswith('/snapshot.db') for p in old_files)
+    retained = dict(repeat['priorFilesAfter'])
+    assert 'active/settings-transactions' not in old_files
+    fence_id, _ = retained.pop('active/settings-transactions')
+    assert fence_id > 0 and retained == old_files
+    assert repeat['donorFilesBefore'] == repeat['donorFilesAfter']
+    assert {'config.yaml', 'sync-state.db'} <= repeat['donorFilesBefore'].keys()
+
+
+def verify_second_import(report):
+    repeat = report['repeat']
+    verify_retained_profiles(report, repeat)
+    rows = repeat['rows']
+    donor = report['rows']['wpfReopened']
+    assert rows['donor'] == rows['imported'] == rows['afterStaleLogin'] == donor
+    latest = rows['latest']
+    assert latest == rows['reopened'] and set(latest) == TABLES
+    assert latest['sync_timestamp_repairs'] == donor['sync_timestamp_repairs']
+    assert latest['owned_albums'] == donor['owned_albums']
+    assert latest['sync_entries'][:-1] == donor['sync_entries']
+    new = latest['sync_entries'][-1]
+    original = b'fourth original after the second transfer to Rust\n'
+    assert (new['relative_path'], new['asset_id'], new['file_size'], new['status'], new['direction']) == (
+        'after-second-switch.jpg', 'after-second-switch-id', len(original), 0, 0)
+    sha = hashlib.sha256(original).hexdigest()
+    before, after = repeat['photosBefore'], repeat['photosAfter']
+    assert {name: after[name] for name in before} == before and set(after) - set(before) == {new['relative_path']}
+    for item in report['photos'].values():
+        assert before[PureWindowsPath(item['path']).name] == [item['ntfsId'], item['sha256']]
+    assert after[new['relative_path']][1] == sha and len({photo[0] for photo in after.values()}) == 4
+    assert repeat['uploads'] == dict(cancel=[], confirm=[], staleLogin=[], arrival=[sha], reopen=[])
+    old_clock, = donor['sync_account_status']
+    new_clock, = latest['sync_account_status']
+    stamp = new_clock['last_successful_sync_utc']
+    assert old_clock['account_scope'] == new_clock['account_scope'] == new['account_scope']
+    assert stamp > old_clock['last_successful_sync_utc']
+    assert re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}\+00:00', stamp)
+    for ui in (repeat['cancelled'], repeat['accepted']):
+        prompt = ui['prompt']
+        assert prompt['source'] == report['source'] and prompt['previous'] == report['destination']
+        assert prompt['destination'] == repeat['offer']['destination'] and prompt['confirm'] and ui['watcherCount'] == 0
+    visits = [repeat[key] for key in ('cancelled', 'accepted', 'staleLogin', 'arrival', 'reopened')]
+    assert all(v['hwnd'] and v['exit'] == 0 and not v['startupLinks'] for v in visits)
+    for stage, count, clock in [('accepted', 3, old_clock), ('arrival', 3, old_clock), ('reopened', 4, new_clock)]:
+        ui = repeat[stage]
+        assert ui['exit'] == 0 and ui['hwnd'] and '--profile' not in ui['command']
+        assert ui['clock'].endswith(clock['last_successful_sync_utc'])
+        assert f'{count} unchanged' in ui['scan'] and '0 uploaded' in ui['scan']
+        assert repeat['offer']['destination'] in ui['watcher']['command'] and repeat['newClaimSha256'] in ui['watcher']['command']
+    assert '1 uploaded' in repeat['arrival']['arrival']
+    shortcut, stale = repeat['loginShortcut'], repeat['staleLogin']
+    assert shortcut['disabled'] and PureWindowsPath(shortcut['target']).name == 'immich-folder-watch.exe'
+    assert shortcut == report['rust']['reopened']['loginShortcut']
+    assert shortcut['arguments'] == f'--autostart --profile "{report["destination"]}" --expect-profile {report["claimSha256"]}'
+    executable, *observed = stale['loginArgv']
+    assert PureWindowsPath(executable) == PureWindowsPath(shortcut['target'])
+    assert observed == ['--autostart', '--profile', report['destination'], '--expect-profile', report['claimSha256']]
+    assert '--autostart' in stale['command'] and report['claimSha256'] in stale['command'] and not stale['watcherCount']
+    assert stale['exit'] == 0 and stale['hwnd'] and 'reserved for an earlier import' in stale['detail']
+    assert 'reserved for an earlier import' in repeat['staleLoginRefusal']
+    return dict(assetIds=[row['asset_id'] for row in latest['sync_entries']], fourthOriginalSha256=sha,
+                reopenedClock=stamp, restart=repeat['reopened']['scan'], retiredFiles=len(repeat['priorFilesBefore']),
+                formerLogin=shortcut['name'], refusedOldLogin=stale['detail'], uploads=repeat['uploads'])
+
+
+def verify(run, msi, package, second_import_only=False):
     release = read(RELEASE)['assets']['windows-x64']
     assert digest(msi) == release['sha256'] and msi.stat().st_size == release['bytes']
     inputs, installation, result = [read(run / name) for name in ('inputs.json', 'installation.json', 'result.json')]
-    assert inputs['trial'] == installation['trial'] == 'guided-handover'
+    assert inputs['trial'] == installation['trial'] and inputs['trial'] in ('guided-handover', 'guided-repeat')
+    repeat = inputs['trial'] == 'guided-repeat'
+    assert not second_import_only or repeat
     assert inputs['shipping']['asset'] == release['id'] and inputs['shipping']['msiSha256'] == release['sha256']
     assert result['standardUser'] and result['architecture'].upper() == 'AMD64'
     assert installation['completed'] and installation['uiResultAccepted'] and installation['desktop']['fs'] == 'NTFS'
@@ -159,17 +249,25 @@ def verify(run, msi, package):
             with archive.open(prefix + name) as stream:
                 assert hashlib.file_digest(stream, 'sha256').hexdigest() == result['sha256'][name] == inputs['files']['app/' + name]
     assert result['wpfSha256'] == WPF
-    verify_msi(result['msi'], release)
+    verify_msi(result['msi'], release, repeat)
     clocks = verify_transfers(result)
-    verify_desktops(result, clocks)
     verify_files(result)
-    return dict(revision=result['sourceRevision'], packageSha256=result['packageSha256'], msiSha256=release['sha256'],
+    if second_import_only:
+        return dict(checkedStage='second import after a writable WPF return', revision=result['sourceRevision'],
+                    packageSha256=result['packageSha256'], msiSha256=release['sha256'], nativeReport=digest(run / 'result.json'),
+                    initialImportObservedClock=result['rust']['imported']['clock'], expectedInitialClock=clocks[0],
+                    **verify_second_import(result))
+    verify_desktops(result, clocks)
+    summary = dict(revision=result['sourceRevision'], packageSha256=result['packageSha256'], msiSha256=release['sha256'],
                 assetIds=[row[2] for row in ORIGINALS], accountTimes=clocks, uploads=result['uploads'],
                 wpfDisplayedTimes=[result['wpf'][s]['visibleClock']['text'] for s in ('returned', 'reopened')],
                 returnedGeneration=result['restoredCopy']['sequence'],
                 observerRetries=len(installation.get('observerFailures', {})),
                 receipts={name: digest(run / name) for name in
                           ('inputs.json', 'installation.json', 'desktop-ready.json', 'result.json')})
+    if repeat:
+        summary['repeat'] = verify_second_import(result)
+    return summary
 
 
 if __name__ == '__main__':
@@ -177,5 +275,7 @@ if __name__ == '__main__':
     parser.add_argument('run', type=Path)
     parser.add_argument('msi', type=Path)
     parser.add_argument('package', type=Path)
+    parser.add_argument('--second-import-only', action='store_true',
+                        help='verify the second switch against the returned WPF rows, with its native inputs and receipts')
     args = parser.parse_args()
-    print(json.dumps(verify(args.run, args.msi, args.package), indent=2))
+    print(json.dumps(verify(args.run, args.msi, args.package, args.second_import_only), indent=2))

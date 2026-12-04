@@ -57,6 +57,7 @@ try {
         'connection-history' { 'connection_history_ui.py' }
         'real-immich' { 'real_immich_guest.py' }
         'guided-handover' { 'fresh_guided.py' }
+        'guided-repeat' { 'fresh_guided.py' }
         default { throw 'Unknown desktop trial.' }
     }
     $work = 'C:\ifw-ui'
@@ -76,7 +77,7 @@ try {
         $process = [Diagnostics.Process]::Start($native)
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        $timeout = if ($job.mode -in 'real-immich','guided-handover') { 900000 } else { 360000 }
+        $timeout = if ($job.mode -in 'real-immich','guided-handover','guided-repeat') { 900000 } else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($process.ExitCode) {
             $errorText = $stderr.GetAwaiter().GetResult()
@@ -102,8 +103,10 @@ try {
         break
     }
     $bytes = [IO.File]::ReadAllBytes($output)
-    if ($job.mode -eq 'guided-handover') {
-        foreach ($stage in 'install','remove','reinstall') {
+    if ($job.mode -in 'guided-handover','guided-repeat') {
+        $stages = @('install','remove','reinstall')
+        if ($job.mode -ceq 'guided-repeat') { $stages += 'remove-again' }
+        foreach ($stage in $stages) {
             $receipt = [IO.File]::ReadAllText(('C:\ifw-runtime\msi-'+$stage+'.json'))
             $port.WriteLine('IFW-DESKTOP MSI '+$receipt)
         }
