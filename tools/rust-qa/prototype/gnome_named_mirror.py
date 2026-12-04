@@ -6,6 +6,7 @@ import hashlib
 import http.client
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import re
 import sqlite3
 import subprocess
@@ -181,6 +182,12 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
         literal.write_bytes(png())
         assert literal.is_file() and literal.parent == media
         literal_identity = (literal.stat().st_ino, digest(literal.read_bytes()))
+        if scope_case == 'large-filtered':
+            fs = os.statvfs(media)
+            if fs.f_files and fs.f_favail < 102000:
+                raise RuntimeError('Insufficient free inodes for the large synthetic folder')
+            for index in range(100000):
+                (media / f'ignored-{index}.txt').touch(exist_ok=False)
         ui.snapshot('namedMirrorScope')
         ui.click('Connection')
         ui.type('Immich API URL', url)
@@ -263,6 +270,16 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
         assert (literal.stat().st_ino, digest(literal.read_bytes())) == literal_identity
         server_matches(expected)
         restart_reads = inventory_reads.count(album_id) - read_count
+        if scope_case == 'large-filtered':
+            with os.scandir(media) as entries:
+                excluded = sum(e.name.endswith('.txt') for e in entries)
+            assert excluded == 100000
+            ui.click('Quit')
+            assert reopened.wait(timeout=12) == 0
+            return dict(server=version, albumId=album_id, albumName=album_name, serverMembers=expected,
+                        excludedFiles=excluded, transfers=first_transfers, mappings=before, files=first_files,
+                        restartScan=scan, accountClock=reopened_state['lastSuccessfulSync'],
+                        workerPids=[first_worker, second_worker], normalExits=[0, 0])
         def save_rules(rules):
             ui.type('Excluded folders', '\n'.join(rules), focus_accessible=True)
             ui.click('Connection')

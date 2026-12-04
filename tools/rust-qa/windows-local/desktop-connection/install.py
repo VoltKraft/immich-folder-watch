@@ -26,6 +26,11 @@ SPEC = importlib.util.spec_from_file_location('ifw_core_install', CORE / 'instal
 bootstrap = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(bootstrap)
 GIB = 1024**3
+CONTROL_REVISIONS = {
+    'album-control': '5b4bdbea2eba616ace125510d5477f28bc962ae0',
+    'sync-inventory-control': '87319f0b31b6a504159f70854afac76ddefab77a',
+}
+INVENTORY_CONTROL_PACKAGE = '6afed69d6c71c885843b147c6865dbf39db16191d025be7284799b9b6fa7b984'
 TMP = Path('/tmp')
 QA = HERE.parents[1] / 'prototype'
 PACKAGE_FILES = ('immich-folder-watch.exe', 'immich-folder-watch-worker.exe', 'REVISION.txt')
@@ -79,7 +84,7 @@ def answer(seed, compact):
     (seed / 'logon.txt').write_text(standard, encoding='ascii')
 
 
-def observer_files(job, trial, output, *, compare_albums=False):
+def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False):
     files = {}
     if trial == 'desktop-consumer':
         names = ('desktop-consumer/windows_trial.py', 'desktop-consumer/windows_trial.ps1',
@@ -108,10 +113,11 @@ def observer_files(job, trial, output, *, compare_albums=False):
             names.append('tools/rust-qa/prototype/checkpoint_acl.py')
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/return_copy.' + ext
                          for ext in ('py', 'ps1'))
-        if compare_albums:
+        if compare_albums or compare_inventory:
             job.mkdir(parents=True, exist_ok=True)
-            names.extend('tools/rust-qa/prototype/' + name for name in
-                         ('large_album_directories.py', 'download_order.py', 'sync_flow.py'))
+            observers = ('large_sync_inventory.py', 'upload_new_stop.py') if compare_inventory else (
+                'large_album_directories.py', 'download_order.py')
+            names.extend('tools/rust-qa/prototype/' + name for name in (*observers, 'sync_flow.py'))
             shutil.copyfile(HERE/'guided_with_albums.py', job/'guided_with_albums.py')
             files['guided_with_albums.py'] = bootstrap.digest(job/'guided_with_albums.py')
         for name in names:
@@ -148,16 +154,18 @@ def manifest(inputs, files):
     return dict(mode=inputs['trial'], sourceRevision=inputs['revision'],
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
-                files=files, **{key: inputs[key] for key in ('albumControl','photoSha256','consumerSha256') if key in inputs})
+                files=files, **{key: inputs[key] for key in
+                                ('albumControl','syncInventoryControl','photoSha256','consumerSha256') if key in inputs})
 
 
-def add_album_control(job, package, receipt_file, files):
+def add_worker_control(job, dirname, package, receipt_file, files):
     receipt = json.loads(receipt_file.read_bytes())
-    revision = '5b4bdbea2eba616ace125510d5477f28bc962ae0'
+    revision = CONTROL_REVISIONS[dirname]
     if (receipt['revision'] != revision or bootstrap.digest(package) != receipt['packageSha256']
-            or receipt['packageSha256'] != receipt['repeatSha256']):
-        raise ValueError('The album control requires the original double-built 5b4bdbe Windows package.')
-    old = job/'album-control'
+            or receipt['packageSha256'] != receipt['repeatSha256']
+            or dirname == 'sync-inventory-control' and receipt['packageSha256'] != INVENTORY_CONTROL_PACKAGE):
+        raise ValueError(f'{dirname} requires the original double-built {revision[:7]} Windows package.')
+    old = job/dirname
     old.mkdir()
     worker = 'immich-folder-watch-worker.exe'
     with zipfile.ZipFile(package) as archive:
@@ -165,15 +173,15 @@ def add_album_control(job, package, receipt_file, files):
             (old/name).write_bytes(archive.read('immich-folder-watch-windows-x64/' + name))
             sha = bootstrap.digest(old/name)
             if sha != receipt['entries'][name]:
-                raise ValueError(f'Unexpected member in album control: {name}')
-            files['album-control/' + name] = sha
+                raise ValueError(f'Unexpected member in {dirname}: {name}')
+            files[dirname + '/' + name] = sha
     if (old/'REVISION.txt').read_text(encoding='ascii').strip() != revision:
-        raise ValueError('Unexpected commit marker in album control.')
-    return dict(revision=revision, packageSha256=receipt['packageSha256'], workerSha256=files['album-control/' + worker])
+        raise ValueError(f'Unexpected commit marker in {dirname}.')
+    return dict(revision=revision, packageSha256=receipt['packageSha256'], workerSha256=files[dirname + '/' + worker])
 
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
-            consumer_build=None):
+            consumer_build=None, inventory_control=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -243,10 +251,14 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         if compiler['executableSha256'] != inputs['consumerSha256']:
             raise ValueError('The independent desktop differs from its compiler receipt.')
         shutil.copyfile(consumer_build/'compiler.json', output/'consumer-compiler.json')
-    if album_control:
-        inputs['albumControl'] = add_album_control(job,*album_control,files)
-        if inputs['albumControl']['revision'] == inputs['revision']:
-            raise ValueError('The album candidate must differ from its previous package.')
+    if album_control or inventory_control:
+        key, dirname, pair = (('syncInventoryControl', 'sync-inventory-control', inventory_control)
+                              if inventory_control else ('albumControl', 'album-control', album_control))
+        control = inputs[key] = add_worker_control(job, dirname, *pair, files)
+        if control['revision'] == inputs['revision']:
+            raise ValueError(f'The candidate must differ from the {dirname} package.')
+        if inventory_control:
+            control['nonce'] = secrets.token_hex(16)
     if trial in GUIDED_STAGES:
         inputs['shipping'] = shipping
     if trial in DEFERRED_OBSERVERS:
@@ -490,11 +502,15 @@ def save_result(output, inputs, stats, details):
     validate_result(inputs, stats['desktop'], result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
-    if 'albumControl' in inputs or inputs['trial'] in ('three-folders', 'real-immich-https', 'real-immich-video',
-                                                      'guided-return', 'desktop-consumer'):
+    if ('albumControl' in inputs or 'syncInventoryControl' in inputs or inputs['trial'] in
+            ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
+        if 'syncInventoryControl' in inputs:
+            if stats['nativeDesktopSha256'] != stats.get('inventoryGuidedSha256'):
+                raise RuntimeError('The inventory comparison must follow this exact guided desktop result.')
+            stats['inventoryComparisonAccepted'] = True
     write_json(output/'result.json', result)
     stats['uiResultAccepted'] = True
     return result
@@ -521,6 +537,42 @@ def save_album_results(output, inputs, stats, details):
     original.write_bytes(payload)
     stats['nativeAlbumsSha256'] = bootstrap.digest(original)
     stats['albumComparisonAccepted'] = True
+
+
+def save_inventory_results(output, inputs, stats, details):
+    payload = base64.b64decode(details, validate=True)
+    record = json.loads(payload)
+    control, runs = inputs['syncInventoryControl'], record['runs']
+    if (record['nonce'] != control['nonce'] or list(runs) != ['previous', 'current']
+            or len(record['guidedSha256']) != 64):
+        raise ValueError('Different inventory job or worker order.')
+    old, current = runs.values()
+    worker = 'app/immich-folder-watch-worker.exe'
+    for data, previous, revision, digest in ((old, True, control['revision'], control['workerSha256']),
+                                             (current, False, inputs['revision'], inputs['files'][worker])):
+        if (data['previous'] is not previous or data['sourceRevision'] != revision or data['workerSha256'] != digest
+                or data['tempRemoved'] is not True or (data['controlEntries'], data['initialEntries']) != (100000, 100001)
+                or (data['controlScan']['uploaded'], data['controlScan']['failed']) != (1, 0)):
+            raise ValueError('Unexpected packaged worker or 100,000-entry boundary control.')
+    first, reopened, removed = old['firstScan'], current['reopened'], current['localDeletion']
+    if (not first['failed'] or first['uploaded'] or 'directory enumeration limit reached' not in str(first['errors'])
+            or (current['firstScan']['uploaded'], current['firstScan']['failed']) != (1, 0)
+            or (current['download']['downloaded'], current['download']['failed']) != (1, 0)
+            or not current['incomplete']['failed'] or current['deletes'] or current['originals'] != ['remote-id']
+            or [reopened[k] for k in ('uploaded','downloaded','failed','unchanged')] != [0,0,0,2]
+            or [r[:4] for r in current['mappings']] != [['local.jpg','local-id',0,0],['remote.jpg','remote-id',1,0]]
+            or len(current['localFileIds']) != 2 or not all(current['localFileIds'])
+            or current['localFileIds'][0] == current['localFileIds'][1] or not current['clock']
+            or removed['actualEntriesAtRefusal'] <= 100000 or removed['remainingEntries'] != 99999
+            or 'directory enumeration limit reached' not in str(removed['refused']['errors'])
+            or removed['recovered']['failed'] or removed['trash'] != ['local-id']):
+        raise ValueError('Unexpected large-mirror transfer, reopened mapping or local deletion result.')
+    for kind, data in runs.items():
+        write_json(output / ('large-sync-inventory-' + kind + '.json'), data)
+    original = output/'native-com1-inventory.json'
+    original.write_bytes(payload)
+    stats['nativeInventorySha256'] = bootstrap.digest(original)
+    stats['inventoryGuidedSha256'] = record['guidedSha256']
 
 
 def starting_budget(root):
@@ -659,13 +711,16 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     if guard.returncode or not exited(pid):
                         raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
                 for phase, details in serial_records(root):
-                    if phase == b'GUIDED' and 'albumControl' in inputs and not stats.get('guidedResultPreserved'):
+                    if phase == b'GUIDED' and ('albumControl' in inputs or 'syncInventoryControl' in inputs) and not stats.get('guidedResultPreserved'):
                         gui = json.loads(base64.b64decode(details, validate=True))
                         validate_result(inputs, stats['desktop'], gui)
-                        write_json(output/'guided-before-albums.json', gui)
+                        name = 'guided-before-inventory.json' if 'syncInventoryControl' in inputs else 'guided-before-albums.json'
+                        write_json(output/name, gui)
                         stats['guidedResultPreserved'] = True
                     if phase == b'ALBUMS' and 'albumControl' in inputs and not stats.get('albumComparisonAccepted'):
                         save_album_results(output, inputs, stats, details)
+                    if phase == b'INVENTORY' and 'syncInventoryControl' in inputs and not stats.get('nativeInventorySha256'):
+                        save_inventory_results(output, inputs, stats, details)
                     if phase == b'MSI' and inputs['trial'] in GUIDED_STAGES:
                         record = json.loads(details)
                         stage = record['stage']
@@ -724,6 +779,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                         raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
                     return
                 limit = 50*60 if inputs['trial'] in DEFERRED_OBSERVERS else 35*60
+                if 'syncInventoryControl' in inputs:
+                    limit = 75*60
                 if elapsed >= limit or (stop and time.monotonic()-stop>105):
                     raise TimeoutError('The bounded setup or shutdown time expired.')
                 if elapsed >= next_screen and 'desktop' not in stats and not stop:
@@ -734,7 +791,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                 if inputs['trial'] in DEFERRED_OBSERVERS and load_observer.exists() and 'observerDiscSha256' not in inputs:
                     load_observer.unlink()
                     inputs['files'].update(observer_files(root/'job', inputs['trial'], output,
-                                                          compare_albums='albumControl' in inputs))
+                                                          compare_albums='albumControl' in inputs,
+                                                          compare_inventory='syncInventoryControl' in inputs))
                     if inputs['trial'] == 'three-folders':
                         inputs['photoSha256'] = json.loads((output/'media-digests.json').read_bytes())
                     seal_job(root,inputs,'guided.iso')
@@ -748,7 +806,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     retry.unlink()
                     directory = root / ('retry-inputs-'+next_attempt)
                     supplied[next_attempt] = observer_files(directory, inputs['trial'], output,
-                                                            compare_albums='albumControl' in inputs)
+                                                            compare_albums='albumControl' in inputs,
+                                                            compare_inventory='syncInventoryControl' in inputs)
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
                     dvd = root / ('retry-'+next_attempt+'.iso')
                     make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)
@@ -791,8 +850,11 @@ def main():
     parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
-    parser.add_argument('--album-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+    controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--album-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
                         help='Also exercise 512 and 513 album directories with 5b4bdbe and the current package')
+    controls.add_argument('--sync-inventory-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                          help='Compare 100,000 and 100,001 entries with 87319f0 and the current package on NTFS')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
@@ -801,8 +863,8 @@ def main():
         parser.error('Use --video with the real-immich-video trial.')
     if bool(args.consumer_build) != (args.trial == 'desktop-consumer'):
         parser.error('Use --consumer-build with the desktop-consumer trial.')
-    if args.album_control and args.trial != 'guided-repeat':
-        parser.error('The optional paired album trial requires --trial guided-repeat.')
+    if (args.album_control or args.sync_inventory_control) and args.trial != 'guided-repeat':
+        parser.error('The optional paired worker comparison requires --trial guided-repeat.')
     if args.trial in GUIDED_STAGES:
         storage = ('ram-zstd', 'encrypted-local') if args.trial == 'guided-repeat' else ('ram-zstd',)
         if not args.msi or not args.powershell or args.storage not in storage:
@@ -840,8 +902,9 @@ def main():
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
                 if args.trial in GUIDED_STAGES:
                     staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
-                if args.album_control:
-                    with zipfile.ZipFile(args.album_control[0]) as archive:
+                previous = args.album_control or args.sync_inventory_control
+                if previous:
+                    with zipfile.ZipFile(previous[0]) as archive:
                         staging += 2*sum(archive.getinfo('immich-folder-watch-windows-x64/'+n).file_size
                                          for n in ('immich-folder-watch-worker.exe', 'REVISION.txt'))
                 encrypted_headroom(root, staging)
@@ -851,7 +914,7 @@ def main():
                 runpy.run_path(str(HERE/'https_disc.py'))['stage_video'](QA, args.video, output)
                 stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
-                             args.msi,args.powershell,args.album_control,args.consumer_build)
+                             args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -876,6 +939,8 @@ def main():
                 observe(root,output,iso,inputs,stats,requested,backend)
             if args.album_control and not stats.get('albumComparisonAccepted'):
                 raise RuntimeError('The desktop did not return both verified album-directory results.')
+            if args.sync_inventory_control and not stats.get('inventoryComparisonAccepted'):
+                raise RuntimeError('The desktop did not return both verified sync inventory results.')
             stats['completed'] = True
     except (Exception, KeyboardInterrupt) as exc:
         stats['error'] = f'{type(exc).__name__}: {exc}'

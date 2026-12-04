@@ -130,6 +130,11 @@ For [large upload folders](tools/rust-qa/prototype/README.md#upload-all-from-a-l
 check the filtered source, the first ordered batch of 100,001 JPEGs and the
 reopened mapping history on both packaged x64 workers. On GNOME use
 `--large-upload-folder` for the desktop upload and restart against Immich.
+For a [bidirectional folder with many excluded files](tools/rust-qa/prototype/large_sync_inventory.py),
+compare the signed worker with the two packaged x64 workers. Check the
+100,000-entry boundary, both originals, interrupted server inventory and
+the mappings on restart. Use `--named-mirror large-filtered` for GNOME
+and `--sync-inventory-control` with the guided second import on Windows.
 On the local NTFS guest, cancel a classic delete disposition on both the
 first and 257th files and inspect the same open handle through cancellation.
 For a newly downloaded 257th file, verify that the worker holds it at the

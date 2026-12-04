@@ -292,3 +292,31 @@ desktop switch, the standard account starts each packaged worker on separate
 synthetic 512- and 513-directory mirrors. The supervisor compares the
 reported worker revisions and digests, and saves
 `large-album-directories-previous.json` and `large-album-directories-current.json`.
+
+### Compare a large filtered sync folder on NTFS
+
+Run the current Windows x64 package through the second guided import, then
+compare its worker with the double-built `87319f0` package in the same standard
+account. The encrypted local disk keeps the guest at 2048 MiB RAM.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial guided-repeat --storage encrypted-local --msi "$shipping_msi" --powershell "$powershell_zip" \
+  --sync-inventory-control "$previous_windows_package" "$previous_windows_receipt"
+```
+
+Supply the observer DVD as for the guided import. The
+[worker comparison](../../prototype/large_sync_inventory.py) counts 100,000
+and 100,001 entries before scanning each fresh profile. At the larger size
+the current worker must upload and download the two originals, preserve the
+mappings after an interrupted remote inventory and reopen without a repeat
+transfer. A subsequent local deletion must wait for a complete inventory
+before trashing the mapped photo. The previous worker must reproduce its
+original refusal. Each fixture and its NTFS temporary directory are removed.
+
+The host checks the job nonce, both packaged worker hashes and the exact
+guided desktop receipt over COM1. Find the per-worker results in
+`large-sync-inventory-previous.json` and `large-sync-inventory-current.json`.
+Check `inventoryComparisonAccepted`, normal guest shutdown and scratch cleanup
+in `installation.json`. Use a separate run for the 512-directory album comparison.

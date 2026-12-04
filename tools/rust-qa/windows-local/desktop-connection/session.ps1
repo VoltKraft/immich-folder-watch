@@ -70,12 +70,16 @@ try {
     if ($job.albumControl) {
         Copy-Item (Join-Path $jobs 'album-control') -Destination $work -Recurse
     }
+    if ($job.syncInventoryControl) {
+        Copy-Item (Join-Path $jobs 'sync-inventory-control') -Destination $work -Recurse
+    }
+    $comparison = $job.albumControl -or $job.syncInventoryControl
     Set-Location $work
     foreach ($attempt in 1..4) {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
         if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
-        if ($job.albumControl) { $script = Join-Path $jobs 'guided_with_albums.py' }
+        if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
         $output = Join-Path $work ('result-' + $attempt + '.json')
         $native = [Diagnostics.ProcessStartInfo]::new()
         $native.FileName = 'C:\ifw-runtime\python.exe'
@@ -87,11 +91,13 @@ try {
         $process = [Diagnostics.Process]::Start($native)
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        $timeout = if ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders') { 900000 } else { 360000 }
+        $timeout = if ($job.syncInventoryControl) { 3300000 }
+                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders') { 900000 }
+                   else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($process.ExitCode) {
             $guided = Join-Path $work 'guided-completed.json'
-            if ($job.albumControl -and [IO.File]::Exists($guided)) {
+            if ($comparison -and [IO.File]::Exists($guided)) {
                 $finished = [IO.File]::ReadAllBytes($guided)
                 if ($finished.Length -gt 131072) { throw 'Unexpected completed desktop result size.' }
                 $port.WriteLine('IFW-DESKTOP GUIDED ' + [Convert]::ToBase64String($finished))
@@ -114,6 +120,9 @@ try {
             $retry = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
             if ($retry.mode -cne $job.mode -or $retry.sourceRevision -cne $job.sourceRevision -or
                 $retry.packageSha256 -cne $job.packageSha256) { throw 'Retry medium changed scenario or package.' }
+            if ($retry.syncInventoryControl.nonce -cne $job.syncInventoryControl.nonce) {
+                throw 'Retry medium changed the inventory job.'
+            }
             continue
         }
         break
@@ -132,6 +141,11 @@ try {
         $albumBytes = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'albums.json'))
         if ($albumBytes.Length -gt 131072) { throw 'Unexpected album result size.' }
         $port.WriteLine('IFW-DESKTOP ALBUMS ' + [Convert]::ToBase64String($albumBytes))
+    }
+    if ($job.syncInventoryControl) {
+        $inventory = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'inventory.json'))
+        if ($inventory.Length -gt 131072) { throw 'Unexpected inventory result size.' }
+        $port.WriteLine('IFW-DESKTOP INVENTORY ' + [Convert]::ToBase64String($inventory))
     }
     $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
 } catch {

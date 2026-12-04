@@ -22,7 +22,10 @@ def main():
             or args.editor.parent != work/'app' or args.output.parent != work):
         parser.error('Expected the ordinary packaged editor in its disposable standard-account session.')
     manifest = json.loads((disc/'manifest.json').read_bytes())
-    assert manifest['mode'] == 'guided-repeat' and manifest['albumControl']
+    inventory = 'syncInventoryControl' in manifest
+    assert manifest['mode'] == 'guided-repeat' and inventory != ('albumControl' in manifest)
+    control = manifest['syncInventoryControl' if inventory else 'albumControl']
+    dirname = 'sync-inventory-control' if inventory else 'album-control'
     qa = disc/'tools/rust-qa/prototype'
     verified_gui = work/'guided-completed.json'
     fresh = not verified_gui.exists()
@@ -34,34 +37,41 @@ def main():
     first_clock = gui['rows']['seed']['sync_account_status'][0]['last_successful_sync_utc']
     assert gui['rust']['imported']['clock'].endswith(first_clock), (gui['rust']['imported']['clock'], first_clock)
     if fresh:
-        # A later observer retry only needs to repeat the album cases after the GUI has succeeded.
+        # Observer retries resume after the full guided switch.
         args.output.replace(verified_gui)
     shutil.copyfile(verified_gui, args.output)
 
     tests = {}
-    with tempfile.TemporaryDirectory(dir=work, prefix='album-comparison-') as name:
+    with tempfile.TemporaryDirectory(dir=work, prefix=dirname + '-') as name:
         private = Path(name)
         for kind in ('previous', 'current'):
             old = kind == 'previous'
-            worker = (work/'album-control' if old else args.editor.parent) / 'immich-folder-watch-worker.exe'
+            worker = (work/dirname if old else args.editor.parent) / 'immich-folder-watch-worker.exe'
             revision = worker.with_name('REVISION.txt').read_text(encoding='ascii').strip()
             with worker.open('rb') as exe:
                 sha = hashlib.file_digest(exe, 'sha256').hexdigest()
-            assert revision == (manifest['albumControl']['revision'] if old else manifest['sourceRevision'])
-            assert sha == (manifest['albumControl']['workerSha256'] if old else manifest['packageExecutables'][worker.name])
+            assert revision == (control['revision'] if old else manifest['sourceRevision'])
+            assert sha == (control['workerSha256'] if old else manifest['packageExecutables'][worker.name])
             fixture = private/kind
             fixture.mkdir()
             receipt = private/(kind+'.json')
-            command = [sys.executable, '-X', 'utf8', '-IB', str(qa/'large_album_directories.py'), str(worker),
+            script = 'large_sync_inventory.py' if inventory else 'large_album_directories.py'
+            command = [sys.executable, '-X', 'utf8', '-IB', str(qa/script), str(worker),
                        '--temp-root', str(fixture), '--output', str(receipt)]
             if old:
                 command.append('--previous')
-            subprocess.run(command, cwd=private, check=True, timeout=300)
+            subprocess.run(command, cwd=private, check=True, timeout=1200 if inventory else 300)
             tests[kind] = json.loads(receipt.read_bytes())
             assert tests[kind]['sourceRevision'] == revision and tests[kind]['workerSha256'] == sha
             assert tests[kind]['previous'] is old and not any(fixture.iterdir())
             tests[kind]['tempRemoved'] = True
-    args.output.with_suffix('.albums.json').write_text(json.dumps(tests), encoding='utf-8')
+    assert not private.exists()
+    if inventory:
+        results = dict(nonce=control['nonce'], guidedSha256=hashlib.sha256(verified_gui.read_bytes()).hexdigest(),
+                       runs=tests)
+        args.output.with_suffix('.inventory.json').write_text(json.dumps(results), encoding='utf-8')
+    else:
+        args.output.with_suffix('.albums.json').write_text(json.dumps(tests), encoding='utf-8')
 
 
 if __name__ == '__main__':

@@ -2,6 +2,36 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Bidirectional sync with 100,000 excluded files
+
+Product revision `76d04ef` counts eligible files when opening a
+bidirectional folder. In the packaged Linux x64 worker, adding the
+100,000th excluded file to a named album mirror used to prevent the only
+JPEG from uploading. The preceding `87319f0` package reproduced that
+failure. With the new package, one local JPEG reached the album and one
+independently published JPEG reached the folder. The signed .NET 3.0.4
+worker transferred the same two originals. Reopening the Rust profile
+retained both file identities, both SQLite rows and the account clock.
+
+The local deletion check still counts every entry before sending a trash
+request. With 100,002 entries it kept both mappings. Once a complete scan
+was possible it sent exactly one soft-trash request for the locally removed
+photo. The other original survived. Independently, a missing page of the
+remote inventory left the local files and database intact.
+The [procedure](../tools/rust-qa/prototype/README.md#bidirectional-folder-with-many-excluded-files)
+and `artifacts/rust/prototype/76d04ef/checks/large-sync-linux-comparison.json`
+identify both packages, the shipping assemblies and the native results.
+
+On GNOME Wayland, the ordinary editor opened a named mirror containing
+100,000 excluded text files against isolated Immich 3.4.2. It downloaded
+the independently published PNG and uploaded a different PNG from the
+desktop. The server returned the original bytes for both asset IDs. After
+Quit and relaunch the same two SQLite rows, file identities and account
+clock survived. Overview reported two unchanged files and zero uploads,
+downloads, pending transfers or failures. The result is in
+`artifacts/rust/prototype/76d04ef/gnome-large-filtered-mirror/result.json`
+(SHA-256 `80d14125b698a2bb458c7ec249833e1814be64930295fe06aa449b0a5389d981`).
+
 ### Retire the login entry after importing from .NET again
 
 In product revision `87319f0`, Settings shows the previous Rust profile

@@ -1123,6 +1123,33 @@ zero pending, failed or repeated transfers. Use a new output directory for each 
 /usr/bin/python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --large-upload-folder
 ```
 
+## Bidirectional folder with many excluded files
+
+Run the [named mirror trial](large_sync_inventory.py) with the extracted
+worker on Linux x64 and Windows x64. It starts with 99,999 empty files
+excluded by the extension filter and one JPEG. A fresh profile then opens
+the same folder after one more excluded file is added. Both profiles must
+upload the JPEG. Publish a different photo in the same album and check
+the downloaded bytes, local identities, both SQLite rows and transfer clock
+after a failed inventory page and a cold restart. While monitoring, remove
+the uploaded JPEG. The separate deletion check must retain the Immich
+original when it exceeds its inspection budget. Reduce the entry count
+below the limit in the same watcher and verify the single recoverable
+trash request, the remaining photo and the account clock.
+
+```sh
+python3 -B tools/rust-qa/prototype/large_sync_inventory.py "$worker" --temp-root "$scratch" --output mirror.json
+```
+
+For the former behavior, pass the `87319f0` worker and `--previous`.
+On Linux, add `--sdk SDK_DIRECTORY --signed-package FLATPAK_PAYLOAD` to
+compare the signed 3.0.4 worker with the same filtered folder and two
+originals. On the local Windows guest, add `--sync-inventory-control` to the
+[guided second import](../windows-local/desktop-connection/README.md#guided-switch-from-installed-wpf-and-return)
+to exercise the two packaged workers in the same standard-user NTFS session.
+The ordinary GNOME editor accepts `--named-mirror large-filtered` in the
+[named album trial](#named-bidirectional-album-on-gnome).
+
 ## Upload new arrivals in a large local folder
 
 Run [the large uploadNew trial](large_upload_new.py) on both packaged x64
