@@ -2,9 +2,151 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Connection history after a temporary Immich outage
+
+The portable package revision is `5b4bdbea2eba616ace125510d5477f28bc962ae0`.
+The background monitor records which ping or fallback endpoint responded,
+the HTTP status for a rejected request and the outcome of a transport error.
+Open logs can show a previous outage after Immich recovers and after
+the desktop restarts. The [prototype guide](rust/prototype.md) describes the
+log levels. The [native checks](../tools/rust-qa/prototype/README.md#read-connection-history-after-a-server-outage)
+exercise synthetic failures and check the saved history.
+
+| Platform | Archive under `artifacts/rust/prototype/5b4bdbe/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `02a6987b07d44f0d8dde9b211c2f86bed022a590e29999dc6b97c1a5e4da1eea` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `e963b9922d29823379dff1078201f0b897e7f927be5d6a6dbc36f8fdf9783108` |
+
+Both archives reproduced byte for byte. Their executable hashes match the
+native compiler receipts. See `checks/verified-packages.json` in the
+package directory.
+
+On GNOME 51.1 with Wayland, a user-level session log showed the two ping
+warnings, a fallback HTTP 503 error, and the next successful ping in the
+same window. After Quit and a new desktop launch, the viewer showed the
+same original timestamps. The empty folder made no uploads and the
+account had no transfer time. See
+`artifacts/rust/prototype/5b4bdbe/gnome-connection-history/result.json`.
+
+The Windows x64 desktop passed the same test on local Server 2025 Desktop
+Experience, build 26100. The standard user selected Connection and opened
+the session log. Both warnings and the final HTTP 503 error were visible.
+After recovery, Quit and a fresh launch, the second window showed the
+same five timestamped records. Both sessions exited normally. The loopback
+peer confirmed the recovered connection and the profile had zero uploads,
+mappings and account clocks. See
+`artifacts/rust/prototype/5b4bdbe/checks/windows-desktop-connection-final/result.json`
+and `standard-session-log-outage.png` in the same directory.
+
+The packaged Linux worker reported reachable, unreachable, recovered via
+the server information fallback, and reachable via the second ping, in that
+order. A later launch retained the first session. Debug, Information,
+Warning, Error and None produced 11, 8, 4, 1 and 0 connection records
+respectively, counting the healthy restart. The worker's log command,
+private activity and configured file agreed. They contained none of the
+private URL prefix, key, response headers or body markers.
+See `artifacts/rust/prototype/5b4bdbe/checks/connection-history.json`.
+
+When the first ping timed out, the round ended after 120 seconds with a
+Debug diagnostic. Two HTTP 404 responses followed by a timeout on the
+last fallback produced an Error and a final Debug entry. A peer closing
+all three connections before sending headers produced two warnings and
+an error. A separate stop test held the response to a fully received upload.
+Stop closed the pending ping socket before the upload was acknowledged.
+The worker then recorded exactly one confirmed upload and a subsequent
+scan kept the same mapping and time. See the same directory under
+`connection-deadline.json` and `connection-stop.json`.
+
+The previous package `8a37872` correctly updated live connectivity but
+left no connection entries in any of the five log levels. It also
+published a late ping result after Stop while an upload waited for its
+response. The signed .NET 3.0.4 file logger retained the outage and
+recovery. Its monitor also distinguished first-ping and fallback timeouts.
+See `artifacts/rust/prototype/8a37872/connection-history-control/`.
+
+The private GNOME desktop also reopened a previous upload in its log viewer,
+displayed a second upload in the same window and opened the saved relative
+log directory in GNOME Files. The signed .NET 3.0.4 Flatpak reopened the
+Rust transfer rows after a guided switch, a new transfer and return to .NET.
+The original .NET daily log kept its inode and bytes.
+See `gnome-live-transfer/result.json` and `gnome-guided-dotnet-final/result.json`
+under `artifacts/rust/prototype/5b4bdbe/`.
+
+The regular Linux worker and HTTP suites passed 143 tests. The four
+additional application tests passed against the private TLS fixtures.
+Formatting and Clippy passed. The archive guide is from
+`d560a4a7ab498592f7a816ea1959c917b8448a20` and documents the x64
+Visual C++ runtime used by the Windows executables.
+
+On local Windows Server 2025 x64 Core with NTFS the packaged worker passed
+all four trials. The five log thresholds matched Linux, including the
+empty history with logging disabled. Stop closed the unanswered ping
+while the upload waited for its reply. The two timeouts took 119.97 and
+120.00 seconds. The empty inbox kept its transfer clock unset. The earlier
+`8a37872` guest controls reproduced the missing history and late status.
+The offline Core guest used two CPUs and 2 GiB of RAM, shut down normally
+and released 7.11 GiB of temporary storage. See
+`checks/windows-connection-history/` and `checks/windows-core-shutdown/cleanup.json`.
+
+The [regular PR checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47263415264),
+including Ubuntu and both Flatpak builds, passed. Both Linux hosts passed
+the [feasibility checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47263405627)
+and [ordinary Ubuntu editor checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47263405748).
+The five high Python QA annotations matched the previous package in location,
+severity, message and details. See `checks/other-hosted.json`.
+
+The [Rust CodeQL package checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47263415136)
+verified 199 source hashes on each x64 target with zero extraction errors.
+Windows reported zero alerts. Linux failed the zero-alert requirement on
+the two provisionally accepted HTTP Digest proxy findings at
+`digest_proxy.rs` lines 28 and 29. Only the rule indices changed in the
+two SARIF results since `8a37872`. See `checks/hosted-5b4bdbe-verified.json`
+and `checks/sarif-field-comparison.json`. The deferred Windows ARM64
+feasibility run reproduced the same 17 mapping-key fixture failures as
+the previous package.
+
+The Windows GUI test uses a newly installed, offline Server 2025 Desktop
+Experience guest. The initial setup was interrupted after 63 seconds.
+A second installation reached 52% with a 10.79 GiB temporary disk before
+the host RAM guard stopped the guest. The host still had 4.62 GiB of RAM
+and 3.55 GiB of tmpfs available. The process exited, the guest slot was
+free and the temporary disk was removed. See
+`checks/windows-desktop-connection-retry/installation.json` and
+`cleanup-confirmed.json` in that directory.
+
+A separate installation with [compressed in-memory disk storage](../tools/rust-qa/windows-local/desktop-connection/README.md)
+booted the same Windows image and opened the packaged editor as a standard
+user on NTFS. The test process located `VCRUNTIME140.dll` version
+14.51.36247.0 in the verified test runtime directory. The guest still had
+2 GiB of RAM. The disk backend peaked at
+9.18 GiB of additional host RAM, used zero swap and left at least 6.04 GiB
+of host RAM available. The first UI observer lost foreground input. Its
+first retry stopped on an unsupported PowerShell 5.1 constructor. See
+`checks/windows-desktop-connection-ram/installation.json`.
+
+The final run used the same Windows image and RAM budget. The observer
+used the visible controls' UI Automation patterns. Both executable hashes
+matched the ZIP. The guest requested shutdown, the disk backend exited
+normally and the temporary guest was removed. Its disk used at most
+9.17 GiB of host RAM with zero swap, and at least 6.23 GiB of RAM
+remained available on the host. See
+`checks/windows-desktop-connection-final/installation.json`.
+
+The [GNOME first launch](../tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342)
+against isolated Immich 3.4.2 also passed on this archive. The user chose
+the folder in the native dialog and uploaded a 378-byte PNG. After Quit and
+relaunch, the saved folder and transfer time matched. The test account
+contained one original with the uploaded bytes. Both sessions exited
+normally. See `artifacts/rust/prototype/5b4bdbe/gnome-real-server/result.json`.
+
+The next x64 prototype check is to repeat the [first launch against isolated Immich 3.4.2 on Windows](../tools/rust-qa/prototype/shipping-handover/windows/README.md#windows-first-launch-against-immich-342)
+with this ZIP on the new disposable desktop. Compare the saved folder,
+uploaded original, album and account time after relaunch. The wider
+release-candidate gates remain tracked in the [acceptance record](rust/acceptance.md).
+
 ### Upload new files from a large folder
 
-The portable package revision is `8a3787200bb1df41a398841fdb8eea4abafc7215`.
+The preceding package revision was `8a3787200bb1df41a398841fdb8eea4abafc7215`.
 **Upload new files** now establishes its baseline in folders larger than
 100,000 entries. During monitoring it transfers new arrivals. An orderly
 Stop also records eligible arrivals that appeared after the last scan.
@@ -88,13 +230,14 @@ provisionally accepted Digest proxy findings at `digest_proxy.rs` lines
 28 and 29. Only the SARIF rule index changed between the two package runs.
 See `artifacts/rust/prototype/8a37872/checks/hosted-8a37872-verified.json`.
 
-The next confirmed difference affects the activity log. A running Rust
+This package still had a difference in the activity log. A running Rust
 watcher correctly reported a temporary HTTP 503 outage and recovery.
 After restart its file log and activity viewer had no record of that
 outage. With the same empty upload folder and log level, the signed
 .NET 3.0.4 monitor logged the failed ping routes and the HTTP status.
 See `artifacts/rust/prototype/8a37872/connection-history-control/`
-under `rust.json` and `signed.json`.
+under `rust.json` and `signed.json`. The [following package](#connection-history-after-a-temporary-immich-outage)
+covers this connection history.
 
 ### Upload all from a large local folder
 
