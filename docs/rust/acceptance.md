@@ -457,6 +457,15 @@ for the removal of an album membership.
 [Native package results](../status.md#removing-the-257th-photo-from-an-immich-album) ·
 [Reproduce the trials](../../tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album).
 
+At `5ec834d` the prototype also records a confirmed membership for the next
+worker. The GNOME editor recovered former members previously downloaded or
+uploaded while preserving the original in its other album. The local
+Windows editor recovered the same NTFS object and reported zero failures.
+Both workers also recovered file 257. A separate ext4 remount preserved
+the recovered file identity. Forced process loss between the
+SQLite mark and the recovery move remains open for PAR-02. See the
+[x64 package results](../status.md#album-changes-while-the-application-is-closed).
+
 ### Shared originals in overlapping upload folders
 
 With a recursive `uploadAll` parent and a nested `uploadAll` source, the

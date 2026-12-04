@@ -343,7 +343,13 @@ In GNOME Files press Ctrl+H to show the folder. In Windows Explorer you
 can enter its path in the address bar. To recover a photo, copy it to a
 folder outside the watch sources. Restoring it directly inside a watched
 folder can schedule another upload. The asset and its other album memberships
-remain in Immich. A file edited since download or an album first seen after
+remain in Immich.
+
+If the worker is forcibly terminated after updating SQLite but before
+moving the file, the next start can upload the same photo and add it
+back to the album. This interruption was reproduced on Linux x64.
+
+A file edited since download or an album first seen after
 restart needs a fresh observation. A separate upload inbox or a source
 mapping subfolders to albums can participate in the same profile. The worker
 checks whether those folders can reach the same local file. If another

@@ -2,6 +2,99 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Album changes while the application is closed
+
+The `76d04ef` GNOME package kept a previously downloaded photo in its
+mirror after an independent client removed the photo from the named album
+while the editor was closed. Both subsequent starts reported one failure
+and one pending item. The original stayed in the second Immich album.
+The [desktop control](../tools/rust-qa/prototype/README.md#album-membership-changes-while-gnome-is-closed)
+used Immich 3.4.2 and a private GNOME Wayland session. Its result is in
+`artifacts/rust/prototype/76d04ef/gnome-offline-album-control/result.json`.
+
+Product revision `5ec834d` records a confirmed file and album in
+the private Rust profile after download, a successful album assignment
+on upload, or observation of an existing mapping. The subsequent
+recovery checks the album ID, asset ID, stored mapping, original bytes
+and native file identity. A conditional SQLite write refuses a row
+changed since the scan. Restoring a failed operation also checks that
+the same row still holds the expected tombstone. The journal adds no
+columns to the .NET database. See the [operator guide](rust/prototype.md).
+
+On Linux x64, the packaged worker moved the original file into local
+recovery for both a previous download and a previous upload. For the
+upload, the worker stopped after Immich confirmed album assignment and
+before the next album inventory. Both restarts kept the other album and
+its file, the account clock and the asset ID. The worker preserved a
+same-byte replacement, a recreated album, an older unconfirmed profile
+and a file whose membership returned. An incomplete inventory deferred
+recovery. The signed .NET 3.0.4 reference also removed the former member
+from its local mirror and kept the other copy. The package comparison is
+in `artifacts/rust/prototype/5ec834d/checks/cold-album-membership-linux.json`.
+
+The GNOME Wayland editor repeated both directions against isolated Immich
+3.4.2. After Quit, another client removed the selected photo from the
+configured album and kept it in a second album. On both subsequent
+launches, Overview showed one unchanged file and zero uploads, downloads,
+pending transfers or failures. The same inode and original filename
+appeared in recovery. The worker fetched that original once to verify its
+bytes. Receipts and screenshots are in `gnome-offline-download/` and
+`gnome-offline-upload/` under the product revision.
+
+On local Windows Server 2025 x64, the standard account exercised the
+same seven worker cases on NTFS against a private API peer. The packaged
+editor quit before the external membership change. A new editor and
+worker recovered the same NTFS file and preserved its second local copy.
+Overview showed one unchanged file and zero uploads, downloads, pending
+transfers or failures. In a separate 257-photo run, the 257th file retained
+its identity in recovery and the other 256 originals stayed in place.
+The [local VM procedure](../tools/rust-qa/windows-local/desktop-connection/README.md#album-membership-changed-while-windows-was-offline)
+produced `checks/windows-offline-membership/result.json`.
+The 2 GiB guest shut down normally. The supervisor verified its COM1
+result and removal of the encrypted scratch disk. The cross-platform
+comparison is `artifacts/rust/prototype/5ec834d/checks/x64-offline-membership.json`
+(SHA-256 `eedca859529b5cf9dafff841c96e67844bb1252b2d46da50a3025750c4a8ef66`).
+The [download table](#try-the-local-packages) identifies both tested archives.
+
+The same package also reopened a profile from the signed .NET 3.0.4
+Flatpak. After returning to .NET, importing a second time and adding a
+new photo, the ordinary GNOME launcher opened the successor profile.
+Overview showed four unchanged photos, zero transfers and zero failures.
+The earlier login entry was refused. See `gnome-guided-import/result.json`.
+
+A separate ext4 trial unmounted and detached the private filesystem
+between starts. After it was attached again, the mount ID changed from
+373 to 1741. The recovered file retained inode 38, its bytes and its
+modification time. The second local file and its album were unchanged.
+Neither restart mutated the server. See `checks/offline-membership-ext4-remount.json`
+under the same revision and the [ext4 procedure](../tools/rust-qa/prototype/offline_membership_remount.py).
+
+The three changed Rust packages passed 370 tests both serially and in
+parallel. The four tests that require a private TLS peer also passed
+in their dedicated runs. An earlier parallel run saw a transient lock
+refusal when reopening a settings-discard profile. The original log and
+both passing reruns are in `checks/`. The Linux package also passed the
+14 album-removal controls, the 12 mixed-folder deletion cases and all
+seven 257-photo cases. The shipping reader reopened both checkpoint
+generations after one recoverable trash request for the intended asset.
+
+CodeQL checked 206 Rust sources with 40 queries per target. The Windows
+target returned zero findings. The Linux target returned the two previously
+deferred HTTP Digest findings in `digest_proxy.rs`. Both SARIF reports and
+the [run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47406126333)
+are identified by `checks/codeql-result.json`. The two optional Windows
+compiler fixtures initially rejected the changed filesystem source hashes.
+At `df33042` their reviewed inputs match two independent offline builds.
+
+**Open after forced process loss.** In a separate Linux x64 run, the process
+was terminated after the SQLite tombstone committed and before it moved
+the file. The next ordinary scan sent the original again. The private API
+peer returned the existing asset ID as a duplicate, and the worker added
+it back to the album. The second local file survived. The next change must
+recover this interrupted move across restart and preserve the user's album
+selection. Run the [interruption trial](../tools/rust-qa/prototype/offline_membership_interruption.py)
+with `--previous` to reproduce `checks/offline-membership-interruption-previous-linux.json`.
+
 ### Bidirectional sync with 100,000 excluded files
 
 Product revision `76d04ef` counts eligible files when opening a
@@ -51,13 +144,8 @@ The cross-platform comparison of both packages, the transfer bytes, restart
 counts and import receipts is `checks/x64-mirror-and-profile.json` in the
 same product revision (SHA-256 `a61bac8fb676d42b1d7a4675778f5be0a8a85a89680819fca061178e39d5d8ae`).
 
-One open sync behavior affects a normal offline interval. If a photo leaves
-a named album while the watcher is stopped, Rust currently keeps the local
-copy and reports that it lacks the earlier membership evidence. At
-`76d04ef` the [cold-start case](../tools/rust-qa/prototype/album_unassign.py)
-on Linux preserved both local copies and the server original. A later
-implementation needs to recognize the confirmed former membership after
-restart and keep the local copy in place when its identity is uncertain.
+The offline membership limitation in this package is covered by the
+[subsequent prototype](#album-changes-while-the-application-is-closed).
 
 ### Retire the login entry after importing from .NET again
 
@@ -265,15 +353,15 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The two portable archives use product revision `76d04ef`. In this checkout
-they are under `artifacts/rust/prototype/76d04ef/`. Both archives were
+The two portable archives use product revision `5ec834d`. In this checkout
+they are under `artifacts/rust/prototype/5ec834d/`. Both archives were
 packaged twice with matching SHA-256 digests. The package receipts are
 `checks/windows-package.json` and `checks/linux-package.json` in that directory.
 
 | Desktop | Archive | Start after extracting the whole archive | Archive SHA-256 |
 | --- | --- | --- | --- |
-| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `157bbbfbe92f2c58680c0737a8e5c53a560461231a1718b7d057fbaa582bb05c` |
-| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `4cd8fddb120ea71562f42aacfcd68d228878263f06ddcd194b8fffc9ee2821a2` |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `e3dccd13439462057c86e1777785465381d9767bcb086aa6fd6d0cc8c5ad2dbb` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `f46905b9dc39807cb02fb52a83680b5dc1e0a97a1f47a99e4563d990f4376ed0` |
 
 For a first test, open **Connection** and enter the isolated Immich server's
 HTTPS API URL and test key. Under **Folders**, add an empty test folder and
