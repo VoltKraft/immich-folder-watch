@@ -17,7 +17,7 @@ watching, source = helpers["watching"], helpers["source"]
 KEY = helpers["KEY"]
 ORIGINAL = b"Original published in two private albums."
 RECOVERY = ".ifw-internal-album-removals"
-MOVED = {"stable", "held-writer", "separate-inbox", "album-folders"}
+MOVED = {"stable", "cold", "held-writer", "separate-inbox", "album-folders"}
 BIND_CASES = {"directory-bind", "file-bind", "flat-file-bind"}
 VOLUME_CASES = {"other-volume", "other-volume-file"}
 
@@ -45,10 +45,11 @@ class Peer(helpers["Peer"]):
     def do_GET(self):
         peer = self.server
         if self.headers.get("x-api-key") == KEY:
-            if self.path == "/api/assets/photo/original" and peer.on_original:
+            asset = getattr(peer, "observed_asset", "photo")
+            if self.path == f"/api/assets/{asset}/original" and peer.on_original:
                 action, peer.on_original = peer.on_original, None
                 action()
-            if self.path == "/api/assets/photo" and peer.wrong_detail:
+            if self.path == f"/api/assets/{asset}" and peer.wrong_detail:
                 peer.details.append("wrong-id")
                 return self.reply(200, {"id": "some-other-asset", "isTrashed": False})
         return super().do_GET()
@@ -73,6 +74,8 @@ class Peer(helpers["Peer"]):
         if album not in peer.albums:
             return self.reply(404, {})
         if query["page"] != 1:
+            if hasattr(peer, "failed_pages"):
+                peer.failed_pages.append(album)
             return self.reply(503, {})
         if peer.incomplete == album:
             return self.reply(200, {"assets": {"items": [{"id": "partial", "originalFileName": "partial.jpg"}],
@@ -161,7 +164,7 @@ def run_case(worker, case, root, peer):
             original_rows = mapping_rows(root)
             assert len(original_rows) == 2
         if case == "cold":
-            pass
+            before_stop = local.stat()
         elif case == "replaced-album":
             peer.albums = {"replacement": "One", "two": "Two"}
             observe(lambda r: r["failed"] and peer.details, "refusal after album replacement")
@@ -273,7 +276,9 @@ def run_case(worker, case, root, peer):
     if case == "cold":
         row["albums"] = {"two"}
         with watching(worker, root, peer, sources) as observe:
-            observe(lambda r: r["failed"] and peer.details, "cold start without historical album ID")
+            observe(lambda r: not r["failed"] and not local.exists(), "membership removed while stopped")
+        stored, = (first / RECOVERY).glob("*/photo.jpg")
+        assert os.path.samestat(before_stop, stored.stat())
     expected = int(case in MOVED)
     rows = {"first": expected, "second": 0}
     if case == "album-folders":

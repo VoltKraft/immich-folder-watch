@@ -123,6 +123,10 @@ Exercise copies appearing during the global album query and local comparison.
 For [membership removal in a large album](tools/rust-qa/prototype/README.md#removing-a-photo-from-a-large-immich-album),
 check the original local file in recovery, edits through an open handle and
 the asset's surviving membership in another Immich album.
+For a membership change while the watcher is stopped, reopen the packaged
+[GNOME editor](tools/rust-qa/prototype/README.md#album-membership-changes-while-gnome-is-closed)
+and the local Windows editor. Compare the recovery file, the unaffected
+album and the [cold-start controls](tools/rust-qa/prototype/cold_album_membership.py).
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.

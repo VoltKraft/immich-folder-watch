@@ -798,7 +798,8 @@ in the library, restores the local exclusion and downloads another regular PNG.
 
 #### Album membership changes while GNOME is closed
 
-Run the named mirror trial with `--named-mirror offline-removal`. Use
+Run the named mirror trial with `--named-mirror offline-removal`. Repeat
+with `offline-upload-removal` to remove the locally uploaded photo. Use
 `offline-removal-control` with the extracted `76d04ef` package to observe
 the previous behavior. Both runs use a fresh GNOME session and isolated
 Immich 3.4.2.
@@ -810,6 +811,18 @@ the editor. Check the Overview result, the file identity in the recovery
 directory, the surviving local photo and both server memberships. Reopen
 the editor again and compare the SQLite rows, account clock and original
 requests from both sessions.
+
+The [packaged-worker comparison](cold_album_membership.py) uses two named
+albums and an independent local copy. It also checks a replacement file,
+a recreated album, an interrupted inventory, a restored membership and a
+profile first written by the previous worker. For the Linux shipping
+comparison, add `--sdk` and `--signed-package` pointing to the .NET SDK
+directory and the verified Linux release assemblies.
+
+```sh
+python3 -IB tools/rust-qa/prototype/cold_album_membership.py "$worker" \
+  --previous-worker "$previous_worker" --output "$out/cold-album-membership.json"
+```
 
 ### Unnamed library mirror on GNOME
 
