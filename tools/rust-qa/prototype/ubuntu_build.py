@@ -29,7 +29,7 @@ def command(root, bindings, cwd, argv):
     return [*args, '--chdir', cwd, '--', *argv]
 
 
-def compile(cache, work, source, target_dir, registry, source_inputs, options, revision):
+def compile(cache, work, source, target_dir, registry, source_inputs, options, revision, *, consumer=False):
     origin = cache / 'gui-noble-native'
     archive = origin / 'ubuntu-base-24.04.5-amd64.tar.gz'
     packages = origin / 'root/var/cache/apt/compiler'
@@ -58,17 +58,21 @@ def compile(cache, work, source, target_dir, registry, source_inputs, options, r
              (source / 'artifacts/rust/realtime-sources/hyper-util', '/hyper-util', False),
              (source / 'tools/rust-qa/gui/artifacts/text', '/gui-text', False), (work / 'cargo', '/cargo', True)]
     cargo = ['/toolchain/bin/cargo', 'build', *options]
-    desktop = command(root, [*binds, (target_dir / 'desktop', '/build', True)], project,
-                      [*cargo, '--manifest-path', project + '/rust/desktop/Cargo.toml',
-                      '--config', 'source.crates-io.replace-with="reviewed-gui"',
-                      '--config', 'source.reviewed-gui.directory="/registry"',
-                      '--config', 'patch.crates-io.egui.path="/gui-text/egui"',
-                      '--config', 'patch.crates-io.epaint.path="/gui-text/epaint"'])
+    manifests = ['rust/desktop/Cargo.toml']
+    if consumer:
+        manifests.append('tools/rust-qa/desktop-consumer/Cargo.toml')
+    for manifest in manifests:
+        desktop = command(root, [*binds, (target_dir / 'desktop', '/build', True)], project,
+                          [*cargo, '--manifest-path', project + '/' + manifest,
+                           '--config', 'source.crates-io.replace-with="reviewed-gui"',
+                           '--config', 'source.reviewed-gui.directory="/registry"',
+                           '--config', 'patch.crates-io.egui.path="/gui-text/egui"',
+                           '--config', 'patch.crates-io.epaint.path="/gui-text/epaint"'])
+        subprocess.run(desktop, check=True)
     worker = command(root, [*binds, (target_dir / 'worker', '/build', True)], project + '/rust',
                      [*cargo, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker',
                       '--config', 'source.reviewed-workspace.directory="/worker-registry"',
                       '--config', 'patch.crates-io.hyper-util.path="/hyper-util"'])
-    subprocess.run(desktop, check=True)
     subprocess.run(worker, check=True)
     return {'name': 'Ubuntu 24.04.5 x64', 'baseSha256': BASE, 'compilerPackages': len(hashes),
             'compilerPackagesSha256': PACKAGES}

@@ -411,6 +411,14 @@ fn open_with_security(
     Ok(unsafe { File::from_raw_handle(raw) })
 }
 
+pub(super) fn ensure_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    private_directory::ensure(parent, name).and_then(public_handle)
+}
+
+pub(super) fn require_private_member(_parent: &File, file: &File) -> io::Result<()> {
+    private_directory::require_member(file)
+}
+
 pub(super) fn create_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     private_directory::create(parent, name)
 }

@@ -192,13 +192,22 @@ fn protected_policy(sddl: &str) -> io::Result<(&str, &str)> {
 }
 
 pub(super) fn create(parent: &File, name: &OsStr) -> io::Result<File> {
+    admit(parent, name, FILE_CREATE)
+}
+
+pub(super) fn ensure(parent: &File, name: &OsStr) -> io::Result<File> {
+    const FILE_OPEN_IF: u32 = 3;
+    admit(parent, name, FILE_OPEN_IF)
+}
+
+fn admit(parent: &File, name: &OsStr, disposition: u32) -> io::Result<File> {
     let requested = Descriptor::for_user()?;
     let directory = open_with_security(
         parent,
         name,
         DIRECTORY_ACCESS | READ_CONTROL,
         SHARE_READ_WRITE,
-        FILE_CREATE,
+        disposition,
         FILE_DIRECTORY_FILE,
         Some(&requested),
     )?;
@@ -209,6 +218,27 @@ pub(super) fn create(parent: &File, name: &OsStr) -> io::Result<File> {
         ));
     }
     Ok(directory)
+}
+
+pub(super) fn require_member(file: &File) -> io::Result<()> {
+    let expected = Descriptor::for_user()?.sddl()?;
+    let (owner, aces) = protected_policy(&expected)?;
+    let handle = super::reopen_pinned(file, READ_CONTROL)?;
+    let actual = Descriptor::read(&handle)?.sddl()?;
+    let (file_owner, permissions) = actual
+        .split_once("D:")
+        .ok_or_else(|| denied("missing private file DACL"))?;
+    let (_, entries) = permissions
+        .split_once('(')
+        .ok_or_else(|| denied("empty private file DACL"))?;
+    // The local system and administrators also receive explicit full control
+    // on the parent. An elevated account can create a file owned by either.
+    if ![owner, "O:SY", "O:BA"].contains(&file_owner) || entries != aces.replace(";OICI;", ";ID;") {
+        return Err(denied(
+            "the file did not inherit the private directory permissions",
+        ));
+    }
+    Ok(())
 }
 
 #[cfg(test)]

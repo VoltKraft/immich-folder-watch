@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import runpy
 import shutil
 import stat
 import subprocess
@@ -78,13 +79,17 @@ def build(args, source, work, revision, env):
     source_hash = stage_source(revision, source, work)
     run([sys.executable, '-B', str(qa / 'check-toolchain.py'), TARGET], source, env)
     registry, inputs = checked_sources(source, work, env)
+    if args.consumer:
+        checker = runpy.run_path(str(source/'tools/rust-qa/desktop-consumer/graph.py'))
+        consumer_graph = checker['verify'](TARGET, env, str(CACHE/'toolchain/bin/cargo'), registry)
     rust = source / 'rust'
     options = ['--frozen', '--release', '--target', TARGET, '--jobs', str(args.jobs)]
     cargo = str(CACHE / 'toolchain/bin/cargo')
     for unit in ('desktop', 'worker'):
         (args.target_dir / unit).mkdir(exist_ok=True)
     if args.ubuntu:
-        system = ubuntu_build.compile(CACHE, work, source, args.target_dir, registry, inputs, options, revision)
+        system = ubuntu_build.compile(CACHE, work, source, args.target_dir, registry, inputs, options, revision,
+                                      consumer=args.consumer)
     else:
         system = {'name': 'native host'}
         run([cargo, 'build', *options, '--manifest-path', str(rust / 'desktop/Cargo.toml'),
@@ -113,6 +118,16 @@ def build(args, source, work, revision, env):
         'locks': {p: sha(rust / p) for p in ['Cargo.lock', 'desktop/Cargo.lock']},
         'compiler': subprocess.check_output(['rustc', '-vV'], text=True, env=env).strip(),
     }
+    if args.consumer:
+        path = work/'job-notebook'
+        subprocess.run(['strip', '--strip-all', '-o', str(path),
+                        str(args.target_dir/'desktop'/TARGET/'release/job-notebook')], check=True)
+        path.chmod(0o755)
+        consumer = {'revision': revision, 'target': TARGET, 'userspace': system, 'gitArchiveSha256': source_hash,
+                    'compiler': receipt['compiler'], 'sources': inputs, 'executableSha256': sha(path),
+                    'lockSha256': sha(source/'tools/rust-qa/desktop-consumer/Cargo.lock'),
+                    'dependencies': consumer_graph}
+        (work/'consumer-compiler.json').write_text(json.dumps(consumer, indent=2)+'\n', encoding='utf-8')
     (work / 'compiler.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
     return receipt
 
@@ -124,10 +139,13 @@ def main():
     parser.add_argument('--target-dir', type=Path,
                         help='dedicated local Cargo compilation cache')
     parser.add_argument('--ubuntu', action='store_true', help='use the qualified Ubuntu 24.04 x64 native compiler userspace')
+    parser.add_argument('--consumer', action='store_true', help='also build the separate desktop consumer on Ubuntu')
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--notices', type=Path,
                         default=CACHE / 'combined-profile/qualified-notices-7517e3b/first/linux-x64.zip')
     args = parser.parse_args()
+    if args.consumer and not args.ubuntu:
+        parser.error('--consumer requires --ubuntu')
     if args.jobs < 1 or sha(args.notices) != NOTICES_HASH:
         raise ValueError('A positive job count and the reviewed Linux notices are required')
     revision = subprocess.check_output(['git', 'rev-parse', '--verify', '--end-of-options',
@@ -153,7 +171,8 @@ def main():
              '--desktop', str(work / 'immich-folder-watch'), '--worker', str(work / 'immich-folder-watch-worker'),
              '--linux-build', str(work / 'compiler.json'), '--notices', str(args.notices.resolve()),
              '--output', str(work / 'bundles')], source, env)
-        for name in [*receipt['executables'], 'compiler.json', 'bundles/immich-folder-watch-linux-x64.tar.gz']:
+        companion = ['job-notebook', 'consumer-compiler.json'] if args.consumer else []
+        for name in [*receipt['executables'], *companion, 'compiler.json', 'bundles/immich-folder-watch-linux-x64.tar.gz']:
             item = work / name
             with tempfile.NamedTemporaryFile(dir=args.output, delete=False) as staged:
                 with item.open('rb') as data:

@@ -16,11 +16,10 @@ impl Profile {
     pub fn open(parent: &Path) -> io::Result<Self> {
         let root = Directory::open_root(parent)?;
         let name = OsStr::new("job-notebook");
-        let directory = match root.create_private_directory_new(name) {
-            Ok(dir) => dir,
-            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => root.open_directory(name)?,
-            Err(e) => return Err(e),
-        };
+        let directory = root.ensure_private_directory(name)?;
+        for member in [ENABLED, DISABLED, "activity.log", "profile.lock"] {
+            directory.check_private_file_if_present(OsStr::new(member))?;
+        }
         Ok(Self(directory))
     }
 
@@ -30,7 +29,7 @@ impl Profile {
     }
 
     pub fn try_lock(&self) -> io::Result<FileLock> {
-        self.0.try_lock_file(OsStr::new("profile.lock"))
+        self.0.try_lock_private_file(OsStr::new("profile.lock"))
     }
 
     fn open_or_create(&self, name: &str) -> io::Result<VerifiedFile> {
@@ -40,7 +39,7 @@ impl Profile {
             Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e),
         }
-        self.0.open_single_link_file(name)
+        self.0.open_private_file(name)
     }
 
     fn marker(file: &VerifiedFile) -> io::Result<Vec<u8>> {
@@ -52,7 +51,7 @@ impl Profile {
     }
 
     pub fn load(&self) -> io::Result<bool> {
-        match self.0.open_single_link_file(OsStr::new(ENABLED)) {
+        match self.0.open_private_file(OsStr::new(ENABLED)) {
             Ok(file) if Self::marker(&file)? == LONG => Ok(true),
             Ok(_) => Err(io::Error::other("Unrecognized notebook settings")),
             Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
@@ -78,7 +77,7 @@ impl Profile {
             }
             (file, ENABLED)
         } else {
-            (self.0.open_single_link_file(OsStr::new(ENABLED))?, DISABLED)
+            (self.0.open_private_file(OsStr::new(ENABLED))?, DISABLED)
         };
         file.rename_private_noreplace(OsStr::new(target))
             .map_err(io::Error::other)?;
@@ -86,7 +85,7 @@ impl Profile {
         self.0.sync_entries()?;
         #[cfg(windows)]
         self.0
-            .open_single_link_file(OsStr::new(target))?
+            .open_private_file(OsStr::new(target))?
             .sync_private_ntfs()?;
         Ok(())
     }
@@ -162,7 +161,10 @@ mod tests {
         let disk = temp.0.join("job-notebook");
         let p = Profile::open(&temp.0).unwrap();
         let writer = p.try_lock().unwrap();
-        fs::write(disk.join(DISABLED), &LONG[..3]).unwrap();
+        p.open_or_create(DISABLED)
+            .unwrap()
+            .append_private_record(&LONG[..3])
+            .unwrap();
         for long in [false, true, true, false, false, true] {
             p.save(long).unwrap();
             assert_eq!(p.load().unwrap(), long);
@@ -170,6 +172,142 @@ mod tests {
                 assert_eq!(fs::read(disk.join(ENABLED)).unwrap(), LONG);
             }
         }
+        drop(writer);
+        drop(p);
+        assert!(Profile::open(&temp.0).unwrap().load().unwrap());
+    }
+
+    #[test]
+    fn an_existing_public_profile_is_refused_before_any_file_is_created() {
+        let temp = PrivateTestDir::new();
+        drop(Profile::open(&temp.0).unwrap());
+        let path = temp.0.join("job-notebook");
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        #[cfg(windows)]
+        {
+            let status = std::process::Command::new("icacls.exe")
+                .arg(&path)
+                .args(["/grant", "*S-1-1-0:(OI)(CI)(RX)"])
+                .status()
+                .unwrap();
+            assert!(status.success());
+        }
+        assert!(Profile::open(&temp.0).is_err());
+        assert_eq!(fs::read_dir(path).unwrap().count(), 0);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn members_must_have_private_permissions_even_inside_an_admitted_directory() {
+        use std::os::unix::fs::PermissionsExt;
+        let temp = PrivateTestDir::new();
+        let p = Profile::open(&temp.0).unwrap();
+        let log = p.open_log().unwrap();
+        let root = temp.0.join("job-notebook");
+        fs::set_permissions(root.join("activity.log"), fs::Permissions::from_mode(0o666)).unwrap();
+        assert!(record(&log, "Must fail").is_err());
+        assert!(Profile::open(&temp.0).is_err());
+        assert!(!root.join("profile.lock").exists());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    #[ignore = "requires permission to create a private user and mount namespace"]
+    fn bind_mounts_are_refused_at_admission_and_on_later_file_operations() {
+        use std::process::Command;
+        const TEST: &str =
+            "profile::tests::bind_mounts_are_refused_at_admission_and_on_later_file_operations";
+        if std::env::var_os("JOB_NOTEBOOK_MOUNT_TEST_NS").is_none() {
+            let our_namespace = fs::read_link("/proc/self/ns/mnt").unwrap();
+            let status = Command::new("unshare")
+                .args(["--map-root-user", "--mount", "--propagation", "private"])
+                .arg(std::env::current_exe().unwrap())
+                .args(["--exact", TEST, "--ignored", "--nocapture"])
+                .env("JOB_NOTEBOOK_MOUNT_TEST_NS", our_namespace)
+                .status()
+                .unwrap();
+            assert!(status.success());
+            return;
+        }
+        let outer = PathBuf::from(std::env::var_os("JOB_NOTEBOOK_MOUNT_TEST_NS").unwrap());
+        assert_ne!(outer, fs::read_link("/proc/self/ns/mnt").unwrap());
+        struct Mounted(PathBuf);
+        impl Mounted {
+            fn bind(from: &Path, to: &Path) -> Self {
+                assert!(
+                    Command::new("mount")
+                        .arg("--bind")
+                        .arg(from)
+                        .arg(to)
+                        .status()
+                        .unwrap()
+                        .success()
+                );
+                Self(to.to_owned())
+            }
+        }
+        impl Drop for Mounted {
+            fn drop(&mut self) {
+                assert!(
+                    Command::new("umount")
+                        .arg(&self.0)
+                        .status()
+                        .unwrap()
+                        .success()
+                );
+            }
+        }
+        let temp = PrivateTestDir::new();
+        let p = Profile::open(&temp.0).unwrap();
+        let path = temp.0.join("job-notebook");
+        let external = temp.0.join("external");
+        let root = Directory::open_root(&temp.0).unwrap();
+        let outside = root
+            .create_private_directory_new(OsStr::new("external"))
+            .unwrap();
+        {
+            let _mount = Mounted::bind(&external, &path);
+            assert!(Profile::open(&temp.0).is_err());
+            assert_eq!(fs::read_dir(&external).unwrap().count(), 0);
+        }
+        let outside_payload = external.join("outside-file");
+        drop(
+            outside
+                .create_private_file_noreplace(OsStr::new("outside-file"))
+                .unwrap(),
+        );
+        for name in ["activity.log", ENABLED, DISABLED, "profile.lock"] {
+            let original = p.open_or_create(name).unwrap();
+            let leaf = path.join(name);
+            {
+                let _mount = Mounted::bind(&outside_payload, &leaf);
+                assert!(Profile::open(&temp.0).is_err());
+                if name == "profile.lock" {
+                    assert!(p.try_lock().is_err());
+                } else if name == "activity.log" {
+                    assert!(p.open_log().is_err());
+                    assert!(record(&original, "Must fail").is_err());
+                } else {
+                    assert!(p.save(true).is_err());
+                }
+            }
+            {
+                // A bind of the original inode differs only by its mount ID.
+                let _mount = Mounted::bind(&leaf, &leaf);
+                assert!(Profile::open(&temp.0).is_err());
+                assert!(original.append_private_record(b"Must fail").is_err());
+            }
+            assert!(fs::read(&outside_payload).unwrap().is_empty());
+            assert!(fs::read(&leaf).unwrap().is_empty());
+            drop(original);
+            fs::remove_file(leaf).unwrap();
+        }
+        let writer = p.try_lock().unwrap();
+        p.save(true).unwrap();
         drop(writer);
         drop(p);
         assert!(Profile::open(&temp.0).unwrap().load().unwrap());

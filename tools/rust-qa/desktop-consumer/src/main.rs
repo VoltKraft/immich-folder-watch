@@ -183,7 +183,7 @@ impl Drop for Notebook {
     }
 }
 
-struct Window(Rc<RefCell<Notebook>>);
+struct Window(Rc<RefCell<Notebook>>, bool);
 
 impl eframe::App for Window {
     fn logic(&mut self, ctx: &egui::Context, _: &mut eframe::Frame) {
@@ -200,7 +200,19 @@ impl eframe::App for Window {
         }
     }
 
-    fn ui(&mut self, ui: &mut egui::Ui, _: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        if std::mem::take(&mut self.1)
+            && let Some(mut config) = frame.wgpu_surface_config()
+        {
+            config.present_mode = wgpu::PresentMode::Mailbox;
+            frame.set_wgpu_surface_config(config);
+        }
+        egui::CentralPanel::default().show(ui, |ui| self.controls(ui));
+    }
+}
+
+impl Window {
+    fn controls(&mut self, ui: &mut egui::Ui) {
         let mut app = self.0.borrow_mut();
         ui.heading(TITLE);
         ui.checkbox(&mut app.draft, "Use long batches");
@@ -341,11 +353,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             persist_window: false,
             ..Default::default()
         };
+        let supports_mailbox = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let supported = supports_mailbox.clone();
         // WARP and software Vulkan also provide a usable surface on test desktops.
         if let eframe::egui_wgpu::WgpuSetup::CreateNew(setup) = &mut options.wgpu_options.wgpu_setup
         {
-            setup.native_adapter_selector = Some(Arc::new(|adapters, surface| {
-                adapters
+            setup.native_adapter_selector = Some(Arc::new(move |adapters, surface| {
+                let selected = adapters
                     .iter()
                     .filter(|a| surface.is_none_or(|s| a.is_surface_supported(s)))
                     .max_by_key(|a| {
@@ -356,8 +370,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                                 | wgpu::DeviceType::VirtualGpu
                         )
                     })
-                    .cloned()
-                    .ok_or_else(|| "No graphics adapter can display Job Notebook".into())
+                    .ok_or_else(|| "No graphics adapter can display Job Notebook".to_owned())?;
+                supported.store(
+                    surface.is_some_and(|s| {
+                        s.get_capabilities(selected)
+                            .present_modes
+                            .contains(&wgpu::PresentMode::Mailbox)
+                    }),
+                    std::sync::atomic::Ordering::Release,
+                );
+                Ok(selected.clone())
             }));
         }
         let notebook = state.clone();
@@ -368,7 +390,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 install_font(&cc.egui_ctx);
                 *mailbox.repaint.lock().unwrap() = Some(cc.egui_ctx.clone());
                 notebook.borrow_mut().close_sent = false;
-                Ok(Box::new(Window(notebook)))
+                use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+                let wayland = cc
+                    .window_handle()
+                    .is_ok_and(|handle| matches!(handle.as_raw(), RawWindowHandle::Wayland(_)));
+                Ok(Box::new(Window(
+                    notebook,
+                    wayland && supports_mailbox.load(std::sync::atomic::Ordering::Acquire),
+                )))
             }),
         )?;
         mailbox.repaint.lock().unwrap().take();

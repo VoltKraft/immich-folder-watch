@@ -10,6 +10,7 @@ publish = false
 resolver = "3"
 
 [dependencies]
+raw-window-handle = "=0.6.2"
 desktop-lifecycle = { path = "../../../rust/crates/desktop-lifecycle" }
 desktop-platform-log = { path = "../../../rust/crates/desktop-platform-log" }
 desktop-tray = { path = "../../../rust/desktop-tray" }

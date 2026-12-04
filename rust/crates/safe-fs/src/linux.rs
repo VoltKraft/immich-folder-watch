@@ -200,15 +200,41 @@ pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
     open_at(parent, name, O_DIRECTORY)
 }
 
+pub(super) fn ensure_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    let directory = ensure_directory(parent, name)?;
+    require_private(&directory)?;
+    require_same_mount(parent, &directory)?;
+    Ok(directory)
+}
+
+fn require_same_mount(parent: &File, child: &File) -> io::Result<()> {
+    const STATX_MNT_ID: u32 = 0x1000;
+    if stat_handle(parent, STATX_MNT_ID)?.mount_id != stat_handle(child, STATX_MNT_ID)?.mount_id {
+        return Err(denied("a private profile entry crosses a mount boundary"));
+    }
+    Ok(())
+}
+
+pub(super) fn require_private_member(parent: &File, file: &File) -> io::Result<()> {
+    require_private(parent)?;
+    require_same_mount(parent, file)?;
+    require_private_file(file)
+}
+
 pub(super) fn create_private_file(parent: &File, name: &OsStr) -> io::Result<File> {
     require_private(parent)?;
     let file = open_at(parent, name, 2 | 0x40 | 0x80)?; // O_RDWR | O_CREAT | O_EXCL
-    let stat = stat_handle(&file, 0xb)?; // type, mode and owner
+    require_private_file(&file)?;
+    Ok(file)
+}
+
+fn require_private_file(file: &File) -> io::Result<()> {
+    let stat = stat_handle(file, 0xb)?; // type, mode and owner
     // SAFETY: geteuid takes no pointers and returns this process's effective UID.
     if stat.mode & 0o170777 != 0o100600 || stat.uid != unsafe { geteuid() } {
         return Err(denied("private file requires owner-only read/write access"));
     }
-    Ok(file)
+    Ok(())
 }
 
 pub(super) fn rename_private_file(

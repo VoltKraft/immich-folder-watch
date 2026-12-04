@@ -1466,6 +1466,7 @@ dependencies = [
  "desktop-tray",
  "eframe",
  "futures-lite",
+ "raw-window-handle",
  "safe-fs",
  "wgpu",
  "windows",

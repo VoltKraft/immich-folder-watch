@@ -314,6 +314,43 @@ impl Directory {
         )
     }
 
+    /// Create or admit a private profile directory through its chosen parent.
+    /// Requires the effective user's protected directory policy. On Linux the
+    /// child must also belong to the same mount as the held parent.
+    pub fn ensure_private_directory(&self, name: &OsStr) -> io::Result<Self> {
+        validate_child(name)?;
+        Self::from_file(
+            native::ensure_private_directory(&self.0.file, name)?,
+            Some(self.clone()),
+        )
+    }
+
+    /// Check an optional member through its metadata handle, without taking any
+    /// lock or opening file data. Missing names are allowed during admission.
+    pub fn check_private_file_if_present(&self, name: &OsStr) -> io::Result<()> {
+        validate_child(name)?;
+        let file = match native::open_entry_for_metadata(&self.0.file, name) {
+            Ok(file) => file,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(()),
+            Err(error) => return Err(error),
+        };
+        let observed = native::info(&file)?;
+        observed.require(EntryKind::File)?;
+        if observed.links != 1 {
+            return Err(denied("a private profile member has another link"));
+        }
+        native::require_private_member(&self.0.file, &file)
+    }
+
+    /// Open a single-link private profile member on its original mount. Recheck
+    /// the actual read handle independently of any earlier metadata inspection.
+    pub fn open_private_file(&self, name: &OsStr) -> io::Result<VerifiedFile> {
+        self.check_private_file_if_present(name)?;
+        let file = self.open_single_link_file(name)?;
+        native::require_private_member(&self.0.file, &file.file)?;
+        Ok(file)
+    }
+
     /// Create a new writable file relative to a held, caller-controlled private
     /// directory. An existing name or alias is preserved. The caller can flush
     /// the result and keep its identity alive while reopening it for publication.
@@ -521,16 +558,26 @@ impl Directory {
     /// Every cooperating writer must use the same name and leave it in place
     /// across shutdown. The caller prevents rebinding of this private entry.
     pub fn try_lock_file(&self, name: &OsStr) -> io::Result<FileLock> {
-        self.lock_file(name, FileAccess::WriterLock)
+        self.lock_file(name, FileAccess::WriterLock, false)
     }
 
     /// Acquire an existing empty single-link lock without ever creating it.
     pub fn try_lock_existing_file(&self, name: &OsStr) -> io::Result<FileLock> {
-        self.lock_file(name, FileAccess::ExistingWriterLock)
+        self.lock_file(name, FileAccess::ExistingWriterLock, false)
     }
 
-    fn lock_file(&self, name: &OsStr, access: FileAccess) -> io::Result<FileLock> {
+    /// Claim the persistent writer lock after verifying the private file's
+    /// ownership, permissions and Linux mount on the handle that will be locked.
+    pub fn try_lock_private_file(&self, name: &OsStr) -> io::Result<FileLock> {
+        self.check_private_file_if_present(name)?;
+        self.lock_file(name, FileAccess::WriterLock, true)
+    }
+
+    fn lock_file(&self, name: &OsStr, access: FileAccess, private: bool) -> io::Result<FileLock> {
         let held = self.file_lease(name, access)?;
+        if private {
+            native::require_private_member(&self.0.file, &held.file)?;
+        }
         if held.metadata()?.len() != 0 || !held.is_current_single_link()? {
             return Err(denied("expected an empty single-link writer lock"));
         }
@@ -654,6 +701,7 @@ impl VerifiedFile {
     /// No pathname is reopened. A changed name, an extra link or an alias is
     /// refused. An I/O error can leave a partial record for the caller to handle.
     pub fn append_private_record(&self, bytes: &[u8]) -> io::Result<()> {
+        self.parent.check_private_file_if_present(&self.name)?;
         if !self.is_current_single_link()? {
             return Err(denied("the private record file changed before append"));
         }
