@@ -34,6 +34,7 @@ CONTROL_REVISIONS = {
     'rollback-control': '7de7cdf2de4c8b24bd7d3659f12b9b9587d4d912',
     'connection-control': 'b6435a0138a9371bd7752c680d410e3988801e4c',
     'hot-journal-control': '05fbacc00f4cf1cb6e99da908c2449daf438d78a',
+    'space-worker': '1b217e4d9fe3ad6c8b35c80febf2676f7561a9e6',
 }
 CONTROL_PACKAGES = {
     'sync-inventory-control': '6afed69d6c71c885843b147c6865dbf39db16191d025be7284799b9b6fa7b984',
@@ -42,6 +43,7 @@ CONTROL_PACKAGES = {
     'rollback-control': '379cb72c2eb2c02ce5460829da147c6804cedabe81e315a9f7119c8713f6ba22',
     'connection-control': 'e19e4c7bfc249818adab2889b655cce30cf57046be82a646430c6a060f5eadfb',
     'hot-journal-control': '6fcab29796c893f8f3d7e1e8b5c3b0eb338856d48c2a6aa54f232f091c825143',
+    'space-worker': '7dd893cd7f9b208249461f2bbd92155f3b962df9bd4d28e3371ecb37ee3dc26e',
 }
 TMP = Path('/tmp')
 QA = HERE.parents[1] / 'prototype'
@@ -165,8 +167,9 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             names.extend('tools/rust-qa/prototype/' + name for name in
                          ('hot_journal_recovery.py', 'rollback_recovery.py', 'sync_flow.py'))
             job.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(HERE/'hot_handover.py', job/'hot_handover.py')
-            files['hot_handover.py'] = bootstrap.digest(job/'hot_handover.py')
+            for name in ('hot_handover.py', 'hot_space.py'):
+                shutil.copyfile(HERE/name, job/name)
+                files[name] = bootstrap.digest(job/name)
         if trial == 'guided-repeat':
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/repeat_import.' + ext
                          for ext in ('py', 'ps1'))
@@ -293,7 +296,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None):
+            hot_control=None, space_control=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -302,6 +305,9 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     seed = root / 'seed'
     seed.mkdir()
     answer(seed, mode == 'qcow2')
+    if space_control:
+        volume = runpy.run_path(str(HERE/'hot_space.py'))['create'](root)
+        write_json(seed/'hot-space.json', volume)
     if trial in GUIDED_STAGES:
         release = json.loads((REPO/'tools/RustCompatibilityOracle/installed/release.json').read_bytes())['assets']['windows-x64']
         if (msi.stat().st_size != release['bytes'] or bootstrap.digest(msi) != release['sha256']
@@ -389,6 +395,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         inputs['hotJournalControl'] = add_hot_control(job, hot_control, files)
         if inputs['hotJournalControl']['revision'] == inputs['revision']:
             raise ValueError('The guided hot journal comparison needs a different current package.')
+        if space_control:
+            inputs['hotJournalControl']['spaceVolume'] = volume
+            inputs['hotJournalControl']['spaceWorker'] = add_worker_control(
+                job, 'hot-journal-control/space-worker', *space_control, files, version='space-worker')
     if trial in GUIDED_STAGES:
         inputs['shipping'] = shipping
     if trial in DEFERRED_OBSERVERS:
@@ -427,7 +437,7 @@ class Monitor(bootstrap.Monitor):
         assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
 
 
-def launch(root, iso, max_file, drive, trial, disk_options=()):
+def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False):
     name = 'ifw-desktop-connection'
     args = ['qemu-system-x86_64', '-name', name, '-nodefaults', '-no-user-config',
             *disk_options, '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
@@ -454,6 +464,9 @@ def launch(root, iso, max_file, drive, trial, disk_options=()):
     if trial == 'real-immich-video':
         args.extend(['-drive', 'if=none,id=video-slot,format=raw,cache=writethrough,file=video-slot.fat',
                      '-device', 'usb-storage,id=video-usb,drive=video-slot,removable=on'])
+    if hot_space:
+        args.extend(['-drive', 'if=none,id=hot-ntfs,format=raw,cache=writethrough,file=hot-space.ntfs',
+                     '-device', 'usb-storage,id=hot-usb,drive=hot-ntfs,removable=on'])
     if trial in GUIDED_STAGES:
         args.extend(['-drive','if=none,id=shipping,format=raw,media=cdrom,readonly=on,file=shipping.iso',
                      '-device','ide-cd,id=shipping-disc,drive=shipping,bus=ide.4'])
@@ -556,6 +569,8 @@ def validate_result(inputs, desktop, result):
         runpy.run_path(str(HERE/'membership_interruption.py'))['verify'](inputs, result)
     if 'hotJournalControl' in inputs:
         runpy.run_path(str(HERE/'hot_handover.py'))['verify'](inputs, result)
+        if 'spaceVolume' in inputs['hotJournalControl']:
+            runpy.run_path(str(HERE/'hot_space.py'))['verify'](inputs, result['boundedRecoverySpace'])
     if inputs['trial'] == 'offline-connection':
         runpy.run_path(str(HERE/'offline_connection_ui.py'))['verify'](inputs, result)
         if result['packageSha256'] != inputs['packageSha256']:
@@ -835,7 +850,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                  minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
     started = time.monotonic()
     early = ExitStack()
-    pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options)
+    pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options,
+                                   hot_space='spaceVolume' in inputs.get('hotJournalControl', {}))
     try:
         with (os.fdopen(release,'wb',buffering=0) if encrypted else nullcontext()) as start, os.fdopen(channel,'rb') as handoff:
             if handoff.read(1) != b'1':
@@ -1076,6 +1092,8 @@ def main():
                           help='Compare 05fbacc and current startup on the imported profile and the four ea8b464 captures')
     parser.add_argument('--rollback-control', nargs=3, type=Path, metavar=('PACKAGE','RECEIPT','CAPTURE'),
                         help='Replay the recorded 7de7cdf NTFS journal with the old and current workers')
+    parser.add_argument('--hot-space-control', nargs=2, type=Path, metavar=('PACKAGE', 'RECEIPT'),
+                        help='Compare incomplete recovery copies with 1b217e4 on a separate 32 MiB NTFS test volume')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
@@ -1096,6 +1114,8 @@ def main():
         parser.error('Use --connection-control with the offline-connection trial.')
     if args.hot_journal_control and args.trial != 'guided-handover':
         parser.error('The hot journal trial uses the first installed-WPF handover.')
+    if args.hot_space_control and not args.hot_journal_control:
+        parser.error('Use --hot-space-control with --hot-journal-control.')
     if args.trial in GUIDED_STAGES:
         storage = ('ram-zstd', 'encrypted-local') if args.trial in ('guided-handover','guided-repeat') else ('ram-zstd',)
         if not args.msi or not args.powershell or args.storage not in storage:
@@ -1134,7 +1154,9 @@ def main():
                 if args.trial in GUIDED_STAGES:
                     staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
                 previous = args.album_control or args.sync_inventory_control or args.membership_control or args.connection_control or args.hot_journal_control
-                for control in (previous, args.rollback_control):
+                if args.hot_space_control:
+                    staging += 32*1024**2
+                for control in (previous, args.rollback_control, args.hot_space_control):
                     if not control:
                         continue
                     with zipfile.ZipFile(control[0]) as archive:
@@ -1148,7 +1170,8 @@ def main():
                 stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
-                             args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control)
+                             args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
+                             args.hot_space_control)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

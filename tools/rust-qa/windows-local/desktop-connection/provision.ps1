@@ -23,6 +23,21 @@ try {
     if ($user.SID.Value -in $admins.SID.Value) { throw 'The test account has administrator rights.' }
     & icacls.exe $work /grant ('*' + $user.SID.Value + ':(OI)(CI)M') | Out-Null
     if ($LASTEXITCODE) { throw 'Cannot grant write access to the private QA directory.' }
+    $volumeSpec = Join-Path $PSScriptRoot 'hot-space.json'
+    if ([IO.File]::Exists($volumeSpec)) {
+        $binding = Get-Content -Raw -LiteralPath $volumeSpec | ConvertFrom-Json
+        $disks = @([IO.DriveInfo]::GetDrives() | Where-Object {
+            $_.IsReady -and $_.DriveType -eq 'Removable' -and $_.RootDirectory.Name.TrimEnd('\') -ine $env:SystemDrive -and
+            $_.DriveFormat -ceq 'NTFS' -and $_.VolumeLabel -ceq 'IFWHOTSPACE' -and
+            $_.TotalSize -ge 28MB -and $_.TotalSize -le 32MB -and
+            [IO.File]::ReadAllText((Join-Path $_.RootDirectory.FullName 'IFW-HOT.ID')) -ceq $binding.nonce
+        })
+        if ($disks.Count -ne 1 -or $binding.imageBytes -ne 32MB) { throw 'Missing private 32 MiB NTFS test disk.' }
+        $test = Join-Path $disks[0].RootDirectory.FullName 'IFW-HOT-TESTS'
+        New-Item -Path $test -ItemType Directory | Out-Null
+        & icacls.exe $test /grant:r ('*' + $user.SID.Value + ':(OI)(CI)M') | Out-Null
+        if ($LASTEXITCODE) { throw 'Cannot prepare the private NTFS test directory.' }
+    }
     $principal = New-ScheduledTaskPrincipal -UserId ($env:COMPUTERNAME+'\ifw-ui') -LogonType Interactive -RunLevel Limited
     $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoLogo -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File C:\ifw-runtime\session.ps1'
     $logon = New-ScheduledTaskTrigger -AtLogon -User ($env:COMPUTERNAME+'\ifw-ui')

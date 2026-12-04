@@ -309,8 +309,12 @@ def main():
         assert report['desktopReturn']['photo'] == GUIDED['photo'](desktop_return['pending_photo'](AREA))
     if hot:
         report['interruptedDatabase'] = switched['interruptedDatabase']
-        report['hotJournalReplay'] = hot['replay_captures'](disk, spec['hotJournalControl'], worker)
+        report['hotJournalReplay'] = saved('journal-replay', lambda: hot['replay_captures'](disk, spec['hotJournalControl'], worker))
         hot['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report)
+        if 'spaceVolume' in spec['hotJournalControl']:
+            limited = runpy.run_path(str(disk/'hot_space.py'))
+            report['boundedRecoverySpace'] = limited['compare'](disk, spec['hotJournalControl'], worker)
+            limited['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report['boundedRecoverySpace'])
     # Keep the five paired recovery reports within the serial packet's bound.
     payload = json.dumps(report, separators=(',', ':')) if hot else json.dumps(report, indent=2)
     args.output.write_text(payload + '\n', encoding='utf-8')

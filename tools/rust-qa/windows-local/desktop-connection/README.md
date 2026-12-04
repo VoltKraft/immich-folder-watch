@@ -278,6 +278,18 @@ interrupted NTFS database with several published journal headers. Compare each
 recovery with SQLite, the initial checkpoint, a new upload and the following
 restart in the returned `native-com1-result.json`. The two packaged workers,
 the original capture hashes and the uploaded bytes are recorded in the result.
+
+Add `--hot-space-control "$zip_1b217e4" "$receipt_1b217e4"` to compare a
+failed recovery copy on a separate 32 MiB NTFS removable volume. The host
+formats a new file under its private tmpfs and writes a random marker. The
+guest checks the removable drive type, filesystem, label, size and marker
+before reserving space. Each worker receives a private copy of the same
+interrupted database and a 224 KiB configuration. With about 128 KiB free,
+check the two failed attempts, their unfinished backup files and both original
+database files. Release the reservation and reopen the same profile twice.
+The first start uploads one photo and the second must preserve its transfer
+clock. The returned `boundedRecoverySpace` record contains the remaining
+space, generation contents, native file identity and both package revisions.
 An observer retry resumes the successful guided phases on the same NTFS
 volume. Read the native startup, import, transfer and return results together
 with the installation receipt, guest shutdown and RAM-disk cleanup.
