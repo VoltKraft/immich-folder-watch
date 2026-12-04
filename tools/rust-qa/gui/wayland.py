@@ -15,7 +15,8 @@ def protocol(text):
 
 
 class WaylandObserver:
-    def __init__(self, stack, capture=False, *, shell=False, two_monitors=False):
+    def __init__(self, stack, capture=False, *, shell=False, two_monitors=False,
+                 window_title="Desktop input probe"):
         import gi
         gi.require_version("Gio", "2.0")
         from gi.repository import Gio, GLib
@@ -24,6 +25,7 @@ class WaylandObserver:
         self.surface = {}
         self.toplevels = {}
         self.title = {}
+        self.title_request = re.compile(r'xdg_toplevel#(\d+)\.set_title\("' + re.escape(window_title) + r'"\)')
         self.attached = {}
         self.mapped = set()
         self.focused_surface = None
@@ -44,7 +46,7 @@ class WaylandObserver:
         wait_for(lambda: check_alive(self.mutter, self.log) or Path("/tmp/runtime/ifw-test").is_socket(),
                  10, "Private Wayland compositor did not start")
         self.trace = stack.enter_context(self.log.open())
-        os.environ.pop("DISPLAY")
+        os.environ.pop("DISPLAY", None)
         os.environ["WAYLAND_DISPLAY"] = "ifw-test"
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.flags = Gio.DBusCallFlags.NONE
@@ -128,7 +130,7 @@ class WaylandObserver:
                 self.surface[match[1]] = match[2]
             elif match := re.search(r"xdg_surface#(\d+)\.get_toplevel\(new id xdg_toplevel#(\d+)\)", line):
                 self.toplevels[match[2]] = self.surface[match[1]]
-            elif match := re.search(r'xdg_toplevel#(\d+)\.set_title\("Desktop input probe"\)', line):
+            elif match := self.title_request.search(line):
                 self.title[self.toplevels[match[1]]] = match[1]
             elif match := re.search(r"xdg_toplevel#(\d+)\.close\(", line):
                 self.events.append({"time": time.monotonic(), "event": "compositor-close", "toplevel": match[1]})
