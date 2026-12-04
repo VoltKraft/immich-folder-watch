@@ -1,4 +1,5 @@
 use serde_json::{Map, Value, json};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 /// Match the shipping editor when the worker admits a configuration with an
 /// optional permission failure. Its permission summary can still be Passed.
@@ -145,13 +146,29 @@ impl AlbumSuggestion {
     }
 }
 
+struct FolderEditor {
+    id: u64,
+    album: AlbumSuggestion,
+}
+
+impl FolderEditor {
+    fn new(album: AlbumSuggestion) -> Self {
+        // Text input and undo history belong to one row of one open draft.
+        static NEXT_ID: AtomicU64 = AtomicU64::new(0);
+        Self {
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+            album,
+        }
+    }
+}
+
 /// Keep new configuration fields and the original revision intact when editing a known field.
 /// The backend withholds the stored key. A blank replacement preserves it during Save.
 #[derive(Default)]
 pub struct Draft {
     pub document: Map<String, Value>,
     pub replacement_key: String,
-    album_suggestions: Vec<AlbumSuggestion>,
+    folder_editors: Vec<FolderEditor>,
 }
 
 impl Draft {
@@ -170,12 +187,15 @@ impl Draft {
         {
             return Err("Profile response has an invalid connection or folder");
         }
-        let album_suggestions = vec![AlbumSuggestion::Fixed; sources.len()];
+        let folder_editors = sources
+            .iter()
+            .map(|_| FolderEditor::new(AlbumSuggestion::Fixed))
+            .collect();
         document.remove("apiKey");
         Ok(Self {
             document,
             replacement_key: String::new(),
-            album_suggestions,
+            folder_editors,
         })
     }
 
@@ -224,17 +244,18 @@ impl Draft {
     pub fn edit_source(
         &mut self,
         index: usize,
-    ) -> Option<(&mut Map<String, Value>, &mut AlbumSuggestion)> {
+    ) -> Option<(u64, &mut Map<String, Value>, &mut AlbumSuggestion)> {
         let source = self
             .document
             .get_mut("sources")?
             .get_mut(index)?
             .as_object_mut()?;
-        Some((source, self.album_suggestions.get_mut(index)?))
+        let editor = self.folder_editors.get_mut(index)?;
+        Some((editor.id, source, &mut editor.album))
     }
 
     pub fn set_picked_path(&mut self, index: usize, path: String) {
-        if let Some((source, suggestion)) = self.edit_source(index) {
+        if let Some((_, source, suggestion)) = self.edit_source(index) {
             suggestion.finish_path_edit();
             if source["path"] != path {
                 source.insert("path".into(), Value::String(path));
@@ -246,7 +267,7 @@ impl Draft {
 
     pub fn remove_source(&mut self, index: usize) {
         self.sources_mut().remove(index);
-        self.album_suggestions.remove(index);
+        self.folder_editors.remove(index);
     }
 
     pub fn add_source(&mut self) -> usize {
@@ -255,7 +276,8 @@ impl Draft {
             .get("defaultExtensions")
             .cloned()
             .unwrap_or_else(|| json!([]));
-        self.album_suggestions.push(AlbumSuggestion::Available);
+        self.folder_editors
+            .push(FolderEditor::new(AlbumSuggestion::Available));
         let sources = self.sources_mut();
         sources.push(json!({
             "path": "", "albumName": "", "mode": "uploadNew",
@@ -392,6 +414,23 @@ mod tests {
     }
 
     #[test]
+    fn text_edit_identity_stays_with_a_surviving_folder_and_is_never_reused() {
+        let mut draft = folders(&["/A", "/B"]);
+        let a = draft.edit_source(0).unwrap().0;
+        let b = draft.edit_source(1).unwrap().0;
+        assert_ne!(a, b);
+        draft.remove_source(0);
+        assert_eq!(draft.edit_source(0).unwrap().0, b);
+        let new = draft.add_source();
+        let new_id = draft.edit_source(new).unwrap().0;
+        assert!(![a, b].contains(&new_id));
+        let mut reloaded = folders(&["/A", "/B"]);
+        for index in 0..2 {
+            assert!(![a, b, new_id].contains(&reloaded.edit_source(index).unwrap().0));
+        }
+    }
+
+    #[test]
     fn reload_finds_the_current_draft_path_by_exact_spelling() {
         let mut old = folders(&["/Album", "/Camera", "/old"]);
         old.set_picked_path(2, "/Edited".into());
@@ -455,7 +494,7 @@ mod tests {
         let mut draft =
             Draft::read(json!({"serverUrl":"https://example.test/api","sources":[]})).unwrap();
         let index = draft.add_source();
-        let (source, suggestion) = draft.edit_source(index).unwrap();
+        let (_, source, suggestion) = draft.edit_source(index).unwrap();
         for (path, name) in [
             ("/", ""),
             ("/ca", "ca"),
@@ -470,7 +509,7 @@ mod tests {
         assert_eq!(draft.sources()[index]["albumName"], "Sommer 2026");
         assert_eq!(draft.permission_scope(), (true, false));
 
-        let (source, suggestion) = draft.edit_source(index).unwrap();
+        let (_, source, suggestion) = draft.edit_source(index).unwrap();
         source.insert("mode".into(), json!("sync"));
         suggestion.mode_changed(source);
         assert_eq!(source["albumName"], "");
@@ -504,23 +543,23 @@ mod tests {
         let removed = draft.add_source();
         let cleared = draft.add_source();
         draft.set_picked_path(cleared, "/Photos".into());
-        let (source, suggestion) = draft.edit_source(cleared).unwrap();
+        let (_, source, suggestion) = draft.edit_source(cleared).unwrap();
         source.insert("albumName".into(), json!(""));
         *suggestion = AlbumSuggestion::Fixed;
         let manual = draft.add_source();
-        let (source, suggestion) = draft.edit_source(manual).unwrap();
+        let (_, source, suggestion) = draft.edit_source(manual).unwrap();
         source.insert("albumName".into(), json!("Family"));
         *suggestion = AlbumSuggestion::Fixed;
         draft.remove_source(removed);
         for (index, expected) in [(0, ""), (1, ""), (2, "Family")] {
             draft.set_picked_path(index, "/new".into());
-            let (source, suggestion) = draft.edit_source(index).unwrap();
+            let (_, source, suggestion) = draft.edit_source(index).unwrap();
             source.insert("mode".into(), json!("sync"));
             suggestion.mode_changed(source);
             assert_eq!(source["albumName"], expected);
         }
         let fresh = draft.add_source();
-        let (source, state) = draft.edit_source(fresh).unwrap();
+        let (_, source, state) = draft.edit_source(fresh).unwrap();
         source.insert("mode".into(), json!("sync"));
         state.mode_changed(source);
         draft.set_picked_path(fresh, "/mirror".into());
@@ -528,7 +567,7 @@ mod tests {
         let upload = draft.add_source();
         draft.set_picked_path(upload, "/Upload".into());
         let mut reopened = Draft::read(draft.save_payload().unwrap()).unwrap();
-        let (source, suggestion) = reopened.edit_source(upload).unwrap();
+        let (_, source, suggestion) = reopened.edit_source(upload).unwrap();
         source.insert("mode".into(), json!("sync"));
         suggestion.mode_changed(source);
         assert_eq!(source["albumName"], "Upload");

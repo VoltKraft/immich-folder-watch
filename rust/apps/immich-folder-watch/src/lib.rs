@@ -195,6 +195,23 @@ pub async fn check_editor_apply_access_http<'a>(
     check_validated_access(draft, requirements, target, &mut transport).await
 }
 
+/// Report a proxy or TLS setup failure alongside the other access outcomes.
+/// A locally invalid draft never starts an access check.
+pub async fn editor_apply_report<'a>(
+    draft: &'a RuntimeConfig,
+    directory_exists: impl FnMut(&Path) -> bool,
+    product_version: &str,
+) -> Result<AccessCheckResult, ApplyCheckError<'a>> {
+    match check_editor_apply_access_http(draft, directory_exists, product_version).await {
+        Ok(verified) => Ok(verified.result),
+        Err(ApplyCheckError::TransportSetup(error)) => {
+            let (requirements, _) = connection_parameters(draft);
+            Ok(requirements.unexpected_failure(&error.to_string()))
+        }
+        Err(error) => Err(error),
+    }
+}
+
 fn editor_transport<'a>(
     target: AccessTarget<'a>,
     product_version: &str,

@@ -65,6 +65,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Undo in the Rust folder editor keeps each folder's own text history after another folder is removed. An undone album edit can no longer send a surviving folder's photos to the removed folder's album.
+- Save and apply reports invalid folder settings in the Rust editor without consuming the desktop warning for a subsequent Immich access failure.
 - Keep the selected folder when the Rust editor reloads a reordered profile. An album edit then applies to the folder the user originally selected.
 - The Rust desktop warns about a connection or permission failure even if a folder just failed to synchronize. Each kind of warning has its own five-minute interval. Overview links to the failed connection check when both problems are active.
 - Open the current synchronization error in Overview when a user clicks a desktop warning on GNOME or Windows. Keep the existing editor, unsaved settings and watcher.

@@ -512,8 +512,6 @@ impl App {
                     ));
                 }
                 Err(error) => {
-                    self.notifications
-                        .access_failed(self.german(), &self.desktop.primary);
                     self.apply_note = Some((error.clone(), true));
                     self.notice(error, true);
                 }
@@ -676,8 +674,6 @@ impl App {
                         }
                     }
                     Action::Apply => {
-                        self.notifications
-                            .access_failed(german, &self.desktop.primary);
                         self.apply_note = Some((message.clone(), true));
                     }
                     _ => {}
@@ -759,6 +755,10 @@ impl App {
         let german = self.german();
         match action {
             Action::CheckBeforeApply => {
+                if report["ok"] == false {
+                    self.notifications
+                        .access_failed(german, &self.desktop.primary);
+                }
                 self.access = PermissionCheck::Checked {
                     report,
                     diagnostic: None,
@@ -768,6 +768,8 @@ impl App {
                 unreachable!("independent desktop query")
             }
             Action::Apply if report["accessCheck"]["ok"] == false => {
+                self.notifications
+                    .access_failed(german, &self.desktop.primary);
                 self.access = PermissionCheck::Checked {
                     report: report["accessCheck"].take(),
                     diagnostic: None,
@@ -1253,14 +1255,11 @@ impl App {
         };
         let prior_scope =
             (!matches!(self.access, PermissionCheck::Unchecked)).then(|| draft.permission_scope());
-        // A reloaded row can have another folder's index. Keep its text edit and
-        // undo state separate while the current draft remains editable.
-        let editor_id = egui::IdSalt::new((draft.document["revision"].as_str(), index));
-        let Some((source, suggestion)) = draft.edit_source(index) else {
+        let Some((editor_id, source, suggestion)) = draft.edit_source(index) else {
             return;
         };
         ui.separator();
-        ui.push_id(editor_id, |ui| {
+        ui.push_id(egui::IdSalt::new(("folder-editor", editor_id)), |ui| {
             #[cfg(target_os = "linux")]
             let portal_label = source["path"]
                 .as_str()

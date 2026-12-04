@@ -244,7 +244,11 @@ async fn access_report(checked: &ifw_persistence::config_yaml::RuntimeConfig) ->
     if let Some(first) = errors.first() {
         return Err(first.to_string().into());
     }
-    Ok(super::check_access(checked).await?.1)
+    let report =
+        immich_folder_watch::editor_apply_report(checked, super::exists, env!("CARGO_PKG_VERSION"))
+            .await
+            .map_err(super::access_error)?;
+    Ok(super::format_access(&report).1)
 }
 
 fn require_access(result: &Value) -> Result<()> {

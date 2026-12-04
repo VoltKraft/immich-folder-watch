@@ -34,6 +34,14 @@ profile, choose a sibling directory or start with the default profile.
    If the saved folders have been reordered, **Folders** keeps the path you
    were editing selected. If that path was removed, the editor selects a
    neighboring row and discards any pending folder choice for the removed path.
+   To stop watching one folder, select it on **Folders**, choose
+   **Remove from watched folders** and confirm with **Remove folder**.
+   **Keep folder** cancels the edit. The current watcher keeps its saved
+   settings until you choose **Save and apply**. Existing local and Immich
+   originals and the account's transfer history are retained. The next
+   folder has its own text undo history. To pause monitoring of every
+   folder, use **Stop watching** on Overview. Applying a configuration
+   requires at least one watched folder.
 2. Open Folders, add the private media directory, select its extensions and
    choose a mode. For a new upload folder, choosing or entering the local
    path suggests its final folder name as the Immich album. For example,
