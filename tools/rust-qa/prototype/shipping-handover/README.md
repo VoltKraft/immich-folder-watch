@@ -128,6 +128,22 @@ bwrap --unshare-all --die-with-parent --ro-bind /usr /usr \
   > "$checks/successor-flush.json"
 ```
 
+To check a newer .NET database that has committed changes only in its WAL,
+run the same packaged worker with the Linux fixture from the C# reader.
+The fixture updates one row in each of the four tables twice. The second
+commit occurs after the worker has displayed its import offer. That offer
+must be refused. After fresh confirmation, the successor must contain the
+latest rows and the former Rust profile must retain the first generation.
+
+```sh
+bwrap --unshare-all --die-with-parent --clearenv --setenv PATH /usr/bin \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp --ro-bind "$worker" /worker \
+  --ro-bind "$qa/successor_wal.py" /fixture.py \
+  --ro-bind rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql /donor.sql \
+  --chdir /tmp python3 -IB /fixture.py /worker /donor.sql > "$checks/successor-wal.json"
+```
+
 #### When the system Flatpak runtime has advanced
 
 On a Linux x64 host with a configured system Flathub remote, the following

@@ -68,8 +68,10 @@ offer and confirmation invalidated the first token. The refreshed offer
 imported all nine rows with their original IDs and the latest account time
 (`2026-03-01T12:00:00.0000002+00:00`). The first Rust copy retained the
 earlier rows. The .NET database, WAL, SHM and settings retained their bytes
-and filesystem IDs across refusal and import. See
-`artifacts/rust/prototype/5b4bdbe/checks/repeat-import-wal.json`.
+and filesystem IDs across refusal and import. The
+[repeatable WAL test](../tools/rust-qa/prototype/shipping-handover/successor_wal.py)
+confirmed the same nine rows and account time in a fresh private namespace.
+See `artifacts/rust/prototype/5b4bdbe/checks/repeat-import-wal-replay.json`.
 
 The [return instructions](rust/prototype.md#switch-from-the-installed-net-application)
 now explain why the final scan must finish. When the peer refused one new
