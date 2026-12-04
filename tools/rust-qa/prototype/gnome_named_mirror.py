@@ -246,6 +246,11 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
         ui.snapshot('mirrorAfterTransfers')
         ui.click('Quit')
         assert app.wait(timeout=12) == 0
+        if scope_case in ('offline-removal', 'offline-removal-control'):
+            from gnome_offline_album import after_quit
+            return after_quit(ui, api, access, album_id, remote, local, before, mappings,
+                              inventory, transfers, inventory_reads, first_worker,
+                              recover=scope_case == 'offline-removal')
         read_count = inventory_reads.count(album_id)
         assert read_count > 0
         reopened = ui.restart()

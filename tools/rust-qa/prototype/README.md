@@ -796,6 +796,21 @@ Use `--named-mirror explained` with that archive to exercise the earlier
 recovery trial. It removes the affected album membership, keeps the original
 in the library, restores the local exclusion and downloads another regular PNG.
 
+#### Album membership changes while GNOME is closed
+
+Run the named mirror trial with `--named-mirror offline-removal`. Use
+`offline-removal-control` with the extracted `76d04ef` package to observe
+the previous behavior. Both runs use a fresh GNOME session and isolated
+Immich 3.4.2.
+
+After the editor uploads one photo and downloads another, choose **Quit**.
+While the watcher is stopped, add the downloaded photo to a second album
+and remove it from the configured album through the Immich API. Reopen
+the editor. Check the Overview result, the file identity in the recovery
+directory, the surviving local photo and both server memberships. Reopen
+the editor again and compare the SQLite rows, account clock and original
+requests from both sessions.
+
 ### Unnamed library mirror on GNOME
 
 Run the extracted desktop with a fresh evidence directory and a disposable

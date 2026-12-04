@@ -1507,7 +1507,8 @@ def main():
                                      'activity', 'activity-control', 'many-folders'),
                             help='sync the Immich library through a GNOME restart with the selected album titles')
     real_cases.add_argument('--named-mirror', choices=('explained', 'checkbox-control', 'linux-backslash',
-                                                       'linux-backslash-control', 'large-filtered'),
+                                                       'linux-backslash-control', 'large-filtered',
+                                                       'offline-removal', 'offline-removal-control'),
                             help='download and upload in a named mirror and compare the scope controls on GNOME')
     real_cases.add_argument('--first-folder-album', choices=('suggested', 'empty-control'),
                         help='check folder album suggestions, saved overrides and real Immich memberships')
