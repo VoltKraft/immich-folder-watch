@@ -31,17 +31,32 @@ impl<'a> AccessHttp<'a> {
 
     /// Check the shipping worker's reachability routes without reading media or changing permissions.
     pub async fn server_reachable(&self) -> bool {
+        self.observe_reachability(|_, _| {}).await
+    }
+
+    /// Report each completed reachability request in order, even when a later fallback succeeds.
+    /// The observer receives only a fixed probe, its HTTP status or a transport error class.
+    pub async fn observe_reachability(
+        &self,
+        mut observe: impl FnMut(AccessRequest, Result<u16, Error>),
+    ) -> bool {
         for route in [
             AccessRequest::ServerPing,
             AccessRequest::ServerInfoPing,
             AccessRequest::ServerInfo,
         ] {
-            if self
+            let result = self
                 .response(route)
                 .await
-                .is_ok_and(|response| response.status().is_success())
-            {
+                .map(|response| response.status().as_u16());
+            observe(route, result);
+            if matches!(result, Ok(200..=299)) {
                 return true;
+            }
+            // In the shipping monitor a ping deadline cancels this round. Ordinary
+            // HTTP and connection failures can still try the next compatibility route.
+            if result == Err(Error::Timeout) {
+                return false;
             }
         }
         false

@@ -1,5 +1,6 @@
 //! Structured activity and bounded, single-line diagnostics for a selected profile.
 use desktop_platform_log::{Level, Record};
+use ifw_immich::access::connection::AccessRequest;
 use ifw_legacy::timestamp::UtcTicks;
 use ifw_persistence::{config_file::ActiveConfigFile, config_yaml::DecodedConfig};
 use immich_folder_watch::upload_worker::CompletedTransfer;
@@ -29,6 +30,13 @@ pub enum Event {
         passed: bool,
     },
     ConnectionWarning,
+    Reachability {
+        route: AccessRequest,
+        result: Result<u16, ifw_http::Error>,
+    },
+    ServerPingFailed {
+        timed_out_ping: Option<AccessRequest>,
+    },
     WatchStarted,
     WatchStopped,
     Realtime {
@@ -83,6 +91,53 @@ impl Event {
                 Level::Warning,
                 "Connection check passed with warnings.".into(),
             ),
+            Self::Reachability { route, result } => {
+                let fallback = route == AccessRequest::ServerInfo;
+                let path = route.relative_path();
+                let (level, message) = match result {
+                    Ok(200..=299) => {
+                        let endpoint = if fallback {
+                            "fallback endpoint"
+                        } else {
+                            "endpoint"
+                        };
+                        (
+                            Level::Information,
+                            format!("Immich connectivity verified using {endpoint} {path}."),
+                        )
+                    }
+                    Ok(404) if !fallback => (
+                        Level::Debug,
+                        format!("Immich ping endpoint {path} was not found."),
+                    ),
+                    _ => {
+                        let (level, operation) = if fallback {
+                            (Level::Error, "Immich fallback connectivity check")
+                        } else {
+                            (Level::Warning, "Ping check")
+                        };
+                        let detail = match result {
+                            Ok(status) => format!("with HTTP {status}"),
+                            Err(error) => format!("({error})"),
+                        };
+                        (
+                            level,
+                            format!("{operation} failed for endpoint {path} {detail}."),
+                        )
+                    }
+                };
+                (10, level, message)
+            }
+            Self::ServerPingFailed { timed_out_ping } => {
+                let mut message = String::from("Immich server ping failed.");
+                if let Some(route) = timed_out_ping {
+                    message.push_str(&format!(
+                        " The request to {} timed out.",
+                        route.relative_path()
+                    ));
+                }
+                (10, Level::Debug, message)
+            }
             Self::WatchStarted => (3, Level::Information, "Folder monitoring started.".into()),
             Self::WatchStopped => (4, Level::Information, "Folder monitoring stopped.".into()),
             Self::Realtime { connected: true } => {

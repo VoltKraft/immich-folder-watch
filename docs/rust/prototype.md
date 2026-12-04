@@ -385,8 +385,12 @@ below the desktop messages. Closing the log or hiding the desktop stops
 the live reader. The watcher continues with the saved settings while you
 edit a draft. For a terminal view use `logs --follow` with the same profile.
 Press Enter or close standard input to stop the reader.
-The overview updates server reachability
-every 30 seconds while monitoring.
+The overview updates server reachability every 30 seconds while monitoring.
+Open logs to see which Immich endpoint responded, even after restarting the
+desktop. At Information level, each successful check appears along with any
+warnings or errors. Failed requests identify the endpoint and HTTP status
+or transport error. A missing compatibility ping route appears at Debug level.
+Response bodies, API keys and configured server URLs are excluded from these entries.
 
 The worker supports `describe`, `logs`, `save`, `apply`, `check`, `check-draft`,
 `inspect-connection`, `scan`, `watch` and `updates`. Use

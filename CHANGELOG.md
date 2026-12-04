@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- The Rust activity log records scheduled Immich connection checks, including the endpoint that succeeded and the HTTP status of failed checks. This history remains available after restarting the desktop.
 - The Rust editor shows when the desktop could not accept a notification. The message stays visible while you use the editor and clears when the desktop accepts another notification.
 - The Rust activity log identifies each completed upload and download by local path and Immich asset ID. Upload entries also include the album name.
 - Switch back to Rust after further transfers in .NET. The desktop shows the previous Rust profile and the new destination before importing the updated settings and history, and retains the previous copy and its backups.

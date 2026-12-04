@@ -230,26 +230,39 @@ fn record(
 
 async fn monitor_connection(
     http: &AccessHttp<'_>,
-    mut stopped: tokio::sync::oneshot::Receiver<()>,
+    profile: &Profile,
+    settings: ifw_persistence::config_yaml::ConfigView<'_>,
 ) {
-    let mut checks = std::pin::pin!(async {
-        let mut timer = tokio::time::interval(Duration::from_secs(30));
-        timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
-        loop {
-            timer.tick().await;
-            if emit(json!({"serverReachable":http.server_reachable().await})).is_err() {
-                break;
-            }
+    use ifw_immich::access::connection::AccessRequest;
+    let mut timer = tokio::time::interval(Duration::from_secs(30));
+    timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    loop {
+        timer.tick().await;
+        let mut timed_out_ping = None;
+        let reachable = http
+            .observe_reachability(|route, result| {
+                if route != AccessRequest::ServerInfo && result == Err(ifw_http::Error::Timeout) {
+                    timed_out_ping = Some(route);
+                } else {
+                    record(
+                        profile,
+                        settings,
+                        activity::Event::Reachability { route, result },
+                    );
+                }
+            })
+            .await;
+        if !reachable {
+            record(
+                profile,
+                settings,
+                activity::Event::ServerPingFailed { timed_out_ping },
+            );
         }
-    });
-    // Stop also cancels a ping whose server has not responded yet.
-    std::future::poll_fn(|cx| {
-        if std::pin::Pin::new(&mut stopped).poll(cx).is_ready() {
-            return std::task::Poll::Ready(());
+        if emit(json!({"serverReachable": reachable})).is_err() {
+            break;
         }
-        checks.as_mut().poll(cx)
-    })
-    .await
+    }
 }
 
 async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> {
@@ -346,6 +359,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         &profile.id,
     )?;
     let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
+    let (stop_monitor, monitor_stopped) = tokio::sync::oneshot::channel::<()>();
     if verb == "watch" {
         record(profile, settings, activity::Event::WatchStarted);
         let stop_requested = worker.stop_signal();
@@ -356,6 +370,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 }
             }
             stop_requested.store(true, std::sync::atomic::Ordering::Release);
+            let _ = stop_monitor.send(());
             let _ = stop.send(());
         });
     }
@@ -370,7 +385,13 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let (end_status, status_ended) = tokio::sync::oneshot::channel::<()>();
     let monitor = async {
         if options.connection_status {
-            monitor_connection(&http, status_ended).await;
+            // Cancelling the ping must not wait for an in-flight upload to drain.
+            tokio::select! {
+                biased;
+                _ = monitor_stopped => {},
+                _ = status_ended => {},
+                () = monitor_connection(&http, profile, settings) => {},
+            }
         }
     };
     let subscription = async {
