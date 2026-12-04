@@ -231,6 +231,13 @@ is open on [GNOME](tools/rust-qa/prototype/gnome_folder_selection.py) and
 [Windows x64](tools/rust-qa/prototype/shipping-handover/windows/folder_selection.py).
 Check the selected path after reload and each photo's album after a subsequent
 edit, upload and restart.
+When removing a watched source, check its existing files and account
+history, cancellation, live apply and an ordinary restart on
+[GNOME](tools/rust-qa/prototype/gnome_folder_removal.py) and
+[local Windows x64](tools/rust-qa/prototype/shipping-handover/windows/folder_removal.py).
+Undo an album edit in the remaining row and verify its next upload.
+Compare a locally rejected empty draft with a real permission denial
+and re-add a [named mirror on isolated Immich](tools/rust-qa/prototype/removed_folder_immich.py).
 For the [GNOME Open logs test](tools/rust-qa/prototype/gnome_logs.py), check
 the previous session's exact activity line and one new upload in the same
 open window, with the original watcher and an unsaved edit. Compare the

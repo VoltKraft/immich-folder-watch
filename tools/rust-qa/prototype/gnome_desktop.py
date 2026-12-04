@@ -100,7 +100,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None, failure_notification=None):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None, failure_notification=None, folder_removal=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -177,7 +177,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif key_display:
             import gnome_key_display
             trial = gnome_key_display.prepare(stack, exe, profile, media, key_import)
-        elif scan_revision in ('folder-reorder', 'folder-reorder-control'):
+        elif folder_removal in ('rejection', 'rejection-control'):
+            import gnome_folder_rejection
+            peer = gnome_folder_rejection.prepare(stack, exe, profile, media)
+        elif folder_removal or scan_revision in ('folder-reorder', 'folder-reorder-control'):
             import gnome_folder_selection
             peer = gnome_folder_selection.prepare(stack, exe, profile, media)
         elif scan_revision:
@@ -587,7 +590,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                  focus_away=focus_away, tray_reopen=tray_reopen, enter=lambda value: type_field('API key', value, focus_accessible=True))
             gnome_key_display.verify(app, exe, profile, trial, key_display, output, evidence, ui, Atspi)
             return
-        if scan_revision:
+        if scan_revision or folder_removal:
             from types import SimpleNamespace
             def reopen_scan_app():
                 nonlocal app
@@ -596,8 +599,20 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             def field(name):
                 return Atspi.Text.get_text(control(name, ('entry', 'text')), 0, -1)
             ui = SimpleNamespace(click=click, control=control, field=field, snapshot=snapshot, wait=wait_for,
-                                 worker_pid=worker_pid, relaunch=reopen_scan_app, type=type_field)
-            if scan_revision in ('folder-reorder', 'folder-reorder-control'):
+                                 worker_pid=worker_pid, relaunch=reopen_scan_app, type=type_field,
+                                 key=key, tap=tap)
+            if folder_removal:
+                import gnome_folder_removal
+                if folder_removal == 'watch':
+                    gnome_folder_removal.verify(app, exe, profile, media, peer, output, ui)
+                elif folder_removal in ('rejection', 'rejection-control'):
+                    ui.nodes = nodes
+                    ui.sender_pid = lambda name: call('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                                                      'GetConnectionUnixProcessID', GLib.Variant('(s)', (name,)))[0]
+                    gnome_folder_rejection.verify(app, exe, profile, media, peer, output, ui, folder_removal == 'rejection-control')
+                else:
+                    gnome_folder_removal.undo(app, exe, profile, media, peer, output, ui, folder_removal == 'undo-control')
+            elif scan_revision in ('folder-reorder', 'folder-reorder-control'):
                 gnome_folder_selection.verify(app, exe, profile, media, peer, scan_revision == 'folder-reorder-control',
                                              output, ui)
             else:
@@ -1478,6 +1493,8 @@ def main():
                        help='observe explicit credential display without recording the screen or test values')
     parser.add_argument('--key-display-import', type=Path, metavar='RETIRED_SYNTHETIC_PROFILE',
                         help='use the signed GNOME handover test profile with the saved-key trial')
+    large.add_argument('--folder-removal', nargs='?', const='watch', choices=('watch', 'undo', 'undo-control', 'rejection', 'rejection-control'),
+                       help='remove a synchronized folder during monitoring and verify both folders through restart')
     large.add_argument('--scan-revision', choices=('reload', 'stale-control', 'folder-reorder', 'folder-reorder-control'),
                        help='replace the saved folder and server while the manual scan editor remains open')
     large.add_argument('--missing-named-album', choices=('external', 'upload', 'previous'),
@@ -1499,7 +1516,7 @@ def main():
     args = parser.parse_args()
     if args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry:
         args.real_server = True
-    if (args.failure_notification or args.download_free_space or args.upload_queue_order or args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.remote_timestamps or args.missing_named_album or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
+    if (args.folder_removal or args.failure_notification or args.download_free_space or args.upload_queue_order or args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.remote_timestamps or args.missing_named_album or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
                                    args.check_album_failure, args.check_final_inventory, args.check_logs, args.patched_documents]):
         parser.error('the selected test runs its own configured editor and worker')
@@ -1516,7 +1533,7 @@ def main():
     if args.private_session:
         try:
             return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                                 args.check_chooser or args.real_server or bool(args.paired_desktops), args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space, args.paired_desktops, args.failure_notification)
+                                 args.check_chooser or args.real_server or bool(args.paired_desktops), args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space, args.paired_desktops, args.failure_notification, args.folder_removal)
         except Exception as error:
             if args.key_display:
                 import traceback
@@ -1588,6 +1605,8 @@ def main():
             if args.key_display_import:
                 cmd.extend(['--key-display-import', str(args.key_display_import.resolve(strict=True))])
                 env.update(FLATPAK_USER_DIR=str(work / 'flatpak-user'), FLATPAK_SYSTEM_DIR=str(work / 'flatpak-system'))
+        if args.folder_removal:
+            cmd.extend(['--folder-removal', args.folder_removal])
         if args.scan_revision:
             cmd.extend(['--scan-revision', args.scan_revision])
         if args.failure_notification:

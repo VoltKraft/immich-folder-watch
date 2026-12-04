@@ -618,6 +618,44 @@ with `2ed9f69` to observe which folder the previous editor modified.
 The [Windows trial](shipping-handover/windows/README.md#manual-scan-after-an-external-folder-change)
 uses the local VM and an isolated Immich server.
 
+## Remove a synchronized folder on GNOME
+
+Run the [ordinary GNOME editor](gnome_desktop.py) against the private album peer.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --output "$out/gnome-folder-removal" --folder-removal
+```
+
+The [removal trial](gnome_folder_removal.py) uploads one original each from
+A and B to their separate albums. It selects B, cancels the confirmation,
+then confirms removal and uses **Save and apply** while monitoring is active.
+The trial checks the account clock, the original local files, their SQLite
+mappings and both album memberships. It adds a photo to each folder before
+and after a cold restart. Only the two new photos from A should upload.
+
+Use `--folder-removal undo` to edit A's album with the keyboard, remove A
+and edit B's album in the same unsaved draft. Repeated Ctrl+Z in B should
+restore its own album. The editor saves that choice and uploads a new
+original from B. Use `--folder-removal undo-control` with `3aa402b` to
+observe B's photo assigned to the album text typed into the removed A.
+
+The [local validation trial](gnome_folder_rejection.py) uses
+`--folder-removal rejection` to remove the last watched folder in a draft.
+It checks the validation message, requests to the peer, original watcher,
+saved YAML, SQLite mapping and account clock. It then supplies a folder
+and refuses upload permission with HTTP 403. Only this second action should
+send an access notification. `--folder-removal rejection-control` records
+the initial notification and the suppressed HTTP 403 warning on `3aa402b`.
+
+Use the [removed mirror test](removed_folder_immich.py) to compare the
+remaining inbox and the retired mirror against an isolated Immich server.
+Run `python3 -B tools/rust-qa/prototype/removed_folder_immich.py WORKER --output NEW_RESULT.json`
+with the extracted Linux worker. It publishes a new remote photo and places
+a different photo in the local mirror while that source is absent. After
+re-adding the same source, verify the one upload and one download, both
+original file identities and all five Immich IDs and album memberships.
+
 ## GNOME first launch with Immich 3.4.2
 
 To configure the packaged application through GNOME and upload a synthetic PNG to the official server image, use the same extracted executable and a new output directory.
