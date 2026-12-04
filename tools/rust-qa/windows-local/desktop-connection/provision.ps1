@@ -27,7 +27,7 @@ try {
     if ([IO.File]::Exists($volumeSpec)) {
         $binding = Get-Content -Raw -LiteralPath $volumeSpec | ConvertFrom-Json
         $disks = @([IO.DriveInfo]::GetDrives() | Where-Object {
-            $_.IsReady -and $_.DriveType -eq 'Removable' -and $_.RootDirectory.Name.TrimEnd('\') -ine $env:SystemDrive -and
+            $_.IsReady -and $_.DriveType -in @('Removable','Fixed') -and $_.RootDirectory.Name.TrimEnd('\') -ine $env:SystemDrive -and
             $_.DriveFormat -ceq 'NTFS' -and $_.VolumeLabel -ceq 'IFWHOTSPACE' -and
             $_.TotalSize -ge 28MB -and $_.TotalSize -le 32MB -and
             [IO.File]::ReadAllText((Join-Path $_.RootDirectory.FullName 'IFW-HOT.ID')) -ceq $binding.nonce

@@ -41,7 +41,7 @@ def drive(volume):
     win = ctypes.windll.kernel32
     matches = []
     for path in os.listdrives():
-        if path[:2].casefold() == os.environ['SystemDrive'].casefold() or win.GetDriveTypeW(path) != 2:
+        if path[:2].casefold() == os.environ['SystemDrive'].casefold() or win.GetDriveTypeW(path) not in (2, 3):
             continue
         label = ctypes.create_unicode_buffer(256)
         fs = ctypes.create_unicode_buffer(32)
@@ -137,10 +137,16 @@ def attempt(qa, worker, captures, volume, peer, *, previous):
                 now = generations(backups)
                 additions = {k:v for k,v in now.items() if k not in old_generations}
                 if previous and run == 0:
-                    assert any('snapshot.db' in v and 'recovery.manifest' not in v for v in additions.values()), additions
+                    generation, = [v for v in additions.values() if 'snapshot.db' in v and 'recovery.manifest' not in v]
+                    assert 0 <= generation['config.yaml'] < YAML_BYTES, generation
+                    partial_config = dict(bytes=generation['config.yaml'], expectedBytes=YAML_BYTES,
+                                          firstWriteStoredNoBytes=generation['config.yaml'] == 0)
                 if not previous:
                     assert now == old_generations, (old_generations, now)
-                refusals.append(dict(diagnostic=error, newGenerations=additions, available=shutil.disk_usage(root).free))
+                refusal = dict(diagnostic=error, newGenerations=additions, available=shutil.disk_usage(root).free)
+                if previous and run == 0:
+                    refusal['incompleteConfig'] = partial_config
+                refusals.append(refusal)
         finally:
             assert drive(volume) == (root, serial, capacity)
             filler.unlink(missing_ok=True)
@@ -203,5 +209,8 @@ def verify(inputs, cases):
         assert case['sameDatabaseId'] and set(case['retainedPair']) == set(case['original'].values())
         assert len(case['refusals']) == 2 and 96*1024 <= case['budget']['available'] <= 152*1024
     partial = previous['refusals'][0]['newGenerations']
-    assert any('snapshot.db' in members and 'recovery.manifest' not in members for members in partial.values())
+    generation, = [v for v in partial.values() if 'snapshot.db' in v and 'recovery.manifest' not in v]
+    assert 0 <= generation['config.yaml'] < YAML_BYTES
+    assert previous['refusals'][0]['incompleteConfig'] == dict(bytes=generation['config.yaml'], expectedBytes=YAML_BYTES,
+                                                               firstWriteStoredNoBytes=generation['config.yaml'] == 0)
     assert all(not attempt['newGenerations'] for attempt in current['refusals'])
