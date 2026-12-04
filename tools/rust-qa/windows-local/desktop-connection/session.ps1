@@ -123,6 +123,16 @@ try {
             }
         }
         if ($process.ExitCode) {
+            if ($job.hotJournalControl) {
+                foreach ($phase in @('gui','replay')) {
+                    $prefix = Join-Path $work ('hot-' + $phase + '-completed.json')
+                    if ([IO.File]::Exists($prefix)) {
+                        $bytes = [IO.File]::ReadAllBytes($prefix)
+                        if ($bytes.Length -gt 131072) { throw 'Unexpected hot-journal phase result size.' }
+                        $port.WriteLine('IFW-DESKTOP HOT-' + $phase.ToUpperInvariant() + ' ' + [Convert]::ToBase64String($bytes))
+                    }
+                }
+            }
             $guided = Join-Path $work 'guided-completed.json'
             if (($comparison -or ($job.mode -ceq 'guided-handover' -and $job.membershipControl)) -and [IO.File]::Exists($guided)) {
                 $finished = [IO.File]::ReadAllBytes($guided)

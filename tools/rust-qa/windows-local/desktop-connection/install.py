@@ -917,6 +917,15 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     if guard.returncode or not exited(pid):
                         raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
                 for phase, details in serial_records(root):
+                    if phase in (b'HOT-GUI', b'HOT-REPLAY') and 'hotJournalControl' in inputs:
+                        target = output / (phase.decode().lower() + '-completed.json')
+                        if not target.exists():
+                            raw = base64.b64decode(details, validate=True)
+                            gui = json.loads(raw)
+                            validate_result({k:v for k,v in inputs.items() if k != 'hotJournalControl'}, stats['desktop'], gui)
+                            if phase == b'HOT-REPLAY':
+                                runpy.run_path(str(HERE/'hot_handover.py'))['verify'](inputs, gui)
+                            target.write_bytes(raw)
                     if (phase == b'GUIDED' and inputs['trial'] in GUIDED_STAGES
                             and any(k in inputs for k in ('albumControl','syncInventoryControl','membershipControl')) and not stats.get('guidedResultPreserved')):
                         gui = json.loads(base64.b64decode(details, validate=True))

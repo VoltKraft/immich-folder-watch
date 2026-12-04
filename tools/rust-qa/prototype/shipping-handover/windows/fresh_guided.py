@@ -309,9 +309,11 @@ def main():
         assert report['desktopReturn']['photo'] == GUIDED['photo'](desktop_return['pending_photo'](AREA))
     if hot:
         report['interruptedDatabase'] = switched['interruptedDatabase']
+        (WORK/'hot-gui-completed.json').write_text(json.dumps(report, separators=(',', ':')), encoding='utf-8')
         report['hotJournalReplay'] = saved('journal-replay', lambda: hot['replay_captures'](disk, spec['hotJournalControl'], worker))
         hot['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report)
         if 'spaceVolume' in spec['hotJournalControl']:
+            (WORK/'hot-replay-completed.json').write_text(json.dumps(report, separators=(',', ':')), encoding='utf-8')
             limited = runpy.run_path(str(disk/'hot_space.py'))
             report['boundedRecoverySpace'] = limited['compare'](disk, spec['hotJournalControl'], worker)
             limited['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report['boundedRecoverySpace'])
