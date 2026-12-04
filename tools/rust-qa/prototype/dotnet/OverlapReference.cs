@@ -9,7 +9,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 var cfg = new AppConfigLoader().Load(args[0]);
 var server = new Uri(cfg.Immich.ServerApiUrl.TrimEnd('/') + "/");
-if (!server.IsLoopback || !cfg.Immich.AllowInsecureHttp) throw new Exception("Test requires private loopback");
+if (!server.IsLoopback || !(server.Scheme == Uri.UriSchemeHttps ||
+    (server.Scheme == Uri.UriSchemeHttp && cfg.Immich.AllowInsecureHttp)))
+    throw new Exception("Test requires HTTPS on loopback or explicitly enabled loopback HTTP");
 using var http = new HttpClient(new HttpClientHandler { UseProxy = false, AllowAutoRedirect = false }) { BaseAddress = server };
 http.DefaultRequestHeaders.Add("x-api-key", cfg.Immich.ApiKey);
 var client = new ImmichAssetClient(http, cfg.Retry, NullLogger<ImmichAssetClient>.Instance);

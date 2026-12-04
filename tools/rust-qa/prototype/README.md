@@ -667,6 +667,39 @@ python3 -B tools/rust-qa/prototype/gnome_desktop.py \
 
 This case uses the [local server fixture](immich_server.py), a new account on its internal Docker network and a private GNOME desktop. It selects the source in the native folder dialog, applies the connection from the editor and checks the original bytes through the Immich API. After two normal Quit operations and a restart it verifies the saved settings, the successful transfer clock and the sole server asset ID. The fixture removes the containers and volumes when it finishes.
 
+### First upload over HTTPS with system trust
+
+Use the extracted package and a fresh output directory for the
+[GNOME first launch](gnome_https.py). The editor and worker use the system
+verifier. The test exposes a private copy of Fedora's normal CA bundle in
+the editor's mount namespace. Close the editor with **Quit** and reopen the
+same profile to check the original, album membership, file identity and
+transfer time. Run the corresponding [Windows first launch](../windows-local/desktop-connection/README.md#first-upload-over-https-with-windows-trust)
+on the local disposable VM. Its test issuer is scoped to the guest account.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --https-first-upload --output "$out/gnome-https-first"
+```
+
+In both cases the independent test server must see no HTTP request from the
+refused first connection. After the test issuer is trusted, repeat **Save and
+apply** in the open window with the HTTP exception off. Verify one upload
+against the isolated Immich server and zero repeat transfers after restart.
+
+The [Linux worker comparison](https_upload_reference.py) uses the .NET
+assemblies from the signed x64 Flatpak and the packaged Rust worker. Two
+leaf certificates signed by the same test issuer name different IP addresses.
+The fixture checks the TLS connection, uploaded bytes and saved SQLite row
+for the selected address. It uses a loopback-only network and a private
+system trust store for the duration of this command.
+
+```sh
+python3 -B tools/rust-qa/prototype/https_upload_reference.py \
+  "$bin/immich-folder-watch-worker" "$dotnet_sdk" "$signed_flatpak_payload" \
+  --output "$out/https-upload-reference.json"
+```
+
 ### Pause and resume all three folder modes
 
 Run the extracted desktop in a private GNOME session with an empty profile.

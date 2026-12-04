@@ -100,7 +100,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None, failure_notification=None, folder_removal=False, large_upload_folder=False, three_modes=False):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None, failure_notification=None, folder_removal=False, large_upload_folder=False, three_modes=False, https_first=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -113,8 +113,14 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
     reports = {}
     sensitive = [KEY, sync_flow.KEY]
     children = []
+    trust = None
+    if https_first:
+        from gnome_https import TrustView
+        trust = TrustView(work)
     def run(args, filename):
         env = desktop_env if args[0] == str(exe) else os.environ
+        if trust and args[0] == str(exe):
+            args = trust.launch(args)
         with (output / filename).open('w') as log:
             child = subprocess.Popen(args, stdout=log, stderr=subprocess.STDOUT, env=env)
         children.append(child)
@@ -895,7 +901,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         if real_server:
             import immich_server
             worker = exe.with_name('immich-folder-watch-worker')
-            if not (first_folder_album or named_mirror or library_mirror or upload_clock or cleanup_retry or three_modes):
+            if not (first_folder_album or named_mirror or library_mirror or upload_clock or cleanup_retry or three_modes or https_first):
                 chooser = choose_folder()
                 select('Synchronization mode', 'Upload new files' if large_upload_folder == 'new' else 'Upload all files')
                 click('Connection')
@@ -906,7 +912,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             def state():
                 return json.loads(subprocess.check_output([worker, '--profile', profile, 'describe']))
 
-            with immich_server.disposable_server(low_memory=three_modes) as (_, api):
+            with immich_server.disposable_server(low_memory=three_modes or https_first) as (_, api):
                 login_token, (api_key,) = immich_server.create_api_keys(api, immich_server.PERMISSIONS)
                 sensitive.extend((login_token, api_key))
                 def check_private_logs():
@@ -930,7 +936,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     return page['items']
 
                 assert assets() == []
-                if first_folder_album or named_mirror or library_mirror or upload_clock or cleanup_retry or three_modes:
+                if first_folder_album or named_mirror or library_mirror or upload_clock or cleanup_retry or three_modes or https_first:
                     from types import SimpleNamespace
 
                     def relaunch_album():
@@ -943,7 +949,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                          control=control, wait=wait_for, snapshot=snapshot, restart=relaunch_album,
                                          state=state, watcher=worker_pid, nodes=nodes,
                                          checked=lambda n: control(n, ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED))
-                    if three_modes:
+                    if https_first:
+                        from gnome_https import verify
+                        result = verify(app, ui, media, profile, api, api_key, trust, exe)
+                    elif three_modes:
                         from gnome_three_modes import verify
                         result = verify(app, ui, media, profile, api, login_token, api_key)
                     elif cleanup_retry:
@@ -1482,6 +1491,8 @@ def main():
                         help='check Upload all or Upload new and restart with 100,000 excluded files')
     parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
     real_cases = parser.add_mutually_exclusive_group()
+    real_cases.add_argument('--https-first-upload', action='store_true',
+                            help='verify the first Immich upload through HTTPS and a private system trust mount')
     real_cases.add_argument('--three-modes', action='store_true',
                             help='configure three folders against Immich, pause, resume and restart')
     real_cases.add_argument('--cleanup-retry', choices=('recover', 'stuck-control'),
@@ -1560,9 +1571,9 @@ def main():
     parser.add_argument('--paired-desktops', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.large_upload_folder and (args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes):
+    if args.large_upload_folder and (args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes or args.https_first_upload):
         parser.error('--large-upload-folder runs its own first upload and restart')
-    if args.large_upload_folder or args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes:
+    if args.large_upload_folder or args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes or args.https_first_upload:
         args.real_server = True
     if (args.folder_removal or args.failure_notification or args.download_free_space or args.upload_queue_order or args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.remote_timestamps or args.missing_named_album or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
@@ -1581,7 +1592,7 @@ def main():
     if args.private_session:
         try:
             return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                                 args.check_chooser or args.real_server or bool(args.paired_desktops), args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space, args.paired_desktops, args.failure_notification, args.folder_removal, args.large_upload_folder, args.three_modes)
+                                 args.check_chooser or args.real_server or bool(args.paired_desktops), args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space, args.paired_desktops, args.failure_notification, args.folder_removal, args.large_upload_folder, args.three_modes, args.https_first_upload)
         except Exception as error:
             if args.key_display:
                 import traceback
@@ -1621,6 +1632,10 @@ def main():
             cmd.extend(['--paired-desktops', str(args.paired_desktops.resolve(strict=True))])
         if args.real_server:
             cmd.append('--real-server')
+        if args.https_first_upload:
+            for variable in ('SSL_CERT_FILE', 'SSL_CERT_DIR'):
+                env.pop(variable, None)
+            cmd.append('--https-first-upload')
         if args.three_modes:
             cmd.append('--three-modes')
         if args.large_upload_folder:
@@ -1714,7 +1729,7 @@ def main():
         with session_log.open('w') as log:
             try:
                 timeout = (395 if args.failure_notification == 'retained' else 330 if args.paired_desktops
-                           else 280 if args.check_tray or args.first_folder_album or args.named_mirror or args.library_mirror or args.three_modes else 180)
+                           else 280 if args.check_tray or args.first_folder_album or args.named_mirror or args.library_mirror or args.three_modes or args.https_first_upload else 180)
                 subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=timeout)
             finally:
                 # The Documents service can still be releasing its FUSE mount after the private bus exits.

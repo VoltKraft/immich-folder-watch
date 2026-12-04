@@ -93,6 +93,9 @@ def first_launch(server, profile, folder, photo, sample, sample_digest, url, des
         assert photo.read_bytes() == sample.read_bytes() and ui['exit'] == 0
         snapshot = dict(assetId=row[2], album=row[1], filename=row[0], sha256=hashlib.sha256(photo.read_bytes()).hexdigest(),
                         fileId=photo.stat().st_ino, configRevision=state['revision'], clock=state['lastSuccessfulSync'])
+        if url.startswith('https://'):
+            assert state['allowInsecureHttp'] is False and ui['httpOff'] is True
+            snapshot.update(allowInsecureHttp=False, serverUrl=url)
         assert snapshot['sha256'] == sample_digest and snapshot['fileId']
         assert server.exchange(dict(check=phase, snapshot=snapshot)) == {'verified': phase}
         observations.append(dict(ui=ui, snapshot=snapshot))
@@ -216,7 +219,7 @@ def trial(work, server, spec):
 
 
 @contextmanager
-def bridge(*, fresh=False, own_peer=False, mirror=False):
+def bridge(*, fresh=False, own_peer=False, mirror=False, prepare_listener=None):
     handshake = """
     $port.ReadTimeout=420000
     if ($port.ReadLine().TrimEnd([char]13) -cne 'IFW-IMMICH HOST-READY') {
@@ -243,6 +246,8 @@ def bridge(*, fresh=False, own_peer=False, mirror=False):
         if server is not None:
             server.exchange = exchange
             server.publish_path = '/test/publish/' + secrets.token_hex(16) if mirror else None
+            if prepare_listener:
+                prepare_listener(server)
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
         try:
@@ -297,48 +302,72 @@ def fresh_main():
     spec = json.loads((disk / 'manifest.json').read_bytes())
     revision = editor.with_name('REVISION.txt').read_text(encoding='ascii').strip()
     digests = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (editor, worker)}
-    assert spec['mode'] == 'real-immich' and spec['sourceRevision'] == revision
+    assert spec['mode'] in ('real-immich', 'real-immich-https') and spec['sourceRevision'] == revision
     assert digests == spec['packageExecutables']
     sample = disk / 'sample.png'
     sample_digest = spec['files'][sample.name]
     assert hashlib.sha256(sample.read_bytes()).hexdigest() == sample_digest
-    with bridge(fresh=True) as server, tempfile.TemporaryDirectory(prefix='ifw-immich-ui-') as name:
+    tls = (runpy.run_path(str(DISC/'https_first.py'))['HttpsTrial'](disk, spec)
+           if spec['mode'] == 'real-immich-https' else None)
+    with bridge(fresh=True, prepare_listener=tls.listener if tls else None) as server, tempfile.TemporaryDirectory(prefix='ifw-immich-ui-') as name:
         work = Path(name).resolve()
         profile, folder = work / 'profile', work / 'Windows Camera'
         folder.mkdir()
-        profile.mkdir()
-        assert not list(profile.iterdir())
+        if tls:
+            local = work/'Local App Data'
+            local.mkdir()
+            profile = local/'immich-folder-watch-prototype'
+        else:
+            profile.mkdir()
+            assert not list(profile.iterdir())
         photo = folder / 'windows-camera.png'
-        url = f'http://127.0.0.1:{server.server_port}/api'
-        host = runpy.run_path(str(PROTOTYPE / 'windows_editor.py'))['EDITOR_HOST']
+        origin = 'https://localhost' if tls else 'http://127.0.0.1'
+        url = f'{origin}:{server.server_port}/api'
+        helpers = runpy.run_path(str(PROTOTYPE / 'windows_editor.py'))
         # A first launch refuses to claim a nonempty directory. Keep the harness's
         # stderr redirection beside the profile until the desktop has initialized it.
-        original_log = "Join-Path $env:IFW_EDITOR_PROFILE 'desktop-test-stderr.txt'"
-        assert host.count(original_log) == 1
-        host = host.replace(original_log, "$env:IFW_FIRST_STDERR")
         controls = (DISC / 'launch_controls.ps1').read_text(encoding='ascii')
+        if tls:
+            host = helpers['EDITOR_INPUT'] + """
+$proc=Start-Process -PassThru -FilePath $env:IFW_EDITOR_EXE -RedirectStandardError $env:IFW_FIRST_STDERR
+$identity=Get-Process -Id $proc.Id
+$heldProcess=$identity.Handle
+"""
+            controls += (DISC/'https_first.ps1').read_text('utf-8')
+        else:
+            host = helpers['EDITOR_HOST']
+            original_log = "Join-Path $env:IFW_EDITOR_PROFILE 'desktop-test-stderr.txt'"
+            assert host.count(original_log) == 1
+            host = host.replace(original_log, "$env:IFW_FIRST_STDERR")
         body = (DISC / 'first_immich_controls.ps1').read_text(encoding='utf-8')
         script = work / 'observe.ps1'
         script.write_text("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n"
                           + host + controls + body, encoding='utf-8-sig')
         env = {k:v for k,v in os.environ.items() if not k.lower().endswith('_proxy')}
-        env.update(NO_PROXY='127.0.0.1', IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(editor),
+        env.update(NO_PROXY='localhost,127.0.0.1', IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(editor),
                    IFW_TRIAL_URL=url, IFW_TRIAL_KEY=MARKER, IFW_TRIAL_PHOTO=str(photo), IFW_TRIAL_SAMPLE=str(sample))
+        if tls:
+            env.update(LOCALAPPDATA=str(local))
 
         def describe():
             return json.loads(subprocess.check_output([worker, '--profile', profile, 'describe'], env=env, timeout=30))
 
         def observe(phase):
-            run = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
-                                  '-File',script], env=dict(env, IFW_TRIAL_PHASE=phase, IFW_FIRST_STDERR=str(work / (phase + '.err'))),
-                                 capture_output=True, encoding='utf-8', errors='replace', timeout=150)
+            command = ['powershell.exe','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script]
+            phase_env = dict(env, IFW_TRIAL_PHASE=phase, IFW_FIRST_STDERR=str(work / (phase + '.err')))
+            if tls and phase == 'upload':
+                return tls.observe_upload(command, phase_env, server, profile, describe)
+            run = subprocess.run(command, env=phase_env, capture_output=True, encoding='utf-8', errors='replace', timeout=150)
             if run.returncode:
                 raise RuntimeError(f'{phase} editor observation failed: {run.stderr[-2600:]}'.replace(MARKER,'[masked]'))
             return json.loads(run.stdout)
 
-        observations = first_launch(server, profile, folder, photo, sample, sample_digest, url, describe, observe)
+        with tls.user_trust(work, env) if tls else nullcontext():
+            observations = first_launch(server, profile, folder, photo, sample, sample_digest, url, describe, observe)
     result = dict(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=digests,
                   standardUser=True, architecture=platform.machine(), observations=observations)
+    if tls:
+        result['tls'] = tls.finish()
     args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
 
 

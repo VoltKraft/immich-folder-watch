@@ -41,7 +41,8 @@ GUIDED_STAGES = {
     'guided-handover': ('install', 'remove', 'reinstall'),
     'guided-repeat': ('install', 'remove', 'reinstall', 'remove-again'),
 }
-DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders')
+DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https')
+FIRST_LAUNCH = ('real-immich', 'real-immich-https')
 
 
 def write_json(path, value):
@@ -78,6 +79,8 @@ def answer(seed, compact):
 
 def observer_files(job, trial, output, *, compare_albums=False):
     files = {}
+    if trial == 'real-immich-https':
+        return runpy.run_path(str(HERE/'https_disc.py'))['assemble'](QA, job, output, IMMICH_FILES)
     if trial == 'three-folders':
         return runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output)
     if trial in GUIDED_STAGES:
@@ -267,7 +270,7 @@ def launch(root, iso, max_file, drive, trial):
             '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
             '-mon', 'chardev=console,mode=control',
             '-serial', 'unix:finish.sock,server=on,wait=off']
-    if trial in ('real-immich', 'three-folders'):
+    if trial in (*FIRST_LAUNCH, 'three-folders'):
         args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
                      '-device', 'isa-serial,index=2,irq=5,chardev=immich'])
     if trial in GUIDED_STAGES:
@@ -345,7 +348,7 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
-    if inputs['trial'] == 'real-immich':
+    if inputs['trial'] in FIRST_LAUNCH:
         first, restarted = result['observations']
         original = first['snapshot']
         if (result['packageSha256'] != inputs['packageSha256'] or original != restarted['snapshot']
@@ -357,6 +360,17 @@ def validate_result(inputs, desktop, result):
                 or '1 uploaded' not in first['ui']['overview'] or '0 uploaded' not in restarted['ui']['overview']
                 or '1 unchanged' not in restarted['ui']['overview']):
             raise RuntimeError('The real Immich trial did not confirm the same transfer after restart.')
+        if inputs['trial'] == 'real-immich-https':
+            tls = result['tls']
+            if (tls['rootDerSha256'] != inputs['files']['qa-root.der']
+                    or tls['leafPemSha256'] != inputs['files']['qa-server.pem'] or tls['serverName'] != 'localhost'
+                    or tls['trust']['store'] != 'CurrentUser/Root'
+                    or any(tls['trust'][key] is not True for key in ('absentBefore','presentAfterAdd','absentAfterCleanup'))
+                    or any(tls['untrusted'][key] != 0 for key in ('accepted','requests','savedSources','mappings','clocks'))
+                    or not first['ui']['tlsRejection'] or not tls['untrusted']['alerts'] or not tls['accepted']['handshakes']
+                    or any(row['snapshot']['allowInsecureHttp'] is not False or row['ui']['httpOff'] is not True
+                           for row in result['observations'])):
+                raise RuntimeError('The HTTPS trial did not confirm rejected and trusted native connections.')
     if inputs['trial'] == 'three-folders':
         observations = result['observations']
         sessions = result['sessions']
@@ -402,7 +416,7 @@ def save_result(output, inputs, stats, details):
     validate_result(inputs, stats['desktop'], result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
-    if 'albumControl' in inputs or inputs['trial'] == 'three-folders':
+    if 'albumControl' in inputs or inputs['trial'] in ('three-folders', 'real-immich-https'):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)

@@ -47,15 +47,20 @@ def attempt(port, stream, sample, inputs, out):
             raise RuntimeError(f'Host has {available} bytes available and the fixture needs {required}.')
         time.sleep(1)
 
-    with SERVER['disposable_server'](low_memory=True) as (_, api):
+    https = inputs['trial'] == 'real-immich-https'
+    with SERVER['disposable_server'](low_memory=True) as (work, api):
         _, (key,) = SERVER['create_api_keys'](api, SERVER['PERMISSIONS'])
         version = api.call('GET', '/server/version', headers={'x-api-key': key})
         assert [version[name] for name in ('major', 'minor', 'patch')] == [3, 4, 2]
         assert not inventory(api, key)
         receipt = dict(sourceRevision=inputs['revision'], packageSha256=inputs['packageSha256'],
                        sampleSha256=hashlib.sha256(sample).hexdigest(),
+                       composeProject=json.loads((work/'compose.json').read_bytes())['name'],
                        serverImage=SERVER['SERVER'], version=version, containerLimitsMiB=caps,
                        hostAvailableBeforeStart=available)
+        if https:
+            receipt['rootDerSha256'] = inputs['files']['qa-root.der']
+            receipt['leafPemSha256'] = inputs['files']['qa-server.pem']
         save(out / 'ready.json', receipt)
         port.sendall(b'IFW-IMMICH HOST-READY\n')
         origin = urlsplit(api.url)
@@ -71,9 +76,16 @@ def attempt(port, stream, sample, inputs, out):
             if not frame.startswith(PREFIX):
                 raise ValueError('Unexpected frame from the Windows test port.')
             msg = json.loads(frame[len(PREFIX):])
-            if 'check' in msg:
-                phase = 'restart' if checks else 'upload'
+            if https and msg == {'check': 'untrusted'}:
+                assets = inventory(api, key)
+                assert not (checks or requests or uploads or assets), 'The refused TLS session reached the test account.'
+                checks['untrusted'] = dict(requests=0, uploads=0, assets=assets)
+                save(out / 'untrusted.json', checks['untrusted'])
+                reply = {'verified': 'untrusted'}
+            elif 'check' in msg:
+                phase = 'restart' if 'upload' in checks else 'upload'
                 assert msg['check'] == phase
+                assert not https or 'untrusted' in checks
                 snapshot = msg['snapshot']
                 remote = verify(api, key, sample, snapshot)
                 assert len(uploads) == 1 and uploads[0]['status'] in (200, 201)
@@ -102,7 +114,8 @@ def main():
     os.umask(0o077)
     sample = args.sample.read_bytes()
     inputs = json.loads(args.sample.with_name('inputs.json').read_bytes())
-    assert inputs['trial'] == 'real-immich' and hashlib.sha256(sample).hexdigest() == inputs['files']['sample.png']
+    assert inputs['trial'] in ('real-immich', 'real-immich-https')
+    assert hashlib.sha256(sample).hexdigest() == inputs['files']['sample.png']
     args.output.mkdir(exist_ok=False)
 
     def terminate(_signal, _frame):

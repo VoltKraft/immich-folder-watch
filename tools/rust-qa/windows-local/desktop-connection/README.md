@@ -112,6 +112,30 @@ guest's saved asset ID, original bytes, NTFS identity and transfer time.
 The reopened Overview must show one unchanged file. Keep the final host
 server report with the guest's `result.json` and `installation.json`.
 
+### First upload over HTTPS with Windows trust
+
+Start the same fresh desktop with `--storage ram-zstd --trial real-immich-https`.
+When the [HTTPS observer](../../prototype/shipping-handover/windows/https_first.py)
+is ready, create an empty `load-observer` file in the installer's private
+scratch directory. Wait for `observerDiscSha256` in `inputs.json`, then
+start the host peer with the same socket, sample PNG and output arguments
+as above.
+
+The supervisor generates a one-day CA and a server certificate for
+`localhost` in tmpfs. The DVD carries its public root and the TLS endpoint's
+leaf certificate and key. The CA's signing key is discarded before the DVD
+is mounted. The standard account first attempts Save and apply with the
+HTTP exception off. The host checks its request count and empty Immich
+library before acknowledging the refusal. The guest then adds the public
+root to its own Windows certificate store and retries through the ordinary
+editor. The test removes its root after the restart check. The serial relay
+connects the loopback TLS endpoint to the isolated Immich container.
+
+Compare the two editor launches and guest TLS report with the host's
+`untrusted.json`, `upload.json` and `restart.json`. Check the photo,
+album, NTFS identity and transfer time across restart. The guest and the
+read-only test DVDs expire with the supervisor's private storage.
+
 ## Three folder modes
 
 Start a fresh desktop and use one standard-account profile for Upload all,

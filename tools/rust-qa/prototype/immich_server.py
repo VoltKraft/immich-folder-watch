@@ -62,6 +62,11 @@ def png(pixels=None):
             + chunk(b"IDAT", zlib.compress(scanlines)) + chunk(b"IEND", b""))
 
 
+def https_first_png():
+    """Return the same first-launch original on both native desktops."""
+    return png(hashlib.shake_256(b'ifw-https-first-upload').digest(300))
+
+
 class Peer:
     def __init__(self, ip):
         assert ipaddress.ip_address(ip).is_private

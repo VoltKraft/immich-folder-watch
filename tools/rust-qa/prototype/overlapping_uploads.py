@@ -109,8 +109,10 @@ class Peer(BaseHTTPRequestHandler):
 
 
 @contextmanager
-def serving(desktop_checks=False, handler=Peer):
+def serving(desktop_checks=False, handler=Peer, *, tls=None):
     with ThreadingHTTPServer(('127.0.0.1', 0), handler) as peer:
+        if tls is not None:
+            peer.socket = tls.wrap_socket(peer.socket, server_side=True)
         peer.originals = {Path(name).name: hashlib.sha256(name.encode()).digest() for name in FILES}
         peer.desktop_checks = desktop_checks
         peer.assets, peer.membership = set(), set()

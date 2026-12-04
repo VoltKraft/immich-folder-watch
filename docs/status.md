@@ -2,6 +2,35 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### First desktop upload over trusted HTTPS
+
+The `c7e8505` GNOME Shell 51.1 Wayland desktop connected to isolated Immich
+3.4.2 with **Allow an unencrypted HTTP connection** off. On the first
+**Save and apply**, the endpoint recorded three unknown-issuer alerts, zero
+accepted handshakes and no transfers. The editor kept the proposed settings
+for correction. Its private system CA bundle was then extended with the test
+issuer. The same open editor applied the same URL and key and uploaded one
+378-byte PNG over TLS 1.3. The server returned the original bytes and the
+requested album membership. After Quit and relaunch, the original inode,
+mapping and transfer clock matched. The overview reported one unchanged file
+and zero repeat transfers.
+
+The host CA bundle retained its original digest. Both editor processes used
+the default trust location in their own mount namespaces, with a read-only
+bundle mount and no certificate environment overrides. The two executable
+hashes matched the Linux archive. See
+`artifacts/rust/prototype/c7e8505/gnome-https-first/result.json`
+(SHA-256 `e25b7d0ff0f45a3e6b3ba6ce1540cf098f8ba48ba4d46fe71a9b2ca76950ea7d`).
+
+In the separate [Linux worker comparison](../tools/rust-qa/prototype/README.md#first-upload-over-https-with-system-trust),
+the signed .NET 3.0.4 assemblies and Rust both rejected a trusted issuer's
+leaf for a different loopback address. Each attempted TLS and sent zero HTTP
+requests. With a matching certificate each uploaded once, selected the album
+and saved the mapping. All six successful HTTP requests used TLS 1.3.
+The existing HTTP comparison for overlapping upload folders also passed.
+See `checks/https-upload-reference-final.json` and
+`checks/https-reference-original-http-control.json` in the same revision directory.
+
 ### Pause and resume three folder modes in one profile
 
 The GNOME Shell 51.1 Wayland desktop from package `c7e8505` configured
@@ -50,10 +79,9 @@ joint receipt is `artifacts/rust/prototype/c7e8505/checks/three-folder-modes-x64
 The Windows guest shut down normally and released its 2 GiB allocation.
 Its temporary disk and the isolated server's containers, network and
 volumes were removed. The lowest observed host memory available was 6.36 GiB.
-The [next x64 check](../tools/rust-qa/config-validation/apply-connection/README.md)
-is a first desktop upload to real Immich over HTTPS using system trust on
-each platform. The three-folder trials used explicitly enabled HTTP on
-isolated test networks. Earlier TLS tests checked configuration and access.
+The three-folder trials used explicitly enabled HTTP on isolated test
+networks. The [HTTPS first-launch results](#first-desktop-upload-over-trusted-https)
+cover the subsequent transfer trial with system trust.
 
 ### Bidirectional mirrors with more than 512 direct folders
 

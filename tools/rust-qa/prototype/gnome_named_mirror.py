@@ -21,7 +21,7 @@ def digest(body):
 
 
 @contextmanager
-def observe_transfers(api, assigned=None):
+def observe_transfers(api, assigned=None, *, server_factory=ThreadingHTTPServer):
     """Forward only to the fixture's fixed private origin and count actual original-file requests."""
     origin = urlsplit(api.url)
     transfers = []
@@ -75,11 +75,11 @@ def observe_transfers(api, assigned=None):
 
         do_GET = do_POST = do_PUT = do_DELETE = do_PATCH = forward
 
-    with ThreadingHTTPServer(('127.0.0.1', 0), Relay) as relay:
+    with server_factory(('127.0.0.1', 0), Relay) as relay:
         service = threading.Thread(target=relay.serve_forever, daemon=True)
         service.start()
         try:
-            yield f'http://127.0.0.1:{relay.server_port}/api', transfers, inventory_reads
+            yield f'{getattr(relay, "scheme", "http")}://127.0.0.1:{relay.server_port}/api', transfers, inventory_reads
         finally:
             relay.shutdown()
             service.join()

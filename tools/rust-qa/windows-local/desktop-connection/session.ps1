@@ -56,6 +56,7 @@ try {
     $entry = switch ($job.mode) {
         'connection-history' { 'connection_history_ui.py' }
         'real-immich' { 'real_immich_guest.py' }
+        'real-immich-https' { 'real_immich_guest.py' }
         'three-folders' { 'three_folders.py' }
         'guided-handover' { 'fresh_guided.py' }
         'guided-repeat' { 'fresh_guided.py' }
@@ -82,7 +83,7 @@ try {
         $process = [Diagnostics.Process]::Start($native)
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        $timeout = if ($job.mode -in 'real-immich','guided-handover','guided-repeat','three-folders') { 900000 } else { 360000 }
+        $timeout = if ($job.mode -in 'real-immich','real-immich-https','guided-handover','guided-repeat','three-folders') { 900000 } else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($process.ExitCode) {
             $guided = Join-Path $work 'guided-completed.json'

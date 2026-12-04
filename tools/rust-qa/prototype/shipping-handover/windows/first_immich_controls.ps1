@@ -117,6 +117,7 @@ function Set-Field([string]$key,[string]$text){
 }
 if($env:IFW_FIRST_FUNCTIONS_ONLY -eq '1'){return}
 $watcher=$null
+$tlsRejection=$null
 try{
     $null=Wait-Label $proc $labels.overview -Exact
     $window=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
@@ -137,12 +138,18 @@ try{
         Use-Control 'connection'
         Set-Field 'url' $env:IFW_TRIAL_URL
         Set-Field 'key' $env:IFW_TRIAL_KEY
-        Use-Control 'http' 'CheckBox'
+        if($env:IFW_HTTPS_TRIAL -eq '1'){$tlsRejection=Test-UntrustedApply}else{Use-Control 'http' 'CheckBox'}
         Use-Control 'apply'
-        $null=Wait-Label $proc $labels.applied
+        $applied=Wait-LabelText $proc $labels.applied
+        if($env:IFW_HTTPS_TRIAL -eq '1'){Confirm-HttpOff}
         Use-Control 'overview'
         $start=Wait-Label $proc ($labels.start+$labels.stop) -Exact
         if($labels.start -ccontains $start.Current.Name){Use-Control 'start'}
+    }elseif($env:IFW_HTTPS_TRIAL -eq '1'){
+        Use-Control 'connection'
+        Confirm-HttpOff
+        if(-not (Field-Shows (Get-Control 'url' 'Edit') $env:IFW_TRIAL_URL)){throw 'Restart lost the trusted HTTPS URL'}
+        Use-Control 'overview'
     }
     $null=Get-Control 'stop' 'Button'
     if($phase -eq 'upload'){
@@ -166,8 +173,13 @@ try{
     Use-Control 'quit'
     $exit=[NativeEditor]::ExitCode($heldProcess,12000)
     if($exit -ne 0 -or -not $watcher.WaitForExit(12000)){throw "Editor or worker did not quit normally in $mode"}
-    @{editorPid=$proc.Id;workerPid=$watcher.Id;exit=$exit;overview=$overview;actions=$actions.ToArray();
-      uiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name} | ConvertTo-Json -Depth 4 -Compress
+    $result=@{editorPid=$proc.Id;workerPid=$watcher.Id;exit=$exit;overview=$overview;actions=$actions.ToArray();
+      uiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name}
+    if($env:IFW_HTTPS_TRIAL -eq '1'){
+        $result.httpOff=$true
+        if($phase -eq 'upload'){$result.tlsRejection=$tlsRejection;$result.applied=$applied}
+    }
+    $result | ConvertTo-Json -Depth 4 -Compress
 }finally{
     if($watcher){$watcher.Dispose()}
     [NativeEditor]::Restore($cursor)
