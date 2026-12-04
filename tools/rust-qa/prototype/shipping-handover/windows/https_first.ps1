@@ -28,6 +28,25 @@ function Test-UntrustedApply{
 function Invoke-UserRoot([string]$stage){
     Add-Type -AssemblyName UIAutomationClient
     Add-Type -AssemblyName UIAutomationTypes
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class UserRootConsent {
+    [DllImport("user32")] static extern IntPtr GetAncestor(IntPtr h, uint which);
+    [DllImport("user32")] static extern int GetDlgCtrlID(IntPtr h);
+    [DllImport("user32")] static extern bool IsWindowEnabled(IntPtr h);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint id);
+    [DllImport("user32",CharSet=CharSet.Unicode)] static extern bool PostMessageW(IntPtr h,uint msg,IntPtr w,IntPtr l);
+    public static bool Confirm(uint expectedPid,IntPtr dialog,IntPtr button) {
+        uint id;
+        if(dialog==IntPtr.Zero || button==IntPtr.Zero || GetAncestor(button,2)!=dialog ||
+           GetWindowThreadProcessId(button,out id)==0 || id!=expectedPid || GetDlgCtrlID(button)!=6 ||
+           !IsWindowVisible(button) || !IsWindowEnabled(button))return false;
+        return PostMessageW(button,0xF5,IntPtr.Zero,IntPtr.Zero);
+    }
+}
+'@
     $argsText='-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "'+$env:IFW_ROOT_HELPER+'" '+$stage+
         ' "'+$env:IFW_ROOT_DER+'" '+$env:IFW_ROOT_SHA
     $err=Join-Path $env:IFW_TLS_WORK ("trust-"+$stage+"-error.txt")
@@ -52,9 +71,16 @@ function Invoke-UserRoot([string]$stage){
                 }
                 $yes=@($items | Where-Object {$_.Current.AutomationId -ceq '6' -and $_.Current.Name -in @('Yes','Ja','&Yes','&Ja') -and $_.Current.IsEnabled})
                 if($yes.Count -eq 1){
-                    $yes[0].GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
-                    $clicked=$true
-                    break
+                    $action=$null
+                    if($yes[0].TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$action)){
+                        try{$action.Invoke();$clicked=$true}catch [System.InvalidOperationException]{}
+                    }
+                    if(-not $clicked){
+                        # The classic certificate prompt may expose its IDYES button without UIA Invoke.
+                        $clicked=[UserRootConsent]::Confirm($process.Id,[IntPtr]$window.Current.NativeWindowHandle,
+                            [IntPtr]$yes[0].Current.NativeWindowHandle)
+                    }
+                    if($clicked){break}
                 }
             }
         }

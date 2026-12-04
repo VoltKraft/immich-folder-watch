@@ -62,6 +62,20 @@ hashes matched the Linux archive. See
 `artifacts/rust/prototype/c7e8505/gnome-https-first/result.json`
 (SHA-256 `e25b7d0ff0f45a3e6b3ba6ce1540cf098f8ba48ba4d46fe71a9b2ca76950ea7d`).
 
+On the local Windows Server 2025 x64 desktop, the first attempt in the
+standard test account produced three unknown-issuer alerts and zero HTTP
+requests. Immich's library was empty. After the same editor's test issuer
+was added to the user's Windows root store, the desktop uploaded the
+same PNG once over TLS 1.3. After an ordinary restart the file kept its
+NTFS ID, Immich asset and album IDs, and last transfer time. The watcher
+reported one unchanged file. Windows confirmed removal of the temporary
+issuer, shut down normally and released the 2 GiB VM. An earlier observer
+stopped at Windows' certificate confirmation dialog. The successful run
+repeated the refusal and acceptance in a fresh profile and library.
+The joint receipt `checks/https-photo-x64.json` in the revision directory
+verifies both archive hashes and the independent server and desktop records
+(SHA-256 `6f4a6af6e1600396cd0233a49fb502727e8e5788aec143c9d31c234c22292057`).
+
 In the separate [Linux worker comparison](../tools/rust-qa/prototype/README.md#first-upload-over-https-with-system-trust),
 the signed .NET 3.0.4 assemblies and Rust both rejected a trusted issuer's
 leaf for a different loopback address. Each attempted TLS and sent zero HTTP
