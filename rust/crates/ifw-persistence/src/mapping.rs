@@ -117,11 +117,13 @@ pub(super) fn identity_fits(text: &str) -> bool {
     text.len() <= MAX_IDENTITY_BYTES && text.encode_utf16().count() <= MAX_IDENTITY_BYTES / 2
 }
 
+pub(super) type AlbumPublication = Box<dyn FnOnce() -> Result<(), safe_fs::PublishError> + Send>;
+
 pub(super) fn upsert(
     db: &mut Connection,
     update: &MappingWrite,
     expected: Option<&crate::SyncEntry>,
-    publish: Option<MovePublication>,
+    publish: Option<AlbumPublication>,
     path_mode: MappingPathMode,
     proof: &mut Option<AccountProof>,
     read_proof: &mut Option<crate::mapping_read::ReadProof>,
@@ -224,8 +226,19 @@ pub(super) fn upsert(
             return Err(HistoryError::UnresolvedMappingKey);
         }
     }
-    if let Some(publish) = publish {
-        publish().map_err(|err| HistoryError::AlbumOriginalMove(err.kind()))?;
+    if let Some(publish) = publish
+        && let Err(error) = publish()
+    {
+        // Only a known refusal before the rename and an acknowledged rollback
+        // can leave this file error independent of the session checkpoint.
+        tx.rollback()?;
+        return Err(match error {
+            safe_fs::PublishError::BeforeRename(e) => HistoryError::AlbumOriginalMove(e.kind()),
+            safe_fs::PublishError::RenameOutcomeUnknown(e)
+            | safe_fs::PublishError::AfterRename(e) => {
+                HistoryError::AlbumOriginalMoveUncertain(e.kind())
+            }
+        });
     }
     if write_row(&tx, entry, &key, write)? != 1 {
         return Err(HistoryError::Database);

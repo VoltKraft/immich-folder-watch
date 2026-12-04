@@ -41,7 +41,7 @@ def source(path, mode, album="", *, remove=False):
 
 
 @contextmanager
-def watching(worker, home, peer, sources, *, expected_stop_error=None):
+def watching(worker, home, peer, sources, *, expected_stop_error=None, checkpoint_run=None):
     args = [str(worker), "--profile", str(home / "profile")]
     env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
     env["NO_PROXY"] = "127.0.0.1"
@@ -55,13 +55,20 @@ def watching(worker, home, peer, sources, *, expected_stop_error=None):
     draft = dict(call("describe"), serverUrl=f"http://127.0.0.1:{peer.server_port}/api",
                  apiKey=KEY, allowInsecureHttp=True, sources=sources, batchIntervalSeconds=1)
     call("save", draft)
-    with subprocess.Popen([*args, "watch"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+    watch = [*args, "watch"]
+    if checkpoint_run is not None:
+        watch.append("--checkpoint")
+    with subprocess.Popen(watch, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.PIPE, text=True, env=env) as proc:
         reports = queue.Queue()
 
         def read():
             for line in proc.stdout:
-                reports.put(json.loads(line))
+                item = json.loads(line)
+                if checkpoint_run is not None and "checkpoint" in item:
+                    checkpoint_run.setdefault("receipts", []).append(item["checkpoint"])
+                else:
+                    reports.put(item)
             reports.put(None)
 
         reader = threading.Thread(target=read, daemon=True)
@@ -96,6 +103,8 @@ def watching(worker, home, peer, sources, *, expected_stop_error=None):
                 raise
             reader.join(timeout=3)
             diagnostic = proc.stderr.read()
+            if checkpoint_run is not None:
+                checkpoint_run["exitCode"] = status
             assert not reader.is_alive(), diagnostic
             if expected_stop_error is None:
                 assert status == 0, (status, diagnostic)

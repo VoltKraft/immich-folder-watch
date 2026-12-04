@@ -2462,15 +2462,19 @@ impl Source {
             let stamp = held.change_stamp()?;
             committed(
                 storage.try_replace_mapping_with_move(row.clone(), mark, move || {
-                    if !parent.same_directory(&Directory::open_root(&source)?)?
-                        || Fingerprint::read(&held)? != first
-                        || held.change_stamp()? != stamp
-                        || !held.is_current_single_link()?
-                    {
-                        return Err(io::Error::other(
-                            "watch root or file changed before album removal",
-                        ));
-                    }
+                    let check = || -> io::Result<()> {
+                        if !parent.same_directory(&Directory::open_root(&source)?)?
+                            || Fingerprint::read(&held)? != first
+                            || held.change_stamp()? != stamp
+                            || !held.is_current_single_link()?
+                        {
+                            return Err(io::Error::other(
+                                "watch root or file changed before album removal",
+                            ));
+                        }
+                        Ok(())
+                    };
+                    check().map_err(safe_fs::PublishError::BeforeRename)?;
                     held.retain_after_album_removal(&generation)
                 }),
             )?;

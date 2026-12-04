@@ -194,13 +194,16 @@ pub(super) fn reconcile(
     note_completion(journal, row, &mark)?;
     committed(
         storage.try_replace_mapping_with_move(row.clone(), mark, move || {
-            if root.same_directory(&Directory::open_root(&source)?)?
-                && recovered(&root, &generation, &leaf, &stamp)?
-            {
-                Ok(())
-            } else {
-                Err(io::Error::other("the recovered album original changed"))
-            }
+            let check = || {
+                if root.same_directory(&Directory::open_root(&source)?)?
+                    && recovered(&root, &generation, &leaf, &stamp)?
+                {
+                    Ok(())
+                } else {
+                    Err(io::Error::other("the recovered album original changed"))
+                }
+            };
+            check().map_err(safe_fs::PublishError::AfterRename)
         }),
     )?;
     Ok(true)
@@ -398,15 +401,18 @@ impl Source {
         let path = self.path.clone();
         committed(
             storage.try_replace_mapping_with_move(row.clone(), entry, move || {
-                if root.same_directory(&Directory::open_root(&path)?)?
-                    && file.is_current_single_link()?
-                    && file.change_stamp()? == stamp
-                    && Fingerprint::read(&file)? == expected
-                {
-                    Ok(())
-                } else {
-                    Err(hold())
-                }
+                let check = || {
+                    if root.same_directory(&Directory::open_root(&path)?)?
+                        && file.is_current_single_link()?
+                        && file.change_stamp()? == stamp
+                        && Fingerprint::read(&file)? == expected
+                    {
+                        Ok(())
+                    } else {
+                        Err(hold())
+                    }
+                };
+                check().map_err(safe_fs::PublishError::BeforeRename)
             }),
         )?;
         Ok(Some(prior))

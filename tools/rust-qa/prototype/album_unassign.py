@@ -6,6 +6,7 @@ from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import re
 import runpy
 import sqlite3
 import subprocess
@@ -17,7 +18,7 @@ watching, source = helpers["watching"], helpers["source"]
 KEY = helpers["KEY"]
 ORIGINAL = b"Original published in two private albums."
 RECOVERY = ".ifw-internal-album-removals"
-MOVED = {"stable", "cold", "held-writer", "separate-inbox", "album-folders"}
+MOVED = {"stable", "cold", "held-writer", "separate-inbox", "album-folders", "occupied-recovery-cleared"}
 BIND_CASES = {"directory-bind", "file-bind", "flat-file-bind"}
 VOLUME_CASES = {"other-volume", "other-volume-file"}
 
@@ -94,8 +95,8 @@ def statuses(root):
     return {Path(path).name.lower(): status for path, status in rows}
 
 
-def mapping_rows(root):
-    uri = (root / "profile/active/sync-state.db").as_uri() + "?mode=ro"
+def mapping_rows(root, database=None):
+    uri = (database or root / "profile/active/sync-state.db").as_uri() + "?mode=ro"
     with closing(sqlite3.connect(uri, uri=True)) as db:
         return db.execute("SELECT rowid, * FROM sync_entries ORDER BY rowid").fetchall()
 
@@ -153,8 +154,11 @@ def run_case(worker, case, root, peer):
         stop_reason = "watch tree exceeds 128 levels"
     expected_error = (f"Could not preserve all pending uploads before stopping (1 errors): {third}: {stop_reason}"
                       if stop_reason else None)
+    occupied = case in {"occupied-recovery", "occupied-recovery-cleared"}
+    checkpoint = {} if occupied else None
     with ExitStack() as resources:
-        observe = resources.enter_context(watching(worker, root, peer, sources, expected_stop_error=expected_error))
+        observe = resources.enter_context(watching(worker, root, peer, sources, expected_stop_error=expected_error,
+                                                  checkpoint_run=checkpoint))
         observe(lambda _: local.exists() and other.exists() and
                 statuses(root) == ({"first": 0, "second": 0, "third": 0} if case == "album-folders"
                                     else {"first": 0, "second": 0}), "private copies")
@@ -196,8 +200,10 @@ def run_case(worker, case, root, peer):
                 def arm_after_download():
                     peer.after_comparison = action
                 peer.on_original = arm_after_download
-            elif case == "occupied-recovery":
-                (first / RECOVERY).write_bytes(b"Keep the occupied recovery name.")
+            elif occupied:
+                before_refusal = local.stat()
+                blocked = first / RECOVERY
+                blocked.write_bytes(b"Keep the occupied recovery name.")
             elif case == "deep-inbox":
                 def grow_tree():
                     branch = third
@@ -236,6 +242,19 @@ def run_case(worker, case, root, peer):
             report = observe(lambda r: peer.details and
                              (not local.exists() or any(e.startswith(f"{local}: ") for e in r["errors"])),
                              "membership decision")
+            if occupied:
+                assert report["failed"] == 1 and len(report["errors"]) == 1, report
+                assert report["errors"][0].startswith(f"{local}: "), report
+                assert report["uploaded"] == report["downloaded"] == 0
+                assert statuses(root) == {"first": 0, "second": 0} and not peer.mutations
+                assert os.path.samestat(before_refusal, local.stat()) and local.read_bytes() == ORIGINAL
+                if case == "occupied-recovery-cleared":
+                    blocked = blocked.rename(root / "former-recovery-occupant")
+                    recovered = observe(lambda r: not r["failed"] and not local.exists(),
+                                        "recovery after the destination became available")
+                    assert recovered["uploaded"] == recovered["downloaded"] == 0
+                    stored, = (first / RECOVERY).glob("*/photo.jpg")
+                    assert os.path.samestat(before_refusal, stored.stat())
             if case in MOVED:
                 assert not local.exists(), "confirmed membership loss left the first file in place"
             if case in BIND_CASES:
@@ -267,8 +286,8 @@ def run_case(worker, case, root, peer):
                 writer.write(b"W" * len(ORIGINAL))
                 os.fsync(writer.fileno())
                 assert stored.read_bytes() == b"W" * len(ORIGINAL)
-            if case == "occupied-recovery":
-                assert (first / RECOVERY).read_bytes() == b"Keep the occupied recovery name."
+            if occupied:
+                assert blocked.read_bytes() == b"Keep the occupied recovery name."
             if case == "occupied-name":
                 assert peer.assets["new-asset"]["albums"] == {"one"}
             if case == "wrong-id":
@@ -294,12 +313,30 @@ def run_case(worker, case, root, peer):
     else:
         assert not local.exists()
         stored, = (first / RECOVERY).glob("*/photo.jpg")
-        assert len(stored.parent.name) == 32 and int(stored.parent.name, 16) >= 0
+        assert re.fullmatch(r"[a-f0-9]{32}(?:[a-f0-9]{32})?", stored.parent.name), stored.parent.name
         assert stored.read_bytes() == (b"W" * len(ORIGINAL) if case == "held-writer" else ORIGINAL)
     assert not peer.mutations, peer.mutations
     assert other.read_bytes() == row["bytes"] == ORIGINAL and not row["trashed"]
     result = {"firstLocalCopy": "moved to recovery" if expected else "preserved", "otherCopyIntact": True,
               "remoteOriginalIntact": True, "serverMutations": peer.mutations}
+    if occupied:
+        receipt, = checkpoint["receipts"]
+        sealed = root / "profile/backups" / f"ifw-backup-{int(receipt['sequence']):016x}" / "snapshot.db"
+        assert hashlib.sha256(sealed.read_bytes()).hexdigest() == receipt["databaseSha256"]
+        saved = mapping_rows(root, sealed)
+        assert len(saved) == 2 and saved == mapping_rows(root)
+        result["refusedFile"] = local.name
+        result["fileErrors"] = report["errors"]
+        result["stopCheckpoint"] = {"matchingRows": len(saved), "databaseSha256": receipt["databaseSha256"],
+                                    "sequence": receipt["sequence"], "watchExitCode": checkpoint["exitCode"]}
+        if case == "occupied-recovery-cleared":
+            with watching(worker, root, peer, sources) as observe:
+                reopened = observe(lambda r: not r["failed"], "unchanged restart after local recovery")
+            assert reopened["uploaded"] == reopened["downloaded"] == 0
+            assert mapping_rows(root) == saved and not peer.mutations
+            assert not local.exists() and os.path.samestat(before_refusal, stored.stat())
+            assert stored.read_bytes() == other.read_bytes() == row["bytes"] == ORIGINAL
+            result["reopenedTransfers"] = [reopened["uploaded"], reopened["downloaded"]]
     if stop_reason:
         assert mapping_rows(root) == original_rows and row["albums"] == {"two"}
         for path, before in zip((local, other), original_files, strict=True):
@@ -331,7 +368,7 @@ def execute(worker, case):
 
 def main():
     cases = ["stable", "replaced-album", "restore-membership", "restore-after-hash", "held-writer",
-             "edit", "occupied-name", "occupied-recovery", "wrong-id", "cold", "unreadable-peer",
+             "edit", "occupied-name", "occupied-recovery", "occupied-recovery-cleared", "wrong-id", "cold", "unreadable-peer",
              "separate-inbox", "album-folders", "unsafe-peer-link"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("worker", type=Path)

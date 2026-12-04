@@ -23,6 +23,7 @@ pub enum HistoryError {
     UnresolvedMappingKey,
     MovePublication,
     AlbumOriginalMove(std::io::ErrorKind),
+    AlbumOriginalMoveUncertain(std::io::ErrorKind),
     MappingReadLimit,
     MappingViewChanged,
     Busy,
@@ -57,6 +58,10 @@ impl fmt::Display for HistoryError {
             Self::AlbumOriginalMove(kind) => write!(
                 out,
                 "could not verify or move the local album original ({kind})"
+            ),
+            Self::AlbumOriginalMoveUncertain(kind) => write!(
+                out,
+                "inspect the original name and its album recovery folder after the move ({kind})"
             ),
             Self::Busy => out.write_str("the SQLite database is busy"),
             Self::UnsafeJournal => out.write_str("sync history requires a durable file journal"),

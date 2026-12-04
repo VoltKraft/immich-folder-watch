@@ -107,17 +107,31 @@ fn guarded_tombstone_refuses_a_replaced_mapping_and_preserves_the_clock() {
             .wait(),
         Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
     );
-    assert_eq!(
-        storage
-            .try_replace_mapping_with_move(replacement.clone(), marked.clone(), || Err(
-                std::io::Error::other("the local file is still in use")
-            ))
-            .unwrap()
-            .wait(),
-        Err(ReceiptError::History(HistoryError::AlbumOriginalMove(
-            std::io::ErrorKind::Other
-        )))
-    );
+    for (error, expected) in [
+        (
+            safe_fs::PublishError::BeforeRename(std::io::Error::other("occupied recovery path")),
+            HistoryError::AlbumOriginalMove(std::io::ErrorKind::Other),
+        ),
+        (
+            safe_fs::PublishError::RenameOutcomeUnknown(std::io::Error::other("reply lost")),
+            HistoryError::AlbumOriginalMoveUncertain(std::io::ErrorKind::Other),
+        ),
+        (
+            safe_fs::PublishError::AfterRename(std::io::Error::other("flush failed")),
+            HistoryError::AlbumOriginalMoveUncertain(std::io::ErrorKind::Other),
+        ),
+    ] {
+        assert_eq!(
+            storage
+                .try_replace_mapping_with_move(replacement.clone(), marked.clone(), move || Err(
+                    error
+                ))
+                .unwrap()
+                .wait(),
+            Err(ReceiptError::History(expected))
+        );
+        assert_eq!(read(), replacement);
+    }
     let mut stale = replacement.clone();
     stale.last_synchronized_at_utc = tick(15);
     assert_eq!(
@@ -140,7 +154,8 @@ fn guarded_tombstone_refuses_a_replaced_mapping_and_preserves_the_clock() {
     assert_eq!(after.rowid, replacement.rowid);
     assert_eq!(after.asset_id, replacement.asset_id);
     assert_eq!(controls(&observer), controls_before);
-    assert_eq!(worker.shutdown().unwrap().failed_writes, 3);
+    // The two stale SQL preconditions and both uncertain moves require inspection.
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 4);
 }
 
 #[test]

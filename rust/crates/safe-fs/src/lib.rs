@@ -278,6 +278,16 @@ enum FileAccess {
     ExistingWriterLock,
 }
 
+fn entry_present_at(parent: &File, name: &OsStr) -> io::Result<bool> {
+    match native::open_entry_for_metadata(parent, name) {
+        Ok(_) => Ok(true),
+        // ENOENT on Linux and ERROR_FILE_NOT_FOUND on Windows. A missing
+        // volume or inaccessible parent must not certify an absent child.
+        Err(error) if error.raw_os_error() == Some(2) => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 impl Directory {
     /// Directory generation that is unaffected by creating or removing siblings.
     pub fn recorded_generation(&self) -> io::Result<Option<[u8; 32]>> {
@@ -504,13 +514,7 @@ impl Directory {
     /// reparse point counts as present. Never follow the entry or open its data.
     pub fn entry_present(&self, name: &OsStr) -> io::Result<bool> {
         validate_child(name)?;
-        match native::open_entry_for_metadata(&self.0.file, name) {
-            Ok(_) => Ok(true),
-            // ENOENT on Linux and ERROR_FILE_NOT_FOUND on Windows. A missing
-            // volume or inaccessible parent must not certify an absent child.
-            Err(error) if error.raw_os_error() == Some(2) => Ok(false),
-            Err(error) => Err(error),
-        }
+        entry_present_at(&self.0.file, name)
     }
 
     /// Read a Linux user attribute from this open directory. The size of

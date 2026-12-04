@@ -683,18 +683,26 @@ pub(super) fn recovered_album_file(
 impl VerifiedFile {
     /// Retain the same inode, including future writes through existing handles,
     /// under its original filename in a fresh, excluded recovery directory.
-    pub fn retain_after_album_removal(&self, generation: &[u8; 32]) -> io::Result<()> {
+    pub fn retain_after_album_removal(&self, generation: &[u8; 32]) -> Result<(), PublishError> {
+        use PublishError::{AfterRename, BeforeRename, RenameOutcomeUnknown};
         let parent = &self.parent.0.file;
-        if !self.is_current_single_link()? {
-            return Err(denied("media identity changed before album removal"));
-        }
         let area_name = OsStr::new(super::staging::ALBUM_RECOVERY);
-        let area = ensure_private_directory(parent, area_name)?;
-        check_entry(parent, area_name, &area)?;
         let name = super::staging::album_recovery_generation(generation);
-        let recovery = ensure_private_directory(&area, &name)?;
-        let leaf = CString::new(self.name.as_bytes())?;
-        rename_noreplace(parent, &leaf, &recovery, &leaf)?;
+        let prepare = || -> io::Result<_> {
+            if !self.is_current_single_link()? {
+                return Err(denied("media identity changed before album removal"));
+            }
+            let area = ensure_private_directory(parent, area_name)?;
+            check_entry(parent, area_name, &area)?;
+            let recovery = ensure_private_directory(&area, &name)?;
+            if super::entry_present_at(&recovery, &self.name)? {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            let leaf = CString::new(self.name.as_bytes())?;
+            Ok((area, recovery, leaf))
+        };
+        let (area, recovery, leaf) = prepare().map_err(BeforeRename)?;
+        rename_noreplace(parent, &leaf, &recovery, &leaf).map_err(RenameOutcomeUnknown)?;
         let verify = || {
             let moved = entry_info(&recovery, &self.name)?;
             if moved.links != 1 || !info(&self.file)?.agrees_with_entry(self.identity, &moved) {
@@ -707,16 +715,16 @@ impl VerifiedFile {
             // A different public entry may have won the race to the initial
             // rename. Never unlink it or overwrite a newly occupied public name.
             if rename_noreplace(&recovery, &leaf, parent, &leaf).is_err() {
-                return Err(io::Error::other(format!(
+                return Err(AfterRename(io::Error::other(format!(
                     "inspect the original name and the recovery folder .ifw-internal-album-removals/{}",
                     name.to_string_lossy()
-                )));
+                ))));
             }
-            return Err(error);
+            return Err(AfterRename(error));
         }
-        recovery.sync_all()?;
-        area.sync_all()?;
-        parent.sync_all()
+        recovery.sync_all().map_err(AfterRename)?;
+        area.sync_all().map_err(AfterRename)?;
+        parent.sync_all().map_err(AfterRename)
     }
 
     /// Remove only the still-selected single-link media file after a confirmed transfer.

@@ -989,25 +989,33 @@ impl VerifiedFile {
 
     /// Rename the held object into a fresh excluded directory. Shared writers
     /// continue writing to that recoverable original even after this returns.
-    pub fn retain_after_album_removal(&self, generation: &[u8; 32]) -> io::Result<()> {
-        let selected = self.current_deletion_handle()?;
-        let leaf = RenameName::new(&self.name)?;
-        const FILE_OPEN_IF: u32 = 3;
-        let area = open_relative(
-            &self.parent.0.file,
-            OsStr::new(super::staging::ALBUM_RECOVERY),
-            DIRECTORY_ACCESS,
-            SHARE_READ_WRITE,
-            FILE_OPEN_IF,
-            FILE_DIRECTORY_FILE,
-        )?;
-        info(&area)?.require(EntryKind::Directory)?;
-        let recovery = private_directory::ensure(
-            &area,
-            &super::staging::album_recovery_generation(generation),
-        )?;
-        info(&recovery)?.require(EntryKind::Directory)?;
+    pub fn retain_after_album_removal(&self, generation: &[u8; 32]) -> Result<(), PublishError> {
+        let prepare = || -> io::Result<_> {
+            let selected = self.current_deletion_handle()?;
+            let leaf = RenameName::new(&self.name)?;
+            const FILE_OPEN_IF: u32 = 3;
+            let area = open_relative(
+                &self.parent.0.file,
+                OsStr::new(super::staging::ALBUM_RECOVERY),
+                DIRECTORY_ACCESS,
+                SHARE_READ_WRITE,
+                FILE_OPEN_IF,
+                FILE_DIRECTORY_FILE,
+            )?;
+            info(&area)?.require(EntryKind::Directory)?;
+            let recovery = private_directory::ensure(
+                &area,
+                &super::staging::album_recovery_generation(generation),
+            )?;
+            info(&recovery)?.require(EntryKind::Directory)?;
+            if super::entry_present_at(&recovery, &self.name)? {
+                return Err(io::ErrorKind::AlreadyExists.into());
+            }
+            Ok((selected, leaf, area, recovery))
+        };
+        let (selected, leaf, _area, recovery) = prepare().map_err(PublishError::BeforeRename)?;
         set_entry_name(&selected, &recovery, leaf, NameOperation::Rename)
+            .map_err(PublishError::RenameOutcomeUnknown)
     }
 
     /// Flush the existing bytes of a caller-owned private NTFS settings file.

@@ -23,7 +23,10 @@ fn recorded_album_move_preserves_the_original_and_a_replacement_at_its_old_name(
     fs::write(&source, b"photo").unwrap();
     let replacement = root.open_single_link_file(leaf).unwrap();
     assert_ne!(replacement.identity(), id);
-    assert!(replacement.retain_after_album_removal(&generation).is_err());
+    assert!(matches!(
+        replacement.retain_after_album_removal(&generation),
+        Err(PublishError::BeforeRename(error)) if error.kind() == std::io::ErrorKind::AlreadyExists
+    ));
     assert_eq!(
         root.observe_album_recovery(&generation, leaf)
             .unwrap()

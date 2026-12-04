@@ -137,7 +137,7 @@ enum Job {
     UpsertMapping(
         MappingWrite,
         Option<Box<SyncEntry>>,
-        Option<crate::mapping::MovePublication>,
+        Option<crate::mapping::AlbumPublication>,
         Reply<()>,
     ),
     UpdateSharedUpload(
@@ -244,7 +244,7 @@ impl StorageHandle {
         &self,
         expected: SyncEntry,
         replacement: ValidatedEntry,
-        publish: impl FnOnce() -> io::Result<()> + Send + 'static,
+        publish: impl FnOnce() -> Result<(), safe_fs::PublishError> + Send + 'static,
     ) -> Result<Receipt<()>, SubmitError> {
         self.try_submit(|reply| {
             Job::UpsertMapping(
@@ -697,9 +697,8 @@ impl StorageWorker {
                             read_proof = None;
                             write_result(reply, request.run(db, mode))
                         }
-                        Job::UpsertMapping(entry, expected, publish, reply) => write_result(
-                            reply,
-                            crate::mapping::upsert(
+                        Job::UpsertMapping(entry, expected, publish, reply) => {
+                            let result = crate::mapping::upsert(
                                 db,
                                 &entry,
                                 expected.as_deref(),
@@ -707,8 +706,11 @@ impl StorageWorker {
                                 mode,
                                 &mut proof,
                                 &mut read_proof,
-                            ),
-                        ),
+                            );
+                            let refused_move =
+                                matches!(result, Err(HistoryError::AlbumOriginalMove(_)));
+                            write_result(reply, result) && !refused_move
+                        }
                         Job::UpdateSharedUpload(expected, absent, transferred, profile, reply) => {
                             proof = None;
                             read_proof = None;
