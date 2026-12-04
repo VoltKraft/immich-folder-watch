@@ -58,7 +58,7 @@ def main():
                     image_check = dict(code=None, output='The standalone system disk was not completely initialized.')
         args.evidence.mkdir(parents=True, exist_ok=False)
         optional = ['qmp.jsonl', 'resources.jsonl', 'serial.log']
-        for name in ['installation.json', *optional]:
+        for name in ['installation.json', 'shutdown-request.json', *optional]:
             if (root / name).is_file():
                 shutil.copyfile(root / name, args.evidence / name)
         events = []

@@ -37,18 +37,27 @@ def main():
         with tempfile.TemporaryDirectory(dir=work, prefix='case-') as tmp:
             out = Path(tmp) / 'result.json'
             print('IFW-CORE CASE ' + case, flush=True)
-            if case in ('watch', 'stop'):
-                script = disc / 'large_upload_new.py'
-                sys.argv = [str(script), str(worker), '--case', case, '--temp-root', tmp, '--output', str(out),
-                            '--timeout-seconds', '900']
+            if case in ('watch', 'stop', 'connection-history', 'connection-stop', 'connection-deadline'):
+                if case.startswith('connection-'):
+                    script = disc / (case.replace('-', '_') + '.py')
+                    sys.argv = [str(script), str(worker), '--output', str(out)]
+                else:
+                    script = disc / 'large_upload_new.py'
+                    sys.argv = [str(script), str(worker), '--case', case, '--temp-root', tmp, '--output', str(out),
+                                '--timeout-seconds', '900']
                 if job['previous']:
                     sys.argv.append('--previous')
                 runpy.run_path(str(script), run_name='__main__')
                 result = json.loads(out.read_bytes())
-                assert result['case'] == case and result['previous'] == job['previous']
+                if case.startswith('connection-'):
+                    result['case'] = case
+                assert result['case'] == case
+                if case != 'connection-deadline':
+                    assert result['previous'] == job['previous']
                 assert result['sourceRevision'] == job['revision'] and result['workerSha256'] == job['files'][worker.name]
             else:
-                script = disc / ('upload_new_final_inventory.py' if case == 'final-inventory' else 'upload_new_stop.py')
+                script = disc / {'final-inventory':'upload_new_final_inventory.py',
+                                 'connection-status':'connection_status.py'}.get(case, 'upload_new_stop.py')
                 sys.argv = [str(script), str(worker)]
                 if case in ('reorder', 'legacy-scope'):
                     sys.argv += ['--reorder-from' if case == 'reorder' else '--legacy-scope-from',

@@ -1,4 +1,4 @@
-"""Mount a digest-checked portable Windows package and collect an uploadNew trial."""
+"""Mount a digest-checked portable Windows package and collect native worker trials."""
 import argparse
 import fcntl
 import hashlib
@@ -38,8 +38,12 @@ def disk(root, package, receipt_path, previous, cases, legacy):
         stage.mkdir()
         receipt = unpack_worker(package, receipt_path, stage)
         revision = receipt['revision']
-        if previous != (revision == 'f44b0aecdc06553a388ea48446b56f81bf2f3dca'):
-            raise ValueError('The previous-mode control requires the unmodified reference package.')
+        controls = {'watch': 'f44b0aecdc06553a388ea48446b56f81bf2f3dca',
+                    'stop': 'f44b0aecdc06553a388ea48446b56f81bf2f3dca',
+                    'connection-history': '8a3787200bb1df41a398841fdb8eea4abafc7215',
+                    'connection-stop': '8a3787200bb1df41a398841fdb8eea4abafc7215'}
+        if any(previous != (revision == controls[case]) for case in cases if case in controls):
+            raise ValueError('The selected cases and previous-mode flag do not match the reference revision.')
         if legacy:
             old_dir = stage / 'legacy'
             old_dir.mkdir()
@@ -47,8 +51,15 @@ def disk(root, package, receipt_path, previous, cases, legacy):
             if old['revision'] != '9bada23ad51689aae294893df9334efcd113e498':
                 raise ValueError('The legacy queue must be created with the original 9bada23 worker.')
         prototype = HERE.parent.parent / 'prototype'
-        for name in ['large_upload_new.py', 'large_upload_inventory.py', 'upload_new_stop.py', 'worker_flow.py',
-                     'upload_new_final_inventory.py', 'upload_new_legacy_scope.py']:
+        scripts = set()
+        connection = {case for case in cases if case.startswith('connection-')}
+        if connection:
+            scripts.add('connection_status.py')
+            scripts.update(case.replace('-', '_') + '.py' for case in connection)
+        if set(cases) - connection:
+            scripts.update(['large_upload_new.py', 'large_upload_inventory.py', 'upload_new_stop.py', 'worker_flow.py',
+                            'upload_new_final_inventory.py', 'upload_new_legacy_scope.py'])
+        for name in scripts:
             shutil.copyfile(prototype / name, stage / name)
         shutil.copyfile(HERE / 'run_cases.py', stage / 'run_cases.py')
         job = dict(revision=revision, packageSha256=receipt['packageSha256'], previous=previous, cases=cases,
@@ -73,7 +84,8 @@ def main():
     parser.add_argument('package_receipt', type=Path)
     parser.add_argument('output', type=Path, help='new evidence directory')
     parser.add_argument('--previous', action='store_true')
-    parser.add_argument('--case', choices=['watch', 'stop', 'restart', 'final-inventory', 'reorder', 'legacy-scope'], action='append')
+    parser.add_argument('--case', choices=['watch', 'stop', 'restart', 'final-inventory', 'reorder', 'legacy-scope',
+                                          'connection-history', 'connection-status', 'connection-stop', 'connection-deadline'], action='append')
     parser.add_argument('--legacy', nargs=2, type=Path, metavar=('PACKAGE', 'RECEIPT'), help='original 9bada23 queue donor')
     args = parser.parse_args()
     root = args.scratch
@@ -84,8 +96,8 @@ def main():
     cases = args.case or ['watch','stop']
     if len(cases) != len(set(cases)):
         parser.error('Select each case once.')
-    if args.previous and set(cases) - {'watch','stop'}:
-        parser.error('Previous-mode records only the old large-folder failures.')
+    if args.previous and set(cases) - {'watch','stop','connection-history','connection-stop'}:
+        parser.error('Previous mode requires a documented control package for each selected case.')
     if bool(args.legacy) != bool(set(cases) & {'reorder', 'legacy-scope'}):
         parser.error('The two legacy tests require --legacy PACKAGE RECEIPT.')
     with (root / 'jobs' / 'trial.lock').open('a') as lock:
@@ -145,7 +157,7 @@ def run_trial(args, cases):
                     raise ValueError('The guest did not report all selected cases.')
                 for result in results:
                     assert result['sourceRevision'] == job['revision']
-                    if result['case'] in ('watch', 'stop'):
+                    if result['case'] in ('watch', 'stop', 'connection-history', 'connection-stop'):
                         assert result['tempRemoved']
                     (args.output / (result['case'] + '.json')).write_text(json.dumps(result, indent=2) + '\n')
                 return

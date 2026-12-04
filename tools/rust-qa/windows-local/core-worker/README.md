@@ -24,7 +24,9 @@ python3 -B "$core/trial.py" "$scratch" "$current_package" "$current_receipt" "$n
   --legacy "$journal_donor_package" "$journal_donor_receipt"
 ```
 
-Each job has its own read-only DVD digest and temporary profiles. The host writes the exact fixture and worker digests to inputs.json. It saves the selected JSON results and serial output only after the guest job has exited. Finish by requesting a normal ACPI shutdown, wait for the installer command to exit, then collect the process, QMP and resource receipts. The cleanup command verifies the free VM slot and standalone scratch disk before releasing the entire task directory, including its answer file and guest credential.
+For connectivity history, select `--case connection-history`. Use the 8a37872 package with `--previous` to observe the former behavior. Add `--case connection-stop` to check a ping when an upload is still in progress. On the current package, `--case connection-status` also checks an unanswered ping without a concurrent upload. Use `--case connection-deadline` for the first endpoint timeout, fallback timeout and immediate transport failure.
+
+Each job has its own read-only DVD digest and temporary profiles. The host writes the exact fixture and worker digests to inputs.json. It saves the selected JSON results and serial output only after the guest job has exited. Once all selected jobs have exited, request a shutdown, wait for the installer command to exit, then collect the process, QMP and resource receipts. The cleanup command verifies the free VM slot and standalone scratch disk before releasing the entire task directory, including its answer file and guest credential.
 
 ```sh
 touch "$scratch/finish"
@@ -32,4 +34,4 @@ touch "$scratch/finish"
 python3 -B "$core/cleanup.py" "$scratch" "$shutdown_evidence"
 ```
 
-Read the job's exit and QMP's shutdown reason separately. A QMP host quit after the 240-second shutdown deadline is recorded as such. A fresh installation is required for another session.
+The host sends a fixed shutdown request over a separate private serial port. A provisioned guest helper acknowledges it and runs the Windows shutdown command. The worker keeps its limited account throughout. The host falls back to ACPI if the helper does not acknowledge the request or if the guest remains active for another 45 seconds. Read shutdown-request.json, the job's exit and QMP's shutdown reason separately. The supervisor ends a remaining guest after 240 seconds. A fresh installation is required for another session.

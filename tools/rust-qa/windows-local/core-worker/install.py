@@ -67,7 +67,7 @@ def prepare(root, iso, python):
     credential = secrets.token_urlsafe(27) + 'aA1!'
     assert template.count('@GENERATED@') == 2
     (seed / 'Autounattend.xml').write_text(template.replace('@GENERATED@', credential))
-    for script in ('provision.ps1', 'run_worker.ps1'):
+    for script in ('provision.ps1', 'run_worker.ps1', 'finish.ps1'):
         shutil.copyfile(HERE / script, seed / script)
     shutil.copyfile(python, seed / 'python.zip')
     subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-J', '-R', '-V', 'IFWCORESEED',
@@ -102,6 +102,7 @@ def start(root, iso):
             '-drive', 'if=none,id=tests,media=cdrom,readonly=on',
             '-device', 'ide-cd,id=test-disc,drive=tests,bus=ide.3',
             '-qmp', 'unix:monitor.sock,server=on,wait=off', '-serial', 'file:serial.log',
+            '-serial', 'unix:finish.sock,server=on,wait=off',
             '-pidfile', 'qemu.pid', '-D', 'qemu.log', '-daemonize']
     guest_slot_path()
     soft, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
@@ -202,10 +203,24 @@ def stop_remaining(root):
             os.close(pidfd)
 
 
+def request_guest_shutdown(root):
+    """Ask the provisioned guest to call Windows shutdown using only its second serial port."""
+    try:
+        with socket.socket(socket.AF_UNIX) as channel:
+            channel.settimeout(4)
+            channel.connect(str(root / 'finish.sock'))
+            channel.sendall(b'IFW-CORE SHUTDOWN\n')
+            with channel.makefile('rb') as reply:
+                return reply.readline(80).strip() == b'IFW-CORE SHUTDOWN RECEIVED'
+    except OSError:
+        return False
+
+
 def supervise(root, monitor, stop_requested, *, boot=True):
     pidfile = root / 'qemu.pid'
     started = time.monotonic()
     stop_at = None
+    acpi_sent = False
     current = None
     last_log = -30
     with (root / 'resources.jsonl').open('a') as log:
@@ -233,8 +248,15 @@ def supervise(root, monitor, stop_requested, *, boot=True):
                 monitor.call('send-key', {'keys': [{'type': 'qcode', 'data': 'spc'}]})
             if stop_requested() or elapsed > 7200 or (root / 'finish').exists():
                 if stop_at is None:
-                    monitor.call('system_powerdown')
                     stop_at = time.monotonic()
+                    requested = (root / 'guest-ready').exists() and request_guest_shutdown(root)
+                    (root / 'shutdown-request.json').write_text(json.dumps({'windowsReceived': requested}) + '\n')
+                    if not requested and pidfile.exists():
+                        monitor.call('system_powerdown')
+                        acpi_sent = True
+                elif not acpi_sent and time.monotonic() - stop_at > 45:
+                    monitor.call('system_powerdown')
+                    acpi_sent = True
                 elif time.monotonic() - stop_at > 240:
                     raise RuntimeError('Windows did not finish shutting down in 240 seconds.')
             if stop_at is None and (root / 'insert').exists():

@@ -1,5 +1,6 @@
 """Regression tests for interrupted guest setup and job submission."""
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,15 @@ import trial
 
 
 class CoreLifecycleTests(unittest.TestCase):
+    def test_guest_shutdown_requires_the_acknowledgement_on_its_own_port(self):
+        for response, accepted in [(b'IFW-CORE SHUTDOWN RECEIVED\n', True), (b'other\n', False), (b'', False)]:
+            with self.subTest(response=response), patch('install.socket.socket') as opened:
+                channel = opened.return_value.__enter__.return_value
+                channel.makefile.return_value = io.BytesIO(response)
+                self.assertEqual(install.request_guest_shutdown(Path('/tmp/test')), accepted)
+                channel.connect.assert_called_once_with('/tmp/test/finish.sock')
+                channel.sendall.assert_called_once_with(b'IFW-CORE SHUTDOWN\n')
+
     def test_partial_installations_release_the_selected_guest(self):
         for failure in ('start', 'Monitor'):
             with self.subTest(failure=failure), patch('sys.argv', ['install.py', '/tmp/ifw-core-example', __file__, __file__]), \
