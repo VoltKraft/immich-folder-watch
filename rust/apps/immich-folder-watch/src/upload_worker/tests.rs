@@ -604,6 +604,45 @@ async fn edit_before_a_selected_slot_waits_once_then_yields_to_stable_files() {
     }
 }
 
+#[test]
+fn mirror_discovery_bounds_matching_files_but_deletion_evidence_counts_every_name() {
+    let fixture = Fixture::new();
+    fixture.write("readme.txt", b"excluded extension");
+    fixture.write("temp-1.jpg", b"excluded name");
+    fixture.write("one.jpg", b"first photo");
+    let (worker, storage) = fixture.start("sync", 1);
+    let source = &worker.sources[0];
+    let root = Directory::open_root(&source.path).unwrap();
+    let scan = |limit| {
+        let mut files = Vec::new();
+        source.inventory(
+            &root,
+            Path::new(""),
+            0,
+            &limit,
+            &mut |name, fingerprint| {
+                files.push((name, fingerprint.unwrap().size));
+            },
+            &mut ScanReport::default(),
+        )?;
+        Ok::<_, io::Error>(files)
+    };
+    let mirror = || InventoryLimit::Mirror {
+        stop: &source.stop_requested,
+        remaining_files: Cell::new(1),
+    };
+    assert_eq!(scan(mirror()).unwrap(), [(PathBuf::from("one.jpg"), 11)]);
+    assert!(scan(InventoryLimit::Bounded(Cell::new(1))).is_err());
+    fixture.write("two.jpg", b"second photo");
+    assert!(scan(mirror()).is_err());
+    worker.stop_signal().store(true, Ordering::Release);
+    assert_eq!(
+        scan(mirror()).unwrap_err().kind(),
+        io::ErrorKind::Interrupted
+    );
+    storage.shutdown().unwrap();
+}
+
 #[tokio::test]
 async fn tied_startup_uploads_follow_the_native_inventory_across_batches() {
     let fixture = Fixture::new();

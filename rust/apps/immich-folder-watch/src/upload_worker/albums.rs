@@ -36,12 +36,39 @@ pub(super) fn observe(
     root: &Directory,
     filter: &Filter,
     previous: Option<&Folders>,
+    stop: &AtomicBool,
 ) -> io::Result<Option<Folders>> {
-    match observe_all(root, filter, previous) {
+    match observe_all(root, filter, previous, stop) {
         Ok(directories) => Ok(Some(directories)),
         Err(error) if handle_limit(&error) => Ok(None),
         Err(error) => Err(error),
     }
+}
+
+/// Enumerate completely before publishing an album-directory observation.
+/// Files and excluded directories have no representation in that observation.
+fn visit_album_directories(
+    root: &Directory,
+    filter: &Filter,
+    stop: &AtomicBool,
+    mut visit: impl FnMut(PathBuf, Directory) -> io::Result<()>,
+) -> io::Result<()> {
+    let mut remaining = SCAN_LIMIT;
+    root.visit_entries(
+        || check_inventory_stop(stop),
+        |entry| {
+            if entry.kind == EntryKind::Directory
+                && filter.permits_album_directory(Path::new(&entry.name))
+            {
+                remaining = remaining.checked_sub(1).ok_or_else(|| {
+                    io::Error::other("album directories exceed the mirror inventory limit")
+                })?;
+                let folder = root.open_directory(&entry.name)?;
+                visit(PathBuf::from(entry.name), folder)?;
+            }
+            Ok(())
+        },
+    )
 }
 
 fn handle_limit(error: &io::Error) -> bool {
@@ -56,6 +83,7 @@ fn observe_all(
     root: &Directory,
     filter: &Filter,
     previous: Option<&Folders>,
+    stop: &AtomicBool,
 ) -> io::Result<Folders> {
     let prior_ids: HashMap<_, _> = previous
         .into_iter()
@@ -64,23 +92,19 @@ fn observe_all(
         .collect();
     let mut directories = HashMap::new();
     let mut additional_pin = None;
-    for entry in root.entries(SCAN_LIMIT)? {
-        let path = PathBuf::from(entry.name);
-        if entry.kind != EntryKind::Directory || !filter.permits_album_directory(&path) {
-            continue;
-        }
-        let folder = root.open_directory(path.as_os_str())?;
+    visit_album_directories(root, filter, stop, |path, folder| {
         if let Some(&prior) = prior_ids.get(&folder.directory_identity()?.to_bytes())
             && folder.matches_observation(&prior.pin)?
         {
             directories.insert(path, prior.clone());
-            continue;
+            return Ok(());
         }
         let pin = root.observe_child_directory(path.as_os_str())?;
         let observation = ObservedFolder::from_pin(&folder, pin)?;
         additional_pin = Some(Arc::clone(&observation.pin));
         directories.insert(path, observation);
-    }
+        Ok(())
+    })?;
     if let Some(pin) = additional_pin {
         // Keep working room for the HTTP client, SQLite and transient filesystem
         // handles before committing a larger set of long-lived witnesses. On
@@ -123,21 +147,12 @@ impl Source {
             return Ok(());
         };
         let mut present = HashSet::new();
-        let mut inspect = || -> io::Result<_> {
-            for entry in root.entries(SCAN_LIMIT)? {
-                if entry.kind == EntryKind::Directory
-                    && self.filter.permits_album_directory(Path::new(&entry.name))
-                {
-                    present.insert(
-                        root.open_directory(&entry.name)?
-                            .directory_identity()?
-                            .to_bytes(),
-                    );
-                }
-            }
-            Ok(())
-        };
-        let complete = match inspect() {
+        let inspection =
+            visit_album_directories(root, &self.filter, &self.stop_requested, |_, folder| {
+                present.insert(folder.directory_identity()?.to_bytes());
+                Ok(())
+            });
+        let complete = match inspection {
             Ok(()) => true,
             Err(error) if handle_limit(&error) => false,
             Err(error) => return Err(error.into()),

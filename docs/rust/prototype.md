@@ -779,6 +779,11 @@ trash until the watcher has seen it there. If the photo has already been
 permanently deleted and Immich returns HTTP 404 for its ID, the prototype
 keeps the local copy and its database mapping.
 
+In a bidirectional folder, excluded files do not consume the local limit
+of 100,000 matching files. For example, a folder with 100,000 excluded
+text files can still send a photo to its selected album and receive another
+photo from that album. Checks that authorize deletions have separate limits.
+
 A bidirectional source with an empty album name can synchronize more than
 512 direct subfolders. The worker keeps an open handle for each observed
 album directory so it can recognize the original after a rename. If the

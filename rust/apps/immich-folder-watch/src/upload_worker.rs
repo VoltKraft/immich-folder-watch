@@ -303,6 +303,7 @@ fn media_read_error(path: &Path, error: &io::Error) -> String {
 }
 
 struct Source {
+    stop_requested: Arc<AtomicBool>,
     resume_scope: pending::Token,
     path: PathBuf,
     mapping: MappingSource,
@@ -427,6 +428,7 @@ impl UploadWorker {
         if settings.scheduling_errors().next().is_some() {
             return Err(io::Error::other("invalid watch or retry schedule"));
         }
+        let stop_requested = Arc::new(AtomicBool::new(false));
         let mut sources = Vec::new();
         let sync_sources = settings
             .watch
@@ -444,6 +446,7 @@ impl UploadWorker {
                 .map_err(io::Error::other)?;
             let text = mapping.text_profile().rules();
             sources.push(Source {
+                stop_requested: Arc::clone(&stop_requested),
                 resume_scope: {
                     use sha2::{Digest, Sha256};
                     Sha256::digest(serde_json::to_vec(source)?).into()
@@ -496,7 +499,7 @@ impl UploadWorker {
             });
         }
         Ok(Self {
-            stop_requested: Arc::new(AtomicBool::new(false)),
+            stop_requested,
             pending_uploads: None,
             layout_journal: None,
             storage: storage.handle(),
@@ -704,7 +707,6 @@ impl UploadWorker {
                 &mut ready,
                 &mut report,
                 self.pending_uploads.as_mut(),
-                &self.stop_requested,
             ) {
                 if error.kind() == io::ErrorKind::Interrupted
                     && self.stop_requested.load(Ordering::Acquire)
@@ -945,6 +947,10 @@ impl UploadWorker {
 
 enum InventoryLimit<'a> {
     Bounded(Cell<usize>),
+    Mirror {
+        stop: &'a AtomicBool,
+        remaining_files: Cell<usize>,
+    },
     UntilStopped(&'a AtomicBool),
     FinalUploadNew,
 }
@@ -969,7 +975,9 @@ impl InventoryLimit<'_> {
                     .checked_sub(1)
                     .ok_or_else(|| io::Error::other("directory enumeration limit reached"))?,
             ),
-            Self::UntilStopped(stop) => return check_inventory_stop(stop),
+            Self::UntilStopped(stop) | Self::Mirror { stop, .. } => {
+                return check_inventory_stop(stop);
+            }
             Self::FinalUploadNew => {}
         }
         Ok(())
@@ -984,15 +992,19 @@ impl Source {
         ready: &mut Vec<Candidate>,
         report: &mut ScanReport,
         journal: Option<&mut pending::Journal>,
-        stop: &AtomicBool,
     ) -> io::Result<()> {
         let root = self.held_root()?;
         let mut inventory = HashMap::new();
         let mut inventory_order = 0;
         let limit = if self.sync {
-            InventoryLimit::Bounded(Cell::new(SCAN_LIMIT))
+            // Discovery streams excluded names. Only matching files occupy
+            // the mirror's local candidate inventory.
+            InventoryLimit::Mirror {
+                stop: &self.stop_requested,
+                remaining_files: Cell::new(SCAN_LIMIT),
+            }
         } else {
-            InventoryLimit::UntilStopped(stop)
+            InventoryLimit::UntilStopped(&self.stop_requested)
         };
         self.inventory(
             &root,
@@ -1008,7 +1020,7 @@ impl Source {
         if !self.sync
             && (!self.baseline || self.files.keys().any(|path| !inventory.contains_key(path)))
         {
-            self.forget_missing(storage, &root, &inventory, stop)?;
+            self.forget_missing(storage, &root, &inventory)?;
         }
         let now = Instant::now();
         self.files.retain(|path, _| inventory.contains_key(path));
@@ -1273,18 +1285,17 @@ impl Source {
         storage: &StorageHandle,
         root: &Directory,
         inventory: &HashMap<PathBuf, T>,
-        stop: &AtomicBool,
     ) -> io::Result<()> {
         let mut cursor = None;
         loop {
-            check_inventory_stop(stop)?;
+            check_inventory_stop(&self.stop_requested)?;
             let page = committed(storage.try_get_synchronized_paths(self.mapping.clone(), cursor))?;
             for relative in page.paths {
                 let path = Path::new(&relative);
                 if inventory.contains_key(path) {
                     continue;
                 }
-                check_inventory_stop(stop)?;
+                check_inventory_stop(&self.stop_requested)?;
                 if !root.same_directory(&Directory::open_root(&self.path)?)? {
                     return Err(io::Error::other(
                         "configured watch root changed during reconciliation",
@@ -1337,6 +1348,18 @@ impl Source {
                         self.inventory(&child, &relative, depth + 1, limit, visit, report)?;
                     }
                     EntryKind::File if self.filter.file(&relative) => {
+                        if let InventoryLimit::Mirror {
+                            remaining_files, ..
+                        } = limit
+                        {
+                            remaining_files.set(remaining_files.get().checked_sub(1).ok_or_else(
+                                || {
+                                    io::Error::other(
+                                        "matching files exceed the mirror inventory limit",
+                                    )
+                                },
+                            )?);
+                        }
                         let selected = directory
                             .open_file(&entry.name)
                             .and_then(|f| Fingerprint::read(&f));

@@ -1,6 +1,6 @@
 //! Bounded native wakeups for the same full inventory used by periodic scans.
 #[cfg(target_os = "linux")]
-use super::{EntryKind, SCAN_LIMIT};
+use super::{EntryKind, check_inventory_stop};
 use super::{Source, UploadWorker};
 use safe_fs::{
     Directory,
@@ -183,25 +183,24 @@ fn descendants(source: &Source, root: &Directory, limit: usize) -> io::Result<Ve
         return Ok(found);
     }
     let mut pending = vec![(root.clone(), Path::new("").to_path_buf(), 0usize)];
-    let mut remaining = SCAN_LIMIT;
     while let Some((parent, prefix, depth)) = pending.pop() {
-        let entries = parent.entries(remaining)?;
-        remaining -= entries.len();
-        for entry in entries {
-            if entry.kind != EntryKind::Directory || entry.name.to_str().is_none() {
-                continue;
-            }
-            let relative = prefix.join(&entry.name);
-            if !source.filter.may_contain_files(&relative) {
-                continue;
-            }
-            if found.len() >= limit || depth >= 128 {
-                return Err(io::Error::other("native watch tree limit reached"));
-            }
-            let directory = parent.open_directory(&entry.name)?;
-            found.push(directory.clone());
-            pending.push((directory, relative, depth + 1));
-        }
+        parent.visit_entries(
+            || check_inventory_stop(&source.stop_requested),
+            |entry| {
+                if entry.kind == EntryKind::Directory && entry.name.to_str().is_some() {
+                    let relative = prefix.join(&entry.name);
+                    if source.filter.may_contain_files(&relative) {
+                        if found.len() >= limit || depth >= 128 {
+                            return Err(io::Error::other("native watch tree limit reached"));
+                        }
+                        let directory = parent.open_directory(&entry.name)?;
+                        found.push(directory.clone());
+                        pending.push((directory, relative, depth + 1));
+                    }
+                }
+                Ok(())
+            },
+        )?;
     }
     Ok(found)
 }

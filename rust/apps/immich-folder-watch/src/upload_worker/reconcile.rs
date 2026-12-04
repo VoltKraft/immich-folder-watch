@@ -464,6 +464,9 @@ impl UploadWorker {
                     complete &= ready && source.suspended_album_names.is_none();
                 }
                 Err(error) => {
+                    if self.stop_requested.load(Ordering::Acquire) {
+                        return HashMap::new();
+                    }
                     plan.pulls.truncate(pulls);
                     plan.deletes.truncate(deletes);
                     complete = false;
@@ -1293,7 +1296,12 @@ impl Source {
         let current = if (allow_changes || self.folder_handles_limited)
             && directories.unusable_ids.is_empty()
         {
-            let current = albums::observe(&inventory.root, &self.filter, self.folders.as_ref())?;
+            let current = albums::observe(
+                &inventory.root,
+                &self.filter,
+                self.folders.as_ref(),
+                &self.stop_requested,
+            )?;
             self.folder_handles_limited = current.is_none();
             if self.folder_handles_limited {
                 self.release_displaced_folders(&inventory.root, storage)?;

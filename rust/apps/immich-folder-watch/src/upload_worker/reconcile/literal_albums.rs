@@ -357,7 +357,12 @@ impl Source {
         // cannot be treated as a newly created local album afterwards.
         let mut eligible = eligible;
         if eligible && self.folders.is_none() {
-            match super::super::albums::observe(&inventory.root, &self.filter, None) {
+            match super::super::albums::observe(
+                &inventory.root,
+                &self.filter,
+                None,
+                &self.stop_requested,
+            ) {
                 Ok(Some(folders)) => self.folders = Some(folders),
                 Ok(None) => {
                     eligible = false;
