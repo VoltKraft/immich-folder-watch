@@ -31,6 +31,18 @@ clock survived. Overview reported two unchanged files and zero uploads,
 downloads, pending transfers or failures. The result is in
 `artifacts/rust/prototype/76d04ef/gnome-large-filtered-mirror/result.json`
 (SHA-256 `80d14125b698a2bb458c7ec249833e1814be64930295fe06aa449b0a5389d981`).
+The unnamed-library regression also passed with 512 and 513 direct album
+folders, one root upload and two downloads in each case. Its restart found
+all three originals unchanged. See `checks/large-album-directory-regression.json`
+under the same revision for the directory ownership and low-handle controls.
+
+One open sync behavior affects a normal offline interval. If a photo leaves
+a named album while the watcher is stopped, Rust currently keeps the local
+copy and reports that it lacks the earlier membership evidence. At
+`76d04ef` the [cold-start case](../tools/rust-qa/prototype/album_unassign.py)
+on Linux preserved both local copies and the server original. A later
+implementation needs to recognize the confirmed former membership after
+restart and keep the local copy in place when its identity is uncertain.
 
 ### Retire the login entry after importing from .NET again
 
@@ -79,6 +91,24 @@ commit and for the live editor's accessibility tree after dismissing the
 dialog. Its observer source archive, signature check for the Flatpak and native result are under
 `artifacts/rust/prototype/87319f0/gnome-guided-dotnet-receipt/`.
 The result SHA-256 is `bb6ea245d8955dd437a96f82d5e701888748392904188dea7dbbab67b2cbcd4a`.
+The same signed Flatpak round trip and login checks passed with the
+`76d04ef` portable package on GNOME Shell 51.1 Wayland. Its second
+import and next launch retained all four files without a repeated
+transfer. The result is in
+`artifacts/rust/prototype/76d04ef/gnome-guided-dotnet-final/result.json`
+(SHA-256 `307b3bce6e88db5f27a74bb0e74d54124f2951394a8bea2b343fca8810fa5a6c`).
+
+On local Windows Server 2025 x64, the `87319f0` package completed the
+same switch under a standard NTFS account. WPF reopened the transfer
+made by Rust, uploaded a third photo and supplied its newer state to the
+second import. Rust added a fourth photo and reopened all four without
+retransmitting. Cancel kept the original startup shortcut. The editor
+preserved both an identical replacement file and a shortcut with different
+arguments. Fresh consent removed the restored predecessor. Running the
+surviving shortcut's command opened the new profile with the same four
+asset IDs. The guest shut down normally. The independent verification is
+in `artifacts/rust/prototype/87319f0/checks/windows-guided-retired-login-resumed/verified.json`
+(SHA-256 `50bb5825597afd5f981ee361898413d945c880132e5078063c8b301a023095a5`).
 
 ### Independent desktop consumer
 
@@ -213,8 +243,10 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The two portable archives use product revision `c96be7e`. In this checkout
-they are under `artifacts/rust/prototype/c96be7e/`.
+The two portable archives use product revision `76d04ef`. In this checkout
+they are under `artifacts/rust/prototype/76d04ef/`. Both archives were
+packaged twice with matching SHA-256 digests. The package receipts are
+`checks/windows-package.json` and `checks/linux-package.json` in that directory.
 
 | Desktop | Archive | Start after extracting the whole archive |
 | --- | --- | --- |

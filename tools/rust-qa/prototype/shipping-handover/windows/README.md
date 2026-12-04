@@ -816,6 +816,16 @@ removes the restored predecessor, the observer starts the surviving successor
 command and activates its window through an ordinary launch. The report
 records both shortcut paths, file identities, the new watcher and its scan.
 
+On local Windows Server 2025 x64, the `87319f0` package completed both
+imports from the 3.0.4 MSI in a standard account. After the second import,
+Cancel kept the old shortcut. Replacing it during confirmation with an
+identical copy or with a different command preserved the replacement.
+Fresh confirmation removed the original entry after it was restored.
+Replaying the successor's target and arguments opened the new profile,
+which reported four unchanged files and zero transfers. The full guided
+switch and login checks passed on the first attempt in that guest.
+See `artifacts/rust/prototype/87319f0/checks/windows-guided-retired-login-resumed/verified.json`.
+
 ### Comparison with the earlier Windows prototype
 
 Start with the cold guest from the six-phase installed-profile switch above.
