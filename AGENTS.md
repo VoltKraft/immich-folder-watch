@@ -90,6 +90,8 @@ and the owned album after a local directory replacement.
 For [large album mirrors](tools/rust-qa/prototype/README.md#unnamed-library-mirror-on-gnome),
 compare 512 and 513 direct folders on each x64 filesystem. Check a root
 upload, both downloads, album ownership and an ordinary GNOME restart.
+Run the [local Windows comparison](tools/rust-qa/windows-local/desktop-connection/README.md#guided-switch-from-installed-wpf-and-return)
+in the same standard account as the second guided profile import.
 For [backslashes in Linux album directories](tools/rust-qa/prototype/README.md#backslashes-in-linux-album-directories),
 compare the signed .NET import with the upgrade of a real older Rust mirror.
 Check both album IDs, the original directory and file identities, and retention

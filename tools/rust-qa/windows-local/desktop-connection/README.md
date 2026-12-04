@@ -162,3 +162,11 @@ The host verifies all four MSI operations against the guest's serial records.
 Follow the [second guided import](../../prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf)
 to compare the original Rust profile, the WPF account clock and the next
 upload across another ordinary Rust restart.
+
+To check a large album mirror on the same NTFS guest, pass
+`--album-control PREVIOUS_PACKAGE PREVIOUS_RECEIPT` with `--trial guided-repeat`.
+Use the double-built `5b4bdbe` package for the control. After completing the
+desktop switch, the standard account starts each packaged worker on separate
+synthetic 512- and 513-directory mirrors. The supervisor compares the
+reported worker revisions and digests, and saves
+`large-album-directories-previous.json` and `large-album-directories-current.json`.

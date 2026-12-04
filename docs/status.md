@@ -48,6 +48,45 @@ See `gnome-guided-dotnet-repeat-current/verified.json` and
 All 86 native application and worker unit tests passed, as did Clippy, the
 seven duplicate-album cases and the reserved-title regression tests.
 
+On local Windows x64, the previous and current workers ran against separate
+synthetic 512- and 513-directory trees on NTFS. The previous worker
+failed at 513 before making a transfer or saving a row. At each size
+`c7e8505` uploaded the root photo and downloaded the unassigned and album
+originals. The same three asset IDs and bytes matched the Linux worker.
+After a new owned album was created, renamed and removed, the existing
+album remained. A restart retained all three file identities and the clock.
+
+In the same standard account, WPF 3.0.4 and Rust completed the two guided
+switches on the first attempt. The first Rust editor showed the exact WPF
+time `2026-12-04T07:06:36.0577924+00:00`. The updated import kept all
+three previous rows, refused the old startup shortcut with zero watchers
+and preserved the 22 original Rust profile files. One new photo uploaded.
+The next ordinary launch showed four unchanged and
+`2026-12-04T07:08:47.8719010+00:00`. The full host verifier accepted
+the four native MSI records, desktop observations and local portable ZIP.
+The 2 GiB VM shut down normally. Its memory and exclusive slot were released.
+See `checks/windows-guided-repeat-and-albums/verified.json` (SHA-256
+`4768e379deb62c4605d18ef47c271b666eb534d268cda9bba068003bb1f7660a`),
+the two adjacent `large-album-directories-*.json` files and
+`cleanup-confirmed.json`.
+
+The local archives in `artifacts/rust/prototype/c7e8505/` each reproduced
+byte-for-byte when repackaged. Windows ZIP SHA-256 is
+`3f6d12a6a5c64eb804f54176465835789ffb234ad904de6990dca10d5a896654`.
+Linux tar.gz SHA-256 is
+`e159653451dc8d3e7e61e70ba472c804e89c712e1540b7f541a5d6b44026b159`.
+The [operator guide](rust/prototype.md) covers the test accounts and
+current limitations. The next x64 prototype check is to run the normal
+desktop with all three folder modes together against the isolated server,
+from initial setup through pause, resume and restart.
+
+The [Rust CodeQL run for the package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47283372351)
+reported zero Windows alerts. The Linux zero-alert gate failed on the two
+previously deferred Digest proxy findings at lines 28 and 29 of
+`digest_proxy.rs`. All five Python QA annotations matched the preceding
+PR head `b6075e5`. See `checks/codeql-package.json` and
+`checks/python-codeql-comparison.json` in the same revision directory.
+
 ### Import again after returning to installed WPF on Windows x64
 
 The local Windows Server 2025 x64 desktop ran the `5b4bdbe` archive

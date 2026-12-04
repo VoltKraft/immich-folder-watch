@@ -62,10 +62,14 @@ try {
     }
     $work = 'C:\ifw-ui'
     Copy-Item (Join-Path $jobs 'app') -Destination $work -Recurse
+    if ($job.albumControl) {
+        Copy-Item (Join-Path $jobs 'album-control') -Destination $work -Recurse
+    }
     Set-Location $work
     foreach ($attempt in 1..4) {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
+        if ($job.albumControl) { $script = Join-Path $jobs 'guided_with_albums.py' }
         $output = Join-Path $work ('result-' + $attempt + '.json')
         $native = [Diagnostics.ProcessStartInfo]::new()
         $native.FileName = 'C:\ifw-runtime\python.exe'
@@ -80,6 +84,12 @@ try {
         $timeout = if ($job.mode -in 'real-immich','guided-handover','guided-repeat') { 900000 } else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($process.ExitCode) {
+            $guided = Join-Path $work 'guided-completed.json'
+            if ($job.albumControl -and [IO.File]::Exists($guided)) {
+                $finished = [IO.File]::ReadAllBytes($guided)
+                if ($finished.Length -gt 131072) { throw 'Unexpected completed desktop result size.' }
+                $port.WriteLine('IFW-DESKTOP GUIDED ' + [Convert]::ToBase64String($finished))
+            }
             $errorText = $stderr.GetAwaiter().GetResult()
             $message = $errorText.Substring([Math]::Max(0,$errorText.Length-3500))
             if ($attempt -eq 4) { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
@@ -112,6 +122,11 @@ try {
         }
     }
     if ($bytes.Length -gt 131072) { throw 'Unexpected UI result size.' }
+    if ($job.albumControl) {
+        $albumBytes = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'albums.json'))
+        if ($albumBytes.Length -gt 131072) { throw 'Unexpected album result size.' }
+        $port.WriteLine('IFW-DESKTOP ALBUMS ' + [Convert]::ToBase64String($albumBytes))
+    }
     $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
 } catch {
     $details = [Text.Encoding]::UTF8.GetBytes($_.Exception.Message)

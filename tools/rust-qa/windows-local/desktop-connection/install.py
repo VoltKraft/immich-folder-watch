@@ -75,13 +75,19 @@ def answer(seed, compact):
     (seed / 'logon.txt').write_text(standard, encoding='ascii')
 
 
-def observer_files(job, trial, output):
+def observer_files(job, trial, output, *, compare_albums=False):
     files = {}
     if trial in GUIDED_STAGES:
         names = json.loads((HERE / 'guided-observer.json').read_bytes())
         if trial == 'guided-repeat':
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/repeat_import.' + ext
                          for ext in ('py', 'ps1'))
+        if compare_albums:
+            job.mkdir(parents=True, exist_ok=True)
+            names.extend('tools/rust-qa/prototype/' + name for name in
+                         ('large_album_directories.py', 'download_order.py', 'sync_flow.py'))
+            shutil.copyfile(HERE/'guided_with_albums.py', job/'guided_with_albums.py')
+            files['guided_with_albums.py'] = bootstrap.digest(job/'guided_with_albums.py')
         for name in names:
             path = Path(name)
             source = (REPO / path).resolve(strict=True)
@@ -116,10 +122,31 @@ def manifest(inputs, files):
     return dict(mode=inputs['trial'], sourceRevision=inputs['revision'],
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
-                files=files)
+                files=files, **({'albumControl': inputs['albumControl']} if 'albumControl' in inputs else {}))
 
 
-def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None):
+def add_album_control(job, package, receipt_file, files):
+    receipt = json.loads(receipt_file.read_bytes())
+    revision = '5b4bdbea2eba616ace125510d5477f28bc962ae0'
+    if (receipt['revision'] != revision or bootstrap.digest(package) != receipt['packageSha256']
+            or receipt['packageSha256'] != receipt['repeatSha256']):
+        raise ValueError('The album control requires the original double-built 5b4bdbe Windows package.')
+    old = job/'album-control'
+    old.mkdir()
+    worker = 'immich-folder-watch-worker.exe'
+    with zipfile.ZipFile(package) as archive:
+        for name in (worker, 'REVISION.txt'):
+            (old/name).write_bytes(archive.read('immich-folder-watch-windows-x64/' + name))
+            sha = bootstrap.digest(old/name)
+            if sha != receipt['entries'][name]:
+                raise ValueError(f'Unexpected member in album control: {name}')
+            files['album-control/' + name] = sha
+    if (old/'REVISION.txt').read_text(encoding='ascii').strip() != revision:
+        raise ValueError('Unexpected commit marker in album control.')
+    return dict(revision=revision, packageSha256=receipt['packageSha256'], workerSha256=files['album-control/' + worker])
+
+
+def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -178,6 +205,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if album_control:
+        inputs['albumControl'] = add_album_control(job,*album_control,files)
+        if inputs['albumControl']['revision'] == inputs['revision']:
+            raise ValueError('The album candidate must differ from its previous package.')
     if trial in GUIDED_STAGES:
         inputs['shipping'] = shipping
         with tempfile.TemporaryDirectory(dir=root) as temp:
@@ -350,13 +381,41 @@ def serial_records(root):
 
 
 def save_result(output, inputs, stats, details):
-    result = json.loads(base64.b64decode(details, validate=True))
+    payload = base64.b64decode(details, validate=True)
+    result = json.loads(payload)
     validate_result(inputs, stats['desktop'], result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
+    if 'albumControl' in inputs:
+        original = output/'native-com1-result.json'
+        original.write_bytes(payload)
+        stats['nativeDesktopSha256'] = bootstrap.digest(original)
     write_json(output/'result.json', result)
     stats['uiResultAccepted'] = True
     return result
+
+
+def save_album_results(output, inputs, stats, details):
+    payload = base64.b64decode(details, validate=True)
+    results = json.loads(payload)
+    control = inputs['albumControl']
+    if set(results) != {'previous', 'current'}:
+        raise ValueError('Missing a native album-directory comparison.')
+    for kind, data in results.items():
+        old = kind == 'previous'
+        revision = control['revision'] if old else inputs['revision']
+        worker_sha = control['workerSha256'] if old else inputs['files']['app/immich-folder-watch-worker.exe']
+        if (data['previous'] is not old or data['sourceRevision'] != revision or data['workerSha256'] != worker_sha
+                or not data['tempRemoved'] or data['at512']['report']['failed']
+                or bool(data['at513']['report']['failed']) != old
+                or not old and (not data['ownership'] or data['afterRestart']['report']['unchanged'] != 3)):
+            raise RuntimeError(f'The {kind} album-directory comparison differs from its verified package or expected outcome.')
+    for kind, data in results.items():
+        write_json(output / ('large-album-directories-' + kind + '.json'), data)
+    original = output/'native-com1-albums.json'
+    original.write_bytes(payload)
+    stats['nativeAlbumsSha256'] = bootstrap.digest(original)
+    stats['albumComparisonAccepted'] = True
 
 
 def starting_budget(root):
@@ -453,6 +512,13 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     if guard.returncode or not exited(pid):
                         raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
                 for phase, details in serial_records(root):
+                    if phase == b'GUIDED' and 'albumControl' in inputs and not stats.get('guidedResultPreserved'):
+                        gui = json.loads(base64.b64decode(details, validate=True))
+                        validate_result(inputs, stats['desktop'], gui)
+                        write_json(output/'guided-before-albums.json', gui)
+                        stats['guidedResultPreserved'] = True
+                    if phase == b'ALBUMS' and 'albumControl' in inputs and not stats.get('albumComparisonAccepted'):
+                        save_album_results(output, inputs, stats, details)
                     if phase == b'MSI' and inputs['trial'] in GUIDED_STAGES:
                         record = json.loads(details)
                         stage = record['stage']
@@ -520,7 +586,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                 load_observer = root / 'load-observer'
                 if inputs['trial'] in GUIDED_STAGES and load_observer.exists() and 'observerDiscSha256' not in inputs:
                     load_observer.unlink()
-                    inputs['files'].update(observer_files(root/'job', inputs['trial'], output))
+                    inputs['files'].update(observer_files(root/'job', inputs['trial'], output,
+                                                          compare_albums='albumControl' in inputs))
                     seal_job(root,inputs,'guided.iso')
                     monitor.call('blockdev-change-medium',{'id':'retry-disc','filename':str(root/'guided.iso'),
                                                           'format':'raw','read-only-mode':'read-only'})
@@ -531,7 +598,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                 if retry.exists() and str(len(supplied)+1) in failures and int(next_attempt) <= 4:
                     retry.unlink()
                     directory = root / ('retry-inputs-'+next_attempt)
-                    supplied[next_attempt] = observer_files(directory, inputs['trial'], output)
+                    supplied[next_attempt] = observer_files(directory, inputs['trial'], output,
+                                                            compare_albums='albumControl' in inputs)
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
                     dvd = root / ('retry-'+next_attempt+'.iso')
                     make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)
@@ -570,8 +638,12 @@ def main():
     parser.add_argument('--trial', choices=('connection-history','real-immich',*GUIDED_STAGES), default='connection-history')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
+    parser.add_argument('--album-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                        help='Also exercise 512 and 513 album directories with 5b4bdbe and the current package')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
     args = parser.parse_args()
+    if args.album_control and args.trial != 'guided-repeat':
+        parser.error('The optional paired album trial requires --trial guided-repeat.')
     if args.trial in GUIDED_STAGES and (not args.msi or not args.powershell or args.storage != 'ram-zstd'):
         parser.error('The guided test needs the pinned --msi, --powershell and --storage ram-zstd.')
     if args.ram_cap_bytes is not None and (args.storage != 'ram-zstd' or not 4*GIB <= args.ram_cap_bytes <= 11.25*GIB):
@@ -595,7 +667,7 @@ def main():
             iso = args.windows_iso.resolve(strict=True)
             starting_budget(root)
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
-                             args.msi,args.powershell)
+                             args.msi,args.powershell,args.album_control)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -613,6 +685,8 @@ def main():
                 backing = compressed_disk(root,cap,stats['memoryBackend'])
             with backing as backend:
                 observe(root,output,iso,inputs,stats,requested,backend)
+            if args.album_control and not stats.get('albumComparisonAccepted'):
+                raise RuntimeError('The desktop did not return both verified album-directory results.')
             stats['completed'] = True
     except (Exception, KeyboardInterrupt) as exc:
         stats['error'] = f'{type(exc).__name__}: {exc}'
