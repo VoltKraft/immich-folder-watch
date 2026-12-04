@@ -80,6 +80,18 @@ def answer(seed, compact):
 
 def observer_files(job, trial, output, *, compare_albums=False):
     files = {}
+    if trial == 'desktop-consumer':
+        names = ('desktop-consumer/windows_trial.py', 'desktop-consumer/windows_trial.ps1',
+                 'prototype/windows_tray.py', 'prototype/windows_guest.py', 'prototype/windows_editor.py',
+                 'prototype/checkpoint_acl.py',
+                 'prototype/shipping-handover/windows/launch_controls.ps1')
+        for name in names:
+            relative = Path('tools/rust-qa') / name
+            destination = job / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO / relative, destination)
+            files[relative.as_posix()] = bootstrap.digest(destination)
+        return files
     if trial in ('real-immich-https','real-immich-video'):
         return runpy.run_path(str(HERE/'https_disc.py'))['assemble'](QA, job, output, IMMICH_FILES,
                                                                      video=trial == 'real-immich-video')
@@ -134,7 +146,7 @@ def manifest(inputs, files):
     return dict(mode=inputs['trial'], sourceRevision=inputs['revision'],
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
-                files=files, **{key: inputs[key] for key in ('albumControl','photoSha256') if key in inputs})
+                files=files, **{key: inputs[key] for key in ('albumControl','photoSha256','consumerSha256') if key in inputs})
 
 
 def add_album_control(job, package, receipt_file, files):
@@ -158,7 +170,8 @@ def add_album_control(job, package, receipt_file, files):
     return dict(revision=revision, packageSha256=receipt['packageSha256'], workerSha256=files['album-control/' + worker])
 
 
-def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None):
+def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
+            consumer_build=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -217,6 +230,17 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if consumer_build:
+        compiler = json.loads((consumer_build/'compiler.json').read_bytes())
+        if (compiler['revision'] != inputs['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
+                or compiler['dependencies']['root'] != 'job-notebook'):
+            raise ValueError('The desktop consumer was not compiled for the selected revision and target.')
+        destination = app/'job-notebook.exe'
+        shutil.copyfile(consumer_build/destination.name, destination)
+        inputs['consumerSha256'] = files['app/'+destination.name] = bootstrap.digest(destination)
+        if compiler['executableSha256'] != inputs['consumerSha256']:
+            raise ValueError('The independent desktop differs from its compiler receipt.')
+        shutil.copyfile(consumer_build/'compiler.json', output/'consumer-compiler.json')
     if album_control:
         inputs['albumControl'] = add_album_control(job,*album_control,files)
         if inputs['albumControl']['revision'] == inputs['revision']:
@@ -256,10 +280,10 @@ class Monitor(bootstrap.Monitor):
         assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
 
 
-def launch(root, iso, max_file, drive, trial):
+def launch(root, iso, max_file, drive, trial, disk_options=()):
     name = 'ifw-desktop-connection'
     args = ['qemu-system-x86_64', '-name', name, '-nodefaults', '-no-user-config',
-            '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
+            *disk_options, '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
             '-smp', '2', '-m', '2048M', '-nic', 'none', '-display', 'none',
             '-device', 'VGA,vgamem_mb=16', '-device', 'qemu-xhci', '-device', 'usb-tablet',
             '-drive', f'if=pflash,unit=0,format=qcow2,readonly=on,file={bootstrap.FIRMWARE}/OVMF_CODE_4M.qcow2',
@@ -358,6 +382,11 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'desktop-consumer':
+        observer = runpy.run_path(str(REPO/'tools/rust-qa/desktop-consumer/windows_trial.py'))
+        observer['verify'](result, inputs)
+        if result['ui']['explorerPid'] != desktop['explorer'] or result['permissions']['private']['user'] != desktop['sid']:
+            raise RuntimeError('The desktop consumer was not verified in the original Explorer session and profile.')
     if inputs['trial'] in FIRST_LAUNCH:
         first, restarted = result['observations']
         original = first['snapshot']
@@ -443,7 +472,8 @@ def save_result(output, inputs, stats, details):
     validate_result(inputs, stats['desktop'], result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
-    if 'albumControl' in inputs or inputs['trial'] in ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return'):
+    if 'albumControl' in inputs or inputs['trial'] in ('three-folders', 'real-immich-https', 'real-immich-video',
+                                                      'guided-return', 'desktop-consumer'):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
@@ -505,17 +535,22 @@ def independent_guard(root, output, group):
 def observe(root, output, iso, inputs, stats, requested, backend):
     max_file = starting_budget(root)
     drive = 'format=qcow2,file=system.qcow2'
-    if backend is not None:
+    disk_options = ()
+    if stats['storage'] == 'encrypted-local':
+        drive = backend.drive
+        disk_options = backend.qemu_args
+        max_file = backend.max_file_bytes
+    elif backend is not None:
         nbd = 'file.driver=nbd,file.server.type=unix,file.server.path=' + str(backend.socket_path)
         info = subprocess.check_output(['qemu-img','info','--output=json','--image-opts','driver=raw,'+nbd],text=True)
         if json.loads(info)['virtual-size'] != 42*GIB:
             raise RuntimeError('The compressed memory export has the wrong logical size.')
         drive = 'format=raw,' + nbd
     stats.update(diskFileLimit=max_file, ramMiB=2048, vcpus=2, network='none', logicalDiskGiB=42,
-                 imageIndex=2, compact=backend is None, minHostAvailable=bootstrap.available(),
+                 imageIndex=2, compact=stats['storage'] == 'qcow2', minHostAvailable=bootstrap.available(),
                  minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
     started = time.monotonic()
-    pid, channel = launch(root, iso, max_file, drive, inputs['trial'])
+    pid, channel = launch(root, iso, max_file, drive, inputs['trial'], disk_options)
     try:
         with os.fdopen(channel,'rb') as handoff:
             if handoff.read(1) != b'1':
@@ -535,7 +570,15 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                 if requested:
                     raise InterruptedError(f'Supervisor received {requested[0]}.')
                 elapsed = time.monotonic()-started
-                if backend is not None:
+                if stats['storage'] == 'encrypted-local':
+                    sample = backend.sample()
+                    disk = sample['allocatedBytes']
+                    measured = dict(storageCurrent=disk, fileLength=sample['fileLength'], freeDiskBytes=sample['freeDiskBytes'])
+                    storage_full = (sample['fileLength'] > max_file - 64*1024**2
+                                    or sample['freeDiskBytes'] < backend.reserve_bytes)
+                    stats['minDiskFree'] = min(stats.get('minDiskFree',sample['freeDiskBytes']),sample['freeDiskBytes'])
+                    stats['maxDiskFileLength'] = max(stats.get('maxDiskFileLength',0), sample['fileLength'])
+                elif backend is not None:
                     sample = backend.sample()
                     disk = sample['currentBytes']
                     measured = dict(storageCurrent=disk, storagePeak=sample['peakBytes'], storageSwap=sample['swapBytes'],
@@ -693,23 +736,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('windows_iso','python_zip','package','receipt','output'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--storage', choices=('qcow2','ram-zstd'), default='qcow2')
-    parser.add_argument('--trial', choices=('connection-history','real-immich',*DEFERRED_OBSERVERS), default='connection-history')
+    parser.add_argument('--storage', choices=('qcow2','ram-zstd','encrypted-local'), default='qcow2')
+    parser.add_argument('--trial', choices=('connection-history','real-immich','desktop-consumer',*DEFERRED_OBSERVERS), default='connection-history')
+    parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
     parser.add_argument('--album-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
                         help='Also exercise 512 and 513 album directories with 5b4bdbe and the current package')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
+    parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
     if bool(args.video) != (args.trial == 'real-immich-video'):
         parser.error('Use --video with the real-immich-video trial.')
+    if bool(args.consumer_build) != (args.trial == 'desktop-consumer'):
+        parser.error('Use --consumer-build with the desktop-consumer trial.')
     if args.album_control and args.trial != 'guided-repeat':
         parser.error('The optional paired album trial requires --trial guided-repeat.')
     if args.trial in GUIDED_STAGES and (not args.msi or not args.powershell or args.storage != 'ram-zstd'):
         parser.error('The guided test needs the pinned --msi, --powershell and --storage ram-zstd.')
     if args.ram_cap_bytes is not None and (args.storage != 'ram-zstd' or not 4*GIB <= args.ram_cap_bytes <= 11.25*GIB):
         parser.error('The optional physical memory cap requires ram-zstd and a 4 to 11.25 GiB budget.')
+    if args.ram_min_bytes is not None and (args.storage != 'ram-zstd' or
+            not 4*GIB <= args.ram_min_bytes <= (args.ram_cap_bytes or 11.25*GIB)):
+        parser.error('The minimum RAM budget must be between 4 GiB and the selected compressed-disk limit.')
     if subprocess.check_output(['stat','-f','-c','%T',TMP],text=True).strip() != 'tmpfs':
         parser.error('This recipe requires /tmp on tmpfs.')
     os.umask(0o077)
@@ -732,7 +782,7 @@ def main():
                 runpy.run_path(str(HERE/'https_disc.py'))['stage_video'](QA, args.video, output)
                 stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
-                             args.msi,args.powershell,args.album_control)
+                             args.msi,args.powershell,args.album_control,args.consumer_build)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -743,11 +793,16 @@ def main():
                 if args.ram_cap_bytes is not None:
                     cap = min(cap,args.ram_cap_bytes)
                 cap -= cap % os.sysconf('SC_PAGE_SIZE')
-                if cap < 4*GIB:
-                    raise RuntimeError('Insufficient memory budget for a compressed desktop trial.')
+                minimum = args.ram_min_bytes or 4*GIB
+                if cap < minimum:
+                    raise RuntimeError(f'Compressed desktop needs a {minimum}-byte budget; only {cap} bytes available.')
                 stats['storageLimitBytes'] = cap
                 stats['memoryBackend'] = {}
                 backing = compressed_disk(root,cap,stats['memoryBackend'])
+            elif args.storage == 'encrypted-local':
+                from encrypted_disk import encrypted_disk
+                stats['encryptedDisk'] = {}
+                backing = encrypted_disk(root,stats['encryptedDisk'])
             with backing as backend:
                 observe(root,output,iso,inputs,stats,requested,backend)
             if args.album_control and not stats.get('albumComparisonAccepted'):

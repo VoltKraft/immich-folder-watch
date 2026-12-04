@@ -144,7 +144,10 @@ public static class ProductTray {
     return result.Length==0?"no visible native menu":result.ToString();
   }
   public static bool IconPoint(IntPtr owner, uint shell,out Pt p) {
-    p=new Pt(); var id=new Identifier {Size=Marshal.SizeOf(typeof(Identifier)),Window=owner,Id=23};Rect r;
+    return IconPoint(owner,23,shell,out p);
+  }
+  public static bool IconPoint(IntPtr owner,uint icon,uint shell,out Pt p) {
+    p=new Pt(); var id=new Identifier {Size=Marshal.SizeOf(typeof(Identifier)),Window=owner,Id=icon};Rect r;
     if (Shell_NotifyIconGetRect(ref id,out r)!=0 || r.Right<=r.Left || r.Bottom<=r.Top) return false;
     p.X=(r.Left+r.Right)/2;p.Y=(r.Top+r.Bottom)/2;
     IntPtr surface=WindowFromPoint(p); IntPtr root=GetAncestor(surface,2);
@@ -153,14 +156,16 @@ public static class ProductTray {
       (cls=="Shell_TrayWnd" || cls=="NotifyIconOverflowWindow" || cls=="TopLevelWindowForOverflowXamlIsland");
   }
   public static bool MenuPoint(uint pid, uint command,out Pt p) {
+    return MenuPoint(pid,command,command==1?"Open GUI":"Quit",command==1?"GUI öffnen":"Beenden",out p);
+  }
+  public static bool MenuPoint(uint pid,uint command,string expected,string translated,out Pt p) {
     p=new Pt(); IntPtr popup=Owned(pid,"#32768");
     if(popup==IntPtr.Zero || !IsWindowVisible(popup)) return false;
     IntPtr m=SendMessage(popup,0x1e1,IntPtr.Zero,IntPtr.Zero);
     if(m==IntPtr.Zero)return false;
     var text=new StringBuilder(64); if(GetMenuString(m,command,text,text.Capacity,0)==0)return false;
     string label=text.ToString();
-    if(command==1 && label!="Open GUI" && label!="GUI öffnen")return false;
-    if(command==3 && label!="Quit" && label!="Beenden")return false;
+    if(label!=expected && label!=translated)return false;
     for(int i=0;i<GetMenuItemCount(m);i++){if(GetMenuItemID(m,i)!=command)continue;
       Rect r;if(!GetMenuItemRect(IntPtr.Zero,m,(uint)i,out r)||r.Right<=r.Left||r.Bottom<=r.Top)return false;
       p.X=(r.Left+r.Right)/2;p.Y=(r.Top+r.Bottom)/2;

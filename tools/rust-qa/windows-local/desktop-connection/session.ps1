@@ -59,6 +59,7 @@ try {
         'real-immich-https' { 'real_immich_guest.py' }
         'real-immich-video' { 'video_guest.py' }
         'three-folders' { 'three_folders.py' }
+        'desktop-consumer' { 'windows_trial.py' }
         'guided-handover' { 'fresh_guided.py' }
         'guided-return' { 'fresh_guided.py' }
         'guided-repeat' { 'fresh_guided.py' }
@@ -73,6 +74,7 @@ try {
     foreach ($attempt in 1..4) {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
+        if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
         if ($job.albumControl) { $script = Join-Path $jobs 'guided_with_albums.py' }
         $output = Join-Path $work ('result-' + $attempt + '.json')
         $native = [Diagnostics.ProcessStartInfo]::new()
