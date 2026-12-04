@@ -516,7 +516,7 @@ impl PrivateDirectory {
         name: &'static str,
         unpublished: &mut UnpublishedMembers,
     ) -> Result<File, RecoveryError> {
-        let file = create_private(&self.path.join(name))?;
+        let file = self.create_member(name)?;
         if let Some(created) = unpublished {
             created.push((name, file.try_clone()?));
         }

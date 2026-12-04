@@ -498,7 +498,10 @@ mod tests {
                 .unwrap();
             let mut members = Vec::new();
             for member in ["config.yaml", "recovery.partial"] {
-                let output = fs::File::create_new(path.join(member)).unwrap();
+                let output = workspace
+                    .directory
+                    .create_private_file_noreplace(OsStr::new(member))
+                    .unwrap();
                 members.push((member, output));
                 if case == "partial-yaml" {
                     break;
