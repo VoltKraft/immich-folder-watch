@@ -21,7 +21,7 @@ def digest(body):
 
 
 @contextmanager
-def observe_transfers(api, assigned=None, *, server_factory=ThreadingHTTPServer):
+def observe_transfers(api, assigned=None, *, server_factory=ThreadingHTTPServer, request_limit=1048576, read_body=None):
     """Forward only to the fixture's fixed private origin and count actual original-file requests."""
     origin = urlsplit(api.url)
     transfers = []
@@ -37,8 +37,9 @@ def observe_transfers(api, assigned=None, *, server_factory=ThreadingHTTPServer)
                 self.send_error(400)
                 return
             size = int(self.headers.get('Content-Length', 0))
-            assert 0 <= size <= 1048576 and 'Transfer-Encoding' not in self.headers
-            body = self.rfile.read(size)
+            assert 0 <= size <= request_limit and 'Transfer-Encoding' not in self.headers
+            body = read_body(self.rfile, size) if read_body else self.rfile.read(size)
+            assert len(body) == size
             headers = {n: self.headers[n] for n in ('Content-Type', 'x-api-key', 'Range') if n in self.headers}
             with closing(http.client.HTTPConnection(origin.hostname, origin.port, timeout=15)) as upstream:
                 upstream.request(self.command, self.path, body, headers)

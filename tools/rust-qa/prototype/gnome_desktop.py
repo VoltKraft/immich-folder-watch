@@ -951,7 +951,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                          checked=lambda n: control(n, ('check box',)).get_state_set().contains(Atspi.StateType.CHECKED))
                     if https_first:
                         from gnome_https import verify
-                        result = verify(app, ui, media, profile, api, api_key, trust, exe)
+                        result = verify(app, ui, media, profile, api, api_key, trust, exe,
+                                        video=https_first if isinstance(https_first, Path) else None)
                     elif three_modes:
                         from gnome_three_modes import verify
                         result = verify(app, ui, media, profile, api, login_token, api_key)
@@ -1491,6 +1492,8 @@ def main():
                         help='check Upload all or Upload new and restart with 100,000 excluded files')
     parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
     real_cases = parser.add_mutually_exclusive_group()
+    real_cases.add_argument('--https-video-clip', type=Path, metavar='PROTOTYPE_CAMERA_MP4',
+                            help='upload a verified fixture video over HTTPS while observing the native Overview')
     real_cases.add_argument('--https-first-upload', action='store_true',
                             help='verify the first Immich upload through HTTPS and a private system trust mount')
     real_cases.add_argument('--three-modes', action='store_true',
@@ -1571,6 +1574,8 @@ def main():
     parser.add_argument('--paired-desktops', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
+    if args.https_video_clip:
+        args.https_first_upload = args.https_video_clip.resolve(strict=True)
     if args.large_upload_folder and (args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes or args.https_first_upload):
         parser.error('--large-upload-folder runs its own first upload and restart')
     if args.large_upload_folder or args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes or args.https_first_upload:
@@ -1635,7 +1640,10 @@ def main():
         if args.https_first_upload:
             for variable in ('SSL_CERT_FILE', 'SSL_CERT_DIR'):
                 env.pop(variable, None)
-            cmd.append('--https-first-upload')
+            if args.https_video_clip:
+                cmd.extend(['--https-video-clip', str(args.https_first_upload)])
+            else:
+                cmd.append('--https-first-upload')
         if args.three_modes:
             cmd.append('--three-modes')
         if args.large_upload_folder:

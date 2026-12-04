@@ -30,28 +30,35 @@ class UploadPeer(Peer):
         self.server.requests.append((self.command, self.path, code, self.connection.version()))
 
 
-def compare(worker, sdk, package, root):
+def compare(worker, sdk, package, root, video):
     oracle, assemblies = compile_oracle(sdk, package, root / 'oracle')
     result = {'shippingAssemblies': assemblies, 'workerSha256': digest(worker)}
+    if video:
+        from video_sample import NAME, inspect
+        assert video.name == NAME and inspect(video) == json.loads(video.with_name('video.json').read_bytes())
+        name, content = NAME, video.read_bytes()
+    else:
+        name, content = 'root.jpg', b'Private HTTPS original from the selected Camera folder.'
+    result['sample'] = dict(name=name, bytes=len(content), sha256=hashlib.sha256(content).hexdigest())
     for application in ('shipping', 'rust'):
         for label, leaf in [('wrong-address', 'peer-4.crt'), ('correct-address', 'peer-3.crt')]:
             work = root / (application + '-' + label)
-            photo = work / 'Pictures/root.jpg'
+            photo = work / 'Pictures' / name
             profile = work / 'profile'
             photo.parent.mkdir(parents=True)
-            photo.write_bytes(b'Private HTTPS original from the selected Camera folder.')
+            photo.write_bytes(content)
             context = TLS['server_context'](root / leaf, root / 'peer.key')
             hellos = []
             context.set_servername_callback(lambda sock, name, ctx: hellos.append(name))
             with serving(handler=UploadPeer, tls=context) as peer:
                 peer.requests = []
                 peer.wrong_address = label == 'wrong-address'
-                peer.originals[photo.name] = photo.read_bytes()
+                peer.originals[name] = content
                 state = call(worker, profile, 'describe')
                 assert state['allowInsecureHttp'] is False
                 call(worker, profile, 'save', dict(state, serverUrl=f'https://127.0.0.1:{peer.server_port}/api',
                      apiKey=KEY, batchIntervalSeconds=1, maxAttempts=1,
-                     sources=[dict(path=str(photo.parent), mode='uploadAll', albumName='Parent', extensions=['.jpg'])]))
+                     sources=[dict(path=str(photo.parent), mode='uploadAll', albumName='Parent', extensions=[photo.suffix])]))
                 if application == 'shipping':
                     database = work / 'shipping.db'
                     proc = subprocess.run([*oracle, profile/'active/config.yaml', database, '--download-status'],
@@ -70,8 +77,8 @@ def compare(worker, sdk, package, root):
                     assert not (peer.requests or peer.posts or peer.membership or actual)
                     assert observed.get('syncError') or observed.get('failed'), observed
                 else:
-                    assert peer.posts == ['root.jpg'] and peer.membership == {('Parent', 'root.jpg')}, observed
-                    assert actual == [('pictures', 'root.jpg', 'Parent', 'id-root.jpg')]
+                    assert peer.posts == [name] and peer.membership == {('Parent', name)}, observed
+                    assert actual == [('pictures', name, 'Parent', 'id-' + name)]
                     assert all(r[3] in ('TLSv1.2', 'TLSv1.3') for r in peer.requests)
                 leaf_der = ssl.PEM_cert_to_DER_cert((root/leaf).read_text('ascii'))
                 result[work.name] = dict(clientHellos=len(hellos), leafDerSha256=hashlib.sha256(leaf_der).hexdigest(), requests=peer.requests,
@@ -84,6 +91,7 @@ def main():
     for name in ('worker', 'sdk', 'signed_package'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--video', type=Path, help='synthetic prototype-camera.mp4 next to its video.json receipt')
     parser.add_argument('--inside', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
     paths = [p.resolve(strict=True) for p in (args.worker, args.sdk, args.signed_package)]
@@ -95,7 +103,7 @@ def main():
     if args.inside:
         root = args.inside.resolve(strict=True)
         assert bundle.samefile(root/'ca.crt')
-        data = compare(*paths, root)
+        data = compare(*paths, root, args.video)
         args.output.write_text(json.dumps(data, indent=2) + '\n')
         return
     with tempfile.TemporaryDirectory(prefix='ifw-https-reference-') as name:
@@ -117,7 +125,9 @@ def main():
                         '--ro-bind', '/', '/', '--dev', '/dev', '--proc', '/proc', '--bind', root, root,
                         '--ro-bind', certs, Path(defaults.openssl_capath).resolve(strict=True),
                         '--ro-bind', root/'ca.crt', bundle, sys.executable, '-B', Path(__file__).resolve(),
-                        *paths, '--inside', root, '--output', report], env=env, check=True, timeout=200)
+                        *paths, '--inside', root, '--output', report,
+                        *(['--video', args.video.resolve(strict=True)] if args.video else [])],
+                       env=env, check=True, timeout=200)
         args.output.write_bytes(report.read_bytes())
 
 

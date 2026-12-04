@@ -2,6 +2,26 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Video upload over HTTPS
+
+On GNOME Shell 51.1 Wayland, the native `c7e8505` desktop sent a
+six-second 1280 × 720 MP4 to Immich 3.4.2 over TLS 1.3. While the private
+receiver held the request at 65,536 bytes, Overview showed **Uploading**,
+`prototype-camera.mp4` and **(0 of 1)**. At that time neither Immich nor
+the local database had an entry for the video. The completed upload
+received HTTP 201 and a single asset ID in the selected album.
+
+The independent API reader identified the asset as a video and retrieved
+all 6,078,464 bytes before and after the ordinary desktop restart. Both
+reads and the local file had SHA-256
+`dd62d79a4caacd040f98ff4d4c28ebc79d0ee66fa305f6d72765b33e2d8e59d4`.
+The original file identity, SQLite mapping and transfer time were stable.
+There was one upload and zero repeat transfers. The signed .NET worker and
+the packaged Linux Rust worker also sent the exact clip to the independent
+TLS comparison peer. See the [video test](../tools/rust-qa/prototype/README.md#transfer-a-video-over-https),
+`artifacts/rust/prototype/c7e8505/gnome-https-video/result.json`
+and `checks/https-video-reference.json` in the same revision directory.
+
 ### First desktop upload over trusted HTTPS
 
 The `c7e8505` GNOME Shell 51.1 Wayland desktop connected to isolated Immich

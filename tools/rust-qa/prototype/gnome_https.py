@@ -67,7 +67,7 @@ def enter(parent_ns, bundle, receipt, argv):
 
 
 @contextmanager
-def endpoint(work, api):
+def endpoint(work, api, **observer_options):
     from gnome_named_mirror import observe_transfers
     tls = runpy.run_path(str(Path(__file__).resolve().parents[1]/'realtime/verify.py'))
     with tempfile.TemporaryDirectory(dir=work, prefix='tls-') as name:
@@ -93,11 +93,11 @@ def endpoint(work, api):
                     raise
                 accepted.append(secured.version())
                 return secured, address
-        with observe_transfers(api, server_factory=EncryptedServer) as (url, transfers, _):
+        with observe_transfers(api, server_factory=EncryptedServer, **observer_options) as (url, transfers, _):
             yield url, transfers, accepted, rejected, ca, fingerprints['127.0.0.1']
 
 
-def verify(app, ui, media, profile, api, key, trust, exe):
+def verify(app, ui, media, profile, api, key, trust, exe, *, video=None):
     from immich_server import SERVER, https_first_png
     worker = exe.with_name('immich-folder-watch-worker')
     expected = {name: sha for sha, name in (line.split(None, 1) for line in exe.with_name('SHA256SUMS').read_text().splitlines())}
@@ -111,23 +111,46 @@ def verify(app, ui, media, profile, api, key, trust, exe):
         assert found.get('nextPage') is None
         return {asset['originalFileName']: asset['id'] for asset in found['items']}
     assert not inventory()
-    name = 'https-camera.png'
-    data = https_first_png()
+    gate = None
+    observation = {}
+    observer_options = {}
+    title = 'HTTPS Camera'
+    if video:
+        from sync_flow import TransferGate
+        from video_sample import NAME, inspect
+        name, title = NAME, 'HTTPS Video'
+        assert video.name == name
+        clip = inspect(video)
+        assert clip == json.loads(video.with_name('video.json').read_text())
+        data = video.read_bytes()
+        gate = TransferGate()
+        def read_body(stream, length):
+            if length <= 1048576:
+                return stream.read(length)
+            head = stream.read(65536)
+            assert len(head) == 65536 and b'filename="' + name.encode('ascii') + b'"' in head
+            observation.update(multipartLength=length,consumedPrefix=len(head))
+            gate.hold('upload')
+            return head + stream.read(length-len(head))
+        observer_options.update(request_limit=len(data)+16384,read_body=read_body)
+    else:
+        name, data = 'https-camera.png', https_first_png()
     photo = media/name
-    photo.write_bytes(data)
+    if not video:
+        photo.write_bytes(data)
     def local():
-        stat = photo.stat()
+        stat = photo.stat() if photo.exists() else None
         with closing(sqlite3.connect((profile/'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as db:
             db.row_factory = sqlite3.Row
             db.execute('BEGIN')
             rows = [dict(row) for row in db.execute('SELECT rowid, * FROM sync_entries')]
             clocks = [dict(row) for row in db.execute('SELECT * FROM sync_account_status')]
-        return dict(rows=rows,clocks=clocks,inode=stat.st_ino,mtimeNs=stat.st_mtime_ns,sha256=digest(photo.read_bytes()))
+        return dict(rows=rows,clocks=clocks,inode=stat.st_ino if stat else None,mtimeNs=stat.st_mtime_ns if stat else None,
+                    sha256=digest(photo.read_bytes()) if stat else None)
     state_before = ui.state()
     before = local()
-    assert before['rows'] == before['clocks'] == [] and before['sha256'] == digest(data)
-    title = 'HTTPS Camera'
-    with endpoint(trust.work, api) as (url, transfers, accepted, rejected, ca, fingerprint):
+    assert before['rows'] == before['clocks'] == [] and before['sha256'] == (None if video else digest(data))
+    with endpoint(trust.work, api, **observer_options) as (url, transfers, accepted, rejected, ca, fingerprint):
         chooser = ui.choose(media, media)
         ui.select('Synchronization mode','Upload all files')
         ui.tap(0xff1b)
@@ -148,6 +171,21 @@ def verify(app, ui, media, profile, api, key, trust, exe):
         ui.click('Save and apply')
         ui.control('Connection verified and configuration applied', ('label',))
         first = ui.wait(ui.watcher, 'started the packaged worker after system trust changed')
+        if gate:
+            ui.click('Overview')
+            ui.control('Stop watching', ('button',))
+            photo.write_bytes(data)
+            try:
+                assert gate.started['upload'].wait(55), 'No video multipart POST reached the TLS peer'
+                for label in ('Uploading', name, '(0 of 1)'):
+                    ui.control(label, ('label',))
+                before = local()
+                assert not before['rows'] and not before['clocks'] and not transfers and not inventory()
+                assert before['sha256'] == digest(data)
+                observation.update(overview=['Uploading', name, '(0 of 1)'], storedRows=0, uploadedOriginals=0)
+                ui.snapshot('httpsVideoUploading')
+            finally:
+                gate.resume['upload'].set()
         ui.wait(lambda: len(local()['rows']) == 1, 'HTTPS upload in the selected folder', 70)
         state = ui.state()
         assert state['serverUrl'] == url and state['hasApiKey'] and not state['allowInsecureHttp']
@@ -162,7 +200,13 @@ def verify(app, ui, media, profile, api, key, trust, exe):
         def remote():
             album, = api.call('GET','/albums',headers=headers)
             assert album['albumName'] == title and inventory() == inventory(albumIds=[album['id']]) == {name:asset}
-            assert api.call('GET','/assets/'+asset+'/original',headers=headers,raw=True) == data
+            returned = api.call('GET','/assets/'+asset+'/original',headers=headers,raw=True)
+            assert returned == data
+            if video:
+                detail = api.call('GET','/assets/'+asset, headers=headers)
+                assert detail['type'] == 'VIDEO' and detail['originalFileName'] == name
+                observation['immichAssetType'] = detail['type']
+                observation.setdefault('independentReads', []).append(dict(bytes=len(returned),sha256=digest(returned),assetId=asset))
             return album['id']
         album_id = remote()
         assert set(accepted) <= {'TLSv1.2','TLSv1.3'} and accepted
@@ -193,7 +237,8 @@ def verify(app, ui, media, profile, api, key, trust, exe):
                     caDerSha256=digest(ssl.PEM_cert_to_DER_cert(ca.decode('ascii'))),leafDerSha256=fingerprint,
                     acceptedTls=accepted,editorPids=[app.pid,reopened.pid],watcherPids=[first,second],normalExits=[0,0],
                     transfer=transfers[0],local=saved,assetId=asset,albumId=album_id,originalSha256=digest(data),
-                    reopenedOverview=overview,repeatTransfers=0,configRevision=state['revision'],lastSuccessfulSync=state['lastSuccessfulSync'])
+                    reopenedOverview=overview,repeatTransfers=0,configRevision=state['revision'],lastSuccessfulSync=state['lastSuccessfulSync'],
+                    **({'video': clip, 'inFlight': observation} if video else {}))
 
 if __name__ == '__main__':
     if len(sys.argv) < 6 or sys.argv[1] != '--mount-for-editor':

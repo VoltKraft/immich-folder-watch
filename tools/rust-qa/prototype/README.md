@@ -700,6 +700,27 @@ python3 -B tools/rust-qa/prototype/https_upload_reference.py \
   --output "$out/https-upload-reference.json"
 ```
 
+#### Transfer a video over HTTPS
+
+Generate one synthetic six-second MP4 and keep the file and its receipt
+together. The [generator](video_sample.py) decodes all 150 frames before
+recording the size and SHA-256. Use the same file on each native desktop.
+
+```sh
+python3 -B tools/rust-qa/prototype/video_sample.py "$out/video-media"
+python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$bin/immich-folder-watch" \
+  --https-video-clip "$out/video-media/prototype-camera.mp4" --output "$out/gnome-https-video"
+```
+
+The private receiver pauses during the request so the open Overview can
+show the active filename before Immich acknowledges the upload. Verify one
+video in the selected album and read its complete original through the API
+before and after relaunch. Check the original's size and digest against
+`video.json` and the local identity, database row and transfer clock
+against the first launch. To compare the signed .NET worker and the Rust
+worker with this clip, add `--video "$out/video-media/prototype-camera.mp4"`
+to the reference command above.
+
 ### Pause and resume all three folder modes
 
 Run the extracted desktop in a private GNOME session with an empty profile.
