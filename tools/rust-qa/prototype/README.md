@@ -849,7 +849,9 @@ stopped. For a pre-move interruption, use `--change replacement` or
 bytes and time or a second external change to the album. With
 `--after-move --change return-after-move`, restore the album membership
 while the worker is stopped. Check the subsequent download and the independently
-edited recovery copy through a second restart.
+edited recovery copy through a second restart. Use `--after-move
+--change new-at-vacated-name` to add a different photo after expiry and
+check its own asset ID, album and single upload.
 
 `--upgrade-from` runs the interrupted scan with an older extracted worker
 and reopens its actual profile using the selected package. For an older

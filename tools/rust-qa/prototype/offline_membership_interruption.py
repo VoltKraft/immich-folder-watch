@@ -21,6 +21,8 @@ trial = runpy.run_path(str(Path(__file__).with_name("cold_album_membership.py"))
 ASSET, FIRST, SECOND = (trial[key] for key in ("ASSET", "FIRST", "SECOND"))
 KEY = trial["album"]["KEY"]
 RECOVERY = trial["album"]["RECOVERY"]
+NEW_PHOTO = trial["PHOTO"][:2] + b"\xff\xfe\x00\x09NewFile" + trial["PHOTO"][2:]
+NEW_ASSET = trial["CONTROL"]
 
 
 class DuplicatePeer(trial["album"]["Peer"]):
@@ -35,6 +37,10 @@ class DuplicatePeer(trial["album"]["Peer"]):
         body = part.get_payload(decode=True)
         digest = hashlib.sha256(body).hexdigest()
         self.server.mutations.append(["POST", self.path, digest])
+        if getattr(self.server, "accept_new", False) and body == NEW_PHOTO and part.get_filename() == "photo.jpg":
+            assert NEW_ASSET not in self.server.assets
+            self.server.assets[NEW_ASSET] = dict(name="photo.jpg", bytes=body, albums=set(), trashed=False)
+            return self.reply(201, {"id": NEW_ASSET, "status": "created"})
         if body != self.server.assets[ASSET]["bytes"] or part.get_filename() != "photo.jpg":
             return self.reply(400, {})
         return self.reply(200, {"id": ASSET, "status": "duplicate"})
@@ -44,10 +50,10 @@ class DuplicatePeer(trial["album"]["Peer"]):
             return super().do_PUT()
         ids = json.loads(self.body()).get("ids")
         self.server.mutations.append(["PUT", self.path, ids])
-        if ids != [ASSET]:
+        if ids not in ([ASSET], [NEW_ASSET]) or ids[0] not in self.server.assets:
             return self.reply(400, {})
-        self.server.assets[ASSET]["albums"].add(FIRST)
-        return self.reply(200, [{"id": ASSET, "success": True}])
+        self.server.assets[ids[0]]["albums"].add(FIRST)
+        return self.reply(200, [{"id": ids[0], "success": True}])
 
 
 def interrupt(root, argv, env, *, after_move=False):
@@ -81,7 +87,7 @@ def interrupt(root, argv, env, *, after_move=False):
 def scan(argv, env, root, peer, *, retain=False, allow_download=False):
     proc = subprocess.run([*argv, "scan"], env=env, stdin=subprocess.DEVNULL,
                           capture_output=True, text=True, timeout=90)
-    assert not proc.returncode, (proc.returncode, proc.stdout, proc.stderr)
+    assert proc.returncode == int(retain), (proc.returncode, proc.stdout, proc.stderr)
     report = json.loads(proc.stdout)
     if retain:
         assert report["failed"] and any("photo.jpg" in err for err in report["errors"]), report
@@ -127,6 +133,31 @@ def restored_after_rename(argv, env, root, peer, before, edited):
     return dict(nextStart=first, expiry=expiry, afterRestoredMembership=settled, secondStart=again)
 
 
+def new_file_at_vacated_name(argv, env, root, peer, before):
+    # Complete the interrupted move before adding a genuinely new local photo.
+    recovered = scan(argv, env, root, peer)
+    assert recovered["state"]["local"] is None and recovered["state"]["recovery"] == before["local"]
+    assert recovered["memberships"] == [SECOND] and not recovered["mutations"]
+    expiry = wait_for_expiry(root)
+    local = root / "first/photo.jpg"
+    local.write_bytes(NEW_PHOTO)
+    added = trial["fingerprint"](local)
+    assert added["fileId"] != before["local"]["fileId"]
+    peer.accept_new = True
+    resumed = scan(argv, env, root, peer)
+    again = scan(argv, env, root, peer)
+    expected = [["POST", "/api/assets", added["sha256"]], ["PUT", f"/api/albums/{FIRST}/assets", [NEW_ASSET]]]
+    for step in (resumed, again):
+        state = step["state"]
+        assert state["local"] == added and state["recovery"] == before["local"]
+        assert state["survivor"] == before["survivor"] and state["mappings"]["second"] == before["mappings"]["second"]
+        assert state["mappings"]["first"]["id"] == NEW_ASSET and state["mappings"]["first"]["status"] == 0
+        assert step["mutations"] == expected and step["memberships"] == [SECOND]
+    assert peer.assets[NEW_ASSET]["albums"] == {FIRST} and peer.assets[NEW_ASSET]["bytes"] == NEW_PHOTO
+    assert resumed["report"]["uploaded"] == 1 and again["report"]["uploaded"] == 0 and again["state"] == resumed["state"]
+    return dict(nextStart=recovered, expiry=expiry, afterNewLocalFile=resumed, secondStart=again)
+
+
 def compare(worker, root, previous, *, producer=None, after_move=False, expire=False, retain=False, change=None):
     with trial["receiver"](DuplicatePeer) as peer:
         argv, env = trial["prepare"](producer or worker, root, peer)
@@ -167,6 +198,9 @@ def compare(worker, root, previous, *, producer=None, after_move=False, expire=F
             peer.assets[ASSET]["albums"].add(FIRST)
             results = restored_after_rename([str(worker), *argv[1:]], env, root, peer, before, edited)
             return dict(change=change, trace=trace, before=before, afterKill=cut, editedRecovery=edited, **results)
+        if change == "new-at-vacated-name":
+            results = new_file_at_vacated_name([str(worker), *argv[1:]], env, root, peer, before)
+            return dict(change=change, trace=trace, before=before, afterKill=cut, **results)
         downtime = wait_for_expiry(root) if expire else None
         argv = [str(worker), *argv[1:]]
         first = scan(argv, env, root, peer, retain=retain)
@@ -214,7 +248,7 @@ def main():
     parser.add_argument("--wait-expiry", action="store_true", help="let the 120-second tombstone interval elapse before restart")
     parser.add_argument("--upgrade-from", type=Path, help="perform the scan that is interrupted with this older packaged worker")
     parser.add_argument("--expect-retained", action="store_true", help="require a visible refusal for an ambiguous older mapping")
-    parser.add_argument("--change", choices=("replacement", "restored-membership", "recovery-edit", "return-after-move"),
+    parser.add_argument("--change", choices=("replacement", "restored-membership", "recovery-edit", "return-after-move", "new-at-vacated-name"),
                         help="replace the local file, restore its album membership, or edit the relocated file while stopped")
     parser.add_argument("--temp-root", type=Path)
     parser.add_argument("--output", type=Path, required=True)
@@ -223,7 +257,7 @@ def main():
         parser.error("this debugger observation requires native Linux x64")
     if args.previous and (args.upgrade_from or args.after_move or args.change) or args.expect_retained and (not args.upgrade_from or args.after_move):
         parser.error("Use --previous for a pre-move failure and --expect-retained only for a pre-move upgrade.")
-    if args.change and args.after_move != (args.change in ("recovery-edit", "return-after-move")):
+    if args.change and args.after_move != (args.change in ("recovery-edit", "return-after-move", "new-at-vacated-name")):
         parser.error("Use --after-move for editing the recovered file and a pre-move interruption for the other changes.")
     worker = args.worker.resolve(strict=True)
     producer = args.upgrade_from.resolve(strict=True) if args.upgrade_from else worker
