@@ -76,11 +76,13 @@ def peer(port, identifier):
             thread.join()
 
 
-def wpf_visit(server, expected, verified):
+def wpf_visit(server, expected, verified, *, fresh=False, after_start=None):
     assert digest(APP) == WPF_HASH
     process = subprocess.Popen([APP], cwd=APP.parent)
     receipt = AREA / f'wpf-quit-{process.pid}.json'
     try:
+        if after_start is not None:
+            after_start(process)
         deadline = time.monotonic() + 55
         while time.monotonic() < deadline:
             if process.poll() is not None:
@@ -104,9 +106,11 @@ def wpf_visit(server, expected, verified):
         if not times(int(process._handle), *(byref(stamp) for stamp in stamps)):
             raise WinError()
         born = stamps[0].dwHighDateTime << 32 | stamps[0].dwLowDateTime
+        quit_script = AREA / HERE.relative_to(DISC) / 'quit.ps1'
         completed = subprocess.run([AREA / 'powershell/pwsh.exe', '-NoProfile', '-NonInteractive', '-STA',
-                                    '-ExecutionPolicy', 'RemoteSigned', '-File', AREA / HERE.relative_to(DISC) / 'quit.ps1',
-                                    '-ProcessId', str(process.pid), '-Created', str(born), '-Evidence', receipt],
+                                    '-ExecutionPolicy', 'RemoteSigned', '-File', quit_script,
+                                    '-ProcessId', str(process.pid), '-Created', str(born), '-Evidence', receipt,
+                                    *(['-FreshDesktop'] if fresh else [])],
                                    capture_output=True, text=True, timeout=50)
         if completed.returncode:
             raise RuntimeError(completed.stderr[-1800:])
@@ -120,24 +124,32 @@ def wpf_visit(server, expected, verified):
     return result
 
 
-def seed():
+def seed(*, installed_worker=None, powershell_zip=None, extracted_powershell=None):
     assert not SOURCE.exists() and digest(APP) == WPF_HASH
+    if installed_worker is not None:
+        AREA.parent.mkdir(exist_ok=True)
     AREA.mkdir()
     MEDIA.mkdir()
     (AREA / 'pair').mkdir()
-    shutil.copyfile(DISC / WORKER.name, WORKER)
-    with zipfile.ZipFile(DISC / 'powershell.zip') as archive:
-        archive.extractall(AREA / 'powershell')
+    shutil.copyfile(installed_worker or DISC / WORKER.name, WORKER)
+    if extracted_powershell is not None:
+        extracted_powershell.rename(AREA / 'powershell')
+    else:
+        with zipfile.ZipFile(powershell_zip or DISC / 'powershell.zip') as archive:
+            archive.extractall(AREA / 'powershell')
     for path in (HERE / 'quit.ps1', PROTO.parent / 'windows-msi-interop/reverse/quit-source.ps1',
                  DISC / 'packaging/windows/Test-InstalledUpgrade.ps1'):
         target = AREA / path.relative_to(DISC)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, target)
+        assert digest(target) == digest(path)
     first = MEDIA / 'from-dotnet.jpg'
     first.write_bytes(ORIGINAL)
     with peer(0, 'old-wpf-asset') as server:
         setup = AREA / 'setup'
         draft = invoke(setup, 'describe')
+        if installed_worker is not None:
+            draft['logging'] = dict(draft['logging'], target='file', logDirectory=str(AREA / 'logs'), level='Information')
         saved = invoke(setup, 'save', payload=dict(draft, serverUrl=f'http://127.0.0.1:{server.server_port}/api',
                        allowInsecureHttp=True, apiKey=FIXTURE['KEY'], batchIntervalSeconds=1,
                        sources=[{'path': str(MEDIA), 'mode': 'uploadAll', 'extensions': ['.jpg']}]))
@@ -146,11 +158,13 @@ def seed():
         assert not (SOURCE / 'sync-state.db').exists()
         def committed():
             return [r['asset_id'] for r in rows(SOURCE, stopped=False)['sync_entries']] == ['old-wpf-asset']
-        session = wpf_visit(server, [ORIGINAL], committed)
+        session = wpf_visit(server, [ORIGINAL], committed, fresh=installed_worker is not None)
         before = rows(SOURCE, stopped=True)
         assert len(before['sync_account_status']) == 1 and len(before['sync_entries']) == 1
         results = dict(port=server.server_port, wpf=session, before=before, files=fingerprints(),
                        revision=saved['revision'], mediaIdentity=first.stat().st_ino, workerSha256=digest(WORKER))
+        if installed_worker is not None:
+            results['uploads'] = [hashlib.sha256(body).hexdigest() for body in server.uploads]
     (AREA / 'seed.json').write_text(json.dumps(results), encoding='utf-8')
     return results
 

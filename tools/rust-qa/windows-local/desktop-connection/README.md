@@ -111,3 +111,42 @@ Compare the peer's original and album after both editor exits with the
 guest's saved asset ID, original bytes, NTFS identity and transfer time.
 The reopened Overview must show one unchanged file. Keep the final host
 server report with the guest's `result.json` and `installation.json`.
+
+## Guided switch from installed WPF and return
+
+Use the fresh 2 GiB desktop to exercise the installed 3.0.4 application, its
+removal, the portable editor's guided profile switch and the return to WPF.
+From the repository root, reuse the ISO, embedded Python and Rust ZIP/receipt
+arguments above:
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial guided-handover --storage ram-zstd \
+  --msi artifacts/rust/legacy-installer-inputs/v3.0.4/immich-folder-watch-3.0.4-win-x64.msi \
+  --powershell artifacts/rust/local-windows-server-2025-x64/tool-inputs/PowerShell-7.7.0-win-x64.zip
+```
+
+The host verifies the MSI against the recorded release digest and places it
+on its own permanently read-only DVD. The Windows provisioning account installs
+the release with Windows Installer. The standard account runs the installed WPF
+and packaged Rust applications in its Explorer session. When the [observer](../../prototype/shipping-handover/windows/fresh_guided.py)
+is ready, create an empty `load-observer` file in the installer's printed
+scratch directory. The supervisor hashes the sources listed in
+[guided-observer.json](guided-observer.json) and inserts the complete job DVD.
+It records the package, PowerShell and disc digests in `inputs.json`.
+The guest checks each member before proceeding. Its HTTP peer uses guest
+loopback. This trial has a 50-minute upper bound.
+
+The standard observer closes all product processes before requesting ordinary
+uninstall and reinstall. A SYSTEM task checks two fixed marker filenames in
+order. It ignores their contents, uses the pinned release DVD and records
+the Windows Installer exit, product state, installed executable digest, MSI
+log digest and Authenticode status in the administrator-owned runtime
+directory. The session sends the three MSI receipts separately over COM1,
+followed by the original UTF-8 bytes from the desktop observer. The host
+checks the MSI records against the observer's copies. This preserves the
+seven fractional digits of the account clock in each transfer record.
+An observer retry resumes the successful guided phases on the same NTFS
+volume. Read the native startup, import, transfer and return results together
+with the installation receipt, guest shutdown and RAM-disk cleanup.

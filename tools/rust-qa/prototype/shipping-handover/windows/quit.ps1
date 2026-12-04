@@ -2,13 +2,17 @@
 # Select the installed release's ordinary Quit command on its verified WPF window.
 param([Parameter(Mandatory)][int]$ProcessId,
       [Parameter(Mandatory)][long]$Created,
-      [Parameter(Mandatory)][string]$Evidence)
+      [Parameter(Mandatory)][string]$Evidence,
+      [switch]$FreshDesktop)
 $ErrorActionPreference = 'Stop'
 $process = [Diagnostics.Process]::GetProcessById($ProcessId)
 $null = $process.SafeHandle
 try {
-    if ($env:COMPUTERNAME -ine 'IFW-QA25' -or $env:USERNAME -ine 'ifw-test' -or
-        $env:SESSIONNAME -ine 'Console' -or $process.HasExited -or
+    $account = if ($FreshDesktop) { 'IFW-DESKTOP-QA\ifw-ui' } else { 'IFW-QA25\ifw-test' }
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    if ($id.Name -ine $account -or [Security.Principal.WindowsPrincipal]::new($id).IsInRole(
+            [Security.Principal.WindowsBuiltInRole]::Administrator) -or
+        $process.SessionId -eq 0 -or (-not $FreshDesktop -and $env:SESSIONNAME -ine 'Console') -or $process.HasExited -or
         $process.SessionId -ne [Diagnostics.Process]::GetCurrentProcess().SessionId -or
         $process.StartTime.ToUniversalTime().ToFileTimeUtc() -ne $Created -or
         $process.MainModule.FileName -ine 'C:\Program Files\Immich Folder Watch\bin\ImmichFolderWatch.exe' -or
@@ -41,6 +45,10 @@ public static class HandoverTray {
     [uint32]$owner = 0
     $thread = [HandoverTray]::GetWindowThreadProcessId($root,[ref]$owner)
     if ($root -eq [IntPtr]::Zero -or $thread -eq 0 -or $owner -ne $ProcessId) { throw 'Missing original WPF window.' }
+    if ($FreshDesktop) {
+        $shell = New-Object -ComObject WScript.Shell
+        $null = $shell.AppActivate($ProcessId)
+    }
     $receiver = [HandoverTray]::Receiver()
     if (-not [InstalledQuitReceiver]::Matches($receiver,[uint32]$ProcessId,$thread)) {
         throw "WPF tray receiver or active input desktop mismatch (window=$root, receiver=$receiver, thread=$thread)."

@@ -33,6 +33,15 @@ try {
                preparationMediumAbsent=$true; logonCleanup=$true}
     $port.WriteLine('IFW-DESKTOP READY ' + ($ready | ConvertTo-Json -Compress))
     $test = $media | Where-Object VolumeLabel -eq 'IFWGUIJOB'
+    if (-not $test -and 'IFWGUIWAIT' -in $media.VolumeLabel) {
+        $until = [DateTime]::UtcNow.AddMinutes(12)
+        do {
+            $test = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' -and $_.IsReady -and $_.VolumeLabel -eq 'IFWGUIJOB' }
+            if ($test) { break }
+            Start-Sleep 1
+        } until ([DateTime]::UtcNow -gt $until)
+    }
+    if (-not $test) { throw 'The verified desktop observer DVD was not supplied.' }
     $jobs = $test.RootDirectory.FullName
     function Confirm-Disc([string]$jobs) {
         $manifest = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
@@ -47,6 +56,7 @@ try {
     $entry = switch ($job.mode) {
         'connection-history' { 'connection_history_ui.py' }
         'real-immich' { 'real_immich_guest.py' }
+        'guided-handover' { 'fresh_guided.py' }
         default { throw 'Unknown desktop trial.' }
     }
     $work = 'C:\ifw-ui'
@@ -66,7 +76,7 @@ try {
         $process = [Diagnostics.Process]::Start($native)
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        $timeout = if ($job.mode -eq 'real-immich') { 900000 } else { 360000 }
+        $timeout = if ($job.mode -in 'real-immich','guided-handover') { 900000 } else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($process.ExitCode) {
             $errorText = $stderr.GetAwaiter().GetResult()
@@ -92,6 +102,12 @@ try {
         break
     }
     $bytes = [IO.File]::ReadAllBytes($output)
+    if ($job.mode -eq 'guided-handover') {
+        foreach ($stage in 'install','remove','reinstall') {
+            $receipt = [IO.File]::ReadAllText(('C:\ifw-runtime\msi-'+$stage+'.json'))
+            $port.WriteLine('IFW-DESKTOP MSI '+$receipt)
+        }
+    }
     if ($bytes.Length -gt 131072) { throw 'Unexpected UI result size.' }
     $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
 } catch {

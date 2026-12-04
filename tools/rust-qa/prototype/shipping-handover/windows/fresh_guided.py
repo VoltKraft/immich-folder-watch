@@ -1,0 +1,282 @@
+"""Switch one disposable NTFS console from installed WPF to the guided Rust desktop and back."""
+import argparse
+import ctypes
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import runpy
+import shutil
+import sys
+import time
+import uuid
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+GUIDED = runpy.run_path(str(HERE / 'guided_import.py'))
+TRIAL = GUIDED['TRIAL']
+AREA, SOURCE, MEDIA = (TRIAL[k] for k in ('AREA', 'SOURCE', 'MEDIA'))
+DEST, ACTIVE = GUIDED['DEST'], GUIDED['DEST'] / 'active'
+WORK = Path(r'C:\ifw-ui')
+RUNTIME = Path(r'C:\ifw-runtime')
+STATE = WORK / 'guided-receipts'
+MSI = '419938c3fec0c113bf0f33dbf1a9bd4a6748df1e7930acb20fec5fc3f265a187'
+PWSH = '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f'
+WITNESS = b'third original uploaded only by the reinstalled .NET worker\n'
+WITNESS_PATH = MEDIA / 'after-return.jpg'
+
+
+def saved(stage, run):
+    """Keep passed phases available for an observer-DVD retry in the same disposable guest."""
+    path = STATE / (stage + '.json')
+    if path.exists():
+        return json.loads(path.read_bytes())
+    value = run()
+    temp = path.with_suffix('.tmp')
+    temp.write_text(json.dumps(value), encoding='utf-8')
+    temp.replace(path)
+    return value
+
+
+def retain(*paths):
+    """Preserve files produced by an interrupted phase in this test account."""
+    for path in paths:
+        if path.exists():
+            path.rename(STATE / (path.name + '-' + uuid.uuid4().hex))
+
+
+def msi(stage):
+    result = RUNTIME / ('msi-' + stage + '.json')
+    if not result.exists() and stage in ('remove', 'reinstall'):
+        (WORK / ('msi-' + stage + '.request')).touch(exist_ok=True)
+    end = time.monotonic() + 160
+    while not result.exists():
+        failure = result.with_name('msi-' + stage + '-error.txt')
+        if failure.exists():
+            raise RuntimeError(f'{stage} MSI: ' + failure.read_text(encoding='utf-8-sig'))
+        if time.monotonic() >= end:
+            raise TimeoutError(f'Missing {stage} MSI receipt')
+        time.sleep(.25)
+    data = json.loads(result.read_bytes())
+    assert data['stage'] == stage and data['exitCode'] == 0 and data['msiSha256'] == MSI
+    assert data['imagePresent'] is (stage != 'remove')
+    if stage == 'remove':
+        assert data['productState'] == -1 and data['wpfSha256'] in (None, {})
+    else:
+        assert data['productState'] == 5 and data['wpfSha256'] == TRIAL['WPF_HASH']
+    return data
+
+
+def bodies(server):
+    return [hashlib.sha256(data).hexdigest() for data in server.uploads]
+
+
+def clock(rows):
+    return rows['sync_account_status'][0]['last_successful_sync_utc']
+
+
+def existing_powershell(archive):
+    reused = STATE / 'verified-powershell'
+    if not reused.exists() and (AREA / 'powershell').is_dir():
+        (AREA / 'powershell').rename(reused)
+    if not reused.exists():
+        return None
+    with zipfile.ZipFile(archive) as source:
+        for entry in source.infolist():
+            if entry.is_dir():
+                continue
+            with source.open(entry) as stream:
+                assert TRIAL['digest'](reused / entry.filename) == hashlib.file_digest(stream, 'sha256').hexdigest()
+    return reused
+
+
+def visible_clock(process, stamp):
+    script = """
+    Add-Type -AssemblyName UIAutomationClient
+    Add-Type -AssemblyName UIAutomationTypes
+    $app=Get-Process -Id ([int]$env:IFW_WPF_PID)
+    $expected=([DateTimeOffset]::Parse($env:IFW_WPF_STAMP,[Globalization.CultureInfo]::InvariantCulture)).ToLocalTime().ToString('dd.MM.yyyy HH:mm:ss')
+    $until=(Get-Date).AddSeconds(8)
+    $found=$null
+    do {
+        $app.Refresh()
+        if($app.HasExited){throw 'The observed WPF process exited'}
+        if($app.MainWindowHandle -ne 0){
+            $root=[Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+            $condition=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$expected)
+            foreach($node in $root.FindAll([Windows.Automation.TreeScope]::Descendants,$condition)){
+                $v=$node.Current
+                if($v.ProcessId -eq $app.Id -and -not $v.IsOffscreen -and $v.ControlType -eq [Windows.Automation.ControlType]::Text){
+                    $found=$v.Name
+                    break
+                }
+            }
+        }
+        if(-not $found){Start-Sleep -Milliseconds 150}
+    } until($found -or (Get-Date) -ge $until)
+    @{pid=$app.Id;expected=$expected;text=$found;hwnd=$app.MainWindowHandle.ToInt64()} | ConvertTo-Json -Compress
+    """
+    return TRIAL['WINDOWS']['run_ps'](script, env=dict(os.environ, IFW_WPF_PID=str(process.pid), IFW_WPF_STAMP=stamp))
+
+
+def seal(seed, editor):
+    # An unconfirmed entry/retry runs on the same stopped donor with an empty import destination.
+    assert TRIAL['fingerprints']() == seed['files'] and not TRIAL['APP'].exists()
+    retain(DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT'], GUIDED['PHOTO'])
+    with TRIAL['peer'](seed['port'], 'guided-rust-asset') as server:
+        imported = GUIDED['observe']('confirm', editor, clock(seed['before']))
+        rows = TRIAL['rows'](ACTIVE, stopped=True)
+        old, new = rows['sync_entries']
+        assert old == seed['before']['sync_entries'][0]
+        assert (new['relative_path'], new['asset_id']) == ('guided-rust.jpg', 'guided-rust-asset')
+        assert clock(rows) > clock(seed['before']) and server.uploads == [GUIDED['NEW']]
+        uploads = {'import': bodies(server)}
+        server.uploads.clear()
+        reopened = GUIDED['observe']('reopen', editor, clock(rows))
+        again = TRIAL['rows'](ACTIVE, stopped=True)
+        assert rows == again and not server.uploads
+        uploads['reopen'] = bodies(server)
+        scan, receipt = TRIAL['invoke'](DEST, 'scan', '--checkpoint')
+        assert scan['unchanged'] == 2 and not any(scan[k] for k in ('uploaded','downloaded','pending','failed'))
+        assert not server.uploads
+        uploads['checkpoint'] = bodies(server)
+    claim = json.loads(GUIDED['CLAIM'].read_bytes())
+    claim_hash = TRIAL['digest'](GUIDED['CLAIM'])
+    assert claim == json.loads((DEST / 'legacy-import.json').read_bytes())
+    assert claim['destination'] == str(DEST) and claim['source'] == str(SOURCE)
+    assert imported['pid'] != reopened['pid'] and all(claim_hash in ui['watcher']['command'] for ui in (imported, reopened))
+    checkpoint = receipt['checkpoint']
+    sequences = sorted(int(p.name.removeprefix('ifw-backup-'), 16) for p in (DEST / 'backups').glob('ifw-backup-*'))
+    assert int(checkpoint['sequence']) == sequences[-1]
+    restored = TRIAL['invoke'](DEST, 'restore-copy', checkpoint['sequence'])['restoredCopy']
+    copy = Path(restored['directory']).resolve(strict=True)
+    assert copy == DEST / f"ifw-restored-{sequences[-1]:016x}"
+    for file, key in (('config.yaml', 'configSha256'), ('sync-state.db', 'databaseSha256')):
+        assert TRIAL['digest'](copy / file) == restored[key] == checkpoint[key]
+    restored_rows = TRIAL['rows'](copy, stopped=True)
+    assert restored_rows == rows and TRIAL['fingerprints']() == seed['files'] and not GUIDED['DEFAULT'].exists()
+    return dict(imported=imported, reopened=reopened, rustRows=rows, reopenedRows=again, restoredRows=restored_rows,
+                claim=claim, claimSha256=claim_hash, checkpoint=checkpoint, checkpointSequences=list(map(str, sequences)),
+                restoredCopy=restored, uploads=uploads, photo=GUIDED['photo'](GUIDED['PHOTO']))
+
+
+def returned_visit(seed, initial, *, add_witness):
+    logs = AREA / 'logs'
+    offsets = {p: p.stat().st_size for p in logs.glob('immich-folder-watch-*.log')}
+    observation = {}
+    with TRIAL['peer'](seed['port'], 'after-return-id') as server:
+        def watch_start(process):
+            expected = f'Persistent reconciliation for uploadAll queued 0 changed file(s) from {MEDIA}.'
+            end = time.monotonic() + 60
+            while process.poll() is None and time.monotonic() < end:
+                for file in logs.glob('immich-folder-watch-*.log'):
+                    with file.open('rb') as current:
+                        current.seek(offsets.get(file, 0))
+                        lines = current.read().decode('utf-8-sig', 'replace').splitlines()
+                    for line in lines:
+                        if line.endswith(expected):
+                            live = TRIAL['rows'](SOURCE, stopped=False)
+                            assert live == initial and not server.uploads
+                            observation.update(initialScan=line, rows=live, visibleClock=visible_clock(process, clock(live)))
+                            if add_witness:
+                                with WITNESS_PATH.open('xb') as photo:
+                                    photo.write(WITNESS)
+                            return
+                time.sleep(.2)
+            raise RuntimeError(f'No completed WPF startup scan in this session (exit {process.poll()})')
+
+        def committed():
+            current = TRIAL['rows'](SOURCE, stopped=False)
+            if not add_witness:
+                return current == initial
+            entries = current['sync_entries']
+            return (entries[:-1] == initial['sync_entries'] and entries[-1]['asset_id'] == 'after-return-id'
+                    and entries[-1]['relative_path'] == WITNESS_PATH.name and clock(current) > clock(initial))
+
+        ui = TRIAL['wpf_visit'](server, [WITNESS] if add_witness else [], committed, fresh=True, after_start=watch_start)
+        return dict(ui=dict(ui, initialScan=observation['initialScan'], visibleClock=observation['visibleClock']), before=observation['rows'],
+                    after=TRIAL['rows'](SOURCE, stopped=True), uploads=bodies(server))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('editor', type=Path)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    if (sys.platform != 'win32' or platform.machine().upper() != 'AMD64' or ctypes.windll.shell32.IsUserAnAdmin()
+            or os.environ.get('USERNAME', '').lower() != 'ifw-ui' or os.environ.get('COMPUTERNAME', '').lower() != 'ifw-desktop-qa'):
+        parser.error('Use the native disposable desktop as its standard test user.')
+    editor = args.editor.resolve(strict=True)
+    worker = editor.with_name(TRIAL['WINDOWS']['WORKER'])
+    assert editor.parent == WORK / 'app' and editor.name == TRIAL['WINDOWS']['GUI'] and args.output.parent == WORK
+    disk = TRIAL['DISC']
+    spec = json.loads((disk / 'manifest.json').read_bytes())
+    revision = editor.with_name('REVISION.txt').read_text(encoding='ascii').strip()
+    hashes = {p.name: TRIAL['digest'](p) for p in (editor, worker)}
+    assert spec['mode'] == 'guided-handover' and spec['sourceRevision'] == revision and spec['packageExecutables'] == hashes
+    descriptor = dict(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=hashes)
+    if not STATE.exists():
+        assert not any(p.exists() for p in (SOURCE, AREA, DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT']))
+        STATE.mkdir()
+    assert saved('package', lambda: descriptor) == descriptor
+    installation = msi('install')
+
+    def create_donor():
+        powershell_zip = STATE / 'powershell.zip'
+        if not powershell_zip.exists():
+            shutil.copyfile(disk / 'powershell.zip', powershell_zip)
+        assert TRIAL['digest'](powershell_zip) == PWSH
+        reused = existing_powershell(powershell_zip)
+        retain(SOURCE, AREA)
+        return TRIAL['seed'](installed_worker=worker, powershell_zip=powershell_zip, extracted_powershell=reused)
+
+    seed = saved('seed', create_donor)
+    original = GUIDED['photo'](MEDIA / 'from-dotnet.jpg')
+    assert original['ntfsId'] == seed['mediaIdentity'] and seed['workerSha256'] == hashes[worker.name]
+
+    def reject():
+        assert TRIAL['fingerprints']() == seed['files'] and TRIAL['digest'](TRIAL['APP']) == TRIAL['WPF_HASH']
+        with TRIAL['peer'](seed['port'], 'unexpected') as server:
+            ui = GUIDED['observe']('reject', editor, clock(seed['before']), quit_on_refusal=True)
+            assert not server.uploads and not any(p.exists() for p in (DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT']))
+            assert TRIAL['fingerprints']() == seed['files']
+            return dict(ui=ui, uploads=bodies(server))
+
+    rejection = saved('rejection', reject)
+    removal = msi('remove')
+    switched = saved('rust', lambda: seal(seed, editor))
+    reinstalled = msi('reinstall')
+    retained = AREA / 'original-shipping-profile'
+
+    def return_to_wpf():
+        assert TRIAL['digest'](TRIAL['APP']) == TRIAL['WPF_HASH']
+        if not retained.exists():
+            assert TRIAL['fingerprints']() == seed['files']
+            SOURCE.rename(retained)
+        retain(SOURCE, WITNESS_PATH)
+        shutil.copytree(switched['restoredCopy']['directory'], SOURCE)
+        return returned_visit(seed, switched['restoredRows'], add_witness=True)
+
+    returned = saved('returned', return_to_wpf)
+    reopened = returned_visit(seed, returned['after'], add_witness=False)
+    donor_after = {name:[(retained / name).stat().st_ino,TRIAL['digest'](retained / name)] for name in seed['files']}
+    assert donor_after == seed['files'] and TRIAL['rows'](retained, stopped=True) == seed['before']
+    assert switched['rustRows'] == TRIAL['rows'](ACTIVE, stopped=True)
+    assert original == GUIDED['photo'](MEDIA / 'from-dotnet.jpg') and switched['photo'] == GUIDED['photo'](GUIDED['PHOTO'])
+    report = dict(**descriptor, standardUser=True, architecture=platform.machine(), wpfSha256=TRIAL['digest'](TRIAL['APP']),
+                  source=str(SOURCE), destination=str(DEST), msi=dict(install=installation, remove=removal, reinstall=reinstalled),
+                  donorBefore=seed['files'], donorAfter=donor_after, claim=switched['claim'], claimSha256=switched['claimSha256'],
+                  checkpoint=switched['checkpoint'], checkpointSequences=switched['checkpointSequences'], restoredCopy=switched['restoredCopy'],
+                  rust=dict(rejected=rejection['ui'], imported=switched['imported'], reopened=switched['reopened']),
+                  wpf=dict(seed=seed['wpf'], returned=returned['ui'], reopened=reopened['ui']),
+                  rows=dict(seed=seed['before'], rust=switched['rustRows'], reopened=switched['reopenedRows'], restored=switched['restoredRows'],
+                            wpfBeforeWitness=returned['before'], returned=returned['after'], wpfReopened=reopened['after']),
+                  photos={'seed':original, 'rust':switched['photo'], 'return':GUIDED['photo'](WITNESS_PATH)},
+                  uploads={'seed':seed['uploads'], 'reject':rejection['uploads'], **switched['uploads'],
+                           'return':returned['uploads'], 'wpfReopen':reopened['uploads']})
+    args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+
+
+if __name__ == '__main__':
+    main()

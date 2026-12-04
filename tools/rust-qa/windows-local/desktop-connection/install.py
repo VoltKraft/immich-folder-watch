@@ -33,6 +33,9 @@ UI_FILES = ('windows_editor.py', 'worker_flow.py', 'shipping-handover/windows/co
 IMMICH_FILES = ('windows_editor.py', 'windows_guest.py', 'shipping-handover/windows/real_immich_guest.py',
                 'shipping-handover/windows/real_immich.ps1', 'shipping-handover/windows/launch_controls.ps1',
                 'shipping-handover/windows/first_immich_controls.ps1')
+REPO = QA.parents[2]
+MSI_SHA = '419938c3fec0c113bf0f33dbf1a9bd4a6748df1e7930acb20fec5fc3f265a187'
+PWSH_SHA = '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f'
 
 
 def write_json(path, value):
@@ -69,6 +72,21 @@ def answer(seed, compact):
 
 def observer_files(job, trial, output):
     files = {}
+    if trial == 'guided-handover':
+        names = json.loads((HERE / 'guided-observer.json').read_bytes())
+        for name in names:
+            path = Path(name)
+            source = (REPO / path).resolve(strict=True)
+            if (path.is_absolute() or '..' in path.parts or not source.is_relative_to(REPO)
+                    or not (source.suffix in ('.py','.ps1') and source.is_relative_to(QA)
+                            or name in ('tools/rust-qa/windows-msi-interop/reverse/quit-source.ps1',
+                                        'packaging/windows/Test-InstalledUpgrade.ps1'))):
+                raise ValueError(f'Unexpected guided observer member {name}')
+            dest = job/path
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(source,dest)
+            files[name] = bootstrap.digest(dest)
+        return files
     for source in IMMICH_FILES if trial == 'real-immich' else UI_FILES:
         name = 'tools/rust-qa/prototype/' + source
         destination = job / name
@@ -93,7 +111,7 @@ def manifest(inputs, files):
                 files=files)
 
 
-def prepare(root, iso, python, package, receipt_file, mode, trial, output):
+def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -102,6 +120,18 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output):
     seed = root / 'seed'
     seed.mkdir()
     answer(seed, mode == 'qcow2')
+    if trial == 'guided-handover':
+        release = json.loads((REPO/'tools/RustCompatibilityOracle/installed/release.json').read_bytes())['assets']['windows-x64']
+        if (msi.stat().st_size != release['bytes'] or bootstrap.digest(msi) != release['sha256']
+                or release['sha256'] != MSI_SHA or bootstrap.digest(powershell) != PWSH_SHA):
+            raise ValueError('Different archived release MSI or PowerShell x64 editor observer.')
+        with tempfile.TemporaryDirectory(dir=root) as temp:
+            release_dir = Path(temp)
+            shutil.copyfile(msi,release_dir/'shipping.msi')
+            make_dvd(root/'shipping.iso','IFWMSI304',release_dir)
+        shipping = dict(msiSha256=MSI_SHA,bytes=release['bytes'],asset=release['id'],
+                        discSha256=bootstrap.digest(root/'shipping.iso'),powershellSha256=PWSH_SHA)
+        shutil.copyfile(HERE/'shipping_msi.ps1',seed/'shipping_msi.ps1')
     shutil.copyfile(python, seed / 'python.zip')
     for script in ('provision.ps1', 'session.ps1', 'clear-logon.ps1'):
         shutil.copyfile(HERE / script, seed / script)
@@ -128,19 +158,36 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output):
         raise ValueError('Different source revision in the package.')
     if trial == 'real-immich':
         (output / 'sample.png').write_bytes(runpy.run_path(str(QA / 'immich_server.py'))['png']())
-    files.update(observer_files(job, trial, output))
+    if trial == 'guided-handover':
+        shutil.copyfile(powershell,job/'powershell.zip')
+        files['powershell.zip'] = bootstrap.digest(job/'powershell.zip')
+        if files['powershell.zip'] != PWSH_SHA:
+            raise ValueError('Unexpected copy of the archived PowerShell runtime.')
+    else:
+        files.update(observer_files(job, trial, output))
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
-    write_json(job / 'manifest.json', manifest(inputs, files))
-    inputs['manifestSha256'] = bootstrap.digest(job / 'manifest.json')
-    make_dvd(root / 'job.iso', 'IFWGUIJOB', job)
-    inputs['observerDiscSha256'] = bootstrap.digest(root / 'job.iso')
-    shutil.rmtree(job)
+    if trial == 'guided-handover':
+        inputs['shipping'] = shipping
+        with tempfile.TemporaryDirectory(dir=root) as temp:
+            (Path(temp)/'waiting.txt').write_text('Waiting for the guided observer disc.\n')
+            make_dvd(root / 'job.iso', 'IFWGUIWAIT', Path(temp))
+    else:
+        seal_job(root, inputs, 'job.iso')
     if mode == 'qcow2':
         subprocess.run(['qemu-img', 'create', '-f', 'qcow2', root / 'system.qcow2', '42G'], check=True)
     shutil.copyfile(bootstrap.FIRMWARE / 'OVMF_VARS_4M.qcow2', root / 'uefi.qcow2')
     return inputs
+
+
+def seal_job(root, inputs, name):
+    job = root / 'job'
+    write_json(job/'manifest.json',manifest(inputs,inputs['files']))
+    inputs['manifestSha256'] = bootstrap.digest(job/'manifest.json')
+    make_dvd(root/name,'IFWGUIJOB',job)
+    inputs['observerDiscSha256'] = bootstrap.digest(root/name)
+    shutil.rmtree(job)
 
 
 class Monitor(bootstrap.Monitor):
@@ -178,6 +225,9 @@ def launch(root, iso, max_file, drive, trial):
     if trial == 'real-immich':
         args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
                      '-device', 'isa-serial,index=2,irq=5,chardev=immich'])
+    if trial == 'guided-handover':
+        args.extend(['-drive','if=none,id=shipping,format=raw,media=cdrom,readonly=on,file=shipping.iso',
+                     '-device','ide-cd,id=shipping-disc,drive=shipping,bus=ide.4'])
     # The supervisor owns this foreground helper and its private process group.
     # Losing the helper does not release the QEMU copy of the slot lock.
     synced, ready = os.pipe()
@@ -262,6 +312,12 @@ def validate_result(inputs, desktop, result):
                 or '1 uploaded' not in first['ui']['overview'] or '0 uploaded' not in restarted['ui']['overview']
                 or '1 unchanged' not in restarted['ui']['overview']):
             raise RuntimeError('The real Immich trial did not confirm the same transfer after restart.')
+    if inputs['trial'] == 'guided-handover':
+        for stage in ('install','remove','reinstall'):
+            receipt = result['msi'][stage]
+            if (receipt['msiSha256'] != MSI_SHA or receipt['exitCode'] != 0
+                    or receipt['imagePresent'] != (stage != 'remove')):
+                raise RuntimeError(f'Missing successful shipping MSI {stage} operation.')
 
 
 def serial_records(root):
@@ -282,6 +338,8 @@ def serial_records(root):
 def save_result(output, inputs, stats, details):
     result = json.loads(base64.b64decode(details, validate=True))
     validate_result(inputs, stats['desktop'], result)
+    if inputs['trial'] == 'guided-handover' and result['msi'] != stats.get('shippingReceipts'):
+        raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     write_json(output/'result.json', result)
     stats['uiResultAccepted'] = True
     return result
@@ -381,6 +439,14 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     if guard.returncode or not exited(pid):
                         raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
                 for phase, details in serial_records(root):
+                    if phase == b'MSI' and inputs['trial'] == 'guided-handover':
+                        record = json.loads(details)
+                        stage = record['stage']
+                        if stage not in ('install','remove','reinstall'):
+                            raise ValueError('Unexpected shipping MSI receipt.')
+                        receipts = stats.setdefault('shippingReceipts',{})
+                        if receipts.setdefault(stage,record) != record:
+                            raise RuntimeError('The shipping MSI receipt changed during the trial.')
                     if phase in (b'PROVISION', b'RESTART', b'READY'):
                         stats['lastPhase'] = phase.decode()
                     if phase == b'RELEASE-SEED' and not stats.get('seedEjected'):
@@ -430,12 +496,21 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                                for event in stats['shutdownEvents']):
                         raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
                     return
-                if elapsed >= 35*60 or (stop and time.monotonic()-stop>105):
+                limit = 50*60 if inputs['trial'] == 'guided-handover' else 35*60
+                if elapsed >= limit or (stop and time.monotonic()-stop>105):
                     raise TimeoutError('The bounded setup or shutdown time expired.')
                 if elapsed >= next_screen and 'desktop' not in stats and not stop:
                     monitor.call('screendump',{'filename': str(root/'screen.ppm')})
                     next_screen = elapsed+20
                 retry = root / 'retry-ui'
+                load_observer = root / 'load-observer'
+                if inputs['trial'] == 'guided-handover' and load_observer.exists() and 'observerDiscSha256' not in inputs:
+                    load_observer.unlink()
+                    inputs['files'].update(observer_files(root/'job', inputs['trial'], output))
+                    seal_job(root,inputs,'guided.iso')
+                    monitor.call('blockdev-change-medium',{'id':'retry-disc','filename':str(root/'guided.iso'),
+                                                          'format':'raw','read-only-mode':'read-only'})
+                    write_json(output/'inputs.json',inputs)
                 failures = stats.get('observerFailures',{})
                 supplied = stats.setdefault('retryInputs',{})
                 next_attempt = str(len(supplied)+2)
@@ -478,9 +553,13 @@ def main():
     for name in ('windows_iso','python_zip','package','receipt','output'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--storage', choices=('qcow2','ram-zstd'), default='qcow2')
-    parser.add_argument('--trial', choices=('connection-history','real-immich'), default='connection-history')
+    parser.add_argument('--trial', choices=('connection-history','real-immich','guided-handover'), default='connection-history')
+    parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
+    parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
     args = parser.parse_args()
+    if args.trial == 'guided-handover' and (not args.msi or not args.powershell or args.storage != 'ram-zstd'):
+        parser.error('The guided test needs the pinned --msi, --powershell and --storage ram-zstd.')
     if args.ram_cap_bytes is not None and (args.storage != 'ram-zstd' or not 4*GIB <= args.ram_cap_bytes <= 11.25*GIB):
         parser.error('The optional physical memory cap requires ram-zstd and a 4 to 11.25 GiB budget.')
     if subprocess.check_output(['stat','-f','-c','%T',TMP],text=True).strip() != 'tmpfs':
@@ -501,7 +580,8 @@ def main():
             stats['scratch'] = name
             iso = args.windows_iso.resolve(strict=True)
             starting_budget(root)
-            inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output)
+            inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
+                             args.msi,args.powershell)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

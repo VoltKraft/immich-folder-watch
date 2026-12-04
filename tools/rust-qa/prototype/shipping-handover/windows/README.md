@@ -112,6 +112,42 @@ Its SHA-256 is `f1b7122229b5972bbc0fb62c2284ffafde9e2dc28cd75d68a502a2a55860970f
 
 ## Import an installed Windows profile into the portable application
 
+### Guided round trip on a fresh Windows desktop
+
+The [fresh local Windows installer](../../../windows-local/desktop-connection/README.md)
+can run the complete switch in a single disposable standard-user session.
+Use the `guided-handover` trial, the original 3.0.4 x64 release MSI and
+the packaged editor and worker. The guest has no network adapter. A
+synthetic loopback peer records the original bytes submitted in each phase.
+
+The installed WPF desktop creates the first transfer. The ordinary Rust
+editor displays the source and proposed destination and refuses the import
+while the MSI is installed. After MSI removal, confirming the same offer
+imports the WPF settings and database. A second photo uploads in Rust.
+Quit and reopen the editor, then export the latest completed checkpoint.
+
+After MSI reinstallation, the returning WPF process reconciles both
+existing files. The observer reads the transfer rows and Rust account time
+before adding a third photo and compares the time shown in the WPF window
+to the stored UTC time at the display's one-second precision. That third upload establishes that WPF can
+write to the returned profile. The next WPF process must find all three
+files and send zero further uploads. The retired donor and the Rust copy
+remain available for a separate row and NTFS identity comparison.
+
+Run the [host verifier](verify_fresh_handover.py) after Windows shuts down.
+It binds the guest result to the original MSI and Rust ZIP, compares all
+three asset IDs, the preserved rows and the exact clocks, and checks the
+upload bodies for each completed phase. If the observer needed a retry,
+the installation record also retains its earlier failures. A restarted
+phase gets a fresh loopback peer and its own upload count.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/verify_fresh_handover.py \
+  "$evidence_directory" "$shipping_msi" "$portable_zip"
+```
+
+### Separate installation, switch and rollback media
+
 Use a new offline overlay of the same installed 3.0.4 fixture. The test spans
 an ordinary Windows Installer uninstall and reinstall. It uses the real
 `LocalAppData` directory of the disposable standard account. Keep the same

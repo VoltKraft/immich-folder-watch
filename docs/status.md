@@ -2,6 +2,41 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Installed WPF profile and writable return on Windows x64
+
+The Windows x64 archive at `5b4bdbe` completed the guided profile switch
+and return to WPF 3.0.4 on a fresh Windows Server 2025 desktop. WPF
+uploaded the first photo and created its database in the standard account.
+The portable editor displayed both profile paths and refused to import
+while the MSI was installed. After uninstall, the first Rust scan found
+one unchanged file. Rust uploaded one new photo, quit and found both files
+unchanged on the next launch.
+
+The reinstalled WPF application opened the verified final scan checkpoint.
+Before a third photo was added, its window showed the time of the Rust
+upload. Its live database retained both asset IDs, every transfer field
+and the original UTC timestamp `2026-12-04T06:08:38.6008033+00:00`.
+WPF uploaded the third photo, then quit normally. A separate WPF process
+reopened all three mappings, displayed the new time and sent zero uploads.
+The retired .NET settings and database retained their hashes and NTFS IDs.
+
+The [procedure and independent verifier](../tools/rust-qa/prototype/shipping-handover/windows/README.md#guided-round-trip-on-a-fresh-windows-desktop)
+use the original release MSI and a guest-local HTTP test peer. The three
+successful transfer phases each sent one distinct original. Two observer
+retries were needed. The first setup had already uploaded a seed photo
+when its tray test script failed to start from DVD. The next observer
+completed the fresh seed and refusal, then stopped on Windows PowerShell's
+encoding of an absent executable hash. The final observer reused those
+completed phases. Windows shut down normally. The 2 GiB guest and its
+memory-backed disk were removed, with at least 6.00 GiB of host RAM
+available throughout.
+
+See `artifacts/rust/prototype/5b4bdbe/checks/windows-guided-wpf-fresh/verified.json`
+(SHA-256 `0a86f8361fdf35761f99f32d8771e4da20c5ae2ca0a59f44c170988b9baabe3d`).
+The next Windows profile check on this archive is the second guided import
+after a returning WPF session has made additional transfers. The equivalent
+GNOME repeat import is recorded below.
+
 ### Return to .NET and import its newer transfers on GNOME
 
 The current Linux x64 package `5b4bdbe` completed the guided switch to
@@ -64,9 +99,9 @@ remained available during the run.
 The joint receipt at `artifacts/rust/prototype/5b4bdbe/checks/windows-real-immich-fresh/verified-x64.json`
 has SHA-256 `5e1a6f6ae386ea9953df80df980909401d1cd0d7e59635f00001fea67e898608`.
 It identifies the archives, both independent server reads on Windows and
-the GNOME result. For the next installed-profile check, repeat the guided
-WPF import and return after a new upload on this fresh Windows desktop.
-The signed .NET Flatpak round trip on the current GNOME archive is recorded below.
+the GNOME result. The subsequent profile switches on
+[Windows](#installed-wpf-profile-and-writable-return-on-windows-x64) and
+[GNOME](#return-to-net-and-import-its-newer-transfers-on-gnome) used the same Rust archives.
 The [acceptance record](rust/acceptance.md) tracks the broader release candidate.
 
 ### Connection history after a temporary Immich outage

@@ -2,6 +2,13 @@ $ErrorActionPreference='Stop'
 $gui=$env:IFW_LAUNCH_GUI
 $mode=$env:IFW_LAUNCH_CASE
 $profile=$env:IFW_GUIDED_DEST
+function Invoke-ImportButton([Diagnostics.Process]$app,[string[]]$names) {
+    $target=Wait-Label $app $names -Exact
+    if($target.Current.ControlType -ne [Windows.Automation.ControlType]::Button -or -not $target.Current.IsEnabled) {
+        throw 'Expected an enabled import dialog button'
+    }
+    $target.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
 function Check-Prompt([Diagnostics.Process]$app) {
     $heading=Wait-Label $app @($env:IFW_GUIDED_HEADING,'Import your .NET profile?')
     $from=Wait-Label $app @('Vorhandenes .NET-Profil','Existing .NET profile') -Exact
@@ -67,6 +74,7 @@ public static class ImportPromptWindow {
 }
 $app=Start-Editor ''
 try {
+    $null=$app.Handle
     $launch=Get-CimInstance Win32_Process -Filter ('ProcessId = '+$app.Id)
     if($launch.ExecutablePath -ine $gui -or $launch.CommandLine -match '\s--profile(?:\s|$)'){throw 'Expected ordinary desktop launch'}
     $r=@{pid=$app.Id;case=$mode;command=$launch.CommandLine}
@@ -77,7 +85,7 @@ try {
         $r.control=$opened.Current.Name
     }
     if($mode -eq 'reject'){
-        Click-Label $app @($env:IFW_GUIDED_CONFIRM,'Import profile')
+        Invoke-ImportButton $app @($env:IFW_GUIDED_CONFIRM,'Import profile')
         $denied=Wait-Label $app @('uninstall its MSI','MSI deinstallieren')
         $r.rejection=$denied.Current.Name
         Assert-Unclaimed
@@ -86,12 +94,14 @@ try {
                           registryExists=(Test-Path -LiteralPath $env:IFW_GUIDED_REGISTRY);
                           watcherCount=@(Watcher $app).Count}
         if($r.afterRefusal.watcherCount -ne 0){throw 'Refused import started a watcher'}
-        Click-Label $app @($env:IFW_GUIDED_CONTINUE,'Continue without importing')
-        $opened=Wait-Label $app @('Profile opened',('Profil ge'+[char]0x00f6+'ffnet'))
-        $r.continued=$opened.Current.Name
+        if($env:IFW_GUIDED_QUIT_ON_REFUSAL -ne '1'){
+            Invoke-ImportButton $app @($env:IFW_GUIDED_CONTINUE,'Continue without importing')
+            $opened=Wait-Label $app @('Profile opened',('Profil ge'+[char]0x00f6+'ffnet'))
+            $r.continued=$opened.Current.Name
+        }
     }
     if($mode -in 'confirm','reopen'){
-        if($mode -eq 'confirm'){Click-Label $app @($env:IFW_GUIDED_CONFIRM,'Import profile')}
+        if($mode -eq 'confirm'){Invoke-ImportButton $app @($env:IFW_GUIDED_CONFIRM,'Import profile')}
         $clock=Wait-Label $app @($env:IFW_GUIDED_CLOCK)
         $expected=if($mode -eq 'confirm'){'1 unchanged'}else{'2 unchanged'}
         $scan=Wait-Label $app @($expected)

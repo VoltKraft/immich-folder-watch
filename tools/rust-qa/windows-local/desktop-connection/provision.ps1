@@ -7,6 +7,11 @@ try {
     $runtime = 'C:\ifw-runtime'
     $work = 'C:\ifw-ui'
     New-Item $runtime,$work -ItemType Directory | Out-Null
+    $handover = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'shipping_msi.ps1')
+    if ($handover) {
+        & icacls.exe $runtime /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+        if ($LASTEXITCODE) { throw 'Cannot protect the provisioning runtime.' }
+    }
     $python = Join-Path $PSScriptRoot 'python.zip'
     if ((Get-FileHash $python).Hash -ine '9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38') {
         throw 'Unexpected embedded Python archive.'
@@ -25,6 +30,13 @@ try {
     $logon = New-ScheduledTaskTrigger -AtLogon -User ($env:COMPUTERNAME+'\ifw-ui')
     Register-ScheduledTask -TaskName IFWDesktopQA -Action $action -Trigger $logon -Principal $principal | Out-Null
     $system = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount
+    if ($handover) {
+        Copy-Item (Join-Path $PSScriptRoot 'shipping_msi.ps1') $runtime
+        & 'C:\ifw-runtime\shipping_msi.ps1' -Operation install
+        $port.WriteLine('IFW-DESKTOP MSI ' + [IO.File]::ReadAllText('C:\ifw-runtime\msi-install.json'))
+        $msi = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\shipping_msi.ps1 -Operation handover'
+        Register-ScheduledTask -TaskName IFWDesktopShippingMsi -Action $msi -Trigger $logon -Principal $system | Out-Null
+    }
     $clear = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\clear-logon.ps1'
     Register-ScheduledTask -TaskName IFWClearSetupLogon -Action $clear -Trigger $logon -Principal $system | Out-Null
     $finish = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\finish.ps1'
