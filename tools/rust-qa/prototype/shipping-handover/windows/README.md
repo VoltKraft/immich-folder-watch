@@ -1560,3 +1560,91 @@ same reordered profile. It uploaded `from-b.jpg` to the edited album and
 file IDs and their saved mappings. The first inventory reported two
 unchanged files. Compare the receipt and screenshot in the adjacent
 `folder-selection-fixed-3aa402b-01` directory.
+
+## Remove a folder while the Windows watcher is running
+
+Run the [native removal trial](folder_removal.py) with the portable x64 desktop
+and worker in the same directory. Put [folder_removal.ps1](folder_removal.ps1)
+on the test medium with the same PowerShell and Python dependencies as the
+[folder selection trial](#keep-the-selected-folder-after-an-external-reorder-on-windows).
+
+```powershell
+python.exe -B folder_removal.py .\immich-folder-watch.exe
+```
+
+The initial watcher uploads one file from each of two folders into separate
+albums. In **Folders**, select the second source, choose **Remove from watched
+folders**, then **Keep folder**. Open the dialog a second time and confirm.
+The saved profile, both mapped originals and the running watcher must survive
+both the cancelled edit and the unsaved draft. **Save and apply** starts a
+watcher for the remaining source. Create one new photo in each folder, reopen
+the desktop normally, and repeat with another pair. Compare every original's
+NTFS file ID and bytes, the full SQLite mappings and the exact upload and album
+requests. Each new A photo advances the account clock once the transfer is
+committed. The two new B photos remain local, and the original B photo keeps
+its existing album membership.
+
+### Undo an album edit after removing its neighbor
+
+Run [folder_undo.py](folder_undo.py) with [folder_undo.ps1](folder_undo.ps1)
+and the dependencies of the removal trial. The native editor changes folder
+A's album to `aardvark album`, removes A, changes the remaining folder B's
+album from `Beta` to `bravo album`, and sends Ctrl+Z to its focused album
+field. Compare the displayed and saved album name, the server's membership
+for one new B photo and its SQLite mapping after an ordinary cold restart.
+On `3aa402b`, add `--previous` to check the former cross-folder undo.
+
+```powershell
+python.exe -B folder_undo.py .\immich-folder-watch.exe
+```
+
+### Distinguish a local rejection from an Immich permission warning
+
+Run [folder_rejection.py](folder_rejection.py) and
+[folder_rejection.ps1](folder_rejection.ps1) with the same dependencies.
+Remove the last folder and select **Save and apply**. Compare the visible
+local validation reason with the HTTP request log and Explorer's actual
+notification callbacks. In the same editor, add the test path again and
+make the private peer return HTTP 403 to the upload permission probe.
+Check the specific `asset.upload` reason, the visible Explorer banner,
+its ordinary click, the running watcher and the preserved original.
+Use `--previous` with `3aa402b` to observe the local validation warning
+consuming the cooldown before the real refusal.
+
+```powershell
+python.exe -B folder_rejection.py .\immich-folder-watch.exe
+```
+
+For a saved Windows proxy configuration, run the
+[PAC draft test](routing_rejection.py) with the existing
+[per-user proxy fixture](../../../realtime/windows_system_fixture.py),
+its `verify.py` dependency and `windows_guest.py` on the test medium.
+It proposes a valid folder edit and temporarily points the test user's
+proxy setting to a loopback PAC URL. Compare the structured URL failure
+from `check-draft` and `apply` with the diagnostic from `check`, then verify
+the saved YAML and restoration of the original proxy settings.
+
+```powershell
+python.exe -B routing_rejection.py .\immich-folder-watch-worker.exe
+```
+
+The `3aa402b` Windows control uploaded B's photo to `aardvark album` after
+one Ctrl+Z. The reopened editor displayed the same incorrect album. In the
+independent last-folder trial the local rejection made no HTTP request, but
+Explorer displayed the access warning. A genuine `asset.upload` denial
+12.15 seconds later produced no second banner. The two control receipts
+and screen captures are in `artifacts/rust/local-windows-server-2025-x64/20261204/folder-undo-3aa402b-01`
+and the adjacent `folder-rejection-3aa402b-02` directory. The ordinary
+removal trial in `folder-removal-3aa402b-02` preserved all six local files
+through restart and recorded exactly four original uploads.
+
+On `0892ad1`, four consecutive native Ctrl+Z inputs left the surviving album
+at `Beta`. Immich's peer accepted B's original for that album, and the cold
+editor displayed `Beta`. The empty draft made no HTTP request or Explorer
+warning. Within 10.05 seconds, the real upload probe returned 403 and Explorer
+showed the access warning. The same watcher stayed active and the original
+photo, mapping and clock survived both rejections. With the test PAC set,
+`check-draft` and `apply` returned a failed URL result and `check` named
+`HTTPS_PROXY` in its diagnostic. The PAC peer received zero requests and the
+original proxy setting was restored. The four results and five screenshots
+are in `artifacts/rust/local-windows-server-2025-x64/20261204/folder-review-0892ad1-01`.
