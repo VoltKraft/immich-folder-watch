@@ -1,5 +1,8 @@
 """Verify unassigned photos and one album in both directions through the GNOME editor."""
 from pathlib import Path
+import os
+import re
+import stat
 import uuid
 
 from duplicate_names import state
@@ -138,7 +141,17 @@ def verify(app, ui, media, profile, api, token, key, activity_case=None, *, many
         assert {p.relative_to(media) for p in media.rglob('*.png')} == set(files)
         checked = {}
         if many_folders:
-            assert {p.name: p.stat().st_ino for p in media.iterdir() if p.is_dir()} == directory_ids
+            actual = {p.name: p.stat().st_ino for p in media.iterdir() if p.is_dir()}
+            assert {name: actual.get(name) for name in directory_ids} == directory_ids
+            staging = actual.keys() - directory_ids.keys()
+            for name in staging:
+                # The Linux download publisher keeps an owner-only container in each destination.
+                directory = media / name
+                info = directory.lstat()
+                assert re.fullmatch(r'\.ifw-internal-[0-9a-f]{32}', name), name
+                assert stat.S_ISDIR(info.st_mode) and stat.S_IMODE(info.st_mode) == 0o700
+                assert info.st_uid == os.geteuid() and not any(directory.iterdir())
+            checked['emptyStagingDirectories'] = len(staging)
             checked['originalDirectoryCount'] = len(directory_ids)
         if activity:
             checked['transferActivity'] = activity.check_restarted(ui, media, api, headers, transfers, rows, clock)

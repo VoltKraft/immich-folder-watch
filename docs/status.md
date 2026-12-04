@@ -14,10 +14,39 @@ Rust package also completed both transfers. See
 A second [worker fixture](../tools/rust-qa/prototype/large_album_directories.py)
 includes an original in the last album directory. The old package uploaded
 one photo and downloaded both originals at 512, then recorded zero requests
-and zero mappings at 513. The updated Linux worker builds with the frozen
-workspace. The next check is the same comparison with the packaged x64
-workers and the ordinary GNOME editor. See
+and zero mappings at 513. See
 `artifacts/rust/prototype/5b4bdbe/checks/large-album-directory-worker.json`.
+
+The `c7e8505` Linux x64 package completed both folder counts. Its watcher
+created, renamed and removed another owned album while leaving the original
+album on Immich. With the Linux worker restricted to 64 open file descriptors,
+unassigned uploads and downloads still completed. At 160 descriptors, an
+exchange of 80 directories retained a surviving directory's album ID and
+revoked only the displaced ownership. The same watcher downloaded a newly
+available album member while a second source's named album was missing.
+The [source and trial](../tools/rust-qa/prototype/README.md#unnamed-library-mirror-on-gnome)
+are in this revision. The receipt is
+`artifacts/rust/prototype/c7e8505/checks/linux-large-album-directories.json`.
+
+The extracted GNOME editor uploaded and downloaded one photo each at the
+root and in its existing album against Immich 3.4.2. After an ordinary
+restart, all four local files, server asset IDs, album memberships and the
+transfer time matched. All 513 original subdirectories retained their inodes.
+Two earlier runs counted the private download staging directory as an extra
+album directory. The final observer checked that directory's type, ownership,
+mode and empty contents separately. The desktop reported four unchanged
+photos and zero repeat transfers. See
+`artifacts/rust/prototype/c7e8505/gnome-many-album-folders-final/result.json`.
+
+On the same Linux archive the signed .NET 3.0.4 Flatpak returned to a
+checkpoint, uploaded its third original and handed its newer profile back
+to Rust. Rust uploaded the fourth original and repeated zero transfers at
+restart. The prior Rust profile retained all 31 files. The separate WAL
+test preserved all nine rows from the four populated shipping tables.
+See `gnome-guided-dotnet-repeat-current/verified.json` and
+`checks/repeat-import-wal.json` under `artifacts/rust/prototype/c7e8505/`.
+All 86 native application and worker unit tests passed, as did Clippy, the
+seven duplicate-album cases and the reserved-title regression tests.
 
 ### Import again after returning to installed WPF on Windows x64
 
