@@ -846,7 +846,10 @@ Read the visible SQLite row and both local file identities before restarting.
 Add `--change recovery-edit` to edit the relocated file while the worker is
 stopped. For a pre-move interruption, use `--change replacement` or
 `--change restored-membership` to check a different inode with matching
-bytes and time or a second external change to the album.
+bytes and time or a second external change to the album. With
+`--after-move --change return-after-move`, restore the album membership
+while the worker is stopped. Check the subsequent download and the independently
+edited recovery copy through a second restart.
 
 `--upgrade-from` runs the interrupted scan with an older extracted worker
 and reopens its actual profile using the selected package. For an older

@@ -352,3 +352,45 @@ worker hashes, the job nonce, the album and asset IDs, and the original file
 hashes. The `desktop` section contains the two Overview reports, editor and
 watcher process IDs, and the recovery path relative to the first folder.
 Verify guest shutdown and disk, key and scratch cleanup in `installation.json`.
+
+## Interrupt a local album recovery
+
+Run the packaged x64 worker and its 5ec834d control in the same disposable
+NTFS standard account. Use the same ISO, Python runtime and encrypted local
+storage as the offline membership trial.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$current_zip" "$current_receipt" "$new_output" \
+  --storage encrypted-local --trial membership-interruption \
+  --membership-control "$zip_5ec834d" "$receipt_5ec834d"
+```
+
+The [guest observer](membership_interruption.py) reads the old worker's own
+tombstone through SQLite. It terminates the child scan when that row becomes
+visible. If the file has already moved, the observer applies just the three
+observed tombstone values to a second, previously synchronized profile. That
+profile retains its own original NTFS objects, account clock and membership
+history. The report identifies the actual process exit and which state each
+packaged worker reopened. The old worker receives the original ID from the
+duplicate upload and re-adds it to the album.
+
+The upgrade also compares the most recent recovery database with the original
+two synchronized rows and account clock. With their saved membership records
+available, the candidate must recover the same NTFS file. A separate profile
+retains the backup but has its two-slot membership history taken aside before
+restart. That case checks for a visible filename-specific failure and
+preservation of the local photo and remote membership across two scans.
+
+For the corrected release the private HTTP peer pauses the original response
+while the observer reserves a SQLite writer. The test stops the watcher after
+its pending record exists and the original file is still in place. In a second
+profile it releases the reservation and stops the watcher when the original
+leaves the mirror. If the watcher has already committed, the observer restores
+the previously saved pending record and synchronized row and retains the actual
+moved file. Compare `sourceMode`, `atProcessExit` and `afterCut` for the
+precise boundary reached. Both subsequent scans use the packaged worker.
+Check the recorded file identities, surviving album, account clock, original
+responses and all mutating HTTP requests. Compare the guest's complete COM1
+payload with the parsed result and check guest shutdown and resource release
+in `installation.json`.

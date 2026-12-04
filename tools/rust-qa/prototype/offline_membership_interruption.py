@@ -66,7 +66,7 @@ def interrupt(root, argv, env, *, after_move=False):
     debugger = root / "interrupt.gdb"
     debugger.write_text("\n".join([
         "set confirm off", "set pagination off", "set debuginfod enabled off", "set auto-load off",
-        "set startup-with-shell off", "set breakpoint pending on",
+        "set startup-with-shell off", "set breakpoint pending on", "set language c",
         *stop, "kill", "quit", "",
     ]), encoding="ascii")
     proc = subprocess.run(["gdb", "-q", "-nx", "-nh", "-batch", "-x", debugger, "--args", *argv, "scan"],
@@ -78,7 +78,7 @@ def interrupt(root, argv, env, *, after_move=False):
     return [line for line in lines if "Breakpoint" in line or marker in line or "killed" in line]
 
 
-def scan(argv, env, root, peer, *, retain=False):
+def scan(argv, env, root, peer, *, retain=False, allow_download=False):
     proc = subprocess.run([*argv, "scan"], env=env, stdin=subprocess.DEVNULL,
                           capture_output=True, text=True, timeout=90)
     assert not proc.returncode, (proc.returncode, proc.stdout, proc.stderr)
@@ -86,7 +86,8 @@ def scan(argv, env, root, peer, *, retain=False):
     if retain:
         assert report["failed"] and any("photo.jpg" in err for err in report["errors"]), report
     else:
-        assert not any(report[k] for k in ("downloaded", "pending", "failed")), report
+        assert not report["pending"] and not report["failed"], report
+        assert report["downloaded"] <= int(allow_download), report
     return dict(report=report, state=trial["snapshot"](root), mutations=list(peer.mutations),
                 memberships=sorted(peer.assets[ASSET]["albums"]), originalRequests=list(peer.originals))
 
@@ -101,6 +102,29 @@ def wait_for_expiry(root):
     assert 0 < until - now <= 121
     time.sleep(until - now + 0.1)
     return dict(storedExpiry=value, seconds=time.time()-now)
+
+
+def restored_after_rename(argv, env, root, peer, before, edited):
+    """Keep edits in recovery when Immich restores the membership during downtime."""
+    first = scan(argv, env, root, peer, allow_download=True)
+    if first["state"]["local"] is None:
+        expiry = wait_for_expiry(root)
+        settled = scan(argv, env, root, peer, allow_download=True)
+    else:
+        expiry = None
+        settled = first
+    again = scan(argv, env, root, peer)
+    for step in (first, settled, again):
+        state = step["state"]
+        assert state["recovery"] == edited and state["survivor"] == before["survivor"]
+        assert state["mappings"]["second"] == before["mappings"]["second"]
+        assert not step["report"]["uploaded"] and not step["mutations"] and set(step["memberships"]) == {FIRST, SECOND}
+    downloaded = settled["state"]["local"]
+    assert downloaded["sha256"] == before["local"]["sha256"] and downloaded["fileId"] != edited["fileId"]
+    assert settled["state"]["mappings"]["first"]["id"] == ASSET and settled["state"]["mappings"]["first"]["status"] == 0
+    assert settled["report"]["downloaded"] == 1 and again["state"] == settled["state"]
+    assert settled["originalRequests"] == again["originalRequests"]
+    return dict(nextStart=first, expiry=expiry, afterRestoredMembership=settled, secondStart=again)
 
 
 def compare(worker, root, previous, *, producer=None, after_move=False, expire=False, retain=False, change=None):
@@ -133,12 +157,16 @@ def compare(worker, root, previous, *, producer=None, after_move=False, expire=F
             retain = True
         elif change == "restored-membership":
             peer.assets[ASSET]["albums"].add(FIRST)
-        elif change == "recovery-edit":
+        elif change in ("recovery-edit", "return-after-move"):
             recovered, = (root / "first" / RECOVERY).glob("*/photo.jpg")
             with recovered.open("ab") as original:
                 original.write(b"preserve this edit in recovery")
             edited = trial["fingerprint"](recovered)
             assert edited["fileId"] == before["local"]["fileId"] and edited["sha256"] != before["local"]["sha256"]
+        if change == "return-after-move":
+            peer.assets[ASSET]["albums"].add(FIRST)
+            results = restored_after_rename([str(worker), *argv[1:]], env, root, peer, before, edited)
+            return dict(change=change, trace=trace, before=before, afterKill=cut, editedRecovery=edited, **results)
         downtime = wait_for_expiry(root) if expire else None
         argv = [str(worker), *argv[1:]]
         first = scan(argv, env, root, peer, retain=retain)
@@ -186,7 +214,7 @@ def main():
     parser.add_argument("--wait-expiry", action="store_true", help="let the 120-second tombstone interval elapse before restart")
     parser.add_argument("--upgrade-from", type=Path, help="perform the scan that is interrupted with this older packaged worker")
     parser.add_argument("--expect-retained", action="store_true", help="require a visible refusal for an ambiguous older mapping")
-    parser.add_argument("--change", choices=("replacement", "restored-membership", "recovery-edit"),
+    parser.add_argument("--change", choices=("replacement", "restored-membership", "recovery-edit", "return-after-move"),
                         help="replace the local file, restore its album membership, or edit the relocated file while stopped")
     parser.add_argument("--temp-root", type=Path)
     parser.add_argument("--output", type=Path, required=True)
@@ -195,7 +223,7 @@ def main():
         parser.error("this debugger observation requires native Linux x64")
     if args.previous and (args.upgrade_from or args.after_move or args.change) or args.expect_retained and (not args.upgrade_from or args.after_move):
         parser.error("Use --previous for a pre-move failure and --expect-retained only for a pre-move upgrade.")
-    if args.change and args.after_move != (args.change == "recovery-edit"):
+    if args.change and args.after_move != (args.change in ("recovery-edit", "return-after-move")):
         parser.error("Use --after-move for editing the recovered file and a pre-move interruption for the other changes.")
     worker = args.worker.resolve(strict=True)
     producer = args.upgrade_from.resolve(strict=True) if args.upgrade_from else worker

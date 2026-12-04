@@ -60,6 +60,7 @@ try {
         'real-immich-video' { 'video_guest.py' }
         'three-folders' { 'three_folders.py' }
         'offline-membership' { 'offline_membership.py' }
+        'membership-interruption' { 'membership_interruption.py' }
         'desktop-consumer' { 'windows_trial.py' }
         'guided-handover' { 'fresh_guided.py' }
         'guided-return' { 'fresh_guided.py' }
@@ -83,7 +84,7 @@ try {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
         if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
-        if ($job.mode -ceq 'offline-membership') { $script = Join-Path $jobs $entry }
+        if ($job.mode -in 'offline-membership','membership-interruption') { $script = Join-Path $jobs $entry }
         if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
         $output = Join-Path $work ('result-' + $attempt + '.json')
         $native = [Diagnostics.ProcessStartInfo]::new()
@@ -97,7 +98,7 @@ try {
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
         $timeout = if ($job.syncInventoryControl) { 3300000 }
-                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership') { 900000 }
+                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption') { 900000 }
                    else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($process.ExitCode) {
