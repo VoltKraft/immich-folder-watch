@@ -32,6 +32,29 @@ the same three filenames in the same phases and kept its last transfer time
 at restart. See `checks/shipping-modes-stop-start.json` in the same package
 directory.
 
+On the local Windows Server 2025 x64 VM, the German desktop configured
+the same three folders and finished all six [checks](../tools/rust-qa/windows-local/desktop-connection/README.md#three-folder-modes)
+on the first attempt. The standard account opened the portable editor
+twice. The host received three uploads and served two downloads and verified
+their bytes and album memberships against the guest's NTFS file IDs and
+SQLite mappings. Both editors exited normally. On the second launch the
+watcher read the mirror album again. The Overview showed seven unchanged,
+zero pending and zero failed. It retained the last transfer time,
+`2026-12-04T07:32:55.6862156+00:00`.
+
+The same five original payloads and the same sequence of transfer counts
+were verified on both platforms. The [operator guide](rust/prototype.md)
+describes what happens in each folder when monitoring resumes. The
+joint receipt is `artifacts/rust/prototype/c7e8505/checks/three-folder-modes-x64.json`
+(SHA-256 `3f58da235407731b2d9d8dd3701922c59ccddd9c7da2e9e44a2620b5e4fe0cc2`).
+The Windows guest shut down normally and released its 2 GiB allocation.
+Its temporary disk and the isolated server's containers, network and
+volumes were removed. The lowest observed host memory available was 6.36 GiB.
+The [next x64 check](../tools/rust-qa/config-validation/apply-connection/README.md)
+is a first desktop upload to real Immich over HTTPS using system trust on
+each platform. The three-folder trials used explicitly enabled HTTP on
+isolated test networks. Earlier TLS tests checked configuration and access.
+
 ### Bidirectional mirrors with more than 512 direct folders
 
 The archived Linux x64 package `5b4bdbe` stopped its entire mirror before
