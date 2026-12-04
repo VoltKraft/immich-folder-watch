@@ -61,6 +61,16 @@ owned albums retained every field and row ID. A repeat import recognized the
 existing destination. The source database hash stayed unchanged. See
 `artifacts/rust/prototype/5b4bdbe/checks/all-four-legacy-tables.json`.
 
+The same packaged Linux worker imported a second generation whose changes
+were present only in SQLite's write-ahead log. A synthetic writer updated
+all four tables and exited after committing. Another commit between the
+offer and confirmation invalidated the first token. The refreshed offer
+imported all nine rows with their original IDs and the latest account time
+(`2026-03-01T12:00:00.0000002+00:00`). The first Rust copy retained the
+earlier rows. The .NET database, WAL, SHM and settings retained their bytes
+and filesystem IDs across refusal and import. See
+`artifacts/rust/prototype/5b4bdbe/checks/repeat-import-wal.json`.
+
 The [return instructions](rust/prototype.md#switch-from-the-installed-net-application)
 now explain why the final scan must finish. When the peer refused one new
 photo with HTTP 503, `scan --checkpoint` exited with code 1 and issued no
