@@ -2,6 +2,24 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Return to .NET and import its newer transfers on GNOME
+
+The current Linux x64 package `5b4bdbe` completed the guided switch to
+Rust, return to the signed 3.0.4 Flatpak, and a second guided switch to
+Rust on private GNOME desktops. The returning .NET application reopened
+the Rust transfer and uploaded a third photo. The second Rust import showed
+those three files as unchanged and kept the .NET transfer time. Rust then
+uploaded a fourth photo. An ordinary restart showed four unchanged files,
+zero uploads and the new transfer time. The peer received four distinct
+originals across the complete sequence. All 31 existing files in the prior
+Rust profile retained their identities and contents, and its old login
+command refused to restart a watcher on that profile.
+
+The [repeat-import procedure](../tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
+uses the packaged editor and worker. The result at
+`artifacts/rust/prototype/5b4bdbe/gnome-guided-dotnet-repeat-current/result.json`
+has SHA-256 `a1981d1cc29e4a837e10246f2dc2499576313a275c07749706a5b938571a3635`.
+
 ### First upload and restart on both x64 desktops
 
 The local Windows and GNOME packages at `5b4bdbe` passed the first upload
