@@ -10,9 +10,15 @@ guest result and logs together. Use a fresh output directory for each trial.
 On December 4 the host reported Btrfs checksum failures in the retained
 `prototype-dqucjn_x/overlay.qcow2` backing image. A fresh overlay using
 that backing also recorded virtual disk read errors. Use a verified healthy
-backing on reliable storage for the next local run. The
+backing on reliable storage for Desktop Experience trials. The
 [package and shutdown evidence](../../../docs/status.md#remove-a-watched-folder-without-changing-its-neighbors-album)
 identifies the affected image and the completed application checks.
+
+The [large-folder worker trials](../prototype/README.md#upload-all-from-a-large-local-folder)
+also run on Server 2025 x64 Core. For the December 4 comparison, a fresh
+offline installation and its disposable NTFS overlays ran on tmpfs with
+2 GiB of guest RAM and no network adapter. The test peer listened on
+Windows loopback. Keep the desktop session tests on Desktop Experience.
 
 For SQLite and the legacy C# store, use the [native storage readback](storage.md)
 with the original compiler ZIP and a private Windows x64 .NET 10.0.12 runtime.

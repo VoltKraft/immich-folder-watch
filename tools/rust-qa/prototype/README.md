@@ -918,6 +918,60 @@ For an imported .NET
 profile, repeat the [signed Flatpak handover](shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
 with `--import-file-logs` and compare the old and new daily files.
 
+## Upload all from a large local folder
+
+Run the [large-folder trial](large_upload_inventory.py) against the extracted
+Linux x64 worker or the worker on the local Windows x64 VM. Keep `REVISION.txt`
+beside the executable. Each invocation creates a separate temporary profile,
+loopback peer and photo directory on the selected filesystem.
+
+```sh
+python3 -B tools/rust-qa/prototype/large_upload_inventory.py "$worker" --case filtered --output filtered.json
+python3 -B tools/rust-qa/prototype/large_upload_inventory.py "$worker" --case eligible --output eligible.json
+python3 -B tools/rust-qa/prototype/large_upload_inventory.py "$worker" --case history --output history.json
+```
+
+In `filtered`, only one of the initial 100,001 files is a JPEG. Check its
+original and album, a new JPEG added while the watcher is running, both
+SQLite mappings after restart and one further arrival. After stopping the
+watcher, a manual scan must upload a fourth arrival with the file readiness
+timeout set to one second. In `eligible`, all
+100,001 files are valid JPEGs with different bytes. The last file created
+has the earliest modification time. With **Oldest first** and a batch of
+one, the test stops monitoring after that file's confirmed upload and
+checks the received bytes, album ID, mapping and account clock.
+
+In `history`, the worker first uploads one photo from a subdirectory. The
+fixture disables recursion and uses that committed row as the template for
+100,000 additional rows in the stopped profile. Its historical subdirectory
+holds 100,000 different JPEGs and one formerly mapped photo has been removed.
+Only one new JPEG is eligible in the root. The test checks its upload, removal
+of the absent photo's mapping, a digest of every surviving historical row
+including its SQLite row ID, and the same history and clock after restart.
+
+Use `--previous` with `0892ad1` to reproduce the enumeration or history read error. The
+filtered control then removes exactly one excluded file and verifies that the
+same JPEG uploads once and stays mapped after restart. Each result records
+the worker hash, revision, free space and peak resident memory during the
+observed scans. Use `--temp-root DIRECTORY` to select an existing temporary
+location. The default wait for each scan or stop is 300 seconds. A slower
+guest can use `--timeout-seconds 900` and retain the elapsed time in the
+result. Allow 1 GiB free and 102,048 available inodes on filesystems that
+report a fixed inode capacity. On tmpfs with 4 KiB pages the eligible
+and history fixtures use approximately 391 MiB for file data, plus filesystem
+overhead and the historical SQLite database. The reported peak belongs to the
+worker process. Each observation also records system memory available at the time.
+
+On GNOME, open the packaged editor against the disposable Immich 3.4.2
+server for a separate desktop check. After choosing the folder, the trial
+adds 100,000 excluded files and a PNG before **Save and apply**. On relaunch,
+it checks the original file identity and waits for one unchanged file and
+zero pending, failed or repeated transfers. Use a new output directory for each run.
+
+```sh
+/usr/bin/python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --large-upload-folder
+```
+
 ## One original selected by two upload folders
 
 Run `overlapping_uploads.py WORKER` on each x64 platform. It checks which

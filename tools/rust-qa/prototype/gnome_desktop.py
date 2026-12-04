@@ -100,7 +100,7 @@ def wait_for(callback, description, timeout=18):
     raise RuntimeError(f'Timed out waiting for {description}')
 
 
-def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None, failure_notification=None, folder_removal=False):
+def private_trial(exe, output, work, check_autostart, check_chooser, check_grant_label, patched_documents, check_tray, real_server=False, check_startup_settings=False, check_permission_draft=False, check_album_failure=False, check_final_inventory=False, check_logs=False, large_deletion=None, large_unassign=None, mixed_delete=None, duplicate_names=None, duplicate_albums=None, imported_exclusions=None, new_folder_scope=None, filter_entry=None, overlapping_uploads=None, first_folder_album=None, named_mirror=False, library_mirror=False, scan_revision=None, key_display=None, key_import=None, upload_clock=None, cleanup_retry=None, check_appearance=False, pending_filters=None, remote_dates=False, missing_album=None, queue_order=None, download_space=None, paired=None, failure_notification=None, folder_removal=False, large_upload_folder=False):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, Gio, GLib
@@ -966,6 +966,14 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                   workerSha256=hashlib.sha256(worker.read_bytes()).hexdigest())
                     (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
                     return
+                if large_upload_folder:
+                    space = os.statvfs(media)
+                    if space.f_files and space.f_favail < 102000:
+                        raise RuntimeError('Insufficient free inodes for the large synthetic folder')
+                    for index in range(100000):
+                        (media / f'ignored-{index}.txt').touch(exist_ok=False)
+                    chosen.write_bytes(picture_bytes)
+                    initial_stat = chosen.stat()
                 type_field('Immich API URL', api.url)
                 type_field('API key', api_key)
                 click('Allow an unencrypted HTTP connection')
@@ -976,7 +984,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 assert first['hasApiKey'] and first['serverUrl'] == api.url
                 saved_source, = first['sources']
                 assert saved_source['path'] == str(media) and saved_source['mode'] == 'uploadAll'
-                chosen.write_bytes(picture_bytes)
+                if not large_upload_folder:
+                    chosen.write_bytes(picture_bytes)
                 asset, = wait_for(assets, 'the original uploaded through the GNOME desktop', 60)
                 asset_id = str(uuid.UUID(asset['id']))
                 assert asset_id == asset['id'] and asset['originalFileName'] == chosen.name
@@ -998,7 +1007,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 control('Profile opened')
                 control('Stop watching', ('button',))
                 next_worker = wait_for(worker_pid, 'the automatic worker on desktop restart')
-                control('0 uploaded', ('label',), prefix=True)
+                reopened_scan = '0 uploaded  ·  0 downloaded  ·  1 unchanged  ·  0 pending  ·  0 failed'
+                control(reopened_scan, ('label',))
                 click('Folders')
                 control(str(media), ('toggle button',))
                 click('Connection')
@@ -1017,6 +1027,11 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                           'chooser': chooser, 'guiPids': [first_pid, app.pid], 'workerPids': [first_worker, next_worker],
                           'normalQuitExitCodes': [0, 0], 'configRevision': first['revision'], 'lastSuccessfulSync': clock,
                           'desktopSha256': hashlib.sha256(exe.read_bytes()).hexdigest(), 'workerSha256': hashlib.sha256(worker.read_bytes()).hexdigest()}
+                if large_upload_folder:
+                    assert sum(1 for _ in media.iterdir()) == 100001
+                    assert os.path.samestat(initial_stat, chosen.stat())
+                    result.update(sourceEntriesAfterRestart=100001, reopenedScan=reopened_scan,
+                                  originalIdentity=[initial_stat.st_dev, initial_stat.st_ino])
             (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
             print(json.dumps(result))
             return
@@ -1436,6 +1451,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exe', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--large-upload-folder', action='store_true', help='check a real first upload and restart with 100,000 excluded files beside the original')
     parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
     real_cases = parser.add_mutually_exclusive_group()
     real_cases.add_argument('--cleanup-retry', choices=('recover', 'stuck-control'),
@@ -1514,7 +1530,9 @@ def main():
     parser.add_argument('--paired-desktops', type=Path, help=argparse.SUPPRESS)
     parser.add_argument('--private-session', type=Path, help=argparse.SUPPRESS)
     args = parser.parse_args()
-    if args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry:
+    if args.large_upload_folder and (args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry):
+        parser.error('--large-upload-folder runs its own first upload and restart')
+    if args.large_upload_folder or args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry:
         args.real_server = True
     if (args.folder_removal or args.failure_notification or args.download_free_space or args.upload_queue_order or args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.remote_timestamps or args.missing_named_album or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
@@ -1533,7 +1551,7 @@ def main():
     if args.private_session:
         try:
             return private_trial(args.exe, args.output, args.private_session, args.check_autostart,
-                                 args.check_chooser or args.real_server or bool(args.paired_desktops), args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space, args.paired_desktops, args.failure_notification, args.folder_removal)
+                                 args.check_chooser or args.real_server or bool(args.paired_desktops), args.check_grant_label, args.patched_documents, args.check_tray, args.real_server, args.check_startup_settings, args.check_permission_draft, args.check_album_failure, args.check_final_inventory, args.check_logs, args.large_deletion, args.large_album_unassign, args.mixed_mode_delete, args.duplicate_names, args.duplicate_album_titles, args.imported_exclusions, args.new_folder_scope, args.filter_entry, args.overlapping_uploads, args.first_folder_album, args.named_mirror, args.library_mirror, args.scan_revision, args.key_display, args.key_display_import, args.upload_clock, args.cleanup_retry, args.check_appearance, args.pending_filters, args.remote_timestamps, args.missing_named_album, args.upload_queue_order, args.download_free_space, args.paired_desktops, args.failure_notification, args.folder_removal, args.large_upload_folder)
         except Exception as error:
             if args.key_display:
                 import traceback
@@ -1573,6 +1591,8 @@ def main():
             cmd.extend(['--paired-desktops', str(args.paired_desktops.resolve(strict=True))])
         if args.real_server:
             cmd.append('--real-server')
+        if args.large_upload_folder:
+            cmd.append('--large-upload-folder')
         if args.cleanup_retry:
             cmd.extend(['--cleanup-retry', args.cleanup_retry])
         if args.upload_clock:
