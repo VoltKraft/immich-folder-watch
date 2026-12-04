@@ -76,7 +76,17 @@ editor sent one soft-trash request and restarted its watcher with three
 unchanged and zero repeat transfers. The worker passed all twelve
 mixed-source cases and preserved the remote original when another inbox
 held a hard link or a junction exposed the same file. See
-`artifacts/rust/local-windows-server-2025-x64/20261203/mixed-mode-final-3aa402b-02/guest.json`.
+`artifacts/rust/local-windows-server-2025-x64/20261203/mixed-mode-final-3aa402b-04/verified.json`.
+On an earlier run Windows displayed `KERNEL_DATA_INPAGE_ERROR (0x7A)`
+during shutdown after writing its passing application result. An
+intermediate repeat also passed the product trial, but the host recorder
+stopped at the first power event. The final run on a fresh 2 GiB overlay
+using the same test DVD recorded the guest-requested shutdown 8.093
+seconds after the power button, followed by QEMU exit zero. The backing
+images were intact and the guest slot was free. The earlier stop code's
+cause remains undetermined. The [Windows test procedure](../tools/rust-qa/prototype/shipping-handover/windows/README.md)
+and `artifacts/rust/prototype/3aa402b/checks/windows-local-x64.json`
+identify all five native trials and their outcomes.
 The first combined run exposed an obsolete check that prohibited the
 uploaded filename anywhere in the private activity history. Its Linux
 control failed the same check. The updated trial requires the exact
