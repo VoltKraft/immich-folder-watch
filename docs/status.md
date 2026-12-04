@@ -20,6 +20,21 @@ uses the packaged editor and worker. The result at
 `artifacts/rust/prototype/5b4bdbe/gnome-guided-dotnet-repeat-current/result.json`
 has SHA-256 `a1981d1cc29e4a837e10246f2dc2499576313a275c07749706a5b938571a3635`.
 
+A separate Linux worker import exercised all four populated .NET tables.
+Four mapping rows, two account clocks, one pending timestamp repair and two
+owned albums retained every field and row ID. A repeat import recognized the
+existing destination. The source database hash stayed unchanged. See
+`artifacts/rust/prototype/5b4bdbe/checks/all-four-legacy-tables.json`.
+
+The [return instructions](rust/prototype.md#switch-from-the-installed-net-application)
+now explain why the final scan must finish. When the peer refused one new
+photo with HTTP 503, `scan --checkpoint` exited with code 1 and issued no
+receipt. Stopping `watch --checkpoint` sealed the committed transfers.
+The original Flatpak worker opened that export and uploaded a later photo.
+The refused photo remained local and was uploaded once when the original
+Rust profile resumed. The completed generation could then be exported with
+the server stopped. See `artifacts/rust/prototype/5b4bdbe/checks/upload-new-handover.json`.
+
 ### First upload and restart on both x64 desktops
 
 The local Windows and GNOME packages at `5b4bdbe` passed the first upload

@@ -435,9 +435,10 @@ extracted package. On Windows its name ends in `.exe`.
 After a successful scan the final JSON line contains a `checkpoint` object.
 Keep its decimal `sequence` string, profile ID and the SHA-256 digests for
 the exact settings and database. With `watch --checkpoint`, type `stop`
-and press Enter to obtain the same receipt for transfers committed by that
-session. Pending network transfers may still need another session. The worker
-drains accepted writes and seals both files before issuing a receipt.
+and press Enter to obtain a receipt for transfers committed by that session.
+The worker drains accepted writes and seals both files. A file still waiting
+for an `uploadNew` retry is recorded in the Rust profile's private queue.
+Resuming that queue requires the original Rust profile.
 
 ```sh
 ./immich-folder-watch-worker --profile /path/to/test-profile restore-copy SEQUENCE
@@ -578,9 +579,13 @@ settings and database represent the moment of handover. To return to .NET
 after new transfers, take the following steps in the disposable account:
 
 1. If **Start in background at login** is on, turn it off in Rust before
-   returning to .NET. Quit Rust. Run one final scan with `--checkpoint`, then use `restore-copy`
-   for the returned sequence. Check the configuration and database digests
-   against that receipt. The scan can finish pending transfers.
+   returning to .NET. Quit Rust. Run one final `scan --checkpoint` and wait for
+   its successful exit and checkpoint receipt. If a transfer fails, keep the
+   Rust profile, correct the reported error and repeat the scan. A stopped
+   watcher can issue a receipt while an upload is still pending. On a folder
+   set to upload new files only, .NET can then treat that photo as already
+   present and leave it unuploaded. Use `restore-copy` with the sequence from
+   the successful final scan and check both digests against that receipt.
 2. Keep the extracted generation, recorded receipt, and both profile directories.
    Before starting .NET again, move its retired profile aside and put the
    verified `config.yaml` and `sync-state.db` together in a fresh private
