@@ -15,7 +15,9 @@ backing on reliable storage for Desktop Experience trials. The
 identifies the affected image and the completed application checks.
 
 The [large-folder worker trials](../prototype/README.md#upload-all-from-a-large-local-folder)
-also run on Server 2025 x64 Core. For the December 4 comparison, a fresh
+and [upload-new stop and restart](../prototype/README.md#upload-new-arrivals-in-a-large-local-folder)
+also run on Server 2025 x64 Core. The [offline Core guest setup](core-worker/README.md)
+starts from the original x64 installation media. For the December 4 comparison, a fresh
 offline installation and its disposable NTFS overlays ran on tmpfs with
 2 GiB of guest RAM and no network adapter. The test peer listened on
 Windows loopback. Keep the desktop session tests on Desktop Experience.

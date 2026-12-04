@@ -972,6 +972,41 @@ zero pending, failed or repeated transfers. Use a new output directory for each 
 /usr/bin/python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --large-upload-folder
 ```
 
+## Upload new arrivals in a large local folder
+
+Run [the large uploadNew trial](large_upload_new.py) on both packaged x64
+workers. The source starts with 99,999 excluded files and one existing JPEG.
+
+```sh
+python3 -B tools/rust-qa/prototype/large_upload_new.py "$worker" --case watch --output large-new-watch.json
+python3 -B tools/rust-qa/prototype/large_upload_new.py "$worker" --case stop --output large-new-stop.json
+```
+
+In `watch`, a second JPEG arrives after the worker finishes the initial
+inventory. It must reach the album in that same session. Check its original
+bytes, file identity, SQLite row and account clock through two cold starts.
+In `stop`, the folder is the seventeenth source, with the first sixteen
+registered for native notifications. Immediately after its last regular scan,
+four JPEGs arrive and the test stops the watcher. All four are still local
+when Stop returns. While the worker is stopped, the fixture replaces one,
+edits one and removes one. On restart only the remaining original should
+upload. Its mapping and clock must survive another restart. Both cases
+also create an offline JPEG which must stay local.
+
+Use the previous `f44b0ae` package with `--previous` to reproduce the
+live inventory refusal or the failed stop. The stop case requires capacity
+for sixteen native watch registrations. Use a separate Linux test UID
+if another session has exhausted the user's inotify quota. Each run needs
+1 GiB free and 102,048 available inodes on filesystems reporting a fixed
+capacity. Use `--temp-root DIRECTORY` or `--timeout-seconds 900` for the
+local NTFS guest. Keep `REVISION.txt` beside the worker.
+
+On GNOME, run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY
+--large-upload-folder new` against the disposable Immich instance. In the
+ordinary editor the source starts with 100,000 excluded text files and one
+existing PNG. A second PNG arrives after the worker confirms its baseline.
+Check that only this new photo reaches Immich.
+
 ## One original selected by two upload folders
 
 Run `overlapping_uploads.py WORKER` on each x64 platform. It checks which

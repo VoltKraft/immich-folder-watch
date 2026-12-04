@@ -1,0 +1,65 @@
+"""Run the packaged worker on the scratch NTFS volume and report guest results on stdout."""
+from contextlib import redirect_stdout
+import ctypes
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+import tempfile
+
+
+def main():
+    disc = Path(__file__).resolve().parent
+    work = Path(os.environ['TEMP']).resolve(strict=True)
+    assert os.name == 'nt' and work == Path(r'C:\ifw-core-work')
+    os.chdir(work)
+    fs = ctypes.create_unicode_buffer(64)
+    label = ctypes.create_unicode_buffer(256)
+    serial = ctypes.c_uint32()
+    if not ctypes.windll.kernel32.GetVolumeInformationW(work.anchor, label, len(label), ctypes.byref(serial),
+                                                       None, None, fs, len(fs)):
+        raise ctypes.WinError()
+    assert fs.value == 'NTFS' and label.value == 'IFWCore'
+    print('IFW-CORE VOLUME ' + json.dumps(dict(fileSystem=fs.value, label=label.value,
+                                               serial=serial.value, nt=list(sys.getwindowsversion()))), flush=True)
+    job = json.loads((disc / 'job.json').read_bytes())
+    for name, expected in job['files'].items():
+        assert Path(name).parent in (Path('.'), Path('legacy'))
+        with (disc / name).open('rb') as source:
+            assert hashlib.file_digest(source, 'sha256').hexdigest() == expected, name
+    worker = disc / 'immich-folder-watch-worker.exe'
+    assert (disc / 'REVISION.txt').read_text().strip() == job['revision']
+    sys.path.insert(0, str(disc))  # Embedded Python uses isolated imports.
+    for case in job['cases']:
+        with tempfile.TemporaryDirectory(dir=work, prefix='case-') as tmp:
+            out = Path(tmp) / 'result.json'
+            print('IFW-CORE CASE ' + case, flush=True)
+            if case in ('watch', 'stop'):
+                script = disc / 'large_upload_new.py'
+                sys.argv = [str(script), str(worker), '--case', case, '--temp-root', tmp, '--output', str(out),
+                            '--timeout-seconds', '900']
+                if job['previous']:
+                    sys.argv.append('--previous')
+                runpy.run_path(str(script), run_name='__main__')
+                result = json.loads(out.read_bytes())
+                assert result['case'] == case and result['previous'] == job['previous']
+                assert result['sourceRevision'] == job['revision'] and result['workerSha256'] == job['files'][worker.name]
+            else:
+                script = disc / ('upload_new_final_inventory.py' if case == 'final-inventory' else 'upload_new_stop.py')
+                sys.argv = [str(script), str(worker)]
+                if case in ('reorder', 'legacy-scope'):
+                    sys.argv += ['--reorder-from' if case == 'reorder' else '--legacy-scope-from',
+                                 str(disc / 'legacy' / worker.name)]
+                output = io.StringIO()
+                with redirect_stdout(output):
+                    runpy.run_path(str(script), run_name='__main__')
+                result = dict(case=case, sourceRevision=job['revision'], workerSha256=job['files'][worker.name],
+                              checks=json.loads(output.getvalue()))
+            print('IFW-CORE RESULT ' + json.dumps(result, separators=(',', ':')), flush=True)
+
+
+if __name__ == '__main__':
+    main()

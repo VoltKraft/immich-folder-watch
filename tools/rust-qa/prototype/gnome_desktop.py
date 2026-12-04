@@ -894,7 +894,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             worker = exe.with_name('immich-folder-watch-worker')
             if not (first_folder_album or named_mirror or library_mirror or upload_clock or cleanup_retry):
                 chooser = choose_folder()
-                select('Synchronization mode', 'Upload all files')
+                select('Synchronization mode', 'Upload new files' if large_upload_folder == 'new' else 'Upload all files')
                 click('Connection')
             chosen = media / 'from-gnome.png'
             picture_bytes = immich_server.png()
@@ -972,8 +972,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                         raise RuntimeError('Insufficient free inodes for the large synthetic folder')
                     for index in range(100000):
                         (media / f'ignored-{index}.txt').touch(exist_ok=False)
-                    chosen.write_bytes(picture_bytes)
-                    initial_stat = chosen.stat()
+                    existing = media / 'before-start.png' if large_upload_folder == 'new' else chosen
+                    existing_bytes = immich_server.png() if large_upload_folder == 'new' else picture_bytes
+                    existing.write_bytes(existing_bytes)
+                    initial_stat = existing.stat()
                 type_field('Immich API URL', api.url)
                 type_field('API key', api_key)
                 click('Allow an unencrypted HTTP connection')
@@ -983,9 +985,15 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 first = state()
                 assert first['hasApiKey'] and first['serverUrl'] == api.url
                 saved_source, = first['sources']
-                assert saved_source['path'] == str(media) and saved_source['mode'] == 'uploadAll'
-                if not large_upload_folder:
+                new_only = large_upload_folder == 'new'
+                assert saved_source['path'] == str(media) and saved_source['mode'] == ('uploadNew' if new_only else 'uploadAll')
+                if new_only:
+                    click('Overview')
+                    control('0 uploaded  ·  0 downloaded  ·  1 unchanged  ·  0 pending  ·  0 failed', ('label',))
+                    assert not assets() and not state()['lastSuccessfulSync']
+                if not large_upload_folder or new_only:
                     chosen.write_bytes(picture_bytes)
+                chosen_stat = chosen.stat()
                 asset, = wait_for(assets, 'the original uploaded through the GNOME desktop', 60)
                 asset_id = str(uuid.UUID(asset['id']))
                 assert asset_id == asset['id'] and asset['originalFileName'] == chosen.name
@@ -996,8 +1004,14 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     assert chosen.read_bytes() == picture_bytes
                 check_original()
                 click('Overview')
-                control('1 uploaded', ('label',), prefix=True)
-                after_upload = state()
+                if new_only:
+                    def committed_transfer():
+                        snapshot = state()
+                        return snapshot if snapshot['lastSuccessfulSync'] else None
+                    after_upload = wait_for(committed_transfer, 'the saved account transfer time')
+                else:
+                    control('1 uploaded', ('label',), prefix=True)
+                    after_upload = state()
                 assert after_upload['lastSuccessfulSync'] and after_upload['revision'] == first['revision']
                 clock = after_upload['lastSuccessfulSync']
                 first_pid = app.pid
@@ -1007,7 +1021,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                 control('Profile opened')
                 control('Stop watching', ('button',))
                 next_worker = wait_for(worker_pid, 'the automatic worker on desktop restart')
-                reopened_scan = '0 uploaded  ·  0 downloaded  ·  1 unchanged  ·  0 pending  ·  0 failed'
+                unchanged = 2 if new_only else 1
+                reopened_scan = f'0 uploaded  ·  0 downloaded  ·  {unchanged} unchanged  ·  0 pending  ·  0 failed'
                 control(reopened_scan, ('label',))
                 click('Folders')
                 control(str(media), ('toggle button',))
@@ -1028,10 +1043,15 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                           'normalQuitExitCodes': [0, 0], 'configRevision': first['revision'], 'lastSuccessfulSync': clock,
                           'desktopSha256': hashlib.sha256(exe.read_bytes()).hexdigest(), 'workerSha256': hashlib.sha256(worker.read_bytes()).hexdigest()}
                 if large_upload_folder:
-                    assert sum(1 for _ in media.iterdir()) == 100001
-                    assert os.path.samestat(initial_stat, chosen.stat())
-                    result.update(sourceEntriesAfterRestart=100001, reopenedScan=reopened_scan,
-                                  originalIdentity=[initial_stat.st_dev, initial_stat.st_ino])
+                    count = sum(1 for _ in media.iterdir())
+                    assert count == 100000 + unchanged
+                    assert os.path.samestat(initial_stat, existing.stat()) and existing.read_bytes() == existing_bytes
+                    assert os.path.samestat(chosen_stat, chosen.stat())
+                    result.update(sourceEntriesAfterRestart=count, reopenedScan=reopened_scan, mode=saved_source['mode'],
+                                  originalIdentity=[chosen_stat.st_dev, chosen_stat.st_ino])
+                    if new_only:
+                        result.update(baselineName=existing.name, baselineSha256=hashlib.sha256(existing_bytes).hexdigest(),
+                                      pendingTransfersBeforeArrival=0)
             (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
             print(json.dumps(result))
             return
@@ -1451,7 +1471,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--exe', type=Path, required=True)
     parser.add_argument('--output', type=Path, required=True)
-    parser.add_argument('--large-upload-folder', action='store_true', help='check a real first upload and restart with 100,000 excluded files beside the original')
+    parser.add_argument('--large-upload-folder', nargs='?', const='all', choices=('all', 'new'),
+                        help='check Upload all or Upload new and restart with 100,000 excluded files')
     parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
     real_cases = parser.add_mutually_exclusive_group()
     real_cases.add_argument('--cleanup-retry', choices=('recover', 'stuck-control'),
@@ -1592,7 +1613,7 @@ def main():
         if args.real_server:
             cmd.append('--real-server')
         if args.large_upload_folder:
-            cmd.append('--large-upload-folder')
+            cmd.extend(['--large-upload-folder', args.large_upload_folder])
         if args.cleanup_retry:
             cmd.extend(['--cleanup-retry', args.cleanup_retry])
         if args.upload_clock:
