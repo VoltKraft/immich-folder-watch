@@ -15,12 +15,40 @@ The control, including its HTTP requests, is in
 The saved connection button now checks credentials and the permissions
 needed for the saved folder modes independently of the drives' availability.
 Logging still checks its destination. Starting a scan or applying folder
-settings requires their paths. In a Linux development run, the current
-worker issued twelve requests for a valid key and two for a revoked key.
-An outdated settings revision, Scan and Apply all stopped before HTTP.
-The same watcher uploaded one original when its folder returned and the
-YAML remained byte-identical.
+settings requires their paths. On Linux x64 the packaged worker at
+`05fbacc` and the signed .NET connection checker issued the same twelve
+requests for a valid key and two for a revoked key. An outdated settings
+revision, Scan and Apply all stopped before HTTP. The same watcher uploaded
+one original when its folder returned and the YAML remained byte-identical.
+In GNOME Shell 51.1 on Wayland the saved connection button completed two
+checks with the folder absent. The second showed the denied optional
+`album.update` permission. The restarted editor reported one unchanged
+file and the peer received one upload across both sessions. See
+`artifacts/rust/prototype/05fbacc/checks/offline-folder-connection-linux.json`
+and `gnome-offline-folder-connection/result.json` in the same revision directory.
 [Reproduce the desktop and worker comparisons](../tools/rust-qa/prototype/README.md#optional-and-required-immich-permissions-on-gnome).
+
+On the local Windows Server 2025 x64 VM the standard user checked the
+saved path `Y:\media`. Windows refused to rename the active folder with
+error 32. Disconnecting its private test drive letter then made the
+configured path unavailable. With the drive disconnected, the editor
+reported success for the valid key and failure for the revoked key. The
+same watcher uploaded one photo after the drive returned. After an ordinary
+restart the editor showed one unchanged file and zero uploads. The NTFS
+file ID, original bytes, asset ID and account time matched both sessions.
+The first observer expected a missing-folder diagnostic from the old
+worker. The repeat recorded Windows' separate missing-drive diagnostic
+and verified zero HTTP requests from that worker in both cases.
+[Windows steps](../tools/rust-qa/windows-local/desktop-connection/README.md) ·
+`artifacts/rust/prototype/05fbacc/checks/x64-offline-connection.json`.
+
+All four Windows x64 compiler jobs for `05fbacc` passed. CodeQL analyzed
+211 Rust sources with 40 queries per target. The Windows target had zero
+findings. The Linux job failed on the two previously recorded HTTP
+Digest proxy findings, which remain open by decision. The separate,
+deferred ARM64 run repeated the same 17 mapping fixture failures as
+`7de7cdf`. [CodeQL results](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47436570749) ·
+[ARM64 worker comparison](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47436560275).
 
 ### Restart with a rollback journal left by the worker
 
@@ -55,12 +83,36 @@ profile switch, return to .NET and second import. See
 `artifacts/rust/prototype/b6435a0/gnome-interrupted-journal/result.json`,
 `gnome-guided-import/result.json` and `checks/native-rollback-recovery-linux.json`.
 
+The standard Windows x64 user reproduced the stop after a real NTFS move
+at `b6435a0`. It left a 45,056-byte database and a 4,612-byte journal.
+Two starts of that same profile each reported one unchanged file, zero
+transfers and zero failures. The recovered file and the copy in the other
+album kept their original NTFS file IDs, bytes and modification times.
+On the separately retained `7de7cdf` pair, the old worker again refused
+both starts. The new Windows worker matched the Linux sequence of 0, 0,
+1 and 0 uploads. The installed WPF client reopened the Rust transfer and
+its account time, uploaded a third photo and repeated zero uploads after
+restart. The MSI install, removal and reinstall ran on the local 2 GiB test VM.
+The [Windows trial](../tools/rust-qa/windows-local/desktop-connection/README.md)
+and `artifacts/rust/prototype/b6435a0/checks/x64-rollback-recovery.json`
+identify the two archives, original files, readbacks and clean guest shutdown.
+
 Four separate Linux controls used actual hot journals from interrupted
 mapping inserts and replacements. Two normal starts preserved each file
 pair and requested inspection. SQLite recovered the original database
 byte for byte on disposable copies, including four file mappings, two
 account clocks, one pending timestamp repair and two owned albums.
 The SHA-256 comparisons are in `checks/hot-journal-comparison.json`.
+The later Linux package `05fbacc` repeated the four refusals, reopened the
+archived NTFS pair, and completed both the live GNOME interruption and the
+signed Flatpak round trip. The second import reopened four unchanged
+transfers. Its receipts use the same paths under
+`artifacts/rust/prototype/05fbacc/`.
+On a copy of the newly captured NTFS pair, the signed reader reported
+639320199374645071 ticks. The old Linux package refused it twice. The
+`05fbacc` worker preserved the two original rows and their timestamps,
+uploaded a separate photo once and reopened the new mapping. See
+`checks/second-native-rollback-recovery-linux.json` in the same directory.
 
 ### Recover an album move across process termination
 
@@ -502,15 +554,15 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The two portable archives use product revision `7de7cdf`. In this checkout
-they are under `artifacts/rust/prototype/7de7cdf/`. Both archives were
+The two portable archives use product revision `05fbacc`. In this checkout
+they are under `artifacts/rust/prototype/05fbacc/`. Both archives were
 packaged twice with matching SHA-256 digests. The package receipts are
 `checks/windows-package.json` and `checks/linux-package.json` in that directory.
 
 | Desktop | Archive | Start after extracting the whole archive | Archive SHA-256 |
 | --- | --- | --- | --- |
-| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `379cb72c2eb2c02ce5460829da147c6804cedabe81e315a9f7119c8713f6ba22` |
-| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `7a2bf72f883c416a3ce011fcaebe8e99c8753cb4afb9ccaa2d75600d0445185e` |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `6fcab29796c893f8f3d7e1e8b5c3b0eb338856d48c2a6aa54f232f091c825143` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `b461d0c6e3c4d85e665cd01622c7ae8eecf874051d33627b471d686d3cfb49c6` |
 
 For a first test, open **Connection** and enter the isolated Immich server's
 HTTPS API URL and test key. Under **Folders**, add an empty test folder and

@@ -2,8 +2,7 @@ $gui=$env:IFW_EDITOR_EXE
 $profile=$env:IFW_EDITOR_PROFILE
 $area=$env:IFW_OFFLINE_AREA
 $mode=$env:IFW_OFFLINE_PHASE
-$source=Join-Path $area 'media'
-$detached=Join-Path $area 'detached'
+$source=$env:IFW_OFFLINE_SOURCE
 $proc=Start-Editor $profile
 $identity=Get-Process -Id $proc.Id
 $handle=$identity.Handle
@@ -18,6 +17,15 @@ function Read-Watcher {
     throw 'The packaged watcher did not start'
 }
 function Mark([string]$name){[IO.File]::WriteAllText((Join-Path $area $name),'')}
+function Change-Media([string]$name){
+    Mark ($name+'.request')
+    $reply=Join-Path $area ($name+'.done')
+    $until=(Get-Date).AddSeconds(30)
+    while(-not [IO.File]::Exists($reply)){
+        if((Get-Date) -ge $until){throw "The test drive did not finish $name"}
+        Start-Sleep -Milliseconds 100
+    }
+}
 $child=$null
 try {
     $null=Wait-Label $proc @('Overview') -Exact
@@ -34,7 +42,7 @@ try {
         $null=Wait-Label $proc @('0 failed')
         Click-Label $proc @('Connection')
         $null=Wait-Label $proc @('Check saved connection') -Exact
-        [IO.Directory]::Move($source,$detached)
+        Change-Media 'detach'
         try {
             Mark 'valid-key'
             Click-Label $proc @('Check saved connection')
@@ -46,7 +54,7 @@ try {
             $result.detachedDuringChecks=$true
         } finally {
             Mark 'reattached'
-            if([IO.Directory]::Exists($detached)){[IO.Directory]::Move($detached,$source)}
+            Change-Media 'attach'
         }
         [IO.File]::Copy((Join-Path $area 'expected-photo'),(Join-Path $source 'returned.jpg'))
         Click-Label $proc @('Overview')

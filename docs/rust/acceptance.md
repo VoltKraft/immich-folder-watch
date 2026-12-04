@@ -370,6 +370,19 @@ the precheck and rejected the key during final Apply. The visible report
 showed the final refusal and the resumed watcher used the previous settings.
 [Controls, packages and native receipts](../status.md#optional-and-required-permissions-in-the-connection-editor).
 
+The signed .NET connection checker still contacted Immich after the watched
+folder was disconnected. At `b6435a0` the saved Rust check stopped on the
+local path. The next packaged Linux worker reproduced .NET's twelve requests
+for an accepted key and two for a revoked key. The GNOME editor also showed a
+denied optional permission with the folder absent. Reattaching the folder
+delivered one photo using the same watcher and saved settings.
+On the local Windows x64 desktop the saved source disappeared when the
+standard user disconnected its private drive letter. The connection
+button distinguished the two keys while that path was unavailable. The
+reopened profile retained the uploaded file's NTFS identity and transfer
+clock and sent zero repeat uploads.
+[Disconnected-folder comparison](../status.md#check-the-saved-immich-connection-with-a-disconnected-folder).
+
 ### Same-folder renames in a 257-photo x64 prototype
 
 The earlier packaged worker at `245af6b` downloaded 257 distinct originals.
@@ -473,7 +486,12 @@ also made a readable Stop checkpoint after a blocked move was retried
 successfully. On Windows, stopping the worker during the subsequent
 SQLite commit left the original in recovery and preserved the database
 and rollback journal. The next start requested inspection before scanning.
-Automatic recovery of this Windows profile remains open for PAR-02.
+Both x64 packages at `b6435a0` reopened that retained pair and preserved its
+four tables, row IDs and account clock. A new termination after the actual
+NTFS move also left a 4,612-byte journal. Both restarts of that original
+profile kept the recovered file and the surviving album member with zero
+repeat transfers. Hot journals containing changed pages still require
+inspection. [GNOME and Windows results](../status.md#restart-with-a-rollback-journal-left-by-the-worker).
 [Native package results](../status.md#recover-an-album-move-across-process-termination).
 
 ### Shared originals in overlapping upload folders

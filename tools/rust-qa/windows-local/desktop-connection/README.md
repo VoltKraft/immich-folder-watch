@@ -442,8 +442,14 @@ Python, candidate ZIP, package receipt and a new result directory. Select
 Load the observer DVD using the same `load-observer` marker as the guided test.
 The [standard-account observer](offline_connection_ui.py) presses **Check
 saved connection** while the original watcher runs and its watched
-directory is temporarily renamed. It compares an accepted account with
-a denied key at the same loopback server, restores the directory, uploads
+directory is unavailable. The trial first attempts to rename the directory.
+If NTFS refuses that operation, it removes its own temporary SUBST drive
+letter and reattaches the same directory. Check `mediaDetach` for the
+method, Win32 error and directory identity on return. The observer reads
+the configured source back from the saved profile and records its
+availability before detachment, during the checks and after reattachment
+in `ui.configuredSource`. It compares an accepted account with a denied
+key at the same loopback server, restores the directory, uploads
 one photo and reopens the editor to verify its asset ID and transfer time.
 The paired [worker comparison](../../prototype/offline_connection_check.py)
 runs the previous and current workers on separate private profiles.

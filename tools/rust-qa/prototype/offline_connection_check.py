@@ -1,6 +1,8 @@
 """Check saved Immich access while a watched directory is temporarily disconnected."""
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
+import ctypes
+from ctypes import wintypes
 import hashlib
 from http.server import ThreadingHTTPServer
 import json
@@ -62,9 +64,99 @@ Console.WriteLine(JsonSerializer.Serialize(new {url=result.UrlState.ToString(), 
             '--depsfile', directory / 'immich-folder-watch.deps.json', binary]
 
 
-def scenario(worker, root, server, *, old, reader):
+def drive_identity(path):
+    info=path.stat()
+    return dict(device=str(info.st_dev),fileId=str(info.st_ino))
+
+
+class Source:
+    def __init__(self, base):
+        self.base=base.resolve(strict=True)
+        self.api=ctypes.WinDLL('kernel32',use_last_error=True)
+        self.api.QueryDosDeviceW.argtypes=[wintypes.LPCWSTR,wintypes.LPWSTR,wintypes.DWORD]
+        self.api.QueryDosDeviceW.restype=wintypes.DWORD
+        self.api.DefineDosDeviceW.argtypes=[wintypes.DWORD,wintypes.LPCWSTR,wintypes.LPCWSTR]
+        self.api.DefineDosDeviceW.restype=wintypes.BOOL
+        self.target='\\??\\'+str(self.base)
+        self.letter=next((c+':' for c in 'YXWVUTSRQPONMLKJIHG' if self.device(c+':') is None),None)
+        if self.letter is None:raise RuntimeError('No unassigned test drive letter.')
+        self.media=Path(self.letter+'\\media')
+        self.physical_media=self.base/'media'
+        self.parked=self.base/'detached'
+        self.mode=None
+        self.evidence=dict(letter=self.letter,before=drive_identity(self.base/'media'),attempts=[])
+
+    def device(self, letter):
+        value=ctypes.create_unicode_buffer(32768)
+        if self.api.QueryDosDeviceW(letter,value,len(value)):
+            return value.value
+        error=ctypes.get_last_error()
+        if error==2:return None
+        raise ctypes.WinError(error)
+
+    def mount(self):
+        if self.device(self.letter) is not None:raise RuntimeError('The test drive letter is occupied.')
+        subst=Path(os.environ['SystemRoot'])/'System32/subst.exe'
+        subprocess.run([subst,self.letter,self.base],check=True,capture_output=True,timeout=10)
+        if (self.device(self.letter) or '').casefold()!=self.target.casefold() or not self.media.samefile(self.base/'media'):
+            raise RuntimeError('The new drive does not resolve to the private test directory.')
+
+    def unmount(self):
+        current=self.device(self.letter)
+        if current is None:return
+        if current.casefold()!=self.target.casefold():raise RuntimeError('The test drive was independently reassigned.')
+        # Remove only this exact SUBST target even if the drive is reassigned
+        # between the check and the Win32 call. Other drive definitions survive.
+        if not self.api.DefineDosDeviceW(1|2|4|8,self.letter,current):raise ctypes.WinError(ctypes.get_last_error())
+        if self.device(self.letter) is not None:raise RuntimeError('The private test drive remained mounted.')
+
+    def detach(self):
+        if self.mode is not None:raise RuntimeError('The source has already been detached.')
+        attempt={}
+        try:
+            self.physical_media.rename(self.parked)
+            self.mode='rename'
+        except PermissionError as error:
+            if error.winerror not in (5,32):raise
+            attempt['renameWinError']=error.winerror
+            self.unmount()
+            self.mode='remove-private-subst'
+            assert drive_identity(self.base/'media')==self.evidence['before']
+        assert not self.media.exists()
+        self.evidence['method']=self.mode
+        self.evidence['attempts'].append(dict(attempt,method=self.mode))
+
+    def reattach(self):
+        if self.mode=='rename':self.parked.rename(self.physical_media)
+        elif self.mode=='remove-private-subst':self.mount()
+        else:raise RuntimeError('The source was not detached.')
+        self.mode=None
+        self.evidence['after']=drive_identity(self.media)
+        assert self.evidence['after']==self.evidence['before']
+
+
+@contextmanager
+def private_source(base):
+    if os.name!='nt':raise RuntimeError('The drive trial requires Windows.')
+    base.mkdir(parents=True); (base/'media').mkdir()
+    source=Source(base)
+    try:
+        source.mount()
+        yield source
+    finally:
+        if source.mode=='rename':source.reattach()
+        source.unmount()
+        source.evidence['privateLetterReleased']=source.device(source.letter) is None
+
+
+def scenario(worker, root, server, *, old, reader, volume=None):
     media, parked = root / 'media', root / 'detached'
-    media.mkdir(parents=True)
+    if volume is None:
+        media.mkdir(parents=True)
+        detach = lambda: media.rename(parked)
+        reattach = lambda: parked.rename(media)
+    else:
+        media, detach, reattach = volume.media, volume.detach, volume.reattach
     profile = root / 'profile'
     config = profile / 'active/config.yaml'
     argv = [worker, '--profile', profile]
@@ -126,15 +218,15 @@ def scenario(worker, root, server, *, old, reader):
             steps[name]['report'] = report
 
     # Without a watcher these failures must reach validation of the missing source.
-    media.rename(parked)
+    detach()
     for verb in ('apply', 'scan'):
         refused(verb + 'WhileDetached', [*argv, verb], 'does not exist', saved if verb == 'apply' else None)
-    parked.rename(media)
+    reattach()
     uploads_before = len(server.uploads)
     with WATCH['monitoring'](argv, env) as (watcher, reports):
         WATCH['wait_report'](reports, lambda r: r.get('failed') == 0)
         connected = checked('savedWithFolder', current_check)
-        media.rename(parked)
+        detach()
         refused('staleRevision', [*argv,'check','--expect-revision',initial['revision']], 'Reload')
         for denied in (False, True):
             server.revoked = denied
@@ -143,13 +235,15 @@ def scenario(worker, root, server, *, old, reader):
             if not denied:
                 assert inspected == connected
             if old:
-                refused('saved' + label, current_check, 'does not exist')
+                missing = ('could not resolve the configured directory'
+                           if volume is not None and volume.mode == 'remove-private-subst' else 'does not exist')
+                refused('saved' + label, current_check, missing)
             else:
                 assert checked('saved' + label, current_check, denied=denied) == inspected
             signed('shipping' + label, inspected)
         server.revoked = False
         assert watcher.poll() is None
-        parked.rename(media)
+        reattach()
         assert checked('savedAfterReattach', current_check) == connected
         (media / 'new.jpg').write_bytes(FLOW['PHOTO'])
         transfer = WATCH['wait_report'](reports, lambda r: r.get('uploaded') == 1, timeout=45)
@@ -162,6 +256,15 @@ def scenario(worker, root, server, *, old, reader):
                 oldBehavior=old, steps=steps, yamlSha256Before=original, yamlSha256After=digest(config),
                 watcherPid=watcher.pid, watcherExit=watcher.returncode, uploadSha256=digest(media / 'new.jpg'),
                 uploads=len(server.uploads)-uploads_before, mappedAsset='synthetic-photo-id')
+
+
+def run_scenario(worker, root, server, *, old, reader):
+    if os.name != 'nt':
+        return scenario(worker, root, server, old=old, reader=reader)
+    with private_source(root/'private-volume') as volume:
+        result = scenario(worker, root, server, old=old, reader=reader, volume=volume)
+    result['mediaDetach'] = volume.evidence
+    return result
 
 
 def main():
@@ -183,9 +286,9 @@ def main():
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            result = {'current': scenario(args.worker.resolve(strict=True), root / 'current', server, old=args.expect_old, reader=reader)}
+            result = {'current': run_scenario(args.worker.resolve(strict=True), root / 'current', server, old=args.expect_old, reader=reader)}
             if args.previous_worker:
-                result['previous'] = scenario(args.previous_worker.resolve(strict=True), root / 'previous', server, old=True, reader=None)
+                result['previous'] = run_scenario(args.previous_worker.resolve(strict=True), root / 'previous', server, old=True, reader=None)
         finally:
             server.shutdown()
             thread.join()

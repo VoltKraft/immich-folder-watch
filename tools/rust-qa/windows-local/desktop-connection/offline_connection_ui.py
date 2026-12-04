@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 
 WORKER = 'immich-folder-watch-worker.exe'
@@ -23,7 +24,31 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def desktop(editor, area, disc):
+def observe(actions, area, command, env):
+    with subprocess.Popen(command, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                          encoding='utf-8', errors='replace') as proc:
+        deadline=time.monotonic()+170
+        try:
+            while time.monotonic()<deadline:
+                try:
+                    stdout, stderr=proc.communicate(timeout=.15)
+                    if proc.returncode:
+                        raise RuntimeError(f'Editor observation failed: {stderr.strip()}')
+                    return json.loads(stdout)
+                except subprocess.TimeoutExpired:
+                    for name, operation in actions.items():
+                        request, reply=area/(name+'.request'), area/(name+'.done')
+                        if request.is_file() and not reply.exists():
+                            operation()
+                            reply.touch(exist_ok=False)
+            raise TimeoutError('No complete saved connection observation from the existing window.')
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate()
+
+
+def desktop(editor, area, disc, volume):
     qa = disc/'tools/rust-qa/prototype'
     flow = runpy.run_path(str(qa/'worker_flow.py'))
     shell = runpy.run_path(str(qa/'windows_editor.py'))['EDITOR_INPUT']
@@ -32,11 +57,12 @@ def desktop(editor, area, disc):
     observer = area/'observe.ps1'
     observer.write_text("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n" + script, encoding='utf-8-sig')
     ps = Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-    source = area/'media'; source.mkdir()
+    source = volume.media
     identity = source.stat().st_ino
     profile = area/'profile'; worker = editor.with_name(WORKER)
     env = {k:v for k,v in os.environ.items() if not k.lower().endswith('_proxy')}
-    env.update(NO_PROXY='127.0.0.1', IFW_OFFLINE_AREA=str(area), IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(editor))
+    env.update(NO_PROXY='127.0.0.1', IFW_OFFLINE_AREA=str(area), IFW_EDITOR_PROFILE=str(profile),
+               IFW_EDITOR_EXE=str(editor), IFW_OFFLINE_SOURCE=str(source))
     expected = flow['PHOTO']; (area/'expected-photo').write_bytes(expected)
 
     def invoke(verb, draft=None):
@@ -68,24 +94,41 @@ def desktop(editor, area, disc):
                          apiKey=flow['KEY'], batchIntervalSeconds=1, localization=dict(draft['localization'],language='en'),
                          sources=[dict(path=str(source),mode='uploadAll',extensions=['.jpg'])])
             invoke('save',draft)
+            saved_source, = invoke('describe')['sources']
+            configured = Path(saved_source['path'])
+            if configured != source or not configured.samefile(volume.physical_media):
+                raise RuntimeError(f'The saved source is not the selected private drive: {configured}')
+            access = {'savedPath': str(configured), 'selectedPath': str(source), 'before': configured.is_dir()}
+
+            def detach():
+                volume.detach()
+                access['whileDetached'] = configured.exists()
+                if access['whileDetached']:
+                    raise RuntimeError('The source read from the saved profile is still accessible.')
+
+            def reattach():
+                volume.reattach()
+                access['after'] = configured.samefile(volume.physical_media)
+                if not access['after']:
+                    raise RuntimeError('The configured source did not return on its private drive.')
+
             config=profile/'active/config.yaml'; original=digest(config)
             for phase in ('check','restart'):
-                run=subprocess.run([ps,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',observer],
-                                   env=dict(env,IFW_OFFLINE_PHASE=phase),capture_output=True,encoding='utf-8',errors='replace',timeout=170)
-                if run.returncode:
-                    raise RuntimeError(f'{phase} editor observation failed: {run.stderr.strip()}')
-                sessions.append(json.loads(run.stdout))
+                sessions.append(observe({'detach':detach,'attach':reattach},area,
+                                        [ps,'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',observer],
+                                        dict(env,IFW_OFFLINE_PHASE=phase)))
                 photo=source/'returned.jpg'
                 with closing(sqlite3.connect((profile/'active/sync-state.db').as_uri()+'?mode=ro',uri=True)) as db:
                     db.row_factory=sqlite3.Row
                     row,=db.execute('SELECT rowid,source_path,relative_path,asset_id,last_synchronized_at_utc FROM sync_entries').fetchall()
                     clock,=db.execute('SELECT last_successful_sync_utc FROM sync_account_status').fetchone()
                 assert photo.read_bytes()==expected and source.stat().st_ino==identity and digest(config)==original
-                assert row['asset_id']=='synthetic-photo-id' and row['relative_path']==photo.name and row['source_path']==str(source)
+                assert row['asset_id']=='synthetic-photo-id' and row['relative_path']==photo.name and Path(row['source_path']).samefile(source)
                 snapshots.append(dict(row=dict(row),clock=clock,originalSha256=digest(photo),fileId=photo.stat().st_ino))
             assert peer.uploads==[expected] and snapshots[0]==snapshots[1]
             return dict(sessions=sessions,snapshot=snapshots[0],restartSnapshot=snapshots[1],
-                        sourceFileId=identity,configSha256=original,probes=peer.probes,uploads=len(peer.uploads))
+                        sourceFileId=identity,configSha256=original,probes=peer.probes,uploads=len(peer.uploads),
+                        configuredSource=access)
         finally:
             peer.shutdown(); thread.join()
 
@@ -106,11 +149,21 @@ def verify(inputs, result):
     assert first['hwnd'] and second['hwnd'] and native['sourceFileId'] and native['snapshot']['fileId']
     assert '0 uploaded' in second['overview'] and '1 unchanged' in second['overview']
     assert native['snapshot']==native['restartSnapshot'] and len(native['snapshot']['originalSha256'])==64
+    access=native['configuredSource']
+    assert access['savedPath'].casefold()==access['selectedPath'].casefold()
+    assert access['before'] is True and access['whileDetached'] is False and access['after'] is True
+    assert access['savedPath'][:2].casefold()==native['mediaDetach']['letter'].casefold()
     for stage, status in (('valid-key',200),('revoked-key',401)):
         probes=[entry for entry in native['probes'] if entry[0]==stage]
         assert any(p[1:4]==['GET','/api/albums',status] for p in probes)
         assert all(p[4] and not p[5] for p in probes)
     assert result['temporaryProfilesRemoved']
+    for observation in (previous, current, native):
+        state=observation['mediaDetach']
+        assert state['privateLetterReleased'] and state['before']==state['after'] and state['before']['fileId']!='0'
+        for attempt in state['attempts']:
+            assert (attempt=={'method':'rename'} or
+                    attempt['method']=='remove-private-subst' and attempt['renameWinError'] in (5,32))
 
 
 def main():
@@ -127,7 +180,11 @@ def main():
         root=Path(name); controls=root/'worker-result.json'
         subprocess.run([sys.executable,'-X','utf8','-IB',disc/'tools/rust-qa/prototype/offline_connection_check.py',worker,
                         '--previous-worker',old,'--output',controls],check=True,timeout=240)
-        ui=desktop(args.editor,root,disc); workers=json.loads(controls.read_bytes())
+        helper=disc/'tools/rust-qa/prototype/offline_connection_check.py'
+        with runpy.run_path(str(helper))['private_source'](root/'private-volume') as volume:
+            ui=desktop(args.editor,root,disc,volume)
+        ui['mediaDetach']=volume.evidence
+        workers=json.loads(controls.read_bytes())
     result=dict(sourceRevision=job['sourceRevision'],packageSha256=job['packageSha256'],sha256=images,architecture=os.environ['PROCESSOR_ARCHITECTURE'],
                 standardUser=True,temporaryProfilesRemoved=not root.exists(),ui=ui,workers=workers)
     verify(dict(revision=job['sourceRevision'],connectionControl=job['connectionControl']),result)
