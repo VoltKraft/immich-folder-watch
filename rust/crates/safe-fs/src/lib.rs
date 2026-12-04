@@ -130,7 +130,48 @@ pub struct FileObservation {
     identity: FileIdentity,
 }
 
+fn recorded_generation(file: &File) -> io::Result<Option<[u8; 32]>> {
+    let mut stamp = [0; 32];
+    #[cfg(target_os = "linux")]
+    {
+        let filesystem = native::filesystem_type(file)?;
+        if let Some(token) = native::rename_token_on(file, filesystem)? {
+            // The export handle contains the filesystem's inode generation. A
+            // mount ID is session-local and can change on an ordinary reboot.
+            stamp[0] = 1;
+            stamp[1..9].copy_from_slice(&token.filesystem.to_be_bytes());
+            stamp[9..29].copy_from_slice(&token.payload);
+            return Ok(Some(stamp));
+        }
+        // Only use a native birth time from tmpfs, ext, btrfs or XFS. A
+        // remote or translated filesystem may synthesize its creation time.
+        if !matches!(filesystem, 0x0102_1994 | 0xef53 | 0x9123_683e | 0x5846_5342) {
+            return Ok(None);
+        }
+        stamp[13..21].copy_from_slice(&filesystem.to_be_bytes());
+    }
+    let Some(birth) = file
+        .metadata()?
+        .created()
+        .ok()
+        .and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok())
+        .filter(|time| !time.is_zero())
+    else {
+        return Ok(None);
+    };
+    stamp[0] = 2;
+    stamp[1..9].copy_from_slice(&birth.as_secs().to_be_bytes());
+    stamp[9..13].copy_from_slice(&birth.subsec_nanos().to_be_bytes());
+    Ok(Some(stamp))
+}
+
 impl FileObservation {
+    /// Generation of the held object, when its filesystem supplies one suitable
+    /// for comparison after reopening. Always compare the native object ID too.
+    pub fn recorded_generation(&self) -> io::Result<Option<[u8; 32]>> {
+        recorded_generation(&self.file)
+    }
+
     /// Change timestamp of this held object, including edits that restore its mtime.
     pub fn change_stamp(&self) -> io::Result<[u8; 16]> {
         native::change_stamp(&self.file)
@@ -238,6 +279,15 @@ enum FileAccess {
 }
 
 impl Directory {
+    /// Directory generation that is unaffected by creating or removing siblings.
+    pub fn recorded_generation(&self) -> io::Result<Option<[u8; 32]>> {
+        #[cfg(windows)]
+        if !self.is_local_ntfs()? {
+            return Ok(None);
+        }
+        recorded_generation(&self.0.file)
+    }
+
     /// Bytes available to the caller on the filesystem of this held directory.
     pub fn available_space(&self) -> io::Result<u64> {
         native::available_space(&self.0.file)
@@ -691,6 +741,11 @@ impl FileLock {
 }
 
 impl VerifiedFile {
+    /// Compare a previously recorded generation with this held media file.
+    pub fn recorded_generation(&self) -> io::Result<Option<[u8; 32]>> {
+        recorded_generation(&self.file)
+    }
+
     /// Borrow the already selected file for streaming comparison.
     pub fn reader(&self) -> impl Read + Seek + '_ {
         &self.file

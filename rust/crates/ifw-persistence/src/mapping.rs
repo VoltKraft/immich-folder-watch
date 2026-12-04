@@ -120,6 +120,7 @@ pub(super) fn identity_fits(text: &str) -> bool {
 pub(super) fn upsert(
     db: &mut Connection,
     update: &MappingWrite,
+    expected: Option<&crate::SyncEntry>,
     path_mode: MappingPathMode,
     proof: &mut Option<AccountProof>,
     read_proof: &mut Option<crate::mapping_read::ReadProof>,
@@ -194,6 +195,26 @@ pub(super) fn upsert(
     };
     if !identity_fits(&key.0) || !identity_fits(&key.1) {
         return Err(HistoryError::UnresolvedMappingKey);
+    }
+    if let Some(expected) = expected {
+        if entry.account_scope() != expected.account_scope
+            || key.0 != expected.source_key
+            || key.1 != expected.relative_path_key
+            || !matches!(write, RowWrite::Update)
+        {
+            return Err(HistoryError::UnresolvedMappingKey);
+        }
+        crate::mapping_read::bound_repair_entry(
+            &tx,
+            expected.rowid,
+            crate::repair_identity::MAX_REPAIR_BYTES,
+        )?;
+        let mut query = tx.prepare("SELECT _rowid_,* FROM main.sync_entries WHERE _rowid_=?1")?;
+        let mut rows = query.query([expected.rowid])?;
+        let row = rows.next()?.ok_or(HistoryError::UnresolvedMappingKey)?;
+        if crate::read_entry(row).map_err(HistoryError::Source)? != *expected {
+            return Err(HistoryError::UnresolvedMappingKey);
+        }
     }
     if write_row(&tx, entry, &key, write)? != 1 {
         return Err(HistoryError::Database);

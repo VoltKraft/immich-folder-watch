@@ -46,6 +46,82 @@ fn controls(db: &Connection) -> [Vec<Vec<Value>>; 3] {
 }
 
 #[test]
+fn guarded_tombstone_refuses_a_replaced_mapping_and_preserves_the_clock() {
+    use ifw_persistence::{
+        config_yaml::LegacyTextProfile,
+        worker::{MappingReadBudget, MappingSource},
+    };
+    let fixture = Database::new();
+    let observer = fixture.open();
+    let worker = StorageWorker::start(fixture.open()).unwrap();
+    let storage = worker.handle();
+    let account = "offline named album";
+    let original = encode(mapping(account, "old.jpg"));
+    let path = MappingSource::new(
+        account,
+        original.source_path(),
+        base(),
+        LegacyTextProfile::IcuUnicode15_1,
+    )
+    .unwrap()
+    .file(original.relative_path())
+    .unwrap();
+    storage
+        .try_write_mapping(MappingWrite::CompletedTransfer(original))
+        .unwrap()
+        .wait()
+        .unwrap();
+    let read = || {
+        storage
+            .try_get_mapping(
+                path.clone(),
+                MappingReadBudget {
+                    max_rows: 1,
+                    max_bytes: 4096,
+                },
+            )
+            .unwrap()
+            .wait()
+            .unwrap()
+            .unwrap()
+    };
+    let before = read();
+    let controls_before = controls(&observer);
+    observer
+        .execute(
+            "UPDATE sync_entries SET asset_id='other' WHERE _rowid_=?1",
+            [before.rowid],
+        )
+        .unwrap();
+    let replacement = read();
+    let mut raw = mapping(account, "old.jpg");
+    raw.asset_id = Some("other".into());
+    raw.status = 1;
+    raw.last_synchronized_at_utc = tick(3);
+    raw.tombstone_expires_at_utc = Some(tick(4));
+    let marked = encode(raw);
+    assert_eq!(
+        storage
+            .try_replace_mapping(before, marked.clone())
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+    );
+    assert_eq!(read(), replacement);
+    storage
+        .try_replace_mapping(replacement.clone(), marked)
+        .unwrap()
+        .wait()
+        .unwrap();
+    let after = read();
+    assert_eq!(after.status, ifw_legacy::EntryStatus::Tombstone);
+    assert_eq!(after.rowid, replacement.rowid);
+    assert_eq!(after.asset_id, replacement.asset_id);
+    assert_eq!(controls(&observer), controls_before);
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 1);
+}
+
+#[test]
 fn completed_mapping_rolls_back_on_invalid_history_and_keeps_the_latest_time() {
     let fixture = Database::new();
     let observer = fixture.open();

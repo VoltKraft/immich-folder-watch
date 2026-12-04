@@ -38,7 +38,7 @@ pub(super) fn stamp(root: FileIdentity, file: FileIdentity, changed: [u8; 16]) -
 fn corrupt() -> io::Error {
     io::Error::new(
         io::ErrorKind::InvalidData,
-        "the pending upload journal is damaged; original files were retained",
+        "the private synchronization journal is damaged; original files were retained",
     )
 }
 
@@ -350,6 +350,7 @@ impl Source {
 }
 
 pub(super) struct Journal {
+    magic: &'static [u8; 8],
     scope: Token,
     names: [String; 2],
     directory: Directory,
@@ -368,6 +369,33 @@ impl Journal {
         profile: &[u8; 32],
         account: &str,
     ) -> io::Result<Self> {
+        Self::open_named(directory, path, profile, account, "upload-new", MAGIC)
+    }
+
+    pub(super) fn open_memberships(
+        directory: Directory,
+        path: &Path,
+        profile: &[u8; 32],
+        account: &str,
+    ) -> io::Result<Self> {
+        Self::open_named(
+            directory,
+            path,
+            profile,
+            account,
+            "album-members",
+            b"IFWMEM01",
+        )
+    }
+
+    fn open_named(
+        directory: Directory,
+        path: &Path,
+        profile: &[u8; 32],
+        account: &str,
+        prefix: &str,
+        magic: &'static [u8; 8],
+    ) -> io::Result<Self> {
         #[cfg(unix)]
         let _ = path;
         let scope: Token = Sha256::new()
@@ -377,10 +405,11 @@ impl Journal {
             .into();
         let tag: String = scope.iter().map(|b| format!("{b:02x}")).collect();
         let mut journal = Self {
+            magic,
             scope,
             names: [
-                format!("upload-new-{tag}-0.pending"),
-                format!("upload-new-{tag}-1.pending"),
+                format!("{prefix}-{tag}-0.pending"),
+                format!("{prefix}-{tag}-1.pending"),
             ],
             directory,
             #[cfg(windows)]
@@ -451,7 +480,7 @@ impl Journal {
         }
         let mut payload = Vec::with_capacity(len);
         (&mut file).take(len as u64 + 1).read_to_end(&mut payload)?;
-        if payload.len() != len || &payload[..8] != MAGIC || payload[8..40] != self.scope {
+        if payload.len() != len || &payload[..8] != self.magic || payload[8..40] != self.scope {
             return Err(corrupt());
         }
         let checksum = payload.split_off(len - 32);
@@ -467,6 +496,21 @@ impl Journal {
         self.entries
             .retain(|key, _| sources.contains(<&Token>::try_from(&key[..32]).unwrap()));
         self.dirty |= self.entries.len() != size;
+    }
+
+    pub(super) fn retain_memberships(&mut self, source: &Token, current: &HashSet<Key>) {
+        let mut start = [0; 88];
+        let mut end = [u8::MAX; 88];
+        start[..32].copy_from_slice(source);
+        end[..32].copy_from_slice(source);
+        let obsolete: Vec<_> = self
+            .entries
+            .range(start..=end)
+            .filter_map(|(key, _)| (!current.contains(key)).then_some(*key))
+            .collect();
+        for key in obsolete {
+            self.forget(&key);
+        }
     }
 
     fn reassign(&mut self, old: &Policies, new: &Policies) -> io::Result<()> {
@@ -543,7 +587,7 @@ impl Journal {
 
     pub(super) fn remember(&mut self, key: Key, value: Token) -> io::Result<()> {
         if self.entries.len() >= LIMIT && !self.entries.contains_key(&key) {
-            return Err(io::Error::other("pending upload journal is full"));
+            return Err(io::Error::other("private synchronization journal is full"));
         }
         self.dirty |= self.entries.insert(key, value) != Some(value);
         Ok(())
@@ -555,7 +599,7 @@ impl Journal {
 
     fn payload(&self, generation: u64) -> Vec<u8> {
         let mut payload = Vec::with_capacity(HEADER + self.entries.len() * ROW);
-        payload.extend_from_slice(MAGIC);
+        payload.extend_from_slice(self.magic);
         payload.extend_from_slice(&self.scope);
         payload.extend_from_slice(&generation.to_be_bytes());
         for (key, value) in &self.entries {

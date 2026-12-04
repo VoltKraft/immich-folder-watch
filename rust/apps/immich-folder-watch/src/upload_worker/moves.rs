@@ -51,7 +51,7 @@ pub(super) struct ConfirmedLocal {
     pub(super) parent: Option<File>,
     pub(super) fingerprint: Fingerprint,
     pub(super) asset: String,
-    pub(super) observed_album: bool,
+    pub(super) observed_album: Option<UtcTicks>,
 }
 
 enum FileState {
@@ -257,7 +257,7 @@ impl Source {
                 parent: parent_pin,
                 fingerprint,
                 asset: asset.into(),
-                observed_album: false,
+                observed_album: None,
             },
         );
     }
@@ -428,7 +428,7 @@ impl Source {
                     .await?;
                 let original =
                     ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
-                tombstone(storage, row, &self.path)?;
+                let marked = tombstone(storage, row, &self.path)?;
                 let outcome = async {
                     if !unchanged()? {
                         return Err(problem("file changed before sending the trash request"));
@@ -437,7 +437,7 @@ impl Source {
                 }
                 .await;
                 if let Err(error) = outcome {
-                    committed(storage.try_upsert_mapping(original))?;
+                    committed(storage.try_replace_mapping(marked, original))?;
                     return Err(error);
                 }
                 self.confirmed.remove(&canonical);

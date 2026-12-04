@@ -513,7 +513,7 @@ impl UploadRemote for Server {
             .then(|| self.returned_id.get().unwrap_or("synthetic-asset").into()))
     }
 
-    async fn assign(&self, name: &str, asset: &str) -> Result<(), ifw_http::Error> {
+    async fn assign(&self, name: &str, asset: &str) -> Result<String, ifw_http::Error> {
         assert_eq!(asset, self.returned_id.get().unwrap_or("synthetic-asset"));
         self.placements.borrow_mut().push(name.to_owned());
         if self.refuse_album.get() == Some(name) {
@@ -522,7 +522,7 @@ impl UploadRemote for Server {
         if let Some(action) = self.on_assign.take() {
             action();
         }
-        Ok(())
+        Ok(format!("album-{name}"))
     }
 
     async fn active_original_digest(&self, asset: &str, expected: u64) -> Result<String, Failure> {
@@ -667,6 +667,45 @@ async fn tied_startup_uploads_follow_the_native_inventory_across_batches() {
         assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
     }
     assert_eq!(*server.uploads.borrow(), expected);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn refused_membership_receipt_keeps_the_committed_upload_and_does_not_retry_it() {
+    use sha2::{Digest, Sha256};
+    let fixture = Fixture::new();
+    fixture.write("photo.jpg", b"test photo");
+    let (mut worker, storage) = fixture.start("sync", 1);
+    worker.sources[0].sync_ready = true;
+    worker.sources[0].sync_inventory_complete = true;
+    let profile = fixture.0.join("profile");
+    let id = [42; 32];
+    worker
+        .resume_uploads(Directory::open_root(&profile).unwrap(), &profile, &id)
+        .unwrap();
+    let tag = Sha256::new()
+        .chain_update(id)
+        .chain_update(&worker.account)
+        .finalize();
+    let tag = tag.iter().map(|b| format!("{b:02x}")).collect::<String>();
+    let occupied = profile.join(format!("album-members-{tag}-1.pending"));
+    fs::write(&occupied, b"preserve existing contents").unwrap();
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let completed = worker.scan_with(&server).await.unwrap();
+    assert_eq!(completed.uploaded, 1);
+    assert!(
+        completed
+            .errors
+            .iter()
+            .any(|message| message.contains("Album membership history"))
+    );
+    assert_eq!(server.uploads.borrow().len(), 1);
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    assert_eq!(server.uploads.borrow().len(), 1);
+    assert_eq!(fs::read(occupied).unwrap(), b"preserve existing contents");
     storage.shutdown().unwrap();
 }
 

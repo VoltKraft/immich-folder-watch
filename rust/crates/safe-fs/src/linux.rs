@@ -104,16 +104,27 @@ unsafe extern "C" {
     -> c_int;
 }
 
-pub(super) fn rename_token(file: &File) -> io::Result<Option<super::RenameToken>> {
-    let fd = file.as_raw_fd();
+pub(super) fn filesystem_type(file: &File) -> io::Result<i64> {
     let mut stats = StatFs::default();
     // SAFETY: the held descriptor and full native output remain live for the call.
-    if unsafe { fstatfs(fd, &mut stats) } != 0 {
+    if unsafe { fstatfs(file.as_raw_fd(), &mut stats) } != 0 {
         return Err(io::Error::last_os_error());
     }
+    Ok(stats.fs_type)
+}
+
+pub(super) fn rename_token(file: &File) -> io::Result<Option<super::RenameToken>> {
+    rename_token_on(file, filesystem_type(file)?)
+}
+
+pub(super) fn rename_token_on(
+    file: &File,
+    filesystem: i64,
+) -> io::Result<Option<super::RenameToken>> {
+    let fd = file.as_raw_fd();
     // The filesystem's export handle contains its inode generation. Unknown
     // layouts and zero generations cannot establish continuity after close.
-    let (kind, size, generation) = match stats.fs_type {
+    let (kind, size, generation) = match filesystem {
         0x0102_1994 => (1, 12, 0),     // tmpfs: generation, 64-bit inode
         0xef53 => (1, 8, 4),           // ext: inode, generation
         0x9123_683e => (0x4d, 20, 16), // btrfs: object, subvolume, generation
@@ -143,7 +154,7 @@ pub(super) fn rename_token(file: &File) -> io::Result<Option<super::RenameToken>
     }
     Ok(Some(super::RenameToken {
         mount_id,
-        filesystem: stats.fs_type,
+        filesystem,
         payload: handle.payload,
     }))
 }

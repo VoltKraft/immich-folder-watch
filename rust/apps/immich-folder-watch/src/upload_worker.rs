@@ -28,6 +28,7 @@ mod albums;
 mod filter;
 use filter::Filter;
 mod layout_receipt;
+mod membership;
 mod moves;
 mod overlapping_uploads;
 mod pending;
@@ -305,6 +306,7 @@ fn media_read_error(path: &Path, error: &io::Error) -> String {
 struct Source {
     stop_requested: Arc<AtomicBool>,
     resume_scope: pending::Token,
+    membership_error: Option<String>,
     path: PathBuf,
     mapping: MappingSource,
     root: Option<Directory>,
@@ -392,6 +394,7 @@ impl Candidate {
 pub struct UploadWorker {
     stop_requested: Arc<AtomicBool>,
     pending_uploads: Option<pending::Journal>,
+    membership: Option<pending::Journal>,
     layout_journal: Option<layout_receipt::Journal>,
     storage: StorageHandle,
     account: String,
@@ -447,6 +450,7 @@ impl UploadWorker {
             let text = mapping.text_profile().rules();
             sources.push(Source {
                 stop_requested: Arc::clone(&stop_requested),
+                membership_error: None,
                 resume_scope: {
                     use sha2::{Digest, Sha256};
                     Sha256::digest(serde_json::to_vec(source)?).into()
@@ -501,6 +505,7 @@ impl UploadWorker {
         Ok(Self {
             stop_requested,
             pending_uploads: None,
+            membership: None,
             layout_journal: None,
             storage: storage.handle(),
             account: account.to_owned(),
@@ -548,6 +553,34 @@ impl UploadWorker {
         path: &Path,
         profile_id: &[u8; 32],
     ) -> io::Result<()> {
+        let named = self
+            .sources
+            .iter()
+            .filter(|s| s.sync && !s.album.is_empty())
+            .map(|s| s.resume_scope)
+            .collect::<HashSet<_>>();
+        if !named.is_empty() {
+            match pending::Journal::open_memberships(
+                directory.clone(),
+                path,
+                profile_id,
+                &self.account,
+            ) {
+                Ok(mut journal) => {
+                    journal.retain_sources(&named);
+                    self.membership = Some(journal);
+                }
+                Err(error) => {
+                    if let Some(source) = self
+                        .sources
+                        .iter_mut()
+                        .find(|s| named.contains(&s.resume_scope))
+                    {
+                        source.membership_error = Some(error.to_string());
+                    }
+                }
+            }
+        }
         if cfg!(target_os = "linux") {
             let journal =
                 layout_receipt::Journal::new(directory.clone(), profile_id, &self.account);
@@ -803,6 +836,7 @@ impl UploadWorker {
                         http,
                         &self.storage,
                         &self.account,
+                        self.membership.as_mut(),
                         source,
                         &candidate,
                         target,
@@ -935,6 +969,7 @@ impl UploadWorker {
         if let Some(journal) = &mut self.pending_uploads {
             journal.save()?;
         }
+        self.finish_membership_pass(&mut report);
         report.operation = self.last_operation;
         report.sync_error = self
             .last_error
@@ -1472,7 +1507,7 @@ trait UploadRemote {
         file: Arc<Mutex<VerifiedFile>>,
         info: UploadInfo<'_>,
     ) -> Result<Option<String>, ifw_http::Error>;
-    async fn assign(&self, album: &str, asset: &str) -> Result<(), ifw_http::Error>;
+    async fn assign(&self, album: &str, asset: &str) -> Result<String, ifw_http::Error>;
     async fn active_original_digest(&self, asset: &str, expected: u64) -> Result<String, Failure>;
 }
 
@@ -1484,9 +1519,10 @@ impl UploadRemote for AccessHttp<'_> {
     ) -> Result<Option<String>, ifw_http::Error> {
         self.upload_asset(file, info).await
     }
-    async fn assign(&self, album: &str, asset: &str) -> Result<(), ifw_http::Error> {
+    async fn assign(&self, album: &str, asset: &str) -> Result<String, ifw_http::Error> {
         let id = self.ensure_album(album).await?;
-        self.add_asset_to_album(&id, asset).await
+        self.add_asset_to_album(&id, asset).await?;
+        Ok(id)
     }
     async fn active_original_digest(&self, asset: &str, expected: u64) -> Result<String, Failure> {
         let mut digest = repairs::MediaDigest::default();
@@ -1518,6 +1554,12 @@ fn album_asset<'a>(
         })
 }
 
+struct ConfirmedUpload {
+    asset: Option<String>,
+    album_id: Option<String>,
+    original_digest: Option<String>,
+}
+
 async fn upload_and_confirm(
     http: &impl UploadRemote,
     held: &Arc<Mutex<VerifiedFile>>,
@@ -1526,11 +1568,11 @@ async fn upload_and_confirm(
     delete_after: bool,
     cleanup_albums: Option<&[String]>,
     verify_local: impl Fn(&mut VerifiedFile, &str) -> Result<(), Failure>,
-) -> Result<(Option<String>, Option<String>), Failure> {
+) -> Result<ConfirmedUpload, Failure> {
     let expected = info.length;
     let asset = http.upload(Arc::clone(held), info).await?;
     // A repeat upload can return the existing ID if the first reply omitted it.
-    let album_id = album_asset(album, asset.as_deref(), true)?;
+    let album_asset_id = album_asset(album, asset.as_deref(), true)?;
     let cleanup_id = if delete_after {
         Some(
             asset
@@ -1545,11 +1587,13 @@ async fn upload_and_confirm(
     } else {
         None
     };
-    if let Some(id) = album_id
+    let album_id = if let Some(id) = album_asset_id
         && cleanup_albums.is_none()
     {
-        http.assign(album, id).await?;
-    }
+        Some(http.assign(album, id).await?)
+    } else {
+        None
+    };
     let original_digest = if let Some(id) = cleanup_id {
         let digest = http
             .active_original_digest(id, expected)
@@ -1581,13 +1625,19 @@ async fn upload_and_confirm(
     } else {
         None
     };
-    Ok((asset, original_digest))
+    Ok(ConfirmedUpload {
+        asset,
+        original_digest,
+        album_id,
+    })
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn process(
     http: &impl UploadRemote,
     storage: &StorageHandle,
     account: &str,
+    membership: Option<&mut pending::Journal>,
     source: &mut Source,
     item: &Candidate,
     mut target: overlapping_uploads::Target,
@@ -1689,7 +1739,11 @@ async fn process(
         Ok(())
     };
     let cleanup_albums = retry_cleanup.then_some(target.also_assign.as_slice());
-    let (asset, original_digest) = progress
+    let ConfirmedUpload {
+        asset,
+        original_digest,
+        album_id,
+    } = progress
         .transfer(
             TransferDirection::Upload,
             &full,
@@ -1774,6 +1828,28 @@ async fn process(
             completed,
             moves::LocalFile::Transferred(&selected),
         );
+        if let (Some(journal), Some(album_id)) = (membership, album_id)
+            && !source.album.is_empty()
+            && target.source == source.path
+        {
+            let observation = (|| -> io::Result<bool> {
+                if !selected.is_current_single_link()? {
+                    return Ok(false);
+                }
+                let key = target
+                    .mapping
+                    .file(&target.relative)
+                    .map_err(io::Error::other)?;
+                if let Some(row) = committed(storage.try_get_mapping(key, READ_ONE))?
+                    && row.asset_id.as_deref() == Some(&id)
+                    && row.last_synchronized_at_utc == completed
+                {
+                    source.record_upload_member(journal, &album_id, &row, &parent, &selected)?;
+                }
+                Ok(true)
+            })();
+            source.membership_observed(observation);
+        }
     }
     Ok(Outcome::Uploaded(None))
 }

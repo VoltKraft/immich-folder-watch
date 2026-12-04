@@ -319,14 +319,23 @@ back the active Immich original before committing the new local name.
 An uncertain match, conflicting sources or multiple albums can leave the
 old mapping in place. Check the activity log for the affected filename.
 
-While the same watcher is running, removing an asset from its named Immich
-album takes the matching local copy out of the watched file list when the
-watcher can still verify the album ID, file identity and original contents.
-This also applies past the first 256 photos on Linux and local Windows NTFS
-when the worker has a live observation of the original file and directory.
-Keep the watcher running while removing the photo from the album. If the
-membership disappeared while it was stopped, the existing mapping alone
-cannot identify which album previously contained the file.
+If you remove a photo from a named Immich album while the application
+is closed, the next start can move its local copy into recovery. The
+worker must previously have seen the photo in that exact album and saved
+its file identity in the private Rust profile. It verifies the current
+album, the file identity and the original bytes before moving the copy.
+The same recovery operation applies while the watcher is running, including
+photos beyond its first 256 open files on Linux and local Windows NTFS.
+
+An existing .NET profile or older Rust profile can acquire this evidence
+by synchronizing while the photo is still in the album. If the photo had
+already left the album, the local copy stays in place. On Windows the
+cross-restart check uses local NTFS. On Linux it uses the native file
+generation on tmpfs, ext and Btrfs, or an available creation time on those
+filesystems and XFS, together with the file identity and change time.
+On other filesystems the running watcher can still observe membership
+changes. A replacement file or a new album with the same name needs a
+fresh observation.
 After a confirmed removal, the worker retains the file under its original name in
 `.ifw-internal-album-removals/<generation>/` next to its previous location.
 The prototype keeps these recovery files until you remove them yourself.

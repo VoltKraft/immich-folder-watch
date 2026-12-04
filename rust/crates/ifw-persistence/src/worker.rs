@@ -131,7 +131,7 @@ enum Job {
     ExpireTombstones(UtcTicks, Reply<usize>),
     RevokeAlbums(String, Reply<usize>),
     Albums(Box<albums::Job>),
-    UpsertMapping(MappingWrite, Reply<()>),
+    UpsertMapping(MappingWrite, Option<Box<SyncEntry>>, Reply<()>),
     UpdateSharedUpload(
         Vec<SyncEntry>,
         Vec<MappingFile>,
@@ -201,7 +201,23 @@ impl StorageHandle {
     /// Atomically save the selected mapping and, for a completed transfer, its
     /// timestamp as the account's latest successful sync if it advances the clock.
     pub fn try_write_mapping(&self, update: MappingWrite) -> Result<Receipt<()>, SubmitError> {
-        self.try_submit(|reply| Job::UpsertMapping(update, reply))
+        self.try_submit(|reply| Job::UpsertMapping(update, None, reply))
+    }
+
+    /// Update the selected mapping only if its full original row still matches
+    /// inside the SQLite write transaction. Preserve the account transfer clock.
+    pub fn try_replace_mapping(
+        &self,
+        expected: SyncEntry,
+        replacement: ValidatedEntry,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| {
+            Job::UpsertMapping(
+                MappingWrite::MappingOnly(replacement),
+                Some(Box::new(expected)),
+                reply,
+            )
+        })
     }
 
     /// Record one upload after verifying existing and absent overlapping mappings.
@@ -645,9 +661,16 @@ impl StorageWorker {
                             read_proof = None;
                             write_result(reply, request.run(db, mode))
                         }
-                        Job::UpsertMapping(entry, reply) => write_result(
+                        Job::UpsertMapping(entry, expected, reply) => write_result(
                             reply,
-                            crate::mapping::upsert(db, &entry, mode, &mut proof, &mut read_proof),
+                            crate::mapping::upsert(
+                                db,
+                                &entry,
+                                expected.as_deref(),
+                                mode,
+                                &mut proof,
+                                &mut read_proof,
+                            ),
                         ),
                         Job::UpdateSharedUpload(expected, absent, transferred, profile, reply) => {
                             proof = None;

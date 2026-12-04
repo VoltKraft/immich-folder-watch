@@ -451,6 +451,7 @@ impl UploadWorker {
                     inventories_complete && separate && !held_layouts.contains(&index),
                     http,
                     &self.storage,
+                    self.membership.as_mut(),
                     OtherSources { before, after },
                     &mut plan,
                     report,
@@ -490,6 +491,7 @@ impl UploadWorker {
         let claimed = self
             .run_pulls(plan.pulls, &mut plan.budget, http, report, observer)
             .await;
+        self.finish_membership_pass(report);
         if complete && !plan.deletes.is_empty() {
             // Transfers may have taken time since the peer roots were listed.
             for source in self.sources.iter().filter(|s| s.sync) {
@@ -585,6 +587,7 @@ impl UploadWorker {
                             &root,
                             &item.remote,
                             row.as_ref(),
+                            self.membership.as_mut(),
                             &progress,
                             &mut available,
                             allow_comparison,
@@ -741,6 +744,7 @@ impl UploadWorker {
                         .confirm_remote_delete(
                             http,
                             &self.storage,
+                            self.membership.as_ref(),
                             &root,
                             &row,
                             OtherSources { before, after },
@@ -1409,6 +1413,7 @@ impl Source {
         allow_layout_change: bool,
         http: &AccessHttp<'_>,
         storage: &StorageHandle,
+        membership: Option<&mut pending::Journal>,
         others: OtherSources<'_>,
         plan: &mut Plan,
         report: &mut ScanReport,
@@ -1469,7 +1474,7 @@ impl Source {
             // recreation. Keep one ID per source regardless of its photo count.
             self.flat_album_id = Some(id.to_owned());
             for witness in self.confirmed.values_mut() {
-                witness.observed_album = false;
+                witness.observed_album = None;
             }
             self.rename_index.clear_album_membership();
         }
@@ -1478,6 +1483,11 @@ impl Source {
             self.recover_times(storage)?;
         }
         let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
+        if let (Some(album), Some(journal)) = (flat_album, membership)
+            && let Err(error) = self.retain_album_members(journal, &root, album, &rows)
+        {
+            self.membership_error = Some(error.to_string());
+        }
         let now = utc(SystemTime::now())?;
         let tombstones: HashSet<_> = rows
             .iter()
@@ -1671,6 +1681,7 @@ impl Source {
         root: &Directory,
         remote: &RemoteFile,
         row: Option<&SyncEntry>,
+        membership: Option<&mut pending::Journal>,
         progress: &CandidateProgress<'_>,
         available: &mut usize,
         allow_comparison: bool,
@@ -1725,20 +1736,37 @@ impl Source {
                 {
                     self.correct_times(storage, &remote.asset, row, &mut held)?;
                     let identity = held.identity();
+                    let fingerprint = Fingerprint::read(&held)?;
+                    let pin = self.pin_album_member(membership.is_some(), &parent, name, identity);
                     self.remember_local(
                         &remote.path,
                         &parent,
                         &remote.asset.id,
-                        Fingerprint::read(&held)?,
+                        fingerprint,
                         row.last_synchronized_at_utc,
                         moves::LocalFile::Restored(held),
                     );
-                    self.observe_album_membership(
-                        remote,
-                        identity,
-                        &parent,
-                        row.last_synchronized_at_utc,
-                    );
+                    let admit = match membership {
+                        Some(journal) => {
+                            let result = self.record_album_member(
+                                journal,
+                                row,
+                                &parent,
+                                pin.as_ref(),
+                                fingerprint,
+                            );
+                            self.membership_observed(result)
+                        }
+                        None => true,
+                    };
+                    if admit {
+                        self.observe_album_membership(
+                            remote,
+                            identity,
+                            &parent,
+                            row.last_synchronized_at_utc,
+                        );
+                    }
                 }
                 return Ok(PullOutcome::Existing);
             }
@@ -1868,6 +1896,7 @@ impl Source {
                 asset_id: &remote.asset.id,
             });
         }
+        let pin = self.pin_album_member(membership.is_some(), &parent, name, identity);
         self.remember_local(
             &remote.path,
             &parent,
@@ -1876,7 +1905,38 @@ impl Source {
             completion,
             witness,
         );
-        self.observe_album_membership(remote, identity, &parent, completion);
+        let mut admit = true;
+        if self.flat_album_in_inventory
+            && let Some(journal) = membership
+        {
+            let observation = (|| -> io::Result<bool> {
+                let key = self
+                    .mapping
+                    .clone()
+                    .file(
+                        remote
+                            .path
+                            .to_str()
+                            .ok_or_else(|| io::Error::other("invalid member path"))?,
+                    )
+                    .map_err(io::Error::other)?;
+                let row = committed(storage.try_get_mapping(key, READ_ONE))?
+                    .ok_or_else(|| io::Error::other("the new album member mapping disappeared"))?;
+                Ok(row.asset_id.as_deref() == Some(&remote.asset.id)
+                    && row.last_synchronized_at_utc == completion
+                    && self.record_album_member(
+                        journal,
+                        &row,
+                        &parent,
+                        pin.as_ref(),
+                        fingerprint,
+                    )?)
+            })();
+            admit = self.membership_observed(observation);
+        }
+        if admit {
+            self.observe_album_membership(remote, identity, &parent, completion);
+        }
         Ok(if present {
             PullOutcome::Existing
         } else {
@@ -1916,8 +1976,9 @@ impl Source {
         }
         let key = self.path_key(&remote.path);
         if let Some(witness) = self.confirmed.get_mut(&key) {
-            witness.observed_album =
-                witness.asset == remote.asset.id && witness.identifies(identity);
+            witness.observed_album = (witness.asset == remote.asset.id
+                && witness.identifies(identity))
+            .then_some(synchronized);
         } else {
             self.rename_index.observe_album_member(
                 &key,
@@ -1929,19 +1990,19 @@ impl Source {
         }
     }
 
-    fn matches_album_member(
+    pub(super) fn matches_album_member(
         &self,
         key: &Path,
         row: &SyncEntry,
         parent: &Directory,
-        file: &VerifiedFile,
+        identity: safe_fs::FileIdentity,
         fingerprint: Fingerprint,
     ) -> io::Result<bool> {
         if let Some(witness) = self.confirmed.get(key) {
-            return Ok(witness.observed_album
+            return Ok(witness.observed_album == Some(row.last_synchronized_at_utc)
                 && row.asset_id.as_deref() == Some(&witness.asset)
                 && witness.fingerprint == fingerprint
-                && witness.identifies(file.identity())
+                && witness.identifies(identity)
                 && match &witness.parent {
                     Some(pin) => parent.matches_observation(pin)?,
                     None => match &self.root {
@@ -1951,7 +2012,7 @@ impl Source {
                 });
         }
         self.rename_index
-            .matches_album_member(key, row, file.identity(), parent)
+            .matches_album_member(key, row, identity, parent)
     }
 
     fn local_changes_settled(
@@ -2103,7 +2164,7 @@ impl Source {
         // A second mirror may have gained a pending copy during the remote
         // membership query or the comparison of same-size inbox files.
         others.check_sync_peers(storage, self, root, row)?;
-        tombstone(storage, row, &self.path)?;
+        let marked = tombstone(storage, row, &self.path)?;
         let last_check = (|| -> Result<(), Failure> {
             let peers = upload_peers::Target {
                 source: self,
@@ -2137,11 +2198,11 @@ impl Source {
             Ok(())
         })();
         if let Err(error) = last_check {
-            committed(storage.try_upsert_mapping(previous))?;
+            committed(storage.try_replace_mapping(marked, previous))?;
             return Err(error);
         }
         if let Err(error) = http.trash_asset(id).await {
-            committed(storage.try_upsert_mapping(previous))?;
+            committed(storage.try_replace_mapping(marked, previous))?;
             return Err(error.into());
         }
         self.confirmed.remove(&canonical);
@@ -2236,10 +2297,12 @@ impl Source {
         Ok(false)
     }
 
+    #[allow(clippy::too_many_arguments)]
     async fn confirm_remote_delete(
         &mut self,
         http: &AccessHttp<'_>,
         storage: &StorageHandle,
+        membership: Option<&pending::Journal>,
         root: &Directory,
         row: &SyncEntry,
         others: OtherSources<'_>,
@@ -2272,6 +2335,7 @@ impl Source {
             ));
         }
         let key = self.path_key(relative);
+        let mut from_receipt = false;
         let album = if trashed {
             None
         } else {
@@ -2280,7 +2344,12 @@ impl Source {
                     "asset is active and no unique flat album was observed; local file retained",
                 )
             })?;
-            if !self.matches_album_member(&key, row, &parent, &held, first)? {
+            from_receipt =
+                !self.matches_album_member(&key, row, &parent, held.identity(), first)?;
+            if from_receipt
+                && self.recorded_member_matches(membership, album, row, &parent, &held)?
+                    != Some(true)
+            {
                 return Err(problem(
                     "original file and album membership were not observed together; local file retained",
                 ));
@@ -2324,8 +2393,16 @@ impl Source {
                 "remote original or local file changed; local file retained",
             ));
         }
+        if let Some(album) = album
+            && from_receipt
+            && self.recorded_member_matches(membership, album, row, &parent, &held)? != Some(true)
+        {
+            return Err(problem(
+                "recorded file identity changed during the original check; local file retained",
+            ));
+        }
         let previous = ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
-        tombstone(storage, row, &self.path)?;
+        let marked = tombstone(storage, row, &self.path)?;
         let remove = || -> io::Result<()> {
             if !self.check_root(root)?
                 || !self.parent(relative)?.same_directory(&parent)?
@@ -2342,7 +2419,7 @@ impl Source {
             }
         };
         if let Err(error) = remove() {
-            committed(storage.try_upsert_mapping(previous))?;
+            committed(storage.try_replace_mapping(marked, previous))?;
             return Err(error.into());
         }
         self.confirmed.remove(&key);
@@ -2355,7 +2432,11 @@ impl Source {
     }
 }
 
-pub(super) fn tombstone(storage: &StorageHandle, row: &SyncEntry, source: &Path) -> io::Result<()> {
+pub(super) fn tombstone(
+    storage: &StorageHandle,
+    row: &SyncEntry,
+    source: &Path,
+) -> io::Result<SyncEntry> {
     let completed = utc(SystemTime::now())?;
     let expiry =
         UtcTicks::from_ticks(completed.ticks() + 120 * 10_000_000).map_err(io::Error::other)?;
@@ -2376,7 +2457,17 @@ pub(super) fn tombstone(storage: &StorageHandle, row: &SyncEntry, source: &Path)
         source,
     )
     .map_err(io::Error::other)?;
-    committed(storage.try_upsert_mapping(record))
+    let source_path = record.source_path().to_owned();
+    let relative_path = record.relative_path().to_owned();
+    committed(storage.try_replace_mapping(row.clone(), record))?;
+    Ok(SyncEntry {
+        source_path,
+        relative_path,
+        status: EntryStatus::Tombstone,
+        last_synchronized_at_utc: completed,
+        tombstone_expires_at_utc: Some(expiry),
+        ..row.clone()
+    })
 }
 
 pub(super) fn system_time(utc: UtcTicks) -> io::Result<SystemTime> {
