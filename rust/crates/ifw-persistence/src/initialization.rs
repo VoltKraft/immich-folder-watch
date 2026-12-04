@@ -920,7 +920,7 @@ fn initialize_selected_profile(
         bound.bind_publication_database(profile.directory());
         bound
     };
-    let seal = |result: &Initialization| {
+    let mut seal = |result: &Initialization, unpublished: &mut recovery::UnpublishedMembers| {
         recovery::seal(
             private_backup_root,
             sequence,
@@ -928,6 +928,7 @@ fn initialize_selected_profile(
             result.previous,
             &result.backup_path,
             &mut config,
+            unpublished,
         )
         .map(|_| ())
     };
@@ -948,7 +949,7 @@ fn initialize_selected_profile(
             journal,
             private_backup_root,
             sequence,
-            seal,
+            |result| seal(result, &mut None),
         )?,
     };
     Ok((

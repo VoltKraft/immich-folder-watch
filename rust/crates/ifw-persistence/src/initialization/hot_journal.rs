@@ -211,14 +211,14 @@ impl Workspace {
         Ok(data)
     }
 
-    fn discard(self) -> io::Result<()> {
+    fn remove_members(&self) -> io::Result<()> {
         if !self
             .directory
             .same_directory(&Directory::open_root(&self.path)?)?
         {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        for (name, identity) in self.created {
+        for &(name, identity) in &self.created {
             let file = match self.directory.open_single_link_file(OsStr::new(name)) {
                 Ok(file) => file,
                 Err(err) if err.kind() == io::ErrorKind::NotFound => continue,
@@ -234,12 +234,45 @@ impl Workspace {
             #[cfg(windows)]
             file.delete_current()?;
         }
+        Ok(())
+    }
+
+    fn remove_directory(self) -> io::Result<()> {
         drop(self.directory);
         std::fs::remove_dir(self.path)
     }
 
+    fn discard_unsealed(
+        mut self,
+        snapshot: safe_fs::VerifiedFile,
+        members: Vec<(&'static str, std::fs::File)>,
+    ) -> io::Result<()> {
+        self.created.clear();
+        self.created.push(("snapshot.db", snapshot.identity()));
+        for (name, witness) in &members {
+            self.created.push((name, FileIdentity::from_file(witness)?));
+        }
+        // Check the whole inventory before touching even the first file. Any
+        // unexpected name, including a manifest, preserves the entire workspace.
+        let entries = self.directory.entries(self.created.len())?;
+        if entries.len() != self.created.len() {
+            return Err(io::ErrorKind::InvalidData.into());
+        }
+        for (name, identity) in &self.created {
+            if !entries.iter().any(|entry| entry.name == OsStr::new(name))
+                || self.directory.single_link_identity(OsStr::new(name))? != *identity
+            {
+                return Err(io::ErrorKind::InvalidData.into());
+            }
+        }
+        self.remove_members()?;
+        // NTFS releases the names after the last open witness closes.
+        drop((snapshot, members));
+        self.remove_directory()
+    }
+
     fn failure(self, cause: InitializationFailure) -> InitializationFailure {
-        match self.discard() {
+        match self.remove_members().and_then(|()| self.remove_directory()) {
             Ok(()) => cause,
             Err(_) => InitializationFailure::Backup(BackupError::CleanupIncomplete),
         }
@@ -305,7 +338,7 @@ pub(super) fn initialize(
     files: Interrupted,
     root: &Path,
     sequence: u64,
-    seal: impl FnOnce(&Initialization) -> Result<(), RecoveryError>,
+    seal: impl FnOnce(&Initialization, &mut recovery::UnpublishedMembers) -> Result<(), RecoveryError>,
 ) -> Result<(Initialization, InitializedWriter), InitializationError> {
     let profile = ownership.profile();
     let original = profile.directory();
@@ -352,7 +385,6 @@ pub(super) fn initialize(
                 RecoveryError::PublicationUncertain,
             ))
         })?;
-    drop(snapshot);
     let result = Initialization {
         previous: prepared.layout,
         backup_path: generation.path.join("snapshot.db"),
@@ -362,9 +394,20 @@ pub(super) fn initialize(
         backup_path: Some(result.backup_path.clone()),
         outcome: SourceOutcome::Unchanged,
     };
-    seal(&result)
-        .map_err(InitializationFailure::Recovery)
-        .map_err(saved_error)?;
+    let mut unpublished = Some(Vec::new());
+    if let Err(error) = seal(&result, &mut unpublished) {
+        let cause = InitializationFailure::Recovery(error);
+        let Some(members) = unpublished else {
+            return Err(saved_error(cause));
+        };
+        return match generation.discard_unsealed(snapshot, members) {
+            Ok(()) => Err(before(cause)),
+            Err(_) => Err(saved_error(InitializationFailure::Backup(
+                BackupError::CleanupIncomplete,
+            ))),
+        };
+    }
+    drop(snapshot);
     // Archive both untouched raw images under inert names. A failed transfer
     // releases the incomplete copies and retains the sealed recovery generation.
     let mut archive = Workspace::new(&parent, root, &format!("ifw-rollback-{sequence:016x}"))
@@ -424,4 +467,82 @@ pub(super) fn initialize(
         failure
     })?;
     Ok((result, InitializedWriter(writer)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, time::SystemTime};
+
+    #[test]
+    fn incomplete_seals_reclaim_only_the_complete_set_of_witnessed_files() {
+        let root = std::env::temp_dir();
+        let parent = Directory::open_root(&root).unwrap();
+        let stamp = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        for case in [
+            "partial-yaml",
+            "partial-manifest",
+            "published",
+            "replacement",
+        ] {
+            let name = format!("ifw-unsealed-{}-{stamp}-{case}", std::process::id());
+            let workspace = Workspace::new(&parent, &root, &name).unwrap();
+            let path = workspace.path.clone();
+            fs::write(path.join("snapshot.db"), b"verified snapshot").unwrap();
+            let snapshot = workspace
+                .directory
+                .open_single_link_file(OsStr::new("snapshot.db"))
+                .unwrap();
+            let mut members = Vec::new();
+            for member in ["config.yaml", "recovery.partial"] {
+                let output = fs::File::create_new(path.join(member)).unwrap();
+                members.push((member, output));
+                if case == "partial-yaml" {
+                    break;
+                }
+            }
+            if case == "published" {
+                fs::hard_link(
+                    path.join("recovery.partial"),
+                    path.join("recovery.manifest"),
+                )
+                .unwrap();
+            }
+            if case == "replacement" {
+                // Keep the original open through unlink so its identity cannot be reused.
+                fs::rename(
+                    path.join("config.yaml"),
+                    root.join(format!("{name}-retained")),
+                )
+                .unwrap();
+                fs::write(path.join("config.yaml"), b"replacement").unwrap();
+            }
+
+            let result = workspace.discard_unsealed(snapshot, members);
+            if matches!(case, "partial-yaml" | "partial-manifest") {
+                result.unwrap();
+                assert!(!path.exists());
+            } else {
+                assert!(result.is_err());
+                assert_eq!(
+                    fs::read(path.join("snapshot.db")).unwrap(),
+                    b"verified snapshot"
+                );
+                assert!(path.join("recovery.partial").exists());
+                if case == "replacement" {
+                    assert_eq!(fs::read(path.join("config.yaml")).unwrap(), b"replacement");
+                    fs::remove_file(root.join(format!("{name}-retained"))).unwrap();
+                } else {
+                    assert!(
+                        path.join("recovery.manifest").exists()
+                            && path.join("config.yaml").exists()
+                    );
+                }
+                fs::remove_dir_all(path).unwrap();
+            }
+        }
+    }
 }

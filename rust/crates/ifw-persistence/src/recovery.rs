@@ -384,6 +384,7 @@ impl RecoveryDestination {
             layout,
             &snapshot,
             config,
+            &mut None,
         )
         .map_err(CheckpointError::Recovery)?;
         self.check_directory().map_err(CheckpointError::Recovery)?;
@@ -445,6 +446,11 @@ pub(super) fn admit_config(
     Ok(AdmittedConfig { file, original })
 }
 
+/// Only a freshly reserved hot-recovery workspace can discard these files.
+/// A missing list means the caller keeps the generation. The manifest publisher
+/// drops all witnesses before submitting the first operation on its final name.
+pub(super) type UnpublishedMembers = Option<Vec<(&'static str, File)>>;
+
 struct PrivateDirectory {
     path: PathBuf,
     directory: Directory,
@@ -505,12 +511,29 @@ impl PrivateDirectory {
         sync_directory(&self.path)
     }
 
-    fn publish_manifest(&self, data: &[u8]) -> Result<(), RecoveryError> {
+    fn create_seal_member(
+        &self,
+        name: &'static str,
+        unpublished: &mut UnpublishedMembers,
+    ) -> Result<File, RecoveryError> {
+        let file = create_private(&self.path.join(name))?;
+        if let Some(created) = unpublished {
+            created.push((name, file.try_clone()?));
+        }
+        Ok(file)
+    }
+
+    fn publish_manifest(
+        &self,
+        data: &[u8],
+        unpublished: &mut UnpublishedMembers,
+    ) -> Result<(), RecoveryError> {
         let staged = self.path.join("recovery.partial");
-        let mut output = create_private(&staged)?;
+        let mut output = self.create_seal_member("recovery.partial", unpublished)?;
         output.write_all(data)?;
         output.sync_all()?;
         drop(output);
+        *unpublished = None;
         fs::hard_link(&staged, self.path.join(MANIFEST)).map_err(|error| {
             if error.kind() == io::ErrorKind::AlreadyExists {
                 RecoveryError::IncompleteSet
@@ -697,6 +720,7 @@ pub(super) fn seal(
     layout: ExistingLayout,
     snapshot_path: &Path,
     source: &mut AdmittedConfig,
+    unpublished: &mut UnpublishedMembers,
 ) -> Result<VerifiedGeneration, RecoveryError> {
     let backup_root = private_root(root)?;
     let generation = PrivateDirectory::child(&backup_root, root, &generation_name(sequence))?;
@@ -704,7 +728,7 @@ pub(super) fn seal(
         return Err(RecoveryError::WrongGeneration);
     }
     generation.inventory(&[SNAPSHOT])?;
-    let mut output = create_private(&generation.path.join(CONFIG))?;
+    let mut output = generation.create_seal_member(CONFIG, unpublished)?;
     let config = transfer(&mut source.file, &mut output)?;
     if config != source.original {
         return Err(RecoveryError::ContentMismatch);
@@ -727,7 +751,7 @@ pub(super) fn seal(
         snapshot,
     };
     generation.inventory(&[SNAPSHOT, CONFIG])?;
-    generation.publish_manifest(&manifest.encode())?;
+    generation.publish_manifest(&manifest.encode(), unpublished)?;
     #[cfg(windows)]
     if backup_root
         .is_local_ntfs()

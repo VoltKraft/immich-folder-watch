@@ -920,6 +920,14 @@ refusal, then stop that writer after dirty pages reach the main database.
 Run the [installed WPF handover](../windows-local/desktop-connection/README.md)
 on the local x64 guest to check the returning desktop and its next upload.
 
+On Linux, use [hot_journal_space.py](hot_journal_space.py) with the worker
+and the same capture directory. It fills a private 4 MiB tmpfs while the
+worker stages the database, copies the YAML, writes the manifest or retains
+the raw pair. Each case checks two refusals and a restart after freeing
+space. Use `--strace PATH` to select the local tracer. With the
+`1b217e4` package supply `--expect-incomplete-seal` to reproduce the
+partial YAML and manifest left in the backup directory.
+
 ### Unnamed library mirror on GNOME
 
 Run the extracted desktop with a fresh evidence directory and a disposable

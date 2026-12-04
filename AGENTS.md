@@ -146,6 +146,11 @@ with the ordinary editor and private Immich.
 When the main database already has changed pages, run the
 [GNOME hot journal comparison](tools/rust-qa/prototype/README.md#a-rollback-journal-after-sqlite-writes-database-pages).
 Check the original row IDs on a disposable recovered copy before reopening the desktop.
+Verify that passive inspection preserves both files and that the running editor
+shows the recovered account time. Repeat the [installed WPF handover](tools/rust-qa/windows-local/desktop-connection/README.md)
+with the interrupted profile on the local x64 guest.
+Check the [four Linux disk-full cases](tools/rust-qa/prototype/hot_journal_space.py)
+before and after freeing space in the same profile.
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.
