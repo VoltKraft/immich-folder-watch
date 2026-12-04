@@ -1,0 +1,496 @@
+"""Install a fresh compact Desktop Experience guest and collect one ordinary editor trial."""
+import argparse
+import base64
+from contextlib import contextmanager, ExitStack, nullcontext
+import importlib.util
+import json
+import os
+from pathlib import Path
+import resource
+import runpy
+import secrets
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from xml.etree import ElementTree as ET
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parent / 'core-worker'
+SPEC = importlib.util.spec_from_file_location('ifw_core_install', CORE / 'install.py')
+bootstrap = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(bootstrap)
+GIB = 1024**3
+TMP = Path('/tmp')
+QA = HERE.parents[1] / 'prototype'
+PACKAGE_FILES = ('immich-folder-watch.exe', 'immich-folder-watch-worker.exe', 'REVISION.txt')
+UI_FILES = ('windows_editor.py', 'worker_flow.py', 'shipping-handover/windows/connection_history_ui.py',
+            'shipping-handover/windows/connection_history_ui.ps1')
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2) + '\n')
+
+
+def answer(seed, compact):
+    ns = 'urn:schemas-microsoft-com:unattend'
+    wcm = 'http://schemas.microsoft.com/WMIConfig/2002/State'
+    ET.register_namespace('', ns)
+    ET.register_namespace('wcm', wcm)
+    def tag(name):
+        return f'{{{ns}}}{name}'
+    admin, standard = [secrets.token_urlsafe(27) + 'aA1!' for _ in range(2)]
+    xml = ET.fromstring((CORE / 'unattend.xml').read_text().replace('@GENERATED@', admin))
+    for node in xml.iter():
+        if node.text:
+            node.text = node.text.replace('IFW-CORE-QA', 'IFW-DESKTOP-QA').replace('IFWCore', 'IFWDesktop').replace('IFWCORESEED', 'IFWGUISEED')
+    image = xml.find('.//' + tag('ImageInstall'))
+    assert image.find('.//' + tag('Key')).text == '/IMAGE/INDEX'
+    assert image.find('.//' + tag('Compact')).text == 'true'
+    image.find('.//' + tag('Compact')).text = 'true' if compact else 'false'
+    image.find('.//' + tag('Value')).text = '2'
+    accounts = xml.find('.//' + tag('UserAccounts'))
+    account = ET.SubElement(ET.SubElement(accounts, tag('LocalAccounts')), tag('LocalAccount'), {f'{{{wcm}}}action': 'add'})
+    password = ET.SubElement(account, tag('Password'))
+    ET.SubElement(password, tag('Value')).text = standard
+    ET.SubElement(password, tag('PlainText')).text = 'true'
+    ET.SubElement(account, tag('Group')).text = 'Users'
+    ET.SubElement(account, tag('Name')).text = 'ifw-ui'
+    ET.ElementTree(xml).write(seed / 'Autounattend.xml', encoding='utf-8', xml_declaration=True)
+    (seed / 'logon.txt').write_text(standard, encoding='ascii')
+
+
+def observer_files(job):
+    files = {}
+    for source in UI_FILES:
+        name = 'tools/rust-qa/prototype/' + source
+        destination = job / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(QA / source, destination)
+        files[name] = bootstrap.digest(destination)
+    return files
+
+
+def make_dvd(path, label, directory):
+    subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-J', '-joliet-long', '-R', '-V', label,
+                    '-o', path, directory], check=True)
+
+
+def prepare(root, iso, python, package, receipt_file, mode):
+    if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
+        raise ValueError('The ISO or Python runtime differs from the verified input.')
+    receipt = json.loads(receipt_file.read_bytes())
+    if not (bootstrap.digest(package) == receipt['packageSha256'] == receipt['repeatSha256']):
+        raise ValueError('The package differs from the repeated Windows x64 build.')
+    seed = root / 'seed'
+    seed.mkdir()
+    answer(seed, mode == 'qcow2')
+    shutil.copyfile(python, seed / 'python.zip')
+    for script in ('provision.ps1', 'session.ps1', 'clear-logon.ps1'):
+        shutil.copyfile(HERE / script, seed / script)
+    shutil.copyfile(CORE / 'finish.ps1', seed / 'finish.ps1')
+    make_dvd(root / 'seed.iso', 'IFWGUISEED', seed)
+    shutil.rmtree(seed)
+    job = root / 'job'
+    app = job / 'app'
+    app.mkdir(parents=True)
+    files = {}
+    imports = {}
+    with zipfile.ZipFile(package) as archive:
+        for name in PACKAGE_FILES:
+            destination = app / name
+            destination.write_bytes(archive.read('immich-folder-watch-windows-x64/' + name))
+            checksum = bootstrap.digest(destination)
+            if checksum != receipt['entries'][name]:
+                raise ValueError(f'Unexpected package member {name}')
+            files['app/' + name] = checksum
+            if name.endswith('.exe'):
+                pe = subprocess.check_output(['objdump', '-p', destination], text=True)
+                imports[name] = [line.split(': ', 1)[1] for line in pe.splitlines() if 'DLL Name:' in line]
+    if (app / 'REVISION.txt').read_text().strip() != receipt['revision']:
+        raise ValueError('Different source revision in the package.')
+    files.update(observer_files(job))
+    write_json(job / 'manifest.json', {'files': files})
+    make_dvd(root / 'job.iso', 'IFWGUIJOB', job)
+    shutil.rmtree(job)
+    if mode == 'qcow2':
+        subprocess.run(['qemu-img', 'create', '-f', 'qcow2', root / 'system.qcow2', '42G'], check=True)
+    shutil.copyfile(bootstrap.FIRMWARE / 'OVMF_VARS_4M.qcow2', root / 'uefi.qcow2')
+    return dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], files=files,
+                isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA, nativeImports=imports)
+
+
+class Monitor(bootstrap.Monitor):
+    def __init__(self, root, output, stack):
+        self.sock = stack.enter_context(socket.socket(socket.AF_UNIX))
+        self.sock.settimeout(3)
+        self.sock.connect(str(root / 'monitor.sock'))
+        self.stream = stack.enter_context(self.sock.makefile('rwb', buffering=0))
+        self.events = stack.enter_context((output / 'qmp.jsonl').open('x'))
+        assert 'QMP' in json.loads(self.stream.readline())
+        self.call('qmp_capabilities')
+        assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
+
+
+def launch(root, iso, max_file, drive):
+    name = 'ifw-desktop-connection'
+    args = ['qemu-system-x86_64', '-name', name, '-nodefaults', '-no-user-config',
+            '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
+            '-smp', '2', '-m', '2048M', '-nic', 'none', '-display', 'none',
+            '-device', 'VGA,vgamem_mb=16', '-device', 'qemu-xhci', '-device', 'usb-tablet',
+            '-drive', f'if=pflash,unit=0,format=qcow2,readonly=on,file={bootstrap.FIRMWARE}/OVMF_CODE_4M.qcow2',
+            '-drive', 'if=pflash,unit=1,format=qcow2,file=uefi.qcow2',
+            '-drive', 'if=none,id=os,discard=unmap,detect-zeroes=unmap,'+drive,
+            '-device', 'ide-hd,drive=os,bus=ide.0,bootindex=1',
+            '-drive', f'if=none,id=install,format=raw,media=cdrom,readonly=on,file={iso}',
+            '-device', 'ide-cd,drive=install,bus=ide.1,bootindex=2',
+            '-drive', 'if=none,id=seed,format=raw,media=cdrom,readonly=on,file=seed.iso',
+            '-device', 'ide-cd,id=seed-disc,drive=seed,bus=ide.2',
+            '-drive', 'if=none,id=retry,format=raw,media=cdrom,readonly=on,file=job.iso',
+            '-device', 'ide-cd,id=retry-disc,drive=retry,bus=ide.3',
+            '-qmp', 'unix:monitor.sock,server=on,wait=off', '-serial', 'file:serial.log',
+            '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
+            '-mon', 'chardev=console,mode=control',
+            '-serial', 'unix:finish.sock,server=on,wait=off']
+    # The supervisor owns this foreground helper and its private process group.
+    # Losing the helper does not release the QEMU copy of the slot lock.
+    synced, ready = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(synced)
+        try:
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            os.setsid()
+            os.write(ready, b'1')
+            os.close(ready)
+            # Only the main supervisor may hold the compressed service lease.
+            os.closerange(3, os.sysconf('SC_OPEN_MAX'))
+            _, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+            resource.setrlimit(resource.RLIMIT_FSIZE, (max_file, hard))
+            bootstrap.guest_slot_path()
+            lib = runpy.run_path(str(HERE.parent / 'guest_slot.py'))
+            lib['run'](args, cwd=root)
+        except BaseException as exc:
+            print(f'Could not finish the disposable QEMU process: {exc}', flush=True)
+            os._exit(1)
+        os._exit(0)
+    os.close(ready)
+    return pid, synced
+
+
+def exited(pid):
+    # Keep the helper PID reserved until cleanup signals its process group.
+    return os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+
+
+def live_members(group):
+    for path in Path('/proc').glob('[0-9]*/stat'):
+        try:
+            parts = path.read_text().rsplit(') ', 1)[1].split()
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+        if int(parts[2]) == group and parts[0] != 'Z':
+            return True
+    return False
+
+
+def group_stopped(pid, seconds):
+    end = time.monotonic() + seconds
+    while True:
+        if exited(pid) and not live_members(pid):
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(.15)
+
+
+def stop_group(pid):
+    if not group_stopped(pid, 0):
+        os.killpg(pid, signal.SIGTERM)
+        if not group_stopped(pid, 6):
+            os.killpg(pid, signal.SIGKILL)
+            if not group_stopped(pid, 6):
+                raise RuntimeError('The dedicated QEMU process group is still active.')
+    os.waitpid(pid, 0)
+
+
+def validate_result(inputs, desktop, result):
+    pair = {name: inputs['files']['app/' + name] for name in PACKAGE_FILES if name.endswith('.exe')}
+    if (result['sourceRevision'] != inputs['revision'] or result['sha256'] != pair
+            or result['standardUser'] is not True or result['architecture'].upper() != 'AMD64'
+            or desktop['fs'] != 'NTFS' or desktop['label'] != 'IFWDesktop'
+            or desktop['user'].lower() != 'ifw-ui' or desktop['administrator'] is not False
+            or not desktop['session'] or not desktop['explorer']
+            or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
+        raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+
+
+def serial_records(root):
+    log = root/'serial.log'
+    if not log.exists():
+        return
+    with log.open('rb') as port:
+        raw = port.read(1024*1024+1)
+    if len(raw) > 1024*1024:
+        raise RuntimeError('Unexpected serial output length.')
+    for line in raw.split(b'\n')[:-1]:
+        marker, _, value = line.strip(b'\r').partition(b' ')
+        if marker == b'IFW-DESKTOP':
+            phase, _, details = value.partition(b' ')
+            yield phase, details
+
+
+def save_result(output, inputs, stats, details):
+    result = json.loads(base64.b64decode(details, validate=True))
+    validate_result(inputs, stats['desktop'], result)
+    write_json(output/'result.json', result)
+    stats['uiResultAccepted'] = True
+    return result
+
+
+def starting_budget(root):
+    max_file = min(int(11.25*GIB), shutil.disk_usage(root).free - int(3.35*GIB))
+    if bootstrap.available() < 12*GIB or max_file < 9*GIB:
+        raise RuntimeError('Insufficient starting headroom for setup on the private tmpfs.')
+    return max_file
+
+
+@contextmanager
+def independent_guard(root, output, group):
+    with ExitStack() as stack:
+        identity = os.pidfd_open(group)
+        stack.callback(os.close,identity)
+        read, write = os.pipe()
+        stack.callback(os.close,read)
+        proc = subprocess.Popen([sys.executable,'-IB',HERE/'reserve_watch.py',str(group),str(identity),str(read),
+                                 root,output/'resource-watcher-stop.json'],pass_fds=(read,identity))
+        try:
+            yield proc
+        finally:
+            os.close(write)
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=3)
+
+
+def observe(root, output, iso, inputs, stats, requested, backend):
+    max_file = starting_budget(root)
+    drive = 'format=qcow2,file=system.qcow2'
+    if backend is not None:
+        nbd = 'file.driver=nbd,file.server.type=unix,file.server.path=' + str(backend.socket_path)
+        info = subprocess.check_output(['qemu-img','info','--output=json','--image-opts','driver=raw,'+nbd],text=True)
+        if json.loads(info)['virtual-size'] != 42*GIB:
+            raise RuntimeError('The compressed memory export has the wrong logical size.')
+        drive = 'format=raw,' + nbd
+    stats.update(diskFileLimit=max_file, ramMiB=2048, vcpus=2, network='none', logicalDiskGiB=42,
+                 imageIndex=2, compact=backend is None, minHostAvailable=bootstrap.available(),
+                 minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
+    started = time.monotonic()
+    pid, channel = launch(root, iso, max_file, drive)
+    try:
+        with os.fdopen(channel,'rb') as handoff:
+            if handoff.read(1) != b'1':
+                raise RuntimeError('The launch helper did not acquire its process group.')
+        while not (root / 'monitor.sock').exists():
+            if requested:
+                raise InterruptedError(f'Supervisor received {requested[0]}.')
+            if exited(pid) or time.monotonic()-started > 20:
+                raise RuntimeError('The new offline guest did not start.')
+            time.sleep(.2)
+        with ExitStack() as stack, (output/'resources.jsonl').open('x') as history:
+            monitor = Monitor(root, output, stack)
+            guard = stack.enter_context(independent_guard(root, output, pid)) if backend is not None else None
+            next_log, next_screen, stop = 0, 0, None
+            result = None
+            while True:
+                if requested:
+                    raise InterruptedError(f'Supervisor received {requested[0]}.')
+                elapsed = time.monotonic()-started
+                if backend is not None:
+                    sample = backend.sample()
+                    disk = sample['currentBytes']
+                    measured = dict(storageCurrent=disk, storagePeak=sample['peakBytes'], storageSwap=sample['swapBytes'],
+                                    storageEvents=sample['events'])
+                    storage_limit = stats['storageLimitBytes']
+                    storage_full = disk > storage_limit - 64*1024**2
+                    stats['storagePeakBytes'] = max(stats.get('storagePeakBytes',0), sample['peakBytes'])
+                    if sample['swapBytes'] or sample['events'].get('oom_kill'):
+                        raise RuntimeError('The compressed disk exhausted its hard memory limit or used swap.')
+                else:
+                    image = (root/'system.qcow2').stat()
+                    disk = image.st_blocks * 512
+                    measured = dict(allocatedDisk=disk, diskFileLength=image.st_size)
+                    storage_full = image.st_size > max_file - 64*1024**2
+                    stats['maxDiskFileLength'] = max(image.st_size,stats.get('maxDiskFileLength',0))
+                free = shutil.disk_usage(root).free
+                memory = bootstrap.available()
+                stats['minHostAvailable'] = min(memory,stats['minHostAvailable'])
+                stats['minTmpfsFree'] = min(free,stats['minTmpfsFree'])
+                stats['maxDiskAllocated'] = max(disk,stats['maxDiskAllocated'])
+                if elapsed >= next_log:
+                    history.write(json.dumps(dict(seconds=round(elapsed), **measured,
+                                                  freeTmpfs=free, availableHost=memory))+'\n')
+                    history.flush()
+                    next_log = elapsed + 10
+                if memory < 4.65*GIB or free < 3.35*GIB or storage_full:
+                    stats['resourceAtStop'] = dict(availableHost=memory, freeTmpfs=free, **measured)
+                    raise RuntimeError('Setup reached the reserved host resources.')
+                if guard and guard.poll() is not None:
+                    stats['reserveWatcherExit'] = guard.returncode
+                    if guard.returncode or not exited(pid):
+                        raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
+                for phase, details in serial_records(root):
+                    if phase in (b'PROVISION', b'RESTART', b'READY'):
+                        stats['lastPhase'] = phase.decode()
+                    if phase == b'RELEASE-SEED' and not stats.get('seedEjected'):
+                        monitor.call('eject',{'id':'seed-disc','force':True})
+                        (root/'seed.iso').unlink()
+                        stats['seedEjected'] = True
+                    if phase == b'READY' and 'desktop' not in stats:
+                        stats['desktop'] = json.loads(details)
+                    if phase == b'OBSERVER64':
+                        failed, encoded = details.split(b' ',1)
+                        if failed not in (b'1',b'2',b'3'):
+                            raise ValueError('Invalid observer attempt number.')
+                        attempt = failed.decode()
+                        failures = stats.setdefault('observerFailures',{})
+                        if attempt not in failures:
+                            failures[attempt] = base64.b64decode(encoded, validate=True).decode('utf-8')
+                            write_json(output/f'observer-failure-{attempt}.json',failures[attempt])
+                    if phase in (b'ERROR', b'ERROR64'):
+                        diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
+                        raise RuntimeError(diag.decode('utf-8', errors='replace'))
+                    if phase == b'RESULT' and result is None:
+                        result = save_result(output, inputs, stats, details)
+                        stats['shutdownAcknowledged'] = bootstrap.request_guest_shutdown(root)
+                        if not stats['shutdownAcknowledged']:
+                            monitor.call('system_powerdown')
+                        stop = time.monotonic()
+                if exited(pid):
+                    if guard:
+                        stats['reserveWatcherExit'] = guard.wait(timeout=5)
+                        if stats['reserveWatcherExit'] != 0:
+                            raise RuntimeError('The independent resource monitor stopped the guest.')
+                    exit_record = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
+                    stats['helperExit'] = dict(code=exit_record.si_code, status=exit_record.si_status)
+                    try:
+                        monitor.drain()
+                    except (ConnectionResetError, BrokenPipeError):
+                        pass
+                    stats['shutdownEvents'] = [event['data'] for event in
+                        map(json.loads,(output/'qmp.jsonl').read_text().splitlines()) if event['event']=='SHUTDOWN']
+                    if result is None:
+                        raise RuntimeError('The guest exited before producing the UI result.')
+                    if exit_record.si_code != os.CLD_EXITED or exit_record.si_status != 0:
+                        raise RuntimeError('The desktop test completed but the QEMU helper exited abnormally.')
+                    if not any(event.get('guest') is True and event.get('reason')=='guest-shutdown'
+                               for event in stats['shutdownEvents']):
+                        raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
+                    return
+                if elapsed >= 35*60 or (stop and time.monotonic()-stop>105):
+                    raise TimeoutError('The bounded setup or shutdown time expired.')
+                if elapsed >= next_screen and 'desktop' not in stats and not stop:
+                    monitor.call('screendump',{'filename': str(root/'screen.ppm')})
+                    next_screen = elapsed+20
+                retry = root / 'retry-ui'
+                failures = stats.get('observerFailures',{})
+                supplied = stats.setdefault('retryInputs',{})
+                next_attempt = str(len(supplied)+2)
+                if retry.exists() and str(len(supplied)+1) in failures and int(next_attempt) <= 4:
+                    retry.unlink()
+                    directory = root / ('retry-inputs-'+next_attempt)
+                    supplied[next_attempt] = observer_files(directory)
+                    write_json(directory/'manifest.json', {'files': supplied[next_attempt]})
+                    dvd = root / ('retry-'+next_attempt+'.iso')
+                    make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)
+                    monitor.call('blockdev-change-medium',{'id':'retry-disc','filename': str(dvd),
+                                                          'format':'raw','read-only-mode':'read-only'})
+                if elapsed < 9 or (root/'continue-setup').exists():
+                    key = 'spc' if elapsed<9 else 'ret'
+                    (root/'continue-setup').unlink(missing_ok=True)
+                    monitor.call('send-key',{'keys':[{'type':'qcode','data':key}]})
+                if stop:
+                    # Receive the OS power-off QMP event before the socket closes.
+                    try:
+                        monitor.drain()
+                    except (ConnectionResetError, BrokenPipeError):
+                        pass
+                time.sleep(.5)
+    finally:
+        stop_group(pid)
+        stats['elapsedSeconds'] = round(time.monotonic()-started,1)
+        if not stats.get('uiResultAccepted'):
+            try:
+                for phase, details in serial_records(root):
+                    if phase == b'READY':
+                        stats['desktop'] = json.loads(details)
+                    if phase == b'RESULT':
+                        save_result(output, inputs, stats, details)
+            except (ValueError, KeyError, RuntimeError) as error:
+                stats['lateEvidenceError'] = str(error)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('windows_iso','python_zip','package','receipt','output'):
+        parser.add_argument(name, type=Path)
+    parser.add_argument('--storage', choices=('qcow2','ram-zstd'), default='qcow2')
+    parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
+    args = parser.parse_args()
+    if args.ram_cap_bytes is not None and (args.storage != 'ram-zstd' or not 4*GIB <= args.ram_cap_bytes <= 11.25*GIB):
+        parser.error('The optional physical memory cap requires ram-zstd and a 4 to 11.25 GiB budget.')
+    if subprocess.check_output(['stat','-f','-c','%T',TMP],text=True).strip() != 'tmpfs':
+        parser.error('This recipe requires /tmp on tmpfs.')
+    os.umask(0o077)
+    requested = []
+    def interrupt(signum, _frame):
+        requested.append(signal.Signals(signum).name)
+    signal.signal(signal.SIGTERM, interrupt)
+    signal.signal(signal.SIGINT, interrupt)
+    output = args.output.resolve()
+    output.mkdir(parents=True,exist_ok=False)
+    stats = {'completed':False, 'storage':args.storage}
+    try:
+        with tempfile.TemporaryDirectory(dir=TMP,prefix='ifw-de-') as name:
+            root = Path(name)
+            print(f'New scratch: {root}', flush=True)
+            stats['scratch'] = name
+            iso = args.windows_iso.resolve(strict=True)
+            starting_budget(root)
+            inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage)
+            write_json(output/'inputs.json',inputs)
+            if requested:
+                raise InterruptedError(f'Supervisor received {requested[0]}.')
+            backing = nullcontext(None)
+            if args.storage == 'ram-zstd':
+                from memory_disk import compressed_disk
+                cap = min(starting_budget(root), bootstrap.available() - int((4.8 + 2 + .75)*GIB))
+                if args.ram_cap_bytes is not None:
+                    cap = min(cap,args.ram_cap_bytes)
+                cap -= cap % os.sysconf('SC_PAGE_SIZE')
+                if cap < 4*GIB:
+                    raise RuntimeError('Insufficient memory budget for a compressed desktop trial.')
+                stats['storageLimitBytes'] = cap
+                stats['memoryBackend'] = {}
+                backing = compressed_disk(root,cap,stats['memoryBackend'])
+            with backing as backend:
+                observe(root,output,iso,inputs,stats,requested,backend)
+            stats['completed'] = True
+    except (Exception, KeyboardInterrupt) as exc:
+        stats['error'] = f'{type(exc).__name__}: {exc}'
+    finally:
+        stats['scratchRemoved'] = not Path(stats['scratch']).exists() if 'scratch' in stats else None
+        write_json(output/'installation.json',stats)
+    if not stats['completed']:
+        raise SystemExit(stats.get('error', 'Trial interrupted.'))
+
+
+if __name__ == '__main__':
+    main()

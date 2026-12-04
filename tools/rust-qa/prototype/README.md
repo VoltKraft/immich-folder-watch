@@ -961,6 +961,8 @@ On GNOME run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY
 --check-logs connection-history`. The open session log must show the
 outage and subsequent recovery in the same window and retain the original
 timestamped entries after quitting and reopening the desktop.
+The [Windows x64 desktop trial](shipping-handover/windows/README.md#reopen-the-session-log-after-a-connection-outage)
+checks the same sequence in the session log of a standard console user.
 
 ## Upload all from a large local folder
 

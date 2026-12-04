@@ -1,0 +1,91 @@
+$ErrorActionPreference = 'Stop'
+$port = [IO.Ports.SerialPort]::new('COM1', 115200, 'None', 8, 'One')
+$port.Open()
+try {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($id)
+    $session = (Get-Process -Id $PID).SessionId
+    if ($env:USERNAME -ine 'ifw-ui' -or $session -eq 0 -or
+        $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Expected an interactive standard Windows account.'
+    }
+    $until = (Get-Date).AddSeconds(90)
+    do {
+        $shells = @(Get-Process explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)
+        if ($shells) { break }
+        Start-Sleep 1
+    } until ((Get-Date) -ge $until)
+    if (-not $shells) { throw 'The standard desktop does not have an Explorer shell.' }
+    $until = (Get-Date).AddSeconds(60)
+    while (-not (Test-Path -LiteralPath 'C:\ifw-runtime\session-clean')) {
+        if ((Get-Date) -ge $until) { throw 'One-time logon cleanup did not complete.' }
+        Start-Sleep 1
+    }
+    $media = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' -and $_.IsReady })
+    if ('IFWGUISEED' -in $media.VolumeLabel) { throw 'Provisioning medium still visible.' }
+    $env:PATH = 'C:\ifw-runtime;' + $env:PATH
+    $volume = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+    $runtime = Get-Item 'C:\ifw-runtime\vcruntime140.dll'
+    $ready = @{user=$env:USERNAME; sid=$id.User.Value; session=$session; administrator=$false
+               explorer=$shells[0].Id; edition=(Get-CimInstance Win32_OperatingSystem).Caption
+               fs=$volume.FileSystem; label=$volume.VolumeName; runtimeVersion=$runtime.VersionInfo.FileVersion
+               runtimeSha256=(Get-FileHash $runtime.FullName).Hash; ntBuild=[Environment]::OSVersion.Version.Build
+               preparationMediumAbsent=$true; logonCleanup=$true}
+    $port.WriteLine('IFW-DESKTOP READY ' + ($ready | ConvertTo-Json -Compress))
+    $test = $media | Where-Object VolumeLabel -eq 'IFWGUIJOB'
+    $jobs = $test.RootDirectory.FullName
+    function Confirm-Disc([string]$jobs) {
+        $manifest = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
+        foreach ($entry in $manifest.files.PSObject.Properties) {
+            if ((Get-FileHash -LiteralPath (Join-Path $jobs $entry.Name)).Hash -ine $entry.Value) {
+                throw ('Input hash mismatch: ' + $entry.Name)
+            }
+        }
+    }
+    Confirm-Disc $jobs
+    $work = 'C:\ifw-ui'
+    Copy-Item (Join-Path $jobs 'app') -Destination $work -Recurse
+    Set-Location $work
+    foreach ($attempt in 1..4) {
+        $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
+        $script = Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\connection_history_ui.py'
+        $output = Join-Path $work ('result-' + $attempt + '.json')
+        $native = [Diagnostics.ProcessStartInfo]::new()
+        $native.FileName = 'C:\ifw-runtime\python.exe'
+        $native.Arguments = '-X utf8 -IB "'+$script+'" C:\ifw-ui\app\immich-folder-watch.exe --output "'+$output+'"'
+        $native.WorkingDirectory = $work
+        $native.UseShellExecute = $false
+        $native.RedirectStandardOutput = $true
+        $native.RedirectStandardError = $true
+        $process = [Diagnostics.Process]::Start($native)
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        if (-not $process.WaitForExit(360000)) { throw 'The Windows UI observer timed out.' }
+        if ($process.ExitCode) {
+            $errorText = $stderr.GetAwaiter().GetResult()
+            $message = $errorText.Substring([Math]::Max(0,$errorText.Length-3500))
+            if ($attempt -eq 4) { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message))
+            $port.WriteLine('IFW-DESKTOP OBSERVER64 ' + $attempt + ' ' + $encoded)
+            $expectedLabel = 'IFWGUIR0' + ($attempt+1)
+            $until = (Get-Date).AddSeconds(240)
+            do {
+                $disc = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' -and $_.IsReady -and $_.VolumeLabel -eq $expectedLabel }
+                if ($disc) { break }
+                Start-Sleep 2
+            } until ((Get-Date) -ge $until)
+            if (-not $disc) { throw ('No corrected observer was supplied after attempt ' + $attempt) }
+            $jobs = $disc.RootDirectory.FullName
+            Confirm-Disc $jobs
+            continue
+        }
+        break
+    }
+    $bytes = [IO.File]::ReadAllBytes($output)
+    if ($bytes.Length -gt 131072) { throw 'Unexpected UI result size.' }
+    $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
+} catch {
+    $details = [Text.Encoding]::UTF8.GetBytes($_.Exception.Message)
+    $port.WriteLine('IFW-DESKTOP ERROR64 ' + [Convert]::ToBase64String($details))
+    throw
+} finally { $port.Close() }

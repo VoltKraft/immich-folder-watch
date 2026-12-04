@@ -5,6 +5,79 @@ $firstWarning='[Warning] Worker: Ping check failed for endpoint server/ping with
 $secondWarning='[Warning] Worker: Ping check failed for endpoint server-info/ping with HTTP 503.'
 $failure='[Error] Worker: Immich fallback connectivity check failed for endpoint server-info with HTTP 503.'
 $timestamp='^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\.\d{3} \+00:00 '
+$actions=[Collections.Generic.List[object]]::new()
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class HistoryWheel {
+    [StructLayout(LayoutKind.Sequential)] struct Point {public int X,Y;}
+    [DllImport("user32")] static extern IntPtr WindowFromPoint(Point pt);
+    [DllImport("user32")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [DllImport("user32")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32")] static extern void mouse_event(uint flags,uint x,uint y,int data,UIntPtr extra);
+    static uint Owner(IntPtr hwnd) {uint pid; GetWindowThreadProcessId(hwnd,out pid); return pid;}
+    public static bool Scroll(uint pid,int x,int y,int delta) {
+        Point pt=new Point {X=x,Y=y};
+        if(Owner(GetForegroundWindow())!=pid || Owner(WindowFromPoint(pt))!=pid || !SetCursorPos(x,y))return false;
+        if(Owner(GetForegroundWindow())!=pid || Owner(WindowFromPoint(pt))!=pid)return false;
+        mouse_event(0x0800,0,0,delta,UIntPtr.Zero);
+        return true;
+    }
+}
+'@
+
+function Use-Control([string]$name,[string]$kind='any') {
+    $tree=[Windows.Automation.TreeScope]::Descendants
+    $query=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$name)
+    $focus=New-Object -ComObject WScript.Shell
+    $end=(Get-Date).AddSeconds(18)
+    do {
+        $proc.Refresh()
+        if($proc.HasExited){throw "Editor closed before $name"}
+        $root=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+        foreach($node in $root.FindAll($tree,$query)){
+            try {
+                $state=$node.Current
+                if($state.ProcessId -ne $proc.Id -or $state.IsOffscreen -or -not $state.IsEnabled -or
+                   ($kind -ne 'any' -and $state.ControlType.ProgrammaticName -ne "ControlType.$kind")){continue}
+                $pattern=$null
+                if($node.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$pattern)){
+                    $pattern.Invoke()
+                    $method='UIA Invoke'
+                } elseif($node.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$pattern)){
+                    $pattern.Select()
+                    $method='UIA Select'
+                } elseif($name -eq 'Connection' -and $node.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$pattern)){
+                    if($pattern.Current.ToggleState -ne [Windows.Automation.ToggleState]::On){$pattern.Toggle()}
+                    $method='UIA Toggle'
+                } else {
+                    if(-not [NativeEditor]::Active($proc.Id)){
+                        $null=$focus.AppActivate($proc.Id)
+                        try {$node.SetFocus()} catch [InvalidOperationException] {}
+                        continue
+                    }
+                    $point=[Windows.Point]::new(0.0,0.0)
+                    if(-not $node.TryGetClickablePoint([ref]$point)){
+                        $bounds=$state.BoundingRectangle
+                        if($bounds.Width -le 0 -or $bounds.Height -le 0){continue}
+                        $point=[Windows.Point]::new($bounds.Left+$bounds.Width/2,$bounds.Top+$bounds.Height/2)
+                    }
+                    try {[NativeEditor]::Click($proc.Id,[int]$point.X,[int]$point.Y)}
+                    catch [System.Management.Automation.MethodInvocationException] {
+                        if($_.Exception.InnerException -isnot [InvalidOperationException]){throw}
+                        continue
+                    }
+                    $method='Foreground click'
+                }
+                $actions.Add(@{control=$name;method=$method})
+                return
+            } catch [Windows.Automation.ElementNotAvailableException] {continue}
+        }
+        Start-Sleep -Milliseconds 160
+    } until((Get-Date) -ge $end)
+    throw "No actionable visible control '$name' in $phase editor (foreground=$([NativeEditor]::Active($proc.Id)))"
+}
 
 function Get-Watcher {
     $worker=Join-Path (Split-Path -Parent $env:IFW_EDITOR_EXE) 'immich-folder-watch-worker.exe'
@@ -25,6 +98,8 @@ function Get-Watcher {
 function Wait-Row([string]$message,[string]$after='',[switch]$exact) {
     $end=(Get-Date).AddSeconds(50)
     $tree=[Windows.Automation.TreeScope]::Descendants
+    $frame=Find-Control 'Session log' 'Window'
+    $close=Find-Control 'Close log' 'Button'
     $query=[Windows.Automation.Condition]::TrueCondition
     if($exact){
         $query=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,$message)
@@ -32,26 +107,31 @@ function Wait-Row([string]$message,[string]$after='',[switch]$exact) {
     do {
         $proc.Refresh()
         if($proc.HasExited){throw 'Editor exited while reading connection history'}
-        $root=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
-        $matches=@(foreach($node in $root.FindAll($tree,$query)){
+        $box=$frame.Current.BoundingRectangle
+        $clipTop=$close.Current.BoundingRectangle.Bottom
+        $wheel=0
+        $matches=@(foreach($node in $frame.FindAll($tree,$query)){
             try {
                 $state=$node.Current
                 $line=$state.Name
                 if($state.ProcessId -ne $proc.Id -or $line -notmatch $timestamp){continue}
                 if(-not $line.Contains($message) -or ($exact -and $line -cne $message)){continue}
                 if($after -and [string]::CompareOrdinal($line.Substring(0,23),$after.Substring(0,23)) -le 0){continue}
-                if($state.IsOffscreen){
-                    $scroll=$null
-                    if($exact -and $node.TryGetCurrentPattern([Windows.Automation.ScrollItemPattern]::Pattern,[ref]$scroll)){
-                        $scroll.ScrollIntoView()
-                    }
-                    continue
-                }
+                $row=$state.BoundingRectangle
+                if($row.Width -le 0 -or $row.Height -le 0 -or $row.Right -le $box.Left -or $row.Left -ge $box.Right){continue}
+                $center=$row.Top+$row.Height/2
+                if($center -lt $clipTop){$wheel=120;continue}
+                if($center -ge $box.Bottom){$wheel=-120;continue}
+                if($state.IsOffscreen){continue}
                 $line
             } catch [Windows.Automation.ElementNotAvailableException] {continue}
         })
         if($exact -and $matches.Count -gt 1){throw "Duplicate original row in the reopened session log: $message"}
         if($matches.Count){return $matches[-1]}
+        if($wheel -ne 0){
+            $null=(New-Object -ComObject WScript.Shell).AppActivate($proc.Id)
+            $null=[HistoryWheel]::Scroll($proc.Id,[int]($box.Left+$box.Width/2),[int](($clipTop+$box.Bottom)/2),$wheel)
+        }
         Start-Sleep -Milliseconds 200
     } until((Get-Date) -ge $end)
     throw "Missing timestamped UIA row during $phase session: $message"
@@ -60,16 +140,16 @@ function Wait-Row([string]$message,[string]$after='',[switch]$exact) {
 $watcher=$null
 try {
     $null=Find-Control 'Connection'
-    $shell=New-Object -ComObject WScript.Shell
-    $end=(Get-Date).AddSeconds(8)
-    while(-not [NativeEditor]::Active($proc.Id) -and (Get-Date) -lt $end){
-        $null=$shell.AppActivate($proc.Id)
-        Start-Sleep -Milliseconds 160
+    $window=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+    $pattern=$null
+    if($window.TryGetCurrentPattern([Windows.Automation.WindowPattern]::Pattern,[ref]$pattern) -and $pattern.Current.CanMaximize){
+        $pattern.SetWindowVisualState([Windows.Automation.WindowVisualState]::Maximized)
     }
+    $null=(New-Object -ComObject WScript.Shell).AppActivate($proc.Id)
     $watcher=Get-Watcher
     $null=$watcher.Handle
-    Click-Control 'Connection'
-    Click-Control 'Open logs' 'Button'
+    Use-Control 'Connection'
+    Use-Control 'Open logs' 'Button'
     $null=Find-Control 'Close log' 'Button'
     if($phase -eq 'live'){
         $initial=Wait-Row $success
@@ -89,10 +169,11 @@ try {
         $entries=@(foreach($row in $originals){Wait-Row $row -exact})
     }
     if($watcher.HasExited){throw 'The original editor watcher stopped during its session'}
-    Click-Control 'Close log' 'Button'
+    Use-Control 'Close log' 'Button'
     $result=@{editorPid=$proc.Id;watcherPid=$watcher.Id;hwnd=$proc.MainWindowHandle.ToInt64()
               sessionId=$proc.SessionId;entries=$entries}
-    Click-Control 'Quit' 'Button'
+    Use-Control 'Quit' 'Button'
+    $result.actions=$actions.ToArray()
     $result.quitExit=[NativeEditor]::ExitCode($heldProcess,12000)
     if($result.quitExit -ne 0 -or -not $watcher.WaitForExit(12000)){throw 'Ordinary Quit did not stop the editor and watcher'}
     $result | ConvertTo-Json -Depth 4 -Compress

@@ -1653,7 +1653,9 @@ are in `artifacts/rust/local-windows-server-2025-x64/20261204/folder-review-0892
 
 On the offline Windows x64 Desktop Experience guest, extract the package
 and run the [connection history observer](connection_history_ui.py) as
-the standard console user. Keep [its PowerShell observer](connection_history_ui.ps1)
+the standard console user. The [local installation procedure](../../../windows-local/desktop-connection/README.md)
+can create the guest from the test ISO with 2 GiB of guest RAM and a separate
+compressed in-memory disk. Keep [its PowerShell observer](connection_history_ui.ps1)
 alongside it and retain the repository layout for `windows_editor.py` and
 `worker_flow.py`. The trial uses an empty private folder and a loopback peer.
 
