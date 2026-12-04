@@ -2,9 +2,139 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Upload all from a large local folder
+
+The portable package revision is `f44b0aecdc06553a388ea48446b56f81bf2f3dca`.
+**Upload all** can scan an existing local folder with more than 100,000
+entries and reopen a source with more than 100,000 saved mappings. The
+[desktop guide](rust/prototype.md) covers setup. The
+[three native trials](../tools/rust-qa/prototype/README.md#upload-all-from-a-large-local-folder)
+cover extension filtering, transfer order and saved history.
+
+| Platform | Archive under `artifacts/rust/prototype/f44b0ae/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `27020a1bd7f6cafaaf46e756ada6bad0a0a8601c2fbab855407c430af06b0d5d` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `501d6c49684fbe6d82574813b5015faae7f2e7a662e14821f6901dc79ce68749` |
+
+Both archives reproduced byte for byte from the native compiler outputs.
+GitHub built the Windows executables. The Windows worker ran on local NTFS.
+
+The worker visits each entry through the open directory and retains the
+files matching the configured filters. It finishes the source inventory
+before offering an upload. With many matching photos, memory use grows
+with their number. A manual scan now gives newly observed files time to
+settle after their first inventory completes. When reopening a history,
+the worker validates the complete source before returning paths in pages of
+up to 512 paths or 1 MiB. A stale page cannot authorize a mapping removal.
+Bidirectional deletion and remote inventory retain their existing limits.
+
+The previous package `0892ad1` stopped at 100,001 entries before its first
+transfer on Linux and local NTFS. At exactly 100,000 entries the same
+eligible photo uploaded and stayed mapped on restart. The signed .NET
+3.0.4 Linux worker uploaded that photo with all 100,001 entries present.
+The earlier Rust package also refused to reopen a source with 100,001
+mapping rows. See `artifacts/rust/prototype/0892ad1/upload-all-local-limit/`
+and `artifacts/rust/prototype/0892ad1/checks/windows-large-inventory/`.
+
+On Linux x64 the filtered folder uploaded four distinct originals, including
+one discovered by a manual scan with a one-second file readiness timeout.
+The all-JPEG trial reported 100,001 pending, uploaded the oldest photo
+first and left 100,000 pending when the test stopped. The worker's peak
+resident memory in that trial was 72.9 MiB. The history trial retained
+100,000 complete SQLite rows including their row IDs, removed the absent
+photo's mapping and uploaded the new original. A cold scan preserved the
+new asset ID and account clock with zero repeat uploads. See
+`artifacts/rust/prototype/f44b0ae/large-upload-inventory/`.
+
+On local Windows x64 the filtered source also uploaded four originals and
+kept its two earlier mappings and clock on the intermediate cold restart.
+The history scan took 22.76 seconds. It removed only the missing mapping,
+preserved the other 100,000 rows and added the new photo. The next process
+reopened that state in 17.91 seconds with zero repeat transfers.
+See `artifacts/rust/prototype/f44b0ae/checks/windows-large-inventory/`
+under `filtered.json` and `history.json`. This was a worker trial on a
+fresh offline Server 2025 Core x64 installation with 2 GiB and local NTFS.
+
+The Windows folder with 100,001 matching JPEGs needed a longer first scan.
+The first 300-second trial ended before any scan report. In a separate
+fresh guest overlay, the worker reported all 100,001 pending, uploaded the
+oldest original at 767.77 seconds and left 100,000 pending. Its peak
+working set at that report was 69.8 MiB. The peer bytes, album ID, saved
+mapping and account clock matched the selected original. The trial stopped
+after this first batch. Use `--timeout-seconds 900` for this Core guest.
+See `artifacts/rust/prototype/f44b0ae/checks/windows-large-inventory/eligible.json`.
+The worker and test program exited successfully. After the ACPI request,
+the host ended this disposable overlay at its 75-second shutdown deadline.
+The earlier filtered trial recorded a guest-initiated shutdown on a separate
+overlay. The earlier Desktop Experience backing image with reported
+checksum errors was not used for these tests.
+
+On GNOME the ordinary folder chooser selected a directory containing a
+PNG and 100,000 excluded files at first Apply. The isolated Immich 3.4.2
+server returned the 378 original bytes. After Quit and relaunch, Overview
+reported one unchanged file, zero pending, zero transfers and zero failures.
+The same server asset, local file identity, folder and account clock survived.
+See `artifacts/rust/prototype/f44b0ae/gnome-large-upload-restart/result.json`.
+
+The signed .NET 3.0.4 Flatpak supplied the profile for a guided GNOME
+switch. Rust reopened that profile, and the shipping desktop could read
+the post-transfer rows on return. See
+`artifacts/rust/prototype/f44b0ae/gnome-guided-dotnet-final/result.json`.
+The extracted worker also passed the overlapping upload-source trials
+in both source orders and the final inventory on ordinary watch exit,
+including an unavailable source alongside a healthy source. See
+`artifacts/rust/prototype/f44b0ae/checks/` under
+`overlapping-uploads.json` and `upload-new-stop-inventory.json`.
+The three-mode GNOME desktop trial sent one recoverable trash request
+for the removed mirror asset. The subsequent restart reported three
+unchanged and zero transfers, pending items or failures. See
+`artifacts/rust/prototype/f44b0ae/gnome-three-modes/result.json`.
+
+The native Linux storage, filesystem and worker suites passed 366 tests.
+Four further tests passed against their required private TLS peers, including
+the system's refusal of an untrusted issuer. Clippy passed for the three
+packages. The large SQLite test read 100,001 mappings with 72,000,720 bytes
+of album names alone, including the smallest and largest signed row IDs.
+An independent review identified a stale read incorrectly counted against
+worker shutdown. The regression checks the refusal, a fresh retry and a
+clean stop. See `artifacts/rust/prototype/f44b0ae/checks/`.
+
+The [PR checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47247616882)
+passed, including Linux build/test and both Flatpaks. Both Linux
+[native feasibility jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47247607323)
+passed. The [deferred Windows ARM64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47247607323/job/144754768481)
+reported the 16 previous test failures plus the new incomplete-inventory
+test. All 17 stop while constructing the fixture with `UnresolvedMappingKey`.
+The new test's assertions were not reached on ARM64. The five
+[Python QA annotations](https://github.com/VoltKraft/immich-folder-watch/runs/144755078053)
+match the parent revision in location, message and severity.
+
+[Rust CodeQL for the exact package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47247616855)
+checked 199 source hashes on each target. All 11 changed Rust files were
+active in both analyses and neither target reported an extraction error.
+Windows has zero alerts. Linux still fails its zero-alert check on the two
+provisionally accepted Digest proxy findings at lines 28 and 29 of
+`digest_proxy.rs`. Both complete SARIF findings match the previous
+package. See `artifacts/rust/prototype/f44b0ae/checks/hosted-f44b0ae-verified.json`.
+
+The next open large-folder issue concerns **Upload new**. On a running
+Linux x64 watcher with 99,999 excluded files and one existing JPEG,
+adding a second JPEG reached the separate 100,000-entry limit. Its
+upload waited and Stop returned exit 1. Removing one excluded file and
+restarting recovered the pending photo. A further arrival also recovered
+in the same running watcher once the source returned to 100,000 entries.
+The signed .NET 3.0.4 worker uploaded above the boundary and stopped
+normally. Both comparisons exercised periodic observation. See
+`artifacts/rust/prototype/f44b0ae/large-upload-new-control/` under
+`rust.json`, `small.json` and `shipping.json`.
+The next fix needs a complete upload-new baseline and final inventory even
+when many names are excluded. The final inventory runs after Stop has been
+requested. Keep its saved arrival identities, journal size limit and the
+separate completeness checks used before bidirectional deletion.
+
 ### Remove a watched folder without changing its neighbor's album
 
-The package revision is `0892ad1b16299840a7522444361119e1e55644af`.
+The preceding package revision was `0892ad1b16299840a7522444361119e1e55644af`.
 Each folder in the open editor has its own undo history. Removing a row
 keeps the neighboring folder's edits with that folder. A freshly opened
 draft starts a new history for each row, even when the saved settings
@@ -115,16 +245,16 @@ file issued one recoverable trash request for its asset ID. The restarted
 watcher reported three unchanged and zero uploads, downloads, pending
 items or failures. See `artifacts/rust/prototype/0892ad1/gnome-three-modes/result.json`.
 
-The next open user-facing issue is an existing local folder with more
-than 100,000 entries in **Upload all**. With one JPEG and 100,000 empty
+This package exposed an issue with more than 100,000 entries in
+**Upload all**. With one JPEG and 100,000 empty
 files excluded by extension, two starts of this Linux package both
 reported `directory enumeration limit reached`. No upload or mapping
 was created. Removing one excluded file let the unchanged JPEG upload
 once and stay mapped across restart. The shipping worker from the signed
 Linux x64 .NET 3.0.4 Flatpak uploaded the same JPEG with all 100,001
 entries present. It saved the album mapping and account clock and stopped
-normally. Reproduce the boundary on NTFS and restore progress on large upload
-folders while keeping incomplete inventories safe for reconciliation.
+normally. The [subsequent package](#upload-all-from-a-large-local-folder)
+addresses the local upload inventory and its saved mapping history.
 See `artifacts/rust/prototype/0892ad1/upload-all-local-limit/`
 under `result.json` and `shipping.json`.
 
