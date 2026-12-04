@@ -108,6 +108,7 @@ impl ConfigDirectory {
 pub struct PrivateProfileWriter {
     profile: ConfigDirectory,
     lock: FileLock,
+    pub(crate) unpublished_journal: Option<crate::initialization::unfinished_journal::Unpublished>,
 }
 
 impl PrivateProfileWriter {
@@ -146,6 +147,7 @@ impl PrivateProfileWriter {
                 logical_path: path.to_owned(),
             },
             lock,
+            unpublished_journal: None,
         };
         writer.check_directory(path)?;
         Ok(writer)
@@ -169,6 +171,7 @@ impl PrivateProfileWriter {
                 logical_path: path.to_owned(),
             },
             lock,
+            unpublished_journal: None,
         })
     }
 

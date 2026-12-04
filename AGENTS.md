@@ -139,6 +139,10 @@ against private Immich using `--named-mirror interrupted-removal`. Run the
 with the archived control. Record the observed filesystem and SQLite boundary.
 For a stop during the commit, retain the native database and rollback journal.
 Compare two starts of that profile with two starts after a completed commit.
+Use the [recorded NTFS database pair](tools/rust-qa/prototype/rollback_recovery.py)
+on both workers, then check a new upload and its checkpoint. On GNOME also run
+the [journal interruption](tools/rust-qa/prototype/README.md#a-rollback-journal-left-before-sqlite-writes-the-database)
+with the ordinary editor and private Immich.
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.

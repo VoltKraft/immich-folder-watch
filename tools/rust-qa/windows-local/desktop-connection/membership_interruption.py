@@ -487,6 +487,9 @@ def candidate_cut(fixture, worker, root, phase, *, completed=False):
         assert cut['mappings']==before['mappings'] and record.read_bytes()==payload
         assert metadata(root)==original_database
         allow=phase=='after-move' and source=='native-process-stop'
+        original_family = family(root) if allow else None
+        stopped_copy = (preserve_rollback(root) if original_family
+                        and original_family.get('sync-state.db-journal') else None)
         first = scan(fixture,argv,env,root,peer,observe_rollback=allow)
         again = scan(fixture,argv,env,root,peer,observe_rollback=allow)
         if 'earlyRefusal' in first:
@@ -499,9 +502,19 @@ def candidate_cut(fixture, worker, root, phase, *, completed=False):
         return dict(sourceMode=source,phase=phase,process=terminated,initial=initial,before=before,
                     atProcessExit=at_exit,intentStillAtExit=persisted,afterCut=cut,
                     pending=dict(name=record.name,bytes=len(payload),sha256=hashlib.sha256(payload).hexdigest()),
-                    finalReceiptSha256=sha(final_receipt) if final_receipt else None,
+                    finalReceiptSha256=sha(final_receipt) if final_receipt else None, originalRestartFamily=original_family,
+                    retainedRestartFiles=stopped_copy,
                     reconstruction=reconstruction,nextStart=first,secondStart=again,completedCommitRestarts=clean if completed else None,
                     completedCopyRestarts=from_copy if completed else None)
+
+
+def verify_completed_restarts(original, copied):
+    assert len(original) == len(copied) == 2
+    for first, second in zip(original, copied):
+        assert first['exit'] == second['exit'] == 0
+        assert first['state'] == second['state'] and not first['mutations']
+        assert first['report'] == json.loads(second['stdout'])
+        assert not any(first['report'][key] for key in ('uploaded','downloaded','pending','failed'))
 
 
 def verify(inputs, result):
@@ -511,6 +524,13 @@ def verify(inputs, result):
             or not result['temporaryProfilesRemoved'] or not result['standardUser'] or result['architecture'].upper()!='AMD64'):
         raise ValueError('The test did not use both authorized Windows releases and fresh profiles.')
     verify_cases(result['assetId'],result['firstAlbumId'],result['survivorAlbumId'],result['cases'])
+    if 'rollbackControl' in inputs:
+        completed = result.get('completedAfterMoveControl')
+        if completed:
+            verify_completed_restarts(completed['original'], completed['copy'])
+        else:
+            completed = result['cases']['after-move']
+            verify_completed_restarts(completed['completedCommitRestarts'], completed['completedCopyRestarts'])
     if inputs.get('trial')=='guided-handover':
         refusal = result['refusedMove']
         case = refusal['occupied-recovery-cleared']
@@ -576,6 +596,13 @@ def verify_cases(asset, first_album, second_album, cases):
                 assert cut['local'] is None and cut['recovery']==before['local']
                 if case['sourceMode']=='native-process-stop':
                     assert case['atProcessExit']==cut and case['intentStillAtExit']
+                    if case.get('retainedRestartFiles'):
+                        observed = case['originalRestartFamily']
+                        for filename, member in case['retainedRestartFiles'].items():
+                            data = zlib.decompress(base64.b64decode(member['zlibBase64'], validate=True))
+                            assert len(data) == member['bytes'] == observed[filename]['bytes']
+                            assert hashlib.sha256(data).hexdigest() == member['sha256']
+                            assert hashlib.sha256(data[:128]).hexdigest() == observed[filename]['first128Sha256']
                 else:
                     assert case['sourceMode'] in ('reconstructed-after-native-move','reconstructed-after-complete-scan')
                     assert case['reconstruction']['pendingSha256']==case['pending']['sha256']
@@ -612,12 +639,19 @@ def main():
             cases[case]=old_state(fixture,old,dest,folder,without_witness=case=='upgrade-without-witness')
             finished(folder,case,cases[case])
         nativeresult=None
+        completed_control=None
         for phase in ('before-move','after-move'):
             cases[phase]=candidate_cut(fixture,worker,private/phase,phase)
             if phase=='after-move' and 'firstRefusal' in cases[phase]:
                 nativeresult=cases[phase]
                 finished(private,'native-after-move-refused',nativeresult)
                 cases[phase]=candidate_cut(fixture,worker,private/'separate-completed-profile',phase,completed=True)
+            elif phase=='after-move' and 'rollbackControl' in job:
+                # The actual interrupted run succeeded. Still compare with a
+                # genuinely committed profile and a copy of that entire profile.
+                complete=candidate_cut(fixture,worker,private/'separate-completed-profile',phase,completed=True)
+                verify_completed_restarts(complete['completedCommitRestarts'],complete['completedCopyRestarts'])
+                completed_control=dict(original=complete['completedCommitRestarts'],copy=complete['completedCopyRestarts'])
             finished(private,phase,cases[phase])
         if job['mode']=='guided-handover':
             occupied = subprocess.run([sys.executable,'-X','utf8','-IB',
@@ -638,6 +672,8 @@ def main():
     if job['mode']=='guided-handover':
         result['refusedMove'] = moved
     result['nativeAfterMoveRefusal']=nativeresult
+    if completed_control is not None:
+        result['completedAfterMoveControl'] = completed_control
     verify(dict(trial=job['mode'],revision=job['sourceRevision'],packageSha256=job['packageSha256'],membershipControl=control),result)
     args.output.write_text(json.dumps(result,indent=2)+'\n', encoding='utf-8')
 

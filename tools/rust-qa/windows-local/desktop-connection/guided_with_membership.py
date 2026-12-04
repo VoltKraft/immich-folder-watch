@@ -1,5 +1,6 @@
 """Exercise the installed WPF handover and interrupted NTFS recoveries in the same standard session."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -7,6 +8,27 @@ import runpy
 import shutil
 import subprocess
 import sys
+
+
+def run_rollback_replay(disc, work, manifest):
+    worker = 'immich-folder-watch-worker.exe'
+    previous = work/'rollback-control'
+    candidate = work/'app'
+    control = manifest['rollbackControl']
+    for binary, ident, revision in ((previous/worker, control['workerSha256'], control['revision']),
+                                    (candidate/worker, manifest['packageExecutables'][worker], manifest['sourceRevision'])):
+        with binary.open('rb') as stream:
+            assert hashlib.file_digest(stream, 'sha256').hexdigest() == ident
+        assert binary.with_name('REVISION.txt').read_text(encoding='ascii').strip() == revision
+    for name, checksum in control['files'].items():
+        with (previous/'family'/name).open('rb') as stream:
+            assert hashlib.file_digest(stream, 'sha256').hexdigest() == checksum
+    script = disc/'tools/rust-qa/prototype/rollback_recovery.py'
+    run = subprocess.run([sys.executable, '-X', 'utf8', '-IB', str(script), str(candidate/worker),
+                          str(previous/'family'), '--previous', str(previous/worker)],
+                         cwd=work, stdout=subprocess.PIPE, timeout=180, check=True)
+    return dict(control=control, candidateWorkerSha256=manifest['packageExecutables'][worker],
+                report=json.loads(run.stdout))
 
 
 def main():
@@ -44,7 +66,12 @@ def main():
         dict(trial=manifest['mode'],revision=manifest['sourceRevision'], packageSha256=manifest['packageSha256'],
              membershipControl=manifest['membershipControl']), result)
     assert result['sha256']==manifest['packageExecutables']
-    shutil.copyfile(saved,args.output.with_suffix('.membership.json'))
+    paired = args.output.with_suffix('.membership.json')
+    if 'rollbackControl' in manifest:
+        result['rollbackReplay'] = run_rollback_replay(disc, work, manifest)
+        paired.write_text(json.dumps(result, separators=(',', ':'))+'\n', encoding='utf-8')
+    else:
+        shutil.copyfile(saved,paired)
 
 
 if __name__=='__main__':

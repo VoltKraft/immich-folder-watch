@@ -1,3 +1,6 @@
+#[path = "recovery_set/unfinished_journal.rs"]
+mod unfinished_journal;
+
 #[path = "recovery_set/album_mapping.rs"]
 mod album_mapping;
 

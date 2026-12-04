@@ -248,7 +248,8 @@ def verify(app, ui, media, profile, api, token, key, scope_case, worker):
         ui.click('Quit')
         assert app.wait(timeout=12) == 0
         if scope_case in ('offline-removal', 'offline-removal-control', 'offline-upload-removal',
-                          'interrupted-removal', 'interrupted-removal-control'):
+                          'interrupted-removal', 'interrupted-removal-control',
+                          'interrupted-journal', 'interrupted-journal-control'):
             from gnome_offline_album import after_quit
             photo, sibling = (local, remote) if scope_case == 'offline-upload-removal' else (remote, local)
             return after_quit(ui, api, access, album_id, photo, sibling, before, mappings,

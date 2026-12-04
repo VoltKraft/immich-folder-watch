@@ -1,7 +1,9 @@
 """Reopen the ordinary GNOME editor after an independent client removes one album membership."""
 import hashlib
+import json
 import os
 from pathlib import Path
+import subprocess
 import tempfile
 
 
@@ -32,14 +34,45 @@ def after_quit(ui, api, access, album, photo, sibling, before, mappings, invento
     if interrupt_worker:
         from offline_membership_interruption import interrupt
         worker, profile = interrupt_worker
+        database = profile / 'active' / 'sync-state.db'
+        at_journal = case in ('interrupted-journal', 'interrupted-journal-control')
         with tempfile.TemporaryDirectory() as work:
-            trace = interrupt(Path(work), [str(worker), '--profile', str(profile)], os.environ.copy())
-        assert os.path.samestat(photo.stat(), original_stat) and photo.read_bytes() == original
-        assert not list((photo.parent/'.ifw-internal-album-removals').glob('*/' + photo.name))
+            trace = interrupt(Path(work), [str(worker), '--profile', str(profile)], os.environ.copy(),
+                              journal_after_rename=(photo.name, database) if at_journal else None)
+        recovered = list((photo.parent/'.ifw-internal-album-removals').glob('*/' + photo.name))
+        journal = None
+        if at_journal:
+            retained, = recovered
+            assert not photo.exists()
+            journal_bytes = database.with_suffix('.db-journal').read_bytes()
+            assert len(journal_bytes) > 512 and journal_bytes[:12] == bytes(12)
+            assert int.from_bytes(journal_bytes[16:20], 'big') > 0
+            journal = dict(header=journal_bytes[:28].hex(), bytes=len(journal_bytes),
+                           sha256=hashlib.sha256(journal_bytes).hexdigest(),
+                           databaseSha256=hashlib.sha256(database.read_bytes()).hexdigest())
+            assert mappings() == before
+        else:
+            assert not recovered
+            retained = photo
+        assert os.path.samestat(retained.stat(), original_stat) and retained.read_bytes() == original
         assert inventory(album) == kept and len(assignments) == initial_assignments
         assert all(t['method'] == 'GET' and t['id'] == asset for t in transfers[initial_transfers:])
         interruption = dict(trace=trace, rows=mappings(), requests=transfers[initial_transfers:],
-                            localInode=photo.stat().st_ino)
+                            localInode=retained.stat().st_ino, journal=journal)
+        if case == 'interrupted-journal-control':
+            refusals = []
+            observed = len(transfers)
+            for _ in range(2):
+                result = subprocess.run([worker, '--profile', profile, 'scan'], capture_output=True,
+                                        text=True, timeout=30, stdin=subprocess.DEVNULL)
+                assert result.returncode == 1 and not result.stdout
+                assert json.loads(result.stderr) == {'error': 'the database journal requires inspection'}
+                assert hashlib.sha256(database.read_bytes()).hexdigest() == journal['databaseSha256']
+                assert database.with_suffix('.db-journal').read_bytes() == journal_bytes
+                assert len(transfers) == observed and len(assignments) == initial_assignments
+                refusals.append(json.loads(result.stderr))
+            return dict(interruption=interruption, refusals=refusals, before=before, asset=asset,
+                        siblingAsset=control['asset_id'], accountClock=clock)
     if reassigned:
         assert interruption and next(r for r in interruption['rows'] if r['asset_id'] == asset)['status'] == 1
     for stage in ('decision', 'restart'):

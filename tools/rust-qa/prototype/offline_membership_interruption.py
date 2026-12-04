@@ -56,10 +56,24 @@ class DuplicatePeer(trial["album"]["Peer"]):
         return self.reply(200, [{"id": ids[0], "success": True}])
 
 
-def interrupt(root, argv, env, *, after_move=False):
+def interrupt(root, argv, env, *, after_move=False, journal_after_rename=None):
     # Both breakpoints apply only to this fixture's own child and filenames.
     # Finish the matching libc rename to leave the moved original on disk.
-    if after_move:
+    if journal_after_rename:
+        filename, database = journal_after_rename
+        assert filename in ('photo.jpg', 'remote-original.png') and database.is_absolute()
+        marker = 'Reached rollback journal sync after the local move'
+        stop = [f'break renameat2 if $_streq((char *) $rsi, "{filename}") && $_streq((char *) $rcx, "{filename}")',
+                'run', 'finish', 'if (int)$rax != 0', 'quit 1', 'end',
+                'catch syscall fsync fdatasync', 'commands', 'silent', 'python',
+                'import os',
+                'fd = int(gdb.parse_and_eval("$rdi"))',
+                'name = os.readlink(f"/proc/{gdb.selected_inferior().pid}/fd/{fd}")',
+                f'gdb.set_convenience_variable("journal", int(name == {str(database) + "-journal"!r}))',
+                'end', 'if !$journal', 'continue', 'end', 'end', 'continue',
+                f'printf "{marker}\\n"']
+        expected = marker
+    elif after_move:
         marker = 'Returned from rename of photo.jpg'
         stop = ['break renameat2 if $_streq((char *) $rsi, "photo.jpg") && $_streq((char *) $rcx, "photo.jpg")',
                 'run', 'finish', 'printf "Returned from rename of photo.jpg: %d\\n", (int) $rax']

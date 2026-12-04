@@ -2,6 +2,27 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Restart with a rollback journal left by the worker
+
+The local Windows guest retained the database and journal from a stop
+after the file move in `7de7cdf`. The unarmed journal held the former
+contents of SQLite page 11, identical to the page still in the database.
+The signed .NET 3.0.4 reader opened a copy and read the original account
+clock at 639320169615046988 ticks. The old Rust package refused two starts
+on the same bytes. In a separate GNOME run with Immich 3.4.2, stopping the
+worker at its first journal sync after the filesystem move left a
+12,824-byte journal. The old worker also refused two starts there.
+The packaged controls are `checks/linux-native-journal-control.json` and
+`gnome-interrupted-journal-control/result.json` under
+`artifacts/rust/prototype/7de7cdf/`.
+
+The private writer now compares the journal's saved page bytes with the
+original before opening SQLite, obtains a read-only view, checks integrity
+and rechecks the original files under its write reservation. Its normal
+startup backup covers the whole database. Data with a published rollback
+header or changed original pages still requires inspection.
+[Reproduce the two restart comparisons](../tools/rust-qa/prototype/README.md#a-rollback-journal-left-before-sqlite-writes-the-database).
+
 ### Recover an album move across process termination
 
 With package `5ec834d`, the GNOME editor on isolated Immich 3.4.2
@@ -74,7 +95,7 @@ photo, and the next start repeated zero uploads. All three original byte
 digests were distinct. The MSI install, removal and reinstall completed
 on the local 2 GiB Windows Server 2025 x64 guest.
 
-**Remaining Windows restart case.** A real stop after the NTFS move caught
+**Windows restart at `7de7cdf`.** A real stop after the NTFS move caught
 the subsequent SQLite commit. The profile contained a 45,056-byte database
 and a 4,612-byte rollback journal. The next normal start returned exit code
 1 before scanning and reported `the database journal requires inspection`.
@@ -83,10 +104,8 @@ database family and made no server changes. The raw before/after observations
 and diagnostic are in
 `checks/windows-guided-handover/membership-trace-1.json`. Both files
 and their digests are retained in `checks/windows-guided-handover/native-after-move-sqlite/`.
-Automatic restart
-from this commit boundary remains open. Any implementation must verify
-recovery of the complete database, including transfers unrelated to this
-album, before replacing the stopped profile.
+The [next comparison](#restart-with-a-rollback-journal-left-by-the-worker)
+uses this exact pair and the original account clock.
 
 `checks/x64-interrupted-album-recovery.json` binds both packages to the
 GNOME and Windows results. On package revision `7de7cdf`, all five

@@ -356,10 +356,14 @@ When upgrading from `5ec834d`, keep the entire private Rust profile,
 including its backups. The worker can recover an interrupted move when an
 earlier checkpoint and the recorded membership identify the same original.
 If it reports a conflict at the old filename, keep that file and inspect
-the recovery folder before moving either copy. A rollback journal left
-during the subsequent SQLite commit can also require profile inspection.
-On local Windows this produced `the database journal requires inspection`
-before the next scan. Keep the database and its journal together for recovery.
+the recovery folder before moving either copy.
+
+If SQLite was still writing its rollback journal when the worker stopped,
+restart with the complete private profile. The worker checks that the saved
+page bytes match the database and backs up the committed state before
+resuming. An interruption after database pages changed can require profile
+inspection. If startup reports `the database journal requires inspection`,
+keep the database and its journal together for recovery.
 
 A file edited since download or an album first seen after
 restart needs a fresh observation. A separate upload inbox or a source

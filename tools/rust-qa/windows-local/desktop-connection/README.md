@@ -412,3 +412,24 @@ Stop, readable checkpoint, recovered NTFS file and next startup in
 Each `membership-trace-N.json` records the size and header digest of each
 SQLite companion immediately after the selected process ends and before a
 cold scan. Stopped-state reads use a copy of the complete SQLite family.
+
+### Replay the interrupted Windows SQLite commit
+
+To compare the actual database and journal retained from the `7de7cdf`
+Windows run, add the following arguments to the guided handover with
+`--membership-control`. Use the original `7de7cdf` ZIP and package
+receipt as the first two arguments. The last argument is the preserved
+`checks/windows-guided-handover/native-after-move-sqlite` directory.
+
+```sh
+--rollback-control "$zip_7de7cdf" "$receipt_7de7cdf" "$capture_directory"
+```
+
+The standard account runs the [worker comparison](../../prototype/rollback_recovery.py)
+on fresh NTFS copies. Compare the previous worker's two startup refusals
+with the current worker's first two scans, the upload of one new photo
+and a fourth scan. `rollbackReplay` in `native-com1-membership.json`
+contains the worker identities, logical database digests and transfer
+counts. The separate live interruption trial records which part of the
+commit the process reached. Its completed control also scans the original
+profile twice and a copy twice.

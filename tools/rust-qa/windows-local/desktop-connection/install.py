@@ -31,11 +31,13 @@ CONTROL_REVISIONS = {
     'sync-inventory-control': '87319f0b31b6a504159f70854afac76ddefab77a',
     'membership-control': '76d04ef1693c2d71f905807ea6b5e30d3d7b16e5',
     'membership-interruption': '5ec834d7e8f1f9ae0b475ba57681cc2817f0cfd0',
+    'rollback-control': '7de7cdf2de4c8b24bd7d3659f12b9b9587d4d912',
 }
 CONTROL_PACKAGES = {
     'sync-inventory-control': '6afed69d6c71c885843b147c6865dbf39db16191d025be7284799b9b6fa7b984',
     'membership-control': '157bbbfbe92f2c58680c0737a8e5c53a560461231a1718b7d057fbaa582bb05c',
     'membership-interruption': 'e3dccd13439462057c86e1777785465381d9767bcb086aa6fd6d0cc8c5ad2dbb',
+    'rollback-control': '379cb72c2eb2c02ce5460829da147c6804cedabe81e315a9f7119c8713f6ba22',
 }
 TMP = Path('/tmp')
 QA = HERE.parents[1] / 'prototype'
@@ -90,7 +92,8 @@ def answer(seed, compact):
     (seed / 'logon.txt').write_text(standard, encoding='ascii')
 
 
-def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False):
+def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
+                   compare_rollback=False):
     files = {}
     if trial in ('offline-membership','membership-interruption'):
         names = ('cold_album_membership.py', 'album_unassign.py', 'overlap_delete.py', 'sync_flow.py',
@@ -139,6 +142,8 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             files.update(observer_files(job, 'membership-interruption', output))
             shutil.copyfile(HERE/'guided_with_membership.py', job/'guided_with_membership.py')
             files['guided_with_membership.py'] = bootstrap.digest(job/'guided_with_membership.py')
+        if compare_rollback:
+            names.append('tools/rust-qa/prototype/rollback_recovery.py')
         if trial == 'guided-repeat':
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/repeat_import.' + ext
                          for ext in ('py', 'ps1'))
@@ -189,7 +194,8 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('albumControl','syncInventoryControl','membershipControl','photoSha256','consumerSha256') if key in inputs})
+                                ('albumControl','syncInventoryControl','membershipControl','rollbackControl',
+                                 'photoSha256','consumerSha256') if key in inputs})
 
 
 def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
@@ -215,8 +221,31 @@ def add_worker_control(job, dirname, package, receipt_file, files, *, version=No
     return dict(revision=revision, packageSha256=receipt['packageSha256'], workerSha256=files[dirname + '/' + worker])
 
 
+def add_rollback_control(job, control, files):
+    package, receipt, captured = control
+    result = add_worker_control(job, 'rollback-control', package, receipt, files)
+    evidence = captured/'evidence.json'
+    if bootstrap.digest(evidence) != '5fc0bafec3159faf664d4f3c0916eff6cc1f390562d9b8d3495572acf016e62e':
+        raise ValueError('Expected the original record of the 7de7cdf Windows commit interruption.')
+    record = json.loads(evidence.read_bytes())
+    family = {'sync-state.db', 'sync-state.db-journal'}
+    if record['sourceRevision'] != result['revision'] or set(record['files']) != family:
+        raise ValueError('The retained family does not match the previous Windows worker.')
+    checksums = {name: record['files'][name]['sha256'] for name in family}
+    checksums['evidence.json'] = bootstrap.digest(evidence)
+    destination = job/'rollback-control'/'family'
+    destination.mkdir()
+    for name, checksum in checksums.items():
+        target = destination/name
+        shutil.copyfile(captured/name, target)
+        if bootstrap.digest(target) != checksum:
+            raise ValueError(f'The retained Windows capture changed: {name}')
+        files[target.relative_to(job).as_posix()] = checksum
+    return dict(result, files=checksums)
+
+
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
-            consumer_build=None, inventory_control=None, membership_control=None):
+            consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -300,6 +329,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         if control['revision'] == inputs['revision']:
             raise ValueError('The membership candidate must differ from its previous package.')
         inputs['membershipControl'] = dict(control, nonce=secrets.token_hex(16))
+    if rollback_control:
+        inputs['rollbackControl'] = add_rollback_control(job, rollback_control, files)
+        if inputs['rollbackControl']['revision'] == inputs['revision']:
+            raise ValueError('A journal replay needs a candidate built after the original capture.')
     if trial in GUIDED_STAGES:
         inputs['shipping'] = shipping
     if trial in DEFERRED_OBSERVERS:
@@ -577,10 +610,38 @@ def save_guided_membership(output, inputs, stats, details):
     runpy.run_path(str(HERE/'membership_interruption.py'))['verify'](inputs, result)
     if result['sha256'] != {n:inputs['files']['app/'+n] for n in PACKAGE_FILES if n.endswith('.exe')}:
         raise ValueError('The membership trial used different packaged executables.')
+    if 'rollbackControl' in inputs:
+        verify_rollback_replay(inputs, result['rollbackReplay'])
     original = output/'native-com1-membership.json'
     original.write_bytes(payload)
     stats['nativeMembershipSha256'] = bootstrap.digest(original)
     stats['membershipGuidedSha256'] = gui_digest.decode('ascii')
+
+
+def verify_rollback_replay(inputs, replay):
+    control = inputs['rollbackControl']
+    if replay['control'] != control:
+        raise ValueError('The Windows journal capture differs from the selected job.')
+    report = replay['report']
+    former, current = report['previous'], report['recovery']
+    family = {k:v for k,v in control['files'].items() if k != 'evidence.json'}
+    candidate = inputs['files']['app/immich-folder-watch-worker.exe']
+    if (report['source'] != family or not report['originalPreserved'] or former['preservedFamily'] != family
+            or former['workerSha256'] != control['workerSha256'] or former['sourceRevision'] != control['revision']
+            or current['workerSha256'] != candidate or current['sourceRevision'] != inputs['revision']
+            or replay['candidateWorkerSha256'] != candidate):
+        raise ValueError('The native replay did not use both packages and preserve the original database and journal.')
+    refused = {'error':'the database journal requires inspection'}
+    capture = report['captureLogicalSha256']
+    if former['refusals'] != [refused, refused] or capture != 'cb1fc3caf70057b6056d7e2635d09fc71a4d2a571a084ba4430b570e1388106c':
+        raise ValueError('The previous worker or the captured SQLite records differ from the original run.')
+    for reopened in (current, report['completedCommit']):
+        scans = reopened['scans']
+        if (reopened['workerSha256'] != candidate or reopened['sourceRevision'] != inputs['revision']
+                or [s['uploaded'] for s in scans] != [0,0,1,0] or any(s['downloaded'] or s['failed'] for s in scans)
+                or any(s['logicalSha256'] != capture for s in scans[:2]) or scans[2]['logicalSha256'] == capture
+                or scans[2]['logicalSha256'] != scans[3]['logicalSha256']):
+            raise ValueError('The four cold starts did not preserve the retained records and transfer one new photo.')
 
 
 def save_album_results(output, inputs, stats, details):
@@ -876,7 +937,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     inputs['files'].update(observer_files(root/'job', inputs['trial'], output,
                                                           compare_albums='albumControl' in inputs,
                                                           compare_inventory='syncInventoryControl' in inputs,
-                                                          compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover'))
+                                                          compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
+                                                          compare_rollback='rollbackControl' in inputs))
                     if inputs['trial'] == 'three-folders':
                         inputs['photoSha256'] = json.loads((output/'media-digests.json').read_bytes())
                     seal_job(root,inputs,'guided.iso')
@@ -892,7 +954,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     supplied[next_attempt] = observer_files(directory, inputs['trial'], output,
                                                             compare_albums='albumControl' in inputs,
                                                             compare_inventory='syncInventoryControl' in inputs,
-                                                            compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover')
+                                                            compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
+                                                            compare_rollback='rollbackControl' in inputs)
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
                     dvd = root / ('retry-'+next_attempt+'.iso')
                     make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)
@@ -943,6 +1006,8 @@ def main():
                           help='Compare 100,000 and 100,001 entries with 87319f0 and the current package on NTFS')
     controls.add_argument('--membership-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
                           help='Previous NTFS package, 76d04ef for membership or 5ec834d for process interruption')
+    parser.add_argument('--rollback-control', nargs=3, type=Path, metavar=('PACKAGE','RECEIPT','CAPTURE'),
+                        help='Replay the recorded 7de7cdf NTFS journal with the old and current workers')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
@@ -957,6 +1022,8 @@ def main():
         parser.error('The standalone membership comparison requires --membership-control.')
     if args.membership_control and args.trial not in ('offline-membership','membership-interruption','guided-handover'):
         parser.error('Use --membership-control with a membership comparison or the first guided handover.')
+    if args.rollback_control and not (args.membership_control and args.trial == 'guided-handover'):
+        parser.error('Use --rollback-control with the guided handover and its membership comparison.')
     if args.trial in GUIDED_STAGES:
         storage = ('ram-zstd', 'encrypted-local') if args.trial in ('guided-handover','guided-repeat') else ('ram-zstd',)
         if not args.msi or not args.powershell or args.storage not in storage:
@@ -995,8 +1062,10 @@ def main():
                 if args.trial in GUIDED_STAGES:
                     staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
                 previous = args.album_control or args.sync_inventory_control or args.membership_control
-                if previous:
-                    with zipfile.ZipFile(previous[0]) as archive:
+                for control in (previous, args.rollback_control):
+                    if not control:
+                        continue
+                    with zipfile.ZipFile(control[0]) as archive:
                         staging += 2*sum(archive.getinfo('immich-folder-watch-windows-x64/'+n).file_size
                                          for n in ('immich-folder-watch-worker.exe', 'REVISION.txt'))
                 encrypted_headroom(root, staging)
@@ -1007,7 +1076,7 @@ def main():
                 stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
-                             args.membership_control)
+                             args.membership_control,args.rollback_control)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

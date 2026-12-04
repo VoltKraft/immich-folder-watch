@@ -1,5 +1,6 @@
 //! Initialize a known existing shipping database after sealing its original SQLite view.
 pub(crate) mod stopped_wal;
+pub(crate) mod unfinished_journal;
 use crate::{
     SnapshotError,
     backup::{self, BackupError, PinnedBackup},
@@ -235,6 +236,7 @@ impl PublishedProfileRestart {
         };
         initialize_selected_profile(
             ProfileOwnership::Leased(self.writer),
+            None,
             journal,
             self.destination.path(),
             fresh_sequence,
@@ -584,11 +586,6 @@ fn abort(
     }
 }
 
-fn admit_journal(source: &Path, journal: SourceJournal) -> Result<(), InitializationFailure> {
-    backup::check_source_files(source, journal == SourceJournal::Wal).map_err(source_failure)?;
-    require_finalized_journal(source).map_err(source_failure)
-}
-
 fn require_finalized_journal(source: &Path) -> Result<(), BackupError> {
     // On this admitted, single-database profile SQLite finalizes a rollback
     // journal by deleting it, truncating it, or zeroing the first 28 bytes.
@@ -743,6 +740,7 @@ pub fn initialize_existing(
     })?;
     initialize(
         &directory,
+        None,
         source,
         journal,
         private_backup_root,
@@ -819,6 +817,7 @@ pub fn initialize_profile_session(
         .map_err(|error| before(InitializationFailure::Recovery(error)))?;
     initialize_selected_profile(
         ProfileOwnership::External(profile),
+        None,
         journal,
         private_backup_root,
         sequence,
@@ -828,11 +827,36 @@ pub fn initialize_profile_session(
 }
 
 impl PrivateProfileWriter {
+    /// Classify the existing database of this leased profile without opening
+    /// a SQLite writer. A rollback journal is admitted by `initialize_storage`
+    /// only after checking the selected configuration and the original files.
+    /// As for `SourceJournal::detect`, call before opening SQLite connections.
+    pub fn detect_storage_journal(&mut self) -> Result<SourceJournal, BackupError> {
+        self.unpublished_journal = None;
+        self.check_current()
+            .map_err(|_| BackupError::PrivateRootRequired)?;
+        let source = self.profile().logical_path().join("sync-state.db");
+        let journal = SourceJournal::observe_files(&source)?;
+        match require_finalized_journal(&source) {
+            Ok(()) => (),
+            Err(BackupError::UnsafeJournal) if journal == SourceJournal::Rollback => {
+                // This profile already requires inspection unless the additional
+                // reads positively identify the original unpublished journal.
+                self.unpublished_journal = Some(
+                    unfinished_journal::Unpublished::inspect(self.directory())
+                        .map_err(|_| BackupError::UnsafeJournal)?,
+                );
+            }
+            Err(cause) => return Err(cause),
+        }
+        Ok(journal)
+    }
+
     /// Start on the exact directory protected by this lease. Bind the YAML
     /// selected for recovery to the held file used to derive the worker account.
     /// The returned storage owns the lease through worker shutdown and backup.
     pub fn initialize_storage(
-        self,
+        mut self,
         original: &ActiveConfigFile,
         journal: SourceJournal,
         private_backup_root: &Path,
@@ -841,8 +865,10 @@ impl PrivateProfileWriter {
     ) -> Result<(Initialization, ProfileStorage<InitializedWriter>), InitializationError> {
         self.check_current()
             .map_err(|error| before(InitializationFailure::Profile(error)))?;
+        let unpublished = self.unpublished_journal.take();
         initialize_selected_profile(
             ProfileOwnership::Leased(std::sync::Arc::new(self)),
+            unpublished,
             journal,
             private_backup_root,
             sequence,
@@ -859,6 +885,7 @@ enum ConfigApproval<'a> {
 
 fn initialize_selected_profile(
     ownership: ProfileOwnership,
+    unfinished: Option<unfinished_journal::Unpublished>,
     journal: SourceJournal,
     private_backup_root: &Path,
     sequence: u64,
@@ -894,6 +921,7 @@ fn initialize_selected_profile(
     };
     let (receipt, writer) = initialize(
         profile,
+        unfinished,
         &profile.logical_path().join("sync-state.db"),
         journal,
         private_backup_root,
@@ -924,6 +952,7 @@ fn initialize_selected_profile(
 
 fn initialize(
     profile: &ConfigDirectory,
+    unfinished: Option<unfinished_journal::Unpublished>,
     source: &Path,
     journal: SourceJournal,
     private_backup_root: &Path,
@@ -932,7 +961,22 @@ fn initialize(
 ) -> Result<(Initialization, InitializedWriter), InitializationError> {
     recovery::require_current_settings_profile(profile)
         .map_err(|error| before(InitializationFailure::Profile(error)))?;
-    admit_journal(source, journal).map_err(before)?;
+    backup::check_source_files(source, journal == SourceJournal::Wal)
+        .map_err(source_failure)
+        .map_err(before)?;
+    if let Some(unfinished) = &unfinished {
+        if journal != SourceJournal::Rollback {
+            return Err(before(InitializationFailure::UnsafeJournal));
+        }
+        unfinished
+            .check(profile.directory())
+            .map_err(source_failure)
+            .map_err(before)?;
+    } else {
+        require_finalized_journal(source)
+            .map_err(source_failure)
+            .map_err(before)?;
+    }
     if journal == SourceJournal::QuiescentWal {
         return stopped_wal::initialize(
             profile,
@@ -953,11 +997,26 @@ fn initialize(
             SnapshotError::UnsupportedVersion(version),
         )));
     }
+    if let Some(unfinished) = &unfinished {
+        // This read-only connection has the original pager's SHARED lock.
+        // Validate its complete catalog and data before asking for write access.
+        crate::pre_migration::inspect_existing(&preflight, version)
+            .map_err(|e| before(InitializationFailure::Source(e)))?;
+        unfinished
+            .check(profile.directory())
+            .map_err(source_failure)
+            .map_err(before)?;
+    }
     let mut writer = open_writer(source, journal).map_err(before)?;
     let tx = writer
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(InitializationFailure::from)
         .map_err(before)?;
+    if let Some(unfinished) = unfinished
+        && let Err(error) = unfinished.check(profile.directory())
+    {
+        return Err(abort(tx, source_failure(error), None));
+    }
     drop(preflight);
     if let Err(error) = recovery::require_current_settings_profile(profile) {
         return Err(abort(tx, InitializationFailure::Profile(error), None));

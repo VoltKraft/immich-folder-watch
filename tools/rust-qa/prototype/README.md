@@ -867,6 +867,23 @@ private Immich 3.4.2 server observes requests from the interrupted scan
 and two ordinary editor launches. Compare the returned asset ID, album
 memberships, recovery file, account clock and Overview on the two launches.
 
+### A rollback journal left before SQLite writes the database
+
+Run the same GNOME trial with `--named-mirror interrupted-journal`. After
+the worker moves the downloaded file, the observer stops it at the first
+sync of its own SQLite rollback journal. Check the original file in
+recovery, both album memberships and the two ordinary editor starts.
+Use `interrupted-journal-control` with `7de7cdf` to check the earlier
+worker's two refusals and the retained hashes of the database and journal.
+
+To replay the recorded Windows interruption on a Linux or Windows worker,
+pass its executable and the retained `native-after-move-sqlite` directory
+to [rollback_recovery.py](rollback_recovery.py). Add `--previous OLD_WORKER`
+to repeat the old refusal on a separate copy. The trial compares all four
+tables, each SQLite row ID and each saved checkpoint. It adds a photo to a
+different account after reopening the original rows. Use `--dotnet DOTNET
+--reader SHIPPING_CLOCK_READER` for the shipping .NET account time readback.
+
 ### Unnamed library mirror on GNOME
 
 Run the extracted desktop with a fresh evidence directory and a disposable

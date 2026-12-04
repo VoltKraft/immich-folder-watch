@@ -1509,7 +1509,8 @@ def main():
     real_cases.add_argument('--named-mirror', choices=('explained', 'checkbox-control', 'linux-backslash',
                                                        'linux-backslash-control', 'large-filtered',
                                                        'offline-removal', 'offline-removal-control', 'offline-upload-removal',
-                                                       'interrupted-removal', 'interrupted-removal-control'),
+                                                       'interrupted-removal', 'interrupted-removal-control',
+                                                       'interrupted-journal', 'interrupted-journal-control'),
                             help='download and upload in a named mirror and compare the scope controls on GNOME')
     real_cases.add_argument('--first-folder-album', choices=('suggested', 'empty-control'),
                         help='check folder album suggestions, saved overrides and real Immich memberships')

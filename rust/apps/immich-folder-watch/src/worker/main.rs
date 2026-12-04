@@ -10,7 +10,7 @@ mod selection;
 
 use ifw_http::AccessHttp;
 use ifw_immich::access::{CheckState, connection::AccessTarget};
-use ifw_persistence::{config_file::PrivateProfileWriter, initialization::SourceJournal};
+use ifw_persistence::config_file::PrivateProfileWriter;
 use immich_folder_watch::{
     check_editor_apply_access_http,
     storage_session::{StartupProfile, StorageSession, UtcTicks},
@@ -351,7 +351,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     );
     let http = AccessHttp::for_system(target, env!("CARGO_PKG_VERSION"))
         .map_err(|e| format!("HTTP setup failed: {e}"))?;
-    let lease = PrivateProfileWriter::acquire_selected(profile.active_directory()?)?;
+    let mut lease = PrivateProfileWriter::acquire_selected(profile.active_directory()?)?;
     profile.check_writer(&lease)?;
     let utc = now()?;
     let imported = legacy_import::initial_mapping_checkpoint(profile, utc.ticks())?;
@@ -365,7 +365,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         StartupProfile {
             directory: &profile.live,
             backup_root: &profile.backups,
-            journal: SourceJournal::detect(&profile.live.join("sync-state.db"))?,
+            journal: lease.detect_storage_journal()?,
             sequence: utc.ticks(),
             profile_id: profile.id,
             approved_config_sha256: digest,

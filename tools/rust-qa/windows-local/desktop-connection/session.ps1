@@ -78,6 +78,9 @@ try {
     if ($job.membershipControl) {
         Copy-Item (Join-Path $jobs 'membership-control') -Destination $work -Recurse
     }
+    if ($job.rollbackControl) {
+        Copy-Item (Join-Path $jobs 'rollback-control') -Destination $work -Recurse
+    }
     $comparison = $job.albumControl -or $job.syncInventoryControl
     Set-Location $work
     foreach ($attempt in 1..4) {
