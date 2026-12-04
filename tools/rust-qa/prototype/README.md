@@ -667,6 +667,29 @@ python3 -B tools/rust-qa/prototype/gnome_desktop.py \
 
 This case uses the [local server fixture](immich_server.py), a new account on its internal Docker network and a private GNOME desktop. It selects the source in the native folder dialog, applies the connection from the editor and checks the original bytes through the Immich API. After two normal Quit operations and a restart it verifies the saved settings, the successful transfer clock and the sole server asset ID. The fixture removes the containers and volumes when it finishes.
 
+### Pause and resume all three folder modes
+
+Run the extracted desktop in a private GNOME session with an empty profile.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py \
+  --exe "$bin/immich-folder-watch" --three-modes --output "$out/gnome-three-modes"
+```
+
+In the ordinary editor, configure one folder per mode and select a distinct
+named album for each. The [GNOME observer](gnome_three_modes.py) stops
+the watcher, adds one photo to each upload folder and publishes a second
+original independently in the mirror album. On resume, expect one upload
+and one download. Add a photo to the running **Upload new files** folder
+and expect a third upload in total. Both photos that were already present
+at the start of an **Upload new files** session stay on disk.
+
+The [shared Immich checks](three_modes.py) read the entire private library,
+the membership of each album and every original. Compare these with the
+local mappings and file identities through a second launch. The two
+desktops run the same seven PNGs in separate empty accounts. See the
+[local Windows procedure](../windows-local/desktop-connection/README.md#three-folder-modes).
+
 ### Named bidirectional album on GNOME
 
 Use the desktop and worker from one Linux x64 package. This case starts its

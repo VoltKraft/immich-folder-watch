@@ -29,6 +29,10 @@ the December 4 backing-image checksum finding and its impact on the next guest r
 to verify real transfer bytes and recoverable trash. Repeat the
 [GNOME first launch against Immich](tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342)
 with the extracted desktop and confirm one original after restart. Exercise the
+[three folder modes in one profile](tools/rust-qa/prototype/README.md#pause-and-resume-all-three-folder-modes)
+on GNOME and the local Windows x64 VM. Compare photos added during the pause
+with a new arrival after monitoring resumes, then reopen the desktop.
+Exercise the
 [cross-source download order](tools/rust-qa/prototype/download_order.py) and
 [overlapping folders and concurrent changes](tools/rust-qa/prototype/overlap_delete.py)
 with the packaged worker on both x64 systems. For

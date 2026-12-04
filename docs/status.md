@@ -2,6 +2,36 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Pause and resume three folder modes in one profile
+
+The GNOME Shell 51.1 Wayland desktop from package `c7e8505` configured
+three folders in a fresh profile against a private Immich 3.4.2 server.
+**Upload all files** sent its existing photo. **Upload new files** skipped
+its existing photo. The named bidirectional folder downloaded the first
+mirror original. While monitoring was stopped, a second original was
+published to the album and one photo was added to each upload folder.
+The desktop retained its two mappings and the transfer clock stood still.
+
+On resume, **Upload all files** sent its second photo and the mirror
+downloaded its second original. **Upload new files** skipped the photo
+placed during the pause and sent the next photo added while monitoring.
+The server received three uploads and served two downloads to the desktop.
+After Quit and relaunch, all five asset IDs and their album memberships,
+seven local file identities, five SQLite rows and the last transfer time
+matched. The reopened Overview showed seven unchanged and zero pending
+or failed. The [test procedure](../tools/rust-qa/prototype/README.md#pause-and-resume-all-three-folder-modes)
+uses an independent account reader to check the original bytes.
+
+The first GNOME observer lost a temporary accessibility node after resuming.
+The second run finished all six checks with two normal editor exits. See
+`artifacts/rust/prototype/c7e8505/gnome-three-modes-final/result.json`
+(SHA-256 `24370f23d5f214216b6fe017c03e7c420cacdaa9dcc44d2d0673b63e0b81f61b`).
+The shipping .NET 3.0.4 worker from the signed Linux Flatpak independently
+confirmed the two upload modes against a loopback test peer. It uploaded
+the same three filenames in the same phases and kept its last transfer time
+at restart. See `checks/shipping-modes-stop-start.json` in the same package
+directory.
+
 ### Bidirectional mirrors with more than 512 direct folders
 
 The archived Linux x64 package `5b4bdbe` stopped its entire mirror before
@@ -76,9 +106,8 @@ byte-for-byte when repackaged. Windows ZIP SHA-256 is
 Linux tar.gz SHA-256 is
 `e159653451dc8d3e7e61e70ba472c804e89c712e1540b7f541a5d6b44026b159`.
 The [operator guide](rust/prototype.md) covers the test accounts and
-current limitations. The next x64 prototype check is to run the normal
-desktop with all three folder modes together against the isolated server,
-from initial setup through pause, resume and restart.
+current limitations. The [three-mode desktop trial](#pause-and-resume-three-folder-modes-in-one-profile)
+records the subsequent exercise of pause, resume and restart.
 
 The [Rust CodeQL run for the package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47283372351)
 reported zero Windows alerts. The Linux zero-alert gate failed on the two

@@ -50,12 +50,16 @@ def compose_config(name, *, low_memory=False):
     return config
 
 
-def png():
+def png(pixels=None):
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
-    pixels = b"".join(b"\0" + secrets.token_bytes(30) for _ in range(10))
+    if pixels is None:
+        pixels = secrets.token_bytes(300)
+    if len(pixels) != 300:
+        raise ValueError("A 10 by 10 RGB image requires 300 pixel bytes.")
+    scanlines = b"".join(b"\0" + pixels[i:i + 30] for i in range(0, 300, 30))
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 10, 10, 8, 2, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(pixels)) + chunk(b"IEND", b""))
+            + chunk(b"IDAT", zlib.compress(scanlines)) + chunk(b"IEND", b""))
 
 
 class Peer:

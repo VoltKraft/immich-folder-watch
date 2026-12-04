@@ -854,6 +854,11 @@ is `e54a1111ef6de0c8ebbbd2012aff98ff735d80ef90bc95ee591b5f58ca1a70ba`.
 
 ### Windows first launch against Immich 3.4.2
 
+For a fresh account with three folders, follow the
+[local Windows VM procedure](../../../windows-local/desktop-connection/README.md#three-folder-modes).
+It exercises Stop, Start and an ordinary desktop restart, with the same
+originals as the [GNOME trial](../../README.md#pause-and-resume-all-three-folder-modes).
+
 For a fresh disposable desktop, use the [local installer and host peer](../../../windows-local/desktop-connection/README.md#first-launch-with-a-private-immich-server).
 The standard Windows user enters the folder path, server URL and test key
 in the packaged editor. After the empty baseline scan, the test copies one

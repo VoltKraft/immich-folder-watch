@@ -83,7 +83,7 @@ profile, choose a sibling directory or start with the default profile.
    continues with its saved settings. **Save and apply** shows the result
    of its own check. Use **Check saved connection** to check again.
 3. For `uploadNew`, wait for monitoring to start on the overview, then add a
-   test photo. Start watching resumes a paused session. For `uploadAll`,
+   test photo. **Start watching** resumes a paused session. For `uploadAll`,
    place the photo in the folder before monitoring begins. For `sync`, add a
    second test photo to the selected album in Immich while monitoring and
    check that its original appears locally.
@@ -95,6 +95,17 @@ profile, choose a sibling directory or start with the default profile.
 4. Confirm the upload in the test account, stop the worker and reopen the
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.
+
+You can use all three modes in the same profile. **Stop watching** pauses
+every folder. When you select **Start watching** or reopen the desktop,
+the next scan handles photos that arrived during the pause according to
+each folder's saved mode.
+
+| Folder mode | What happens after the pause |
+| --- | --- |
+| Upload all files | Uploads a new local photo that arrived during the pause. |
+| Upload new files | Leaves that photo on disk. A photo added after monitoring starts is uploaded. |
+| Bidirectional sync with a named album | Downloads a new original added to that album during the pause. |
 
 The worker saves a completed transfer's file mapping and account time in
 one SQLite transaction. If a mapping cannot be saved, the previous transfer

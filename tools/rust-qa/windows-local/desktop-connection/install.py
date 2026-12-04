@@ -41,6 +41,7 @@ GUIDED_STAGES = {
     'guided-handover': ('install', 'remove', 'reinstall'),
     'guided-repeat': ('install', 'remove', 'reinstall', 'remove-again'),
 }
+DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders')
 
 
 def write_json(path, value):
@@ -77,6 +78,8 @@ def answer(seed, compact):
 
 def observer_files(job, trial, output, *, compare_albums=False):
     files = {}
+    if trial == 'three-folders':
+        return runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output)
     if trial in GUIDED_STAGES:
         names = json.loads((HERE / 'guided-observer.json').read_bytes())
         if trial == 'guided-repeat':
@@ -122,7 +125,7 @@ def manifest(inputs, files):
     return dict(mode=inputs['trial'], sourceRevision=inputs['revision'],
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
-                files=files, **({'albumControl': inputs['albumControl']} if 'albumControl' in inputs else {}))
+                files=files, **{key: inputs[key] for key in ('albumControl','photoSha256') if key in inputs})
 
 
 def add_album_control(job, package, receipt_file, files):
@@ -200,7 +203,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         files['powershell.zip'] = bootstrap.digest(job/'powershell.zip')
         if files['powershell.zip'] != PWSH_SHA:
             raise ValueError('Unexpected copy of the archived PowerShell runtime.')
-    else:
+    elif trial not in DEFERRED_OBSERVERS:
         files.update(observer_files(job, trial, output))
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
@@ -211,8 +214,9 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             raise ValueError('The album candidate must differ from its previous package.')
     if trial in GUIDED_STAGES:
         inputs['shipping'] = shipping
+    if trial in DEFERRED_OBSERVERS:
         with tempfile.TemporaryDirectory(dir=root) as temp:
-            (Path(temp)/'waiting.txt').write_text('Waiting for the guided observer disc.\n')
+            (Path(temp)/'waiting.txt').write_text('Waiting for the desktop observer disc.\n')
             make_dvd(root / 'job.iso', 'IFWGUIWAIT', Path(temp))
     else:
         seal_job(root, inputs, 'job.iso')
@@ -263,7 +267,7 @@ def launch(root, iso, max_file, drive, trial):
             '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
             '-mon', 'chardev=console,mode=control',
             '-serial', 'unix:finish.sock,server=on,wait=off']
-    if trial == 'real-immich':
+    if trial in ('real-immich', 'three-folders'):
         args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
                      '-device', 'isa-serial,index=2,irq=5,chardev=immich'])
     if trial in GUIDED_STAGES:
@@ -353,6 +357,18 @@ def validate_result(inputs, desktop, result):
                 or '1 uploaded' not in first['ui']['overview'] or '0 uploaded' not in restarted['ui']['overview']
                 or '1 unchanged' not in restarted['ui']['overview']):
             raise RuntimeError('The real Immich trial did not confirm the same transfer after restart.')
+    if inputs['trial'] == 'three-folders':
+        observations = result['observations']
+        sessions = result['sessions']
+        expected = ('initial', 'stopped', 'paused', 'resumed', 'live', 'restart')
+        if (result['packageSha256'] != inputs['packageSha256'] or tuple(observations) != expected
+                or observations['initial'] != observations['stopped'] or observations['live'] != observations['restart']
+                or result['restartInventoryReads'] < 1 or result['observedPauseSeconds'] < 3
+                or len(sessions) != 2 or sessions[0]['editorPid'] == sessions[1]['editorPid']
+                or any(session['exit'] != 0 for session in sessions)
+                or [len(session['workerPids']) for session in sessions] != [2, 1]
+                or len({pid for session in sessions for pid in session['workerPids']}) != 3):
+            raise RuntimeError('The three-folder session did not confirm pause, resume and an ordinary restart.')
     if inputs['trial'] in GUIDED_STAGES:
         stages = GUIDED_STAGES[inputs['trial']]
         if set(result['msi']) != set(stages):
@@ -386,7 +402,7 @@ def save_result(output, inputs, stats, details):
     validate_result(inputs, stats['desktop'], result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
-    if 'albumControl' in inputs:
+    if 'albumControl' in inputs or inputs['trial'] == 'three-folders':
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
@@ -576,7 +592,7 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                                for event in stats['shutdownEvents']):
                         raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
                     return
-                limit = 50*60 if inputs['trial'] in GUIDED_STAGES else 35*60
+                limit = 50*60 if inputs['trial'] in DEFERRED_OBSERVERS else 35*60
                 if elapsed >= limit or (stop and time.monotonic()-stop>105):
                     raise TimeoutError('The bounded setup or shutdown time expired.')
                 if elapsed >= next_screen and 'desktop' not in stats and not stop:
@@ -584,10 +600,12 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     next_screen = elapsed+20
                 retry = root / 'retry-ui'
                 load_observer = root / 'load-observer'
-                if inputs['trial'] in GUIDED_STAGES and load_observer.exists() and 'observerDiscSha256' not in inputs:
+                if inputs['trial'] in DEFERRED_OBSERVERS and load_observer.exists() and 'observerDiscSha256' not in inputs:
                     load_observer.unlink()
                     inputs['files'].update(observer_files(root/'job', inputs['trial'], output,
                                                           compare_albums='albumControl' in inputs))
+                    if inputs['trial'] == 'three-folders':
+                        inputs['photoSha256'] = json.loads((output/'media-digests.json').read_bytes())
                     seal_job(root,inputs,'guided.iso')
                     monitor.call('blockdev-change-medium',{'id':'retry-disc','filename':str(root/'guided.iso'),
                                                           'format':'raw','read-only-mode':'read-only'})
@@ -635,7 +653,7 @@ def main():
     for name in ('windows_iso','python_zip','package','receipt','output'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--storage', choices=('qcow2','ram-zstd'), default='qcow2')
-    parser.add_argument('--trial', choices=('connection-history','real-immich',*GUIDED_STAGES), default='connection-history')
+    parser.add_argument('--trial', choices=('connection-history','real-immich',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
     parser.add_argument('--album-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),

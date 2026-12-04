@@ -8,10 +8,8 @@ try {
     $work = 'C:\ifw-ui'
     New-Item $runtime,$work -ItemType Directory | Out-Null
     $handover = Test-Path -LiteralPath (Join-Path $PSScriptRoot 'shipping_msi.ps1')
-    if ($handover) {
-        & icacls.exe $runtime /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
-        if ($LASTEXITCODE) { throw 'Cannot protect the provisioning runtime.' }
-    }
+    & icacls.exe $runtime /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' | Out-Null
+    if ($LASTEXITCODE) { throw 'Cannot protect the provisioning runtime.' }
     $python = Join-Path $PSScriptRoot 'python.zip'
     if ((Get-FileHash $python).Hash -ine '9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38') {
         throw 'Unexpected embedded Python archive.'

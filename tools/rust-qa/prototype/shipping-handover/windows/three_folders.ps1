@@ -1,0 +1,139 @@
+# The script block is decoded explicitly because Windows PowerShell 5.1 otherwise
+# reads BOM-less UTF-8 scripts using the locale code page.
+. ([scriptblock]::Create([IO.File]::ReadAllText($env:IFW_FIRST_CONTROLS,[Text.Encoding]::UTF8)))
+$labels.addNext=@('Add folder','Ordner hinzufügen')
+$mode="Three folders ($phase)"
+$area=$env:IFW_MODE_AREA
+$clocks=@{}
+$workers=[Collections.Generic.List[int]]::new()
+
+function Press-ModeNode($node,[bool]$expand) {
+    $label=$node.Current.Name
+    $p=$null
+    if($expand -and $node.TryGetCurrentPattern([Windows.Automation.ExpandCollapsePattern]::Pattern,[ref]$p)){
+        try{$p.Expand();$actions.Add(@{label=$label;method='UIA Expand'});return}catch [System.InvalidOperationException]{}
+    }
+    if(-not $expand -and $node.TryGetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern,[ref]$p)){
+        try{$p.Select();$actions.Add(@{label=$label;method='UIA Select'});return}catch [System.InvalidOperationException]{}
+    }
+    if($node.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern,[ref]$p)){
+        $p.Invoke();$actions.Add(@{label=$label;method='UIA Invoke'});return
+    }
+    if($node.TryGetCurrentPattern([Windows.Automation.TogglePattern]::Pattern,[ref]$p)){
+        $p.Toggle();$actions.Add(@{label=$label;method='UIA Toggle'});return
+    }
+    $shell=New-Object -ComObject WScript.Shell
+    $until=(Get-Date).AddSeconds(8)
+    while(-not [NativeEditor]::Active($proc.Id) -and (Get-Date) -lt $until){
+        $null=$shell.AppActivate($proc.Id)
+        try{$node.SetFocus()}catch [System.InvalidOperationException]{}
+        Start-Sleep -Milliseconds 120
+    }
+    $rect=$node.Current.BoundingRectangle
+    [NativeEditor]::Click($proc.Id,[int]($rect.Left+$rect.Width/2),[int]($rect.Top+$rect.Height/2))
+    $actions.Add(@{label=$label;method='Foreground click'})
+}
+function Select-Mode([string[]]$names){
+    $window=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+    $query=[Windows.Automation.PropertyCondition]::new(
+        [Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::ComboBox)
+    $visible=@($window.FindAll([Windows.Automation.TreeScope]::Descendants,$query) |
+        Where-Object {$_.Current.IsEnabled -and -not $_.Current.IsOffscreen})
+    if($visible.Count -ne 1){throw "Expected one folder mode combo, found $($visible.Count)"}
+    Press-ModeNode $visible[0] $true
+    $pick=Wait-Label $proc $names -Exact
+    Press-ModeNode $pick $false
+}
+function Capture-Worker {
+    $null=Get-Control 'stop' 'Button'
+    $until=(Get-Date).AddSeconds(20)
+    do{
+        $found=@(Watcher $proc)
+        if($found.Count -eq 1 -and $found[0].CommandLine.Contains($env:IFW_EDITOR_PROFILE)){
+            $child=Get-Process -Id $found[0].ProcessId -ErrorAction Stop
+            $null=$child.Handle
+            $workers.Add($child.Id)
+            return $child
+        }
+        Start-Sleep -Milliseconds 150
+    }until((Get-Date) -ge $until)
+    throw 'Missing watcher for the selected profile'
+}
+function Observe([string]$stage){
+    $request=Join-Path $area ($stage+'.request')
+    $reply=Join-Path $area ($stage+'.json')
+    [IO.File]::WriteAllText($request,'')
+    $until=(Get-Date).AddSeconds(180)
+    while(-not [IO.File]::Exists($reply)){
+        if((Get-Date) -gt $until){throw "No host and database confirmation for $stage"}
+        Start-Sleep -Milliseconds 150
+    }
+    $ack=[IO.File]::ReadAllText($reply) | ConvertFrom-Json
+    $clocks[$stage]=Wait-LabelText $proc @($ack.clock)
+}
+
+$proc=Start-Editor
+$identity=Get-Process -Id $proc.Id
+$handle=$identity.Handle
+$child=$null
+$overview=$null
+try{
+    $null=Wait-Label $proc $labels.overview -Exact
+    $window=[Windows.Automation.AutomationElement]::FromHandle($proc.MainWindowHandle)
+    $wp=$null
+    if($window.TryGetCurrentPattern([Windows.Automation.WindowPattern]::Pattern,[ref]$wp) -and $wp.Current.CanMaximize){
+        $wp.SetWindowVisualState([Windows.Automation.WindowVisualState]::Maximized)
+    }
+    $null=(New-Object -ComObject WScript.Shell).AppActivate($proc.Id)
+    if($phase -eq 'configure'){
+        Use-Control 'add'
+        Set-Field 'path' $env:IFW_MODE_ALL
+        Select-Mode @('Upload all files','Alle Dateien hochladen')
+        Set-Field 'album' 'QA All'
+        Use-Control 'addNext'
+        Set-Field 'path' $env:IFW_MODE_NEW
+        Set-Field 'album' 'QA New'
+        Use-Control 'addNext'
+        Set-Field 'path' $env:IFW_MODE_MIRROR
+        Select-Mode @('Bidirectional sync','In beide Richtungen synchronisieren')
+        Set-Field 'album' 'QA Mirror'
+        Use-Control 'connection'
+        Set-Field 'url' $env:IFW_TRIAL_URL
+        Set-Field 'key' $env:IFW_TRIAL_KEY
+        Use-Control 'http' 'CheckBox'
+        Use-Control 'apply'
+        $null=Wait-Label $proc $labels.applied
+        Use-Control 'overview'
+        $current=Wait-LabelText $proc ($labels.start+$labels.stop) -Exact
+        if($labels.start -ccontains $current){Use-Control 'start'}
+        $child=Capture-Worker
+        Observe 'initial'
+        Use-Control 'stop'
+        if(-not $child.WaitForExit(20000)){throw 'Stop watching left its worker running'}
+        $child.Dispose();$child=$null
+        $null=Get-Control 'start' 'Button'
+        Observe 'stopped'
+        Observe 'paused'
+        if(@(Watcher $proc).Count){throw 'A watcher was running during the pause'}
+        Use-Control 'start'
+        $child=Capture-Worker
+        Observe 'resumed'
+        Observe 'live'
+    }else{
+        $child=Capture-Worker
+        $overview=Wait-LabelText $proc @('0 uploaded  ·  0 downloaded')
+        if(-not $overview.Contains('0 pending') -or -not $overview.Contains('0 failed')){throw "Unexpected restart overview: $overview"}
+        Observe 'restart'
+    }
+    Use-Control 'quit'
+    $exit=[NativeEditor]::ExitCode($handle,16000)
+    if($exit -ne 0 -or -not $child.WaitForExit(16000)){throw 'Ordinary editor Quit failed'}
+    @{editorPid=$proc.Id;workerPids=$workers.ToArray();exit=$exit;overview=$overview;visibleClocks=$clocks;
+      actions=$actions.ToArray();uiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name} | ConvertTo-Json -Depth 6 -Compress
+}finally{
+    if($child){$child.Dispose()}
+    [NativeEditor]::Restore($cursor)
+    $null=[NativeEditor]::SetThreadDpiAwarenessContext($prior)
+    if(-not $proc.HasExited){$proc.Kill();$null=$proc.WaitForExit(10000)}
+    $identity.Dispose()
+}

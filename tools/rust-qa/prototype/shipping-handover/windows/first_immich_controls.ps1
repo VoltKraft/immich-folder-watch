@@ -115,6 +115,7 @@ function Set-Field([string]$key,[string]$text){
     }finally{[Windows.Forms.Clipboard]::Clear()}
     $actions.Add(@{label=$label;method='Focused desktop input'})
 }
+if($env:IFW_FIRST_FUNCTIONS_ONLY -eq '1'){return}
 $watcher=$null
 try{
     $null=Wait-Label $proc $labels.overview -Exact

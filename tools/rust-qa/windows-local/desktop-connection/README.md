@@ -112,6 +112,42 @@ guest's saved asset ID, original bytes, NTFS identity and transfer time.
 The reopened Overview must show one unchanged file. Keep the final host
 server report with the guest's `result.json` and `installation.json`.
 
+## Three folder modes
+
+Start a fresh desktop and use one standard-account profile for Upload all,
+Upload new and a named bidirectional mirror against private Immich 3.4.2.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial three-folders --storage ram-zstd
+```
+
+In another terminal, set `scratch` to the private directory printed by the
+supervisor. When the [desktop observer](../../prototype/shipping-handover/windows/three_folders.py)
+is ready, create an empty `load-observer` file in that directory. The host
+hashes the packaged binaries, seven scripts and five local test photos
+and attaches the read-only DVD. The two photos published to the mirror
+are staged separately on the host. Once `inputs.json` records all seven
+photo digests and `observerDiscSha256`, connect the host peer.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/three_folder_peer.py \
+  "$scratch/immich.sock" "$new_evidence"
+```
+
+The standard-account session releases the host peer over COM3. The host checks
+the RAM reserve before creating the isolated server. The editor connects to
+guest loopback and the peer forwards its HTTP requests to that server.
+The host checks the uploads, original downloads, bytes, IDs and album membership
+against the NTFS snapshots before stopping, while paused, after resuming,
+on a new live arrival and after an ordinary desktop restart. A retry in the
+same guest starts with a fresh server and profile. Each server attempt has
+its own directory under `immich`. Compare its six phase receipts and
+`server.json` with the guest's `result.json`. Check the project's container,
+network and volume cleanup in `cleanup.json` and the guest shutdown in
+`installation.json`.
+
 ## Guided switch from installed WPF and return
 
 Use the fresh 2 GiB desktop to exercise the installed 3.0.4 application, its
