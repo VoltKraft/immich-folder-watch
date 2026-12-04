@@ -1,6 +1,6 @@
 """Verify the disposable Windows desktop's two launches against a private Immich server."""
 import argparse
-from contextlib import closing
+from contextlib import closing, contextmanager
 import hashlib
 import json
 import os
@@ -33,7 +33,8 @@ def line(stream):
     return raw.rstrip(b'\r\n')
 
 
-def attempt(port, stream, sample, inputs, out):
+@contextmanager
+def ready_server(sample, inputs, out):
     # Keep the existing desktop supervisor's reserve even at the container limits.
     caps = SERVER['WINDOWS_FIXTURE_LIMITS_MIB']
     required = int(4.8 * 1024**3) + sum(caps.values()) * 1024**2
@@ -47,7 +48,6 @@ def attempt(port, stream, sample, inputs, out):
             raise RuntimeError(f'Host has {available} bytes available and the fixture needs {required}.')
         time.sleep(1)
 
-    https = inputs['trial'] == 'real-immich-https'
     with SERVER['disposable_server'](low_memory=True) as (work, api):
         _, (key,) = SERVER['create_api_keys'](api, SERVER['PERMISSIONS'])
         version = api.call('GET', '/server/version', headers={'x-api-key': key})
@@ -58,10 +58,16 @@ def attempt(port, stream, sample, inputs, out):
                        composeProject=json.loads((work/'compose.json').read_bytes())['name'],
                        serverImage=SERVER['SERVER'], version=version, containerLimitsMiB=caps,
                        hostAvailableBeforeStart=available)
-        if https:
+        if inputs['trial'] in ('real-immich-https', 'real-immich-video'):
             receipt['rootDerSha256'] = inputs['files']['qa-root.der']
             receipt['leafPemSha256'] = inputs['files']['qa-server.pem']
         save(out / 'ready.json', receipt)
+        yield api, key, receipt
+
+
+def attempt(port, stream, sample, inputs, out):
+    https = inputs['trial'] == 'real-immich-https'
+    with ready_server(sample, inputs, out) as (api, key, receipt):
         port.sendall(b'IFW-IMMICH HOST-READY\n')
         origin = urlsplit(api.url)
         uploads, requests, checks = [], [], {}
@@ -105,17 +111,17 @@ def attempt(port, stream, sample, inputs, out):
                 return True
 
 
-def main():
+def main(observer=attempt, *, trials=('real-immich', 'real-immich-https')):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('socket', type=Path)
-    parser.add_argument('sample', type=Path, help='sample.png next to the VM inputs.json')
+    parser.add_argument('sample', type=Path, help='the sealed synthetic original next to the VM inputs.json')
     parser.add_argument('output', type=Path, help='new evidence directory')
     args = parser.parse_args()
     os.umask(0o077)
     sample = args.sample.read_bytes()
     inputs = json.loads(args.sample.with_name('inputs.json').read_bytes())
-    assert inputs['trial'] in ('real-immich', 'real-immich-https')
-    assert hashlib.sha256(sample).hexdigest() == inputs['files']['sample.png']
+    assert inputs['trial'] in trials
+    assert hashlib.sha256(sample).hexdigest() == inputs['files'][args.sample.name]
     args.output.mkdir(exist_ok=False)
 
     def terminate(_signal, _frame):
@@ -132,7 +138,7 @@ def main():
             for number in range(1, 5):
                 out = args.output / f'attempt-{number}'
                 out.mkdir()
-                if attempt(port, stream, sample, inputs, out):
+                if observer(port, stream, sample, inputs, out):
                     # The guest supervisor writes its own result after our final reply.
                     # A retry requested there must start with an empty server as well.
                     try:

@@ -31,7 +31,10 @@ to verify real transfer bytes and recoverable trash. Repeat the
 with the extracted desktop and confirm one original after restart. For
 [HTTPS first launch](tools/rust-qa/prototype/README.md#first-upload-over-https-with-system-trust),
 compare the unknown-issuer refusal and the accepted original with the
-HTTP exception off on GNOME and the local Windows x64 VM. Exercise the
+HTTP exception off on GNOME and the local Windows x64 VM. For a
+[video upload](tools/rust-qa/prototype/README.md#transfer-a-video-over-https),
+observe the filename in Overview while the request is in progress, then
+retrieve the complete original from Immich before and after restart. Exercise the
 [three folder modes in one profile](tools/rust-qa/prototype/README.md#pause-and-resume-all-three-folder-modes)
 on GNOME and the local Windows x64 VM. Compare photos added during the pause
 with a new arrival after monitoring resumes, then reopen the desktop.

@@ -719,7 +719,8 @@ before and after relaunch. Check the original's size and digest against
 `video.json` and the local identity, database row and transfer clock
 against the first launch. To compare the signed .NET worker and the Rust
 worker with this clip, add `--video "$out/video-media/prototype-camera.mp4"`
-to the reference command above.
+to the reference command above. Pass the same MP4 to the
+[local Windows video trial](../windows-local/desktop-connection/README.md#upload-an-original-video-over-https).
 
 ### Pause and resume all three folder modes
 

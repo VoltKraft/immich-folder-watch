@@ -1,5 +1,6 @@
 """Build the localhost HTTPS observer DVD in the desktop supervisor's private tmpfs."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import runpy
@@ -44,21 +45,37 @@ def make_certificates(target):
             raise RuntimeError('The test leaf unexpectedly verifies for a different hostname.')
 
 
-def assemble(qa, job, output, scripts):
+def stage_video(qa, video, output):
+    source = runpy.run_path(str(qa/'video_sample.py'))
+    if video.name != source['NAME'] or not 2*1024**2 < video.stat().st_size <= 7*1024**2:
+        raise ValueError('Expected the bounded jointly generated prototype-camera.mp4.')
+    copied = output/video.name
+    shutil.copyfile(video, copied)
+    report = source['inspect'](copied)
+    if report != json.loads(video.with_name('video.json').read_bytes()):
+        raise ValueError('The copied video differs from the native desktop trial input.')
+    (output/'video.json').write_text(json.dumps(report,indent=2)+'\n')
+
+
+def assemble(qa, job, output, scripts, *, video=False):
     root = job.parent
     certificates = root/'https-certificates'
     if not certificates.exists():
         make_certificates(certificates)
     # Reuse the same leaf for an observer retry in this guest. Only its digest leaves tmpfs.
     members = {name: certificates/name for name in TLS_FILES}
-    sample = output/'sample.png'
-    image = runpy.run_path(str(qa/'immich_server.py'))['https_first_png']()
-    if sample.exists():
-        if sample.read_bytes() != image:
-            raise RuntimeError('The HTTPS trial sample changed.')
+    if video:
+        members.update({name: output/name for name in ('prototype-camera.mp4','video.json')})
+        scripts = (*scripts, 'shipping-handover/windows/video_guest.py', 'shipping-handover/windows/video_ui.ps1')
     else:
-        sample.write_bytes(image)
-    members['sample.png'] = sample
+        sample = output/'sample.png'
+        image = runpy.run_path(str(qa/'immich_server.py'))['https_first_png']()
+        if sample.exists():
+            if sample.read_bytes() != image:
+                raise RuntimeError('The HTTPS trial sample changed.')
+        else:
+            sample.write_bytes(image)
+        members['sample.png'] = sample
     for path in (*scripts, 'shipping-handover/windows/https_first.py', 'shipping-handover/windows/https_first.ps1'):
         members['tools/rust-qa/prototype/' + path] = qa/path
     trust = 'tools/rust-qa/config-validation/apply-connection/windows-trust.ps1'

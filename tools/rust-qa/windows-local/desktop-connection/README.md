@@ -136,6 +136,48 @@ Compare the two editor launches and guest TLS report with the host's
 album, NTFS identity and transfer time across restart. The guest and the
 read-only test DVDs expire with the supervisor's private storage.
 
+### Upload an original video over HTTPS
+
+Use the [shared video generator](../../prototype/video_sample.py) to create the
+synthetic 1280 × 720, 150-frame MP4. Pass that same file and keep its sibling
+`video.json` for both desktop trials.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial real-immich-video --storage ram-zstd --video "$media/prototype-camera.mp4"
+```
+
+Use `load-observer` as in the photo trial. Once the verified DVD is mounted,
+connect the video peer from another terminal.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/video_peer.py \
+  "$scratch/immich.sock" "$new_evidence/prototype-camera.mp4" "$new_evidence/immich"
+```
+
+The guest checks four 32 KiB round trips over its private COM3 connection
+before opening the editor. If their total exceeds 2.1 seconds, it sends
+each real data chunk through a 32 KiB file on the dedicated 8 MiB RAM-backed
+USB disk. The guest flushes the file and reports its digest and index over
+COM3. The host reads only the verified preallocated extent, validates that
+digest and acknowledges it before the guest overwrites the slot.
+On the faster serial path the chunk bytes travel directly in COM3 frames.
+The host prepares this test volume with dosfstools 4.2 and mtools 4.0.50,
+separate GPL-3.0-or-later command-line tools. The HTTPS trial uses the host
+OpenSSL CLI to issue the test certificates. The portable Windows package
+contains the editor and worker from the double build.
+The guest holds the first multipart chunk at its TLS listener until the
+Overview shows the filename and upload progress. The peer sends the real
+request body to Immich incrementally, acknowledges each ordered chunk,
+and matches the multipart digest and embedded original before returning the
+server's response. The video-specific multipart limit is 8 MiB. The usual
+API and serial frame limits still apply to every other request. After each
+editor exit it verifies the server's `VIDEO` type, asset ID, album and complete
+original against the guest's NTFS file and persisted mapping. Read the
+per-attempt `probe.json`, `stream.json` and `server.json` with the guest's
+`result.json` and `installation.json`.
+
 ## Three folder modes
 
 Start a fresh desktop and use one standard-account profile for Upload all,

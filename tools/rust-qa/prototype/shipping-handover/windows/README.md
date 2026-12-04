@@ -855,6 +855,8 @@ is `e54a1111ef6de0c8ebbbd2012aff98ff735d80ef90bc95ee591b5f58ca1a70ba`.
 ### Windows first launch against Immich 3.4.2
 
 For HTTPS, use the [local Windows trust and restart trial](../../../windows-local/desktop-connection/README.md#first-upload-over-https-with-windows-trust).
+To check the active filename and a complete MP4 across restart, use the
+[video upload trial](../../../windows-local/desktop-connection/README.md#upload-an-original-video-over-https).
 
 For a fresh account with three folders, follow the
 [local Windows VM procedure](../../../windows-local/desktop-connection/README.md#three-folder-modes).

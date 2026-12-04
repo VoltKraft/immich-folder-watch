@@ -178,19 +178,22 @@ def inventory(api, key):
     return page['items']
 
 
-def verify(api, key, sample, snap):
+def verify(api, key, sample, snap, *, filename='windows-camera.png', album_name='Windows Camera', asset_type=None):
     headers = {'x-api-key': key}
     asset, = inventory(api, key)
     asset_id = str(UUID(asset['id']))
-    assert snap['assetId'] == asset_id and snap['filename'] == asset['originalFileName'] == 'windows-camera.png'
+    assert snap['assetId'] == asset_id and snap['filename'] == asset['originalFileName'] == filename
+    if asset_type is not None:
+        assert asset['type'] == asset_type, asset['type']
     album, = api.call('GET', '/albums', headers=headers)
-    assert album['albumName'] == snap['album'] == 'Windows Camera'
+    assert album['albumName'] == snap['album'] == album_name
     page = api.call('POST', '/search/metadata', {'albumIds': [album['id']], 'page': 1}, headers)['assets']
     assert page.get('nextPage') is None and [a['id'] for a in page['items']] == [asset_id]
     body = api.call('GET', '/assets/' + asset_id + '/original', headers=headers, raw=True)
     assert body == sample and snap['sha256'] == hashlib.sha256(body).hexdigest()
     return dict(assetId=asset_id, albumId=album['id'], albumName=album['albumName'],
-                members=[asset_id], assetCount=1, originalBytes=len(body), sha256=snap['sha256'])
+                members=[asset_id], assetCount=1, originalBytes=len(body), sha256=snap['sha256'],
+                **({'type': asset['type']} if asset_type is not None else {}))
 
 
 def publish_remote(api, key, path, album):

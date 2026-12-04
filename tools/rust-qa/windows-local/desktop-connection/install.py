@@ -41,7 +41,7 @@ GUIDED_STAGES = {
     'guided-handover': ('install', 'remove', 'reinstall'),
     'guided-repeat': ('install', 'remove', 'reinstall', 'remove-again'),
 }
-DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https')
+DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https', 'real-immich-video')
 FIRST_LAUNCH = ('real-immich', 'real-immich-https')
 
 
@@ -79,8 +79,9 @@ def answer(seed, compact):
 
 def observer_files(job, trial, output, *, compare_albums=False):
     files = {}
-    if trial == 'real-immich-https':
-        return runpy.run_path(str(HERE/'https_disc.py'))['assemble'](QA, job, output, IMMICH_FILES)
+    if trial in ('real-immich-https','real-immich-video'):
+        return runpy.run_path(str(HERE/'https_disc.py'))['assemble'](QA, job, output, IMMICH_FILES,
+                                                                     video=trial == 'real-immich-video')
     if trial == 'three-folders':
         return runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output)
     if trial in GUIDED_STAGES:
@@ -270,9 +271,13 @@ def launch(root, iso, max_file, drive, trial):
             '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
             '-mon', 'chardev=console,mode=control',
             '-serial', 'unix:finish.sock,server=on,wait=off']
-    if trial in (*FIRST_LAUNCH, 'three-folders'):
+    if trial in (*FIRST_LAUNCH, 'three-folders', 'real-immich-video'):
+        rate = ',baudbase=9216000' if trial == 'real-immich-video' else ''
         args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
-                     '-device', 'isa-serial,index=2,irq=5,chardev=immich'])
+                     '-device', 'isa-serial,index=2,irq=5,chardev=immich'+rate])
+    if trial == 'real-immich-video':
+        args.extend(['-drive', 'if=none,id=video-slot,format=raw,cache=writethrough,file=video-slot.fat',
+                     '-device', 'usb-storage,id=video-usb,drive=video-slot,removable=on'])
     if trial in GUIDED_STAGES:
         args.extend(['-drive','if=none,id=shipping,format=raw,media=cdrom,readonly=on,file=shipping.iso',
                      '-device','ide-cd,id=shipping-disc,drive=shipping,bus=ide.4'])
@@ -371,6 +376,23 @@ def validate_result(inputs, desktop, result):
                     or any(row['snapshot']['allowInsecureHttp'] is not False or row['ui']['httpOff'] is not True
                            for row in result['observations'])):
                 raise RuntimeError('The HTTPS trial did not confirm rejected and trusted native connections.')
+    if inputs['trial'] == 'real-immich-video':
+        first, restarted = result['observations']
+        clip = first['snapshot']
+        tls = result['tls']
+        stream = result['videoUpload']
+        name = 'prototype-camera.mp4'
+        if (result['packageSha256'] != inputs['packageSha256'] or restarted['snapshot'] != clip
+                or clip['sha256'] != inputs['files'][name] or clip['filename'] != name or clip['album'] != 'HTTPS Video'
+                or not clip['fileId'] or not clip['clock'] or clip['allowInsecureHttp'] is not False
+                or stream['assetId'] != clip['assetId'] or stream['prefixBytes'] != 32768 or stream['status'] != 201
+                or len(result['videoProbeSeconds']) != 4 or first['ui']['active']['filename'] != name
+                or any(first['ui'][k] == restarted['ui'][k] for k in ('editorPid','workerPid'))
+                or any(row['ui']['exit'] or row['ui']['httpOff'] is not True for row in result['observations'])
+                or tls['rootDerSha256'] != inputs['files']['qa-root.der']
+                or tls['leafPemSha256'] != inputs['files']['qa-server.pem'] or tls['serverName'] != 'localhost'
+                or tls['trust']['store'] != 'CurrentUser/Root' or not tls['trust']['absentAfterCleanup']):
+            raise RuntimeError('The Windows video trial did not confirm the same original after restart.')
     if inputs['trial'] == 'three-folders':
         observations = result['observations']
         sessions = result['sessions']
@@ -416,7 +438,7 @@ def save_result(output, inputs, stats, details):
     validate_result(inputs, stats['desktop'], result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
-    if 'albumControl' in inputs or inputs['trial'] in ('three-folders', 'real-immich-https'):
+    if 'albumControl' in inputs or inputs['trial'] in ('three-folders', 'real-immich-https', 'real-immich-video'):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
@@ -673,7 +695,10 @@ def main():
     parser.add_argument('--album-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
                         help='Also exercise 512 and 513 album directories with 5b4bdbe and the current package')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
+    parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
+    if bool(args.video) != (args.trial == 'real-immich-video'):
+        parser.error('Use --video with the real-immich-video trial.')
     if args.album_control and args.trial != 'guided-repeat':
         parser.error('The optional paired album trial requires --trial guided-repeat.')
     if args.trial in GUIDED_STAGES and (not args.msi or not args.powershell or args.storage != 'ram-zstd'):
@@ -698,6 +723,9 @@ def main():
             stats['scratch'] = name
             iso = args.windows_iso.resolve(strict=True)
             starting_budget(root)
+            if args.video:
+                runpy.run_path(str(HERE/'https_disc.py'))['stage_video'](QA, args.video, output)
+                stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control)
             write_json(output/'inputs.json',inputs)

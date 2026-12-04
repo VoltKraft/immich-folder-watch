@@ -29,7 +29,10 @@ profile, choose a sibling directory or start with the default profile.
    and the test account's API key. For HTTPS, use the hostname on the server
    certificate, for example `https://photos.example.test/api`. The app uses
    the operating system's certificate trust. Leave **Allow an unencrypted
-   HTTP connection** off when using HTTPS. After reopening an existing profile, leave
+   HTTP connection** off when using HTTPS. If your test server uses a private
+   certificate authority, verify its issuer and hostname. Once the issuer is
+   trusted on the machine, retry **Save and apply** in the same open editor.
+   After reopening an existing profile, leave
    the replacement field empty and choose **Show API key** to see the saved
    key for the displayed connection. **Copy saved API key** copies it to
    your clipboard. Uncheck **Show API key** or leave Connection to hide it.
