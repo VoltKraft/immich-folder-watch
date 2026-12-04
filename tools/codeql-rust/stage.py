@@ -123,9 +123,7 @@ def verify_metadata(source, target, directory):
     report = json.loads(data)
     packages = report["packages"]
     local = {"immich-folder-watch-desktop": desktop, "desktop-lifecycle": source / "rust/crates/desktop-lifecycle",
-             "desktop-tray": source / "rust/desktop-tray"}
-    if target == "x86_64-unknown-linux-gnu":
-        local["safe-fs"] = source / "rust/crates/safe-fs"
+             "desktop-tray": source / "rust/desktop-tray", "safe-fs": source / "rust/crates/safe-fs"}
     local.update({name: source_profile.SOURCES / name for name in ("egui", "epaint", "unicode-bidi")})
     resolved = set()
     for item in packages:
@@ -141,8 +139,8 @@ def verify_metadata(source, target, directory):
         raise ValueError("The desktop is missing reviewed local compiler sources")
     root = next(node for node in report["resolve"]["nodes"] if node["id"] == report["resolve"]["root"])
     dependencies = sorted(dep["name"] for dep in root["deps"])
-    platform_deps = {"windows"} if target.endswith("-windows-msvc") else {"zbus", "safe_fs", "blocking"}
-    if not {"desktop_lifecycle", "desktop_tray", "eframe", "serde_json", *platform_deps} <= set(dependencies):
+    platform_deps = {"windows"} if target.endswith("-windows-msvc") else {"zbus", "blocking"}
+    if not {"desktop_lifecycle", "desktop_tray", "eframe", "safe_fs", "serde_json", *platform_deps} <= set(dependencies):
         raise ValueError("Incomplete native desktop dependency metadata")
     return {"packages": len(packages), "desktopLockSha256": lock_sha, "directDependencies": dependencies}
 

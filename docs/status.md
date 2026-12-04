@@ -24,6 +24,14 @@ in `87319f0`. The two additional Windows binding features,
 The Windows dependency versions and both Linux dependency graphs matched
 the preceding desktop selection.
 
+At `87319f0`, Linux CodeQL ran all 40 queries over 205 source paths and
+reported the two known HTTP Digest findings. The Windows job stopped
+before extraction because the staging script still expected the desktop's
+`safe-fs` dependency only on Linux. Staging now requires that exact local
+crate as a direct desktop dependency on both targets. Offline metadata
+checks passed with 258 packages for Linux and 165 for Windows.
+[Original CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47348047934).
+
 On GNOME Shell 51.1 with Wayland, the signed 3.0.4 Flatpak wrote a third
 photo after returning from Rust. The second import preserved that transfer
 and the previous Rust directory and backups. The trial restored the actual
