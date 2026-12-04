@@ -942,6 +942,7 @@ impl UploadWorker {
 enum InventoryLimit<'a> {
     Bounded(Cell<usize>),
     UntilStopped(&'a AtomicBool),
+    FinalUploadNew,
 }
 
 fn check_inventory_stop(stop: &AtomicBool) -> io::Result<()> {
@@ -965,6 +966,7 @@ impl InventoryLimit<'_> {
                     .ok_or_else(|| io::Error::other("directory enumeration limit reached"))?,
             ),
             Self::UntilStopped(stop) => return check_inventory_stop(stop),
+            Self::FinalUploadNew => {}
         }
         Ok(())
     }
@@ -983,7 +985,7 @@ impl Source {
         let root = self.held_root()?;
         let mut inventory = HashMap::new();
         let mut inventory_order = 0;
-        let limit = if self.sync || self.upload_new {
+        let limit = if self.sync {
             InventoryLimit::Bounded(Cell::new(SCAN_LIMIT))
         } else {
             InventoryLimit::UntilStopped(stop)

@@ -810,6 +810,14 @@ async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
     fixture.write("replaced.jpg", b"original");
     fixture.write("temp-1.jpg", b"excluded filename");
     fixture.write("holidays/cache/excluded.jpg", b"excluded directory");
+    worker.stop_requested.store(true, Ordering::Release);
+    worker.scan_with(&server).await.unwrap();
+    assert!(worker.pending_uploads.as_ref().unwrap().entries.is_empty());
+    assert!(
+        !worker.sources[0]
+            .files
+            .contains_key(Path::new("holidays/late.jpg"))
+    );
     assert!(server.uploads.borrow().is_empty());
     worker.preserve_uploads_on_stop().unwrap();
     assert_eq!(worker.pending_uploads.as_ref().unwrap().entries.len(), 3);

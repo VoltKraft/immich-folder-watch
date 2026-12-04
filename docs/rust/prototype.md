@@ -135,6 +135,9 @@ when two historical mappings exist, even if both folders request deletion.
 Conflicting histories require inspection and leave the photo in place.
 
 The worker keeps a private queue for `uploadNew` files it has already observed.
+Large folders may take time to open. The worker first records which matching
+files were already present. Folders with more than 100,000 entries also receive
+new arrivals, including when most entries are excluded by the folder's filters.
 When you stop watching or quit normally, it checks those folders once more
 and saves files that arrived since the last scan. Leave the folders accessible
 until the watcher stops. If a folder is unavailable, the worker reports its
