@@ -137,6 +137,8 @@ older worker's mark after `--wait-expiry` and both ordinary GNOME relaunches
 against private Immich using `--named-mirror interrupted-removal`. Run the
 [local NTFS interruption trial](tools/rust-qa/windows-local/desktop-connection/membership_interruption.py)
 with the archived control. Record the observed filesystem and SQLite boundary.
+For a stop during the commit, retain the native database and rollback journal.
+Compare two starts of that profile with two starts after a completed commit.
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.

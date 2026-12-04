@@ -462,9 +462,19 @@ worker. The GNOME editor recovered former members previously downloaded or
 uploaded while preserving the original in its other album. The local
 Windows editor recovered the same NTFS object and reported zero failures.
 Both workers also recovered file 257. A separate ext4 remount preserved
-the recovered file identity. Forced process loss between the
-SQLite mark and the recovery move remains open for PAR-02. See the
-[x64 package results](../status.md#album-changes-while-the-application-is-closed).
+the recovered file identity. At this revision, a process exit between
+the SQLite mark and the move could add the photo back to the album.
+[Original x64 results](../status.md#album-changes-while-the-application-is-closed).
+
+At `7de7cdf`, GNOME and local Windows x64 recovered the same file after
+the worker stopped before the move. Two subsequent starts kept the other
+album membership and sent zero uploads or assignments. Both x64 workers
+also made a readable Stop checkpoint after a blocked move was retried
+successfully. On Windows, stopping the worker during the subsequent
+SQLite commit left the original in recovery and preserved the database
+and rollback journal. The next start requested inspection before scanning.
+Automatic recovery of this Windows profile remains open for PAR-02.
+[Native package results](../status.md#recover-an-album-move-across-process-termination).
 
 ### Shared originals in overlapping upload folders
 

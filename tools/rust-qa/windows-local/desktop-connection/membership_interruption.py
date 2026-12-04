@@ -1,5 +1,6 @@
 """Stop a disposable album worker and inspect its completed NTFS and SQLite operations."""
 import argparse
+import base64
 from contextlib import closing, contextmanager
 import ctypes
 from datetime import datetime
@@ -8,18 +9,23 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
 import sqlite3
 import subprocess
 import sys
 import tempfile
 import threading
 import time
+import zlib
 
 
 OLD_REVISION = '5ec834d7e8f1f9ae0b475ba57681cc2817f0cfd0'
 OLD_ZIP = 'e3dccd13439462057c86e1777785465381d9767bcb086aa6fd6d0cc8c5ad2dbb'
 WORKER = 'immich-folder-watch-worker.exe'
 MARK = 'status,last_synchronized_at_utc,tombstone_expires_at_utc'
+SQLITE_SUFFIXES = ('','-journal','-wal','-shm')
+trace_path = None
+trace_report = {}
 
 
 def sha(path):
@@ -31,13 +37,81 @@ def database(root):
     return root / 'profile/active/sync-state.db'
 
 
-def read_mark(root, rowid):
+def family(root):
+    base=database(root)
+    evidence={}
+    for suffix in SQLITE_SUFFIXES:
+        path=base.with_name(base.name+suffix)
+        try:
+            with path.open('rb') as f:
+                evidence[path.name]=dict(bytes=os.fstat(f.fileno()).st_size,
+                                         first128Sha256=hashlib.sha256(f.read(128)).hexdigest())
+        except FileNotFoundError:
+            evidence[path.name]=None
+        except PermissionError as err:
+            evidence[path.name]=dict(permissionError=err.errno)
+    return evidence
+
+
+def trace(root, phase, **details):
+    if trace_path is not None:
+        trace_report['observations'].append(dict(profile=str(root),phase=phase,family=family(root),**details))
+        trace_path.write_text(json.dumps(trace_report,ensure_ascii=True),encoding='utf-8')
+
+
+def finished(root, name, result):
+    if trace_path is not None:
+        trace_report['finishedCases'][name]=result
+        trace(root,'completed-case',case=name)
+
+
+@contextmanager
+def copied_database(root):
+    # A SQLite reader can create or clean up WAL companion files even when its
+    # queries are read-only. Inspect completed native state only on a byte copy.
+    base=database(root)
+    with tempfile.TemporaryDirectory(prefix='stopped-sqlite-',dir=root) as tmp:
+        target=Path(tmp)/base.name
+        for suffix in SQLITE_SUFFIXES:
+            source=base.with_name(base.name+suffix)
+            if source.is_file():
+                shutil.copyfile(source,target.with_name(target.name+suffix))
+        with closing(sqlite3.connect(target)) as reader:
+            reader.execute('PRAGMA schema_version').fetchone()
+        yield target
+
+
+def preserve_rollback(root):
+    base=database(root)
+    saved={}
+    for suffix in SQLITE_SUFFIXES:
+        path=base.with_name(base.name+suffix)
+        if path.is_file():
+            assert path.stat().st_size<=128*1024
+            data=path.read_bytes()
+            saved[path.name]=dict(bytes=len(data),sha256=hashlib.sha256(data).hexdigest(),
+                                  zlibBase64=base64.b64encode(zlib.compress(data)).decode('ascii'))
+    return saved
+
+
+def stopped_state(fixture, root):
+    with copied_database(root) as copy:
+        return fixture['trial']['snapshot'](root, copy)
+
+
+def read_mark(root, rowid, *, live=False):
+    if not live:
+        with copied_database(root) as copy, closing(sqlite3.connect(copy)) as db:
+            return db.execute('SELECT '+MARK+' FROM sync_entries WHERE rowid=?', (rowid,)).fetchone()
     with closing(sqlite3.connect(database(root).as_uri()+'?mode=ro', uri=True)) as db:
         return db.execute('SELECT '+MARK+' FROM sync_entries WHERE rowid=?', (rowid,)).fetchone()
 
 
 def metadata(root, source=None):
-    with closing(sqlite3.connect((source or database(root)).as_uri()+'?mode=ro', uri=True)) as db:
+    if source is None:
+        with copied_database(root) as copy:
+            return metadata(root,copy)
+    with closing(sqlite3.connect(source.as_uri()+'?mode=ro', uri=True)) as db:
         return dict(columns=[c[1] for c in db.execute('PRAGMA table_info(sync_entries)')],
                     rows=[list(r) for r in db.execute('SELECT rowid,* FROM sync_entries ORDER BY rowid')],
                     clocks=[list(r) for r in db.execute('SELECT * FROM sync_account_status ORDER BY rowid')])
@@ -74,7 +148,8 @@ def subject(fixture, worker, root):
     with trial['receiver'](fixture['DuplicatePeer']) as peer:
         argv, env = trial['prepare'](worker, root, peer)
         initial = trial['start'](argv, env, lambda r:r['downloaded']==2 and r['failed']==0)
-        before = trial['snapshot'](root)
+        trace(root,'after-initial-watch-stop')
+        before = stopped_state(fixture,root)
         assert before['local'] and before['survivor'] and before['local']['fileId'] != before['survivor']['fileId']
         assert before['local']['sha256']==before['survivor']['sha256']==hashlib.sha256(trial['PHOTO']).hexdigest()
         assert before['recovery'] is None and not peer.mutations
@@ -103,13 +178,27 @@ def stop_own_scan(proc):
     return dict(workerPid=proc.pid, terminated=True, exit=code)
 
 
-def scan(fixture, argv, env, root, peer):
+def scan(fixture, argv, env, root, peer, *, observe_rollback=False):
+    trace(root,'before-cold-scan')
     proc = subprocess.run([*argv,'scan'], env=env, stdin=subprocess.DEVNULL,
                           capture_output=True, timeout=100, check=False)
+    streams = ({'stdoutBase64':base64.b64encode(proc.stdout).decode('ascii'),
+                'stderrBase64':base64.b64encode(proc.stderr).decode('ascii'),
+                'diagnostic':proc.stderr.decode('utf-8','replace')} if proc.returncode or not proc.stdout else {})
+    trace(root,'after-cold-scan',exit=proc.returncode,**streams)
     assert proc.returncode in (0,1), proc.stderr[-256:]
+    if not proc.stdout.strip():
+        if (observe_rollback and proc.returncode==1
+                and json.loads(proc.stderr)=={'error':'the database journal requires inspection'}):
+            files=family(root)
+            assert files['sync-state.db-journal']['bytes']>=512 and files['sync-state.db-wal'] is None
+            return dict(exit=1,earlyRefusal=json.loads(proc.stderr),family=files,state=stopped_state(fixture,root),
+                        memberships=sorted(peer.assets[fixture['ASSET']]['albums']),mutations=list(peer.mutations))
+        raise RuntimeError(f'{root.parent.name}/{root.name}: scan returned {proc.returncode} before its report: '
+                           +proc.stderr.decode('utf-8','replace')[-1400:])
     report = json.loads(proc.stdout)
     assert bool(report['failed']) == bool(proc.returncode)
-    return dict(exit=proc.returncode, report=report, state=fixture['trial']['snapshot'](root),
+    return dict(exit=proc.returncode, report=report, state=stopped_state(fixture,root),
                 memberships=sorted(peer.assets[fixture['ASSET']]['albums']),
                 mutations=list(peer.mutations), originals=list(peer.originals))
 
@@ -133,7 +222,8 @@ def capture_old(fixture, argv, env, root, peer, rowid):
                 code = proc.wait(timeout=12)
                 assert running or code==0, 'The control worker exited with an unrelated error.'
                 stop = dict(workerPid=proc.pid,terminated=running and code!=0,exit=code)
-                return dict(**stop, mark=list(mark), state=fixture['trial']['snapshot'](root))
+                trace(root,'old-worker-exit-before-reader-close',**stop)
+                return dict(**stop, mark=list(mark), state=stopped_state(fixture,root))
             if proc.poll() is not None:
                 raise RuntimeError('Old scan ended without committing the expected tombstone.')
         raise TimeoutError('No native tombstone from the old scan.')
@@ -180,7 +270,8 @@ def old_state(fixture, old, destination, work, *, without_witness=False):
                 spare_stop=stop_own_scan(proc)
             finally:
                 release.set()
-        assert fixture['trial']['snapshot'](work/'untouched')==spare_before and not spare_peer.mutations
+        trace(work/'untouched','old-worker-stopped-at-original-response',**spare_stop)
+        assert stopped_state(fixture,work/'untouched')==spare_before and not spare_peer.mutations
         rowid = before['mappings']['first']['rowId']
         observed = capture_old(fixture,argv,env,work/'cut',peer,rowid)
         state = observed['state']
@@ -196,7 +287,8 @@ def old_state(fixture, old, destination, work, *, without_witness=False):
             reconstruction = apply_observed_mark(root,rowid,observed['mark'])
             reconstruction['preparationAtOriginalRequest']=spare_stop
             mode = 'reconstructed-from-native-tombstone'
-        cut = fixture['trial']['snapshot'](root)
+        trace(root,'old-removal-state-before-restart',mode=mode)
+        cut = stopped_state(fixture,root)
         assert cut['local']==before['local'] and not cut['recovery'] and cut['clock']==before['clock']
         assert cut['survivor']==before['survivor'] and cut['mappings']['second']==before['mappings']['second']
         assert cut['mappings']['first']['status']==1 and not peer.mutations
@@ -231,13 +323,17 @@ def wait_for(predicate, seconds, failure):
 
 def journal_set(profile):
     generations = {}
-    for path in profile.rglob('album-removals-*.pending'):
+    for path in profile.glob('album-removals-*.pending'):
         data = path.read_bytes()
-        # A two-slot history has a 48-byte header, 120 bytes per observation
-        # and a trailing SHA-256. This test profile contains at most one removal.
-        if (len(data) not in (80,200) or data[:8]!=b'IFWREM01'
+        # A removal retains three 120-byte records for identity, content and
+        # completion times. The 48-byte header and trailing SHA also cover an
+        # empty generation after a superseded observation.
+        if (len(data) not in (80,440) or data[:8]!=b'IFWREM01'
                 or hashlib.sha256(data[:-32]).digest()!=data[-32:]):
             raise ValueError('Invalid removal history in the synthetic profile.')
+        if len(data)==440 and ([data[n] for n in (48,168,288)]!=[0,1,2]
+                or data[49:136]!=data[169:256]):
+            raise ValueError('The removal identity, contents and completion time are not paired.')
         generation = int.from_bytes(data[40:48],'big')
         if not generation or path.name!=f'album-removals-{data[8:40].hex()}-{generation%2}.pending':
             raise ValueError('Removal history scope or generation differs from its name.')
@@ -251,7 +347,16 @@ def pending_document(profile):
     if not versions:
         return None
     path=max(versions,key=lambda k:int.from_bytes(versions[k][40:48],'big'))
-    return path if len(versions[path])==200 else None
+    return path if len(versions[path])==440 else None
+
+
+def published_intent(profile):
+    # NTFS may expose a new slot before its writer has finished publishing
+    # the checksummed bytes. No unvalidated document can release the test.
+    try:
+        return pending_document(profile)
+    except (FileNotFoundError,PermissionError,ValueError):
+        return None
 
 
 def restore_precommit(root, observed, prior, rowid):
@@ -285,7 +390,7 @@ def restore_precommit(root, observed, prior, rowid):
     return dict(observedPostStopMark=mark,restoredMark=prior,pendingSha256=sha(pending_document(root/'profile')))
 
 
-def candidate_cut(fixture, worker, root, phase):
+def candidate_cut(fixture, worker, root, phase, *, completed=False):
     trial = fixture['trial']
     with subject(fixture,worker,root) as (argv,env,peer,before,initial):
         rowid = before['mappings']['first']['rowId']
@@ -301,15 +406,25 @@ def candidate_cut(fixture, worker, root, phase):
         first_path = root/'first/photo.jpg'
         source = 'native-process-stop'
         reconstruction = None
-        with trial['watch']['monitoring'](argv, env) as (proc,_), closing(sqlite3.connect(database(root))) as writer:
+        with trial['watch']['monitoring'](argv, env) as (proc,reports), closing(sqlite3.connect(database(root))) as writer:
             try:
                 assert reached.wait(35), 'New worker did not verify the selected remote original.'
                 writer.execute('BEGIN IMMEDIATE')
                 release.set()
-                record = wait_for(lambda: pending_document(profile),18,'No durable album-removal intent before the SQLite writer reservation.')
+                try:
+                    record = wait_for(lambda: published_intent(profile),18,'No complete checksummed album-removal intent before the SQLite writer reservation.')
+                except TimeoutError as error:
+                    slots = [(p.name,len(d),d[:8].hex(),hashlib.sha256(d[:-32]).digest()==d[-32:])
+                             for p in profile.glob('album-removals-*.pending') for d in [p.read_bytes()]]
+                    emitted=[]
+                    while not reports.empty():
+                        item=reports.get_nowait()
+                        if item:
+                            emitted.append(item.get('errors',[]))
+                    raise TimeoutError(f'{error} slots={slots}, workerErrors={emitted[-2:]}') from error
                 observed = journal_set(profile)
                 payload = record.read_bytes()
-                assert payload and first_path.exists() and read_mark(root,rowid)==prior
+                assert payload and first_path.exists() and read_mark(root,rowid,live=True)==prior
                 if phase=='after-move':
                     writer.rollback()
                     # Check promptly while the worker is in its short commit
@@ -319,12 +434,20 @@ def candidate_cut(fixture, worker, root, phase):
                         pass
                     if first_path.exists():
                         wait_for(lambda:not first_path.exists(),25,'The published original did not enter recovery after releasing SQLite.')
-                terminated = stop_own_scan(proc)
+                if completed:
+                    trial['watch']['wait_report'](reports,lambda r:not r['failed'] and not first_path.exists(),timeout=35)
+                    code=trial['watch']['stop'](proc)
+                    assert code==0, proc.stderr.read()
+                    terminated=dict(workerPid=proc.pid,terminated=False,exit=code)
+                else:
+                    terminated = stop_own_scan(proc)
+                trace(root,'immediately-after-native-stop',phaseRequested=phase,**terminated)
             finally:
                 release.set()
                 writer.rollback()
-        at_exit = trial['snapshot'](root)
-        persisted = pending_document(profile)==record
+        trace(root,'after-outer-writer-closed',phaseRequested=phase)
+        at_exit = stopped_state(fixture,root)
+        persisted = pending_document(profile)==record and record.read_bytes()==payload
         assert at_exit['clock']==before['clock'] and at_exit['survivor']==before['survivor']
         assert at_exit['mappings']['second']==before['mappings']['second'] and not peer.mutations
         if phase=='before-move':
@@ -332,14 +455,44 @@ def candidate_cut(fixture, worker, root, phase):
             assert at_exit['mappings']==before['mappings'] and persisted and record.read_bytes()==payload
         else:
             assert at_exit['local'] is None and at_exit['recovery']==before['local']
-            if at_exit['mappings']!=before['mappings'] or not persisted:
+            if completed:
+                # This distinct fresh profile reached a successful ordinary Stop.
+                # Open it twice before reconstructing a copy of the pre-commit
+                # state. The earlier, actually interrupted profile stays untouched.
+                assert at_exit['mappings']['first']['status']==1
+                clean=[scan(fixture,argv,env,root,peer) for _ in range(2)]
+                assert all(not x['exit'] and x['state']==at_exit and not x['mutations'] for x in clean)
+                assert all(not any(x['report'][k] for k in ('uploaded','downloaded','failed')) for x in clean)
+                sealed=Path(tempfile.mkdtemp(prefix='completed-profile-',dir=root))
+                shutil.copytree(profile,sealed/'profile')
+                assert metadata(sealed)==metadata(root)
+                copy_argv=list(argv)
+                copy_argv[copy_argv.index('--profile')+1]=str(sealed/'profile')
+                from_copy=[]
+                for _ in range(2):
+                    run=subprocess.run([*copy_argv,'scan'],env=env,capture_output=True,timeout=60)
+                    with copied_database(sealed) as db:
+                        viewed=trial['snapshot'](root,db)
+                    item=dict(exit=run.returncode,stdout=run.stdout.decode('utf-8'),stderr=run.stderr.decode('utf-8'),state=viewed)
+                    from_copy.append(item)
+                    if run.returncode:
+                        break
+                    assert not any(json.loads(run.stdout)[k] for k in ('uploaded','downloaded','failed')) and viewed==at_exit
+                assert not peer.mutations
+            if completed or at_exit['mappings']!=before['mappings'] or not persisted:
                 reconstruction = restore_precommit(root,observed,prior,rowid)
-                source = 'reconstructed-after-native-move'
-        cut = trial['snapshot'](root)
+                source = 'reconstructed-after-complete-scan' if completed else 'reconstructed-after-native-move'
+        trace(root,'selected-state-before-restart',mode=source,phaseRequested=phase)
+        cut = stopped_state(fixture,root)
         assert cut['mappings']==before['mappings'] and record.read_bytes()==payload
         assert metadata(root)==original_database
-        first = scan(fixture,argv,env,root,peer)
-        again = scan(fixture,argv,env,root,peer)
+        allow=phase=='after-move' and source=='native-process-stop'
+        first = scan(fixture,argv,env,root,peer,observe_rollback=allow)
+        again = scan(fixture,argv,env,root,peer,observe_rollback=allow)
+        if 'earlyRefusal' in first:
+            assert first==again and not first['mutations'] and first['state']==cut and first['memberships']==[fixture['SECOND']]
+            return dict(sourceMode=source,atProcessExit=at_exit,afterCut=cut,before=before,process=terminated,
+                        firstRefusal=first,secondRefusal=again,pendingSha256=sha(record),nativeRollbackFamily=preserve_rollback(root))
         final_receipt = pending_document(profile)
         assert not peer.assets[fixture['ASSET']]['trashed']
         assert peer.assets[fixture['ASSET']]['bytes']==trial['PHOTO']
@@ -347,7 +500,8 @@ def candidate_cut(fixture, worker, root, phase):
                     atProcessExit=at_exit,intentStillAtExit=persisted,afterCut=cut,
                     pending=dict(name=record.name,bytes=len(payload),sha256=hashlib.sha256(payload).hexdigest()),
                     finalReceiptSha256=sha(final_receipt) if final_receipt else None,
-                    reconstruction=reconstruction,nextStart=first,secondStart=again)
+                    reconstruction=reconstruction,nextStart=first,secondStart=again,completedCommitRestarts=clean if completed else None,
+                    completedCopyRestarts=from_copy if completed else None)
 
 
 def verify(inputs, result):
@@ -409,7 +563,11 @@ def verify_cases(asset, first_album, second_album, cases):
         row = one['state']['mappings'].get('first')
         assert row is None or (row['id']==asset and row['status']==1)
         if name in ('before-move','after-move'):
-            assert case['process']['terminated'] and case['process']['exit'] and case['pending']['bytes']>0
+            if case['sourceMode']=='reconstructed-after-complete-scan':
+                assert not case['process']['terminated'] and case['process']['exit']==0 and len(case['completedCommitRestarts'])==2
+            else:
+                assert case['process']['terminated'] and case['process']['exit']
+            assert case['pending']['bytes']>0
             assert cut['mappings']==before['mappings'] and case['pending']['sha256']
             if name=='before-move':
                 assert case['sourceMode']=='native-process-stop' and case['atProcessExit']==cut and case['intentStillAtExit']
@@ -419,10 +577,12 @@ def verify_cases(asset, first_album, second_album, cases):
                 if case['sourceMode']=='native-process-stop':
                     assert case['atProcessExit']==cut and case['intentStillAtExit']
                 else:
-                    assert case['sourceMode']=='reconstructed-after-native-move' and case['reconstruction']['pendingSha256']==case['pending']['sha256']
+                    assert case['sourceMode'] in ('reconstructed-after-native-move','reconstructed-after-complete-scan')
+                    assert case['reconstruction']['pendingSha256']==case['pending']['sha256']
 
 
 def main():
+    global trace_path, trace_report
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('editor',type=Path)
     parser.add_argument('--output',type=Path,required=True)
@@ -440,6 +600,8 @@ def main():
     if (job['mode'] not in ('membership-interruption','guided-handover') or pair!=job['packageExecutables']
             or identities!=[(OLD_REVISION,control['workerSha256']),(job['sourceRevision'],pair[WORKER])]):
         raise ValueError('The installed workers differ from the selected archives.')
+    trace_path=args.output.with_suffix('.trace.json')
+    trace_report=dict(sourceRevision=job['sourceRevision'],nonce=control['nonce'],observations=[],finishedCases={})
     fixture=runpy.run_path(str(dvd/'tools/rust-qa/prototype/offline_membership_interruption.py'))
     with tempfile.TemporaryDirectory(prefix='interruption-',dir=work) as name:
         private=Path(name)
@@ -448,8 +610,15 @@ def main():
             folder=private/case
             folder.mkdir()
             cases[case]=old_state(fixture,old,dest,folder,without_witness=case=='upgrade-without-witness')
+            finished(folder,case,cases[case])
+        nativeresult=None
         for phase in ('before-move','after-move'):
             cases[phase]=candidate_cut(fixture,worker,private/phase,phase)
+            if phase=='after-move' and 'firstRefusal' in cases[phase]:
+                nativeresult=cases[phase]
+                finished(private,'native-after-move-refused',nativeresult)
+                cases[phase]=candidate_cut(fixture,worker,private/'separate-completed-profile',phase,completed=True)
+            finished(private,phase,cases[phase])
         if job['mode']=='guided-handover':
             occupied = subprocess.run([sys.executable,'-X','utf8','-IB',
                                        str(dvd/'tools/rust-qa/prototype/album_unassign.py'),
@@ -457,14 +626,18 @@ def main():
                                       capture_output=True,text=True,encoding='utf-8',timeout=130,
                                       env=dict(os.environ,TMP=str(private),TEMP=str(private)))
             if occupied.returncode:
+                trace(private,'refused-move-observer-exit',exit=occupied.returncode,
+                      stdout=occupied.stdout,stderr=occupied.stderr)
                 raise RuntimeError(f'The refused NTFS move did not recover: {occupied.stdout[-1600:]} {occupied.stderr[-600:]}')
             moved = json.loads(occupied.stdout)
+            finished(private,'occupied-recovery-cleared',moved)
     result=dict(sourceRevision=job['sourceRevision'],packageSha256=job['packageSha256'],sha256=pair,
                 standardUser=True,architecture=os.environ['PROCESSOR_ARCHITECTURE'],control=control,
                 temporaryProfilesRemoved=not private.exists(),assetId=fixture['ASSET'],firstAlbumId=fixture['FIRST'],
                 survivorAlbumId=fixture['SECOND'], cases=cases)
     if job['mode']=='guided-handover':
         result['refusedMove'] = moved
+    result['nativeAfterMoveRefusal']=nativeresult
     verify(dict(trial=job['mode'],revision=job['sourceRevision'],packageSha256=job['packageSha256'],membershipControl=control),result)
     args.output.write_text(json.dumps(result,indent=2)+'\n', encoding='utf-8')
 

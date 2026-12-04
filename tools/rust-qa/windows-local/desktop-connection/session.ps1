@@ -104,9 +104,17 @@ try {
                    elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption') { 900000 }
                    else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
+        if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
+            $trace = Join-Path $work 'membership-in-progress.trace.json'
+            if ([IO.File]::Exists($trace)) {
+                $traceBytes = [IO.File]::ReadAllBytes($trace)
+                if ($traceBytes.Length -gt 131072) { throw 'Unexpected membership diagnostic length.' }
+                $port.WriteLine('IFW-DESKTOP MEMBERSHIP-TRACE '+$attempt+' '+[Convert]::ToBase64String($traceBytes))
+            }
+        }
         if ($process.ExitCode) {
             $guided = Join-Path $work 'guided-completed.json'
-            if ($comparison -and [IO.File]::Exists($guided)) {
+            if (($comparison -or ($job.mode -ceq 'guided-handover' -and $job.membershipControl)) -and [IO.File]::Exists($guided)) {
                 $finished = [IO.File]::ReadAllBytes($guided)
                 if ($finished.Length -gt 131072) { throw 'Unexpected completed desktop result size.' }
                 $port.WriteLine('IFW-DESKTOP GUIDED ' + [Convert]::ToBase64String($finished))

@@ -398,8 +398,8 @@ in `installation.json`.
 To check the installed WPF profile switch in the same standard account, use
 `--trial guided-handover --storage encrypted-local --membership-control "$zip_5ec834d" "$receipt_5ec834d"`
 and the pinned `--msi` and `--powershell` inputs from the guided switch above.
-Create `load-observer` as for the original guided job. The worker uses its
-own temporary profiles before the WPF donor starts. Compare the original
+Create `load-observer` as for the original guided job. After the WPF handover,
+the worker uses separate temporary profiles. Compare the original
 COM1 reports `native-com1-membership.json` and `native-com1-result.json`
 against their hashes in `installation.json`, then run
 `verify_fresh_handover.py` on the guided result.
@@ -409,3 +409,6 @@ It blocks the private recovery directory, observes the filename-specific
 error, and frees the destination in the same watcher. Check its ordinary
 Stop, readable checkpoint, recovered NTFS file and next startup in
 `refusedMove` inside the membership report.
+Each `membership-trace-N.json` records the size and header digest of each
+SQLite companion immediately after the selected process ends and before a
+cold scan. Stopped-state reads use a copy of the complete SQLite family.

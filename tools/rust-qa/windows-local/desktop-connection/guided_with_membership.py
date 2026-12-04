@@ -1,4 +1,4 @@
-"""Exercise NTFS recovery and its Stop checkpoint, then run the ordinary installed WPF handover."""
+"""Exercise the installed WPF handover and interrupted NTFS recoveries in the same standard session."""
 import argparse
 import json
 import os
@@ -21,6 +21,15 @@ def main():
     manifest = json.loads((disc/'manifest.json').read_bytes())
     if manifest['mode']!='guided-handover' or not manifest['membershipControl']['nonce']:
         parser.error('Expected the paired handover job with a pinned previous worker.')
+    guided = work/'guided-completed.json'
+    if not guided.exists():
+        runpy.run_path(str(disc/'tools/rust-qa/prototype/shipping-handover/windows/fresh_guided.py'),
+                       run_name='__main__')
+        args.output.replace(guided)
+    gui=json.loads(guided.read_bytes())
+    assert gui['sourceRevision']==manifest['sourceRevision'] and gui['packageSha256']==manifest['packageSha256']
+    assert gui['standardUser'] and gui['sha256']==manifest['packageExecutables']
+    shutil.copyfile(guided,args.output)
     comparison = disc/'membership_interruption.py'
     saved = work/'membership-completed.json'
     if not saved.exists():
@@ -36,8 +45,6 @@ def main():
              membershipControl=manifest['membershipControl']), result)
     assert result['sha256']==manifest['packageExecutables']
     shutil.copyfile(saved,args.output.with_suffix('.membership.json'))
-    runpy.run_path(str(disc/'tools/rust-qa/prototype/shipping-handover/windows/fresh_guided.py'),
-                   run_name='__main__')
 
 
 if __name__=='__main__':

@@ -778,12 +778,25 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     if guard.returncode or not exited(pid):
                         raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
                 for phase, details in serial_records(root):
-                    if phase == b'GUIDED' and ('albumControl' in inputs or 'syncInventoryControl' in inputs) and not stats.get('guidedResultPreserved'):
+                    if (phase == b'GUIDED' and inputs['trial'] in GUIDED_STAGES
+                            and any(k in inputs for k in ('albumControl','syncInventoryControl','membershipControl')) and not stats.get('guidedResultPreserved')):
                         gui = json.loads(base64.b64decode(details, validate=True))
                         validate_result(inputs, stats['desktop'], gui)
-                        name = 'guided-before-inventory.json' if 'syncInventoryControl' in inputs else 'guided-before-albums.json'
+                        name = ('guided-before-membership.json' if 'membershipControl' in inputs else
+                                'guided-before-inventory.json' if 'syncInventoryControl' in inputs else 'guided-before-albums.json')
                         write_json(output/name, gui)
                         stats['guidedResultPreserved'] = True
+                    if phase == b'MEMBERSHIP-TRACE' and inputs['trial']=='guided-handover' and 'membershipControl' in inputs:
+                        attempt,encoded=details.split(b' ',1)
+                        if attempt not in (b'1',b'2',b'3',b'4'):
+                            raise ValueError('Invalid membership diagnostic attempt number.')
+                        target = output/('membership-trace-'+attempt.decode('ascii')+'.json')
+                        if not target.exists():
+                            raw_trace = base64.b64decode(encoded,validate=True)
+                            document = json.loads(raw_trace)
+                            if document['sourceRevision']!=inputs['revision'] or document['nonce']!=inputs['membershipControl']['nonce']:
+                                raise ValueError('The membership diagnostic belongs to a different job.')
+                            target.write_bytes(raw_trace)
                     if phase == b'ALBUMS' and 'albumControl' in inputs and not stats.get('albumComparisonAccepted'):
                         save_album_results(output, inputs, stats, details)
                     if phase == b'INVENTORY' and 'syncInventoryControl' in inputs and not stats.get('nativeInventorySha256'):

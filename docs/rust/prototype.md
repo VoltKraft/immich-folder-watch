@@ -345,9 +345,21 @@ folder outside the watch sources. Restoring it directly inside a watched
 folder can schedule another upload. The asset and its other album memberships
 remain in Immich.
 
-If the worker is forcibly terminated after updating SQLite but before
-moving the file, the next start can upload the same photo and add it
-back to the album. This interruption was reproduced on Linux x64.
+If the worker closes unexpectedly while moving a removed album member,
+restart with the same profile. It uses a private removal record to locate
+the original, completes the move if the album still excludes the photo
+and preserves edits already made to the recovery copy. If another client
+adds the photo back after the local move, the mirror can download a fresh
+copy after the two-minute removal interval.
+
+When upgrading from `5ec834d`, keep the entire private Rust profile,
+including its backups. The worker can recover an interrupted move when an
+earlier checkpoint and the recorded membership identify the same original.
+If it reports a conflict at the old filename, keep that file and inspect
+the recovery folder before moving either copy. A rollback journal left
+during the subsequent SQLite commit can also require profile inspection.
+On local Windows this produced `the database journal requires inspection`
+before the next scan. Keep the database and its journal together for recovery.
 
 A file edited since download or an album first seen after
 restart needs a fresh observation. A separate upload inbox or a source

@@ -2,6 +2,99 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Recover an album move across process termination
+
+With package `5ec834d`, the GNOME editor on isolated Immich 3.4.2
+uploaded the photo again after the worker stopped between its SQLite
+mark and its local move. Immich returned the existing asset ID as a
+duplicate. The worker added that ID back to the album and the second
+launch reported two unchanged files. The [GNOME comparison](../tools/rust-qa/prototype/README.md#album-membership-changes-while-gnome-is-closed)
+records the request, response and independent album inventory in
+`artifacts/rust/prototype/5ec834d/gnome-interrupted-move-control-confirmed/result.json`.
+
+Product change `fdd5e53` records the intended file in the private Rust
+profile before moving it. The storage worker reserves the SQLite writer,
+rechecks the full mapping, moves the original through its filesystem
+handle, then writes the removal mark. On restart it checks which name
+still identifies that original. A previous `5ec834d` removal can use its
+verified pre-removal checkpoint and membership record.
+
+In the `7de7cdf` GNOME package, isolated Immich 3.4.2 saw two original
+reads across the interrupted scan and the two restarts. It received zero
+uploads and zero album assignments. Both editor starts displayed one
+unchanged file, zero pending transfers and zero failures. The same file
+identity appeared in recovery, and the second album kept the asset.
+See `artifacts/rust/prototype/7de7cdf/gnome-interrupted-removal/result.json`.
+
+Ten packaged Linux interruption cases covered both sides of the actual
+rename, a replaced file, a restored membership and an edited recovery
+copy. The older worker's exact removal mark recovered after 120 seconds
+with its checkpoint and membership record. With that record withheld,
+both restarts identified the occupied filename and sent zero mutations.
+A genuinely new photo at the old name acquired its own asset ID. The
+15 live cases and seven 257-photo cases also passed. The ext4 trial
+recovered the same inode after unmounting and remounting its private image.
+The [Linux reproducer](../tools/rust-qa/prototype/README.md#album-membership-changes-while-gnome-is-closed)
+describes the private profiles and individual observations.
+
+A blocked recovery path in package `667821e` left the database rows and
+both originals intact but prevented a Stop checkpoint even after a later
+successful scan. Product change `329f648` reports a verified failure
+before rename on the individual file. After the path was freed, the
+`7de7cdf` watcher completed the move and exited with code zero. Its
+checkpoint contained both mappings and its next scan performed zero
+transfers. An uncertain rename outcome or a failed SQLite write still
+requires recovery. A process stopped within the subsequent SQLite commit
+can leave a rollback journal requiring profile inspection.
+
+The signed Flatpak 3.0.4 read the transferred rows on return. After a
+second import the GNOME editor opened three existing transfers, uploaded
+one new original and reopened all four on ordinary and login launches.
+A separate signed .NET fixture produced two exactly 120-second tombstones
+and one a single .NET tick longer. The Rust worker handled the three launches
+with 3, 1 and 0 uploads. The signed donor retained its original bytes.
+See `gnome-guided-import/result.json` and
+`checks/signed-import-tombstones.json` in the same package directory.
+
+On local Windows x64, the original and the current worker ran as the
+standard user on NTFS. The current worker completed two starts after
+a real stop before the move, keeping the other album and its file.
+It also recovered the older package's removal when the historical row
+and membership record agreed. An old mark without the matching membership
+record produced a file-specific error and left the originals in place.
+After a completed SQLite commit, two native starts of the original profile
+and two of a copy repeated zero transfers. A reconstructed pre-commit
+database also reopened after the native move. In a separate live run,
+clearing an occupied recovery path let the same watcher finish, save a
+checkpoint with both mappings and reopen with zero transfers.
+
+The installed Windows 3.0.4 client imported into Rust and then reopened
+the Rust transfer and its account time in WPF. WPF uploaded a third
+photo, and the next start repeated zero uploads. All three original byte
+digests were distinct. The MSI install, removal and reinstall completed
+on the local 2 GiB Windows Server 2025 x64 guest.
+
+**Remaining Windows restart case.** A real stop after the NTFS move caught
+the subsequent SQLite commit. The profile contained a 45,056-byte database
+and a 4,612-byte rollback journal. The next normal start returned exit code
+1 before scanning and reported `the database journal requires inspection`.
+The original was already in local recovery. The worker preserved the
+database family and made no server changes. The raw before/after observations
+and diagnostic are in
+`checks/windows-guided-handover/membership-trace-1.json`. Both files
+and their digests are retained in `checks/windows-guided-handover/native-after-move-sqlite/`.
+Automatic restart
+from this commit boundary remains open. Any implementation must verify
+recovery of the complete database, including transfers unrelated to this
+album, before replacing the stopped profile.
+
+`checks/x64-interrupted-album-recovery.json` binds both packages to the
+GNOME and Windows results. On package revision `7de7cdf`, all five
+Windows x64 compiler checks passed. CodeQL analyzed 209 sources per
+target. Windows had zero findings. The Linux job reported the two
+previously accepted open HTTP Digest proxy findings at
+`ifw-http/src/digest_proxy.rs:28–29`. [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47425232079).
+
 ### Album changes while the application is closed
 
 The `76d04ef` GNOME package kept a previously downloaded photo in its
@@ -86,14 +179,12 @@ are identified by `checks/codeql-result.json`. The two optional Windows
 compiler fixtures initially rejected the changed filesystem source hashes.
 At `df33042` their reviewed inputs match two independent offline builds.
 
-**Open after forced process loss.** In a separate Linux x64 run, the process
-was terminated after the SQLite tombstone committed and before it moved
-the file. The next ordinary scan sent the original again. The private API
-peer returned the existing asset ID as a duplicate, and the worker added
-it back to the album. The second local file survived. The next change must
-recover this interrupted move across restart and preserve the user's album
-selection. Run the [interruption trial](../tools/rust-qa/prototype/offline_membership_interruption.py)
-with `--previous` to reproduce `checks/offline-membership-interruption-previous-linux.json`.
+With the `5ec834d` control, the next scan sent the original a second
+time after termination between the SQLite mark and the local move.
+The peer returned the existing asset ID and the worker added it back to
+the album. The second local file survived. The [process termination
+comparison](#recover-an-album-move-across-process-termination) follows
+this profile through the next two starts.
 
 ### Bidirectional sync with 100,000 excluded files
 
@@ -353,15 +444,15 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The two portable archives use product revision `5ec834d`. In this checkout
-they are under `artifacts/rust/prototype/5ec834d/`. Both archives were
+The two portable archives use product revision `7de7cdf`. In this checkout
+they are under `artifacts/rust/prototype/7de7cdf/`. Both archives were
 packaged twice with matching SHA-256 digests. The package receipts are
 `checks/windows-package.json` and `checks/linux-package.json` in that directory.
 
 | Desktop | Archive | Start after extracting the whole archive | Archive SHA-256 |
 | --- | --- | --- | --- |
-| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `e3dccd13439462057c86e1777785465381d9767bcb086aa6fd6d0cc8c5ad2dbb` |
-| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `f46905b9dc39807cb02fb52a83680b5dc1e0a97a1f47a99e4563d990f4376ed0` |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `379cb72c2eb2c02ce5460829da147c6804cedabe81e315a9f7119c8713f6ba22` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `7a2bf72f883c416a3ce011fcaebe8e99c8753cb4afb9ccaa2d75600d0445185e` |
 
 For a first test, open **Connection** and enter the isolated Immich server's
 HTTPS API URL and test key. Under **Folders**, add an empty test folder and
