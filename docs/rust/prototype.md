@@ -82,6 +82,11 @@ profile, choose a sibling directory or start with the default profile.
    place the photo in the folder before monitoring begins. For `sync`, add a
    second test photo to the selected album in Immich while monitoring and
    check that its original appears locally.
+   **Upload all** also accepts large existing photo folders. The worker
+   checks the whole folder before choosing the first batch, including when
+   the extension filter excludes most files. On a large folder the first
+   upload can therefore take longer. On reopening a large existing profile
+   the worker checks saved mappings in pages.
 4. Confirm the upload in the test account, stop the worker and reopen the
    application with the same profile. The watch list and last successful
    transfer time come from the saved settings and account history.

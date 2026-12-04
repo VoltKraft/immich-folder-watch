@@ -410,7 +410,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         let mut last_file_errors = std::collections::BTreeSet::new();
         let mut last_upload_errors = std::collections::BTreeSet::new();
         let ready_timeout = Duration::from_secs(settings.watch.file_ready_timeout_seconds as u64);
-        let mut deadline = tokio::time::Instant::now() + ready_timeout;
+        let mut deadline = None;
         let progress = |active: Option<ActiveTransfer<'_>>| {
             if options.progress {
                 report_transfer(active, settings.immich.expose_api_key());
@@ -444,8 +444,12 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             } else {
                 worker.poll_albums_observed(&http, observer).await
             };
+            // A large initial inventory can take longer than the file readiness
+            // timeout. Give its newly observed files time for a second observation.
+            let deadline =
+                deadline.get_or_insert_with(|| tokio::time::Instant::now() + ready_timeout);
             if let Some(file_deadline) = report.readiness_deadline {
-                deadline = deadline.max(tokio::time::Instant::from_std(file_deadline));
+                *deadline = (*deadline).max(tokio::time::Instant::from_std(file_deadline));
             }
             let (album_errors, upload_errors) = report.album_and_upload_errors();
             let diagnostic =
@@ -481,14 +485,14 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             uploaded += report.uploaded;
             downloaded += report.downloaded;
             if report.uploaded + report.downloaded > 0 {
-                deadline = deadline.max(tokio::time::Instant::now() + ready_timeout);
+                *deadline = (*deadline).max(tokio::time::Instant::now() + ready_timeout);
                 last = session
                     .handle()
                     .try_get_last_successful_sync(session.account_scope().to_owned())?
                     .wait()?;
             }
             let done =
-                verb == "scan" && (report.pending == 0 || tokio::time::Instant::now() >= deadline);
+                verb == "scan" && (report.pending == 0 || tokio::time::Instant::now() >= *deadline);
             if verb == "watch" || done {
                 let mut summary = json!({"uploaded": if done {uploaded} else {report.uploaded}, "downloaded":if done {downloaded} else {report.downloaded}, "unchanged":report.unchanged,
                 "pending":report.pending, "failed":report.failed, "errors":report.errors.iter().map(diagnostic).collect::<Vec<_>>(),

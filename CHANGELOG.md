@@ -65,6 +65,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- The Rust worker can scan large **Upload all** folders even when more than 100,000 directory entries are present. It reconciles large existing sync histories in small pages and allows newly discovered photos to settle after a long first scan.
 - Undo in the Rust folder editor keeps each folder's own text history after another folder is removed. An undone album edit can no longer send a surviving folder's photos to the removed folder's album.
 - Save and apply reports invalid folder settings in the Rust editor without consuming the desktop warning for a subsequent Immich access failure.
 - Keep the selected folder when the Rust editor reloads a reordered profile. An album edit then applies to the folder the user originally selected.

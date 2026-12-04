@@ -11,6 +11,7 @@ use ifw_persistence::{
 };
 use safe_fs::{Directory, EntryKind, VerifiedFile};
 use std::{
+    cell::Cell,
     collections::{HashMap, HashSet},
     ffi::OsStr,
     io,
@@ -699,7 +700,13 @@ impl UploadWorker {
                 &mut ready,
                 &mut report,
                 self.pending_uploads.as_mut(),
+                &self.stop_requested,
             ) {
+                if error.kind() == io::ErrorKind::Interrupted
+                    && self.stop_requested.load(Ordering::Acquire)
+                {
+                    break;
+                }
                 report.error(&source.path, &error.to_string());
             } else {
                 inventoried[index] = true;
@@ -932,6 +939,37 @@ impl UploadWorker {
     }
 }
 
+enum InventoryLimit<'a> {
+    Bounded(Cell<usize>),
+    UntilStopped(&'a AtomicBool),
+}
+
+fn check_inventory_stop(stop: &AtomicBool) -> io::Result<()> {
+    if stop.load(Ordering::Acquire) {
+        Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "upload inventory stopped",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+impl InventoryLimit<'_> {
+    fn charge(&self) -> io::Result<()> {
+        match self {
+            Self::Bounded(remaining) => remaining.set(
+                remaining
+                    .get()
+                    .checked_sub(1)
+                    .ok_or_else(|| io::Error::other("directory enumeration limit reached"))?,
+            ),
+            Self::UntilStopped(stop) => return check_inventory_stop(stop),
+        }
+        Ok(())
+    }
+}
+
 impl Source {
     fn collect(
         &mut self,
@@ -940,16 +978,21 @@ impl Source {
         ready: &mut Vec<Candidate>,
         report: &mut ScanReport,
         journal: Option<&mut pending::Journal>,
+        stop: &AtomicBool,
     ) -> io::Result<()> {
         let root = self.held_root()?;
         let mut inventory = HashMap::new();
         let mut inventory_order = 0;
-        let mut remaining = SCAN_LIMIT;
+        let limit = if self.sync || self.upload_new {
+            InventoryLimit::Bounded(Cell::new(SCAN_LIMIT))
+        } else {
+            InventoryLimit::UntilStopped(stop)
+        };
         self.inventory(
             &root,
             Path::new(""),
             0,
-            &mut remaining,
+            &limit,
             &mut |path, fingerprint| {
                 inventory.insert(path, (inventory_order, fingerprint));
                 inventory_order += 1;
@@ -959,7 +1002,7 @@ impl Source {
         if !self.sync
             && (!self.baseline || self.files.keys().any(|path| !inventory.contains_key(path)))
         {
-            self.forget_missing(storage, &root, &inventory)?;
+            self.forget_missing(storage, &root, &inventory, stop)?;
         }
         let now = Instant::now();
         self.files.retain(|path, _| inventory.contains_key(path));
@@ -1224,32 +1267,37 @@ impl Source {
         storage: &StorageHandle,
         root: &Directory,
         inventory: &HashMap<PathBuf, T>,
+        stop: &AtomicBool,
     ) -> io::Result<()> {
-        let budget = MappingReadBudget {
-            max_rows: SCAN_LIMIT,
-            max_bytes: 64 << 20,
-        };
-        let entries = committed(storage.try_get_source_entries(self.mapping.clone(), budget))?;
-        for entry in entries {
-            let path = Path::new(&entry.relative_path);
-            if entry.status != EntryStatus::Synchronized || inventory.contains_key(path) {
-                continue;
+        let mut cursor = None;
+        loop {
+            check_inventory_stop(stop)?;
+            let page = committed(storage.try_get_synchronized_paths(self.mapping.clone(), cursor))?;
+            for relative in page.paths {
+                let path = Path::new(&relative);
+                if inventory.contains_key(path) {
+                    continue;
+                }
+                check_inventory_stop(stop)?;
+                if !root.same_directory(&Directory::open_root(&self.path)?)? {
+                    return Err(io::Error::other(
+                        "configured watch root changed during reconciliation",
+                    ));
+                }
+                if !entry_present(root, path)? {
+                    let key = self
+                        .mapping
+                        .clone()
+                        .file(&relative)
+                        .map_err(io::Error::other)?;
+                    committed(storage.try_delete_synchronized_path(key, &page.view))?;
+                }
             }
-            if !root.same_directory(&Directory::open_root(&self.path)?)? {
-                return Err(io::Error::other(
-                    "configured watch root changed during reconciliation",
-                ));
-            }
-            if !entry_present(root, path)? {
-                let key = self
-                    .mapping
-                    .clone()
-                    .file(&entry.relative_path)
-                    .map_err(io::Error::other)?;
-                committed(storage.try_delete_mapping(key))?;
+            cursor = page.next;
+            if cursor.is_none() {
+                return Ok(());
             }
         }
-        Ok(())
     }
 
     fn inventory(
@@ -1257,41 +1305,42 @@ impl Source {
         directory: &Directory,
         parent: &Path,
         depth: usize,
-        remaining: &mut usize,
+        limit: &InventoryLimit<'_>,
         visit: &mut impl FnMut(PathBuf, io::Result<Fingerprint>),
         report: &mut ScanReport,
     ) -> io::Result<()> {
         if depth > 128 {
             return Err(io::Error::other("watch tree exceeds 128 levels"));
         }
-        let children = directory.entries(*remaining)?;
-        *remaining -= children.len();
-        for entry in children {
-            let relative = parent.join(&entry.name);
-            if entry.name.to_str().is_none() {
-                report.error(
-                    &self.path.join(&relative),
-                    "filename cannot be represented in the sync database",
-                );
-                continue;
-            }
-            match entry.kind {
-                EntryKind::Directory
-                    if self.recursive && self.filter.may_contain_files(&relative) =>
-                {
-                    let child = directory.open_directory(&entry.name)?;
-                    self.inventory(&child, &relative, depth + 1, remaining, visit, report)?;
+        directory.visit_entries(
+            || limit.charge(),
+            |entry| {
+                let relative = parent.join(&entry.name);
+                if entry.name.to_str().is_none() {
+                    report.error(
+                        &self.path.join(&relative),
+                        "filename cannot be represented in the sync database",
+                    );
+                    return Ok(());
                 }
-                EntryKind::File if self.filter.file(&relative) => {
-                    let selected = directory
-                        .open_file(&entry.name)
-                        .and_then(|f| Fingerprint::read(&f));
-                    visit(relative, selected);
+                match entry.kind {
+                    EntryKind::Directory
+                        if self.recursive && self.filter.may_contain_files(&relative) =>
+                    {
+                        let child = directory.open_directory(&entry.name)?;
+                        self.inventory(&child, &relative, depth + 1, limit, visit, report)?;
+                    }
+                    EntryKind::File if self.filter.file(&relative) => {
+                        let selected = directory
+                            .open_file(&entry.name)
+                            .and_then(|f| Fingerprint::read(&f));
+                        visit(relative, selected);
+                    }
+                    _ => {}
                 }
-                _ => {}
-            }
-        }
-        Ok(())
+                Ok(())
+            },
+        )
     }
 
     fn parent(&self, relative: &Path) -> io::Result<Directory> {

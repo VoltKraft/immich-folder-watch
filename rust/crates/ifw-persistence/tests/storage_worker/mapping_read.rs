@@ -33,6 +33,228 @@ fn add(db: &Connection, ac: &str, source: &str, source_key: &str, rel: &str, rel
        VALUES(?1,?2,?3,?4,?5,NULL,'',2,'2024-01-02T03:04:05.1234567+00:00',1,0,'2024-01-02T03:04:06.1234567+00:00',NULL)",params![ac,source,source_key,rel,rel_key]).unwrap();
 }
 
+fn populate_upload_source(db: &Connection, src: &str, count: i64, album_width: i64) {
+    db.execute(
+        "WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<?2)
+         INSERT INTO sync_entries(_rowid_,account_scope,source_key,relative_path_key,source_path,
+         relative_path,asset_id,album_name,file_size,last_write_time_utc,direction,status,
+         last_synchronized_at_utc,tombstone_expires_at_utc)
+         SELECT i-?2-1,'large',?1,printf('%06d.jpg',i),?1,printf('%06d.jpg',i),NULL,
+         printf('%0*d',?3,i),2,'2024-01-02T03:04:05.1234567+00:00',1,0,
+         '2024-01-02T03:04:06.1234567+00:00',NULL FROM n",
+        params![src, count, album_width],
+    )
+    .unwrap();
+}
+
+#[test]
+fn synchronized_path_pages_cover_large_sources_and_survive_checked_deletions() {
+    let fixture = Database::new();
+    let db = fixture.open();
+    let src = base().join("large");
+    let src = src.to_str().unwrap();
+    let count = 100_001;
+    populate_upload_source(&db, src, count, 720);
+    // Include both ends of the signed SQLite rowid domain and rowid zero.
+    for (id, name) in [
+        (i64::MIN, "000001.jpg"),
+        (0, "100000.jpg"),
+        (i64::MAX, "100001.jpg"),
+    ] {
+        db.execute(
+            "UPDATE sync_entries SET rowid=?1 WHERE account_scope='large' AND relative_path=?2",
+            params![id, name],
+        )
+        .unwrap();
+    }
+    let worker =
+        StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Sensitive).unwrap();
+    let handle = worker.handle();
+    let source = source("large", src, OLD);
+    let mut cursor = None;
+    let mut seen = 0;
+    loop {
+        let page = handle
+            .try_get_synchronized_paths(source.clone(), cursor)
+            .unwrap()
+            .wait()
+            .unwrap();
+        assert!(page.paths.len() <= 512);
+        assert!(!page.paths.is_empty());
+        for path in page.paths {
+            seen += 1;
+            assert_eq!(path, format!("{seen:06}.jpg"));
+            if seen == 1 {
+                let key = source.clone().file(&path).unwrap();
+                assert!(
+                    handle
+                        .try_delete_synchronized_path(key, &page.view)
+                        .unwrap()
+                        .wait()
+                        .unwrap()
+                );
+            }
+        }
+        let Some(next) = page.next else { break };
+        cursor = Some(next);
+    }
+    assert_eq!(seen, count);
+    assert_eq!(
+        db.query_one(
+            "SELECT sum(octet_length(album_name)) FROM sync_entries WHERE account_scope='large'",
+            [],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        (count - 1) * 720
+    );
+    worker.shutdown().unwrap();
+}
+
+#[test]
+fn synchronized_paths_validate_the_last_row_and_refuse_stale_receipts() {
+    let fixture = Database::new();
+    let db = fixture.open();
+    let src = base().join("paged");
+    let src = src.to_str().unwrap();
+    populate_upload_source(&db, src, 550, 4);
+    let worker =
+        StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Sensitive).unwrap();
+    let handle = worker.handle();
+    let src = source("large", src, OLD);
+    let first = handle
+        .try_get_synchronized_paths(src.clone(), None)
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert!(first.next.is_some());
+    // A selected tombstone at the very end must still decode successfully even
+    // though its path would never be published to the cleanup caller.
+    db.execute("UPDATE sync_entries SET status=1,tombstone_expires_at_utc='2024-99-02T03:04:05.1234567+00:00' WHERE account_scope='large' AND relative_path='000550.jpg'", []).unwrap();
+    assert!(matches!(
+        handle
+            .try_get_synchronized_paths(src.clone(), first.next)
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::MappingViewChanged))
+    ));
+    let key = src.clone().file("000001.jpg").unwrap();
+    assert_eq!(
+        handle
+            .try_delete_synchronized_path(key, &first.view)
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::MappingViewChanged))
+    );
+    assert!(matches!(
+        handle
+            .try_get_synchronized_paths(src.clone(), None)
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::Source(_)))
+    ));
+    assert_eq!(
+        db.query_one(
+            "SELECT count(*) FROM sync_entries WHERE account_scope='large'",
+            [],
+            |r| r.get::<_, i64>(0)
+        )
+        .unwrap(),
+        550
+    );
+    db.execute("UPDATE sync_entries SET tombstone_expires_at_utc=last_write_time_utc WHERE account_scope='large' AND status=1",[]).unwrap();
+    let page = handle
+        .try_get_synchronized_paths(src.clone(), None)
+        .unwrap()
+        .wait()
+        .unwrap();
+    let tombstone = src.clone().file("000550.jpg").unwrap();
+    assert!(
+        !handle
+            .try_delete_synchronized_path(tombstone, &page.view)
+            .unwrap()
+            .wait()
+            .unwrap()
+    );
+    let end = handle
+        .try_get_synchronized_paths(src.clone(), page.next)
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert_eq!(end.paths.len(), 549 - 512);
+    assert!(end.next.is_none());
+    let key = src.clone().file("000001.jpg").unwrap();
+    handle
+        .try_record_successful_sync("large".into(), super::fixture_expiry())
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert_eq!(
+        handle
+            .try_delete_synchronized_path(key, &end.view)
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::MappingViewChanged))
+    );
+    let fresh = handle
+        .try_get_synchronized_paths(src.clone(), None)
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert!(
+        handle
+            .try_delete_synchronized_path(src.file("000001.jpg").unwrap(), &fresh.view)
+            .unwrap()
+            .wait()
+            .unwrap()
+    );
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
+}
+
+#[test]
+fn synchronized_path_pages_limit_returned_bytes_and_bind_to_the_original_worker() {
+    let fixture = Database::new();
+    let db = fixture.open();
+    let path = base().join("wide");
+    let path = path.to_str().unwrap();
+    populate_upload_source(&db, path, 300, 5);
+    db.execute(
+        "UPDATE sync_entries SET relative_path=printf('%04096d.jpg',-rowid),
+         relative_path_key=printf('%04096d.jpg',-rowid) WHERE account_scope='large'",
+        [],
+    )
+    .unwrap();
+    let src = source("large", path, OLD);
+    let worker =
+        StorageWorker::start_with_path_mode(fixture.open(), MappingPathMode::Sensitive).unwrap();
+    let page = worker
+        .handle()
+        .try_get_synchronized_paths(src.clone(), None)
+        .unwrap()
+        .wait()
+        .unwrap();
+    let path_bytes: usize = page
+        .paths
+        .iter()
+        .map(|p| p.len() + size_of::<String>())
+        .sum();
+    assert!(path_bytes <= 1 << 20);
+    assert!(path_bytes + 4100 + size_of::<String>() > 1 << 20);
+    assert!(page.paths.len() < 300 && page.next.is_some());
+    // Even reusing this exact connection after a drain starts a new actor.
+    let stopped = worker.shutdown().unwrap();
+    let next = StorageWorker::start_with_path_mode(stopped.connection, MappingPathMode::Sensitive)
+        .unwrap();
+    assert!(matches!(
+        next.handle()
+            .try_get_synchronized_paths(src, page.next)
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::MappingViewChanged))
+    ));
+    next.shutdown().unwrap();
+}
+
 #[test]
 fn result_budgets_and_decode_failures_never_publish_partial_state() {
     let fixture = Database::new();

@@ -12,7 +12,7 @@ use crate::{
     repair_model::{PathMode, ValidatedEntry, normalized_relative, normalized_source},
 };
 use rusqlite::{Connection, OptionalExtension, Statement, TransactionBehavior, params};
-use std::{mem::size_of, path::Path};
+use std::{mem::size_of, path::Path, sync::Arc};
 
 /// Maximum returned rows and charged bytes for one receipt. The charge includes
 /// the returned model per row and its stored text. Repair reads also charge the
@@ -580,6 +580,149 @@ pub(super) fn source(
 ) -> Result<Vec<SyncEntry>, HistoryError> {
     read(db, source, FileSelection::All, mode, budget, proof)
 }
+
+/// Resume a validated upload-source scan on its original worker. Dropping this
+/// cursor releases ordinary Rust values and does not leave a transaction open.
+pub struct SynchronizedPathCursor {
+    view: SynchronizedPathView,
+    first_rowid: i64,
+}
+
+/// Binds cleanup to the validated source, its original actor and SQLite view.
+#[derive(Clone)]
+pub struct SynchronizedPathView {
+    source: MappingSource,
+    generation: Arc<()>,
+    version: i64,
+}
+
+impl SynchronizedPathView {
+    pub(super) fn check(
+        &self,
+        source: &MappingSource,
+        generation: &Arc<()>,
+        version: i64,
+    ) -> Result<(), HistoryError> {
+        if Arc::ptr_eq(generation, &self.generation)
+            && self.version == version
+            && self.source == *source
+        {
+            Ok(())
+        } else {
+            Err(HistoryError::MappingViewChanged)
+        }
+    }
+}
+
+/// One page of synchronized relative paths. `next` contains the first
+/// unreturned row when the page fills. Enumeration order conveys no priority.
+pub struct SynchronizedPathPage {
+    pub paths: Vec<String>,
+    pub next: Option<SynchronizedPathCursor>,
+    pub view: SynchronizedPathView,
+}
+
+fn require_read_catalog(db: &Connection) -> Result<(), HistoryError> {
+    let layout = inspect_catalog(db, 1).map_err(HistoryError::Source)?;
+    if !layout.has_account_status || !layout.has_timestamp_repairs || !layout.has_owned_albums {
+        return Err(HistoryError::Source(SnapshotError::UnsupportedSchema));
+    }
+    Ok(())
+}
+
+pub(super) fn synchronized_paths(
+    db: &mut Connection,
+    source: MappingSource,
+    mode: MappingPathMode,
+    cursor: Option<SynchronizedPathCursor>,
+    generation: &Arc<()>,
+    proof: &mut Option<ReadProof>,
+) -> Result<SynchronizedPathPage, HistoryError> {
+    const PAGE_ROWS: usize = 512;
+    const PAGE_BYTES: usize = 1 << 20;
+    let tx = begin_history(db, TransactionBehavior::Deferred)?;
+    let version = tx.query_one("PRAGMA main.data_version", [], |r| r.get(0))?;
+    let keys = Keys::new(&source.path, mode, source.profile);
+    let mut certify = false;
+    let first_rowid = if let Some(cursor) = cursor {
+        cursor.view.check(&source, generation, version)?;
+        cursor.first_rowid
+    } else {
+        require_read_catalog(&tx)?;
+        let utf16 = tx
+            .query_one("PRAGMA main.encoding", [], |r| r.get::<_, String>(0))?
+            .starts_with("UTF-16");
+        let mut width = tx.prepare(ROW_WIDTH)?;
+        let mut data = tx.prepare(PAYLOAD)?;
+        let concordant = visit_matching(&tx, &source, &keys, None, |id| {
+            // The former source read admitted at most 64 MiB total. Keep its
+            // maximum individual row and decode even tombstones before publishing
+            // the first path, while retaining only one decoded record at a time.
+            let mut row_budget = MappingReadBudget {
+                max_rows: 1,
+                max_bytes: 64 << 20,
+            };
+            charge(&mut row_budget, &mut width, id, utf16)?;
+            payload(&mut data, id)?;
+            Ok(())
+        })?;
+        certify = concordant && indexes_fit(&tx, &[PRIMARY_WIDTH])?;
+        i64::MIN
+    };
+
+    // Both filters are behind the checked account/source scope. Use the table
+    // rowid for the seek so a deleted earlier row cannot shift the next page.
+    let mut paths = Vec::new();
+    let mut bytes = 0;
+    let mut next_rowid = None;
+    {
+        let scope = source_scope();
+        let mut stmt = tx.prepare(&format!(
+            "SELECT _rowid_,relative_path {TABLE} WHERE _rowid_>=?4
+             AND CASE WHEN {scope} THEN status=?5 ELSE 0 END ORDER BY _rowid_"
+        ))?;
+        let mut rows = stmt.query(params![
+            source.account,
+            SQL_IDENTITY_BYTES,
+            keys.requested[0],
+            first_rowid,
+            ifw_legacy::EntryStatus::Synchronized as i64
+        ])?;
+        while let Some(row) = rows.next()? {
+            let path = row
+                .get_ref(1)?
+                .as_str()
+                .map_err(|_| HistoryError::UnresolvedMappingKey)?;
+            bytes += size_of::<String>() + path.len();
+            if paths.len() == PAGE_ROWS || bytes > PAGE_BYTES {
+                next_rowid = Some(row.get(0)?);
+                break;
+            }
+            paths.push(path.to_owned());
+        }
+    }
+    tx.commit()?;
+    if certify {
+        *proof = Some(ReadProof {
+            source: source.clone(),
+            version,
+            asset_index_bounded: false,
+        });
+    }
+    let view = SynchronizedPathView {
+        source,
+        generation: Arc::clone(generation),
+        version,
+    };
+    Ok(SynchronizedPathPage {
+        paths,
+        next: next_rowid.map(|first_rowid| SynchronizedPathCursor {
+            view: view.clone(),
+            first_rowid,
+        }),
+        view,
+    })
+}
 pub(super) fn file(
     db: &mut Connection,
     file: &MappingFile,
@@ -654,10 +797,7 @@ fn read(
         .as_ref()
         .is_some_and(|query| can_seek(proof.as_ref(), source, version, query));
     if !cached {
-        let layout = inspect_catalog(&tx, 1).map_err(HistoryError::Source)?;
-        if !layout.has_account_status || !layout.has_timestamp_repairs || !layout.has_owned_albums {
-            return Err(HistoryError::Source(SnapshotError::UnsupportedSchema));
-        }
+        require_read_catalog(&tx)?;
     }
     if let FileSelection::File(path, true) = selection {
         require_no_pending_journal(&tx, &source.account, &source.path, path, mode)?;

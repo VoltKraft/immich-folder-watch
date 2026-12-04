@@ -1911,13 +1911,12 @@ impl Source {
         mappings: &HashMap<PathBuf, SyncEntry>,
         files: &mut HashMap<PathBuf, io::Result<Fingerprint>>,
     ) -> io::Result<bool> {
-        let mut budget = SCAN_LIMIT;
         let mut report = ScanReport::default();
         self.inventory(
             root,
             Path::new(""),
             0,
-            &mut budget,
+            &InventoryLimit::Bounded(Cell::new(SCAN_LIMIT)),
             &mut |path, fingerprint| {
                 files.insert(path, fingerprint);
             },

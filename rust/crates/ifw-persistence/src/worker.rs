@@ -8,7 +8,10 @@ use crate::account_history::{HistoryError, get_last_successful_sync, record_succ
 use crate::config_file::PrivateProfileWriter;
 use crate::config_yaml::LegacyTextProfile;
 pub use crate::mapping::{MappingPathMode, MappingWrite};
-pub use crate::mapping_read::{MappingFile, MappingReadBudget, MappingSource};
+pub use crate::mapping_read::{
+    MappingFile, MappingReadBudget, MappingSource, SynchronizedPathCursor, SynchronizedPathPage,
+    SynchronizedPathView,
+};
 use crate::repair_model::{ValidatedEntry, ValidatedRepair};
 use ifw_legacy::timestamp::LocalClockTicks;
 pub use ifw_legacy::timestamp::UtcTicks;
@@ -106,6 +109,11 @@ type LocalOffset = Box<dyn Fn(LocalClockTicks) -> Option<i16> + Send>;
 enum Job {
     Get(String, Reply<Option<UtcTicks>>),
     GetSource(MappingSource, MappingReadBudget, Reply<Vec<SyncEntry>>),
+    GetSynchronizedPaths(
+        MappingSource,
+        Option<SynchronizedPathCursor>,
+        Reply<SynchronizedPathPage>,
+    ),
     GetRepairs(
         MappingSource,
         MappingReadBudget,
@@ -136,7 +144,7 @@ enum Job {
         Option<crate::mapping::MovePublication>,
         Reply<()>,
     ),
-    DeleteMapping(MappingFile, Reply<bool>),
+    DeleteMapping(MappingFile, Option<SynchronizedPathView>, Reply<bool>),
     WriteRepair(Box<repair_write::Write>, Reply<()>),
 }
 
@@ -259,7 +267,17 @@ impl StorageHandle {
     /// Delete the selected database mapping, returning whether it existed.
     /// Success follows its commit and grants no authority over the media file.
     pub fn try_delete_mapping(&self, file: MappingFile) -> Result<Receipt<bool>, SubmitError> {
-        self.try_submit(|reply| Job::DeleteMapping(file, reply))
+        self.try_submit(|reply| Job::DeleteMapping(file, None, reply))
+    }
+
+    /// Delete one synchronized path after the caller confirmed local absence.
+    /// Verify the page's view again inside the database write reservation.
+    pub fn try_delete_synchronized_path(
+        &self,
+        file: MappingFile,
+        view: &SynchronizedPathView,
+    ) -> Result<Receipt<bool>, SubmitError> {
+        self.try_submit(|reply| Job::DeleteMapping(file, Some(view.clone()), reply))
     }
 
     /// Submit a complete, ordered snapshot of this watch source, including tombstones.
@@ -270,6 +288,19 @@ impl StorageHandle {
         budget: MappingReadBudget,
     ) -> Result<Receipt<Vec<SyncEntry>>, SubmitError> {
         self.try_submit(|reply| Job::GetSource(source, budget, reply))
+    }
+
+    /// Validate the complete source on the first call, then read synchronized paths
+    /// in physical row order. Each receipt releases its SQLite transaction.
+    /// Pass the returned cursor to the same worker and source until it returns
+    /// `None`. Checked single-mapping deletions may run between pages. Other
+    /// changes to the database invalidate the cursor and require a new scan.
+    pub fn try_get_synchronized_paths(
+        &self,
+        source: MappingSource,
+        cursor: Option<SynchronizedPathCursor>,
+    ) -> Result<Receipt<SynchronizedPathPage>, SubmitError> {
+        self.try_submit(|reply| Job::GetSynchronizedPaths(source, cursor, reply))
     }
 
     /// List every pending repair in stored relative-key order, including journals
@@ -504,7 +535,10 @@ impl StorageWorker {
                 // Rebuild derived proofs on the first job after a drain.
                 let mut proof = None;
                 let mut read_proof = None;
+                let mut path_view = Arc::new(());
                 for job in jobs {
+                    let before_changes = db.total_changes();
+                    let single_delete = matches!(&job, Job::DeleteMapping(..));
                     // A connection does not increment its own SQLite data_version.
                     if matches!(
                         &job,
@@ -523,6 +557,17 @@ impl StorageWorker {
                                 &source,
                                 mode,
                                 budget,
+                                &mut read_proof,
+                            ));
+                            false
+                        }
+                        Job::GetSynchronizedPaths(source, cursor, reply) => {
+                            let _ = reply.try_send(crate::mapping_read::synchronized_paths(
+                                db,
+                                source,
+                                mode,
+                                cursor,
+                                &path_view,
                                 &mut read_proof,
                             ));
                             false
@@ -574,14 +619,24 @@ impl StorageWorker {
                                 crate::tombstones::delete_expired_tombstones(db, now),
                             )
                         }
-                        Job::DeleteMapping(file, reply) => {
-                            let result = crate::mapping::delete(db, &file, mode, &mut read_proof);
+                        Job::DeleteMapping(file, view, reply) => {
+                            let result = crate::mapping::delete(
+                                db,
+                                &file,
+                                mode,
+                                &mut read_proof,
+                                view.as_ref().map(|v| (v, &path_view)),
+                            );
                             // Removing a mapping leaves all surviving account and repair
                             // identities concordant. External commits change data_version.
                             if result.is_err() {
                                 proof = None;
                             }
-                            write_result(reply, result)
+                            // A stale precondition refused the operation before any write.
+                            // The caller can obtain a fresh page and still checkpoint on Stop.
+                            let stale_view =
+                                matches!(result, Err(HistoryError::MappingViewChanged));
+                            write_result(reply, result) && !stale_view
                         }
                         Job::WriteRepair(request, reply) => {
                             // Saving a standalone journal can introduce an identity even
@@ -618,6 +673,11 @@ impl StorageWorker {
                             )
                         }
                     };
+                    // This connection's own commits leave PRAGMA data_version unchanged.
+                    // A checked single-row deletion can only shrink a validated source.
+                    if !single_delete && db.total_changes() != before_changes {
+                        Arc::make_mut(&mut path_view);
+                    }
                     if failed_write {
                         *failed_writes = failed_writes.saturating_add(1);
                     }

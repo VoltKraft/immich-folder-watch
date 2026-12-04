@@ -23,6 +23,7 @@ pub enum HistoryError {
     UnresolvedMappingKey,
     MovePublication,
     MappingReadLimit,
+    MappingViewChanged,
     Busy,
     UnsafeJournal,
     UnsafeIsolation,
@@ -45,6 +46,7 @@ impl fmt::Display for HistoryError {
             Self::RepairModel(error) => error.fmt(out),
             Self::RepairWrite(error) => error.fmt(out),
             Self::MappingReadLimit => out.write_str("mapping read exceeds its resource limit"),
+            Self::MappingViewChanged => out.write_str("stored mappings changed during the scan"),
             Self::UnresolvedMappingKey => {
                 out.write_str("could not establish the original file key")
             }

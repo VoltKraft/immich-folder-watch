@@ -1,6 +1,6 @@
 //! Preserve observed uploadNew work through a normal Stop without waiting for the network.
 //! Digests select candidates from a fresh, filtered inventory. They never open a media path.
-use super::{Fingerprint, SCAN_LIMIT, ScanReport, Source, State, UploadWorker};
+use super::{Fingerprint, InventoryLimit, SCAN_LIMIT, ScanReport, Source, State, UploadWorker};
 use ifw_persistence::config_yaml::{DecodedConfig, RuntimeConfig};
 use safe_fs::{Directory, FileIdentity, VerifiedFile};
 use sha2::{Digest, Sha256};
@@ -251,12 +251,11 @@ impl Source {
         }
         let root_id = root.directory_identity()?;
         let mut inventory = HashMap::new();
-        let mut remaining = SCAN_LIMIT;
         if let Err(error) = self.inventory(
             &root,
             Path::new(""),
             0,
-            &mut remaining,
+            &InventoryLimit::Bounded(std::cell::Cell::new(SCAN_LIMIT)),
             &mut |path, fingerprint| {
                 inventory.insert(path, fingerprint);
             },

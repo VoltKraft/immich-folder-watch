@@ -569,29 +569,50 @@ impl Directory {
     /// Charge names to the caller's shared walk budget, including reserved
     /// entries and entries visited before an error.
     pub fn entries_with_budget(&self, remaining: &mut usize) -> io::Result<Vec<Entry>> {
+        let mut entries = Vec::new();
+        self.visit_entries(
+            || {
+                *remaining = remaining
+                    .checked_sub(1)
+                    .ok_or_else(|| io::Error::other("directory enumeration limit reached"))?;
+                Ok(())
+            },
+            |entry| {
+                entries.push(entry);
+                Ok(())
+            },
+        )?;
+        Ok(entries)
+    }
+
+    /// Visit each verified child in native enumeration order through the held directory.
+    /// Before inspecting each name, including reserved entries, call `before_entry` for
+    /// cancellation or budgeting. An error from either callback or the filesystem means
+    /// the inventory is incomplete. On Windows the cursor is exclusive to this call;
+    /// callbacks may open children but must not enumerate this same handle again.
+    pub fn visit_entries(
+        &self,
+        mut before_entry: impl FnMut() -> io::Result<()>,
+        mut visit: impl FnMut(Entry) -> io::Result<()>,
+    ) -> io::Result<()> {
         #[cfg(windows)]
         let _scan = self
             .0
             .enumeration
             .lock()
             .map_err(|_| io::Error::other("directory enumeration interrupted"))?;
-        let mut entries = Vec::new();
         native::enumerate(&self.0.file, |name| {
             if name == "." || name == ".." {
                 return Ok(());
             }
-            *remaining = remaining
-                .checked_sub(1)
-                .ok_or_else(|| io::Error::other("directory enumeration limit reached"))?;
+            before_entry()?;
             if internal_name(&name) {
                 return Ok(());
             }
             validate_child(&name)?;
             let kind = native::entry_info(&self.0.file, &name)?.kind;
-            entries.push(Entry { name, kind });
-            Ok(())
-        })?;
-        Ok(entries)
+            visit(Entry { name, kind })
+        })
     }
 }
 

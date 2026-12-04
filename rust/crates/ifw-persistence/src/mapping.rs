@@ -216,18 +216,35 @@ pub(super) fn delete(
     file: &crate::mapping_read::MappingFile,
     mode: MappingPathMode,
     proof: &mut Option<crate::mapping_read::ReadProof>,
+    view: Option<(
+        &crate::mapping_read::SynchronizedPathView,
+        &std::sync::Arc<()>,
+    )>,
 ) -> Result<bool, HistoryError> {
     let previous = proof.take();
     let tx = begin_write(db)?;
-    let selected = crate::mapping_read::select_delete(&tx, file, mode, previous)?;
-    if let Some(id) = selected.rowid
-        && tx.execute("DELETE FROM main.sync_entries WHERE _rowid_=?1", [id])? != 1
-    {
-        return Err(HistoryError::Database);
+    if let Some((view, generation)) = view {
+        let version = tx.query_one("PRAGMA main.data_version", [], |row| row.get(0))?;
+        view.check(&file.source, generation, version)?;
     }
+    let selected = crate::mapping_read::select_delete(&tx, file, mode, previous)?;
+    let removed = if let Some(id) = selected.rowid {
+        let sql = if view.is_some() {
+            "DELETE FROM main.sync_entries WHERE _rowid_=?1 AND status=0"
+        } else {
+            "DELETE FROM main.sync_entries WHERE _rowid_=?1"
+        };
+        let changed = tx.execute(sql, [id])?;
+        if changed != 1 && view.is_none() {
+            return Err(HistoryError::Database);
+        }
+        changed == 1
+    } else {
+        false
+    };
     tx.commit()?;
     *proof = selected.proof;
-    Ok(selected.rowid.is_some())
+    Ok(removed)
 }
 
 pub(super) enum RowWrite {

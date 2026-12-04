@@ -1789,6 +1789,41 @@ async fn album_reassignment_does_not_restore_a_concurrently_removed_mapping() {
 }
 
 #[tokio::test]
+async fn incomplete_upload_inventory_keeps_the_missing_files_mapping_until_a_complete_pass() {
+    let fixture = Fixture::new();
+    fixture.write("before.jpg", b"mapped original");
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    let original = fixture.mapping(&storage, "before.jpg").unwrap();
+    fs::remove_file(fixture.0.join("media/before.jpg")).unwrap();
+    fixture.write("later.jpg", b"new arrival");
+    worker.stop_requested.store(true, Ordering::Release);
+    worker.scan_with(&server).await.unwrap();
+    assert_eq!(
+        fixture.mapping(&storage, "before.jpg"),
+        Some(original.clone())
+    );
+    assert!(!worker.sources[0].files.contains_key(Path::new("later.jpg")));
+
+    worker.stop_requested.store(false, Ordering::Release);
+    let branch = fixture.0.join("media/unreadable-inventory");
+    let deep: PathBuf = std::iter::repeat_n("x", 129).collect();
+    fs::create_dir_all(branch.join(deep)).unwrap();
+    assert_eq!(worker.scan_with(&server).await.unwrap().failed, 1);
+    assert_eq!(fixture.mapping(&storage, "before.jpg"), Some(original));
+    assert_eq!(server.uploads.borrow().len(), 1);
+    fs::remove_dir_all(branch).unwrap();
+    worker.scan_with(&server).await.unwrap();
+    assert!(fixture.mapping(&storage, "before.jpg").is_none());
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn independent_child_uploads_when_an_unrelated_tree_breaks_the_parent_inventory() {
     let fixture = Fixture::new();
     fixture.write("holidays/child.jpg", b"retained original");
