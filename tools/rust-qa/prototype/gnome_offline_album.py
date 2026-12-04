@@ -2,10 +2,13 @@
 import hashlib
 import os
 from pathlib import Path
+import tempfile
 
 
 def after_quit(ui, api, access, album, photo, sibling, before, mappings, inventory,
-               transfers, reads, first_worker, *, recover):
+               transfers, reads, first_worker, *, case, assignments, interrupt_worker=None):
+    reassigned = case == 'interrupted-removal-control'
+    recover = case not in ('interrupted-removal-control', 'offline-removal-control')
     ui.wait(lambda: not Path('/proc', str(first_worker)).exists(), 'first watcher exited')
     original_stat, sibling_stat = photo.stat(), sibling.stat()
     original, control_bytes = photo.read_bytes(), sibling.read_bytes()
@@ -23,7 +26,22 @@ def after_quit(ui, api, access, album, photo, sibling, before, mappings, invento
     workers = [first_worker]
     sessions = []
     initial_transfers = len(transfers)
+    initial_assignments = len(assignments)
     clock = ui.state()['lastSuccessfulSync']
+    interruption = None
+    if interrupt_worker:
+        from offline_membership_interruption import interrupt
+        worker, profile = interrupt_worker
+        with tempfile.TemporaryDirectory() as work:
+            trace = interrupt(Path(work), [str(worker), '--profile', str(profile)], os.environ.copy())
+        assert os.path.samestat(photo.stat(), original_stat) and photo.read_bytes() == original
+        assert not list((photo.parent/'.ifw-internal-album-removals').glob('*/' + photo.name))
+        assert inventory(album) == kept and len(assignments) == initial_assignments
+        assert all(t['method'] == 'GET' and t['id'] == asset for t in transfers[initial_transfers:])
+        interruption = dict(trace=trace, rows=mappings(), requests=transfers[initial_transfers:],
+                            localInode=photo.stat().st_ino)
+    if reassigned:
+        assert interruption and next(r for r in interruption['rows'] if r['asset_id'] == asset)['status'] == 1
     for stage in ('decision', 'restart'):
         read_count = reads.count(album)
         start = len(transfers)
@@ -33,26 +51,30 @@ def after_quit(ui, api, access, album, photo, sibling, before, mappings, invento
         workers.append(pid)
         ui.click('Overview')
         ui.wait(lambda: reads.count(album) > read_count, 'read the changed album')
-        expected_status = '0 failed' if recover else '1 failed'
+        expected_status = '1 failed' if case == 'offline-removal-control' else '0 failed'
 
         def decided():
-            scan = next((n.get_name() for n in ui.nodes() if n.get_role_name() == 'label'
-                         and '0 uploaded' in n.get_name() and '0 downloaded' in n.get_name()
-                         and n.get_name().endswith(expected_status)), None)
-            if (scan and photo.exists() != recover
-                    and (not recover or '1 unchanged  ·  0 pending' in scan)):
-                return scan
+            labels = [n.get_name() for n in ui.nodes() if n.get_role_name() == 'label']
+            if reassigned:
+                if len(assignments) == initial_assignments:
+                    return None
+                return next((label for label in labels if label.endswith('0 pending  ·  0 failed')
+                             and ('1 uploaded' in label or '2 unchanged' in label)), None)
+            if photo.exists() == recover:
+                return None
+            return next((label for label in labels if '0 uploaded' in label and '0 downloaded' in label
+                         and label.endswith(expected_status) and (not recover or '1 unchanged  ·  0 pending' in label)), None)
 
         scan = ui.wait(decided, 'completed the offline membership decision', 50)
         ui.snapshot('offlineMembership' + stage.capitalize())
         ui.click('Quit')
         assert editor.wait(timeout=12) == 0
-        assert ui.state()['lastSuccessfulSync'] == clock
+        assert (ui.state()['lastSuccessfulSync'] != clock) == reassigned
         current = mappings()
         assert len(current) == 2 and control in current
         mapped, = [r for r in current if r['asset_id'] == asset]
         assert mapped['rowid'] == target['rowid'] and mapped['status'] == int(recover)
-        if not recover:
+        if case == 'offline-removal-control':
             assert current == before
         copies = list((photo.parent/'.ifw-internal-album-removals').glob('*/' + photo.name))
         assert len(copies) == int(recover)
@@ -60,18 +82,25 @@ def after_quit(ui, api, access, album, photo, sibling, before, mappings, invento
         assert os.path.samestat(retained.stat(), original_stat) and retained.read_bytes() == original
         assert os.path.samestat(sibling.stat(), sibling_stat) and sibling.read_bytes() == control_bytes
         extra_reads = transfers[start:]
-        assert all(t['method'] == 'GET' and t['id'] == asset and t['sha256'] == hashlib.sha256(original).hexdigest()
-                   for t in extra_reads), extra_reads
-        if recover and stage == 'decision':
+        if reassigned and stage == 'decision':
+            sent, = extra_reads
+            assert sent['method'] == 'POST' and sent['id'] == asset and sent['result'] == 'duplicate'
+            assert sent['sha256'] == hashlib.sha256(original).hexdigest()
+        else:
+            assert all(t['method'] == 'GET' and t['id'] == asset and t['sha256'] == hashlib.sha256(original).hexdigest()
+                       for t in extra_reads), extra_reads
+        if recover and stage == 'decision' and not interrupt_worker:
             assert extra_reads, 'Expected verification of the active Immich original'
-        if recover and stage == 'restart':
+        if (recover or reassigned) and stage == 'restart':
             assert not extra_reads and current == sessions[0]['rows']
-        sessions.append(dict(stage=stage, overview=scan, worker=pid, rows=current,
+        sessions.append(dict(stage=stage, overview=scan, worker=pid, rows=current, requests=extra_reads,
                              relativeFile=str(retained.relative_to(photo.parent)), inode=retained.stat().st_ino))
-    assert inventory(album) == kept and inventory(surviving) == [(photo.name, asset)]
+    assert inventory(album) == (sorted(kept + [(photo.name, asset)]) if reassigned else kept)
+    assert inventory(surviving) == [(photo.name, asset)]
+    assert assignments[initial_assignments:] == ([(album, [asset])] if reassigned else [])
     assert inventory() == sorted(kept + [(photo.name, asset)])
     assert api.call('GET', '/assets/' + asset + '/original', headers=access, raw=True) == original
-    return dict(recovered=recover, album=album, survivingAlbum=surviving, asset=asset, siblingAsset=control['asset_id'],
+    return dict(recovered=recover, reassigned=reassigned, assignments=assignments[initial_assignments:], album=album, survivingAlbum=surviving, asset=asset, siblingAsset=control['asset_id'],
                 originalSha256=hashlib.sha256(original).hexdigest(), originalInode=original_stat.st_ino,
                 before=before, sessions=sessions, workers=workers, accountClock=clock,
-                requestsAfterOfflineChange=transfers[initial_transfers:])
+                requestsAfterOfflineChange=transfers[initial_transfers:], interruption=interruption)

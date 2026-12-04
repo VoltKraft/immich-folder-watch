@@ -975,7 +975,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                                              activity, many_folders=library_mirror == 'many-folders')
                     elif named_mirror:
                         import gnome_named_mirror
-                        result = gnome_named_mirror.verify(app, ui, media, profile, api, login_token, api_key, named_mirror)
+                        result = gnome_named_mirror.verify(app, ui, media, profile, api, login_token, api_key, named_mirror, worker)
                     else:
                         import gnome_folder_album
                         result = gnome_folder_album.verify(app, ui, first_folder_album, media, profile, api, api_key, assets)
@@ -1508,7 +1508,8 @@ def main():
                             help='sync the Immich library through a GNOME restart with the selected album titles')
     real_cases.add_argument('--named-mirror', choices=('explained', 'checkbox-control', 'linux-backslash',
                                                        'linux-backslash-control', 'large-filtered',
-                                                       'offline-removal', 'offline-removal-control', 'offline-upload-removal'),
+                                                       'offline-removal', 'offline-removal-control', 'offline-upload-removal',
+                                                       'interrupted-removal', 'interrupted-removal-control'),
                             help='download and upload in a named mirror and compare the scope controls on GNOME')
     real_cases.add_argument('--first-folder-album', choices=('suggested', 'empty-control'),
                         help='check folder album suggestions, saved overrides and real Immich memberships')

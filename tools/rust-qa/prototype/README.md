@@ -841,6 +841,25 @@ recovery directory. Use `--previous` with `5ec834d` to reproduce a new
 upload and album assignment after the SQLite mark. The default expectation
 for a fixed worker is recovery of the original file with zero remote writes.
 
+Use `--after-move` to stop the worker just after the recovery rename succeeds.
+Read the visible SQLite row and both local file identities before restarting.
+Add `--change recovery-edit` to edit the relocated file while the worker is
+stopped. For a pre-move interruption, use `--change replacement` or
+`--change restored-membership` to check a different inode with matching
+bytes and time or a second external change to the album.
+
+`--upgrade-from` runs the interrupted scan with an older extracted worker
+and reopens its actual profile using the selected package. For an older
+mark with insufficient evidence, use `--expect-retained` to require a visible
+file-specific failure and no remote mutation. `--wait-expiry` leaves the
+worker stopped through the two-minute tombstone interval.
+
+On GNOME, use `--named-mirror interrupted-removal-control` with `5ec834d`
+and `--named-mirror interrupted-removal` with the corrected package. The
+private Immich 3.4.2 server observes requests from the interrupted scan
+and two ordinary editor launches. Compare the returned asset ID, album
+memberships, recovery file, account clock and Overview on the two launches.
+
 ### Unnamed library mirror on GNOME
 
 Run the extracted desktop with a fresh evidence directory and a disposable

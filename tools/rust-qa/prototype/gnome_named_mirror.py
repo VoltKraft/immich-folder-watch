@@ -104,7 +104,7 @@ def publish(api, token, album_id, outside, device_asset_id=None):
     return asset_id
 
 
-def verify(app, ui, media, profile, api, token, key, scope_case):
+def verify(app, ui, media, profile, api, token, key, scope_case, worker):
     album_name = 'GNOME two-way album'
     donor = media.parent / 'remote-original.png'
     donor.write_bytes(png())
@@ -162,7 +162,8 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
         ui.select('Synchronization mode', option)
         ui.tap(0xff1b)
 
-    with observe_transfers(api) as (url, transfers, inventory_reads):
+    assignments = []
+    with observe_transfers(api, lambda album, ids: assignments.append((album, ids))) as (url, transfers, inventory_reads):
         chooser = ui.choose(media, media)
         assert not ui.checked(checkbox)
         filter_controls()
@@ -246,12 +247,14 @@ def verify(app, ui, media, profile, api, token, key, scope_case):
         ui.snapshot('mirrorAfterTransfers')
         ui.click('Quit')
         assert app.wait(timeout=12) == 0
-        if scope_case in ('offline-removal', 'offline-removal-control', 'offline-upload-removal'):
+        if scope_case in ('offline-removal', 'offline-removal-control', 'offline-upload-removal',
+                          'interrupted-removal', 'interrupted-removal-control'):
             from gnome_offline_album import after_quit
             photo, sibling = (local, remote) if scope_case == 'offline-upload-removal' else (remote, local)
             return after_quit(ui, api, access, album_id, photo, sibling, before, mappings,
                               inventory, transfers, inventory_reads, first_worker,
-                              recover=scope_case != 'offline-removal-control')
+                              case=scope_case, assignments=assignments,
+                              interrupt_worker=(worker, profile) if scope_case.startswith('interrupted-') else None)
         read_count = inventory_reads.count(album_id)
         assert read_count > 0
         reopened = ui.restart()

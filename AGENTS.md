@@ -132,6 +132,9 @@ On Linux, reopen the same [private ext4 image](tools/rust-qa/prototype/offline_m
 after detaching and reattaching it. Compare the recovered inode and the surviving album.
 For [process loss before the recovery move](tools/rust-qa/prototype/offline_membership_interruption.py),
 compare the first two scans with the duplicate upload and album assignment at `5ec834d`.
+Repeat with `--after-move` and an edited recovery file. Check the original
+older worker's mark after `--wait-expiry` and both ordinary GNOME relaunches
+against private Immich using `--named-mirror interrupted-removal`.
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.
