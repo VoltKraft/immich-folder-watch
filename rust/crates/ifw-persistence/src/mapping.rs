@@ -121,6 +121,7 @@ pub(super) fn upsert(
     db: &mut Connection,
     update: &MappingWrite,
     expected: Option<&crate::SyncEntry>,
+    publish: Option<MovePublication>,
     path_mode: MappingPathMode,
     proof: &mut Option<AccountProof>,
     read_proof: &mut Option<crate::mapping_read::ReadProof>,
@@ -150,7 +151,14 @@ pub(super) fn upsert(
     };
     let key = entry.path_keys(modes[0]);
     let concordant = modes[1..].iter().all(|mode| entry.path_keys(*mode) == key);
-    let tx = begin_write(db)?;
+    let tx = begin_write_with(
+        db,
+        if publish.is_some() {
+            TransactionBehavior::Exclusive
+        } else {
+            TransactionBehavior::Immediate
+        },
+    )?;
     let version = tx.query_one("PRAGMA main.data_version", [], |r| r.get::<_, i64>(0))?;
     let certified = previous
         .as_ref()
@@ -215,6 +223,9 @@ pub(super) fn upsert(
         if crate::read_entry(row).map_err(HistoryError::Source)? != *expected {
             return Err(HistoryError::UnresolvedMappingKey);
         }
+    }
+    if let Some(publish) = publish {
+        publish().map_err(|err| HistoryError::AlbumOriginalMove(err.kind()))?;
     }
     if write_row(&tx, entry, &key, write)? != 1 {
         return Err(HistoryError::Database);

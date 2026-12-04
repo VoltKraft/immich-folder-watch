@@ -660,26 +660,41 @@ impl Directory {
     }
 }
 
+pub(super) fn recovered_album_file(
+    parent: &File,
+    generation: &OsStr,
+    leaf: &OsStr,
+) -> io::Result<File> {
+    let area_name = OsStr::new(super::staging::ALBUM_RECOVERY);
+    let area = open_directory(parent, area_name)?;
+    require_private(&area)?;
+    require_same_mount(parent, &area)?;
+    let dir = open_directory(&area, generation)?;
+    require_private(&dir)?;
+    require_same_mount(&area, &dir)?;
+    let file = open_at(&dir, leaf, O_PATH)?;
+    require_same_mount(&dir, &file)?;
+    check_entry(&dir, leaf, &file)?;
+    check_entry(&area, generation, &dir)?;
+    check_entry(parent, area_name, &area)?;
+    Ok(file)
+}
+
 impl VerifiedFile {
     /// Retain the same inode, including future writes through existing handles,
     /// under its original filename in a fresh, excluded recovery directory.
-    pub fn retain_after_album_removal(&self) -> io::Result<()> {
+    pub fn retain_after_album_removal(&self, generation: &[u8; 32]) -> io::Result<()> {
         let parent = &self.parent.0.file;
         if !self.is_current_single_link()? {
             return Err(denied("media identity changed before album removal"));
         }
         let area_name = OsStr::new(super::staging::ALBUM_RECOVERY);
-        let area = ensure_directory(parent, area_name)?;
-        require_private(&area)?;
+        let area = ensure_private_directory(parent, area_name)?;
         check_entry(parent, area_name, &area)?;
-        let name = super::staging::album_recovery_generation()?;
-        let recovery = create_private_directory(&area, &name)?;
+        let name = super::staging::album_recovery_generation(generation);
+        let recovery = ensure_private_directory(&area, &name)?;
         let leaf = CString::new(self.name.as_bytes())?;
-        if let Err(error) = rename_noreplace(parent, &leaf, &recovery, &leaf) {
-            // Removing only an empty directory preserves a potentially committed rename.
-            let _ = unlink_private(&area, &name, &recovery, 0x200);
-            return Err(error);
-        }
+        rename_noreplace(parent, &leaf, &recovery, &leaf)?;
         let verify = || {
             let moved = entry_info(&recovery, &self.name)?;
             if moved.links != 1 || !info(&self.file)?.agrees_with_entry(self.identity, &moved) {
@@ -697,7 +712,6 @@ impl VerifiedFile {
                     name.to_string_lossy()
                 )));
             }
-            let _ = unlink_private(&area, &name, &recovery, 0x200);
             return Err(error);
         }
         recovery.sync_all()?;

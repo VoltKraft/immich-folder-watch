@@ -154,6 +154,8 @@ def union_graph(storage, yaml, target):
     features = defaultdict(set)
     for p in storage["target_graphs"][target] + yaml["target_graphs"][target]:
         features[p["name"], p["version"]].update(p["features"])
+    # The product reads sealed checkpoint bytes using the audited read-only image API.
+    features["rusqlite", "0.43.0"].add("serialize")
     return [{"name": n, "version": v, "features": sorted(f)} for (n, v), f in sorted(features.items())]
 
 

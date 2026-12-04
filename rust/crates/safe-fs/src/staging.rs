@@ -142,9 +142,12 @@ pub(super) fn transaction_name() -> io::Result<OsString> {
 
 pub(super) const ALBUM_RECOVERY: &str = ".ifw-internal-album-removals";
 
-pub(super) fn album_recovery_generation() -> io::Result<OsString> {
-    let random = u128::from_be_bytes(native::random_bytes()?);
-    Ok(format!("{random:032x}").into())
+pub(super) fn album_recovery_generation(digest: &[u8; 32]) -> OsString {
+    digest
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect::<String>()
+        .into()
 }
 
 #[derive(Debug)]

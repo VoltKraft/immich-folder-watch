@@ -200,6 +200,10 @@ pub(super) fn ensure(parent: &File, name: &OsStr) -> io::Result<File> {
     admit(parent, name, FILE_OPEN_IF)
 }
 
+pub(super) fn open(parent: &File, name: &OsStr) -> io::Result<File> {
+    admit(parent, name, super::FILE_OPEN)
+}
+
 fn admit(parent: &File, name: &OsStr, disposition: u32) -> io::Result<File> {
     let requested = Descriptor::for_user()?;
     let directory = open_with_security(

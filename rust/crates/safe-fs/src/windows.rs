@@ -931,6 +931,38 @@ impl RenameName {
     }
 }
 
+pub(super) fn recovered_album_file(
+    parent: &File,
+    generation: &OsStr,
+    leaf: &OsStr,
+) -> io::Result<File> {
+    // These two internal components are constructed by the caller. Keep the
+    // directories pinned against rename, and reject reparse points at each step.
+    let open_dir = |parent: &File, child: &OsStr| {
+        let handle = open_relative(
+            parent,
+            child,
+            DIRECTORY_ACCESS,
+            SHARE_READ_WRITE,
+            FILE_OPEN,
+            FILE_DIRECTORY_FILE,
+        )?;
+        info(&handle)?.require(EntryKind::Directory)?;
+        Ok::<_, io::Error>(handle)
+    };
+    let area = open_dir(parent, OsStr::new(super::staging::ALBUM_RECOVERY))?;
+    let dir = private_directory::open(&area, generation)?;
+    info(&dir)?.require(EntryKind::Directory)?;
+    open_relative(
+        &dir,
+        leaf,
+        READ_ATTRIBUTES,
+        SHARE_ALL,
+        FILE_OPEN,
+        FILE_NON_DIRECTORY_FILE,
+    )
+}
+
 impl VerifiedFile {
     fn current_deletion_handle(&self) -> io::Result<File> {
         let deletion = open_relative(
@@ -957,7 +989,7 @@ impl VerifiedFile {
 
     /// Rename the held object into a fresh excluded directory. Shared writers
     /// continue writing to that recoverable original even after this returns.
-    pub fn retain_after_album_removal(&self) -> io::Result<()> {
+    pub fn retain_after_album_removal(&self, generation: &[u8; 32]) -> io::Result<()> {
         let selected = self.current_deletion_handle()?;
         let leaf = RenameName::new(&self.name)?;
         const FILE_OPEN_IF: u32 = 3;
@@ -970,21 +1002,12 @@ impl VerifiedFile {
             FILE_DIRECTORY_FILE,
         )?;
         info(&area)?.require(EntryKind::Directory)?;
-        let recovery = open_relative(
+        let recovery = private_directory::ensure(
             &area,
-            &super::staging::album_recovery_generation()?,
-            DIRECTORY_ACCESS | DELETE,
-            SHARE_READ_WRITE,
-            FILE_CREATE,
-            FILE_DIRECTORY_FILE,
+            &super::staging::album_recovery_generation(generation),
         )?;
         info(&recovery)?.require(EntryKind::Directory)?;
-        if let Err(error) = set_entry_name(&selected, &recovery, leaf, NameOperation::Rename) {
-            // NTFS refuses to remove a nonempty directory after an uncertain rename.
-            let _ = mark_delete(&recovery);
-            return Err(error);
-        }
-        Ok(())
+        set_entry_name(&selected, &recovery, leaf, NameOperation::Rename)
     }
 
     /// Flush the existing bytes of a caller-owned private NTFS settings file.

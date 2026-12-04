@@ -77,17 +77,16 @@ impl Source {
         })
     }
 
-    pub(super) fn retain_album_members(
+    pub(super) fn retain_album_members<'a>(
         &self,
         journal: &mut pending::Journal,
         parent: &Directory,
         album: &str,
-        rows: &[SyncEntry],
+        rows: impl Iterator<Item = &'a SyncEntry>,
     ) -> io::Result<()> {
         if !journal.entries.is_empty() {
             let parent = parent.directory_identity()?;
             let current = rows
-                .iter()
                 .filter(|r| r.status == EntryStatus::Synchronized)
                 .map(|r| mapping_key(&self.resume_scope, parent, album, r))
                 .collect();

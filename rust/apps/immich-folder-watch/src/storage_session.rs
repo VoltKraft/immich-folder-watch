@@ -170,6 +170,7 @@ impl QuiescedStorage {
             .map_err(|e| RestartSettingsError::Startup(StorageStartError::Initialize(e)))?;
         StorageSession::start_initialized(
             initialized,
+            None,
             account,
             self.session.text_profile,
             self.session.journal,
@@ -291,6 +292,18 @@ impl StorageSession {
     pub fn start_with_writer(
         profile: StartupProfile<'_>,
         lease: PrivateProfileWriter,
+        report_last_sync: impl FnMut(Option<UtcTicks>),
+        now: impl FnOnce() -> UtcTicks,
+    ) -> Result<Self, StorageStartError> {
+        Self::start_for_watcher(profile, lease, None, report_last_sync, now)
+    }
+
+    /// The ordinary watcher can retain expired mappings whose original name is
+    /// still occupied in a configured named mirror after an older interrupted move.
+    pub fn start_for_watcher(
+        profile: StartupProfile<'_>,
+        lease: PrivateProfileWriter,
+        retain: Option<ifw_persistence::worker::RetainTombstone>,
         mut report_last_sync: impl FnMut(Option<UtcTicks>),
         now: impl FnOnce() -> UtcTicks,
     ) -> Result<Self, StorageStartError> {
@@ -316,6 +329,7 @@ impl StorageSession {
 
         Self::start_initialized(
             initialized,
+            retain,
             account,
             profile.text_profile,
             profile.journal,
@@ -348,6 +362,7 @@ impl StorageSession {
 
     fn start_initialized(
         (initialization, writer): (Initialization, ProfileStorage<InitializedWriter>),
+        retain: Option<ifw_persistence::worker::RetainTombstone>,
         account: String,
         text_profile: LegacyTextProfile,
         journal: SourceJournal,
@@ -367,8 +382,12 @@ impl StorageSession {
             let last_sync = receive(handle.try_get_last_successful_sync(account.clone()))
                 .map_err(|e| (StartupStage::ReadAccountHistory, e))?;
             report_last_sync(last_sync);
-            let expired = receive(handle.try_delete_expired_tombstones(now()))
-                .map_err(|e| (StartupStage::ExpireTombstones, e))?;
+            let cutoff = now();
+            let expired = receive(match retain {
+                Some(retain) => handle.try_expire_for_watcher(cutoff, retain),
+                None => handle.try_delete_expired_tombstones(cutoff),
+            })
+            .map_err(|e| (StartupStage::ExpireTombstones, e))?;
             Ok((worker, albums, expired))
         };
         match startup() {

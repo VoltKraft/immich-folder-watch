@@ -123,6 +123,38 @@ fn fixture_expiry() -> UtcTicks {
 }
 
 #[test]
+fn guarded_expiry_keeps_only_the_selected_named_removal() {
+    let fixture = Database::new();
+    let db = fixture.open();
+    let cutoff = fixture_expiry();
+    let started = tick(cutoff.ticks() - 120 * 10_000_000);
+    db.execute(
+        "UPDATE sync_entries SET asset_id='photo', last_synchronized_at_utc=?1
+        WHERE relative_path='removed.jpg'",
+        [started.format_sql()],
+    )
+    .unwrap();
+    let worker = StorageWorker::start(db).unwrap();
+    let handle = worker.handle();
+    let expire = |keep| {
+        handle
+            .try_expire_for_watcher(
+                cutoff,
+                Box::new(move |row| {
+                    assert_eq!(row.asset_id.as_deref(), Some("photo"));
+                    assert_eq!(row.relative_path, "removed.jpg");
+                    keep
+                }),
+            )
+            .unwrap()
+            .wait()
+    };
+    assert_eq!(expire(true), Ok(0));
+    assert_eq!(expire(false), Ok(1));
+    worker.shutdown().unwrap();
+}
+
+#[test]
 fn native_shipping_fixtures_match_worker_expiry_at_the_100ns_boundary() {
     for (sql, observations) in [
         (

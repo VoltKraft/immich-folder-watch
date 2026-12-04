@@ -288,6 +288,30 @@ impl Directory {
         recorded_generation(&self.0.file)
     }
 
+    /// Reopen only the exact original name in a recorded album recovery
+    /// generation for identity comparison. This grants no mutation capability.
+    pub fn observe_album_recovery(
+        &self,
+        generation: &[u8; 32],
+        leaf: &OsStr,
+    ) -> io::Result<FileObservation> {
+        validate_child(leaf)?;
+        let file = native::recovered_album_file(
+            &self.0.file,
+            &staging::album_recovery_generation(generation),
+            leaf,
+        )?;
+        let selected = native::info(&file)?;
+        selected.require(EntryKind::File)?;
+        if selected.links != 1 {
+            return Err(denied("the recovered album original has another link"));
+        }
+        Ok(FileObservation {
+            file,
+            identity: selected.identity,
+        })
+    }
+
     /// Bytes available to the caller on the filesystem of this held directory.
     pub fn available_space(&self) -> io::Result<u64> {
         native::available_space(&self.0.file)

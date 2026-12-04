@@ -280,6 +280,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         return emit(editor::describe(profile, &doc, None)?);
     }
     let digest = doc.original_sha256();
+    let removal_account = doc.sync_account_scope();
     if options
         .expected_revision
         .is_some_and(|revision| revision != editor::hex(digest))
@@ -353,8 +354,14 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let lease = PrivateProfileWriter::acquire_selected(profile.active_directory()?)?;
     profile.check_writer(&lease)?;
     let utc = now()?;
+    let imported = legacy_import::initial_mapping_checkpoint(profile, utc.ticks())?;
+    let removal_history = immich_folder_watch::upload_worker::AlbumRemovalHistory::new(
+        &profile.backups,
+        profile.id,
+        imported.sequence,
+    );
     let mut last = None;
-    let session = StorageSession::start_with_writer(
+    let session = StorageSession::start_for_watcher(
         StartupProfile {
             directory: &profile.live,
             backup_root: &profile.backups,
@@ -365,9 +372,15 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             text_profile: profile::TEXT,
         },
         lease,
+        Some(UploadWorker::retain_interrupted_removals(
+            &draft,
+            removal_account?,
+            removal_history.clone(),
+        )),
         |v| last = v,
         || utc,
     )?;
+    imported.record(profile)?;
     let mut worker = UploadWorker::new(&draft, session.account_scope(), &session)?;
     if one_shot {
         worker.disable_cleanup_sweeps();
@@ -380,6 +393,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             .ok_or("missing private profile root")?,
         &profile.id,
     )?;
+    worker.use_album_checkpoints(removal_history);
     let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
     let (stop_monitor, monitor_stopped) = tokio::sync::oneshot::channel::<()>();
     if verb == "watch" {

@@ -241,6 +241,82 @@ fn staged_database(active: &Directory) -> Result<Value> {
     Ok(Value::Object(files))
 }
 
+const IMPORT_CHECKPOINT: &str = "import-mapping-checkpoint-v1.json";
+
+#[derive(Default)]
+pub(super) struct ImportCheckpoint {
+    pub sequence: Option<u64>,
+    receipt: Option<Value>,
+}
+
+impl ImportCheckpoint {
+    pub(super) fn record(self, profile: &profile::Profile) -> Result<()> {
+        if let Some(record) = self.receipt {
+            profile::publish_new(
+                &profile.root_directory,
+                IMPORT_CHECKPOINT,
+                &serde_json::to_vec(&record)?,
+            )?;
+            profile::sync_directory(
+                profile.live.parent().ok_or("missing profile root")?,
+                &profile.root_directory,
+            )?;
+        }
+        Ok(())
+    }
+}
+
+/// Keep the sequence of the startup backup that captured the exact registered
+/// .NET database family. Later startups may already have changed its live copy.
+pub(super) fn initial_mapping_checkpoint(
+    profile: &profile::Profile,
+    sequence: u64,
+) -> Result<ImportCheckpoint> {
+    if profile.config_base == profile.live {
+        return Ok(ImportCheckpoint::default());
+    }
+    let root = &profile.root_directory;
+    let name = IMPORT_CHECKPOINT;
+    let import = read_record(root, RECEIPT)?;
+    if root.entry_present(OsStr::new(name))? {
+        let saved = read_record(root, name)?;
+        if saved["profile"] != editor::hex(profile.id)
+            || saved["donor"] != import["sourceGeneration"]
+        {
+            return Err(
+                "The initial mapping checkpoint does not belong to this imported profile.".into(),
+            );
+        }
+        let sequence = saved["sequence"]
+            .as_u64()
+            .ok_or("Invalid imported mapping checkpoint sequence.")?;
+        return Ok(ImportCheckpoint {
+            sequence: Some(sequence),
+            receipt: None,
+        });
+    }
+    // Already-used legacy imports may not have this optional provenance. Avoid
+    // repeatedly hashing their live database on ordinary monitoring starts.
+    if !profile
+        .backup_directory
+        .entries(0)
+        .is_ok_and(|rows| rows.is_empty())
+    {
+        return Ok(ImportCheckpoint::default());
+    }
+    let Some(staged) = import.get("stagedDatabase") else {
+        return Ok(ImportCheckpoint::default());
+    };
+    if *staged != staged_database(profile.active_directory()?.directory())? {
+        return Ok(ImportCheckpoint::default());
+    }
+    let record = json!({"profile": editor::hex(profile.id), "donor": import["sourceGeneration"], "sequence": sequence});
+    Ok(ImportCheckpoint {
+        sequence: Some(sequence),
+        receipt: Some(record),
+    })
+}
+
 fn original_database_matches(
     active: &Directory,
     record: &Value,

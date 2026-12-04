@@ -22,6 +22,7 @@ pub enum HistoryError {
     RepairWrite(crate::repair_store::RepairError),
     UnresolvedMappingKey,
     MovePublication,
+    AlbumOriginalMove(std::io::ErrorKind),
     MappingReadLimit,
     MappingViewChanged,
     Busy,
@@ -53,6 +54,10 @@ impl fmt::Display for HistoryError {
             Self::MovePublication => {
                 out.write_str("could not verify or publish the album directory move")
             }
+            Self::AlbumOriginalMove(kind) => write!(
+                out,
+                "could not verify or move the local album original ({kind})"
+            ),
             Self::Busy => out.write_str("the SQLite database is busy"),
             Self::UnsafeJournal => out.write_str("sync history requires a durable file journal"),
             Self::UnsafeIsolation => out.write_str("sync history requires committed reads"),

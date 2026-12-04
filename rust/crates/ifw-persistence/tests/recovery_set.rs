@@ -1,3 +1,6 @@
+#[path = "recovery_set/album_mapping.rs"]
+mod album_mapping;
+
 #[cfg(target_os = "linux")]
 #[path = "recovery_set/settings_publish.rs"]
 mod settings_publish;

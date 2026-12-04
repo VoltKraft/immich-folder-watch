@@ -107,6 +107,28 @@ fn guarded_tombstone_refuses_a_replaced_mapping_and_preserves_the_clock() {
             .wait(),
         Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
     );
+    assert_eq!(
+        storage
+            .try_replace_mapping_with_move(replacement.clone(), marked.clone(), || Err(
+                std::io::Error::other("the local file is still in use")
+            ))
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::AlbumOriginalMove(
+            std::io::ErrorKind::Other
+        )))
+    );
+    let mut stale = replacement.clone();
+    stale.last_synchronized_at_utc = tick(15);
+    assert_eq!(
+        storage
+            .try_replace_mapping_with_move(stale, marked.clone(), || panic!(
+                "a stale mapping cannot authorize a filesystem change"
+            ))
+            .unwrap()
+            .wait(),
+        Err(ReceiptError::History(HistoryError::UnresolvedMappingKey))
+    );
     assert_eq!(read(), replacement);
     storage
         .try_replace_mapping(replacement.clone(), marked)
@@ -118,7 +140,7 @@ fn guarded_tombstone_refuses_a_replaced_mapping_and_preserves_the_clock() {
     assert_eq!(after.rowid, replacement.rowid);
     assert_eq!(after.asset_id, replacement.asset_id);
     assert_eq!(controls(&observer), controls_before);
-    assert_eq!(worker.shutdown().unwrap().failed_writes, 1);
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 3);
 }
 
 #[test]

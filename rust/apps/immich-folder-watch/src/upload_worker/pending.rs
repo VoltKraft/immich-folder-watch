@@ -388,6 +388,30 @@ impl Journal {
         )
     }
 
+    pub(super) fn open_removals(
+        directory: Directory,
+        path: &Path,
+        profile: &Token,
+        account: &str,
+    ) -> io::Result<Self> {
+        Self::open_named(
+            directory,
+            path,
+            profile,
+            account,
+            "album-removals",
+            b"IFWREM01",
+        )
+    }
+
+    pub(super) fn recovery_generation(&self, key: &Key) -> Token {
+        Sha256::new()
+            .chain_update(self.scope)
+            .chain_update(key)
+            .finalize()
+            .into()
+    }
+
     fn open_named(
         directory: Directory,
         path: &Path,

@@ -104,6 +104,9 @@ impl<T> Receipt<T> {
 
 type Reply<T> = SyncSender<Result<T, HistoryError>>;
 
+/// Called only for expired named-album mappings, with database labels that grant no path access.
+pub type RetainTombstone = Box<dyn FnMut(&SyncEntry) -> bool + Send>;
+
 type LocalOffset = Box<dyn Fn(LocalClockTicks) -> Option<i16> + Send>;
 
 enum Job {
@@ -128,10 +131,15 @@ enum Job {
         Reply<Option<SyncEntry>>,
     ),
     Record(String, UtcTicks, Reply<()>),
-    ExpireTombstones(UtcTicks, Reply<usize>),
+    ExpireTombstones(UtcTicks, Option<RetainTombstone>, Reply<usize>),
     RevokeAlbums(String, Reply<usize>),
     Albums(Box<albums::Job>),
-    UpsertMapping(MappingWrite, Option<Box<SyncEntry>>, Reply<()>),
+    UpsertMapping(
+        MappingWrite,
+        Option<Box<SyncEntry>>,
+        Option<crate::mapping::MovePublication>,
+        Reply<()>,
+    ),
     UpdateSharedUpload(
         Vec<SyncEntry>,
         Vec<MappingFile>,
@@ -189,7 +197,16 @@ impl StorageHandle {
         &self,
         now: UtcTicks,
     ) -> Result<Receipt<usize>, SubmitError> {
-        self.try_submit(|reply| Job::ExpireTombstones(now, reply))
+        self.try_submit(|reply| Job::ExpireTombstones(now, None, reply))
+    }
+
+    /// Keep a potentially interrupted named-album removal until the watcher can inspect it.
+    pub fn try_expire_for_watcher(
+        &self,
+        now: UtcTicks,
+        retain: RetainTombstone,
+    ) -> Result<Receipt<usize>, SubmitError> {
+        self.try_submit(|reply| Job::ExpireTombstones(now, Some(retain), reply))
     }
 
     /// Insert or update one validated synchronization mapping. Every transfer,
@@ -201,7 +218,7 @@ impl StorageHandle {
     /// Atomically save the selected mapping and, for a completed transfer, its
     /// timestamp as the account's latest successful sync if it advances the clock.
     pub fn try_write_mapping(&self, update: MappingWrite) -> Result<Receipt<()>, SubmitError> {
-        self.try_submit(|reply| Job::UpsertMapping(update, None, reply))
+        self.try_submit(|reply| Job::UpsertMapping(update, None, None, reply))
     }
 
     /// Update the selected mapping only if its full original row still matches
@@ -215,6 +232,25 @@ impl StorageHandle {
             Job::UpsertMapping(
                 MappingWrite::MappingOnly(replacement),
                 Some(Box::new(expected)),
+                None,
+                reply,
+            )
+        })
+    }
+
+    /// Publish a local filesystem change while the exact expected mapping is held
+    /// under a write reservation. A failed publication rolls back the replacement.
+    pub fn try_replace_mapping_with_move(
+        &self,
+        expected: SyncEntry,
+        replacement: ValidatedEntry,
+        publish: impl FnOnce() -> io::Result<()> + Send + 'static,
+    ) -> Result<Receipt<()>, SubmitError> {
+        self.try_submit(|reply| {
+            Job::UpsertMapping(
+                MappingWrite::MappingOnly(replacement),
+                Some(Box::new(expected)),
+                Some(Box::new(publish)),
                 reply,
             )
         })
@@ -628,11 +664,11 @@ impl StorageWorker {
                             )
                         }
                         Job::Albums(request) => albums.run(*request, db, mode),
-                        Job::ExpireTombstones(now, reply) => {
+                        Job::ExpireTombstones(now, retain, reply) => {
                             proof = None;
                             write_result(
                                 reply,
-                                crate::tombstones::delete_expired_tombstones(db, now),
+                                crate::tombstones::delete_expired_tombstones(db, now, retain),
                             )
                         }
                         Job::DeleteMapping(file, view, reply) => {
@@ -661,12 +697,13 @@ impl StorageWorker {
                             read_proof = None;
                             write_result(reply, request.run(db, mode))
                         }
-                        Job::UpsertMapping(entry, expected, reply) => write_result(
+                        Job::UpsertMapping(entry, expected, publish, reply) => write_result(
                             reply,
                             crate::mapping::upsert(
                                 db,
                                 &entry,
                                 expected.as_deref(),
+                                publish,
                                 mode,
                                 &mut proof,
                                 &mut read_proof,

@@ -8,6 +8,35 @@ use std::time::{Duration, SystemTime};
 mod support;
 use support::Synthetic;
 
+#[test]
+fn recorded_album_move_preserves_the_original_and_a_replacement_at_its_old_name() {
+    let fixture = Synthetic::new();
+    let root = fixture.root();
+    let leaf = OsStr::new("photo.jpg");
+    let source = fixture.0.join(leaf);
+    let generation = [0x73; 32];
+    fs::write(&source, b"photo").unwrap();
+    let original = root.open_single_link_file(leaf).unwrap();
+    let id = original.identity();
+    original.retain_after_album_removal(&generation).unwrap();
+    drop(original);
+    fs::write(&source, b"photo").unwrap();
+    let replacement = root.open_single_link_file(leaf).unwrap();
+    assert_ne!(replacement.identity(), id);
+    assert!(replacement.retain_after_album_removal(&generation).is_err());
+    assert_eq!(
+        root.observe_album_recovery(&generation, leaf)
+            .unwrap()
+            .identity(),
+        id
+    );
+    assert_eq!(
+        root.single_link_identity(leaf).unwrap(),
+        replacement.identity()
+    );
+    assert!(root.observe_album_recovery(&[0x74; 32], leaf).is_err());
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn generation_token_survives_rename_and_distinguishes_an_identical_copy() {

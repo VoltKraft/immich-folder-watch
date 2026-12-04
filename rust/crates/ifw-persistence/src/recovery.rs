@@ -35,6 +35,8 @@ pub use settings_publish_windows::{
     withdraw_settings_publication,
 };
 
+mod album_mapping;
+pub use album_mapping::AlbumCheckpointHistory;
 mod restore;
 pub use restore::{ProfileRestore, restore_profile_copy};
 mod settings_stage;
@@ -48,7 +50,7 @@ const MEMBERS: [&str; 3] = [SNAPSHOT, CONFIG, MANIFEST];
 const MAGIC: &[u8; 8] = b"IFWREC01";
 const MANIFEST_LEN: usize = 132;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RecoveryError {
     InvalidDirectory,
     InvalidFile,
@@ -620,10 +622,10 @@ struct VerifiedSources {
 }
 
 fn check_bytes(file: &mut VerifiedFile, expected: &RecoveryFile) -> Result<(), RecoveryError> {
-    if file.metadata()?.len() != expected.bytes || transfer(file, io::sink())? != *expected {
+    if measure_bytes(file, io::sink(), expected.bytes)? != *expected {
         return Err(RecoveryError::ContentMismatch);
     }
-    Ok(())
+    single_link(file)
 }
 
 fn check_snapshot(path: &Path, layout: ExistingLayout) -> Result<(), RecoveryError> {
@@ -641,6 +643,17 @@ fn open_verified(
     sequence: u64,
     profile_id: [u8; 32],
 ) -> Result<VerifiedSources, RecoveryError> {
+    let mut remaining = u64::MAX;
+    open_verified_bounded(private_backup_root, sequence, profile_id, &mut remaining)?
+        .ok_or(RecoveryError::InvalidSnapshot)
+}
+
+fn open_verified_bounded(
+    private_backup_root: &Path,
+    sequence: u64,
+    profile_id: [u8; 32],
+    remaining: &mut u64,
+) -> Result<Option<VerifiedSources>, RecoveryError> {
     let generation = PrivateDirectory::generation(private_backup_root, sequence)?;
     generation.inventory(&MEMBERS)?;
     let mut file = generation.member(MANIFEST)?;
@@ -653,6 +666,13 @@ fn open_verified(
     if manifest.profile_id != profile_id || manifest.sequence != sequence {
         return Err(RecoveryError::WrongGeneration);
     }
+    let Some(left) = remaining
+        .checked_sub(manifest.config.bytes)
+        .and_then(|bytes| bytes.checked_sub(manifest.snapshot.bytes))
+    else {
+        return Ok(None);
+    };
+    *remaining = left;
     let mut config = generation.member(CONFIG)?;
     let mut snapshot = generation.member(SNAPSHOT)?;
     check_bytes(&mut config, &manifest.config)?;
@@ -663,11 +683,11 @@ fn open_verified(
         return Err(RecoveryError::InvalidManifest);
     }
     generation.inventory(&MEMBERS)?;
-    Ok(VerifiedSources {
+    Ok(Some(VerifiedSources {
         record: manifest,
         config,
         snapshot,
-    })
+    }))
 }
 
 pub(super) fn seal(

@@ -377,6 +377,8 @@ impl UploadWorker {
             source.sync_ready = false;
             source.sync_inventory_complete = false;
             source.blocked.clear();
+            source.removal_guards.clear();
+            source.removal_replacements.clear();
         }
         let mut inventories = Vec::new();
         let mut inventory_budget = Budget::default();
@@ -452,6 +454,8 @@ impl UploadWorker {
                     http,
                     &self.storage,
                     self.membership.as_mut(),
+                    self.removals.as_mut(),
+                    self.removal_history.as_ref(),
                     OtherSources { before, after },
                     &mut plan,
                     report,
@@ -745,6 +749,7 @@ impl UploadWorker {
                             http,
                             &self.storage,
                             self.membership.as_ref(),
+                            self.removals.as_mut(),
                             &root,
                             &row,
                             OtherSources { before, after },
@@ -1414,6 +1419,8 @@ impl Source {
         http: &AccessHttp<'_>,
         storage: &StorageHandle,
         membership: Option<&mut pending::Journal>,
+        removals: Option<&mut pending::Journal>,
+        removal_history: Option<&AlbumRemovalHistory>,
         others: OtherSources<'_>,
         plan: &mut Plan,
         report: &mut ScanReport,
@@ -1483,18 +1490,53 @@ impl Source {
             self.recover_times(storage)?;
         }
         let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
-        if let (Some(album), Some(journal)) = (flat_album, membership)
-            && let Err(error) = self.retain_album_members(journal, &root, album, &rows)
+        let now = utc(SystemTime::now())?;
+        let mut mappings = self.index_mappings(rows)?;
+        let mut guarded_ids = HashSet::new();
+        if !self.album.is_empty() {
+            let mut check = removal::Inventory {
+                root: &root,
+                storage,
+                removals,
+                memberships: membership.as_deref(),
+                history: removal_history,
+                album: flat_album,
+                assets: &ids,
+                now,
+            };
+            for (key, row) in &mut mappings {
+                if !self.selects_sync_mapping(Path::new(&row.relative_path), &row.album_name) {
+                    continue;
+                }
+                let recovered = check.guard(self, key, row);
+                match recovered {
+                    Ok(false) => continue,
+                    Ok(true) => (),
+                    Err(error) => {
+                        report.error(&self.path.join(&row.relative_path), &error.to_string())
+                    }
+                }
+                self.blocked.insert(key.clone());
+                self.removal_guards.insert(key.clone());
+                if let Some(id) = &row.asset_id {
+                    guarded_ids.insert(id.clone());
+                }
+            }
+        }
+        // Preserve the original membership key for a still-ambiguous tombstone.
+        // Its old synchronization time cannot be recovered from the marked row.
+        if self.removal_guards.is_empty()
+            && let (Some(album), Some(journal)) = (flat_album, membership)
+            && let Err(error) = self.retain_album_members(journal, &root, album, mappings.values())
         {
             self.membership_error = Some(error.to_string());
         }
-        let now = utc(SystemTime::now())?;
-        let tombstones: HashSet<_> = rows
-            .iter()
+        mappings.retain(|key, _| !self.removal_guards.contains(key));
+        let tombstones: HashSet<_> = mappings
+            .values()
             .filter(|row| row.tombstone_expires_at_utc.is_some_and(|end| end > now))
             .filter_map(|row| row.asset_id.clone())
             .collect();
-        let mappings = self.index_mappings(rows)?;
         self.confirmed.retain(|path, prior| {
             mappings.get(path).is_some_and(|r| {
                 r.status == EntryStatus::Synchronized && r.asset_id.as_ref() == Some(&prior.asset)
@@ -1579,7 +1621,7 @@ impl Source {
             if remote.present {
                 self.observe_live_name(&canonical);
             }
-            if deferred_renames.contains(&canonical) {
+            if guarded_ids.contains(&remote.asset.id) || deferred_renames.contains(&canonical) {
                 continue;
             }
             let row = mappings.get(&canonical);
@@ -2303,6 +2345,7 @@ impl Source {
         http: &AccessHttp<'_>,
         storage: &StorageHandle,
         membership: Option<&pending::Journal>,
+        removals: Option<&mut pending::Journal>,
         root: &Directory,
         row: &SyncEntry,
         others: OtherSources<'_>,
@@ -2369,11 +2412,24 @@ impl Source {
         if http.asset_trashed(id).await? != trashed {
             return Err(problem("remote asset state changed; local file retained"));
         }
-        if super::repairs::digest(&mut held)? != original.finish() {
+        let original = original.finish();
+        if super::repairs::digest(&mut held)? != original {
             return Err(problem(
                 "remote original or local file changed; local file retained",
             ));
         }
+        let generation = if album.is_some() {
+            let journal = removals.ok_or_else(|| {
+                problem("the private album recovery history is unavailable; original retained")
+            })?;
+            let mark = tombstone_record(row, &self.path)?;
+            Some((
+                removal::prepare(journal, &parent, row, &held, &original, &mark)?,
+                mark,
+            ))
+        } else {
+            None
+        };
         if let Some(album) = album {
             // From the joint observation through recovery this handle pins the
             // same file. A later write through an existing handle follows the
@@ -2401,26 +2457,42 @@ impl Source {
                 "recorded file identity changed during the original check; local file retained",
             ));
         }
-        let previous = ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
-        let marked = tombstone(storage, row, &self.path)?;
-        let remove = || -> io::Result<()> {
-            if !self.check_root(root)?
-                || !self.parent(relative)?.same_directory(&parent)?
-                || Fingerprint::read(&held)? != first
-            {
-                return Err(io::Error::other(
-                    "watch root or local file changed before removal",
-                ));
-            }
-            if album.is_some() {
-                held.retain_after_album_removal()
-            } else {
+        if let Some((generation, mark)) = generation {
+            let source = self.path.clone();
+            let stamp = held.change_stamp()?;
+            committed(
+                storage.try_replace_mapping_with_move(row.clone(), mark, move || {
+                    if !parent.same_directory(&Directory::open_root(&source)?)?
+                        || Fingerprint::read(&held)? != first
+                        || held.change_stamp()? != stamp
+                        || !held.is_current_single_link()?
+                    {
+                        return Err(io::Error::other(
+                            "watch root or file changed before album removal",
+                        ));
+                    }
+                    held.retain_after_album_removal(&generation)
+                }),
+            )?;
+        } else {
+            let previous =
+                ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
+            let marked = tombstone(storage, row, &self.path)?;
+            let remove = || -> io::Result<()> {
+                if !self.check_root(root)?
+                    || !self.parent(relative)?.same_directory(&parent)?
+                    || Fingerprint::read(&held)? != first
+                {
+                    return Err(io::Error::other(
+                        "watch root or local file changed before removal",
+                    ));
+                }
                 held.delete_current()
+            };
+            if let Err(error) = remove() {
+                committed(storage.try_replace_mapping(marked, previous))?;
+                return Err(error.into());
             }
-        };
-        if let Err(error) = remove() {
-            committed(storage.try_replace_mapping(marked, previous))?;
-            return Err(error.into());
         }
         self.confirmed.remove(&key);
         self.rename_index.forget(&key);
@@ -2432,15 +2504,11 @@ impl Source {
     }
 }
 
-pub(super) fn tombstone(
-    storage: &StorageHandle,
-    row: &SyncEntry,
-    source: &Path,
-) -> io::Result<SyncEntry> {
+pub(super) fn tombstone_record(row: &SyncEntry, source: &Path) -> io::Result<ValidatedEntry> {
     let completed = utc(SystemTime::now())?;
     let expiry =
         UtcTicks::from_ticks(completed.ticks() + 120 * 10_000_000).map_err(io::Error::other)?;
-    let record = ValidatedEntry::from_raw(
+    ValidatedEntry::from_raw(
         RawEntry {
             account_scope: Some(row.account_scope.clone()),
             source_path: Some(row.source_path.clone()),
@@ -2456,7 +2524,17 @@ pub(super) fn tombstone(
         },
         source,
     )
-    .map_err(io::Error::other)?;
+    .map_err(io::Error::other)
+}
+
+pub(super) fn tombstone(
+    storage: &StorageHandle,
+    row: &SyncEntry,
+    source: &Path,
+) -> io::Result<SyncEntry> {
+    let record = tombstone_record(row, source)?;
+    let completed = record.last_synchronized_at_utc();
+    let expiry = record.tombstone_expires_at_utc();
     let source_path = record.source_path().to_owned();
     let relative_path = record.relative_path().to_owned();
     committed(storage.try_replace_mapping(row.clone(), record))?;
@@ -2465,7 +2543,7 @@ pub(super) fn tombstone(
         relative_path,
         status: EntryStatus::Tombstone,
         last_synchronized_at_utc: completed,
-        tombstone_expires_at_utc: Some(expiry),
+        tombstone_expires_at_utc: expiry,
         ..row.clone()
     })
 }

@@ -17,6 +17,19 @@ ID and the omission of extension loading on open. Future dependency or feature
 changes require a new review. [Workspace verification](../../tools/rust-qa/workspace_sources.py) ·
 [Product evidence](acceptance.md#rw-03-transfer-history-reader).
 
+On December 4 the product also selected the `serialize` feature of the same
+MIT-licensed rusqlite 0.43.0 archive. Its manifest declares `serialize = []`.
+The reviewed `src/serialize.rs` has SHA-256
+`f2697d5447d4071bb494277325adb3b703a9675cf8d79f618728512e5bbca880`.
+The album recovery reader uses `deserialize_read_exact` with read-only mode,
+a bounded allocation and a checksum over the bytes actually delivered. It
+reads a checkpoint into SQLite without reopening its pathname. On all four
+target graphs the only change from the original metadata and normal/build
+feature sets was `serialize` on this crate. The bundled SQLite C sources,
+compiler flags and MIT notice are identical to the previous assessment.
+[Product graph](../../tools/rust-qa/workspace-http/review.json) ·
+[Checkpoint reader](../../rust/crates/ifw-persistence/src/recovery/album_mapping.rs).
+
 ## Exact candidates and graph
 
 The RW-03 typed repair writer at `2898ef2` also uses the reviewed serde_core

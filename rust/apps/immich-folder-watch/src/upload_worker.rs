@@ -32,7 +32,9 @@ mod membership;
 mod moves;
 mod overlapping_uploads;
 mod pending;
+mod removal;
 pub use pending::{JournalTransition, PendingApproval, PendingUploadEdit, prepare_saved_uploads};
+pub use removal::AlbumRemovalHistory;
 mod reconcile;
 mod rename_moves;
 mod repairs;
@@ -319,6 +321,8 @@ struct Source {
     sync_ready: bool,
     sync_inventory_complete: bool,
     blocked: HashSet<PathBuf>,
+    removal_guards: HashSet<PathBuf>,
+    removal_replacements: HashMap<PathBuf, removal::Replacement>,
     former_album_paths: HashSet<PathBuf>,
     layout_journal: Option<layout_receipt::Journal>,
     former_album_cursor: usize,
@@ -395,6 +399,8 @@ pub struct UploadWorker {
     stop_requested: Arc<AtomicBool>,
     pending_uploads: Option<pending::Journal>,
     membership: Option<pending::Journal>,
+    removals: Option<pending::Journal>,
+    removal_history: Option<AlbumRemovalHistory>,
     layout_journal: Option<layout_receipt::Journal>,
     storage: StorageHandle,
     account: String,
@@ -469,6 +475,8 @@ impl UploadWorker {
                 sync_ready: false,
                 sync_inventory_complete: false,
                 blocked: HashSet::new(),
+                removal_guards: HashSet::new(),
+                removal_replacements: HashMap::new(),
                 former_album_paths: HashSet::new(),
                 layout_journal: None,
                 former_album_cursor: 0,
@@ -506,6 +514,8 @@ impl UploadWorker {
             stop_requested,
             pending_uploads: None,
             membership: None,
+            removals: None,
+            removal_history: None,
             layout_journal: None,
             storage: storage.handle(),
             account: account.to_owned(),
@@ -560,6 +570,12 @@ impl UploadWorker {
             .map(|s| s.resume_scope)
             .collect::<HashSet<_>>();
         if !named.is_empty() {
+            self.removals = Some(pending::Journal::open_removals(
+                directory.clone(),
+                path,
+                profile_id,
+                &self.account,
+            )?);
             match pending::Journal::open_memberships(
                 directory.clone(),
                 path,
@@ -759,10 +775,32 @@ impl UploadWorker {
         }
         // A newly pulled path may also be visible through another configured root.
         let guards = reconcile::GuardedAlbums::observe(&self.sources);
+        let mut guarded_paths = HashSet::new();
+        let mut guarded_files = HashSet::new();
+        for source in &self.sources {
+            for relative in &source.removal_guards {
+                guarded_paths.insert(source.destination_key(relative));
+                if let Some(identity) = relative
+                    .file_name()
+                    .and_then(|leaf| source.parent(relative).ok()?.file_identity(leaf).ok())
+                {
+                    guarded_files.insert(identity.to_bytes());
+                }
+            }
+        }
         ready.retain(|item| {
             let source = &self.sources[item.source];
             let path = source.destination_key(&item.relative);
-            claimed.get(&path).is_none_or(|owner| *owner == item.source)
+            !guarded_paths.contains(&path)
+                && (guarded_files.is_empty()
+                    || item
+                        .relative
+                        .file_name()
+                        .and_then(|leaf| {
+                            source.parent(&item.relative).ok()?.file_identity(leaf).ok()
+                        })
+                        .is_some_and(|id| !guarded_files.contains(&id.to_bytes())))
+                && claimed.get(&path).is_none_or(|owner| *owner == item.source)
                 && guards.permits(source, item.source, &item.relative)
         });
         self.upload_roots
@@ -1680,6 +1718,17 @@ async fn process(
         .and_then(OsStr::to_str)
         .ok_or_else(|| io::Error::other("invalid media filename"))?;
     let selected = parent.open_file(OsStr::new(name))?;
+    if let Some((id, change)) = source
+        .removal_replacements
+        .get(&source.path_key(&item.relative))
+        && (selected.identity() != *id
+            || selected.change_stamp()? != *change
+            || !selected.is_current_single_link()?)
+    {
+        return Err(reconcile::problem(
+            "the replacement changed after comparison; both files retained",
+        ));
+    }
     if let Some((_, expected)) = item.pending_stamp {
         let root = source
             .root
