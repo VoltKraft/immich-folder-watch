@@ -372,6 +372,11 @@ sync then shows the recovered account time. If startup reports
 `the database journal requires inspection`, keep the database and journal
 together. An active SQLite writer must close before a retry.
 
+If recovery runs out of disk space, free space on the profile volume and
+reopen the application with the same profile. A complete recovery
+generation may already be available in `backups`. The worker keeps it
+when the subsequent copy of the interrupted database or journal fails.
+
 A file edited since download or an album first seen after
 restart needs a fresh observation. A separate upload inbox or a source
 mapping subfolders to albums can participate in the same profile. The worker

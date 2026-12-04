@@ -490,8 +490,11 @@ Both x64 packages at `b6435a0` reopened that retained pair and preserved its
 four tables, row IDs and account clock. A new termination after the actual
 NTFS move also left a 4,612-byte journal. Both restarts of that original
 profile kept the recovered file and the surviving album member with zero
-repeat transfers. Hot journals containing changed pages still require
-inspection. [GNOME and Windows results](../status.md#restart-with-a-rollback-journal-left-by-the-worker).
+repeat transfers. At that revision, hot journals containing changed pages
+required inspection. [GNOME and Windows results](../status.md#restart-with-a-rollback-journal-left-by-the-worker).
+The later [changed-page recovery trial](../status.md#restart-after-sqlite-has-written-database-pages)
+compares the live recovery with the independently rolled-back database,
+the original rows and their transfer clocks.
 [Native package results](../status.md#recover-an-album-move-across-process-termination).
 
 ### Shared originals in overlapping upload folders

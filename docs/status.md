@@ -4,6 +4,74 @@
 
 ### Restart after SQLite has written database pages
 
+The x64 product at `0b2bb7c` can reopen a private profile whose main
+database contains uncommitted changes. A passive editor read leaves the
+interrupted database and journal intact. Its watcher recovers a separate
+copy with SQLite, seals the committed state together with the original
+YAML, retains both interrupted files and compares the live recovery with
+that copy before starting synchronization. A concurrent SQLite writer
+keeps its transaction. Ambiguous journals and multi-database transactions
+still require inspection.
+
+On GNOME Shell with Immich 3.4.2, stopping the packaged worker at the
+main-database sync left three published journal records. The editor's
+read-only startup command opened the saved settings and preserved both
+original hashes. The normal editor then displayed the original account time at
+`2026-12-04T23:21:56.5062166+00:00` and reported one unchanged file,
+zero uploads and zero downloads on both launches. The same file object
+remained in recovery and the other album still contained the original.
+See `0b2bb7c/gnome-hot-journal/result.json` under `artifacts/rust/prototype`.
+The signed .NET Flatpak read the Rust transfer. Returning to GNOME with an
+updated .NET profile preserved the new account time and reported four
+unchanged files after relaunch. The signed-package switch is recorded in
+`0b2bb7c/gnome-guided-import/result.json`.
+
+The Linux worker recovered the four archived NTFS transactions. The signed
+.NET reader returned the same two account times to the original 100 ns.
+A fifth transaction interrupted a running SQLite process after it changed
+386 account rows. The worker first refused the live writer, then recovered
+the same file after termination. In each case four starts uploaded zero,
+zero, one and zero photos. See `0b2bb7c/checks/hot-journal-linux-x64.json`.
+
+On the local Windows Server 2025 x64 VM, the installed .NET 3.0.4 WPF
+desktop uploaded one photo. Rust imported that profile and uploaded a
+second. A stopped native SQLite writer left a changed 45,056-byte
+database and a 5,632-byte journal. The old Rust package refused the pair
+twice. The normal Rust editor recovered the same NTFS database and photo,
+with zero further uploads. In the returning WPF session, SQLite held the
+Rust transfer time at `2026-12-04T23:52:13.5111864+00:00` and the
+window displayed `04.12.2026 23:52:13`. WPF then uploaded a third
+photo and sent zero when reopened. The same guest passed all four archived
+transactions and the 386-row live-writer comparison. Its standard user
+ran the tests against a local API peer. The 2 GiB guest shut down normally.
+[Windows steps](../tools/rust-qa/windows-local/desktop-connection/README.md)
+and `0b2bb7c/checks/windows-hot-handover/verified.json`.
+
+On Linux, two low-space starts of `1b217e4` preserved the live profile
+but left a partial backup after a failure writing the YAML or staging the
+manifest. The [disk-full trial](../tools/rust-qa/prototype/hot_journal_space.py)
+records all four real write failures, including the staging copy and raw
+journal. Its control is `1b217e4/checks/hot-journal-space-before-cleanup-linux-x64.json`
+under `artifacts/rust/prototype`. With the extracted `0b2bb7c` worker,
+both YAML failures returned all 65,536 available bytes. Both manifest
+failures returned all 77,824 bytes. After freeing space, each of the four
+profiles uploaded one new photo and zero on the next start. The private
+Linux tmpfs trial ran as UID 1000 with no effective capabilities. See
+`0b2bb7c/checks/hot-journal-space-linux-x64.json`.
+
+With 128 KiB free on a separate 32 MiB NTFS test volume, the previous
+worker left 81,920 of 229,376 YAML bytes beside the snapshot. The new
+worker returned all 128 KiB after both failed starts. Both retained the
+live file identity and uploaded one photo after freeing space, then zero
+on the next start. The Windows checks used QA revision `138631f`.
+The joint receipt is `0b2bb7c/checks/x64-hot-journal-recovery.json`,
+SHA-256 `9d5477d3f9f8db8ec36a25161468b87a80fd76983b74fd3f8f5cc7231cb9555f`.
+
+All four Windows x64 compiler jobs passed for `0b2bb7c`. CodeQL ran 40
+queries over 213 Rust source files per target. Windows returned zero
+findings. Linux returned the same two HTTP Digest proxy findings that
+remain open by decision. [CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47445453172).
+
 On GNOME Shell with isolated Immich 3.4.2, stopping the `05fbacc` worker
 after a real album removal left a 12,824-byte rollback journal containing
 three published records. SQLite recovered the original mapping rows on a
@@ -577,15 +645,15 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The two portable archives use product revision `05fbacc`. In this checkout
-they are under `artifacts/rust/prototype/05fbacc/`. Both archives were
+The two portable archives use product revision `0b2bb7c`. In this checkout
+they are under `artifacts/rust/prototype/0b2bb7c/`. Both archives were
 packaged twice with matching SHA-256 digests. The package receipts are
 `checks/windows-package.json` and `checks/linux-package.json` in that directory.
 
 | Desktop | Archive | Start after extracting the whole archive | Archive SHA-256 |
 | --- | --- | --- | --- |
-| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `6fcab29796c893f8f3d7e1e8b5c3b0eb338856d48c2a6aa54f232f091c825143` |
-| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `b461d0c6e3c4d85e665cd01622c7ae8eecf874051d33627b471d686d3cfb49c6` |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `6674e1aeb3bbb87512ea862750dfe7ab02fae6e700f95bb89f56c0b119d225ed` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `6a193b55da5bfd148d99f276562b139babb5cd11c946f5a07f5b9462ec5b1e25` |
 
 For a first test, open **Connection** and enter the isolated Immich server's
 HTTPS API URL and test key. Under **Folders**, add an empty test folder and
