@@ -167,7 +167,12 @@ def trial(worker, folder, peer):
         entries = "\n".join(logs)
         assert all(msg in entries for msg in ("Settings saved.", "Connection check passed.",
                    "Folder monitoring started.", "Folder monitoring stopped.", "Scan finished. Uploaded 1"))
-        assert all(value not in entries for value in (KEY, INVALID_KEY, "sample.jpg", str(media)))
+        assert all(key not in entries for key in (KEY, INVALID_KEY))
+        photo = media / "sample.jpg"
+        uploaded = f" [Information] Worker: Upload succeeded for {photo} (Album: , AssetId: synthetic-photo-id)."
+        assert sum(line.endswith(uploaded) for line in logs) == 1
+        other_activity = "\n".join(line.removesuffix(uploaded) for line in logs)
+        assert all(value not in other_activity for value in (photo.name, str(media)))
         extended["persistedActivityLines"] = len(logs)
         selected = folder / "selected log folder" / "daily"
         call("save", dict(reopened, logging=dict(reopened["logging"], target="file", logDirectory=str(selected))))
