@@ -1,5 +1,6 @@
 //! Explorer notification icon and message pump, owned by one native thread.
 use crate::platform::{Command, Control};
+use desktop_tray::windows::NotificationIcon;
 use std::{
     cell::Cell,
     collections::VecDeque,
@@ -19,7 +20,7 @@ use std::{
 use windows::{
     Win32::{
         Foundation::{
-            HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, POINT, WAIT_FAILED, WAIT_OBJECT_0, WPARAM,
+            HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, WAIT_FAILED, WAIT_OBJECT_0, WPARAM,
         },
         System::{
             LibraryLoader::GetModuleHandleW,
@@ -199,105 +200,32 @@ impl Receiver {
             }
         }
     }
-    fn base(&self) -> NOTIFYICONDATAW {
-        NOTIFYICONDATAW {
-            cbSize: size_of::<NOTIFYICONDATAW>() as u32,
-            hWnd: self.hwnd,
-            uID: ID,
-            ..Default::default()
-        }
+    fn icon(&self) -> NotificationIcon {
+        NotificationIcon::new(self.hwnd, ID as u16, CALLBACK)
     }
-    fn remove(&self) {
-        let _ = unsafe { Shell_NotifyIconW(NIM_DELETE, &self.base()) };
+    fn text(status: &str) -> impl Iterator<Item = char> + '_ {
+        "Immich Folder Watch\n".chars().chain(status.chars())
     }
-    fn tooltip(&self, text: &str) -> NOTIFYICONDATAW {
-        let mut data = self.base();
-        data.uFlags = NIF_TIP | NIF_SHOWTIP;
-        let mut offset = 0;
-        for ch in "Immich Folder Watch\n".chars().chain(text.chars()) {
-            let end = offset + ch.len_utf16();
-            if end >= data.szTip.len() {
-                break;
-            }
-            ch.encode_utf16(&mut data.szTip[offset..end]);
-            offset = end;
-        }
-        data
-    }
-    fn register(&self, image: HICON, text: &str) -> bool {
-        let mut data = self.tooltip(text);
-        data.uFlags |= NIF_MESSAGE | NIF_ICON;
-        data.uCallbackMessage = CALLBACK;
-        data.hIcon = image;
-        // Set version 4 after every successful NIM_ADD. Retire a partial registration.
-        unsafe {
-            if !Shell_NotifyIconW(NIM_ADD, &data).as_bool() {
-                return false;
-            }
-            let mut version = self.base();
-            version.Anonymous.uVersion = NOTIFYICON_VERSION_4;
-            if Shell_NotifyIconW(NIM_SETVERSION, &version).as_bool() {
-                true
-            } else {
-                self.remove();
-                false
-            }
-        }
+    fn register(&self, image: HICON, status: &str) -> bool {
+        self.icon().register(image, Self::text(status))
     }
     fn menu(&self, german: bool) -> Result<Option<Command>> {
-        unsafe {
-            let id = NOTIFYICONIDENTIFIER {
-                cbSize: size_of::<NOTIFYICONIDENTIFIER>() as u32,
-                hWnd: self.hwnd,
-                uID: ID,
-                ..Default::default()
-            };
-            let mut point = POINT::default();
-            let cursor = GetCursorPos(&mut point);
-            if let Ok(rect) = Shell_NotifyIconGetRect(&id) {
-                if cursor.is_err()
-                    || !(rect.left..rect.right).contains(&point.x)
-                    || !(rect.top..rect.bottom).contains(&point.y)
-                {
-                    point.x = rect.left.midpoint(rect.right);
-                    point.y = rect.top.midpoint(rect.bottom);
-                }
-            } else {
-                cursor?;
-            }
-            let menu = Owned::new(CreatePopupMenu()?);
-            let text = if german {
-                ["GUI öffnen", "Neustart", "Beenden"]
-            } else {
-                ["Open GUI", "Restart", "Quit"]
-            };
-            for (index, label) in text.into_iter().enumerate() {
-                if index > 0 {
-                    AppendMenuW(*menu, MF_SEPARATOR, 0, PCWSTR::null())?;
-                }
-                AppendMenuW(*menu, MF_STRING, index + 1, &HSTRING::from(label))?;
-            }
-            let _ = SetForegroundWindow(self.hwnd);
-            let flags =
-                TPM_RETURNCMD | TPM_NONOTIFY | TPM_RIGHTBUTTON | TPM_RIGHTALIGN | TPM_BOTTOMALIGN;
-            let selected = TrackPopupMenuEx(*menu, flags.0, point.x, point.y, self.hwnd, None);
-            let _ = PostMessageW(Some(self.hwnd), WM_NULL, WPARAM(0), LPARAM(0));
-            let cmd = match selected.0 {
-                1 => Some(Command::Open),
-                2 => Some(Command::RestartWorker),
-                3 => Some(Command::Quit),
-                _ => None,
-            };
-            if cmd != Some(Command::Open) {
-                let _ = Shell_NotifyIconW(NIM_SETFOCUS, &self.base());
-            }
-            Ok(cmd)
-        }
+        let labels = if german {
+            ["GUI öffnen", "Neustart", "Beenden"]
+        } else {
+            ["Open GUI", "Restart", "Quit"]
+        };
+        Ok(match self.icon().menu(&labels, 1)? {
+            1 => Some(Command::Open),
+            2 => Some(Command::RestartWorker),
+            3 => Some(Command::Quit),
+            _ => None,
+        })
     }
 }
 impl Drop for Receiver {
     fn drop(&mut self) {
-        self.remove();
+        self.icon().remove();
         // Only the registering thread destroys the owned window and class.
         unsafe {
             let _ = DestroyWindow(self.hwnd);
@@ -470,12 +398,17 @@ impl Owner {
                 changed
             };
             if RESTORE.replace(false) {
-                receiver.remove();
+                receiver.icon().remove();
                 registered = receiver.register(image.0, &applied);
                 last_registration = Instant::now();
             } else if registered && updated {
-                registered =
-                    unsafe { Shell_NotifyIconW(NIM_MODIFY, &receiver.tooltip(&applied)) }.as_bool();
+                registered = unsafe {
+                    Shell_NotifyIconW(
+                        NIM_MODIFY,
+                        &receiver.icon().tooltip(Receiver::text(&applied)),
+                    )
+                }
+                .as_bool();
             } else if last_registration.elapsed()
                 >= Duration::from_secs(if registered { 5 } else { 1 })
             {
@@ -484,9 +417,9 @@ impl Owner {
                     // NIM_MODIFY detects a vanished Explorer host even if it crashed
                     // before sending its replacement's TaskbarCreated notification.
                     registered =
-                        unsafe { Shell_NotifyIconW(NIM_MODIFY, &receiver.base()) }.as_bool();
+                        unsafe { Shell_NotifyIconW(NIM_MODIFY, &receiver.icon().base()) }.as_bool();
                 } else {
-                    receiver.remove();
+                    receiver.icon().remove();
                     registered = receiver.register(image.0, &applied);
                 }
             }

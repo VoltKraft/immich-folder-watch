@@ -29,6 +29,9 @@ on:
       - 'rust/audit/notices/**'
       - 'rust/toolchain-inputs.json'
       - 'tools/rust-qa/gui/**'
+      - 'tools/rust-qa/desktop-consumer/Cargo.*'
+      - 'tools/rust-qa/desktop-consumer/src/**'
+      - 'tools/rust-qa/desktop-consumer/graph.py'
       - 'tools/rust-qa/windows-cpu-paint/**'
       - 'tools/rust-qa/windows-gdi-present/dib_layout.rs'
       - 'tools/rust-qa/windows-gdi-present/gdi_build.py'
@@ -73,7 +76,7 @@ jobs:
         shell: bash
         run: bash tools/rust-qa/install-toolchain.sh "$NATIVE_TARGET"
 
-      - name: Compile the product desktop for the local x64 guest
+      - name: Compile the product desktop and its independent foundation consumer for the local x64 guest
         shell: pwsh
         run: |
           . ./tools/rust-qa/enter-windows-build.ps1 -Architecture x64
@@ -84,6 +87,13 @@ jobs:
         with:
           name: rust-prototype-desktop-windows-x64-${{ github.sha }}
           path: artifacts/rust/local-vm-inputs/prototype-desktop/
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-consumer-windows-x64-${{ github.sha }}
+          path: artifacts/rust/local-vm-inputs/desktop-consumer/
           if-no-files-found: error
           retention-days: 14
 

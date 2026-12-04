@@ -1,9 +1,9 @@
 //! Elect the prototype editor on the desktop session bus and integrate with an available SNI host.
 use crate::platform::{Command, Control};
+use desktop_tray::linux::{Watcher, menu as dbusmenu};
 use std::collections::HashMap;
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
-use std::sync::atomic::Ordering;
 use std::sync::mpsc::TrySendError;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -19,8 +19,6 @@ mod appearance;
 mod appearance_style;
 mod menu;
 mod notices;
-mod watcher;
-const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 const APP_PATH: &str = "/io/github/voltkraft/ImmichFolderWatch/Prototype";
 const INTERFACE: &str = "org.freedesktop.Application";
 type PlatformData = HashMap<String, OwnedValue>;
@@ -118,7 +116,7 @@ impl Item {
     async fn new_tool_tip(emitter: &SignalEmitter<'_>) -> zbus::Result<()>;
     #[zbus(property)]
     fn menu(&self) -> ObjectPath<'static> {
-        ObjectPath::from_static_str_unchecked(menu::PATH)
+        ObjectPath::from_static_str_unchecked(dbusmenu::PATH)
     }
     #[zbus(property)]
     fn item_is_menu(&self) -> bool {
@@ -139,7 +137,7 @@ pub(crate) struct Primary {
     appearance: std::sync::Arc<std::sync::Mutex<appearance::Appearance>>,
     last_appearance: Option<appearance::Appearance>,
     _appearance_monitor: Option<appearance::Monitor>,
-    watcher: watcher::Watcher,
+    watcher: Watcher,
     notices: notices::Notices,
     _connection: Connection,
 }
@@ -183,11 +181,11 @@ impl Primary {
         if state.1 != german {
             state.0 = state.0.wrapping_add(1);
             state.1 = german;
-            menu::language_changed(&self._connection, state.0);
+            dbusmenu::layout_changed(&self._connection, state.0);
         }
     }
     pub(crate) fn tray_available(&self) -> bool {
-        self.watcher.available.load(Ordering::Acquire)
+        self.watcher.available()
     }
 }
 
@@ -227,7 +225,7 @@ async fn election(
                 profile: profile.clone(),
             },
         )?
-        .serve_at(menu::PATH, menu::Menu(action.clone(), language.clone()))?
+        .serve_at(dbusmenu::PATH, menu::new(action.clone(), language.clone()))?
         .serve_at(ITEM_PATH, Item(action, tooltip.clone()))?
         .build()
         .await?;
@@ -276,7 +274,10 @@ async fn election(
     })
     .ok();
     let notices = notices::Notices::start(&connection, control.clone());
-    let watcher = watcher::Watcher::start(&connection, control, name).await;
+    let watcher = Watcher::start(&connection, name, move |_| {
+        let _ = control.send(Command::TrayStatusChanged);
+    })
+    .await;
     Ok(Some(Primary {
         tooltip,
         language,

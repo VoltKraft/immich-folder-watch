@@ -96,13 +96,14 @@ def configure_desktop(source, gui_registry, approved):
 
     # The ordinary desktop and product worker intentionally have different directory
     # sources. Even equal registry checksums may have different audited source filters.
-    config = desktop / ".cargo/config.toml"
-    config.parent.mkdir()
     if gui_registry.resolve(strict=True).is_relative_to(source):
         raise ValueError("Keep the GUI registry outside the first-party extraction")
-    config.write_text('[source.crates-io]\nreplace-with = "reviewed-gui"\n'
-                      '[source.reviewed-gui]\ndirectory = ' + json.dumps(str(gui_registry)) + '\n',
-                      encoding="utf-8", newline="\n")
+    for package in (desktop, source / "rust/desktop-tray"):
+        config = package / ".cargo/config.toml"
+        config.parent.mkdir()
+        config.write_text('[source.crates-io]\nreplace-with = "reviewed-gui"\n'
+                          '[source.reviewed-gui]\ndirectory = ' + json.dumps(str(gui_registry)) + '\n',
+                          encoding="utf-8", newline="\n")
     fonts = source / "tools/rust-qa/gui/artifacts/fonts"
     fonts.mkdir(parents=True)
     for name, asset in approved["fonts"].items():
@@ -121,7 +122,8 @@ def verify_metadata(source, target, directory):
                                     "--filter-platform", target], cwd=desktop)
     report = json.loads(data)
     packages = report["packages"]
-    local = {"immich-folder-watch-desktop": desktop, "desktop-lifecycle": source / "rust/crates/desktop-lifecycle"}
+    local = {"immich-folder-watch-desktop": desktop, "desktop-lifecycle": source / "rust/crates/desktop-lifecycle",
+             "desktop-tray": source / "rust/desktop-tray"}
     if target == "x86_64-unknown-linux-gnu":
         local["safe-fs"] = source / "rust/crates/safe-fs"
     local.update({name: source_profile.SOURCES / name for name in ("egui", "epaint", "unicode-bidi")})
@@ -140,7 +142,7 @@ def verify_metadata(source, target, directory):
     root = next(node for node in report["resolve"]["nodes"] if node["id"] == report["resolve"]["root"])
     dependencies = sorted(dep["name"] for dep in root["deps"])
     platform_deps = {"windows"} if target.endswith("-windows-msvc") else {"zbus", "safe_fs", "blocking"}
-    if not {"desktop_lifecycle", "eframe", "serde_json", *platform_deps} <= set(dependencies):
+    if not {"desktop_lifecycle", "desktop_tray", "eframe", "serde_json", *platform_deps} <= set(dependencies):
         raise ValueError("Incomplete native desktop dependency metadata")
     return {"packages": len(packages), "desktopLockSha256": lock_sha, "directDependencies": dependencies}
 

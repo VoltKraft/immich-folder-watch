@@ -688,6 +688,16 @@ name = "desktop-lifecycle"
 version = "0.0.0"
 
 [[package]]
+name = "desktop-tray"
+version = "0.0.0"
+dependencies = [
+ "async-io",
+ "futures-lite",
+ "windows",
+ "zbus",
+]
+
+[[package]]
 name = "dispatch"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1372,6 +1382,7 @@ dependencies = [
  "async-io",
  "blocking",
  "desktop-lifecycle",
+ "desktop-tray",
  "eframe",
  "futures-lite",
  "percent-encoding",

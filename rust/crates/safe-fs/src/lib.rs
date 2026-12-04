@@ -7,7 +7,7 @@
 
 use std::ffi::{OsStr, OsString};
 use std::fs::{File, FileTimes, Metadata};
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -647,6 +647,29 @@ impl VerifiedFile {
     /// Borrow the already selected file for streaming comparison.
     pub fn reader(&self) -> impl Read + Seek + '_ {
         &self.file
+    }
+
+    /// Append and flush one record through the verified file handle. The caller
+    /// exclusively owns the private directory, file contents and writer lock.
+    /// No pathname is reopened. A changed name, an extra link or an alias is
+    /// refused. An I/O error can leave a partial record for the caller to handle.
+    pub fn append_private_record(&self, bytes: &[u8]) -> io::Result<()> {
+        if !self.is_current_single_link()? {
+            return Err(denied("the private record file changed before append"));
+        }
+        let mut output = native::write_pinned(&self.file)?;
+        if FileIdentity::from_file(&output)? != self.identity() || !self.is_current_single_link()? {
+            return Err(denied(
+                "the opened private record file changed before append",
+            ));
+        }
+        output.seek(SeekFrom::End(0))?;
+        output.write_all(bytes)?;
+        output.sync_data()?;
+        if !self.is_current_single_link()? {
+            return Err(denied("the private record file changed during append"));
+        }
+        Ok(())
     }
 
     /// Observe a generation-bearing identity without opening the name again.

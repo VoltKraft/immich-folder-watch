@@ -15,6 +15,7 @@ path = "src/main.rs"
 
 [dependencies]
 desktop-lifecycle = { path = "../crates/desktop-lifecycle" }
+desktop-tray = { path = "../desktop-tray" }
 eframe = { version = "=0.37.0", default-features = false, features = ["accesskit", "clipboard", "wgpu_no_default_features"] }
 raw-window-handle = "=0.6.2"
 serde_json = "=1.0.154"

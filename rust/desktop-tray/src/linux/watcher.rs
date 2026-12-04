@@ -1,13 +1,15 @@
 //! Keep the primary's advertised tray availability tied to the real watcher owner.
-use super::{Command, Control, WATCHER};
+const WATCHER: &str = "org.kde.StatusNotifierWatcher";
 use futures_lite::{StreamExt, future};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 use zbus::{Connection, Task, fdo};
 
-pub(super) struct Watcher {
-    pub(super) available: Arc<AtomicBool>,
+/// Keeps the tray registration current across watcher ownership changes.
+/// Dropping the observer stops monitoring the session bus.
+pub struct Watcher {
+    available: Arc<AtomicBool>,
     _observer: Option<Task<()>>,
 }
 
@@ -131,23 +133,31 @@ async fn register(
     .await
 }
 
-fn publish(available: &AtomicBool, control: &Control, next: bool) {
+fn publish(available: &AtomicBool, changed: &impl Fn(bool), next: bool) {
     if available.swap(next, Ordering::AcqRel) != next {
-        // A full queue already has a GUI wake. The consumer reads this current
-        // value for every command, so a stale acknowledgement cannot overwrite it.
-        let _ = control.send(Command::TrayStatusChanged);
+        changed(next);
     }
 }
 
 impl Watcher {
-    pub(super) async fn start(
+    /// Returns the last confirmed registration result.
+    pub fn available(&self) -> bool {
+        self.available.load(Ordering::Acquire)
+    }
+
+    /// Register the calling application's service at the current watcher.
+    /// The callback first receives the initial result, then each transition.
+    pub async fn start(
         connection: &Connection,
-        control: Control,
         item_name: String,
+        changed: impl Fn(bool) + Send + Sync + 'static,
     ) -> Self {
         let available = Arc::new(AtomicBool::new(false));
-        let observer = Self::subscribe(connection, control, item_name, available.clone()).await;
+        let changed = Arc::new(changed);
+        let observer =
+            Self::subscribe(connection, item_name, changed.clone(), available.clone()).await;
         if let Err(error) = &observer {
+            changed(false);
             eprintln!("Tray watcher unavailable: {error}");
         }
         Self {
@@ -158,8 +168,8 @@ impl Watcher {
 
     async fn subscribe(
         connection: &Connection,
-        control: Control,
         item_name: String,
+        changed: Arc<impl Fn(bool) + Send + Sync + 'static>,
         available: Arc<AtomicBool>,
     ) -> zbus::Result<Task<()>> {
         let bus = fdo::DBusProxy::new(connection).await?;
@@ -177,6 +187,7 @@ impl Watcher {
         if let Registration::Observed(value) = first {
             available.store(value, Ordering::Release);
         }
+        changed(available.load(Ordering::Acquire));
         let client = connection.clone();
         Ok(connection.executor().spawn(
             async move {
@@ -202,20 +213,20 @@ impl Watcher {
                         } else {
                             FIRST_EXPORT_DELAY
                         };
-                        publish(&available, &control, false);
+                        publish(&available, changed.as_ref(), false);
                         observation =
                             register(&client, &bus, &mut changes, &item_name, retrying_owner)
                                 .await?;
                         publish(
                             &available,
-                            &control,
+                            changed.as_ref(),
                             matches!(observation, Registration::Observed(true)),
                         );
                     }
                 }
                 .await;
                 if let Err(error) = result {
-                    publish(&available, &control, false);
+                    publish(&available, changed.as_ref(), false);
                     eprintln!("Tray watcher observation ended: {error}");
                 }
             },

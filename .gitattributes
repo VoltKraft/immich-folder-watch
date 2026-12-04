@@ -23,6 +23,9 @@ rust/crates/ifw-persistence/tests/repair_clr_depth.tsv text eol=lf
 rust/**/*.rs text eol=lf
 rust/**/*.toml text eol=lf
 rust/Cargo.lock text eol=lf
+rust/desktop/Cargo.lock text eol=lf
+tools/rust-qa/desktop-consumer/Cargo.* text eol=lf
+tools/rust-qa/desktop-consumer/src/**/*.rs text eol=lf
 rust/toolchain-inputs.json text eol=lf
 tools/rust-qa/*.sh text eol=lf
 tools/rust-qa/legacy/licenses/* -text

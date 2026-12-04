@@ -13,6 +13,7 @@ WINDOWS_ONLY = {
     "rust/desktop/src/platform_windows/appearance.rs",
     "rust/desktop/src/platform_windows/instance.rs",
     "rust/desktop/src/platform_windows/tray.rs",
+    "rust/desktop-tray/src/windows.rs",
     WINDOWS_PATH,
     "rust/crates/safe-fs/src/windows.rs",
     "rust/crates/safe-fs/src/windows_private_directory.rs",
@@ -33,7 +34,9 @@ LINUX_ONLY = {
     "rust/desktop/src/platform_linux/appearance_style.rs",
     "rust/desktop/src/platform_linux/menu.rs",
     "rust/desktop/src/platform_linux/notices.rs",
-    "rust/desktop/src/platform_linux/watcher.rs",
+    "rust/desktop-tray/src/linux.rs",
+    "rust/desktop-tray/src/linux/menu.rs",
+    "rust/desktop-tray/src/linux/watcher.rs",
     "rust/apps/immich-folder-watch/src/linux_launch_path.rs",
     "rust/apps/immich-folder-watch/src/worker/legacy_import/linux.rs",
     "rust/apps/immich-folder-watch/src/linux_legacy.rs",
@@ -48,6 +51,7 @@ LINUX_ONLY = {
 }
 TRACKED = WINDOWS_ONLY | LINUX_ONLY | {
     SHARED_PATH,
+    "rust/desktop-tray/src/lib.rs",
     "rust/crates/ifw-http/src/local_time.rs",
     "rust/desktop/src/appearance.rs",
     "rust/apps/immich-folder-watch/src/storage_session/published_restart_tests.rs",
