@@ -320,3 +320,35 @@ guided desktop receipt over COM1. Find the per-worker results in
 `large-sync-inventory-previous.json` and `large-sync-inventory-current.json`.
 Check `inventoryComparisonAccepted`, normal guest shutdown and scratch cleanup
 in `installation.json`. Use a separate run for the 512-directory album comparison.
+
+## Album membership changed while Windows was offline
+
+Use the fresh encrypted local disk with the German Server 2025 x64 ISO,
+the archived Python runtime and the two verified portable packages.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$current_zip" "$current_receipt" "$new_output" \
+  --trial offline-membership --storage encrypted-local \
+  --membership-control "$zip_76d04ef" "$receipt_76d04ef"
+```
+
+In the standard account the [portable comparison](../../prototype/cold_album_membership.py)
+reopens two named albums after removing one membership on a private HTTP
+peer. It also checks a replaced local file, a recreated album, a profile
+from the previous worker, an incomplete inventory and a restored membership.
+For a locally uploaded photo it stops the watcher immediately after the album
+assignment. It compares both workers again after changing the membership.
+The [257-photo comparison](../../prototype/large_album_unassign.py) downloads
+the last photo in a second batch, stops the worker and changes its album
+membership. The next worker recovers that original and retains the other 256.
+The [desktop observer](offline_membership_ui.py) quits the ordinary editor
+and waits for its watcher to exit before changing the membership. On the
+next launch it reads the visible Overview, the recovery file's NTFS identity,
+the surviving local copy and its mapping.
+
+Compare `result.json` with `native-com1-result.json`. The report records both
+worker hashes, the job nonce, the album and asset IDs, and the original file
+hashes. The `desktop` section contains the two Overview reports, editor and
+watcher process IDs, and the recovery path relative to the first folder.
+Verify guest shutdown and disk, key and scratch cleanup in `installation.json`.

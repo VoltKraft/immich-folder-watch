@@ -29,8 +29,12 @@ GIB = 1024**3
 CONTROL_REVISIONS = {
     'album-control': '5b4bdbea2eba616ace125510d5477f28bc962ae0',
     'sync-inventory-control': '87319f0b31b6a504159f70854afac76ddefab77a',
+    'membership-control': '76d04ef1693c2d71f905807ea6b5e30d3d7b16e5',
 }
-INVENTORY_CONTROL_PACKAGE = '6afed69d6c71c885843b147c6865dbf39db16191d025be7284799b9b6fa7b984'
+CONTROL_PACKAGES = {
+    'sync-inventory-control': '6afed69d6c71c885843b147c6865dbf39db16191d025be7284799b9b6fa7b984',
+    'membership-control': '157bbbfbe92f2c58680c0737a8e5c53a560461231a1718b7d057fbaa582bb05c',
+}
 TMP = Path('/tmp')
 QA = HERE.parents[1] / 'prototype'
 PACKAGE_FILES = ('immich-folder-watch.exe', 'immich-folder-watch-worker.exe', 'REVISION.txt')
@@ -86,6 +90,22 @@ def answer(seed, compact):
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False):
     files = {}
+    if trial == 'offline-membership':
+        names = ('cold_album_membership.py', 'album_unassign.py', 'overlap_delete.py', 'sync_flow.py',
+                 'upload_new_stop.py', 'worker_flow.py', 'large_album_unassign.py', 'large_folder_deletion.py',
+                 'large_folder_moves.py', 'windows_editor.py', 'windows_guest.py',
+                 'shipping-handover/windows/launch_controls.ps1', 'shipping-handover/windows/missing_album.ps1')
+        folder = job/'tools/rust-qa/prototype'
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            target = folder/name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(QA/name, target)
+            files[target.relative_to(job).as_posix()] = bootstrap.digest(target)
+        for name in ('offline_membership.py', 'offline_membership_ui.py'):
+            shutil.copyfile(HERE/name, job/name)
+            files[name] = bootstrap.digest(job/name)
+        return files
     if trial == 'desktop-consumer':
         names = ('desktop-consumer/windows_trial.py', 'desktop-consumer/windows_trial.ps1',
                  'prototype/windows_tray.py', 'prototype/windows_guest.py', 'prototype/windows_editor.py',
@@ -155,7 +175,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('albumControl','syncInventoryControl','photoSha256','consumerSha256') if key in inputs})
+                                ('albumControl','syncInventoryControl','membershipControl','photoSha256','consumerSha256') if key in inputs})
 
 
 def add_worker_control(job, dirname, package, receipt_file, files):
@@ -163,7 +183,7 @@ def add_worker_control(job, dirname, package, receipt_file, files):
     revision = CONTROL_REVISIONS[dirname]
     if (receipt['revision'] != revision or bootstrap.digest(package) != receipt['packageSha256']
             or receipt['packageSha256'] != receipt['repeatSha256']
-            or dirname == 'sync-inventory-control' and receipt['packageSha256'] != INVENTORY_CONTROL_PACKAGE):
+            or dirname in CONTROL_PACKAGES and receipt['packageSha256'] != CONTROL_PACKAGES[dirname]):
         raise ValueError(f'{dirname} requires the original double-built {revision[:7]} Windows package.')
     old = job/dirname
     old.mkdir()
@@ -181,7 +201,7 @@ def add_worker_control(job, dirname, package, receipt_file, files):
 
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
-            consumer_build=None, inventory_control=None):
+            consumer_build=None, inventory_control=None, membership_control=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -259,6 +279,11 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             raise ValueError(f'The candidate must differ from the {dirname} package.')
         if inventory_control:
             control['nonce'] = secrets.token_hex(16)
+    if membership_control:
+        control = add_worker_control(job, 'membership-control', *membership_control, files)
+        if control['revision'] == inputs['revision']:
+            raise ValueError('The membership candidate must differ from its previous package.')
+        inputs['membershipControl'] = dict(control, nonce=secrets.token_hex(16))
     if trial in GUIDED_STAGES:
         inputs['shipping'] = shipping
     if trial in DEFERRED_OBSERVERS:
@@ -417,6 +442,8 @@ def validate_result(inputs, desktop, result):
         observer['verify'](result, inputs)
         if result['ui']['explorerPid'] != desktop['explorer'] or result['permissions']['private']['user'] != desktop['sid']:
             raise RuntimeError('The desktop consumer was not verified in the original Explorer session and profile.')
+    if inputs['trial'] == 'offline-membership':
+        runpy.run_path(str(HERE/'offline_membership.py'))['verify'](inputs, result)
     if inputs['trial'] in FIRST_LAUNCH:
         first, restarted = result['observations']
         original = first['snapshot']
@@ -503,7 +530,7 @@ def save_result(output, inputs, stats, details):
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     if ('albumControl' in inputs or 'syncInventoryControl' in inputs or inputs['trial'] in
-            ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer')):
+            ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer', 'offline-membership')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
@@ -846,7 +873,7 @@ def main():
     for name in ('windows_iso','python_zip','package','receipt','output'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--storage', choices=('qcow2','ram-zstd','encrypted-local'), default='qcow2')
-    parser.add_argument('--trial', choices=('connection-history','real-immich','desktop-consumer',*DEFERRED_OBSERVERS), default='connection-history')
+    parser.add_argument('--trial', choices=('connection-history','real-immich','desktop-consumer','offline-membership',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
@@ -855,6 +882,8 @@ def main():
                         help='Also exercise 512 and 513 album directories with 5b4bdbe and the current package')
     controls.add_argument('--sync-inventory-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
                           help='Compare 100,000 and 100,001 entries with 87319f0 and the current package on NTFS')
+    controls.add_argument('--membership-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                          help='Compare offline album membership with the original 76d04ef package on NTFS')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
@@ -865,6 +894,8 @@ def main():
         parser.error('Use --consumer-build with the desktop-consumer trial.')
     if (args.album_control or args.sync_inventory_control) and args.trial != 'guided-repeat':
         parser.error('The optional paired worker comparison requires --trial guided-repeat.')
+    if bool(args.membership_control) != (args.trial == 'offline-membership'):
+        parser.error('Use --membership-control with --trial offline-membership.')
     if args.trial in GUIDED_STAGES:
         storage = ('ram-zstd', 'encrypted-local') if args.trial == 'guided-repeat' else ('ram-zstd',)
         if not args.msi or not args.powershell or args.storage not in storage:
@@ -902,7 +933,7 @@ def main():
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
                 if args.trial in GUIDED_STAGES:
                     staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
-                previous = args.album_control or args.sync_inventory_control
+                previous = args.album_control or args.sync_inventory_control or args.membership_control
                 if previous:
                     with zipfile.ZipFile(previous[0]) as archive:
                         staging += 2*sum(archive.getinfo('immich-folder-watch-windows-x64/'+n).file_size
@@ -914,7 +945,8 @@ def main():
                 runpy.run_path(str(HERE/'https_disc.py'))['stage_video'](QA, args.video, output)
                 stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
-                             args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control)
+                             args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
+                             args.membership_control)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

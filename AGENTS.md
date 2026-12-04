@@ -125,7 +125,8 @@ check the original local file in recovery, edits through an open handle and
 the asset's surviving membership in another Immich album.
 For a membership change while the watcher is stopped, reopen the packaged
 [GNOME editor](tools/rust-qa/prototype/README.md#album-membership-changes-while-gnome-is-closed)
-and the local Windows editor. Compare the recovery file, the unaffected
+and the [local Windows editor](tools/rust-qa/windows-local/desktop-connection/README.md#album-membership-changed-while-windows-was-offline).
+Compare the recovery file, the unaffected
 album and the [cold-start controls](tools/rust-qa/prototype/cold_album_membership.py).
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)

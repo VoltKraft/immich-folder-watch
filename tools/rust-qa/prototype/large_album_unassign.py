@@ -104,7 +104,7 @@ def trial(worker, area, peer, case, preserve):
     peer.albums = {album.ALBUM: album.TITLE}
     peer.mutations, peer.originals, peer.pages, peer.details = [], [], [], []
     peer.assets = {album.photo(i): album.original(album.photo(i)) for i in range(album.BASE_COUNT)}
-    recovered = case == 'early' or (case in ('tail', 'held-writer') and not preserve)
+    recovered = case == 'early' or (case in ('tail', 'held-writer', 'cold') and not preserve)
     with ExitStack() as sessions:
         def watch():
             return sessions.enter_context(album.watch['monitoring'](argv, env))
