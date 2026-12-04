@@ -128,6 +128,10 @@ For a membership change while the watcher is stopped, reopen the packaged
 and the [local Windows editor](tools/rust-qa/windows-local/desktop-connection/README.md#album-membership-changed-while-windows-was-offline).
 Compare the recovery file, the unaffected
 album and the [cold-start controls](tools/rust-qa/prototype/cold_album_membership.py).
+On Linux, reopen the same [private ext4 image](tools/rust-qa/prototype/offline_membership_remount.py)
+after detaching and reattaching it. Compare the recovered inode and the surviving album.
+For [process loss before the recovery move](tools/rust-qa/prototype/offline_membership_interruption.py),
+compare the first two scans with the duplicate upload and album assignment at `5ec834d`.
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.

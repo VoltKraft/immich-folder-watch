@@ -805,7 +805,7 @@ the previous behavior. Both runs use a fresh GNOME session and isolated
 Immich 3.4.2.
 
 After the editor uploads one photo and downloads another, choose **Quit**.
-While the watcher is stopped, add the downloaded photo to a second album
+While the watcher is stopped, add the selected photo to a second album
 and remove it from the configured album through the Immich API. Reopen
 the editor. Check the Overview result, the file identity in the recovery
 directory, the surviving local photo and both server memberships. Reopen
@@ -823,6 +823,23 @@ directory and the verified Linux release assemblies.
 python3 -IB tools/rust-qa/prototype/cold_album_membership.py "$worker" \
   --previous-worker "$previous_worker" --output "$out/cold-album-membership.json"
 ```
+
+To check persistence across a native Linux unmount, run the following
+in a desktop session with UDisks and the ext4 tools. The trial creates a
+sparse image in `/tmp` and verifies its backing file and filesystem UUID
+before use. It detaches the image, changes the album at the private peer,
+then reattaches the image and compares the recovered inode and bytes.
+
+```sh
+python3 -IB tools/rust-qa/prototype/offline_membership_remount.py "$worker" \
+  --output "$out/offline-membership-ext4-remount.json"
+```
+
+The [process interruption trial](offline_membership_interruption.py) uses
+GDB on Linux x64 to stop its own disposable worker just before creating the
+recovery directory. Use `--previous` with `5ec834d` to reproduce a new
+upload and album assignment after the SQLite mark. The default expectation
+for a fixed worker is recovery of the original file with zero remote writes.
 
 ### Unnamed library mirror on GNOME
 
