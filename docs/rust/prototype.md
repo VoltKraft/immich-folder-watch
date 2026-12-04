@@ -9,6 +9,11 @@ desktop uses Vulkan and has been exercised in a native x64 GNOME Wayland
 session. Use a private test account on an isolated Immich server and synthetic
 media. Each platform archive includes the third-party notices.
 
+On a clean Windows x64 installation, install the x64 Microsoft Visual C++
+v14 Redistributable if the desktop reports a missing `VCRUNTIME140.dll`.
+Microsoft provides the current installer on its
+[Visual C++ Redistributable downloads page](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/).
+
 On first launch the desktop offers to import settings and sync history if it finds
 the installed .NET application’s profile. A fresh account opens a separate
 per-user prototype profile. After an import, the desktop opens the registered copy.
