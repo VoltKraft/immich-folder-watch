@@ -2,6 +2,26 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Try the local packages
+
+The two portable archives use product revision `c7e8505`. In this checkout
+they are under `artifacts/rust/prototype/c7e8505/`.
+
+| Desktop | Archive | Start after extracting the whole archive |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` |
+
+For a first test, open **Connection** and enter the isolated Immich server's
+HTTPS API URL and test key. Under **Folders**, add an empty test folder and
+choose **Upload new files**. Select **Save and apply**, wait for monitoring
+to start, then add a synthetic photo. Check its original in the selected
+Immich album. After quitting and reopening the desktop, check that it
+shows the same folder and last transfer time. The
+[operator guide](rust/prototype.md) covers Windows runtime prerequisites,
+[known limitations](rust/prototype.md#prototype-limitations) and the
+[switch from an installed .NET test profile](rust/prototype.md#switch-from-the-installed-net-application).
+
 ### Video upload over HTTPS
 
 On GNOME Shell 51.1 Wayland, the native `c7e8505` desktop sent a
