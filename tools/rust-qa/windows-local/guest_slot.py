@@ -1,8 +1,11 @@
 """Start one memory-limited local Windows test guest, including daemonized QEMU."""
+from contextlib import contextmanager
+import ctypes
 import fcntl
 import os
 from pathlib import Path
 import re
+import signal
 import subprocess
 
 
@@ -39,7 +42,8 @@ def validate(args):
             raise ValueError("QEMU FD set 0 is reserved for the local guest slot")
 
 
-def _run(qemu_args, *, cwd, check, slot):
+@contextmanager
+def _locked_args(qemu_args, slot):
     args = [os.fspath(value) for value in qemu_args]
     validate(args)
     # Keep one stable inode in the private VM directory across all starts. QEMU
@@ -50,12 +54,36 @@ def _run(qemu_args, *, cwd, check, slot):
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise RuntimeError("Another local Windows test guest holds the VM slot") from exc
-        return subprocess.run([*args, "-add-fd", f"fd={fd},set=0,opaque=ifw-guest-slot"],
-                              cwd=cwd, check=check, pass_fds=(fd,))
+        yield [*args, "-add-fd", f"fd={fd},set=0,opaque=ifw-guest-slot"], fd
     finally:
         # LOCK_UN would unlock the daemon's copy too. Closing only the launcher's
         # descriptor lets the kernel release the slot when the final owner exits.
         os.close(fd)
+
+
+def _run(qemu_args, *, cwd, check, slot):
+    with _locked_args(qemu_args, slot) as (args, fd):
+        return subprocess.run(args, cwd=cwd, check=check, pass_fds=(fd,))
+
+
+def bind_to_supervisor(parent):
+    """Call in the fork child before waiting for the supervisor to authorize execution."""
+    libc = ctypes.CDLL(None, use_errno=True)
+    if libc.prctl(1, signal.SIGKILL, 0, 0, 0) != 0:  # Linux PR_SET_PDEATHSIG
+        error = ctypes.get_errno()
+        raise OSError(error, os.strerror(error))
+    if os.getppid() != parent:
+        raise RuntimeError("The VM supervisor exited during fork.")
+
+
+def exec_foreground(qemu_args, *, cwd, slot=SLOT):
+    """Replace the bound child with QEMU so the same PID and death signal own the slot."""
+    if any(arg in ("-daemonize", "--daemonize") for arg in qemu_args):
+        raise ValueError("A supervisor-bound QEMU must stay in the foreground.")
+    with _locked_args(qemu_args, slot) as (args, fd):
+        os.chdir(cwd)
+        os.set_inheritable(fd, True)
+        os.execvp(args[0], args)
 
 
 def run(qemu_args, *, cwd, check=True):

@@ -50,24 +50,40 @@ def stop_group(handles):
     raise RuntimeError('A pinned guest process did not exit.')
 
 
-def guard(group, identity, lifetime, root, evidence):
+def guard(group, identity, lifetime, root, evidence, disk_fd=None, reserve=None, ready=None):
     with ExitStack() as stack:
-        handles = pin_group(group, identity, stack)
+        handles = [identity] if disk_fd is not None else pin_group(group, identity, stack)
         reason = None
         values = {}
         while reason is None:
-            ready, _, _ = select.select([identity, lifetime], [], [], .2)
-            if lifetime in ready:
+            events, _, _ = select.select([identity, lifetime], [], [], .2)
+            if lifetime in events:
                 reason = 'supervisor pipe closed'
-            elif identity in ready:
+            elif identity in events:
                 reason = 'launch helper exited'
             else:
-                memory = next(int(line.split()[1])*1024 for line in Path('/proc/meminfo').read_text().splitlines()
-                              if line.startswith('MemAvailable:'))
-                free = shutil.disk_usage(root).free
-                if memory < 4.8*1024**3 or free < 3.45*1024**3:
+                try:
+                    memory = next(int(line.split()[1])*1024 for line in Path('/proc/meminfo').read_text().splitlines()
+                                  if line.startswith('MemAvailable:'))
+                    free = shutil.disk_usage(root).free
+                    available_disk = None
+                    if disk_fd is not None:
+                        fs = os.fstatvfs(disk_fd)
+                        available_disk = fs.f_bavail * fs.f_frsize
+                except (OSError, ValueError, StopIteration) as error:
+                    reason = 'could not sample resource reserve'
+                    values = dict(error=str(error))
+                    continue
+                if available_disk is not None and available_disk < reserve:
+                    reason = 'local disk reserve'
+                    values = dict(freeDiskBytes=available_disk, reserveBytes=reserve)
+                elif memory < 4.8*1024**3 or free < 3.45*1024**3:
                     reason = 'host resource reserve'
                     values = dict(availableHostBytes=memory, freeTmpfsBytes=free)
+                elif ready is not None:
+                    os.write(ready, b'1')
+                    os.close(ready)
+                    ready = None
         ended, _, _ = select.select(handles, [], [], 0)
         if len(ended) == len(handles):
             return 0
@@ -83,4 +99,4 @@ def guard(group, identity, lifetime, root, evidence):
 
 if __name__ == '__main__':
     group, identity, lifetime = map(int, sys.argv[1:4])
-    sys.exit(guard(group, identity, lifetime, *map(Path,sys.argv[4:])))
+    sys.exit(guard(group, identity, lifetime, *map(Path,sys.argv[4:6]), *map(int,sys.argv[6:])))

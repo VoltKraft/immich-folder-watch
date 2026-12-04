@@ -17,8 +17,9 @@ SECRET = 'ifw-disposable-key'
 class _Disk:
     reserve_bytes = 8*GIB
 
-    def __init__(self, image, key, size):
+    def __init__(self, image, key, size, reserve_fd):
         self.image = image
+        self.reserve_fd = reserve_fd
         self.size = size
         self.max_file_bytes = size + GIB
         # Both descriptors belong to the supervisor. Children can normally close
@@ -57,6 +58,8 @@ def encrypted_disk(root, stats, *, size=42*GIB):
     try:
         with ExitStack() as stack:
             directory = Path(stack.enter_context(tempfile.TemporaryDirectory(prefix='ifw-encrypted-', dir=STORE)))
+            reserve_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+            stack.callback(os.close, reserve_fd)
             image = stack.enter_context(tempfile.TemporaryFile(dir=directory))
             key = os.memfd_create(SECRET, os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
             stack.callback(os.close, key)
@@ -67,7 +70,7 @@ def encrypted_disk(root, stats, *, size=42*GIB):
             os.lseek(key, 0, os.SEEK_SET)
             fcntl.fcntl(key, fcntl.F_ADD_SEALS,
                         fcntl.F_SEAL_WRITE | fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
-            disk = _Disk(image, key, size)
+            disk = _Disk(image, key, size, reserve_fd)
             stats.update(directory=str(directory), image=str(disk.image_path), filesystem=fs_type,
                          virtualBytes=size, maxFileBytes=disk.max_file_bytes, reserveBytes=disk.reserve_bytes,
                          keyStorage='sealed anonymous memfd')

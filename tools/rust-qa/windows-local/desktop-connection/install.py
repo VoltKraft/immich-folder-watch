@@ -9,6 +9,7 @@ from pathlib import Path
 import resource
 import runpy
 import secrets
+import select
 import shutil
 import signal
 import socket
@@ -312,29 +313,45 @@ def launch(root, iso, max_file, drive, trial, disk_options=()):
                      '-device','ide-cd,id=shipping-disc,drive=shipping,bus=ide.4'])
     # The supervisor owns this foreground helper and its private process group.
     # Losing the helper does not release the QEMU copy of the slot lock.
+    bound = bool(disk_options)
+    if bound:
+        parent = os.getpid()
+        lib = runpy.run_path(str(HERE.parent / 'guest_slot.py'))
+        gate, release = os.pipe()
     synced, ready = os.pipe()
     pid = os.fork()
     if pid == 0:
         os.close(synced)
         try:
+            if bound:
+                lib['bind_to_supervisor'](parent)
+                os.close(release)
             signal.signal(signal.SIGTERM, signal.SIG_DFL)
             signal.signal(signal.SIGINT, signal.SIG_DFL)
             os.setsid()
             os.write(ready, b'1')
             os.close(ready)
+            if bound:
+                if os.read(gate, 1) != b'1':
+                    raise RuntimeError('No resource guard authorized this guest.')
+                os.close(gate)
             # Only the main supervisor may hold the compressed service lease.
             os.closerange(3, os.sysconf('SC_OPEN_MAX'))
             _, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
             resource.setrlimit(resource.RLIMIT_FSIZE, (max_file, hard))
             bootstrap.guest_slot_path()
-            lib = runpy.run_path(str(HERE.parent / 'guest_slot.py'))
-            lib['run'](args, cwd=root)
+            if bound:
+                lib['exec_foreground'](args, cwd=root)
+            else:
+                runpy.run_path(str(HERE.parent / 'guest_slot.py'))['run'](args, cwd=root)
         except BaseException as exc:
             print(f'Could not finish the disposable QEMU process: {exc}', flush=True)
             os._exit(1)
         os._exit(0)
     os.close(ready)
-    return pid, synced
+    if bound:
+        os.close(gate)
+    return pid, synced, release if bound else None
 
 
 def exited(pid):
@@ -512,19 +529,40 @@ def starting_budget(root):
     return max_file
 
 
+def encrypted_headroom(root, staging=0):
+    """Reserve room for the guest and staging media when the disk lives on local storage."""
+    if (bootstrap.available() < int((4.8 + 2 + .75)*GIB) + staging
+            or shutil.disk_usage(root).free < int(3.45*GIB) + staging):
+        raise RuntimeError('Insufficient memory or tmpfs space for the desktop and its staging media.')
+
+
 @contextmanager
-def independent_guard(root, output, group):
+def independent_guard(root, output, group, disk=None):
     with ExitStack() as stack:
         identity = os.pidfd_open(group)
         stack.callback(os.close,identity)
         read, write = os.pipe()
         stack.callback(os.close,read)
-        proc = subprocess.Popen([sys.executable,'-IB',HERE/'reserve_watch.py',str(group),str(identity),str(read),
-                                 root,output/'resource-watcher-stop.json'],pass_fds=(read,identity))
+        lease = stack.enter_context(os.fdopen(write, 'wb', buffering=0))
+        args = [sys.executable,'-IB',HERE/'reserve_watch.py',str(group),str(identity),str(read),
+                root,output/'resource-watcher-stop.json']
+        fds = [read,identity]
+        if disk is not None:
+            receipt, ready = os.pipe()
+            stack.callback(os.close,receipt)
+            fds.extend([disk.reserve_fd,ready])
+            args.extend(map(str,(disk.reserve_fd,disk.reserve_bytes,ready)))
         try:
+            proc = subprocess.Popen(args,pass_fds=fds)
+        finally:
+            if disk is not None:
+                os.close(ready)
+        try:
+            if disk is not None and (not select.select([receipt],[],[],5)[0] or os.read(receipt,1) != b'1'):
+                raise RuntimeError('The independent disk and memory guard did not confirm the reserve.')
             yield proc
         finally:
-            os.close(write)
+            lease.close()
             try:
                 proc.wait(timeout=3)
             except subprocess.TimeoutExpired:
@@ -533,14 +571,17 @@ def independent_guard(root, output, group):
 
 
 def observe(root, output, iso, inputs, stats, requested, backend):
-    max_file = starting_budget(root)
+    encrypted = stats['storage'] == 'encrypted-local'
     drive = 'format=qcow2,file=system.qcow2'
     disk_options = ()
-    if stats['storage'] == 'encrypted-local':
+    if encrypted:
+        encrypted_headroom(root)
         drive = backend.drive
         disk_options = backend.qemu_args
         max_file = backend.max_file_bytes
-    elif backend is not None:
+    else:
+        max_file = starting_budget(root)
+    if backend is not None and not encrypted:
         nbd = 'file.driver=nbd,file.server.type=unix,file.server.path=' + str(backend.socket_path)
         info = subprocess.check_output(['qemu-img','info','--output=json','--image-opts','driver=raw,'+nbd],text=True)
         if json.loads(info)['virtual-size'] != 42*GIB:
@@ -550,11 +591,15 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                  imageIndex=2, compact=stats['storage'] == 'qcow2', minHostAvailable=bootstrap.available(),
                  minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
     started = time.monotonic()
-    pid, channel = launch(root, iso, max_file, drive, inputs['trial'], disk_options)
+    early = ExitStack()
+    pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options)
     try:
-        with os.fdopen(channel,'rb') as handoff:
+        with (os.fdopen(release,'wb',buffering=0) if encrypted else nullcontext()) as start, os.fdopen(channel,'rb') as handoff:
             if handoff.read(1) != b'1':
                 raise RuntimeError('The launch helper did not acquire its process group.')
+            if encrypted:
+                guard = early.enter_context(independent_guard(root, output, pid, backend))
+                start.write(b'1')
         while not (root / 'monitor.sock').exists():
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -563,7 +608,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
             time.sleep(.2)
         with ExitStack() as stack, (output/'resources.jsonl').open('x') as history:
             monitor = Monitor(root, output, stack)
-            guard = stack.enter_context(independent_guard(root, output, pid)) if backend is not None else None
+            if not encrypted:
+                guard = stack.enter_context(independent_guard(root, output, pid)) if backend is not None else None
             next_log, next_screen, stop = 0, 0, None
             result = None
             while True:
@@ -719,7 +765,10 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                         pass
                 time.sleep(.5)
     finally:
-        stop_group(pid)
+        try:
+            stop_group(pid)
+        finally:
+            early.close()
         stats['elapsedSeconds'] = round(time.monotonic()-started,1)
         if not stats.get('uiResultAccepted'):
             try:
@@ -777,7 +826,18 @@ def main():
             print(f'New scratch: {root}', flush=True)
             stats['scratch'] = name
             iso = args.windows_iso.resolve(strict=True)
-            starting_budget(root)
+            if args.storage == 'encrypted-local':
+                with zipfile.ZipFile(args.package) as archive:
+                    application = sum(archive.getinfo('immich-folder-watch-windows-x64/'+n).file_size
+                                      for n in PACKAGE_FILES)
+                if args.consumer_build:
+                    application += (args.consumer_build/'job-notebook.exe').stat().st_size
+                # Source files coexist with their generated DVDs. Scripts, firmware,
+                # screenshots and the optional exchange volume use the margin.
+                staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
+                encrypted_headroom(root, staging)
+            else:
+                starting_budget(root)
             if args.video:
                 runpy.run_path(str(HERE/'https_disc.py'))['stage_video'](QA, args.video, output)
                 stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
