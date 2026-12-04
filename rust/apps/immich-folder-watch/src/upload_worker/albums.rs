@@ -4,8 +4,9 @@ use super::*;
 use ifw_persistence::SyncEntry;
 use std::fs::File;
 
+#[derive(Clone)]
 pub(super) struct ObservedFolder {
-    pin: File,
+    pin: Arc<File>,
     id: [u8; 24],
 }
 
@@ -17,7 +18,7 @@ impl ObservedFolder {
             ));
         }
         Ok(Self {
-            pin,
+            pin: Arc::new(pin),
             id: dir.directory_identity()?.to_bytes(),
         })
     }
@@ -29,24 +30,64 @@ fn name(folder: &Path) -> Result<&str, Failure> {
         .ok_or_else(|| problem("album directory has no Unicode name"))
 }
 
+pub(super) type Folders = HashMap<PathBuf, ObservedFolder>;
+
 pub(super) fn observe(
     root: &Directory,
     filter: &Filter,
-) -> Result<HashMap<PathBuf, ObservedFolder>, Failure> {
+    previous: Option<&Folders>,
+) -> io::Result<Option<Folders>> {
+    match observe_all(root, filter, previous) {
+        Ok(directories) => Ok(Some(directories)),
+        Err(error) if handle_limit(&error) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn handle_limit(error: &io::Error) -> bool {
+    #[cfg(target_os = "linux")]
+    let limited = matches!(error.raw_os_error(), Some(23 | 24)); // ENFILE, EMFILE
+    #[cfg(windows)]
+    let limited = matches!(error.raw_os_error(), Some(4 | 8 | 14 | 1450 | 1816));
+    limited
+}
+
+fn observe_all(
+    root: &Directory,
+    filter: &Filter,
+    previous: Option<&Folders>,
+) -> io::Result<Folders> {
+    let prior_ids: HashMap<_, _> = previous
+        .into_iter()
+        .flat_map(|folders| folders.values())
+        .map(|folder| (folder.id, folder))
+        .collect();
     let mut directories = HashMap::new();
+    let mut additional_pin = None;
     for entry in root.entries(SCAN_LIMIT)? {
         let path = PathBuf::from(entry.name);
         if entry.kind != EntryKind::Directory || !filter.permits_album_directory(&path) {
             continue;
         }
-        if directories.len() >= 512 {
-            return Err(problem(
-                "too many first-level album directories for live identity observation",
-            ));
+        let folder = root.open_directory(path.as_os_str())?;
+        if let Some(&prior) = prior_ids.get(&folder.directory_identity()?.to_bytes())
+            && folder.matches_observation(&prior.pin)?
+        {
+            directories.insert(path, prior.clone());
+            continue;
         }
         let pin = root.observe_child_directory(path.as_os_str())?;
-        let folder = root.open_directory(path.as_os_str())?;
-        directories.insert(path, ObservedFolder::from_pin(&folder, pin)?);
+        let observation = ObservedFolder::from_pin(&folder, pin)?;
+        additional_pin = Some(Arc::clone(&observation.pin));
+        directories.insert(path, observation);
+    }
+    if let Some(pin) = additional_pin {
+        // Keep working room for the HTTP client, SQLite and transient filesystem
+        // handles before committing a larger set of long-lived witnesses. On
+        // exhaustion this entire provisional snapshot is dropped.
+        let _headroom: Vec<_> = (0..32)
+            .map(|_| pin.try_clone())
+            .collect::<io::Result<_>>()?;
     }
     Ok(directories)
 }
@@ -60,6 +101,86 @@ fn matches_current(root: &Directory, name: &Path, pin: &File) -> io::Result<bool
 }
 
 impl Source {
+    pub(super) fn still_observes_folder(&self, root: &Directory, path: &Path) -> io::Result<bool> {
+        let Some(old) = self.folders.as_ref().and_then(|folders| folders.get(path)) else {
+            return Ok(false);
+        };
+        match matches_current(root, path, &old.pin) {
+            Err(error) if handle_limit(&error) => Ok(false),
+            result => result,
+        }
+    }
+
+    /// Release displaced witnesses only after their local ownership has been
+    /// revoked. A witness still present elsewhere in this root can qualify a
+    /// later rename. No remote change follows from this read-only inventory.
+    pub(super) fn release_displaced_folders(
+        &mut self,
+        root: &Directory,
+        storage: &StorageHandle,
+    ) -> Result<(), Failure> {
+        let Some(old) = &mut self.folders else {
+            return Ok(());
+        };
+        let mut present = HashSet::new();
+        let mut inspect = || -> io::Result<_> {
+            for entry in root.entries(SCAN_LIMIT)? {
+                if entry.kind == EntryKind::Directory
+                    && self.filter.permits_album_directory(Path::new(&entry.name))
+                {
+                    present.insert(
+                        root.open_directory(&entry.name)?
+                            .directory_identity()?
+                            .to_bytes(),
+                    );
+                }
+            }
+            Ok(())
+        };
+        let complete = match inspect() {
+            Ok(()) => true,
+            Err(error) if handle_limit(&error) => false,
+            Err(error) => return Err(error.into()),
+        };
+        let mut displaced = HashSet::new();
+        for (path, old) in old.iter() {
+            if !present.contains(&old.id)
+                && (complete || Directory::observation_is_unlinked(&old.pin)?)
+            {
+                displaced.insert(path.clone());
+            }
+        }
+        if displaced.is_empty() {
+            return Ok(());
+        }
+        for path in &displaced {
+            if let Some(directory) = path.to_str()
+                && let Some(id) = committed(storage.try_get_owned_album(
+                    &self.albums,
+                    self.mapping.clone(),
+                    directory.into(),
+                ))?
+            {
+                let revoked = committed(storage.try_remove_owned_album(
+                    &self.albums,
+                    self.mapping.clone(),
+                    directory.into(),
+                    id,
+                ))?;
+                if !revoked {
+                    return Err(problem(
+                        "album ownership changed while retiring a displaced directory; its witness was retained",
+                    ));
+                }
+            }
+        }
+        old.retain(|path, _| !displaced.contains(path));
+        self.server_folders
+            .retain(|_, path| !displaced.contains(path));
+        self.rebaseline_album_folders = true;
+        Ok(())
+    }
+
     pub(super) async fn manage_folders(
         &mut self,
         http: &AccessHttp<'_>,
@@ -67,8 +188,8 @@ impl Source {
         root: &Directory,
         remote: &[(String, String)],
         report: &mut ScanReport,
+        mut current: Folders,
     ) -> Result<Option<HashMap<PathBuf, ObservedFolder>>, Failure> {
-        let mut current = observe(root, &self.filter)?;
         let Some(mut before) = self.folders.take() else {
             self.folders = Some(current);
             return Ok(None);
@@ -223,7 +344,10 @@ impl Source {
             .map(|path| self.path_key(&path))
             .collect();
         for (path, selected) in current.iter() {
-            if old.contains_key(path)
+            // After a gap, establish a fresh baseline for new names without
+            // manufacturing a former handle or creating an owned remote album.
+            if self.rebaseline_album_folders
+                || old.contains_key(path)
                 || carried.contains(path)
                 || remote_directories.contains(&self.path_key(path))
             {
@@ -236,7 +360,6 @@ impl Source {
             if let Some(id) = http.create_owned_album(target).await? {
                 changed = true;
                 if matches_current(root, path, &selected.pin)? {
-                    let pin = selected.pin.try_clone()?;
                     committed(storage.try_save_owned_album(
                         &self.albums,
                         self.mapping.clone(),
@@ -245,13 +368,7 @@ impl Source {
                     ))?;
                     // This very directory received the lease. A partial
                     // post-create listing must retain its identity as well.
-                    old.insert(
-                        path.clone(),
-                        ObservedFolder {
-                            pin,
-                            id: selected.id,
-                        },
-                    );
+                    old.insert(path.clone(), selected.clone());
                     self.server_folders.insert(id, path.clone());
                     self.album_names
                         .insert(self.path_key(path), Some(target.into()));

@@ -23,7 +23,7 @@ def start_library(ui, media, url, key):
     return chooser, ui.wait(ui.watcher, 'started the library mirror watcher')
 
 
-def verify(app, ui, media, profile, api, token, key, activity_case=None):
+def verify(app, ui, media, profile, api, token, key, activity_case=None, *, many_folders=False):
     headers = {'x-api-key': key}
     version = api.call('GET', '/server/version', headers=headers)
     assert (version['major'], version['minor'], version['patch']) == (3, 4, 2)
@@ -75,6 +75,12 @@ def verify(app, ui, media, profile, api, token, key, activity_case=None):
         return result
 
     assert not list(media.iterdir())
+    directory_ids = {}
+    if many_folders:
+        for folder in [f'Event-{i:03d}' for i in range(512)] + [album]:
+            path = media / folder
+            path.mkdir()
+            directory_ids[folder] = path.stat().st_ino
     verify_server(downloads)
     with observe_transfers(api, assigned=activity.assigned if activity else None) as (url, transfers, reads):
         chooser, worker = start_library(ui, media, url, key)
@@ -131,6 +137,9 @@ def verify(app, ui, media, profile, api, token, key, activity_case=None):
         assert local == {**download_files, **local_files}
         assert {p.relative_to(media) for p in media.rglob('*.png')} == set(files)
         checked = {}
+        if many_folders:
+            assert {p.name: p.stat().st_ino for p in media.iterdir() if p.is_dir()} == directory_ids
+            checked['originalDirectoryCount'] = len(directory_ids)
         if activity:
             checked['transferActivity'] = activity.check_restarted(ui, media, api, headers, transfers, rows, clock)
             ui.click('Quit')

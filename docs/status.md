@@ -2,6 +2,23 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Bidirectional mirrors with more than 512 direct folders
+
+The archived Linux x64 package `5b4bdbe` stopped its entire mirror before
+the first transfer at 513 eligible direct subfolders. The shipping 3.0.4
+worker assemblies uploaded the root photo and downloaded an unassigned
+original with the same 513 folders. With one empty directory removed the
+Rust package also completed both transfers. See
+`artifacts/rust/prototype/5b4bdbe/checks/large-album-directories-control.json`.
+
+A second [worker fixture](../tools/rust-qa/prototype/large_album_directories.py)
+includes an original in the last album directory. The old package uploaded
+one photo and downloaded both originals at 512, then recorded zero requests
+and zero mappings at 513. The updated Linux worker builds with the frozen
+workspace. The next check is the same comparison with the packaged x64
+workers and the ordinary GNOME editor. See
+`artifacts/rust/prototype/5b4bdbe/checks/large-album-directory-worker.json`.
+
 ### Import again after returning to installed WPF on Windows x64
 
 The local Windows Server 2025 x64 desktop ran the `5b4bdbe` archive

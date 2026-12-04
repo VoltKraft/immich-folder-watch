@@ -37,8 +37,13 @@ def main():
         with tempfile.TemporaryDirectory(dir=work, prefix='case-') as tmp:
             out = Path(tmp) / 'result.json'
             print('IFW-CORE CASE ' + case, flush=True)
-            if case in ('watch', 'stop', 'connection-history', 'connection-stop', 'connection-deadline'):
-                if case.startswith('connection-'):
+            if case in ('watch', 'stop', 'connection-history', 'connection-stop', 'connection-deadline', 'large-album-directories'):
+                if case == 'large-album-directories':
+                    source = Path(tmp) / 'albums'
+                    source.mkdir()
+                    script = disc / 'large_album_directories.py'
+                    sys.argv = [str(script), str(worker), '--temp-root', str(source), '--output', str(out)]
+                elif case.startswith('connection-'):
                     script = disc / (case.replace('-', '_') + '.py')
                     sys.argv = [str(script), str(worker), '--output', str(out)]
                 else:
@@ -49,7 +54,10 @@ def main():
                     sys.argv.append('--previous')
                 runpy.run_path(str(script), run_name='__main__')
                 result = json.loads(out.read_bytes())
-                if case.startswith('connection-'):
+                if case == 'large-album-directories':
+                    assert not any(source.iterdir()), 'The NTFS fixture left a synthetic profile or media behind.'
+                    result['tempRemoved'] = True
+                if case.startswith('connection-') or case == 'large-album-directories':
                     result['case'] = case
                 assert result['case'] == case
                 if case != 'connection-deadline':

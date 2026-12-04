@@ -357,11 +357,18 @@ impl Source {
         // cannot be treated as a newly created local album afterwards.
         let mut eligible = eligible;
         if eligible && self.folders.is_none() {
-            match super::super::albums::observe(&inventory.root, &self.filter) {
-                Ok(folders) => self.folders = Some(folders),
+            match super::super::albums::observe(&inventory.root, &self.filter, None) {
+                Ok(Some(folders)) => self.folders = Some(folders),
+                Ok(None) => {
+                    eligible = false;
+                    report.error(
+                        &self.path,
+                        "not enough file handles to verify the previous album directory",
+                    );
+                }
                 Err(error) => {
                     eligible = false;
-                    report.error(&self.path, &error.message);
+                    report.error(&self.path, &error.to_string());
                 }
             }
         }

@@ -741,6 +741,33 @@ report four unchanged files and repeat zero original-file requests. The
 receipt includes the SQLite rows, transfer clock, local file identities
 and server membership after the second normal exit.
 
+Use `--library-mirror many-folders` to start the same GNOME flow with 513
+existing direct subfolders. The test compares the directory identities
+before the first launch and after restart as well as all four transfers.
+
+For the worker comparison, run the archived package and the candidate
+against the same loopback fixture on each native x64 filesystem.
+
+```sh
+python3 -B tools/rust-qa/prototype/large_album_directories.py \
+  "$previous/immich-folder-watch-worker" --previous --output "$out/previous.json"
+python3 -B tools/rust-qa/prototype/large_album_directories.py \
+  "$bin/immich-folder-watch-worker" --output "$out/candidate.json"
+```
+
+The `5b4bdbe` worker transfers a root photo and two remote originals at
+512 directories. At 513, its first scan fails before any transfer. The
+candidate must complete both scans. While it watches the larger mirror,
+create, rename and remove one additional directory. The fixture compares
+the Immich album ID through each change and reopens the original three
+file mappings after restart.
+
+On Linux, add `--low-handles` to constrain only the worker process. Check
+unassigned transfers during the shortage and the later album download. The
+live replacement case also removes an independent album from the server,
+restores handle capacity and follows the original owned directory through
+a rename in the same watcher.
+
 ### Album names when adding a folder
 
 Run the ordinary GNOME editor against a new disposable Immich instance. Use

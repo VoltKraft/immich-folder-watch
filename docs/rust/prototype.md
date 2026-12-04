@@ -733,8 +733,12 @@ trash until the watcher has seen it there. If the photo has already been
 permanently deleted and Immich returns HTTP 404 for its ID, the prototype
 keeps the local copy and its database mapping.
 
-A source that maps subfolders to albums accepts up to 512 eligible immediate
-subdirectories. The combined remote inventory allows 100,000 entries and
+A bidirectional source with an empty album name can synchronize more than
+512 direct subfolders. The worker keeps an open handle for each observed
+album directory so it can recognize the original after a rename. If the
+operating system cannot supply enough handles, the worker defers album
+changes and retries on a later scan. Unassigned photos in the root can
+still transfer. The combined remote inventory allows 100,000 entries and
 64 MiB of estimated record data per pass. The first 16 sources can request
 native filesystem wakeups. Every configured folder participates in periodic
 scans. Some scan totals and

@@ -1290,6 +1290,36 @@ impl Source {
         report: &mut ScanReport,
     ) -> Result<bool, Failure> {
         let directories = &mut inventory.directories;
+        let current = if (allow_changes || self.folder_handles_limited)
+            && directories.unusable_ids.is_empty()
+        {
+            let current = albums::observe(&inventory.root, &self.filter, self.folders.as_ref())?;
+            self.folder_handles_limited = current.is_none();
+            if self.folder_handles_limited {
+                self.release_displaced_folders(&inventory.root, storage)?;
+            }
+            current
+        } else {
+            None
+        };
+        if self.folder_handles_limited {
+            // Preserve the last complete observations and their album IDs. A
+            // partial pass cannot recognize a moved or replaced album directory.
+            self.suspended_album_names
+                .get_or_insert_with(|| std::mem::take(&mut self.album_names));
+            self.album_names.clear();
+            for (id, path) in &directories.by_id {
+                let key = self.path_key(path);
+                if self.server_folders.get(id) == Some(path)
+                    && let Some(Some(name)) = directories.names.get(&key)
+                    && self.still_observes_folder(&inventory.root, path)?
+                {
+                    self.album_names.insert(key, Some(name.clone()));
+                }
+            }
+            report.deferred(&self.path, "not enough file handles to verify all album folders; album changes are deferred while unassigned photos and verified albums can still sync");
+            return Ok(false);
+        }
         if !directories.unusable_ids.is_empty()
             || self.suspended_album_names.is_some() && !allow_changes
         {
@@ -1311,9 +1341,16 @@ impl Source {
         if let Some(previous) = &mut self.suspended_album_names {
             std::mem::swap(previous, &mut self.album_names);
         }
-        let previous_folders = if allow_changes {
+        let previous_folders = if let Some(current) = current {
             match self
-                .manage_folders(http, storage, &inventory.root, &inventory.albums, report)
+                .manage_folders(
+                    http,
+                    storage,
+                    &inventory.root,
+                    &inventory.albums,
+                    report,
+                    current,
+                )
                 .await
             {
                 Ok(previous) => previous,
@@ -1345,6 +1382,9 @@ impl Source {
                 return Ok(true);
             }
             self.folders = after;
+        }
+        if allow_changes {
+            self.rebaseline_album_folders = false;
         }
         self.suspended_album_names = None;
         self.server_folders = std::mem::take(&mut directories.by_id);
@@ -1404,6 +1444,7 @@ impl Source {
             complete,
             ..
         } = inventory;
+        let allow_changes = allow_changes && !self.folder_handles_limited;
         let flat_album = if complete && flat_found {
             albums
                 .iter()

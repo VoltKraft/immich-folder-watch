@@ -958,7 +958,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                     elif library_mirror:
                         import gnome_library_mirror
                         activity = library_mirror if library_mirror in ('activity', 'activity-control') else None
-                        result = gnome_library_mirror.verify(app, ui, media, profile, api, login_token, api_key, activity)
+                        result = gnome_library_mirror.verify(app, ui, media, profile, api, login_token, api_key,
+                                                             activity, many_folders=library_mirror == 'many-folders')
                     elif named_mirror:
                         import gnome_named_mirror
                         result = gnome_named_mirror.verify(app, ui, media, profile, api, login_token, api_key, named_mirror)
@@ -1484,7 +1485,7 @@ def main():
                             help='observe the account transfer time after an accepted upload with a refused mapping')
     real_cases.add_argument('--library-mirror', nargs='?', const='ordinary',
                             choices=('ordinary', 'reserved', 'reserved-control', 'separators', 'separators-control',
-                                     'activity', 'activity-control'),
+                                     'activity', 'activity-control', 'many-folders'),
                             help='sync the Immich library through a GNOME restart with the selected album titles')
     real_cases.add_argument('--named-mirror', choices=('explained', 'checkbox-control', 'linux-backslash',
                                                        'linux-backslash-control'),

@@ -26,6 +26,12 @@ python3 -B "$core/trial.py" "$scratch" "$current_package" "$current_receipt" "$n
 
 For connectivity history, select `--case connection-history`. Use the 8a37872 package with `--previous` to observe the former behavior. Add `--case connection-stop` to check a ping when an upload is still in progress. On the current package, `--case connection-status` also checks an unanswered ping without a concurrent upload. Use `--case connection-deadline` for the first endpoint timeout, fallback timeout and immediate transport failure.
 
+For a library mirror with many local album directories, submit
+`--case large-album-directories --previous` with the original `5b4bdbe`
+package. Submit the same case with the corrected package and omit
+`--previous`. Compare the transfers with 512 and 513 directories, the
+recorded album ownership and the result of reopening the profile.
+
 Each job has its own read-only DVD digest and temporary profiles. The host writes the exact fixture and worker digests to inputs.json. It saves the selected JSON results and serial output only after the guest job has exited. Once all selected jobs have exited, request a shutdown, wait for the installer command to exit, then collect the process, QMP and resource receipts. The cleanup command verifies the free VM slot and standalone scratch disk before releasing the entire task directory, including its answer file and guest credential.
 
 ```sh

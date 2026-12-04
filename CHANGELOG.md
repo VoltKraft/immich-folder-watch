@@ -66,6 +66,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Bidirectional Rust mirrors with more than 512 direct subfolders can synchronize photos in the root and their albums.
 - The Rust worker can monitor **Upload new files** folders with more than 100,000 entries. Its final scan can save a late arrival for the next start even when most files in the folder are excluded.
 - The Rust worker can scan large **Upload all** folders even when more than 100,000 directory entries are present. It reconciles large existing sync histories in small pages and allows newly discovered photos to settle after a long first scan.
 - Undo in the Rust folder editor keeps each folder's own text history after another folder is removed. An undone album edit can no longer send a surviving folder's photos to the removed folder's album.
