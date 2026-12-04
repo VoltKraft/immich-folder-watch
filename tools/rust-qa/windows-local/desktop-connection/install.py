@@ -1,4 +1,4 @@
-"""Install a fresh compact Desktop Experience guest and collect one ordinary editor trial."""
+"""Install a fresh Desktop Experience guest and collect an ordinary editor trial."""
 import argparse
 import base64
 from contextlib import contextmanager, ExitStack, nullcontext
@@ -30,6 +30,9 @@ QA = HERE.parents[1] / 'prototype'
 PACKAGE_FILES = ('immich-folder-watch.exe', 'immich-folder-watch-worker.exe', 'REVISION.txt')
 UI_FILES = ('windows_editor.py', 'worker_flow.py', 'shipping-handover/windows/connection_history_ui.py',
             'shipping-handover/windows/connection_history_ui.ps1')
+IMMICH_FILES = ('windows_editor.py', 'windows_guest.py', 'shipping-handover/windows/real_immich_guest.py',
+                'shipping-handover/windows/real_immich.ps1', 'shipping-handover/windows/launch_controls.ps1',
+                'shipping-handover/windows/first_immich_controls.ps1')
 
 
 def write_json(path, value):
@@ -64,14 +67,17 @@ def answer(seed, compact):
     (seed / 'logon.txt').write_text(standard, encoding='ascii')
 
 
-def observer_files(job):
+def observer_files(job, trial, output):
     files = {}
-    for source in UI_FILES:
+    for source in IMMICH_FILES if trial == 'real-immich' else UI_FILES:
         name = 'tools/rust-qa/prototype/' + source
         destination = job / name
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(QA / source, destination)
         files[name] = bootstrap.digest(destination)
+    if trial == 'real-immich':
+        shutil.copyfile(output / 'sample.png', job / 'sample.png')
+        files['sample.png'] = bootstrap.digest(job / 'sample.png')
     return files
 
 
@@ -80,7 +86,14 @@ def make_dvd(path, label, directory):
                     '-o', path, directory], check=True)
 
 
-def prepare(root, iso, python, package, receipt_file, mode):
+def manifest(inputs, files):
+    return dict(mode=inputs['trial'], sourceRevision=inputs['revision'],
+                packageSha256=inputs['packageSha256'],
+                packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
+                files=files)
+
+
+def prepare(root, iso, python, package, receipt_file, mode, trial, output):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -113,15 +126,21 @@ def prepare(root, iso, python, package, receipt_file, mode):
                 imports[name] = [line.split(': ', 1)[1] for line in pe.splitlines() if 'DLL Name:' in line]
     if (app / 'REVISION.txt').read_text().strip() != receipt['revision']:
         raise ValueError('Different source revision in the package.')
-    files.update(observer_files(job))
-    write_json(job / 'manifest.json', {'files': files})
+    if trial == 'real-immich':
+        (output / 'sample.png').write_bytes(runpy.run_path(str(QA / 'immich_server.py'))['png']())
+    files.update(observer_files(job, trial, output))
+    inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
+                  files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
+                  nativeImports=imports)
+    write_json(job / 'manifest.json', manifest(inputs, files))
+    inputs['manifestSha256'] = bootstrap.digest(job / 'manifest.json')
     make_dvd(root / 'job.iso', 'IFWGUIJOB', job)
+    inputs['observerDiscSha256'] = bootstrap.digest(root / 'job.iso')
     shutil.rmtree(job)
     if mode == 'qcow2':
         subprocess.run(['qemu-img', 'create', '-f', 'qcow2', root / 'system.qcow2', '42G'], check=True)
     shutil.copyfile(bootstrap.FIRMWARE / 'OVMF_VARS_4M.qcow2', root / 'uefi.qcow2')
-    return dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], files=files,
-                isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA, nativeImports=imports)
+    return inputs
 
 
 class Monitor(bootstrap.Monitor):
@@ -136,7 +155,7 @@ class Monitor(bootstrap.Monitor):
         assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
 
 
-def launch(root, iso, max_file, drive):
+def launch(root, iso, max_file, drive, trial):
     name = 'ifw-desktop-connection'
     args = ['qemu-system-x86_64', '-name', name, '-nodefaults', '-no-user-config',
             '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
@@ -156,6 +175,9 @@ def launch(root, iso, max_file, drive):
             '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
             '-mon', 'chardev=console,mode=control',
             '-serial', 'unix:finish.sock,server=on,wait=off']
+    if trial == 'real-immich':
+        args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
+                     '-device', 'isa-serial,index=2,irq=5,chardev=immich'])
     # The supervisor owns this foreground helper and its private process group.
     # Losing the helper does not release the QEMU copy of the slot lock.
     synced, ready = os.pipe()
@@ -228,6 +250,18 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'real-immich':
+        first, restarted = result['observations']
+        original = first['snapshot']
+        if (result['packageSha256'] != inputs['packageSha256'] or original != restarted['snapshot']
+                or original['sha256'] != inputs['files']['sample.png'] or not original['fileId']
+                or not original['assetId'] or not original['clock'] or original['album'] != 'Windows Camera'
+                or original['filename'] != 'windows-camera.png' or not original['configRevision']
+                or first['ui']['exit'] != 0 or restarted['ui']['exit'] != 0
+                or any(first['ui'][k] == restarted['ui'][k] for k in ('editorPid', 'workerPid'))
+                or '1 uploaded' not in first['ui']['overview'] or '0 uploaded' not in restarted['ui']['overview']
+                or '1 unchanged' not in restarted['ui']['overview']):
+            raise RuntimeError('The real Immich trial did not confirm the same transfer after restart.')
 
 
 def serial_records(root):
@@ -293,7 +327,7 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                  imageIndex=2, compact=backend is None, minHostAvailable=bootstrap.available(),
                  minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
     started = time.monotonic()
-    pid, channel = launch(root, iso, max_file, drive)
+    pid, channel = launch(root, iso, max_file, drive, inputs['trial'])
     try:
         with os.fdopen(channel,'rb') as handoff:
             if handoff.read(1) != b'1':
@@ -355,6 +389,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                         stats['seedEjected'] = True
                     if phase == b'READY' and 'desktop' not in stats:
                         stats['desktop'] = json.loads(details)
+                        write_json(output / 'desktop-ready.json', dict(desktop=stats['desktop'], scratch=str(root),
+                                   availableHost=memory, freeTmpfs=free, elapsedSeconds=elapsed))
                     if phase == b'OBSERVER64':
                         failed, encoded = details.split(b' ',1)
                         if failed not in (b'1',b'2',b'3'):
@@ -406,8 +442,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                 if retry.exists() and str(len(supplied)+1) in failures and int(next_attempt) <= 4:
                     retry.unlink()
                     directory = root / ('retry-inputs-'+next_attempt)
-                    supplied[next_attempt] = observer_files(directory)
-                    write_json(directory/'manifest.json', {'files': supplied[next_attempt]})
+                    supplied[next_attempt] = observer_files(directory, inputs['trial'], output)
+                    write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
                     dvd = root / ('retry-'+next_attempt+'.iso')
                     make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)
                     monitor.call('blockdev-change-medium',{'id':'retry-disc','filename': str(dvd),
@@ -442,6 +478,7 @@ def main():
     for name in ('windows_iso','python_zip','package','receipt','output'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--storage', choices=('qcow2','ram-zstd'), default='qcow2')
+    parser.add_argument('--trial', choices=('connection-history','real-immich'), default='connection-history')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
     args = parser.parse_args()
     if args.ram_cap_bytes is not None and (args.storage != 'ram-zstd' or not 4*GIB <= args.ram_cap_bytes <= 11.25*GIB):
@@ -456,7 +493,7 @@ def main():
     signal.signal(signal.SIGINT, interrupt)
     output = args.output.resolve()
     output.mkdir(parents=True,exist_ok=False)
-    stats = {'completed':False, 'storage':args.storage}
+    stats = {'completed':False, 'storage':args.storage, 'trial':args.trial}
     try:
         with tempfile.TemporaryDirectory(dir=TMP,prefix='ifw-de-') as name:
             root = Path(name)
@@ -464,7 +501,7 @@ def main():
             stats['scratch'] = name
             iso = args.windows_iso.resolve(strict=True)
             starting_budget(root)
-            inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage)
+            inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

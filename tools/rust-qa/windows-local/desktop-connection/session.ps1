@@ -43,12 +43,18 @@ try {
         }
     }
     Confirm-Disc $jobs
+    $job = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
+    $entry = switch ($job.mode) {
+        'connection-history' { 'connection_history_ui.py' }
+        'real-immich' { 'real_immich_guest.py' }
+        default { throw 'Unknown desktop trial.' }
+    }
     $work = 'C:\ifw-ui'
     Copy-Item (Join-Path $jobs 'app') -Destination $work -Recurse
     Set-Location $work
     foreach ($attempt in 1..4) {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
-        $script = Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\connection_history_ui.py'
+        $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
         $output = Join-Path $work ('result-' + $attempt + '.json')
         $native = [Diagnostics.ProcessStartInfo]::new()
         $native.FileName = 'C:\ifw-runtime\python.exe'
@@ -60,7 +66,8 @@ try {
         $process = [Diagnostics.Process]::Start($native)
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        if (-not $process.WaitForExit(360000)) { throw 'The Windows UI observer timed out.' }
+        $timeout = if ($job.mode -eq 'real-immich') { 900000 } else { 360000 }
+        if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($process.ExitCode) {
             $errorText = $stderr.GetAwaiter().GetResult()
             $message = $errorText.Substring([Math]::Max(0,$errorText.Length-3500))
@@ -77,6 +84,9 @@ try {
             if (-not $disc) { throw ('No corrected observer was supplied after attempt ' + $attempt) }
             $jobs = $disc.RootDirectory.FullName
             Confirm-Disc $jobs
+            $retry = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
+            if ($retry.mode -cne $job.mode -or $retry.sourceRevision -cne $job.sourceRevision -or
+                $retry.packageSha256 -cne $job.packageSha256) { throw 'Retry medium changed scenario or package.' }
             continue
         }
         break

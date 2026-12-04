@@ -1,11 +1,14 @@
-"""Exercise the ordinary Windows desktop against the host's disposable Immich via COM2."""
+"""Exercise the ordinary Windows desktop against an isolated Immich over a serial relay."""
+import argparse
 import base64
-from contextlib import closing, nullcontext
+from contextlib import closing, contextmanager, nullcontext
+import ctypes
 import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import platform
 import runpy
 import secrets
 import shutil
@@ -16,17 +19,20 @@ import tempfile
 import threading
 
 DISC = Path(__file__).resolve().parent
-WIN = runpy.run_path(str(DISC / "windows_guest.py"))
+PROTOTYPE = DISC if (DISC / "windows_guest.py").is_file() else DISC.parents[1]
+WIN = runpy.run_path(str(PROTOTYPE / "windows_guest.py"))
 PORT = r"""
 $ErrorActionPreference='Stop'
-$port=[IO.Ports.SerialPort]::new('COM2',115200,'None',8,'One')
+$port=[IO.Ports.SerialPort]::new('@SERIAL_PORT@',115200,'None',8,'One')
 $port.ReadTimeout=30000
 $port.Open()
 try {
     $port.WriteLine('')
     $port.WriteLine('IFW-IMMICH READY')
+    @HOST_HANDSHAKE@
     [Console]::WriteLine('ready')
     while ($null -ne ($line=[Console]::ReadLine())) {
+        @REPLY_TIMEOUT@
         $port.WriteLine('IFW-IMMICH '+$line)
         [Console]::WriteLine($port.ReadLine())
     }
@@ -69,6 +75,31 @@ class Relay(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     do_GET = do_POST = do_PUT = do_PATCH = do_DELETE = forward
+
+
+def first_launch(server, profile, folder, photo, sample, sample_digest, url, describe, observe):
+    observations = []
+    for phase in ('upload', 'restart'):
+        ui = observe(phase)
+        state = describe()
+        source, = state['sources']
+        assert state['serverUrl'] == url and state['hasApiKey'] and state['lastSuccessfulSync']
+        assert source['path'] == str(folder) and source['albumName'] == folder.name and source['mode'] == 'uploadNew'
+        with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri() + '?mode=ro', uri=True)) as db:
+            row, = db.execute('SELECT relative_path,album_name,asset_id,direction,status FROM sync_entries')
+            (clock,), = db.execute('SELECT last_successful_sync_utc FROM sync_account_status')
+        assert row[:2] == (photo.name, folder.name) and row[3:] == (0, 0)
+        assert clock == state['lastSuccessfulSync']
+        assert photo.read_bytes() == sample.read_bytes() and ui['exit'] == 0
+        snapshot = dict(assetId=row[2], album=row[1], filename=row[0], sha256=hashlib.sha256(photo.read_bytes()).hexdigest(),
+                        fileId=photo.stat().st_ino, configRevision=state['revision'], clock=state['lastSuccessfulSync'])
+        assert snapshot['sha256'] == sample_digest and snapshot['fileId']
+        assert server.exchange(dict(check=phase, snapshot=snapshot)) == {'verified': phase}
+        observations.append(dict(ui=ui, snapshot=snapshot))
+    first, again = observations
+    assert again['snapshot'] == first['snapshot']
+    assert all(again['ui'][k] != first['ui'][k] for k in ('editorPid', 'workerPid'))
+    return observations
 
 
 def trial(work, server, spec):
@@ -126,25 +157,12 @@ def trial(work, server, spec):
     if spec.get('library'):
         scenario = runpy.run_path(str(DISC / 'library_immich.py'))
         return scenario['guest_trial'](profile, folder, server, spec, script, env, WIN['run_ps'], describe)
-    observations = []
-    for phase in ('upload', 'restart'):
-        ui = WIN['run_ps'](script, env=dict(env, IFW_TRIAL_PHASE=phase), timeout=160)
-        state = describe()
-        source, = state['sources']
-        assert state['serverUrl'] == url and state['hasApiKey'] and state['lastSuccessfulSync']
-        assert source['path'] == str(folder) and source['albumName'] == folder.name and source['mode'] == 'uploadNew'
-        with closing(sqlite3.connect((profile / 'active/sync-state.db').as_uri() + '?mode=ro', uri=True)) as db:
-            row, = db.execute('SELECT relative_path,album_name,asset_id FROM sync_entries')
-        assert row[:2] == (photo.name, folder.name)
-        assert photo.read_bytes() == (DISC / 'sample.png').read_bytes() and ui['exit'] == 0
-        snapshot = dict(assetId=row[2], album=row[1], filename=row[0], sha256=hashlib.sha256(photo.read_bytes()).hexdigest(),
-                        fileId=photo.stat().st_ino, configRevision=state['revision'], clock=state['lastSuccessfulSync'])
-        assert snapshot['sha256'] == spec['files']['sample.png'] and snapshot['fileId']
-        assert server.exchange(dict(check=phase, snapshot=snapshot)) == {'verified': phase}
-        observations.append(dict(ui=ui, snapshot=snapshot))
+    def observe(phase):
+        return WIN['run_ps'](script, env=dict(env, IFW_TRIAL_PHASE=phase), timeout=160)
+
+    observations = first_launch(server, profile, folder, photo, DISC / 'sample.png', spec['files']['sample.png'],
+                                url, describe, observe)
     first, again = observations
-    assert again['snapshot'] == first['snapshot']
-    assert all(again['ui'][k] != first['ui'][k] for k in ('editorPid', 'workerPid'))
     result = {'observations': observations}
     if spec.get('filenameCase'):
         scenario = runpy.run_path(str(DISC / 'filename_immich.py'))
@@ -197,7 +215,46 @@ def trial(work, server, spec):
     return result
 
 
-def main():
+@contextmanager
+def bridge(*, fresh=False, own_peer=False, mirror=False):
+    handshake = """
+    $port.ReadTimeout=420000
+    if ($port.ReadLine().TrimEnd([char]13) -cne 'IFW-IMMICH HOST-READY') {
+        throw 'Missing isolated Immich host acknowledgement'
+    }
+    $port.ReadTimeout=30000
+    """ if fresh else ''
+    timeout = """
+        $frame = $line | ConvertFrom-Json
+        $port.ReadTimeout = if ($null -ne $frame.PSObject.Properties['check']) {90000} else {30000}
+    """ if fresh else ''
+    script = (PORT.replace('@SERIAL_PORT@', 'COM3' if fresh else 'COM2')
+              .replace('@HOST_HANDSHAKE@', handshake).replace('@REPLY_TIMEOUT@', timeout))
+    relay = nullcontext(None) if own_peer else ThreadingHTTPServer(('127.0.0.1', 0), Relay)
+    with relay as server, subprocess.Popen([*WIN['PS'], script], text=True,
+            encoding='ascii', stdin=subprocess.PIPE, stdout=subprocess.PIPE) as pipe:
+        assert pipe.stdout.readline().strip() == 'ready'
+        lock = threading.Lock()
+        def exchange(frame):
+            with lock:
+                pipe.stdin.write(json.dumps(frame, separators=(',', ':')) + '\n')
+                pipe.stdin.flush()
+                return json.loads(pipe.stdout.readline())
+        if server is not None:
+            server.exchange = exchange
+            server.publish_path = '/test/publish/' + secrets.token_hex(16) if mirror else None
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+        try:
+            yield server
+        finally:
+            if server is not None:
+                server.shutdown()
+                thread.join()
+            pipe.stdin.close()
+
+
+def legacy_main():
     report = dict(preflight=WIN['preflight']())
     sys.path.insert(0, str(DISC))
     connection = runpy.run_path(str(DISC / 'windows_system_fixture.py'))['Connection']()
@@ -210,29 +267,11 @@ def main():
     # A second listener here could reuse that port on Windows.
     own_peer = (spec.get('contrast') or spec.get('keyDisplay') == 'imported' or spec.get('permissionReport')
                 or spec.get('acceptedClock') or spec.get('cleanupRetry') or spec.get('cleanupAlbums'))
-    relay = nullcontext(None) if own_peer else ThreadingHTTPServer(('127.0.0.1', 0), Relay)
-    with relay as server, tempfile.TemporaryDirectory() as work, subprocess.Popen([*WIN['PS'], PORT], text=True,
-            encoding='ascii', stdin=subprocess.PIPE, stdout=subprocess.PIPE) as pipe:
-        assert pipe.stdout.readline().strip() == 'ready'
-        lock = threading.Lock()
-        def exchange(frame):
-            with lock:
-                pipe.stdin.write(json.dumps(frame, separators=(',', ':')) + '\n')
-                pipe.stdin.flush()
-                return json.loads(pipe.stdout.readline())
-        if server is not None:
-            server.exchange = exchange
-            server.publish_path = '/test/publish/' + secrets.token_hex(16) if spec.get('mirror') else None
-            thread = threading.Thread(target=server.serve_forever)
-            thread.start()
+    with bridge(own_peer=own_peer, mirror=spec.get('mirror')) as server, tempfile.TemporaryDirectory() as work:
         try:
             connection.settings([1, None, None, None])
             report.update(trial(Path(work), server, spec))
         finally:
-            if server is not None:
-                server.shutdown()
-                thread.join()
-            pipe.stdin.close()
             connection.settings(old)
             assert [v or None for v in connection.settings()] == [v or None for v in old]
     report.update(revision=spec['revision'], packageSha256=spec['packageSha256'], directRouteRestored=True)
@@ -244,5 +283,67 @@ def main():
     print(json.dumps(report))
 
 
+def fresh_main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('editor', type=Path)
+    parser.add_argument('--output', type=Path, required=True)
+    args = parser.parse_args()
+    if (sys.platform != 'win32' or platform.machine().upper() != 'AMD64' or ctypes.windll.shell32.IsUserAnAdmin()
+            or os.environ.get('USERNAME', '').lower() != 'ifw-ui'):
+        parser.error('Use the fresh x64 test desktop as its standard ifw-ui user.')
+    editor = args.editor.resolve(strict=True)
+    worker = editor.with_name(WIN['WORKER'])
+    disk = Path(DISC.anchor)
+    spec = json.loads((disk / 'manifest.json').read_bytes())
+    revision = editor.with_name('REVISION.txt').read_text(encoding='ascii').strip()
+    digests = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in (editor, worker)}
+    assert spec['mode'] == 'real-immich' and spec['sourceRevision'] == revision
+    assert digests == spec['packageExecutables']
+    sample = disk / 'sample.png'
+    sample_digest = spec['files'][sample.name]
+    assert hashlib.sha256(sample.read_bytes()).hexdigest() == sample_digest
+    with bridge(fresh=True) as server, tempfile.TemporaryDirectory(prefix='ifw-immich-ui-') as name:
+        work = Path(name).resolve()
+        profile, folder = work / 'profile', work / 'Windows Camera'
+        folder.mkdir()
+        profile.mkdir()
+        assert not list(profile.iterdir())
+        photo = folder / 'windows-camera.png'
+        url = f'http://127.0.0.1:{server.server_port}/api'
+        host = runpy.run_path(str(PROTOTYPE / 'windows_editor.py'))['EDITOR_HOST']
+        # A first launch refuses to claim a nonempty directory. Keep the harness's
+        # stderr redirection beside the profile until the desktop has initialized it.
+        original_log = "Join-Path $env:IFW_EDITOR_PROFILE 'desktop-test-stderr.txt'"
+        assert host.count(original_log) == 1
+        host = host.replace(original_log, "$env:IFW_FIRST_STDERR")
+        controls = (DISC / 'launch_controls.ps1').read_text(encoding='ascii')
+        body = (DISC / 'first_immich_controls.ps1').read_text(encoding='utf-8')
+        script = work / 'observe.ps1'
+        script.write_text("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n"
+                          + host + controls + body, encoding='utf-8-sig')
+        env = {k:v for k,v in os.environ.items() if not k.lower().endswith('_proxy')}
+        env.update(NO_PROXY='127.0.0.1', IFW_EDITOR_PROFILE=str(profile), IFW_EDITOR_EXE=str(editor),
+                   IFW_TRIAL_URL=url, IFW_TRIAL_KEY=MARKER, IFW_TRIAL_PHOTO=str(photo), IFW_TRIAL_SAMPLE=str(sample))
+
+        def describe():
+            return json.loads(subprocess.check_output([worker, '--profile', profile, 'describe'], env=env, timeout=30))
+
+        def observe(phase):
+            run = subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass',
+                                  '-File',script], env=dict(env, IFW_TRIAL_PHASE=phase, IFW_FIRST_STDERR=str(work / (phase + '.err'))),
+                                 capture_output=True, encoding='utf-8', errors='replace', timeout=150)
+            if run.returncode:
+                raise RuntimeError(f'{phase} editor observation failed: {run.stderr[-2600:]}'.replace(MARKER,'[masked]'))
+            return json.loads(run.stdout)
+
+        observations = first_launch(server, profile, folder, photo, sample, sample_digest, url, describe, observe)
+    result = dict(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=digests,
+                  standardUser=True, architecture=platform.machine(), observations=observations)
+    args.output.write_text(json.dumps(result, indent=2) + '\n', encoding='utf-8')
+
+
 if __name__ == '__main__':
-    main()
+    if len(sys.argv) == 1:
+        legacy_main()
+    else:
+        fresh_main()

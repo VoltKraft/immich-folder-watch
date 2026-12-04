@@ -1,0 +1,134 @@
+"""Verify the disposable Windows desktop's two launches against a private Immich server."""
+import argparse
+from contextlib import closing
+import hashlib
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import time
+from urllib.parse import urlsplit
+
+from real_immich import SERVER, forward, inventory, verify
+
+
+READY = b'IFW-IMMICH READY'
+PREFIX = b'IFW-IMMICH '
+FRAME_LIMIT = 100000
+
+
+def save(path, data):
+    with path.open('x', encoding='utf-8') as stream:
+        json.dump(data, stream, indent=2)
+        stream.write('\n')
+
+
+def line(stream):
+    raw = stream.readline(FRAME_LIMIT + 1)
+    if not raw:
+        raise EOFError('The guest disconnected before its inventory checks were complete.')
+    if len(raw) > FRAME_LIMIT or not raw.endswith(b'\n'):
+        raise ValueError('Invalid serial frame length.')
+    return raw.rstrip(b'\r\n')
+
+
+def attempt(port, stream, sample, inputs, out):
+    # Keep the existing desktop supervisor's reserve even at the container limits.
+    caps = SERVER['WINDOWS_FIXTURE_LIMITS_MIB']
+    required = int(4.8 * 1024**3) + sum(caps.values()) * 1024**2
+    deadline = time.monotonic() + 90
+    while True:
+        available = int(next(row.split()[1] for row in Path('/proc/meminfo').read_text().splitlines()
+                             if row.startswith('MemAvailable:'))) * 1024
+        if available >= required:
+            break
+        if time.monotonic() >= deadline:
+            raise RuntimeError(f'Host has {available} bytes available and the fixture needs {required}.')
+        time.sleep(1)
+
+    with SERVER['disposable_server'](low_memory=True) as (_, api):
+        _, (key,) = SERVER['create_api_keys'](api, SERVER['PERMISSIONS'])
+        version = api.call('GET', '/server/version', headers={'x-api-key': key})
+        assert [version[name] for name in ('major', 'minor', 'patch')] == [3, 4, 2]
+        assert not inventory(api, key)
+        receipt = dict(sourceRevision=inputs['revision'], packageSha256=inputs['packageSha256'],
+                       sampleSha256=hashlib.sha256(sample).hexdigest(),
+                       serverImage=SERVER['SERVER'], version=version, containerLimitsMiB=caps,
+                       hostAvailableBeforeStart=available)
+        save(out / 'ready.json', receipt)
+        port.sendall(b'IFW-IMMICH HOST-READY\n')
+        origin = urlsplit(api.url)
+        uploads, requests, checks = [], [], {}
+        while True:
+            frame = line(stream)
+            if not frame:
+                continue
+            if frame == READY:
+                # Another observer attempt gets its own empty library and fresh account.
+                save(out / 'interrupted.json', dict(requests=requests, uploads=uploads, checks=checks))
+                return False
+            if not frame.startswith(PREFIX):
+                raise ValueError('Unexpected frame from the Windows test port.')
+            msg = json.loads(frame[len(PREFIX):])
+            if 'check' in msg:
+                phase = 'restart' if checks else 'upload'
+                assert msg['check'] == phase
+                snapshot = msg['snapshot']
+                remote = verify(api, key, sample, snapshot)
+                assert len(uploads) == 1 and uploads[0]['status'] in (200, 201)
+                assert uploads[0]['id'] == remote['assetId']
+                assert snapshot['fileId'] and snapshot['clock'] and snapshot['configRevision']
+                checks[phase] = dict(remote=remote, local=snapshot, requests=len(requests), uploads=len(uploads))
+                save(out / (phase + '.json'), checks[phase])
+                if phase == 'restart':
+                    assert remote == checks['upload']['remote'] and snapshot == checks['upload']['local']
+                    save(out / 'server.json', dict(receipt, checks=checks, uploads=uploads, requests=requests))
+                reply = {'verified': phase}
+            else:
+                reply = forward(origin, key, msg, uploads)
+                requests.append([msg['method'], urlsplit(msg['path']).path, reply['status']])
+            port.sendall(json.dumps(reply, separators=(',', ':')).encode() + b'\n')
+            if 'restart' in checks:
+                return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('socket', type=Path)
+    parser.add_argument('sample', type=Path, help='sample.png next to the VM inputs.json')
+    parser.add_argument('output', type=Path, help='new evidence directory')
+    args = parser.parse_args()
+    os.umask(0o077)
+    sample = args.sample.read_bytes()
+    inputs = json.loads(args.sample.with_name('inputs.json').read_bytes())
+    assert inputs['trial'] == 'real-immich' and hashlib.sha256(sample).hexdigest() == inputs['files']['sample.png']
+    args.output.mkdir(exist_ok=False)
+
+    def terminate(_signal, _frame):
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, terminate)
+    with closing(socket.socket(socket.AF_UNIX)) as port:
+        port.settimeout(35 * 60)
+        port.connect(str(args.socket))
+        with port.makefile('rb') as stream:
+            while line(stream) != READY:
+                pass  # Firmware can write boot messages before the guest owns its serial port.
+            port.settimeout(600)
+            for number in range(1, 5):
+                out = args.output / f'attempt-{number}'
+                out.mkdir()
+                if attempt(port, stream, sample, inputs, out):
+                    # The guest supervisor writes its own result after our final reply.
+                    # A retry requested there must start with an empty server as well.
+                    try:
+                        while line(stream) != READY:
+                            pass
+                    except EOFError:
+                        return
+    raise RuntimeError('No Windows observer attempt completed both independent server checks.')
+
+
+if __name__ == '__main__':
+    main()

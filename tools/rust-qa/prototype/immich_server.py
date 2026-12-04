@@ -24,11 +24,12 @@ DATABASE = "ghcr.io/immich-app/postgres:14-vectorchord0.4.3-pgvectors0.2.0@sha25
 REDIS = "docker.io/valkey/valkey:9@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd"
 PERMISSIONS = ["asset.upload", "asset.read", "asset.download", "asset.delete", "album.read",
                "album.create", "album.update", "album.delete", "albumAsset.create", "albumAsset.delete"]
+WINDOWS_FIXTURE_LIMITS_MIB = {"server": 832, "database": 384, "redis": 48}
 
 
-def compose_config(name):
+def compose_config(name, *, low_memory=False):
     secret = secrets.token_hex(24)
-    return {"name": name, "networks": {"default": {"internal": True}},
+    config = {"name": name, "networks": {"default": {"internal": True}},
             "volumes": {"library": {}, "pgdata": {}}, "services": {
         "redis": {"image": REDIS, "mem_limit": "128m", "cpus": 1},
         "database": {"image": DATABASE, "mem_limit": "640m", "cpus": 1,
@@ -40,6 +41,13 @@ def compose_config(name):
                    "environment": {"DB_PASSWORD": secret, "DB_USERNAME": "postgres", "DB_DATABASE_NAME": "immich",
                                    "IMMICH_MACHINE_LEARNING_ENABLED": "false"}},
     }}
+    if low_memory:
+        # Leave room for the simultaneously running Windows desktop and its RAM disk.
+        config["services"]["server"]["environment"].update(
+            NODE_OPTIONS="--max-old-space-size=384", IMMICH_WORKERS_INCLUDE="api")
+        for service, mib in WINDOWS_FIXTURE_LIMITS_MIB.items():
+            config["services"][service].update(mem_limit=f"{mib}m", memswap_limit=f"{mib}m")
+    return config
 
 
 def png():
@@ -318,12 +326,12 @@ def trial(worker, root, peer):
 
 
 @contextmanager
-def disposable_server():
+def disposable_server(*, low_memory=False):
     name = "ifw-proto-" + uuid.uuid4().hex
     with tempfile.TemporaryDirectory(prefix=name) as tmp:
         root = Path(tmp)
         config = root / "compose.json"
-        config.write_text(json.dumps(compose_config(name)), encoding="utf-8")
+        config.write_text(json.dumps(compose_config(name, low_memory=low_memory)), encoding="utf-8")
         cmd = ["docker", "compose", "-p", name, "-f", str(config)]
         try:
             subprocess.run([*cmd, "up", "-d", "--wait", "--wait-timeout", "240"], check=True)

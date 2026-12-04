@@ -129,7 +129,9 @@ compare the first folder choice, a custom name, an explicitly cleared name
 and a switch to bidirectional sync. Check each photo's album after restart.
 For the [local Windows first launch against Immich](tools/rust-qa/prototype/shipping-handover/windows/README.md#windows-first-launch-against-immich-342),
 compare the server's original and album membership with the NTFS mapping
-before and after relaunch.
+before and after relaunch. On a fresh guest, use the
+[disposable Windows desktop and private API peer](tools/rust-qa/windows-local/desktop-connection/README.md#first-launch-with-a-private-immich-server)
+and verify the standard user's result and normal guest shutdown.
 For [source exclusions](tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile),
 compare the signed .NET filter with the uploaded bytes and saved rows on both x64 platforms.
 For changes to filter entry in the editor, type comma- and semicolon-separated

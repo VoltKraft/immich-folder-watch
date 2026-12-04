@@ -798,6 +798,15 @@ is `e54a1111ef6de0c8ebbbd2012aff98ff735d80ef90bc95ee591b5f58ca1a70ba`.
 
 ### Windows first launch against Immich 3.4.2
 
+For a fresh disposable desktop, use the [local installer and host peer](../../../windows-local/desktop-connection/README.md#first-launch-with-a-private-immich-server).
+The standard Windows user enters the folder path, server URL and test key
+in the packaged editor. After the empty baseline scan, the test copies one
+PNG into that folder. The peer checks Immich's library and album after both
+editor exits. It uses the official API worker with an internal database and
+Valkey. Background media jobs are disabled to fit alongside the 2 GiB guest.
+The host report and the guest's successful result and shutdown belong to the
+same installation. Their package digest and test image must agree.
+
 Prepare a read-only DVD from the portable package. Select a stopped, clean
 Windows test overlay as the parent. Its runtime control directory contains
 the console adapter and disk-location record used by the local supervisor.

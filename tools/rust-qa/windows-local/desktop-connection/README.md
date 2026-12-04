@@ -78,3 +78,36 @@ the printed scratch directory within four minutes. Each retry mounts a
 uniquely labeled read-only DVD of just those inputs, whose hashes are
 recorded separately. The standard user runs up to four total attempts with
 the original packaged binaries and a fresh synthetic profile per attempt.
+
+## First launch with a private Immich server
+
+Pass `--storage ram-zstd --trial real-immich` to the same installer to run
+the first-launch trial on a fresh NTFS desktop. It places one generated
+PNG on the read-only job DVD and saves its matching host copy as
+`NEW_EVIDENCE/sample.png`. The two packaged executables and every observer
+input are bound to the DVD manifest. The ordinary standard-account session
+checks the manifest before starting the editor.
+
+Connect the [host peer](../../prototype/shipping-handover/windows/first_launch_peer.py)
+to the additional private serial socket as soon as the installer prints its
+scratch directory and `immich.sock` exists:
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/first_launch_peer.py \
+  "$scratch/immich.sock" "$new_evidence/sample.png" "$peer_output"
+```
+
+The guest's COM3 handshake signals that the standard account has finished
+setup. Once the host has checked its resource reserve and started its private
+Immich 3.4.2 instance, it releases the waiting observer. Windows uses a
+loopback listener for the product API connection. COM2 still serves the
+separate guest-shutdown request. The host peer stays connected until QEMU
+exits. A fresh guest READY after an observer retry starts another private
+server for that attempt. If the peer itself has exited, verify its cleanup
+and connect a new peer with its own output directory before mounting the
+corrected observer medium.
+
+Compare the peer's original and album after both editor exits with the
+guest's saved asset ID, original bytes, NTFS identity and transfer time.
+The reopened Overview must show one unchanged file. Keep the final host
+server report with the guest's `result.json` and `installation.json`.

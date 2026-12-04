@@ -2,6 +2,40 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### First upload and restart on both x64 desktops
+
+The local Windows and GNOME packages at `5b4bdbe` passed the first upload
+and restart against isolated Immich 3.4.2 servers. Unpack the matching
+archive listed [below](#connection-history-after-a-temporary-immich-outage)
+and follow the [prototype guide](rust/prototype.md) to start the editor.
+
+On GNOME 51.1 Wayland the user selected the folder in the native chooser.
+On the fresh German Windows Server 2025 x64 desktop a standard user entered
+the folder path in the editor and accepted the suggested **Windows Camera**
+album. On each system, the saved folder and transfer time survived Quit
+and relaunch. The server still had exactly one original with the uploaded
+378 bytes. Windows retained the same NTFS file ID, Immich asset and album
+IDs, and settings revision. The restarted watcher reported zero uploads
+and one unchanged file. Both editors and their workers closed normally.
+The German Overview still shows the scan counts in English.
+
+The [local Windows trial](../tools/rust-qa/windows-local/desktop-connection/README.md#first-launch-with-a-private-immich-server)
+used 2 GiB of guest RAM and no network adapter. A private serial relay
+connected the packaged application to the official Immich API worker.
+Background processing was disabled on this server. An initial run reached
+the upload, then the observer failed to resolve the worker executable path.
+The corrected observer repeated both launches with a fresh profile and
+empty library. Windows shut down normally. At least 5.41 GiB of host RAM
+remained available during the run.
+
+The joint receipt at `artifacts/rust/prototype/5b4bdbe/checks/windows-real-immich-fresh/verified-x64.json`
+has SHA-256 `5e1a6f6ae386ea9953df80df980909401d1cd0d7e59635f00001fea67e898608`.
+It identifies the archives, both independent server reads on Windows and
+the GNOME result. For the next installed-profile check, repeat the guided
+WPF import and return after a new upload on this fresh Windows desktop.
+The signed .NET Flatpak round trip on the current GNOME archive is recorded below.
+The [acceptance record](rust/acceptance.md) tracks the broader release candidate.
+
 ### Connection history after a temporary Immich outage
 
 The portable package revision is `5b4bdbea2eba616ace125510d5477f28bc962ae0`.
@@ -72,6 +106,13 @@ The original .NET daily log kept its inode and bytes.
 See `gnome-live-transfer/result.json` and `gnome-guided-dotnet-final/result.json`
 under `artifacts/rust/prototype/5b4bdbe/`.
 
+The packaged Linux worker also imported the shipping 3.0.4 default settings
+from a synthetic profile that had never created a synchronization database.
+The offered destination reopened in a new worker process. The original YAML
+kept its bytes, and the imported database contained zero mappings and zero
+account clocks. This was a CLI check. See `checks/gnome-empty-shipping-import/result.json`
+under the same package directory.
+
 The regular Linux worker and HTTP suites passed 143 tests. The four
 additional application tests passed against the private TLS fixtures.
 Formatting and Clippy passed. The archive guide is from
@@ -138,11 +179,6 @@ the folder in the native dialog and uploaded a 378-byte PNG. After Quit and
 relaunch, the saved folder and transfer time matched. The test account
 contained one original with the uploaded bytes. Both sessions exited
 normally. See `artifacts/rust/prototype/5b4bdbe/gnome-real-server/result.json`.
-
-The next x64 prototype check is to repeat the [first launch against isolated Immich 3.4.2 on Windows](../tools/rust-qa/prototype/shipping-handover/windows/README.md#windows-first-launch-against-immich-342)
-with this ZIP on the new disposable desktop. Compare the saved folder,
-uploaded original, album and account time after relaunch. The wider
-release-candidate gates remain tracked in the [acceptance record](rust/acceptance.md).
 
 ### Upload new files from a large folder
 
