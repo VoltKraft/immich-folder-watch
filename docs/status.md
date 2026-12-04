@@ -2,9 +2,103 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Upload new files from a large folder
+
+The portable package revision is `8a3787200bb1df41a398841fdb8eea4abafc7215`.
+**Upload new files** now establishes its baseline in folders larger than
+100,000 entries. During monitoring it transfers new arrivals. An orderly
+Stop also records eligible arrivals that appeared after the last scan.
+At restart it checks their saved identities and contents before upload.
+The [native trial](../tools/rust-qa/prototype/README.md#upload-new-arrivals-in-a-large-local-folder)
+covers both paths. The bidirectional deletion checks and the separate
+limit of 1,048,576 pending identities still apply.
+
+| Platform | Archive under `artifacts/rust/prototype/8a37872/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `b9cc443e95582cfa99d70ad8d2f36e8fce0f0e463d5973da78b424a6789dce44` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `e851d0197618ef327f6f3c03d4ea244fd5bbd47d5dfed1fa36accbda466c82fa` |
+
+Both archives reproduced byte for byte from the native compiler outputs.
+See `artifacts/rust/prototype/8a37872/checks/verified-packages.json`.
+
+On Linux x64 the previous package failed both the live scan and Stop above
+100,000 entries. With the new package a live arrival reached the test peer
+in 1.34 seconds. Four further arrivals in a periodic-only source were
+present at Stop, before its next scheduled scan. After an offline
+replacement, edit and removal, only the fourth, surviving original
+uploaded on restart. The next restart kept its mapping and account
+clock. Another trial started with 100,001 matching JPEGs. After 7.39
+seconds the worker reported all unchanged, with zero uploads. It transferred
+the next JPEG in 2.53 seconds. Peak worker resident memory was 73.1 MiB.
+See `artifacts/rust/prototype/8a37872/large-upload-new/`.
+
+The local Windows Server 2025 x64 Core guest used NTFS, two CPUs, 2 GiB
+of RAM and a loopback test peer. The old package failed the live scan and
+Stop above the limit. The current worker uploaded the live arrival in
+16.10 seconds and reopened its mapping twice with zero duplicate uploads.
+In the periodic-only folder, four JPEGs arrived before Stop. Stop finished
+in 6.01 seconds with zero uploads. The next process uploaded only the
+surviving original. A further restart retained its ID and transfer time.
+The same guest exercised stop by command and by closed input, normal
+queue restart, reordered filters and legacy account/source queues.
+The current change was exercised through the packaged Windows worker.
+See `artifacts/rust/prototype/8a37872/checks/windows-large-upload-new/`.
+Both the previous-package control and the six current-package tests exited
+successfully. An earlier setup preflight had failed in its working directory
+before these runs. Windows did not complete ACPI shutdown within 240 seconds,
+so QEMU ended the disposable guest. The standalone disk passed its integrity
+check, the guest slot was released and cleanup freed 6.86 GiB. See
+`artifacts/rust/prototype/8a37872/checks/windows-core-shutdown/cleanup.json`.
+
+On the private GNOME desktop, the ordinary folder chooser selected a
+source with 100,000 excluded files and one existing PNG before Save and
+apply. The initial scan left the isolated Immich 3.4.2 account empty.
+The new PNG became its only original. After Quit and relaunch both files
+kept their identities, the account clock stayed the same and Overview
+showed two unchanged files, zero transfers, zero pending and zero failures.
+See `artifacts/rust/prototype/8a37872/gnome-large-upload-new-final/result.json`.
+The original **Upload all** desktop case also passed with 100,001 entries,
+one server original and two orderly desktop exits. See
+`artifacts/rust/prototype/8a37872/gnome-large-upload-all-control/result.json`.
+The signed .NET 3.0.4 Flatpak also reopened the rows written by this Rust
+package after a guided import and return. See
+`artifacts/rust/prototype/8a37872/gnome-guided-dotnet-final/result.json`.
+
+The regular Linux suites for the worker and editor passed 100 tests.
+Four additional application tests passed using their private TLS fixtures.
+Formatting and Clippy passed. The packaged Linux worker reopened older
+pending queues after reordered filters and rejected queues belonging to a
+previous account or source. The GNOME editor also recovered the pending
+original after saving the reordered filters. See
+`artifacts/rust/prototype/8a37872/checks/` and
+`artifacts/rust/prototype/8a37872/gnome-pending-filters/result.json`.
+
+The [regular PR checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47256009960)
+passed, including Linux build/test and both Flatpaks. The five high
+[Python QA annotations](https://github.com/VoltKraft/immich-folder-watch/runs/144783588917)
+match the previous two revisions in location, message, severity and details.
+Both [native Linux feasibility jobs](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47256002213)
+passed. The [deferred Windows ARM64 job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47256002213/job/144783311024)
+reported the same 17 test names failing with `UnresolvedMappingKey` in the
+fixture as the previous two revisions.
+The [Rust CodeQL run for the package](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47256009919)
+verified 199 source hashes on each target with zero extraction errors.
+Windows reported zero alerts. Linux failed the zero-alert check on the two
+provisionally accepted Digest proxy findings at `digest_proxy.rs` lines
+28 and 29. Only the SARIF rule index changed between the two package runs.
+See `artifacts/rust/prototype/8a37872/checks/hosted-8a37872-verified.json`.
+
+The next confirmed difference affects the activity log. A running Rust
+watcher correctly reported a temporary HTTP 503 outage and recovery.
+After restart its file log and activity viewer had no record of that
+outage. With the same empty upload folder and log level, the signed
+.NET 3.0.4 monitor logged the failed ping routes and the HTTP status.
+See `artifacts/rust/prototype/8a37872/connection-history-control/`
+under `rust.json` and `signed.json`.
+
 ### Upload all from a large local folder
 
-The portable package revision is `f44b0aecdc06553a388ea48446b56f81bf2f3dca`.
+The preceding package revision was `f44b0aecdc06553a388ea48446b56f81bf2f3dca`.
 **Upload all** can scan an existing local folder with more than 100,000
 entries and reopen a source with more than 100,000 saved mappings. The
 [desktop guide](rust/prototype.md) covers setup. The
@@ -117,7 +211,7 @@ provisionally accepted Digest proxy findings at lines 28 and 29 of
 `digest_proxy.rs`. Both complete SARIF findings match the previous
 package. See `artifacts/rust/prototype/f44b0ae/checks/hosted-f44b0ae-verified.json`.
 
-The next open large-folder issue concerns **Upload new**. On a running
+The same package still encountered a limit in **Upload new**. On a running
 Linux x64 watcher with 99,999 excluded files and one existing JPEG,
 adding a second JPEG reached the separate 100,000-entry limit. Its
 upload waited and Stop returned exit 1. Removing one excluded file and
@@ -127,10 +221,8 @@ The signed .NET 3.0.4 worker uploaded above the boundary and stopped
 normally. Both comparisons exercised periodic observation. See
 `artifacts/rust/prototype/f44b0ae/large-upload-new-control/` under
 `rust.json`, `small.json` and `shipping.json`.
-The next fix needs a complete upload-new baseline and final inventory even
-when many names are excluded. The final inventory runs after Stop has been
-requested. Keep its saved arrival identities, journal size limit and the
-separate completeness checks used before bidirectional deletion.
+The [following revision](#upload-new-files-from-a-large-folder) covers both
+the running worker and its final inventory at Stop.
 
 ### Remove a watched folder without changing its neighbor's album
 
