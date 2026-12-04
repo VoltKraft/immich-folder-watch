@@ -88,7 +88,7 @@ pub(crate) fn open_immutable(source: &Path) -> Result<Connection, BackupError> {
 
 /// The backup had to precede the write reservation. Compare the committed
 /// rows and row IDs again under that reservation before extending the schema.
-fn verify_reserved_view(
+pub(super) fn verify_reserved_view(
     writer: &Connection,
     saved: &Connection,
     previous: ExistingLayout,

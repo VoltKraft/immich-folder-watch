@@ -30,6 +30,7 @@ pub enum HistoryError {
     UnsafeJournal,
     UnsafeIsolation,
     TransactionActive,
+    RollbackRequired,
     ReadOnly,
     Database,
 }
@@ -67,6 +68,7 @@ impl fmt::Display for HistoryError {
             Self::UnsafeJournal => out.write_str("sync history requires a durable file journal"),
             Self::UnsafeIsolation => out.write_str("sync history requires committed reads"),
             Self::TransactionActive => out.write_str("the connection already has a transaction"),
+            Self::RollbackRequired => out.write_str("the account history needs SQLite rollback"),
             Self::ReadOnly => out.write_str("sync history is read-only"),
             Self::Database => out.write_str("SQLite sync history operation failed"),
         }
@@ -76,6 +78,9 @@ impl std::error::Error for HistoryError {}
 
 impl From<rusqlite::Error> for HistoryError {
     fn from(error: rusqlite::Error) -> Self {
+        if error.sqlite_extended_error_code() == Some(rusqlite::ffi::SQLITE_READONLY_ROLLBACK) {
+            return Self::RollbackRequired;
+        }
         match error.sqlite_error_code() {
             Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => Self::Busy,
             Some(ErrorCode::ReadOnly) => Self::ReadOnly,

@@ -81,6 +81,12 @@ def after_quit(ui, api, access, album, photo, sibling, before, mappings, invento
         assert all(t['method'] == 'GET' and t['id'] == asset for t in transfers[initial_transfers:])
         interruption = dict(trace=trace, rows=rows, requests=transfers[initial_transfers:],
                             localInode=retained.stat().st_ino, journal=journal)
+        if case == 'hot-journal':
+            pending = ui.state()
+            assert pending['historyRecoveryPending'] and pending['lastSuccessfulSync'] is None
+            assert hashlib.sha256(database.read_bytes()).hexdigest() == journal['databaseSha256']
+            assert database.with_suffix('.db-journal').read_bytes() == journal_bytes
+            interruption['passiveReadDeferred'] = True
         if case in ('interrupted-journal-control', 'hot-journal-control'):
             refusals = []
             observed = len(transfers)
@@ -121,10 +127,17 @@ def after_quit(ui, api, access, album, photo, sibling, before, mappings, invento
                          and label.endswith(expected_status) and (not recover or '1 unchanged  ·  0 pending' in label)), None)
 
         scan = ui.wait(decided, 'completed the offline membership decision', 50)
+        if case == 'hot-journal':
+            assert clock
+            ui.wait(lambda: ui.control('Last successful sync: ' + clock, ('label',)),
+                    'restored transfer time in the open editor')
         ui.snapshot('offlineMembership' + stage.capitalize())
         ui.click('Quit')
         assert editor.wait(timeout=12) == 0
-        assert (ui.state()['lastSuccessfulSync'] != clock) == reassigned
+        state = ui.state()
+        assert (state['lastSuccessfulSync'] != clock) == reassigned
+        if case == 'hot-journal':
+            assert not state['historyRecoveryPending']
         current = mappings()
         assert len(current) == 2 and control in current
         mapped, = [r for r in current if r['asset_id'] == asset]

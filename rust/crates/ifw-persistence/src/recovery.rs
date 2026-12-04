@@ -557,7 +557,7 @@ fn create_private_child(directory: &Directory, name: &OsStr) -> Result<File, Rec
         .map_err(private_create_error)
 }
 
-fn transfer(
+pub(super) fn transfer(
     file: &mut VerifiedFile,
     destination: impl Write,
 ) -> Result<RecoveryFile, RecoveryError> {

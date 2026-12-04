@@ -6,6 +6,7 @@ use super::{
     profile::{Profile, TEXT, publish_new},
 };
 use ifw_persistence::{
+    account_history::{HistoryError, read_profile_clock},
     config_file::{ActiveConfigFile, PrivateProfileWriter},
     config_yaml::{DecodedConfig, EXAMPLE_API_KEY, MAX_FILE_BYTES, decode_with_profile},
 };
@@ -89,13 +90,18 @@ pub fn describe(
     doc: &DecodedConfig,
     writer: Option<&PrivateProfileWriter>,
 ) -> Result<Value> {
-    let last = match doc.sync_account_scope() {
-        Ok(scope) if let Some(owner) = writer => owner.read_profile_clock(&scope)?,
-        Ok(scope) => ifw_persistence::account_history::read_profile_clock(
-            profile.active_directory()?,
-            &scope,
-        )?,
-        Err(_) => None,
+    let (last, recovery_pending) = match doc.sync_account_scope() {
+        Ok(scope) if let Some(owner) = writer => (owner.read_profile_clock(&scope)?, false),
+        Ok(scope) => match read_profile_clock(profile.active_directory()?, &scope) {
+            Ok(clock) => (clock, false),
+            // Opening the editor is read-only. Its watcher owns rollback and
+            // reports the committed clock once the profile is admitted.
+            Err(error) if error.downcast_ref() == Some(&HistoryError::RollbackRequired) => {
+                (None, true)
+            }
+            Err(error) => return Err(error),
+        },
+        Err(_) => (None, false),
     };
     let settings = doc.settings();
     let watch = settings.watch;
@@ -107,7 +113,7 @@ pub fn describe(
     })).collect();
     Ok(json!({
         "profile":profile.live.parent(), "activity":super::activity::recent_in(profile.active_directory()?.directory()).unwrap_or_default(), "lastSuccessfulSync":last.map(|v| v.format_sql()),
-        "revision": hex(doc.original_sha256()), "profileId": hex(profile.id), "serverUrl": settings.immich.server_api_url(),
+        "historyRecoveryPending": recovery_pending, "revision": hex(doc.original_sha256()), "profileId": hex(profile.id), "serverUrl": settings.immich.server_api_url(),
         "canRevealSavedKey": displayable_key(doc).is_some(),
         "hasApiKey": !settings.immich.expose_api_key().is_empty(), "sources": sources,
         "allowInsecureHttp": settings.immich.allow_insecure_http(),

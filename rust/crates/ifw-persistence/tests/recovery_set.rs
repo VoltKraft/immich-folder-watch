@@ -1,3 +1,6 @@
+#[path = "recovery_set/hot_journal.rs"]
+mod hot_journal;
+
 #[path = "recovery_set/unfinished_journal.rs"]
 mod unfinished_journal;
 

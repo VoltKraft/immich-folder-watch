@@ -1,4 +1,5 @@
 //! Initialize a known existing shipping database after sealing its original SQLite view.
+mod hot_journal;
 pub(crate) mod stopped_wal;
 pub(crate) mod unfinished_journal;
 use crate::{
@@ -832,7 +833,7 @@ impl PrivateProfileWriter {
     /// only after checking the selected configuration and the original files.
     /// As for `SourceJournal::detect`, call before opening SQLite connections.
     pub fn detect_storage_journal(&mut self) -> Result<SourceJournal, BackupError> {
-        self.unpublished_journal = None;
+        self.interrupted_journal = None;
         self.check_current()
             .map_err(|_| BackupError::PrivateRootRequired)?;
         let source = self.profile().logical_path().join("sync-state.db");
@@ -841,9 +842,9 @@ impl PrivateProfileWriter {
             Ok(()) => (),
             Err(BackupError::UnsafeJournal) if journal == SourceJournal::Rollback => {
                 // This profile already requires inspection unless the additional
-                // reads positively identify the original unpublished journal.
-                self.unpublished_journal = Some(
-                    unfinished_journal::Unpublished::inspect(self.directory())
+                // reads positively identify an interrupted single-database journal.
+                self.interrupted_journal = Some(
+                    unfinished_journal::Interrupted::inspect(self.directory())
                         .map_err(|_| BackupError::UnsafeJournal)?,
                 );
             }
@@ -865,10 +866,10 @@ impl PrivateProfileWriter {
     ) -> Result<(Initialization, ProfileStorage<InitializedWriter>), InitializationError> {
         self.check_current()
             .map_err(|error| before(InitializationFailure::Profile(error)))?;
-        let unpublished = self.unpublished_journal.take();
+        let interrupted = self.interrupted_journal.take();
         initialize_selected_profile(
             ProfileOwnership::Leased(std::sync::Arc::new(self)),
-            unpublished,
+            interrupted,
             journal,
             private_backup_root,
             sequence,
@@ -885,7 +886,7 @@ enum ConfigApproval<'a> {
 
 fn initialize_selected_profile(
     ownership: ProfileOwnership,
-    unfinished: Option<unfinished_journal::Unpublished>,
+    unfinished: Option<unfinished_journal::Interrupted>,
     journal: SourceJournal,
     private_backup_root: &Path,
     sequence: u64,
@@ -919,25 +920,37 @@ fn initialize_selected_profile(
         bound.bind_publication_database(profile.directory());
         bound
     };
-    let (receipt, writer) = initialize(
-        profile,
-        unfinished,
-        &profile.logical_path().join("sync-state.db"),
-        journal,
-        private_backup_root,
-        sequence,
-        |result| {
-            recovery::seal(
-                private_backup_root,
-                sequence,
-                profile_id,
-                result.previous,
-                &result.backup_path,
-                &mut config,
-            )
-            .map(|_| ())
-        },
-    )?;
+    let seal = |result: &Initialization| {
+        recovery::seal(
+            private_backup_root,
+            sequence,
+            profile_id,
+            result.previous,
+            &result.backup_path,
+            &mut config,
+        )
+        .map(|_| ())
+    };
+    let (receipt, writer) = match unfinished {
+        Some(files) if files.published => {
+            if journal != SourceJournal::Rollback {
+                return Err(before(InitializationFailure::UnsafeJournal));
+            }
+            let ProfileOwnership::Leased(writer) = &ownership else {
+                return Err(before(InitializationFailure::UnsafeJournal));
+            };
+            hot_journal::initialize(writer, files, private_backup_root, sequence, seal)?
+        }
+        other => initialize(
+            profile,
+            other,
+            &profile.logical_path().join("sync-state.db"),
+            journal,
+            private_backup_root,
+            sequence,
+            seal,
+        )?,
+    };
     Ok((
         receipt,
         ProfileStorage {
@@ -952,7 +965,7 @@ fn initialize_selected_profile(
 
 fn initialize(
     profile: &ConfigDirectory,
-    unfinished: Option<unfinished_journal::Unpublished>,
+    unfinished: Option<unfinished_journal::Interrupted>,
     source: &Path,
     journal: SourceJournal,
     private_backup_root: &Path,

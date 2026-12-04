@@ -915,6 +915,10 @@ when exercising the old package alone. Check the first sealed backup
 before the normal tombstone expiry and compare all four tables after a
 new transfer and a further restart. Supply the same `--dotnet` and
 `--reader` options as above for the signed shipping account clocks.
+Add `--native-spill` to hold a real SQLite writer open, check the worker's
+refusal, then stop that writer after dirty pages reach the main database.
+Run the [installed WPF handover](../windows-local/desktop-connection/README.md)
+on the local x64 guest to check the returning desktop and its next upload.
 
 ### Unnamed library mirror on GNOME
 

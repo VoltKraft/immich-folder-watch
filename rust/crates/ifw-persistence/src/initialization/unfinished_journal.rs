@@ -1,6 +1,4 @@
-//! Recognize a single-database rollback journal written before SQLite published
-//! its first header. SQLite's FULL-sync pager has not written dirty pages yet.
-//! Keep the original file pair in place for the normal reserved backup and commit.
+//! Pin the files and classify an interrupted private SQLite rollback transaction.
 use crate::backup::BackupError;
 use safe_fs::{Directory, FileObservation};
 use std::{
@@ -8,8 +6,8 @@ use std::{
     io::{Read, Seek, SeekFrom},
 };
 
-const MAIN: &str = "sync-state.db";
-const JOURNAL: &str = "sync-state.db-journal";
+pub(super) const MAIN: &str = "sync-state.db";
+pub(super) const JOURNAL: &str = "sync-state.db-journal";
 
 struct Original {
     object: FileObservation,
@@ -32,14 +30,16 @@ impl Original {
     }
 }
 
-pub(crate) struct Unpublished {
+pub(crate) struct Interrupted {
+    pub(super) published: bool,
     database: Original,
     journal: Original,
 }
 
-impl Unpublished {
+impl Interrupted {
     pub(super) fn inspect(directory: &Directory) -> Result<Self, BackupError> {
-        let files = Self {
+        let mut files = Self {
+            published: false,
             database: Original::observe(directory, MAIN)?,
             journal: Original::observe(directory, JOURNAL)?,
         };
@@ -54,9 +54,21 @@ impl Unpublished {
         }
         let db_len = db.metadata()?.len();
         let log_len = log.metadata()?.len();
-        verify_preimages(&mut db, db_len, &mut log, log_len)?;
+        let mut magic = [0; 8];
+        log.read_exact(&mut magic)?;
+        log.rewind()?;
+        files.published = magic == super::hot_journal::MAGIC;
+        if files.published {
+            super::hot_journal::verify_records(&mut db, db_len, &mut log, log_len)?;
+        } else {
+            verify_preimages(&mut db, db_len, &mut log, log_len)?;
+        }
         files.check(directory)?;
         Ok(files)
+    }
+
+    pub(super) fn into_database(self) -> FileObservation {
+        self.database.object
     }
 
     pub(super) fn check(&self, directory: &Directory) -> Result<(), BackupError> {
@@ -106,8 +118,18 @@ fn verify_preimages(
     {
         return Err(BackupError::UnsafeJournal);
     }
-    let mut remaining = log_len - u64::from(sector);
     log.seek(SeekFrom::Start(u64::from(sector)))?;
+    verify_unpublished_records(db, log, log_len - u64::from(sector), pages, page_size, salt)
+}
+
+pub(super) fn verify_unpublished_records(
+    db: &mut (impl Read + Seek),
+    log: &mut impl Read,
+    mut remaining: u64,
+    pages: u32,
+    page_size: u32,
+    salt: u32,
+) -> Result<(), BackupError> {
     let mut preimage = vec![0; page_size as usize];
     let mut actual = vec![0; preimage.len()];
     while remaining > 0 {
@@ -132,10 +154,7 @@ fn verify_preimages(
         if remaining > 0 {
             // SQLite writes the checksum after the page. A stop in either
             // write can leave the final preimage or its checksum incomplete.
-            let checksum = (1..=preimage.len() - 200)
-                .rev()
-                .step_by(200)
-                .fold(salt, |sum, i| sum.wrapping_add(u32::from(preimage[i])));
+            let checksum = page_checksum(&preimage, salt);
             let bytes = remaining.min(4) as usize;
             log.read_exact(&mut word[..bytes])?;
             if word[..bytes] != checksum.to_be_bytes()[..bytes] {
@@ -147,6 +166,13 @@ fn verify_preimages(
     Ok(())
 }
 
-fn valid_size(size: u32) -> bool {
+pub(super) fn valid_size(size: u32) -> bool {
     (512..=65536).contains(&size) && size.is_power_of_two()
+}
+
+pub(super) fn page_checksum(page: &[u8], salt: u32) -> u32 {
+    (1..=page.len() - 200)
+        .rev()
+        .step_by(200)
+        .fold(salt, |sum, i| sum.wrapping_add(u32::from(page[i])))
 }

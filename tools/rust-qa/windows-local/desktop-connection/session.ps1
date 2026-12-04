@@ -85,6 +85,9 @@ try {
     if ($job.connectionControl) {
         Copy-Item (Join-Path $jobs 'connection-control') -Destination $work -Recurse
     }
+    if ($job.hotJournalControl) {
+        Copy-Item (Join-Path $jobs 'hot-journal-control') -Destination $work -Recurse
+    }
     $comparison = $job.albumControl -or $job.syncInventoryControl
     Set-Location $work
     foreach ($attempt in 1..4) {

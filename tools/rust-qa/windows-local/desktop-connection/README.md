@@ -258,6 +258,26 @@ directory. The session sends the three MSI receipts separately over COM1,
 followed by the original UTF-8 bytes from the desktop observer. The host
 checks the MSI records against the observer's copies. This preserves the
 seven fractional digits of the account clock in each transfer record.
+
+### Recover the imported database after a write is interrupted
+
+Use the guided-handover command above with `--storage encrypted-local` and
+`--hot-journal-control "$zip_05fbacc" "$receipt_05fbacc" artifacts/rust/rw03-mapping-interruption/ea8b464`.
+After the first Rust upload and editor shutdown, a separate SQLite process
+updates a mapping in the private import, flushes uncommitted pages to NTFS and
+is terminated. The observer checks the changed database, published rollback
+journal and a copy recovered independently with SQLite. The earlier worker
+must refuse twice and preserve both files. Reopening the Rust editor must
+recover the original mapping rows and account clock, retain the two interrupted
+files and preserve the original database and photo file identities.
+
+The reinstalled WPF application reads the checkpoint, uploads a third photo
+and reopens it without repeating the transfer. In the same guest, both packaged
+workers then open copies of four recorded interruptions and a freshly
+interrupted NTFS database with several published journal headers. Compare each
+recovery with SQLite, the initial checkpoint, a new upload and the following
+restart in the returned `native-com1-result.json`. The two packaged workers,
+the original capture hashes and the uploaded bytes are recorded in the result.
 An observer retry resumes the successful guided phases on the same NTFS
 volume. Read the native startup, import, transfer and return results together
 with the installation receipt, guest shutdown and RAM-disk cleanup.

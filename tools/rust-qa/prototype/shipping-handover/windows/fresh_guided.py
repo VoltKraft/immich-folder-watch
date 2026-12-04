@@ -121,7 +121,7 @@ def visible_clock(process, stamp):
     return TRIAL['WINDOWS']['run_ps'](script, env=dict(os.environ, IFW_WPF_PID=str(process.pid), IFW_WPF_STAMP=stamp))
 
 
-def seal(seed, editor, *, capture_login=False, desktop_return=None):
+def seal(seed, editor, *, capture_login=False, desktop_return=None, hot=None):
     # An unconfirmed entry/retry runs on the same stopped donor with an empty import destination.
     assert TRIAL['fingerprints']() == seed['files'] and not TRIAL['APP'].exists()
     retain(DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT'], GUIDED['PHOTO'])
@@ -137,9 +137,15 @@ def seal(seed, editor, *, capture_login=False, desktop_return=None):
         uploads = {'import': bodies(server)}
         server.uploads.clear()
         token = TRIAL['digest'](GUIDED['CLAIM']) if capture_login else None
+        if hot:
+            proof = hot['interrupt'](DEST, WORK/'hot-journal-control/immich-folder-watch-worker.exe',
+                                     rows, TRIAL['rows'], GUIDED['PHOTO'])
+            assert not server.uploads
         reopened = GUIDED['observe']('reopen', editor, clock(rows), capture_login=token)
         again = TRIAL['rows'](ACTIVE, stopped=True)
         assert rows == again and not server.uploads
+        if hot:
+            hot['after_restart'](proof, DEST, GUIDED['PHOTO'])
         uploads['reopen'] = bodies(server)
         if not desktop_return:
             scan, receipt = TRIAL['invoke'](DEST, 'scan', '--checkpoint')
@@ -169,6 +175,8 @@ def seal(seed, editor, *, capture_login=False, desktop_return=None):
     result = dict(imported=imported, reopened=reopened, rustRows=rows, reopenedRows=again, restoredRows=restored_rows,
                 claim=claim, claimSha256=claim_hash, checkpoint=checkpoint, checkpointSequences=list(map(str, sequences)),
                 restoredCopy=restored, uploads=uploads, photo=GUIDED['photo'](GUIDED['PHOTO']))
+    if hot:
+        result['interruptedDatabase'] = proof
     if desktop_return:
         result['desktopReturn'] = export
     return result
@@ -230,6 +238,7 @@ def main():
     assert spec['mode'] in ('guided-handover', 'guided-repeat', 'guided-return') and spec['sourceRevision'] == revision and spec['packageExecutables'] == hashes
     repeat = spec['mode'] == 'guided-repeat'
     desktop_return = runpy.run_path(str(HERE/'return_copy.py')) if spec['mode'] == 'guided-return' else None
+    hot = runpy.run_path(str(disk/'hot_handover.py')) if 'hotJournalControl' in spec else None
     descriptor = dict(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=hashes)
     if not STATE.exists():
         assert not any(p.exists() for p in (SOURCE, AREA, DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT']))
@@ -261,7 +270,7 @@ def main():
 
     rejection = saved('rejection', reject)
     removal = msi('remove')
-    switched = saved('rust', lambda: seal(seed, editor, capture_login=repeat, desktop_return=desktop_return))
+    switched = saved('rust', lambda: seal(seed, editor, capture_login=repeat, desktop_return=desktop_return, hot=hot))
     reinstalled = msi('reinstall')
     retained = AREA / 'original-shipping-profile'
 
@@ -298,7 +307,13 @@ def main():
     if desktop_return:
         report['desktopReturn'] = switched['desktopReturn']
         assert report['desktopReturn']['photo'] == GUIDED['photo'](desktop_return['pending_photo'](AREA))
-    args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    if hot:
+        report['interruptedDatabase'] = switched['interruptedDatabase']
+        report['hotJournalReplay'] = hot['replay_captures'](disk, spec['hotJournalControl'], worker)
+        hot['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report)
+    # Keep the five paired recovery reports within the serial packet's bound.
+    payload = json.dumps(report, separators=(',', ':')) if hot else json.dumps(report, indent=2)
+    args.output.write_text(payload + '\n', encoding='utf-8')
 
 
 if __name__ == '__main__':
