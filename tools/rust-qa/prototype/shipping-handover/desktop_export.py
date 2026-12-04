@@ -25,7 +25,7 @@ def export_peer(base, root):
 
 def run(root, profile, media):
     from guided_import import DesktopInput, visible
-    from import_desktop import Atspi, checked_start, control_in, nodes, start_shell, wait_for, watcher_pid
+    from import_desktop import Atspi, GLib, check_alive, checked_start, control_in, nodes, start_shell, wait_for, watcher_pid
     from run import sha
 
     desktop = Path('/portable/immich-folder-watch')
@@ -89,8 +89,14 @@ def run(root, profile, media):
         visible(app, log, 'Saved settings changed before the connection check.')
         keyboard.press(app, log, 'Reload saved profile')
         assert Atspi.Action.do_action(control_in(app, log, 'Settings', tabs), 0)
-        wait_for(lambda: not any(node.get_name() == str(copy) for node in nodes(app.pid)), 8,
-                 'Reload retained the preceding export instructions')
+        def reloaded_settings_visible():
+            check_alive(app, log)
+            try:
+                names = {node.get_name() for node in nodes(app.pid)}
+            except GLib.Error:
+                return False
+            return start in names and str(copy) not in names and 'Verified copy for .NET' not in names
+        wait_for(reloaded_settings_visible, 12, 'Reload retained the preceding export instructions')
         keyboard.press(app, log, 'Quit')
         assert app.wait(timeout=15) == 0
     evidence = dict(directory=str(copy), sequence=str(int(copy.name.removeprefix('ifw-restored-'), 16)),

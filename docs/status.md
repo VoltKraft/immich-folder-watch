@@ -4,19 +4,70 @@
 
 ### Prepare a return copy for .NET
 
-The new Settings action runs the final scan and exports the verified
-configuration and SQLite database while holding the profile writer.
-The [procedure](rust/prototype.md#switch-from-the-installed-net-application)
-covers a refused upload and retry. The native Linux worker test exercised
-three pending originals with a one-file batch. A refused upload, an active
-watcher and a stale settings revision each prevented export. After the peer
-accepted the originals the exported database contained all three asset IDs.
-The native desktop round trips and matching archives are being checked.
+In product revision `b4941a2`, **Settings → Prepare return to .NET**
+stops monitoring, runs a final scan and makes a verified copy of the saved
+YAML and SQLite database. The worker keeps exclusive access through the
+export. If a transfer fails, the editor stays paused so the user can fix the
+problem and retry. The [return procedure](rust/prototype.md#switch-from-the-installed-net-application)
+explains where to put the two files before reopening .NET.
+
+On GNOME Shell 51.1 the signed 3.0.4 Flatpak uploaded the first photo and
+the imported Rust desktop uploaded the second. The server refused the
+third photo with HTTP 503. The editor reported the failure and produced
+no copy. On retry the same editor uploaded the photo and displayed the
+verified directory. Both exported files matched the sealed generation.
+Overview showed its transfer time, and reloading externally edited settings
+cleared the old return instructions. After reinstalling the Flatpak, the
+.NET desktop opened all three original mappings and uploaded a fourth
+photo. Each of the four accepted upload bodies occurred once. The original
+.NET daily log retained its contents through the Rust handover. The
+[GNOME trial](../tools/rust-qa/prototype/shipping-handover/README.md#prepare-the-net-return-in-the-gnome-editor)
+records the native result at `gnome-dotnet-return-third/result.json`
+under the package revision (SHA-256
+`8b1b07f89884b9f57c07ba08a6f072d3ff7ff44180d21a2487cb6583f536f421`).
+Two earlier GNOME runs reached the export but stopped in the observer
+while checking reload. The completed run changed the saved YAML externally
+to trigger the real reload action and waited for Settings to appear again.
+
+On the local Windows Server 2025 x64 VM, cancelling the confirmation kept
+the same watcher running. A new photo in an **Upload new files** folder
+received two HTTP 503 replies. The German editor reported the outstanding
+transfer and created no copy. After recovery it uploaded the same bytes
+once with HTTP 201 and displayed the export directory in the same window.
+Both exported files inherited access for the standard test account, SYSTEM
+and Administrators. After reinstalling the original 3.0.4 MSI, WPF read the
+three saved mappings and transfer time, uploaded a fourth photo and reopened
+with all four IDs and zero repeat uploads. The release MSI matched its
+recorded digest and had no Authenticode signature. The
+[Windows trial](../tools/rust-qa/windows-local/desktop-connection/README.md#prepare-the-wpf-return-in-settings)
+and `checks/windows-guided-return/verified.json` record the exact receipts.
+The 2 GiB guest shut down normally. Its temporary storage and guest slot
+were released. The joint record `checks/desktop-return-x64.json` ties the
+two archives to their native results and exported file hashes (SHA-256
+`0763d77e7177b7b562f57a39e8aa66d601592b4603913bba8b7295fcfc5ac17d`).
+
+A separate packaged-worker trial retained an **Upload new files** entry
+when its source directory was temporarily replaced. The ordinary scan of
+the empty directory reported zero pending. The return action still found
+the private queue and refused export. Restoring the source produced one
+HTTP 201 and a saved mapping. The next launch sent zero repeat uploads.
+See `checks/dotnet-export-queue.json` in the same revision directory.
+The shipping Linux readers also verified the pre-transfer and post-transfer
+checkpoint generations, and the Linux bind-mount refusal test passed.
+
+The portable x64 packages are ready for a local trial. The broader
+candidate still needs the [independent desktop consumer](rust-desktop-standard.md#rds-10-proving-reuse)
+and the deferred native Windows ARM64 desktop evidence. At the product
+revision Linux CodeQL reported the two previously recorded HTTP Digest
+proxy findings. The ARM64 worker test also reproduced its previous
+`UnresolvedMappingKey` failure. Commit `591c883` refreshed the separate
+Windows combined-build source indexes. Two offline runs produced the
+same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The two portable archives use product revision `c7e8505`. In this checkout
-they are under `artifacts/rust/prototype/c7e8505/`.
+The two portable archives use product revision `b4941a2`. In this checkout
+they are under `artifacts/rust/prototype/b4941a2/`.
 
 | Desktop | Archive | Start after extracting the whole archive |
 | --- | --- | --- |
