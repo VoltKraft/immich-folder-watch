@@ -214,6 +214,17 @@ pub fn prepare_saved_uploads(
 }
 
 impl UploadWorker {
+    /// Check the persisted queue for this active account and its admitted uploadNew sources.
+    /// The caller holds the profile writer and has completed its final inventory.
+    pub fn has_pending_uploads(&self) -> io::Result<bool> {
+        let journal = self
+            .pending_uploads
+            .as_ref()
+            .ok_or_else(|| io::Error::other("pending upload journal was not opened"))?;
+        journal.verify_slots()?;
+        Ok(!journal.entries.is_empty())
+    }
+
     /// Observe uploadNew arrivals once more before releasing the profile writer.
     /// This operation cannot contact Immich or change media or database mappings.
     pub fn preserve_uploads_on_stop(&mut self) -> io::Result<()> {

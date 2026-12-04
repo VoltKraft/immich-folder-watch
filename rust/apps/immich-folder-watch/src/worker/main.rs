@@ -31,7 +31,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --expect-revision HASH to check, scan or watch to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|export-for-dotnet|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Use export-for-dotnet for a final scan and a verified .NET profile copy. Add --expect-revision HASH to check, scan, watch or export-for-dotnet to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
@@ -63,7 +63,7 @@ impl Options {
                     options.connection_status = true
                 }
                 Some("--expect-revision")
-                    if (scan_or_watch || verb == "check")
+                    if (scan_or_watch || matches!(verb, "check" | "export-for-dotnet"))
                         && options.expected_revision.is_none() =>
                 {
                     options.expected_revision = Some(
@@ -272,7 +272,10 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     if matches!(verb, "save" | "apply") {
         return emit(editor::save(profile, verb == "apply").await?);
     }
-    let (_, doc) = profile.configuration()?;
+    let (config, doc) = profile.configuration()?;
+    let export = verb == "export-for-dotnet";
+    let one_shot = verb == "scan" || export;
+    let export_config = export.then_some(config);
     if verb == "describe" {
         return emit(editor::describe(profile, &doc, None)?);
     }
@@ -284,6 +287,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         return Err(match verb {
             "check" => "Saved settings changed before the connection check. Reload the profile.",
             "scan" => "Saved settings changed before the scan could start. Reload the profile.",
+            "export-for-dotnet" => "Saved settings changed before the export. Reload the profile.",
             _ => "Saved settings changed before monitoring could start. Reload the profile.",
         }
         .into());
@@ -291,7 +295,12 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let draft = doc
         .into_editable()?
         .runtime_settings(&profile.config_base)?;
-    profile.check_sources(&draft)?;
+    if export {
+        recovery::check_destinations(profile, &draft)?;
+        profile::shipping::check_export_sources(&draft)?;
+    } else {
+        profile.check_sources(&draft)?;
+    }
     let rejected = draft
         .local_errors(exists)
         .map_err(|_| "server URL could not be validated")?;
@@ -320,7 +329,20 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         }
         return Ok(());
     }
-    let settings = draft.settings();
+    let mut settings = draft.settings();
+    let mut export_logging;
+    if export && settings.logging.target().eq_ignore_ascii_case("file") {
+        // The shipping reader may still own the configured log directory.
+        // Keep this scan's activity in Rust without editing the returned YAML.
+        export_logging = settings.logging.clone();
+        export_logging.log_directory = profile
+            .live
+            .join(activity::LOG_DIR)
+            .to_str()
+            .ok_or("The profile path is not valid Unicode.")?
+            .to_owned();
+        settings.logging = &export_logging;
+    }
     let target = AccessTarget::new(
         settings.immich.server_api_url(),
         settings.immich.expose_api_key(),
@@ -347,7 +369,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         || utc,
     )?;
     let mut worker = UploadWorker::new(&draft, session.account_scope(), &session)?;
-    if verb == "scan" {
+    if one_shot {
         worker.disable_cleanup_sweeps();
     }
     worker.resume_uploads(
@@ -489,7 +511,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             }
             last_file_errors = file_errors;
             if report.uploaded + report.downloaded + report.failed > 0
-                || verb == "scan" && report.pending == 0
+                || one_shot && report.pending == 0
             {
                 record(
                     profile,
@@ -513,8 +535,8 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     .wait()?;
             }
             let done =
-                verb == "scan" && (report.pending == 0 || tokio::time::Instant::now() >= *deadline);
-            if verb == "watch" || done {
+                one_shot && (report.pending == 0 || tokio::time::Instant::now() >= *deadline);
+            if verb == "watch" || done && !export {
                 let mut summary = json!({"uploaded": if done {uploaded} else {report.uploaded}, "downloaded":if done {downloaded} else {report.downloaded}, "unchanged":report.unchanged,
                 "pending":report.pending, "failed":report.failed, "errors":report.errors.iter().map(diagnostic).collect::<Vec<_>>(),
                 "lastSuccessfulSync":last.map(|v| v.format_sql())});
@@ -581,7 +603,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 tokio::time::sleep(delay).await;
             }
         }
-        if verb == "watch" {
+        if verb == "watch" || export {
             worker.preserve_uploads_on_stop().map_err(|error| {
                 let detail =
                     activity::diagnostic(&error.to_string(), settings.immich.expose_api_key());
@@ -593,6 +615,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 detail
             })?;
         }
+        if export && worker.has_pending_uploads()? {
+            one_shot_failure = true;
+        }
         Ok::<_, Box<dyn Error>>(one_shot_failure)
     };
     let (result, (), ()) = tokio::join!(scans, subscription, monitor);
@@ -603,12 +628,29 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
         record(profile, settings, activity::Event::OperationFailed);
     }
     let one_shot_failure = result?;
+    if export && !one_shot_failure {
+        last = session
+            .handle()
+            .try_get_last_successful_sync(session.account_scope().to_owned())?
+            .wait()?;
+    }
     let mut drained = session.quiesce()?;
     if drained.failed_writes() != 0 {
         return Err("storage worker reported unsuccessful writes".into());
     }
     if one_shot_failure {
         return Err("scan ended with pending or failed files".into());
+    }
+    if let Some(mut config) = export_config {
+        let sequence = checkpoint_sequence(utc.ticks(), now()?.ticks())?;
+        let sealed = drained.backup(sequence)?;
+        return emit(recovery::export_for_dotnet(
+            profile,
+            &drained,
+            &mut config,
+            &sealed,
+            last,
+        )?);
     }
     if options.checkpoint {
         let sequence = checkpoint_sequence(utc.ticks(), now()?.ticks())?;
@@ -793,6 +835,7 @@ async fn run() -> Result<()> {
             | "check"
             | "check-draft"
             | "inspect-connection"
+            | "export-for-dotnet"
             | "scan"
             | "watch"
             | "updates"
@@ -821,7 +864,8 @@ async fn run() -> Result<()> {
                            "releaseUrl": release.url, "available": release.newer}),
         );
     }
-    let profile = select(false)?.open(options.expected_revision.is_some())?;
+    let profile =
+        select(false)?.open(options.expected_revision.is_some() || verb == "export-for-dotnet")?;
     command(&profile, &verb, options).await
 }
 
@@ -857,6 +901,32 @@ mod tests {
         assert!(Options::parse("save", args(&["--checkpoint"])).is_err());
         assert!(Options::parse("scan", args(&["--checkpoint", "--checkpoint"])).is_err());
         assert!(Options::parse("scan", args(&["--connection-status"])).is_err());
+    }
+
+    #[test]
+    fn dotnet_export_accepts_only_an_optional_saved_revision() {
+        assert!(Options::parse("export-for-dotnet", args(&[])).is_ok());
+        let revision = "a".repeat(64);
+        let options =
+            Options::parse("export-for-dotnet", args(&["--expect-revision", &revision])).unwrap();
+        assert_eq!(
+            options.expected_revision.as_deref(),
+            Some(revision.as_str())
+        );
+        for flags in [
+            &["--checkpoint"][..],
+            &["--progress"],
+            &["--connection-status"],
+            &["--expect-revision"],
+            &[
+                "--expect-revision",
+                &revision,
+                "--expect-revision",
+                &revision,
+            ],
+        ] {
+            assert!(Options::parse("export-for-dotnet", args(flags)).is_err());
+        }
     }
 
     #[test]

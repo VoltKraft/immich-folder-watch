@@ -217,6 +217,11 @@ When changing desktop profile selection, use the signed Flatpak switch with
 `--ordinary-launch` and the [local Windows switch](tools/rust-qa/prototype/shipping-handover/windows/README.md#ordinary-launch-after-a-manual-profile-import).
 Check foreground and background launch, explicit activation of the same editor
 and recovery after the registered destination is temporarily unavailable.
+For a return copy prepared in Settings, run the signed Flatpak import with
+[`--desktop-export`](tools/rust-qa/prototype/shipping-handover/README.md#prepare-the-net-return-in-the-gnome-editor)
+and the local MSI switch with
+[`--trial guided-return`](tools/rust-qa/windows-local/desktop-connection/README.md#prepare-the-wpf-return-in-settings).
+Reject an upload, retry in the same editor and reopen the exported pair in .NET.
 For a second import after newer .NET transfers, exercise the
 [signed GNOME handover](tools/rust-qa/prototype/shipping-handover/README.md#import-an-updated-net-profile-on-gnome)
 and the [local Windows handover](tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).

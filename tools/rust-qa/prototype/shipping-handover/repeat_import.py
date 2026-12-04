@@ -24,7 +24,7 @@ def tree_signature(root, files):
             'sha256': hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()}
 
 
-def run(root, donor, previous, fourth, mode):
+def run(root, donor, previous, fourth, mode, donor_ids):
     from guided_import import DesktopInput, visible
     from import_desktop import check_alive, checked_start, control_in, holds_file, nodes, start_shell, wait_for, watcher_pid
     from import_pointer import click_dialog_button
@@ -113,7 +113,7 @@ def run(root, donor, previous, fourth, mode):
             app, log = prompt('confirm')
             seat.uncover()
             click_dialog_button(app, root/'repeat-confirm-click', 'Import updated profile')
-            report['initialScan'] = control_in(app, log, '0 uploaded  ·  0 downloaded  ·  3 unchanged', 'label').get_name()
+            report['initialScan'] = control_in(app, log, f'0 uploaded  ·  0 downloaded  ·  {len(donor_ids)} unchanged', 'label').get_name()
             report['initialClock'] = control_in(app, log, 'Last successful sync:', 'label').get_name()
             first = wait_for(lambda: watcher_pid(app, worker), 12, 'Missing watcher in the newly confirmed editor')
             db = destination/'active/sync-state.db'
@@ -130,13 +130,13 @@ def run(root, donor, previous, fourth, mode):
             with closing(sqlite3.connect(db.as_uri()+'?mode=ro', uri=True)) as reader:
                 persisted = reader.execute('SELECT asset_id FROM sync_entries ORDER BY rowid').fetchall()
             report['beforeNewArrival'] = [row[0] for row in persisted]
-            assert report['beforeNewArrival'] == ['shipping-id', 'rust-id', 'shipping-return-id']
+            assert report['beforeNewArrival'] == donor_ids
             fourth.write_bytes(b'Fourth original uploaded by Rust after importing again.\n')
             control_in(app, log, '1 uploaded', 'label')
             quit_editor(app, log)
             assert not Path('/proc', str(first)).exists()
             reopened, log = launch('reopened')
-            report['reopenedScan'] = control_in(reopened, log, '0 uploaded  ·  0 downloaded  ·  4 unchanged', 'label').get_name()
+            report['reopenedScan'] = control_in(reopened, log, f'0 uploaded  ·  0 downloaded  ·  {len(donor_ids)+1} unchanged', 'label').get_name()
             report['reopenedClock'] = control_in(reopened, log, 'Last successful sync:', 'label').get_name()
             next_worker = wait_for(lambda: watcher_pid(reopened, worker), 12, 'Ordinary launch did not reopen the updated generation')
             assert next_worker != first and holds_file(next_worker, db)
@@ -160,4 +160,4 @@ def run(root, donor, previous, fourth, mode):
 
 
 if __name__ == '__main__':
-    run(*(Path(arg) for arg in sys.argv[1:5]), sys.argv[5])
+    run(*(Path(arg) for arg in sys.argv[1:5]), sys.argv[5], sys.argv[6:])

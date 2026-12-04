@@ -63,8 +63,8 @@ def fingerprints():
 
 
 @contextmanager
-def peer(port, identifier):
-    with ThreadingHTTPServer(('127.0.0.1', port), FIXTURE['Peer']) as server:
+def peer(port, identifier, *, handler=None):
+    with ThreadingHTTPServer(('127.0.0.1', port), handler or FIXTURE['Peer']) as server:
         server.uploads, server.rejected_key_requests = [], 0
         server.upload_receipt = {'id': identifier}
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -124,7 +124,7 @@ def wpf_visit(server, expected, verified, *, fresh=False, after_start=None):
     return result
 
 
-def seed(*, installed_worker=None, powershell_zip=None, extracted_powershell=None):
+def seed(*, installed_worker=None, powershell_zip=None, extracted_powershell=None, pending_inbox=None):
     assert not SOURCE.exists() and digest(APP) == WPF_HASH
     if installed_worker is not None:
         AREA.parent.mkdir(exist_ok=True)
@@ -148,11 +148,16 @@ def seed(*, installed_worker=None, powershell_zip=None, extracted_powershell=Non
     with peer(0, 'old-wpf-asset') as server:
         setup = AREA / 'setup'
         draft = invoke(setup, 'describe')
+        sources = [{'path': str(MEDIA), 'mode': 'uploadAll', 'extensions': ['.jpg']}]
+        if pending_inbox is not None:
+            pending_inbox.mkdir()
+            sources.append({'path': str(pending_inbox), 'mode': 'uploadNew', 'extensions': ['.jpg']})
+            draft.update(fileReadyTimeoutSeconds=3, maxAttempts=1, baseDelayMilliseconds=300)
         if installed_worker is not None:
             draft['logging'] = dict(draft['logging'], target='file', logDirectory=str(AREA / 'logs'), level='Information')
         saved = invoke(setup, 'save', payload=dict(draft, serverUrl=f'http://127.0.0.1:{server.server_port}/api',
                        allowInsecureHttp=True, apiKey=FIXTURE['KEY'], batchIntervalSeconds=1,
-                       sources=[{'path': str(MEDIA), 'mode': 'uploadAll', 'extensions': ['.jpg']}]))
+                       sources=sources))
         SOURCE.mkdir()
         shutil.copyfile(setup / 'active/config.yaml', SOURCE / 'config.yaml')
         assert not (SOURCE / 'sync-state.db').exists()

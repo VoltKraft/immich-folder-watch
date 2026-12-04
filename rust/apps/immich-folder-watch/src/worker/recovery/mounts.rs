@@ -186,7 +186,7 @@ pub(crate) fn inside_shipping(selected: &Path, roots: &[PathBuf]) -> Result<bool
     Ok(false)
 }
 
-pub(super) fn require_separate_media<'a>(
+pub(crate) fn require_separate_media<'a>(
     private: &Path,
     sources: impl Iterator<Item = &'a Path>,
 ) -> Result<()> {

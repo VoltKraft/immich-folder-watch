@@ -209,7 +209,8 @@ impl QuiescedStorage {
         self.worker.failed_writes()
     }
 
-    pub(super) fn check_editor(
+    /// Confirm the drained writer still owns the directory and configuration selected by the caller.
+    pub fn check_editor(
         &self,
         directory: &ConfigDirectory,
         config: &ActiveConfigFile,

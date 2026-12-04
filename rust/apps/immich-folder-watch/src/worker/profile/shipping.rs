@@ -24,6 +24,27 @@ pub(crate) fn same_spelling(left: &Path, right: &Path) -> std::io::Result<bool> 
     Ok(platform::starts_with(left, right)? && platform::starts_with(right, left)?)
 }
 
+/// A final scan can write mirrored media. Keep it outside the installed
+/// application's data even for a fresh portable profile.
+pub(crate) fn check_export_sources(
+    config: &ifw_persistence::config_yaml::RuntimeConfig,
+) -> Result<()> {
+    let settings = config.settings();
+    let roots = platform::shipping_roots()?;
+    for root in &roots {
+        let sources = settings.watch.sources.iter().filter(|s| !s.path.is_empty());
+        for source in sources {
+            require_disjoint(root, Path::new(&source.path))?;
+        }
+        #[cfg(target_os = "linux")]
+        crate::recovery::mounts::require_separate_media(
+            root,
+            settings.watch.sources.iter().map(|s| Path::new(&s.path)),
+        )?;
+    }
+    Ok(())
+}
+
 /// The supported shipping packages use the Flatpak app directory or the MSI known folder.
 pub(crate) fn installed_package_profile() -> Result<PathBuf> {
     platform::shipping_roots()?

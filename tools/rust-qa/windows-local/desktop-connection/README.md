@@ -255,6 +255,17 @@ with the installation receipt, guest shutdown and RAM-disk cleanup.
 
 ### Second import after a WPF transfer
 
+### Prepare the WPF return in Settings
+
+Use the guided-handover command above with `--trial guided-return` and a new
+evidence directory. The private peer refuses a new photo from an upload-new
+folder. Use the ordinary editor to prepare the return copy, verify the refusal,
+then allow that photo and repeat from the same window. Compare the two files
+in the displayed directory with the sealed generation. Reinstall WPF in the
+guest, reopen the exported pair, transfer one further photo and restart WPF.
+
+### Repeat the import after WPF transfers
+
 Use the same command with `--trial guided-repeat` and a new evidence
 directory. This runs the entire first switch and return on a fresh NTFS
 volume. After WPF uploads the third photo and quits, the standard account

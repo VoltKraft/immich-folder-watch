@@ -190,6 +190,7 @@ pub enum Action {
     Check,
     Scan,
     Watch,
+    ExportForDotnet,
 }
 impl Action {
     pub fn is_connection_check(self) -> bool {
@@ -208,6 +209,7 @@ impl Action {
             Self::Check => "check",
             Self::Scan => "scan",
             Self::Watch => "watch",
+            Self::ExportForDotnet => "export-for-dotnet",
         }
     }
 }
@@ -443,6 +445,14 @@ fn run(
 ) -> Result<(), String> {
     let (stop_request, stopped) = stop;
     let mut command = worker_command(worker);
+    if action == Action::ExportForDotnet {
+        let selected = profile.ok_or("Reload the saved profile to use these settings.")?;
+        if crate::autostart::status(selected)? {
+            return Err(
+                "Turn off Start in background at login before preparing the return copy.".into(),
+            );
+        }
+    }
     if let Some(profile) = profile {
         profile_args(
             &mut command,

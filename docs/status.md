@@ -2,6 +2,17 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Prepare a return copy for .NET
+
+The new Settings action runs the final scan and exports the verified
+configuration and SQLite database while holding the profile writer.
+The [procedure](rust/prototype.md#switch-from-the-installed-net-application)
+covers a refused upload and retry. The native Linux worker test exercised
+three pending originals with a one-file batch. A refused upload, an active
+watcher and a stale settings revision each prevented export. After the peer
+accepted the originals the exported database contained all three asset IDs.
+The native desktop round trips and matching archives are being checked.
+
 ### Try the local packages
 
 The two portable archives use product revision `c7e8505`. In this checkout
@@ -59,9 +70,8 @@ The VM shut down and released its temporary disks and 2 GiB allocation.
 The receipt `checks/https-video-x64.json` in the revision directory joins
 both package hashes, the visible filenames and the server readbacks
 (SHA-256 `d23643ae663caca1713183f8a76c9bf8492bc88bde40ce9b8a8a2211d5ab0fed`).
-For testers who import a .NET profile, the remaining manual handover
-step after new uploads is the [final scan and export before returning to
-.NET](rust/prototype.md#recover-a-saved-state-after-transfers).
+In this package, returning to .NET after new uploads requires a final
+worker scan and export from the command line.
 
 ### First desktop upload over trusted HTTPS
 

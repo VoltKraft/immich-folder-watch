@@ -29,6 +29,17 @@ impl Page {
     }
 }
 
+#[derive(Default)]
+enum DotnetReturn {
+    #[default]
+    Idle,
+    Prepared {
+        directory: String,
+        config_sha256: String,
+    },
+    Failed(String),
+}
+
 pub struct App {
     desktop: Desktop,
     lifecycle: DesktopLifecycle,
@@ -68,6 +79,8 @@ pub struct App {
     allow_close: bool,
     remove_prompt: bool,
     reload_prompt: bool,
+    dotnet_return: DotnetReturn,
+    return_prompt: bool,
     status: String,
     error: bool,
     key_display: KeyDisplay,
@@ -225,6 +238,8 @@ impl App {
             allow_close: false,
             remove_prompt: false,
             reload_prompt: false,
+            dotnet_return: DotnetReturn::Idle,
+            return_prompt: false,
             status: String::new(),
             error: false,
             key_display: KeyDisplay::Hidden,
@@ -343,6 +358,13 @@ impl App {
         if self.inspection.is_some() || (self.running.is_some() && !inspect_while_watching) {
             return;
         }
+        if matches!(
+            action,
+            Action::Watch | Action::Scan | Action::Save | Action::Apply
+        ) && matches!(self.dotnet_return, DotnetReturn::Prepared { .. })
+        {
+            self.dotnet_return = DotnetReturn::Idle;
+        }
         if matches!(action, Action::Describe | Action::Save | Action::Apply) {
             self.key_display = KeyDisplay::Hidden;
         }
@@ -370,7 +392,10 @@ impl App {
                     return;
                 }
             }
-        } else if matches!(action, Action::Watch | Action::Scan | Action::Check) {
+        } else if matches!(
+            action,
+            Action::Watch | Action::Scan | Action::Check | Action::ExportForDotnet
+        ) {
             let Some(revision) = self
                 .draft
                 .as_ref()
@@ -400,6 +425,7 @@ impl App {
                 }
                 Action::CheckDraft | Action::Check => unreachable!(),
                 Action::Scan => "Scanning watched folders…",
+                Action::ExportForDotnet => "Running final scan and preparing the return copy…",
                 Action::Watch => "Watching folders…",
             }
             .into();
@@ -462,6 +488,9 @@ impl App {
         let Some(profile) = self.profile.clone() else {
             return;
         };
+        if enabled == Some(true) {
+            self.dotnet_return = DotnetReturn::Idle;
+        }
         let (send, receive) = std::sync::mpsc::channel();
         self.autostart_request = Some(receive);
         let wake = ctx.clone();
@@ -651,6 +680,11 @@ impl App {
             Err(error) => {
                 let german = self.german();
                 let mut message = error;
+                if action == Action::ExportForDotnet || after_watch == Some(Action::ExportForDotnet)
+                {
+                    self.dotnet_return = DotnetReturn::Failed(message.clone());
+                    self.autostart = None;
+                }
                 match action {
                     Action::Watch | Action::Scan => {
                         if action == Action::Watch
@@ -697,7 +731,7 @@ impl App {
                         self.notice("Watching stopped".into(), false);
                     }
                 }
-                Action::Describe if first_open && self.configured() => {
+                Action::Describe if first_open && !self.paused && self.configured() => {
                     self.start(ctx, Action::Watch);
                     self.start(ctx, Action::Check);
                 }
@@ -754,6 +788,30 @@ impl App {
     fn report(&mut self, ctx: &egui::Context, action: Action, mut report: Value) {
         let german = self.german();
         match action {
+            Action::ExportForDotnet => {
+                let receipt = &report["dotnetExport"];
+                let expected = self
+                    .draft
+                    .as_ref()
+                    .and_then(|d| d.document["revision"].as_str());
+                if let Some(directory) = receipt["directory"]
+                    .as_str()
+                    .filter(|s| std::path::Path::new(s).is_absolute())
+                    && let Some(digest) = receipt["configSha256"].as_str()
+                    && Some(digest) == expected
+                {
+                    self.last_sync = receipt["lastSuccessfulSync"].as_str().map(str::to_owned);
+                    self.dotnet_return = DotnetReturn::Prepared {
+                        directory: directory.to_owned(),
+                        config_sha256: digest.to_owned(),
+                    };
+                    self.notice("Verified copy for .NET".into(), false);
+                } else {
+                    let reason = "The worker did not report a verified export directory.";
+                    self.dotnet_return = DotnetReturn::Failed(reason.into());
+                    self.notice(reason.into(), true);
+                }
+            }
             Action::CheckBeforeApply => {
                 if report["ok"] == false {
                     self.notifications
@@ -781,6 +839,11 @@ impl App {
                     .and_then(|object| object.remove("accessCheck"));
                 match Draft::read(report) {
                     Ok(draft) => {
+                        if let DotnetReturn::Prepared { config_sha256, .. } = &self.dotnet_return
+                            && draft.document["revision"].as_str() != Some(config_sha256.as_str())
+                        {
+                            self.dotnet_return = DotnetReturn::Idle;
+                        }
                         let previous = self.draft.as_ref();
                         let retained = self
                             .selected
@@ -928,6 +991,7 @@ impl App {
         }
     }
     fn reload_saved_profile(&mut self, ctx: &egui::Context) {
+        self.dotnet_return = DotnetReturn::Idle;
         self.key_display = KeyDisplay::Hidden;
         if self.watching() {
             self.paused = true;
@@ -1616,6 +1680,16 @@ impl App {
         self.read_saved_log(report);
     }
 
+    fn can_prepare_return(&self) -> bool {
+        self.can_edit()
+            && !self.dirty
+            && !self.quit_after_work
+            && self.inspection.is_none()
+            && (self.running.is_none() || self.watching())
+            && matches!(self.autostart, Some(Ok(false)))
+            && self.autostart_request.is_none()
+    }
+
     fn settings(&mut self, ui: &mut Ui) {
         if self.autostart.is_none() && self.autostart_request.is_none() {
             self.query_autostart(ui.ctx(), None);
@@ -1649,6 +1723,42 @@ impl App {
         }
         if self.autostart_request.is_some() {
             ui.label(tr(ui, "Checking login startup…"));
+        }
+        if ui
+            .available(
+                self.can_prepare_return(),
+                egui::Button::new(tr(ui, "Prepare return to .NET")),
+            )
+            .clicked()
+        {
+            self.return_prompt = true;
+        }
+        if self.dirty {
+            ui.label(tr(
+                ui,
+                "Save your changes before preparing the return copy.",
+            ));
+        } else if matches!(self.autostart, Some(Ok(true))) {
+            ui.label(tr(
+                ui,
+                "Turn off Start in background at login before preparing the return copy.",
+            ));
+        }
+        match &self.dotnet_return {
+            DotnetReturn::Prepared { directory, .. } if !self.dirty => {
+                ui.strong_label(tr(ui, "Verified copy for .NET"));
+                ui.add(egui::Label::new(directory.as_str()).selectable(true));
+                ui.label(tr(ui, "Quit Rust, then restore config.yaml and sync-state.db together in a fresh .NET profile directory."));
+            }
+            DotnetReturn::Failed(reason) => {
+                ui.colored_label(
+                    ui.visuals().error_fg_color,
+                    tr(ui, "Could not prepare the return copy"),
+                );
+                ui.label(crate::language::check_message(self.german(), reason));
+                ui.label(tr(ui, "Open logs to check for file errors, then try again after correcting the problem. If the saved settings changed, reload the profile first."));
+            }
+            DotnetReturn::Idle | DotnetReturn::Prepared { .. } => {}
         }
 
         let Some(draft) = &mut self.draft else {
@@ -2014,6 +2124,29 @@ impl eframe::App for App {
                     }
                 });
         });
+        if self.return_prompt {
+            egui::Modal::new(egui::Id::unique("return-to-dotnet")).show(ui.ctx(), |ui| {
+                ui.heading(tr(ui, "Prepare a verified copy for .NET?"));
+                ui.label(tr(ui, "Monitoring will stay paused after the final scan. The scan can upload, download or delete files according to your saved settings."));
+                ui.label(tr(ui, "Rust will create a separate directory containing the verified settings and database for .NET."));
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button(tr(ui, "Cancel")).clicked() {
+                        self.return_prompt = false;
+                    }
+                    if ui.available(self.can_prepare_return(), egui::Button::new(tr(ui, "Run final scan and prepare copy"))).clicked() {
+                        self.return_prompt = false;
+                        self.paused = true;
+                        self.dotnet_return = DotnetReturn::Idle;
+                        if self.watching() {
+                            self.after_watch = Some(Action::ExportForDotnet);
+                            self.stop();
+                        } else {
+                            self.start(ui.ctx(), Action::ExportForDotnet);
+                        }
+                    }
+                });
+            });
+        }
         if self.remove_prompt {
             egui::Modal::new(egui::Id::unique("remove-folder")).show(ui.ctx(), |ui| {
                 ui.heading(tr(ui,"Remove watched folder?"));

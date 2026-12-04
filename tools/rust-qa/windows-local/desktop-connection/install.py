@@ -39,6 +39,7 @@ PWSH_SHA = '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f'
 
 GUIDED_STAGES = {
     'guided-handover': ('install', 'remove', 'reinstall'),
+    'guided-return': ('install', 'remove', 'reinstall'),
     'guided-repeat': ('install', 'remove', 'reinstall', 'remove-again'),
 }
 DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https', 'real-immich-video')
@@ -88,6 +89,9 @@ def observer_files(job, trial, output, *, compare_albums=False):
         names = json.loads((HERE / 'guided-observer.json').read_bytes())
         if trial == 'guided-repeat':
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/repeat_import.' + ext
+                         for ext in ('py', 'ps1'))
+        if trial == 'guided-return':
+            names.extend('tools/rust-qa/prototype/shipping-handover/windows/return_copy.' + ext
                          for ext in ('py', 'ps1'))
         if compare_albums:
             job.mkdir(parents=True, exist_ok=True)
@@ -438,7 +442,7 @@ def save_result(output, inputs, stats, details):
     validate_result(inputs, stats['desktop'], result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
-    if 'albumControl' in inputs or inputs['trial'] in ('three-folders', 'real-immich-https', 'real-immich-video'):
+    if 'albumControl' in inputs or inputs['trial'] in ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return'):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)

@@ -8,6 +8,48 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Folders" => "Ordner",
         "Connection" => "Verbindung",
         "Settings" => "Einstellungen",
+        "Prepare return to .NET" => "Rückkehr zu .NET vorbereiten",
+        "Prepare a verified copy for .NET?" => "Geprüfte Kopie für .NET vorbereiten?",
+        "Run final scan and prepare copy" => "Abschlussscan starten und Kopie vorbereiten",
+        "Cancel" => "Abbrechen",
+        "Monitoring will stay paused after the final scan. The scan can upload, download or delete files according to your saved settings." => {
+            "Die Überwachung bleibt nach dem Abschlussscan pausiert. Je nach gespeicherten Einstellungen kann der Scan Dateien hochladen, herunterladen oder löschen."
+        }
+        "Rust will create a separate directory containing the verified settings and database for .NET." => {
+            "Rust erstellt ein separates Verzeichnis mit den geprüften Einstellungen und der Datenbank für .NET."
+        }
+        "Save your changes before preparing the return copy." => {
+            "Speichere deine Änderungen, bevor du die Rückkehrkopie vorbereitest."
+        }
+        "Turn off Start in background at login before preparing the return copy." => {
+            "Deaktiviere „Bei Anmeldung im Hintergrund starten“, bevor du die Rückkehrkopie vorbereitest."
+        }
+        "Running final scan and preparing the return copy…" => {
+            "Abschlussscan läuft und Rückkehrkopie wird vorbereitet…"
+        }
+        "Verified copy for .NET" => "Geprüfte Kopie für .NET",
+        "Quit Rust, then restore config.yaml and sync-state.db together in a fresh .NET profile directory." => {
+            "Beende Rust und stelle config.yaml und sync-state.db gemeinsam in einem neuen .NET-Profilverzeichnis wieder her."
+        }
+        "Could not prepare the return copy" => "Rückkehrkopie konnte nicht vorbereitet werden",
+        "Open logs to check for file errors, then try again after correcting the problem. If the saved settings changed, reload the profile first." => {
+            "Prüfe die Protokolle auf Dateifehler. Behebe das Problem und versuche es erneut. Lade das Profil zuerst neu, wenn sich die gespeicherten Einstellungen geändert haben."
+        }
+        "The worker did not report a verified export directory." => {
+            "Der Hintergrundprozess hat kein geprüftes Exportverzeichnis gemeldet."
+        }
+        "Saved settings changed before the export. Reload the profile." => {
+            "Die gespeicherten Einstellungen haben sich vor dem Export geändert. Lade das Profil neu."
+        }
+        "Settings changed while preparing the .NET copy." => {
+            "Die Einstellungen haben sich während der Vorbereitung der .NET-Kopie geändert."
+        }
+        "The recovered files differ from the final scan checkpoint." => {
+            "Die kopierten Dateien stimmen nicht mit der Sicherung des Abschlussscans überein."
+        }
+        "scan ended with pending or failed files" => {
+            "Der Scan endete mit ausstehenden oder fehlgeschlagenen Dateiübertragungen."
+        }
         "Activity log" => "Aktivitätsprotokoll",
         "Uploading" => "Wird hochgeladen",
         "Downloading" => "Wird heruntergeladen",

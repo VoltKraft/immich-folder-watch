@@ -14,7 +14,7 @@ use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 const HEADER: &[u8] = b"Immich Folder Watch prototype activity v1\n";
-const LOG_DIR: &str = "activity";
+pub(super) const LOG_DIR: &str = "activity";
 const MAX_LINES: usize = 120;
 const TAIL_BYTES: u64 = 64 * 1024;
 // Even the longest JSON escape (six bytes per input byte) leaves room in the 2 MiB response.

@@ -121,10 +121,12 @@ def visible_clock(process, stamp):
     return TRIAL['WINDOWS']['run_ps'](script, env=dict(os.environ, IFW_WPF_PID=str(process.pid), IFW_WPF_STAMP=stamp))
 
 
-def seal(seed, editor, *, capture_login=False):
+def seal(seed, editor, *, capture_login=False, desktop_return=None):
     # An unconfirmed entry/retry runs on the same stopped donor with an empty import destination.
     assert TRIAL['fingerprints']() == seed['files'] and not TRIAL['APP'].exists()
     retain(DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT'], GUIDED['PHOTO'])
+    if desktop_return:
+        retain(desktop_return['pending_photo'](AREA))
     with TRIAL['peer'](seed['port'], 'guided-rust-asset') as server:
         imported = GUIDED['observe']('confirm', editor, clock(seed['before']))
         rows = TRIAL['rows'](ACTIVE, stopped=True)
@@ -139,28 +141,37 @@ def seal(seed, editor, *, capture_login=False):
         again = TRIAL['rows'](ACTIVE, stopped=True)
         assert rows == again and not server.uploads
         uploads['reopen'] = bodies(server)
-        scan, receipt = TRIAL['invoke'](DEST, 'scan', '--checkpoint')
-        assert scan['unchanged'] == 2 and not any(scan[k] for k in ('uploaded','downloaded','pending','failed'))
-        assert not server.uploads
-        uploads['checkpoint'] = bodies(server)
+        if not desktop_return:
+            scan, receipt = TRIAL['invoke'](DEST, 'scan', '--checkpoint')
+            assert scan['unchanged'] == 2 and not any(scan[k] for k in ('uploaded','downloaded','pending','failed'))
+            assert not server.uploads
+            uploads['checkpoint'] = bodies(server)
     claim = json.loads(GUIDED['CLAIM'].read_bytes())
     claim_hash = TRIAL['digest'](GUIDED['CLAIM'])
     assert claim == json.loads((DEST / 'legacy-import.json').read_bytes())
     assert claim['destination'] == str(DEST) and claim['source'] == str(SOURCE)
     assert imported['pid'] != reopened['pid'] and all(claim_hash in ui['watcher']['command'] for ui in (imported, reopened))
-    checkpoint = receipt['checkpoint']
+    if desktop_return:
+        export = desktop_return['observe'](GUIDED, seed, editor, rows)
+        rows = TRIAL['rows'](ACTIVE, stopped=True)
+        checkpoint, restored = export['generation'], export['copy']
+    else:
+        checkpoint = receipt['checkpoint']
+        restored = TRIAL['invoke'](DEST, 'restore-copy', checkpoint['sequence'])['restoredCopy']
     sequences = sorted(int(p.name.removeprefix('ifw-backup-'), 16) for p in (DEST / 'backups').glob('ifw-backup-*'))
     assert int(checkpoint['sequence']) == sequences[-1]
-    restored = TRIAL['invoke'](DEST, 'restore-copy', checkpoint['sequence'])['restoredCopy']
     copy = Path(restored['directory']).resolve(strict=True)
     assert copy == DEST / f"ifw-restored-{sequences[-1]:016x}"
     for file, key in (('config.yaml', 'configSha256'), ('sync-state.db', 'databaseSha256')):
         assert TRIAL['digest'](copy / file) == restored[key] == checkpoint[key]
     restored_rows = TRIAL['rows'](copy, stopped=True)
     assert restored_rows == rows and TRIAL['fingerprints']() == seed['files'] and not GUIDED['DEFAULT'].exists()
-    return dict(imported=imported, reopened=reopened, rustRows=rows, reopenedRows=again, restoredRows=restored_rows,
+    result = dict(imported=imported, reopened=reopened, rustRows=rows, reopenedRows=again, restoredRows=restored_rows,
                 claim=claim, claimSha256=claim_hash, checkpoint=checkpoint, checkpointSequences=list(map(str, sequences)),
                 restoredCopy=restored, uploads=uploads, photo=GUIDED['photo'](GUIDED['PHOTO']))
+    if desktop_return:
+        result['desktopReturn'] = export
+    return result
 
 
 def returned_visit(seed, initial, *, add_witness):
@@ -216,8 +227,9 @@ def main():
     spec = json.loads((disk / 'manifest.json').read_bytes())
     revision = editor.with_name('REVISION.txt').read_text(encoding='ascii').strip()
     hashes = {p.name: TRIAL['digest'](p) for p in (editor, worker)}
-    assert spec['mode'] in ('guided-handover', 'guided-repeat') and spec['sourceRevision'] == revision and spec['packageExecutables'] == hashes
+    assert spec['mode'] in ('guided-handover', 'guided-repeat', 'guided-return') and spec['sourceRevision'] == revision and spec['packageExecutables'] == hashes
     repeat = spec['mode'] == 'guided-repeat'
+    desktop_return = runpy.run_path(str(HERE/'return_copy.py')) if spec['mode'] == 'guided-return' else None
     descriptor = dict(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=hashes)
     if not STATE.exists():
         assert not any(p.exists() for p in (SOURCE, AREA, DEST, GUIDED['REGISTRY'], GUIDED['DEFAULT']))
@@ -232,7 +244,8 @@ def main():
         assert TRIAL['digest'](powershell_zip) == PWSH
         reused = existing_powershell(powershell_zip)
         retain(SOURCE, AREA)
-        return TRIAL['seed'](installed_worker=worker, powershell_zip=powershell_zip, extracted_powershell=reused)
+        return TRIAL['seed'](installed_worker=worker, powershell_zip=powershell_zip, extracted_powershell=reused,
+                             pending_inbox=desktop_return['pending_photo'](AREA).parent if desktop_return else None)
 
     seed = saved('seed', create_donor)
     original = GUIDED['photo'](MEDIA / 'from-dotnet.jpg')
@@ -248,7 +261,7 @@ def main():
 
     rejection = saved('rejection', reject)
     removal = msi('remove')
-    switched = saved('rust', lambda: seal(seed, editor, capture_login=repeat))
+    switched = saved('rust', lambda: seal(seed, editor, capture_login=repeat, desktop_return=desktop_return))
     reinstalled = msi('reinstall')
     retained = AREA / 'original-shipping-profile'
 
@@ -282,6 +295,9 @@ def main():
         report['msi']['remove-again'] = msi('remove-again')
         follow = runpy.run_path(str(HERE / 'repeat_import.py'))
         report['repeat'] = follow['fresh'](report, seed['port'], editor, saved)
+    if desktop_return:
+        report['desktopReturn'] = switched['desktopReturn']
+        assert report['desktopReturn']['photo'] == GUIDED['photo'](desktop_return['pending_photo'](AREA))
     args.output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
 
 

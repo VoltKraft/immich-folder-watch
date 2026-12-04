@@ -595,15 +595,15 @@ Keep the .NET application uninstalled while monitoring with Rust. Its original
 settings and database represent the moment of handover. To return to .NET
 after new transfers, take the following steps in the disposable account:
 
-1. If **Start in background at login** is on, turn it off in Rust before
-   returning to .NET. Quit Rust. Run one final `scan --checkpoint` and wait for
-   its successful exit and checkpoint receipt. If a transfer fails, keep the
-   Rust profile, correct the reported error and repeat the scan. A stopped
-   watcher can issue a receipt while an upload is still pending. On a folder
-   set to upload new files only, .NET can then treat that photo as already
-   present and leave it unuploaded. Use `restore-copy` with the sequence from
-   the successful final scan and check both digests against that receipt.
-2. Keep the extracted generation, recorded receipt, and both profile directories.
+1. Finish any settings edits and turn off **Start in background at login**.
+   In **Settings**, choose **Prepare return to .NET**. Read the confirmation
+   and select **Run final scan and prepare copy**. This stops a running
+   watcher and scans the saved folders. Depending on your settings the scan
+   can upload, download or delete media. If it reports a failure or pending
+   transfers, keep the Rust profile, correct the problem and try again.
+   After **Verified copy for .NET** appears, keep the displayed directory
+   and quit Rust. It contains the settings and database from that final scan.
+2. Keep the exported pair and both profile directories.
    Before starting .NET again, move its retired profile aside and put the
    verified `config.yaml` and `sync-state.db` together in a fresh private
    directory at the original .NET path. An old WAL or SHM belongs only to its
@@ -615,6 +615,15 @@ after new transfers, take the following steps in the disposable account:
 Reusing the
 pre-import database can repeat transfers or apply obsolete album mappings.
 [Export the current settings and database](#recover-a-saved-state-after-transfers).
+
+For a terminal handover, quit the desktop and run
+`immich-folder-watch-worker --profile DIRECTORY export-for-dotnet`. On
+Windows use `immich-folder-watch-worker.exe`. The final `dotnetExport`
+result identifies the output directory, sequence and SHA-256 digests of
+both files. Use this command for a return after monitoring in **Upload new
+files** mode. A stopped watcher's ordinary recovery checkpoint can still
+have pending uploads in the private Rust profile. Keep the original media
+and profile available throughout the switch.
 
 ### Switch back to Rust after further .NET transfers
 

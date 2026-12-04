@@ -80,6 +80,19 @@ a visible destination, and an ordinary desktop profile read. Once writes
 succeed again, the original directory identity and claim must match. See the
 [cold-boot trial](powercut-linux/README.md) for the corresponding guest stops.
 
+### Prepare the .NET return in the GNOME editor
+
+Add `--desktop-export --ordinary-launch --import-file-logs` to the Linux
+import trial above. The open Rust editor cancels the first confirmation.
+It then attempts a final upload while the private server refuses that
+original. Check the visible failure, empty set of new return directories,
+previous mapping count and account clock. Allow the same original, repeat
+from Settings and compare the displayed directory with the sealed YAML
+and snapshot. Reload the settings and check that the old export instructions
+disappear. The reinstalled signed Flatpak consumes this pair and uploads
+one further photo. Compare its rows with the Rust export and verify the
+original donor, including its previously written .NET log.
+
 ### Import an updated .NET profile on GNOME
 
 Use the packaged desktop and worker from one Linux x64 archive. Set `out`

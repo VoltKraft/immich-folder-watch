@@ -46,8 +46,7 @@ class Peer(BaseHTTPRequestHandler):
             parts = dict((p.get_param("name", header="content-disposition"), p)
                          for p in message.iter_parts())
             if "assetData" in parts:
-                self.server.uploads.append(parts["assetData"].get_payload(decode=True))
-                return self.respond(201, getattr(self.server, "upload_receipt", {"id": "synthetic-photo-id"}))
+                return self.accept_original(parts["assetData"].get_payload(decode=True))
             return self.respond(400, {})
         if self.command == "GET" and self.path.startswith("/api/assets/synthetic-photo-id"):
             if self.path == "/api/assets/synthetic-photo-id/original" and self.server.uploads:
@@ -57,6 +56,10 @@ class Peer(BaseHTTPRequestHandler):
         if self.path == "/api/albums" and self.command == "GET":
             return self.respond(200, [])
         return self.respond(200, {"res": "pong"})
+
+    def accept_original(self, original):
+        self.server.uploads.append(original)
+        return self.respond(201, getattr(self.server, "upload_receipt", {"id": "synthetic-photo-id"}))
 
     do_GET = do_POST = do_PUT = do_DELETE = do_PATCH = request
 

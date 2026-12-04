@@ -29,10 +29,29 @@ def digest(path):
 
 def verify_transfers(result):
     stages = result['rows']
-    assert stages['rust'] == stages['reopened'] == stages['restored'] == stages['wpfBeforeWitness']
+    desktop = result.get('desktopReturn')
+    assert stages['rust'] == stages['restored'] == stages['wpfBeforeWitness']
     assert stages['returned'] == stages['wpfReopened']
+    originals = list(ORIGINALS)
+    phases = ['seed', 'rust', 'returned']
+    photos = dict(result['photos'])
+    if desktop:
+        assert desktop['rejectedRows'] == stages['reopened'] and desktop['exportsAfterRefusal'] == 0
+        assert desktop['rejectedJournal'] and desktop['generation'] == result['checkpoint'] and desktop['copy'] == result['restoredCopy']
+        photos['final'] = desktop['photo']
+        originals.insert(2, ('final', 'queued-before-return.jpg', 'gui-final-scan-asset',
+                             b'\xff\xd8new arrival before returning the profile to WPF\xff\xd9'))
+        phases.insert(1, 'reopened')
+        attempts = desktop['requests']
+        assert len(attempts) >= 2 and all(r['status']==503 for r in attempts[:-1]) and attempts[-1]['status']==201
+        assert all(r['sha256']==photos['final']['sha256'] and r['bytes']==photos['final']['bytes'] for r in attempts)
+        ui = desktop['ui']
+        assert ui['hwnd'] and ui['exit']==0 and ui['watcherPid']==ui['cancelledWatcherPid']
+        assert ui['directory']==desktop['copy']['directory'] and ui['refusal'] and ui['reason'] and ui['success']
+    else:
+        assert stages['rust'] == stages['reopened']
     previous, clocks, file_ids = [], [], set()
-    for stage, original in zip(('seed', 'rust', 'returned'), ORIGINALS, strict=True):
+    for stage, original in zip(phases, originals, strict=True):
         phase, name, asset, data = original
         rows = stages[stage]
         assert set(rows) == TABLES
@@ -47,14 +66,16 @@ def verify_transfers(result):
         assert re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}\+00:00', stamp)
         assert not clocks or clocks[-1] < stamp
         clocks.append(stamp)
-        photo = result['photos'][phase]
+        photo = photos[phase]
         assert PureWindowsPath(photo['path']).name == name and row['file_size'] == photo['bytes'] == len(data)
         assert photo['sha256'] == hashlib.sha256(data).hexdigest() and photo['ntfsId'] > 0
         file_ids.add(photo['ntfsId'])
         previous = entries
-    assert len(file_ids) == 3
+    assert len(file_ids) == len(originals)
     bodies = result['uploads']
     expected = {key: [] for key in ('seed', 'reject', 'import', 'reopen', 'checkpoint', 'return', 'wpfReopen')}
+    if desktop:
+        del expected['checkpoint']
     for transfer, phase in [('seed', 'seed'), ('import', 'rust'), ('return', 'return')]:
         expected[transfer] = [result['photos'][phase]['sha256']]
     assert bodies == expected
@@ -85,7 +106,7 @@ def verify_desktops(result, clocks):
     assert len({(s['pid'], s['created']) for s in wpf}) == 3
     for session in wpf:
         assert 'verifiedHighlightedCommandId=3; nativeMouseClick' in session['interaction']
-    for session, stamp in zip(wpf[1:], clocks[1:], strict=True):
+    for session, stamp in zip(wpf[1:], clocks[-2:], strict=True):
         assert 'Persistent reconciliation for uploadAll queued 0 changed file(s)' in session['initialScan']
         display = session['visibleClock']
         assert (display['pid'], display['hwnd']) == (session['pid'], session['root'])
@@ -218,7 +239,10 @@ def verify(run, msi, package, second_import_only=False):
     release = read(RELEASE)['assets']['windows-x64']
     assert digest(msi) == release['sha256'] and msi.stat().st_size == release['bytes']
     inputs, installation, result = [read(run / name) for name in ('inputs.json', 'installation.json', 'result.json')]
-    assert inputs['trial'] == installation['trial'] and inputs['trial'] in ('guided-handover', 'guided-repeat')
+    assert inputs['trial'] == installation['trial'] and inputs['trial'] in ('guided-handover', 'guided-repeat', 'guided-return')
+    if inputs['trial'] == 'guided-return':
+        assert result['desktopReturn'] and digest(run/'native-com1-result.json') == installation['nativeDesktopSha256']
+        assert read(run/'native-com1-result.json') == result
     repeat = inputs['trial'] == 'guided-repeat'
     assert not second_import_only or repeat
     assert inputs['shipping']['asset'] == release['id'] and inputs['shipping']['msiSha256'] == release['sha256']
@@ -259,7 +283,7 @@ def verify(run, msi, package, second_import_only=False):
                     **verify_second_import(result))
     verify_desktops(result, clocks)
     summary = dict(revision=result['sourceRevision'], packageSha256=result['packageSha256'], msiSha256=release['sha256'],
-                assetIds=[row[2] for row in ORIGINALS], accountTimes=clocks, uploads=result['uploads'],
+                assetIds=[row['asset_id'] for row in result['rows']['returned']['sync_entries']], accountTimes=clocks, uploads=result['uploads'],
                 wpfDisplayedTimes=[result['wpf'][s]['visibleClock']['text'] for s in ('returned', 'reopened')],
                 returnedGeneration=result['restoredCopy']['sequence'],
                 observerRetries=len(installation.get('observerFailures', {})),
@@ -267,6 +291,10 @@ def verify(run, msi, package, second_import_only=False):
                           ('inputs.json', 'installation.json', 'desktop-ready.json', 'result.json')})
     if repeat:
         summary['repeat'] = verify_second_import(result)
+    if 'desktopReturn' in result:
+        export = result['desktopReturn']
+        summary['desktopReturn'] = dict(ui=export['ui'], requests=export['requests'], copy=export['copy'],
+                                        pendingSha256=export['photo']['sha256'], exportsAfterRefusal=export['exportsAfterRefusal'])
     return summary
 
 

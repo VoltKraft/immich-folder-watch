@@ -60,6 +60,7 @@ try {
         'real-immich-video' { 'video_guest.py' }
         'three-folders' { 'three_folders.py' }
         'guided-handover' { 'fresh_guided.py' }
+        'guided-return' { 'fresh_guided.py' }
         'guided-repeat' { 'fresh_guided.py' }
         default { throw 'Unknown desktop trial.' }
     }
@@ -84,7 +85,7 @@ try {
         $process = [Diagnostics.Process]::Start($native)
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
-        $timeout = if ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-repeat','three-folders') { 900000 } else { 360000 }
+        $timeout = if ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders') { 900000 } else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($process.ExitCode) {
             $guided = Join-Path $work 'guided-completed.json'
@@ -116,7 +117,7 @@ try {
         break
     }
     $bytes = [IO.File]::ReadAllBytes($output)
-    if ($job.mode -in 'guided-handover','guided-repeat') {
+    if ($job.mode -in 'guided-handover','guided-return','guided-repeat') {
         $stages = @('install','remove','reinstall')
         if ($job.mode -ceq 'guided-repeat') { $stages += 'remove-again' }
         foreach ($stage in $stages) {

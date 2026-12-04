@@ -149,7 +149,11 @@ def trial(root, profile, launch, ref, pins):
         assert retained_source() == initial and rows(state, immutable=True) == initial_rows
 
     with ExitStack() as stack:
-        peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), fixture['Peer']))
+        peer_type = fixture['Peer']
+        if pins.get('desktopExport'):
+            from desktop_export import NAME, export_peer
+            peer_type = export_peer(peer_type, root)
+        peer = stack.enter_context(ThreadingHTTPServer(('127.0.0.1', 0), peer_type))
         peer.uploads, peer.rejected_key_requests = [], 0
         peer.upload_receipt = {'id': 'shipping-id'}
         thread = threading.Thread(target=peer.serve_forever)
@@ -165,6 +169,8 @@ def trial(root, profile, launch, ref, pins):
             sources=[dict(path=str(media), mode='uploadAll', extensions=['.jpg'])])
         if pins.get('importFileLogs'):
             settings['logging'] = dict(draft['logging'], target='file', logDirectory='logs')
+        if pins.get('desktopExport'):
+            settings.update(maxAttempts=1, fileReadyTimeoutSeconds=4)
         saved, = worker(setup, 'save', draft=settings)
         seeded = (seed / 'active/config.yaml').read_bytes()
         token = f"path: '{media}'".encode()
@@ -299,7 +305,8 @@ def trial(root, profile, launch, ref, pins):
         desktop_run(root, 'gnome-session', 'import_desktop.py', str(destination), str(added),
                     *(['--ordinary-launch'] if pins.get('ordinaryLaunch') else []),
                     *(['--guided-import'] if pins.get('guidedImport') else []),
-                    *(['--disable-login-before-return'] if pins.get('ordinaryLaunch') and pins.get('repeatImport') else []))
+                    *(['--disable-login-before-return'] if pins.get('ordinaryLaunch') and
+                       (pins.get('repeatImport') or pins.get('desktopExport')) else []))
         gui = json.loads((root / 'gnome.json').read_bytes())
         assert gui['guiSha256'] == pins['desktopSha256'] and gui['workerSha256'] == pins['workerSha256']
         if log_check:
@@ -329,12 +336,25 @@ def trial(root, profile, launch, ref, pins):
         assert retained_source() == initial and rows(state, immutable=True) == initial_rows
         again, = worker(rust, 'import-legacy', profile)
         assert again == repeat and rows(active / state.name, immutable=not (active / 'sync-state.db-wal').exists()) == after
-        summary, checkpoint = worker(rust, 'scan', '--checkpoint')
-        assert summary['unchanged'] == 2 and not any(summary[k] for k in ('failed', 'pending', 'uploaded', 'downloaded'))
-        generation = checkpoint['checkpoint']
-        restored, = worker(rust, 'restore-copy', generation['sequence'])
-        recovery = restored['restoredCopy']
-        assert all(recovery[key] == generation[key] for key in ('sequence', 'profileId', 'configSha256', 'databaseSha256'))
+        originals = [original, added]
+        if pins.get('desktopExport'):
+            peer.upload_receipt = {'id': 'final-export-id'}
+            desktop_run(root, 'gnome-desktop-export', 'desktop_export.py', str(root), str(destination), str(media))
+            recovery = json.loads((root / 'desktop-export.json').read_bytes())
+            originals.append(media / NAME)
+            assert peer.uploads == [p.read_bytes() for p in originals]
+            old_rows, after = after, stopped_rows(active / state.name)
+            assert after['sync_entries'][:-1] == old_rows['sync_entries']
+            assert after['sync_entries'][-1]['asset_id'] == 'final-export-id'
+            latest, = after['sync_account_status']
+            assert CHECK['utc_ticks'](latest['last_successful_sync_utc']) > CHECK['utc_ticks'](recovery['clockBefore'])
+        else:
+            summary, checkpoint = worker(rust, 'scan', '--checkpoint')
+            assert summary['unchanged'] == 2 and not any(summary[k] for k in ('failed', 'pending', 'uploaded', 'downloaded'))
+            generation = checkpoint['checkpoint']
+            restored, = worker(rust, 'restore-copy', generation['sequence'])
+            recovery = restored['restoredCopy']
+            assert all(recovery[key] == generation[key] for key in ('sequence', 'profileId', 'configSha256', 'databaseSha256'))
         copy = Path(recovery['directory'])
         assert copy.parent == destination and sha(copy / config.name) == initial[config.name][1]
         assert sha(copy / state.name) == recovery['databaseSha256'] and rows(copy / state.name, immutable=True) == after
@@ -357,25 +377,26 @@ def trial(root, profile, launch, ref, pins):
         stage.rename(profile)
         assert retained_source(prior) == initial and rows(prior / state.name, immutable=True) == initial_rows
         shutil.copytree(prior, root / 'retired-source')
-        media_ids = {p.name: (p.stat().st_ino, sha(p)) for p in (original, added)}
+        media_ids = {p.name: (p.stat().st_ino, sha(p)) for p in originals}
         setup_command(['flatpak', '--user', 'install', '--noninteractive', '--no-deps', '--no-related', '--bundle', '/original.flatpak'])
         blocked = subprocess.run([*rust, 'scan'], text=True, capture_output=True, timeout=15)
         assert blocked.returncode != 0 and 'Flatpak' in json.loads(blocked.stderr)['error']
         returned = after
-        originals = [original, added]
+        returned_files = list(originals)
         with launch(profile, media):
             wait_for(lambda: 'Persistent reconciliation for uploadAll queued 0 changed file(s)' in Path('/qa/desktop-2.log').read_text(),
                      20, 'The reinstalled desktop did not reconcile the post-transfer generation')
-            if pins.get('repeatImport'):
+            if pins.get('repeatImport') or pins.get('desktopExport'):
                 third = media / 'shipping-return.jpg'
                 peer.upload_receipt = {'id': 'shipping-return-id'}
                 third.write_bytes(b'Third original uploaded by the returning signed desktop.\n')
                 originals.append(third)
                 wait_for(lambda: peer.uploads == [p.read_bytes() for p in originals] and
                          [r['asset_id'] for r in rows(state, immutable=False)['sync_entries']] ==
-                         ['shipping-id', 'rust-id', 'shipping-return-id'], 35, 'The returning .NET desktop did not record its third photo')
+                         [r['asset_id'] for r in after['sync_entries']] + ['shipping-return-id'],
+                         35, 'The returning .NET desktop did not record its next photo')
                 returned = rows(state, immutable=False)
-                assert returned['sync_entries'][:2] == after['sync_entries']
+                assert returned['sync_entries'][:-1] == after['sync_entries']
                 assert CHECK['utc_ticks'](returned['sync_account_status'][0]['last_successful_sync_utc']) > CHECK['utc_ticks'](latest['last_successful_sync_utc'])
             # Removing the deployment can leave its sandbox and synchronization worker alive.
             # A different runtime has no access to the first desktop's Flatpak inventory.
@@ -389,7 +410,7 @@ def trial(root, profile, launch, ref, pins):
             still_live = subprocess.run([*rust, 'scan'], text=True, capture_output=True, env=other_env, timeout=15)
             assert still_live.returncode != 0 and 'still running' in json.loads(still_live.stderr)['error']
         assert rows(state, immutable=not (profile / 'sync-state.db-wal').exists()) == returned
-        assert media_ids == {p.name: (p.stat().st_ino, sha(p)) for p in (original, added)}
+        assert media_ids == {p.name: (p.stat().st_ino, sha(p)) for p in returned_files}
         assert peer.uploads == [p.read_bytes() for p in originals]
         stale = subprocess.run([*rust, 'scan'], text=True, capture_output=True, timeout=15)
         assert stale.returncode != 0 and 'changed since handover' in json.loads(stale.stderr)['error']
@@ -403,15 +424,15 @@ def trial(root, profile, launch, ref, pins):
             peer.upload_receipt = {'id': 'rust-repeat-id'}
             fourth = media / 'rust-repeat.jpg'
             desktop_run(root, 'gnome-repeat-import', 'repeat_import.py', str(root), str(profile), str(destination),
-                        str(fourth), pins['repeatImport'])
+                        str(fourth), pins['repeatImport'], *(r['asset_id'] for r in returned['sync_entries']))
             repeated = json.loads((root / 'repeat-import.json').read_bytes())
             assert stopped_profile(active) == previous_files and sha(destination / 'legacy-import.json') == receipt_sha
             assert stopped_profile(profile) == donor_files and stopped_rows(state) == returned
             if pins['repeatImport'] == 'updated':
                 new_active = Path(repeated['destination']) / 'active'
                 final = rows(new_active / state.name, immutable=not (new_active / 'sync-state.db-wal').exists())
-                assert final['sync_entries'][:3] == returned['sync_entries']
-                assert [r['asset_id'] for r in final['sync_entries']] == ['shipping-id', 'rust-id', 'shipping-return-id', 'rust-repeat-id']
+                assert final['sync_entries'][:-1] == returned['sync_entries']
+                assert final['sync_entries'][-1]['asset_id'] == 'rust-repeat-id'
                 assert repeated['initialClock'].endswith(returned['sync_account_status'][0]['last_successful_sync_utc'])
                 assert repeated['reopenedClock'].endswith(final['sync_account_status'][0]['last_successful_sync_utc'])
                 assert sha(new_active/config.name) == sha(config)
@@ -436,4 +457,4 @@ def trial(root, profile, launch, ref, pins):
                 sourceAfterRustExit=initial, interruptedRenameRecovered=True, occupiedDestinationPreserved=True,
                 refusedAfterDonorChanged=True, shippingReopenedPostTransferRows=True, gnome=gui,
                 restoredCheckpoint=recovery, relativeShippingPath=relative, originalMedia=media_ids, fileLogs=log_check,
-                ordinaryUploadBodies=[sha(p) for p in originals], repeatImport=repeated)
+                ordinaryUploadBodies=[sha(p) for p in originals], returnedRows=returned, repeatImport=repeated)
