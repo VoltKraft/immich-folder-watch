@@ -158,7 +158,7 @@ def new_file_at_vacated_name(argv, env, root, peer, before):
     return dict(nextStart=recovered, expiry=expiry, afterNewLocalFile=resumed, secondStart=again)
 
 
-def compare(worker, root, previous, *, producer=None, after_move=False, expire=False, retain=False, change=None):
+def compare(worker, root, previous, *, producer=None, after_move=False, expire=False, retain=False, change=None, without_membership_record=False):
     with trial["receiver"](DuplicatePeer) as peer:
         argv, env = trial["prepare"](producer or worker, root, peer)
         initial = trial["start"](argv, env, lambda r: r["downloaded"] == 2 and not r["failed"])
@@ -201,6 +201,13 @@ def compare(worker, root, previous, *, producer=None, after_move=False, expire=F
         if change == "new-at-vacated-name":
             results = new_file_at_vacated_name([str(worker), *argv[1:]], env, root, peer, before)
             return dict(change=change, trace=trace, before=before, afterKill=cut, **results)
+        removed_record = None
+        if without_membership_record:
+            record, = (root / "profile").glob("album-members-*.pending")
+            contents = record.read_bytes()
+            assert contents.startswith(b"IFWMEM01") and not record.is_symlink()
+            removed_record = dict(name=record.name, sha256=hashlib.sha256(contents).hexdigest())
+            record.unlink()
         downtime = wait_for_expiry(root) if expire else None
         argv = [str(worker), *argv[1:]]
         first = scan(argv, env, root, peer, retain=retain)
@@ -236,6 +243,7 @@ def compare(worker, root, previous, *, producer=None, after_move=False, expire=F
             assert again["originalRequests"] == first["originalRequests"]
         assert not peer.assets[ASSET]["trashed"] and peer.assets[ASSET]["bytes"] == trial["PHOTO"]
         return dict(previous=previous, afterMove=after_move, downtime=downtime, retained=retain, change=change,
+                    removedMembershipRecord=removed_record,
                     producer=trial["worker_identity"](producer or worker), assetId=ASSET, firstAlbumId=FIRST, survivorAlbumId=SECOND,
                     trace=trace, before=before, initial=initial, afterKill=cut, nextStart=first, secondStart=again)
 
@@ -248,6 +256,8 @@ def main():
     parser.add_argument("--wait-expiry", action="store_true", help="let the 120-second tombstone interval elapse before restart")
     parser.add_argument("--upgrade-from", type=Path, help="perform the scan that is interrupted with this older packaged worker")
     parser.add_argument("--expect-retained", action="store_true", help="require a visible refusal for an ambiguous older mapping")
+    parser.add_argument("--without-membership-record", action="store_true",
+                        help="remove the old worker's observed membership from this disposable upgrade profile")
     parser.add_argument("--change", choices=("replacement", "restored-membership", "recovery-edit", "return-after-move", "new-at-vacated-name"),
                         help="replace the local file, restore its album membership, or edit the relocated file while stopped")
     parser.add_argument("--temp-root", type=Path)
@@ -257,6 +267,8 @@ def main():
         parser.error("this debugger observation requires native Linux x64")
     if args.previous and (args.upgrade_from or args.after_move or args.change) or args.expect_retained and (not args.upgrade_from or args.after_move):
         parser.error("Use --previous for a pre-move failure and --expect-retained only for a pre-move upgrade.")
+    if args.without_membership_record and (not args.expect_retained or args.change):
+        parser.error("--without-membership-record requires --upgrade-from and --expect-retained without another change.")
     if args.change and args.after_move != (args.change in ("recovery-edit", "return-after-move", "new-at-vacated-name")):
         parser.error("Use --after-move for editing the recovered file and a pre-move interruption for the other changes.")
     worker = args.worker.resolve(strict=True)
@@ -270,7 +282,8 @@ def main():
         assert f"{revision_digest}  REVISION.txt" in manifest
     with tempfile.TemporaryDirectory(prefix="ifw-album-interruption-", dir=args.temp_root) as tmp:
         result = compare(worker, Path(tmp).resolve(), args.previous, producer=producer, after_move=args.after_move,
-                         expire=args.wait_expiry, retain=args.expect_retained, change=args.change)
+                         expire=args.wait_expiry, retain=args.expect_retained, change=args.change,
+                         without_membership_record=args.without_membership_record)
     args.output.write_text(json.dumps(dict(worker=trial["worker_identity"](worker), **result), indent=2) + "\n", encoding="utf-8")
 
 

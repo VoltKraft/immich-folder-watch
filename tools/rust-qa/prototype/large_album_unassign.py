@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import subprocess
 import sys
@@ -59,7 +60,7 @@ def local_files(media, name, stat_before, expected_bytes, recovered):
     held = copies[0] if recovered else original
     assert os.path.samestat(stat_before, held.stat()) and held.read_bytes() == expected_bytes
     if recovered:
-        assert len(held.parent.name) == 32 and int(held.parent.name, 16) >= 0
+        assert re.fullmatch(r"[a-f0-9]{32}(?:[a-f0-9]{32})?", held.parent.name)
         return str(held.relative_to(media))
     return None
 

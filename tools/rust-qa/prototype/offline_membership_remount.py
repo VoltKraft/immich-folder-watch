@@ -9,6 +9,7 @@ import runpy
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 
 
@@ -53,6 +54,22 @@ class Ext4Image:
             raise RuntimeError("The test image has multiple mounts.")
         return result[0] if result else None
 
+    def unmount(self):
+        # A desktop volume monitor can still have a directory open after the
+        # worker exits. Retry only our own verified loop device on DeviceBusy.
+        end = time.monotonic() + 12
+        while self.still_attached() and self.current_mount():
+            if command("lsblk", "-dn", "-o", "UUID", self.device).strip() != self.uuid:
+                raise RuntimeError("The test image changed while waiting for unmount.")
+            try:
+                command("udisksctl", "unmount", "--block-device", self.device, "--no-user-interaction")
+            except RuntimeError as err:
+                if "org.freedesktop.UDisks2.Error.DeviceBusy" not in str(err) or time.monotonic() >= end:
+                    raise
+                time.sleep(.25)
+            else:
+                return
+
     @contextmanager
     def mounted(self):
         self.check_device()
@@ -66,8 +83,7 @@ class Ext4Image:
                 raise RuntimeError("The mounted filesystem does not match the test image UUID.")
             yield mount
         finally:
-            if self.still_attached() and self.current_mount():
-                command("udisksctl", "unmount", "--block-device", self.device, "--no-user-interaction")
+            self.unmount()
             assert not self.still_attached() or self.current_mount() is None
 
     def format(self):
@@ -92,8 +108,7 @@ class Ext4Image:
         finally:
             # UDisks may remove its loop device itself after the last unmount.
             if self.still_attached():
-                if self.current_mount():
-                    command("udisksctl", "unmount", "--block-device", self.device, "--no-user-interaction")
+                self.unmount()
                 if self.still_attached():
                     self.check_device()
                     try:

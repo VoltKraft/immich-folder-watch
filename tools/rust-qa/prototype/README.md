@@ -856,7 +856,9 @@ check its own asset ID, album and single upload.
 `--upgrade-from` runs the interrupted scan with an older extracted worker
 and reopens its actual profile using the selected package. For an older
 mark with insufficient evidence, use `--expect-retained` to require a visible
-file-specific failure and no remote mutation. `--wait-expiry` leaves the
+file-specific failure and no remote mutation. Add `--without-membership-record`
+to remove the old worker’s observed album membership from this trial profile.
+`--wait-expiry` leaves the
 worker stopped through the two-minute tombstone interval.
 
 On GNOME, use `--named-mirror interrupted-removal-control` with `5ec834d`
