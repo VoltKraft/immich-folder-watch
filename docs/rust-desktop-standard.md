@@ -251,3 +251,8 @@ settings, logs and a synthetic background task on all targets. It must neither
 depend on Immich crates nor use Immich's profile/IPC names. This is a validation
 fixture, not a second product roadmap. Extract a versioned template/library only
 after this test exposes the real reusable boundary.
+
+[Job Notebook](../tools/rust-qa/desktop-consumer/README.md) is the independent
+consumer. It uses the shared lifecycle, native tray, filesystem and log
+crates with its own desktop identity and settings. Its native tests compare
+the running notebook and Immich windows, profile ownership and tray actions.

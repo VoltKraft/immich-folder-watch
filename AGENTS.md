@@ -17,6 +17,10 @@ implementation assignment. Follow its fixed contract in the project brief, the
 [sequencing decision for Windows ARM64](docs/rust/acceptance.md#deferred-windows-arm64-tests).
 Continue independent Rust implementation while the required ARM64 desktop is
 unavailable. Record each outstanding native result before candidate acceptance.
+For changes to the reusable tray and desktop lifecycle, run
+[Job Notebook](tools/rust-qa/desktop-consumer/README.md) beside the ordinary
+product on GNOME and the local Windows VM. Check the hidden job, saved setting,
+tray Open and Quit, and activation of the correct profile after restart.
 The [first functional prototype](docs/project.md#first-functional-rust-prototype)
 prioritizes end-to-end product behavior on Windows x64 and Linux x64 with GNOME.
 Use the [native product entry points and private profile](docs/rust/prototype.md)

@@ -16,6 +16,15 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
 ```
 
 The default QCOW2 trial selects image index 2 with compact system files.
+For the [independent desktop check](../../desktop-consumer/README.md), pass
+`--storage encrypted-local` to keep the 42 GiB logical system disk on
+local storage. The supervisor creates an anonymous LUKS-encrypted QCOW2
+file in a new private directory under `/var/tmp` and gives QEMU a fresh key
+through a sealed anonymous file descriptor. This mode requires 51 GiB of
+free local disk space at startup. The guest still has 2048 MiB RAM. Its
+setup DVD and control sockets stay on tmpfs. The supervisor records disk
+allocation, free host resources and cleanup in `installation.json`.
+
 Pass `--storage ram-zstd` to install the same image with normal files on a
 42 GiB logical NBD volume. The host compresses its blocks in memory with
 the nbdkit memory plugin's zstd allocator. This requires a user systemd

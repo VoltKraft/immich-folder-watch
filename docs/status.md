@@ -2,6 +2,79 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Independent desktop consumer
+
+[Job Notebook](../tools/rust-qa/desktop-consumer/README.md) runs background
+jobs with its own desktop identity, settings and log. It shares the
+lifecycle, tray, platform log and filesystem crates with the product.
+Its separate Cargo graph contains no Immich application,
+storage or synchronization crate. Commit `1596ca8` moved the native status
+notifier and Windows Shell icon operations into the shared tray library.
+Product revision `c96be7e` verifies access to the notebook's private files
+and uses the product's presentation mode on compatible Wayland surfaces.
+
+The resolved third-party versions and features of the product matched
+`410e26a` on all four target triples. The notebook uses a subset of those
+features. Its Linux graph contains 251 external packages and its Windows
+graph contains 157. See `artifacts/rust/desktop-consumer/c96be7e/dependency-comparison.json`.
+The 38 product editor tests, 31 filesystem tests and four notebook profile
+tests passed on Linux. A separate mount-namespace test verified refusal of
+bind-mounted directories and files. Independent review confirmed the
+directory and member checks before the first profile write on both systems.
+
+On GNOME Shell 51.1 with Wayland, the notebook saved the long-batch setting
+and completed 40 batches with its window hidden. Opening the tray item
+showed the result, 22140, in the same process. After a hidden restart a
+second launch opened the saved notebook. Its Quit action left the product
+running. The trial used a private StatusNotifierWatcher and recorded four
+compositor screenshots. The separate packaged-worker tests uploaded and
+downloaded the expected bytes and observed zero repeat transfers after
+restart. Results are in `artifacts/rust/desktop-consumer/c96be7e/` under
+`gnome/result.json`, `worker-flow.json` and `sync-flow.json`.
+
+On the local Windows Server 2025 x64 VM, the two applications ran side by
+side under a standard account. Explorer's **Open** and **Quit** commands
+reached the notebook process. Its hidden job completed once with the same
+result as on GNOME. Launching the notebook again opened its existing
+background instance with the saved setting. The product window stayed open
+and its YAML and SQLite file hashes matched before and after the trial.
+Adding a Guests read rule to the notebook's log or to the profile directory
+made the next launch refuse the profile before writing. The first observer
+attempt could not confirm the window was hidden. The repeat tracked
+the notebook window by title, handle and process, and clicked its Hide
+button in the same guest. Those two observer changes were tested together.
+See `windows/verified.json` in the same evidence directory.
+
+The first installation stopped at the compressed disk's RAM limit. The
+completed run used an encrypted local system disk, a 2048 MiB guest and
+no network interface. At least 15.46 GB of host RAM remained available.
+The host confirmed normal guest shutdown, closure of the disk and its
+key, and release of the VM slot. The launcher used in that trial is
+`181ac61`. Commit `a947948` added independent disk-space monitoring and
+bound the guest's lifetime to the supervisor from startup. Four targeted
+host tests and independent source review covered that later change.
+The joint receipt `artifacts/rust/desktop-consumer/c96be7e/x64.json`
+ties both reproducible archives and all six executable hashes to the
+observations. Its SHA-256 is
+`68c8c61262f293b8c85d86a16b62e5da05ea82abed5f0f7df852665714babdf5`.
+Native ARM64 consumer evidence remains open for RI-AC07.
+The next x64 handover follow-up concerns a login entry left by a previous
+Rust profile after a second .NET import. The current procedure requires the
+user to remove it in the operating system. Check whether Settings can
+identify the retired predecessor safely and offer that removal there.
+
+Two offline resolutions reproduced the same 20 combined-build inputs.
+Commit `68f02ab` records both Windows source indexes. Four first-party
+filesystem sources changed. The four target dependency graphs, notices and
+renderer archives matched the previous selection.
+Commit `4c4ae2c` also updated the Explorer input manifest and paired the
+product worker and editor builds for changes to notebook sources. The
+five Windows compiler jobs and both Flatpak builds passed. Linux CodeQL
+reported the two known HTTP Digest proxy findings at lines 28 and 29 of
+`digest_proxy.rs`. Windows CodeQL reported zero findings.
+[PR CI](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47339851168)
+and [Rust CodeQL](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47339851054).
+
 ### Prepare a return copy for .NET
 
 In product revision `b4941a2`, **Settings → Prepare return to .NET**
@@ -56,18 +129,18 @@ The shipping Linux readers also verified the pre-transfer and post-transfer
 checkpoint generations, and the Linux bind-mount refusal test passed.
 
 The portable x64 packages are ready for a local trial. The broader
-candidate still needs the [independent desktop consumer](rust-desktop-standard.md#rds-10-proving-reuse)
-and the deferred native Windows ARM64 desktop evidence. At the product
-revision Linux CodeQL reported the two previously recorded HTTP Digest
-proxy findings. The ARM64 worker test also reproduced its previous
+candidate still needs native ARM64 desktop evidence, including the
+[independent desktop consumer](rust-desktop-standard.md#rds-10-proving-reuse).
+At the .NET return trial revision Linux CodeQL reported the two previously
+recorded HTTP Digest proxy findings. The ARM64 worker test also reproduced its previous
 `UnresolvedMappingKey` failure. Commit `591c883` refreshed the separate
 Windows combined-build source indexes. Two offline runs produced the
 same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The two portable archives use product revision `b4941a2`. In this checkout
-they are under `artifacts/rust/prototype/b4941a2/`.
+The two portable archives use product revision `c96be7e`. In this checkout
+they are under `artifacts/rust/prototype/c96be7e/`.
 
 | Desktop | Archive | Start after extracting the whole archive |
 | --- | --- | --- |

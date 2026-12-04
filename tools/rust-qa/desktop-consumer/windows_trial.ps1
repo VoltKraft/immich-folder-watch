@@ -4,6 +4,30 @@ $log=$env:NOTEBOOK_LOG
 $bar=[ProductTray]::FindWindow('Shell_TrayWnd',$null)
 $explorer=[ProductTray]::Pid($bar)
 if($bar -eq [IntPtr]::Zero -or (Get-Process -Id $explorer).Name -ne 'explorer'){throw 'Missing Explorer taskbar'}
+Add-Type -TypeDefinition @"
+using System;
+using System.Text;
+using System.Runtime.InteropServices;
+public static class NotebookWindows {
+    delegate bool Each(IntPtr h, IntPtr u);
+    [DllImport("user32")] static extern bool EnumWindows(Each f,IntPtr u);
+    [DllImport("user32",CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h,StringBuilder s,int n);
+    [DllImport("user32",CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr h,StringBuilder s,int n);
+    [DllImport("user32")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint p);
+    public static string List(uint pid,bool notebookOnly) {
+        var result=new StringBuilder(); EnumWindows(delegate(IntPtr h,IntPtr unused) {
+            uint owner; GetWindowThreadProcessId(h,out owner); if(owner!=pid)return true;
+            var title=new StringBuilder(160);GetWindowText(h,title,title.Capacity);
+            var cls=new StringBuilder(160);GetClassName(h,cls,cls.Capacity);
+            bool visible=IsWindowVisible(h);
+            if(!notebookOnly || (visible && title.ToString()=="Job Notebook"))
+                result.AppendFormat("[{0} {1} {2} {3}]",h,cls,title,visible);
+            return true;
+        },IntPtr.Zero); return result.ToString();
+    }
+}
+"@
 function Await([scriptblock]$test,[string]$message,[int]$seconds=20){
     $end=[DateTime]::UtcNow.AddSeconds($seconds)
     do {
@@ -20,7 +44,7 @@ function Press([Diagnostics.Process]$app,[string]$name){
 function NoVisibleWindow([Diagnostics.Process]$app){
     $app.Refresh()
     if($app.HasExited){throw "Unexpected application exit $($app.ExitCode)"}
-    return $app.MainWindowHandle -eq 0 -or -not [ProductTray]::IsWindowVisible($app.MainWindowHandle)
+    return [NotebookWindows]::List($app.Id,$true).Length -eq 0
 }
 function Read-Product {
     $out=@{}
@@ -108,7 +132,9 @@ try{
     $null=Await {if(Test-Path $log){Select-String -Quiet -SimpleMatch 'Settings saved: long batches' -LiteralPath $log}} 'Setting was not saved'
     Press $app 'Run background job'
     $null=Await {Select-String -Quiet -SimpleMatch 'Job started: long batches' -LiteralPath $log} 'Job did not start'
-    Press $app 'Hide window'
+    $windowBeforeHide=[NotebookWindows]::List($app.Id,$true)
+    if(-not $windowBeforeHide){throw 'Job Notebook has no visible native window before Hide'}
+    Click-Label $app @('Hide window')
     $null=Await {NoVisibleWindow $app} 'First window remained visible'
     if(Select-String -Quiet -SimpleMatch 'Job completed:' -LiteralPath $log){throw 'Job completed before hidden observation'}
     $null=Await {Select-String -Quiet -SimpleMatch 'Job completed: long batches (40 batches, sum of squares 22140)' -LiteralPath $log} 'Hidden process failed to finish work'
@@ -137,9 +163,13 @@ try{
       activatedBy=$secondary.Id;explorerPid=$explorer;
       openOwner=$open.owner;openLabel=$open.label;openMenu=$open.menu;
       quitOwner=$quit.owner;quitLabel=$quit.label;quitMenu=$quit.menu;hiddenDuringWork=$true;
-      hiddenAtCompletion=$true;secondStartedHidden=$true;restoredCheck=$state;firstExit=$app.ExitCode;
+      originalWindow=$windowBeforeHide;hiddenAtCompletion=$true;secondStartedHidden=$true;restoredCheck=$state;firstExit=$app.ExitCode;
       secondExit=$second.ExitCode;secondaryExit=$secondary.ExitCode;productExit=$product.ExitCode;
       productStateAfter=$after} | ConvertTo-Json -Depth 4 -Compress
+}catch{
+    $windows=if($app -and -not $app.HasExited){[NotebookWindows]::List($app.Id,$false)}else{'(closed)'}
+    $entries=if(Test-Path $log){(Get-Content -LiteralPath $log -Tail 10) -join ' | '}else{'(no log)'}
+    throw ("$($_.Exception.Message) | Windows $windows | Activity $entries")
 }finally{
     foreach($item in $all){if(-not $item.HasExited){$item.Kill();$item.WaitForExit()};$item.Dispose()}
     [NativeEditor]::Restore($cursor)
