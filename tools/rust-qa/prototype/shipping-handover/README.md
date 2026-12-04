@@ -93,6 +93,13 @@ disappear. The reinstalled signed Flatpak consumes this pair and uploads
 one further photo. Compare its rows with the Rust export and verify the
 original donor, including its previously written .NET log.
 
+Run the [pending-upload trial](../dotnet_export_queue.py) with
+`python3 -B tools/rust-qa/prototype/dotnet_export_queue.py WORKER --output RESULT.json`.
+It replaces the stopped upload-new source with an empty directory after a
+refused transfer. An ordinary scan can see zero files there. The export
+must still report the pending original. After the source returns, compare
+the single accepted upload and its clock with the published SQLite copy.
+
 ### Import an updated .NET profile on GNOME
 
 Use the packaged desktop and worker from one Linux x64 archive. Set `out`

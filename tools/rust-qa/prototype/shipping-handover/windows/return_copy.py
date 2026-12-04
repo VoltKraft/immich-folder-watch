@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import runpy
 import struct
 import tempfile
 import time
@@ -82,6 +83,7 @@ def observe(guided, seed, editor, before):
     published, = profile.glob('ifw-restored-*')
     assert str(published) == ui['directory'] and {p.name for p in published.iterdir()} == {'config.yaml','sync-state.db'}
     record = generation(profile/'backups'/published.name.replace('ifw-restored-', 'ifw-backup-'), trial['digest'])
+    acl = runpy.run_path(str(trial['PROTO']/'checkpoint_acl.py'))['verify'](profile, published, require_broad_parent=False)
     restored = dict(record, directory=str(published))
     for name,key in [('config.yaml','configSha256'), ('sync-state.db','databaseSha256')]:
         assert trial['digest'](published/name) == record[key]
@@ -92,4 +94,4 @@ def observe(guided, seed, editor, before):
     assert (row['relative_path'],row['source_path'],row['asset_id'],row['file_size']) == (photo.name,str(photo.parent),ASSET,len(ORIGINAL))
     assert after['sync_account_status'][0]['last_successful_sync_utc'] > before['sync_account_status'][0]['last_successful_sync_utc']
     return dict(ui=ui, photo=identity, requests=replies, rejectedRows=rejected_rows, rejectedJournal=journal,
-                exportsAfterRefusal=0, generation=record, copy=restored)
+                exportsAfterRefusal=0, generation=record, copy=restored, windowsAcl=acl)

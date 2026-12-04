@@ -91,6 +91,7 @@ def observer_files(job, trial, output, *, compare_albums=False):
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/repeat_import.' + ext
                          for ext in ('py', 'ps1'))
         if trial == 'guided-return':
+            names.append('tools/rust-qa/prototype/checkpoint_acl.py')
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/return_copy.' + ext
                          for ext in ('py', 'ps1'))
         if compare_albums:

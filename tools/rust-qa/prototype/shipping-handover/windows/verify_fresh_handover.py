@@ -38,6 +38,9 @@ def verify_transfers(result):
     if desktop:
         assert desktop['rejectedRows'] == stages['reopened'] and desktop['exportsAfterRefusal'] == 0
         assert desktop['rejectedJournal'] and desktop['generation'] == result['checkpoint'] and desktop['copy'] == result['restoredCopy']
+        acl = desktop['windowsAcl']
+        assert acl['protectedRoot'] and acl['inheritedMembers'] and acl['parentGuestsExcluded'] and acl['principalCount'] == 3
+        assert {'S-1-5-18', 'S-1-5-32-544'} < set(acl['principals']) and len(acl['principals']) == 3
         photos['final'] = desktop['photo']
         originals.insert(2, ('final', 'queued-before-return.jpg', 'gui-final-scan-asset',
                              b'\xff\xd8new arrival before returning the profile to WPF\xff\xd9'))
@@ -251,6 +254,9 @@ def verify(run, msi, package, second_import_only=False):
     assert not installation['desktop']['administrator'] and installation['ramMiB'] == 2048
     ready = read(run / 'desktop-ready.json')
     assert ready['scratch'] == installation['scratch'] and ready['desktop'] == installation['desktop']
+    if inputs['trial'] == 'guided-return':
+        assert set(result['desktopReturn']['windowsAcl']['principals']) == {
+            ready['desktop']['sid'], 'S-1-5-18', 'S-1-5-32-544'}
     machine_sid, account_rid = ready['desktop']['sid'].rsplit('-', 1)
     assert account_rid != '500' and result['msi']['install']['actorSid'] == machine_sid + '-500'
     if 'shippingReceipts' in installation:
@@ -293,7 +299,7 @@ def verify(run, msi, package, second_import_only=False):
         summary['repeat'] = verify_second_import(result)
     if 'desktopReturn' in result:
         export = result['desktopReturn']
-        summary['desktopReturn'] = dict(ui=export['ui'], requests=export['requests'], copy=export['copy'],
+        summary['desktopReturn'] = dict(ui=export['ui'], requests=export['requests'], copy=export['copy'], windowsAcl=export['windowsAcl'],
                                         pendingSha256=export['photo']['sha256'], exportsAfterRefusal=export['exportsAfterRefusal'])
     return summary
 

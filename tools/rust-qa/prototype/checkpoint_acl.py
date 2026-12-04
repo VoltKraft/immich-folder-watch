@@ -28,7 +28,7 @@ def add_parent_rule(path):
     assert issued is True
 
 
-def verify(profile, donor):
+def verify(profile, donor, *, require_broad_parent=True):
     # The newly created generation is a direct sibling of active and backups.
     assert donor.parent == profile
     report = command("""
@@ -36,7 +36,8 @@ def verify(profile, donor):
         $user=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
         $wanted=@($user,'S-1-5-18','S-1-5-32-544') | Sort-Object -Unique
         $profileAcl=Get-Acl -LiteralPath $env:IFW_PROFILE
-        if(-not ($profileAcl.GetAccessRules($true,$true,$sid) | Where-Object {$_.IdentityReference.Value -eq 'S-1-5-32-546'})){
+        $parentHasGuests=[bool]($profileAcl.GetAccessRules($true,$true,$sid) | Where-Object {$_.IdentityReference.Value -eq 'S-1-5-32-546'})
+        if($env:IFW_REQUIRE_GUESTS -eq '1' -and -not $parentHasGuests){
             throw 'Synthetic profile parent did not inherit the broad observation ACE'
         }
         function Check-Access([string]$path,[bool]$root,[bool]$container){
@@ -53,7 +54,13 @@ def verify(profile, donor):
         Check-Access $env:IFW_DONOR $true $true
         Check-Access (Join-Path $env:IFW_DONOR 'config.yaml') $false $false
         Check-Access (Join-Path $env:IFW_DONOR 'sync-state.db') $false $false
-        @{protectedRoot=$true;parentGuestsExcluded=$true;inheritedMembers=$true;principalCount=$wanted.Count} | ConvertTo-Json -Compress
-    """, IFW_PROFILE=profile, IFW_DONOR=donor)
+        $report=@{protectedRoot=$true;parentGuestsExcluded=$true;inheritedMembers=$true;principalCount=$wanted.Count}
+        if($env:IFW_REQUIRE_GUESTS -ne '1'){
+            $report.parentHasGuests=$parentHasGuests
+            $report.parentProtected=$profileAcl.AreAccessRulesProtected
+            $report.principals=$wanted
+        }
+        $report | ConvertTo-Json -Compress
+    """, IFW_PROFILE=profile, IFW_DONOR=donor, IFW_REQUIRE_GUESTS=int(require_broad_parent))
     assert report["principalCount"] == 3
     return report

@@ -81,8 +81,14 @@ def run(root, profile, media):
             final_clock, = db.execute('select last_successful_sync_utc from sync_account_status').fetchone()
         assert Atspi.Action.do_action(control_in(app, log, 'Overview', tabs), 0)
         assert control_in(app, log, 'Last successful sync:', 'label').get_name().endswith(final_clock)
-        assert Atspi.Action.do_action(control_in(app, log, 'Settings', tabs), 0)
+        # A saved connection check against a previous revision offers the real reload action.
+        with (profile/'active/config.yaml').open('ab') as changed:
+            changed.write(b'\n# External edit after the verified return copy.\n')
+        assert Atspi.Action.do_action(control_in(app, log, 'Connection', tabs), 0)
+        keyboard.press(app, log, 'Check saved connection')
+        visible(app, log, 'Saved settings changed before the connection check.')
         keyboard.press(app, log, 'Reload saved profile')
+        assert Atspi.Action.do_action(control_in(app, log, 'Settings', tabs), 0)
         wait_for(lambda: not any(node.get_name() == str(copy) for node in nodes(app.pid)), 8,
                  'Reload retained the preceding export instructions')
         keyboard.press(app, log, 'Quit')
