@@ -90,7 +90,7 @@ def answer(seed, compact):
     (seed / 'logon.txt').write_text(standard, encoding='ascii')
 
 
-def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False):
+def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False):
     files = {}
     if trial in ('offline-membership','membership-interruption'):
         names = ('cold_album_membership.py', 'album_unassign.py', 'overlap_delete.py', 'sync_flow.py',
@@ -133,6 +133,12 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         return runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output)
     if trial in GUIDED_STAGES:
         names = json.loads((HERE / 'guided-observer.json').read_bytes())
+        if compare_membership:
+            if trial != 'guided-handover':
+                raise ValueError('The interrupted membership comparison requires the first guided handover.')
+            files.update(observer_files(job, 'membership-interruption', output))
+            shutil.copyfile(HERE/'guided_with_membership.py', job/'guided_with_membership.py')
+            files['guided_with_membership.py'] = bootstrap.digest(job/'guided_with_membership.py')
         if trial == 'guided-repeat':
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/repeat_import.' + ext
                          for ext in ('py', 'ps1'))
@@ -289,7 +295,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         if inventory_control:
             control['nonce'] = secrets.token_hex(16)
     if membership_control:
-        selection = trial if trial == 'membership-interruption' else 'membership-control'
+        selection = 'membership-control' if trial == 'offline-membership' else 'membership-interruption'
         control = add_worker_control(job, 'membership-control', *membership_control, files, version=selection)
         if control['revision'] == inputs['revision']:
             raise ValueError('The membership candidate must differ from its previous package.')
@@ -320,11 +326,14 @@ def seal_job(root, inputs, name):
 class Monitor(bootstrap.Monitor):
     def __init__(self, root, output, stack):
         self.sock = stack.enter_context(socket.socket(socket.AF_UNIX))
-        self.sock.settimeout(3)
+        # QEMU opens the Unix socket before it finishes loading its encrypted
+        # disk and firmware. Give the initial greeting the guest startup budget.
+        self.sock.settimeout(20)
         self.sock.connect(str(root / 'monitor.sock'))
         self.stream = stack.enter_context(self.sock.makefile('rwb', buffering=0))
         self.events = stack.enter_context((output / 'qmp.jsonl').open('x'))
         assert 'QMP' in json.loads(self.stream.readline())
+        self.sock.settimeout(3)
         self.call('qmp_capabilities')
         assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
 
@@ -541,12 +550,15 @@ def save_result(output, inputs, stats, details):
     validate_result(inputs, stats['desktop'], result)
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
-    if ('albumControl' in inputs or 'syncInventoryControl' in inputs or inputs['trial'] in
+    combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
+    if ('albumControl' in inputs or 'syncInventoryControl' in inputs or combined_membership or inputs['trial'] in
             ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer',
              'offline-membership', 'membership-interruption')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
+        if combined_membership and stats['nativeDesktopSha256'] != stats.get('membershipGuidedSha256'):
+            raise RuntimeError('The membership and guided results came from different desktop runs.')
         if 'syncInventoryControl' in inputs:
             if stats['nativeDesktopSha256'] != stats.get('inventoryGuidedSha256'):
                 raise RuntimeError('The inventory comparison must follow this exact guided desktop result.')
@@ -554,6 +566,21 @@ def save_result(output, inputs, stats, details):
     write_json(output/'result.json', result)
     stats['uiResultAccepted'] = True
     return result
+
+
+def save_guided_membership(output, inputs, stats, details):
+    gui_digest, encoded = details.split(b' ', 1)
+    if len(gui_digest)!=64 or any(chr(b) not in '0123456789abcdef' for b in gui_digest):
+        raise ValueError('Missing SHA-256 for the paired desktop result.')
+    payload = base64.b64decode(encoded, validate=True)
+    result = json.loads(payload)
+    runpy.run_path(str(HERE/'membership_interruption.py'))['verify'](inputs, result)
+    if result['sha256'] != {n:inputs['files']['app/'+n] for n in PACKAGE_FILES if n.endswith('.exe')}:
+        raise ValueError('The membership trial used different packaged executables.')
+    original = output/'native-com1-membership.json'
+    original.write_bytes(payload)
+    stats['nativeMembershipSha256'] = bootstrap.digest(original)
+    stats['membershipGuidedSha256'] = gui_digest.decode('ascii')
 
 
 def save_album_results(output, inputs, stats, details):
@@ -761,6 +788,9 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                         save_album_results(output, inputs, stats, details)
                     if phase == b'INVENTORY' and 'syncInventoryControl' in inputs and not stats.get('nativeInventorySha256'):
                         save_inventory_results(output, inputs, stats, details)
+                    if (phase == b'MEMBERSHIP' and inputs['trial']=='guided-handover' and 'membershipControl' in inputs
+                            and 'nativeMembershipSha256' not in stats):
+                        save_guided_membership(output, inputs, stats, details)
                     if phase == b'MSI' and inputs['trial'] in GUIDED_STAGES:
                         record = json.loads(details)
                         stage = record['stage']
@@ -832,7 +862,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     load_observer.unlink()
                     inputs['files'].update(observer_files(root/'job', inputs['trial'], output,
                                                           compare_albums='albumControl' in inputs,
-                                                          compare_inventory='syncInventoryControl' in inputs))
+                                                          compare_inventory='syncInventoryControl' in inputs,
+                                                          compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover'))
                     if inputs['trial'] == 'three-folders':
                         inputs['photoSha256'] = json.loads((output/'media-digests.json').read_bytes())
                     seal_job(root,inputs,'guided.iso')
@@ -847,7 +878,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                     directory = root / ('retry-inputs-'+next_attempt)
                     supplied[next_attempt] = observer_files(directory, inputs['trial'], output,
                                                             compare_albums='albumControl' in inputs,
-                                                            compare_inventory='syncInventoryControl' in inputs)
+                                                            compare_inventory='syncInventoryControl' in inputs,
+                                                            compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover')
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
                     dvd = root / ('retry-'+next_attempt+'.iso')
                     make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)
@@ -908,10 +940,12 @@ def main():
         parser.error('Use --consumer-build with the desktop-consumer trial.')
     if (args.album_control or args.sync_inventory_control) and args.trial != 'guided-repeat':
         parser.error('The optional paired worker comparison requires --trial guided-repeat.')
-    if bool(args.membership_control) != (args.trial in ('offline-membership','membership-interruption')):
-        parser.error('Use --membership-control with the offline-membership or membership-interruption trial.')
+    if args.trial in ('offline-membership','membership-interruption') and not args.membership_control:
+        parser.error('The standalone membership comparison requires --membership-control.')
+    if args.membership_control and args.trial not in ('offline-membership','membership-interruption','guided-handover'):
+        parser.error('Use --membership-control with a membership comparison or the first guided handover.')
     if args.trial in GUIDED_STAGES:
-        storage = ('ram-zstd', 'encrypted-local') if args.trial == 'guided-repeat' else ('ram-zstd',)
+        storage = ('ram-zstd', 'encrypted-local') if args.trial in ('guided-handover','guided-repeat') else ('ram-zstd',)
         if not args.msi or not args.powershell or args.storage not in storage:
             parser.error('The guided test needs the pinned --msi and --powershell with --storage ' + ' or '.join(storage))
     if args.ram_cap_bytes is not None and (args.storage != 'ram-zstd' or not 4*GIB <= args.ram_cap_bytes <= 11.25*GIB):

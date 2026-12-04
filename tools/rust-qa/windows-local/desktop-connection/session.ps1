@@ -86,6 +86,9 @@ try {
         if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
         if ($job.mode -in 'offline-membership','membership-interruption') { $script = Join-Path $jobs $entry }
         if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
+        if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
+            $script = Join-Path $jobs 'guided_with_membership.py'
+        }
         $output = Join-Path $work ('result-' + $attempt + '.json')
         $native = [Diagnostics.ProcessStartInfo]::new()
         $native.FileName = 'C:\ifw-runtime\python.exe'
@@ -155,6 +158,12 @@ try {
         $inventory = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'inventory.json'))
         if ($inventory.Length -gt 131072) { throw 'Unexpected inventory result size.' }
         $port.WriteLine('IFW-DESKTOP INVENTORY ' + [Convert]::ToBase64String($inventory))
+    }
+    if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
+        $membership = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'membership.json'))
+        if ($membership.Length -gt 131072) { throw 'Unexpected membership result size.' }
+        $guiDigest = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
+        $port.WriteLine('IFW-DESKTOP MEMBERSHIP ' + $guiDigest + ' ' + [Convert]::ToBase64String($membership))
     }
     $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
 } catch {

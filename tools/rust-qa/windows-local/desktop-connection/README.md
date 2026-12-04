@@ -394,3 +394,18 @@ Check the recorded file identities, surviving album, account clock, original
 responses and all mutating HTTP requests. Compare the guest's complete COM1
 payload with the parsed result and check guest shutdown and resource release
 in `installation.json`.
+
+To check the installed WPF profile switch in the same standard account, use
+`--trial guided-handover --storage encrypted-local --membership-control "$zip_5ec834d" "$receipt_5ec834d"`
+and the pinned `--msi` and `--powershell` inputs from the guided switch above.
+Create `load-observer` as for the original guided job. The worker uses its
+own temporary profiles before the WPF donor starts. Compare the original
+COM1 reports `native-com1-membership.json` and `native-com1-result.json`
+against their hashes in `installation.json`, then run
+`verify_fresh_handover.py` on the guided result.
+
+The paired run also exercises `album_unassign.py --case occupied-recovery-cleared`.
+It blocks the private recovery directory, observes the filename-specific
+error, and frees the destination in the same watcher. Check its ordinary
+Stop, readable checkpoint, recovered NTFS file and next startup in
+`refusedMove` inside the membership report.

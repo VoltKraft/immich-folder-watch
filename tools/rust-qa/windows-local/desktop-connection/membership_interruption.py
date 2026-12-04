@@ -10,6 +10,7 @@ from pathlib import Path
 import runpy
 import sqlite3
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -356,6 +357,16 @@ def verify(inputs, result):
             or not result['temporaryProfilesRemoved'] or not result['standardUser'] or result['architecture'].upper()!='AMD64'):
         raise ValueError('The test did not use both authorized Windows releases and fresh profiles.')
     verify_cases(result['assetId'],result['firstAlbumId'],result['survivorAlbumId'],result['cases'])
+    if inputs.get('trial')=='guided-handover':
+        refusal = result['refusedMove']
+        case = refusal['occupied-recovery-cleared']
+        assert refusal['workerSha256']==result['sha256'][WORKER] and not refusal.get('failures')
+        assert case['refusedFile']=='photo.jpg' and case['firstLocalCopy']=='moved to recovery'
+        assert case['otherCopyIntact'] and case['remoteOriginalIntact'] and not case['serverMutations']
+        assert case['stopCheckpoint']['matchingRows']==2 and len(case['stopCheckpoint']['databaseSha256'])==64
+        assert case['stopCheckpoint']['watchExitCode']==0 and int(case['stopCheckpoint']['sequence'])>0
+        assert len(case['fileErrors'])==1 and 'photo.jpg: ' in case['fileErrors'][0]
+        assert case['reopenedTransfers']==[0,0]
 
 
 def verify_cases(asset, first_album, second_album, cases):
@@ -426,7 +437,7 @@ def main():
     worker,old=args.editor.with_name(WORKER),work/'membership-control'/WORKER
     pair = {p.name:sha(p) for p in (args.editor,worker)}
     identities = [(p.with_name('REVISION.txt').read_text(encoding='ascii').strip(),sha(p)) for p in (old,worker)]
-    if (job['mode']!='membership-interruption' or pair!=job['packageExecutables']
+    if (job['mode'] not in ('membership-interruption','guided-handover') or pair!=job['packageExecutables']
             or identities!=[(OLD_REVISION,control['workerSha256']),(job['sourceRevision'],pair[WORKER])]):
         raise ValueError('The installed workers differ from the selected archives.')
     fixture=runpy.run_path(str(dvd/'tools/rust-qa/prototype/offline_membership_interruption.py'))
@@ -439,11 +450,22 @@ def main():
             cases[case]=old_state(fixture,old,dest,folder,without_witness=case=='upgrade-without-witness')
         for phase in ('before-move','after-move'):
             cases[phase]=candidate_cut(fixture,worker,private/phase,phase)
+        if job['mode']=='guided-handover':
+            occupied = subprocess.run([sys.executable,'-X','utf8','-IB',
+                                       str(dvd/'tools/rust-qa/prototype/album_unassign.py'),
+                                       str(worker),'--case','occupied-recovery-cleared'],
+                                      capture_output=True,text=True,encoding='utf-8',timeout=130,
+                                      env=dict(os.environ,TMP=str(private),TEMP=str(private)))
+            if occupied.returncode:
+                raise RuntimeError(f'The refused NTFS move did not recover: {occupied.stdout[-1600:]} {occupied.stderr[-600:]}')
+            moved = json.loads(occupied.stdout)
     result=dict(sourceRevision=job['sourceRevision'],packageSha256=job['packageSha256'],sha256=pair,
                 standardUser=True,architecture=os.environ['PROCESSOR_ARCHITECTURE'],control=control,
                 temporaryProfilesRemoved=not private.exists(),assetId=fixture['ASSET'],firstAlbumId=fixture['FIRST'],
                 survivorAlbumId=fixture['SECOND'], cases=cases)
-    verify(dict(revision=job['sourceRevision'],packageSha256=job['packageSha256'],membershipControl=control),result)
+    if job['mode']=='guided-handover':
+        result['refusedMove'] = moved
+    verify(dict(trial=job['mode'],revision=job['sourceRevision'],packageSha256=job['packageSha256'],membershipControl=control),result)
     args.output.write_text(json.dumps(result,indent=2)+'\n', encoding='utf-8')
 
 

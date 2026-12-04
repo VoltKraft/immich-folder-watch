@@ -75,6 +75,21 @@ class InventoryComparison(unittest.TestCase):
                     self.accept(packet)
                 self.assertFalse((self.output/'native-com1-inventory.json').exists())
 
+    def test_paired_membership_requires_the_original_guided_report(self):
+        body = b'{"msi": {}}'
+        inputs = dict(trial='guided-handover',membershipControl={'nonce':'one-job'})
+        stats = dict(desktop={},shippingReceipts={})
+        with patch.object(install,'validate_result'):
+            for other in (None,hashlib.sha256(body+b' ').hexdigest()):
+                stats['membershipGuidedSha256'] = other
+                with self.assertRaises(RuntimeError):
+                    install.save_result(self.output,inputs,stats,base64.b64encode(body))
+                self.assertNotIn('uiResultAccepted',stats)
+            stats['membershipGuidedSha256'] = hashlib.sha256(body).hexdigest()
+            install.save_result(self.output,inputs,stats,base64.b64encode(body))
+        self.assertTrue(stats['uiResultAccepted'])
+        self.assertEqual((self.output/'native-com1-result.json').read_bytes(),body)
+
 
 if __name__ == '__main__':
     unittest.main()
