@@ -22,7 +22,9 @@ prioritizes end-to-end product behavior on Windows x64 and Linux x64 with GNOME.
 Use the [native product entry points and private profile](docs/rust/prototype.md)
 for the prototype's folder, upload, download and restart checks. Build the
 [Linux pair from its Git revision](tools/rust-qa/prototype/README.md) and run the
-Windows pair from the same commit on the local VM. Use the
+Windows pair from the same commit on the local VM. The
+[local Windows VM guide](tools/rust-qa/windows-local/README.md) records
+the December 4 backing-image checksum finding and its impact on the next guest run. Use the
 [isolated Immich server fixture](tools/rust-qa/prototype/immich_server.py)
 to verify real transfer bytes and recoverable trash. Repeat the
 [GNOME first launch against Immich](tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342)

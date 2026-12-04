@@ -7,6 +7,13 @@ the x64 inputs. Native Windows ARM64 and both Linux suites run in Actions.
 Retain the full source revision, original input ZIP, its Actions SHA-256,
 guest result and logs together. Use a fresh output directory for each trial.
 
+On December 4 the host reported Btrfs checksum failures in the retained
+`prototype-dqucjn_x/overlay.qcow2` backing image. A fresh overlay using
+that backing also recorded virtual disk read errors. Use a verified healthy
+backing on reliable storage for the next local run. The
+[package and shutdown evidence](../../../docs/status.md#remove-a-watched-folder-without-changing-its-neighbors-album)
+identifies the affected image and the completed application checks.
+
 For SQLite and the legacy C# store, use the [native storage readback](storage.md)
 with the original compiler ZIP and a private Windows x64 .NET 10.0.12 runtime.
 The shipping worker restart tests also use the original .NET SDK 10.0.401 win-x64 ZIP.

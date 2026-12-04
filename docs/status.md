@@ -2,9 +2,160 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Remove a watched folder without changing its neighbor's album
+
+The package revision is `0892ad1b16299840a7522444361119e1e55644af`.
+Each folder in the open editor has its own undo history. Removing a row
+keeps the neighboring folder's edits with that folder. A freshly opened
+draft starts a new history for each row, even when the saved settings
+have the same revision.
+
+Extract the full [portable package](rust/prototype.md) and start the
+desktop executable. Both archives reproduced byte for byte.
+
+| Platform | Archive under `artifacts/rust/prototype/0892ad1/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `e06ac77f0281123fad89471e06ea4358437ca378932841a157debe0025209ad2` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `5c3e35eea96f606a6f517b4a67ca8b72f5e0383a9e2004d74a403635551a0164` |
+
+The previous package `3aa402b` reproduced the same error on GNOME and
+local Windows x64. After editing A's album and removing A, editing B's
+album and pressing Ctrl+Z copied A's album into B. Saving and uploading
+a photo from B put the original in A's album. The GNOME control recorded
+the upload, its album assignment and the SQLite mapping. See
+`artifacts/rust/prototype/3aa402b/gnome-folder-undo-transfer/result.json`
+and `artifacts/rust/local-windows-server-2025-x64/20261204/folder-undo-3aa402b-01/`.
+
+The previous GNOME editor also sent an Immich access warning when
+**Save and apply** rejected an empty folder list before making any
+HTTP request. A real HTTP 403 followed in the same 7.65-second trial
+and received no desktop warning. The saved settings, transfer
+clock and running watcher survived both refusals. The new package uses
+the worker's actual access report to trigger the warning. A proxy or
+TLS setup error has its own failed URL result. See
+`artifacts/rust/prototype/3aa402b/gnome-folder-local-rejection/result.json`.
+
+The shipping WPF and Avalonia 3.0.4 handlers remove the selected object
+from the draft. The shipping validator requires a source for Apply, and
+the shared apply service checks the draft before saving or restarting.
+The 21 selected .NET navigation, apply and SQLite tests passed. The
+Rust desktop passed 38 tests and Clippy, and the worker library passed
+66 tests. See `artifacts/rust/prototype/folder-removal-qa/` under
+`shipping-reference.trx`, `desktop-test.log`, `desktop-clippy.log`
+and `worker-library-test.log`.
+
+The corrected archive on GNOME kept Beta with folder B through four undo
+operations. The subsequent upload went only to Beta. Removing the watched
+folder through the editor preserved the original files, mappings and
+transfer clock. Only the remaining source supplied the two new photos
+across the next launch. An empty folder list made zero HTTP requests and
+showed zero access warnings. A genuine HTTP 403 in the same 7.59-second
+trial produced a clickable warning. See
+`artifacts/rust/prototype/0892ad1/checks/gnome-folder-removal.json`.
+
+The local Windows Server 2025 x64 guest also kept Beta through four
+Ctrl+Z operations, sent B's photo to Beta and reopened that album.
+Canceling the removal preserved both folders. After confirmation and
+Apply, only A supplied new photos, before and after restart. An empty
+draft generated zero HTTP requests and zero Explorer warnings. The
+real HTTP 403 produced one Explorer warning during the same 10.05 seconds.
+The previous Windows package had shown its only warning on the local
+rejection. A real Windows automatic proxy setting also produced the
+specific URL diagnostic for both the draft check and paused Apply.
+The control restored the original proxy settings. See
+`artifacts/rust/local-windows-server-2025-x64/20261204/` under
+`folder-review-0892ad1-01/verified.json` and
+`folder-rejection-3aa402b-02/verified.json`.
+
+The local WPF 3.0.4 test profile from the SHA-256-verified release MSI
+retained the original NTFS file ID, mapping and account clock during
+guided import. Rust recognized that original on its first scan and sent
+one new photo. The next ordinary launch reported two unchanged and zero
+uploads, downloads, pending items or failures. See
+`artifacts/rust/local-windows-server-2025-x64/20261204/guided-import-0892ad1-reserve-01/verified.json`.
+
+The Windows first launch and named-album mirror against isolated Immich
+3.4.2 sent two different originals and received one independently
+published photo. A new desktop session reported three unchanged with
+zero repeat transfers. The server returned the three expected original
+digests and album memberships. Both runs completed the application check.
+During the first guest shutdown Windows displayed
+`KERNEL_DATA_INPAGE_ERROR (0x7A)`. On a fresh overlay, QEMU reported two
+read errors on the virtual system disk during shutdown. The guest then
+signaled shutdown and QEMU exited normally. Host Btrfs reported 18
+checksum failures on three inodes during the two runs. Three involved
+inode 28192160, the retained `prototype-dqucjn_x/overlay.qcow2` backing
+shared by the test guests. The filesystem's reported corruption counter
+rose from 700 to 717 during the observed interval. The cause of the
+checksum mismatches is unresolved. The VM is stopped. For subsequent
+Windows trials use a verified healthy image and storage. Both complete
+portable archives were reread after these errors. The archive digests
+and every payload digest matched the recorded builds and the manifests
+inside the packages. See
+`artifacts/rust/prototype/0892ad1/checks/` under `windows-local-x64.json`
+and `windows-shutdown-host-btrfs.json`.
+
+Against isolated Immich 3.4.2, a local change and a remote change waited
+while their bidirectional folder was removed. Adding it back sent one
+original in each direction. All five originals, both album assignments and
+the two original file identities were verified. The final restart had
+five unchanged and zero transfers. GNOME first launch against a second
+isolated Immich instance kept one 378-byte original after restart.
+The signed .NET Flatpak 3.0.4 profile also completed the guided switch.
+The shipping desktop could read the post-transfer rows on return. See
+`artifacts/rust/prototype/0892ad1/` under `remove-readd-immich.json`,
+`gnome-first-launch-immich` and `gnome-guided-dotnet-final`.
+
+On GNOME a denied album update was optional for the upload-only case.
+It uploaded one original with zero membership writes. For the mode
+requiring album updates, the denial preserved the running watcher and
+saved YAML. See `artifacts/rust/prototype/0892ad1/gnome-permission-scope/result.json`.
+All three modes also ran in one GNOME profile. Deleting a synchronized
+file issued one recoverable trash request for its asset ID. The restarted
+watcher reported three unchanged and zero uploads, downloads, pending
+items or failures. See `artifacts/rust/prototype/0892ad1/gnome-three-modes/result.json`.
+
+The next open user-facing issue is an existing local folder with more
+than 100,000 entries in **Upload all**. With one JPEG and 100,000 empty
+files excluded by extension, two starts of this Linux package both
+reported `directory enumeration limit reached`. No upload or mapping
+was created. Removing one excluded file let the unchanged JPEG upload
+once and stay mapped across restart. The shipping worker from the signed
+Linux x64 .NET 3.0.4 Flatpak uploaded the same JPEG with all 100,001
+entries present. It saved the album mapping and account clock and stopped
+normally. Reproduce the boundary on NTFS and restore progress on large upload
+folders while keeping incomplete inventories safe for reconciliation.
+See `artifacts/rust/prototype/0892ad1/upload-all-local-limit/`
+under `result.json` and `shipping.json`.
+
+GitHub's separate [default CodeQL check](https://github.com/VoltKraft/immich-folder-watch/runs/144725092369)
+lists five open findings in Python QA tools. Their file names, lines and
+rules are the same as in the
+[previous check](https://github.com/VoltKraft/immich-folder-watch/runs/144716525195).
+The portable archives contain the desktop, worker, notices and package
+metadata. The annotated Python tools run in the test environment.
+
+The [regular PR checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47240083814)
+passed, including the x64 Linux build and tests and both Flatpak
+architectures. The [native Linux x64 feasibility job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47239750724/job/144727983925)
+also passed. Windows x64 runtime checks used the local 2 GiB guest.
+The deferred [Windows ARM64 feasibility job](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47239750724/job/144727984335)
+reproduced the same 16 mapping-key failures as the previous package.
+The [ARM64 editor run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47239750631)
+stopped at the same source-index check.
+
+[Rust CodeQL for the exact package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47240083807)
+accounted for all 199 tracked Rust files on each target, with zero files
+reporting extraction errors. Windows had zero alerts. Linux still fails
+its zero-alert check on the two agreed Digest proxy findings at lines
+28 and 29 of `digest_proxy.rs`. Both findings retained their locations,
+messages, fingerprints and data flows. Only their numeric rule indexes
+in SARIF changed. See
+`artifacts/rust/prototype/0892ad1/checks/hosted-0892ad1-verified.json`.
+
 ### Keep the selected folder when a profile is reordered
 
-The combined [local prototype](rust/prototype.md) uses
+The preceding [local prototype](rust/prototype.md) used
 `3aa402bbfd6a7b32063b07924e14886b3250b376`. Reloading saved settings
 keeps the selected folder by its exact path. If that path disappears,
 the selection moves to a neighboring row. An outstanding folder chooser
@@ -143,12 +294,9 @@ their data flows. The two Linux findings remain open under the agreed
 proxy compatibility decision. See
 `artifacts/rust/prototype/3aa402b/checks/hosted-3aa402b-verified.json`.
 
-The next x64 comparison can use the existing **Remove watched folder?**
-dialog. With two folders that have uploaded photos, remove B, save and
-check the original photos and the [account transfer history](configuration.md#persistent-sync-state).
-Add one photo in each folder, reopen the desktop and verify that only A's
-new photo uploads. The current native trials exercise reordering and editing.
-The .NET navigation test covers selection after removal.
+The subsequent [folder removal trials](#remove-a-watched-folder-without-changing-its-neighbors-album)
+exercise **Remove watched folder?** in the running editor and check the
+[account transfer history](configuration.md#last-sync-across-sessions).
 
 ### Independent folder and connection warnings
 
