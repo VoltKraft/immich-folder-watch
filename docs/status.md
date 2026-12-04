@@ -2,6 +2,46 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Retire the login entry after importing from .NET again
+
+In product revision `87319f0`, Settings shows the previous Rust profile
+when its original login entry is still present. The user can keep the
+entry or confirm its removal. The desktop checks the executable, profile
+path and import token. It checks the observed file again at confirmation.
+The worker holds the import registry lock during removal. Leaving Settings
+releases the observed files and a later visit reads them again.
+[Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
+
+All 42 Linux editor tests and 20 worker tests passed. The Windows x64
+desktop and its tests passed the MSVC type check. A competing third import
+was refused while the confirmation helper held the registry and succeeded
+with the same offer after release. The process test covered both input-pipe
+closure and forced helper exit. Independent review identified the lock
+lifetime and Settings re-entry issues in `6a0d093` and verified both fixes
+in `87319f0`. The two additional Windows binding features,
+`Win32_Storage` and `Win32_Storage_FileSystem`, are already covered by the
+[combined source inventory](rust/rw02-combined-profile.md).
+The Windows dependency versions and both Linux dependency graphs matched
+the preceding desktop selection.
+
+On GNOME Shell 51.1 with Wayland, the signed 3.0.4 Flatpak wrote a third
+photo after returning from Rust. The second import preserved that transfer
+and the previous Rust directory and backups. The trial restored the actual
+XDG entry created before the .NET return. Cancel preserved its file identity.
+After confirmation, the editor refused a replacement inode with identical
+bytes and a different startup command. Returning to Settings in the same
+process found the restored entry and allowed its removal after fresh consent.
+Launching the newly enabled login command opened the successor's database.
+The first scan reported four unchanged files and zero uploads, downloads,
+pending transfers or failures.
+
+The initial controls exposed two timing assumptions in the observer.
+The revised trial waits for the shipping worker's separate account-clock
+commit and for the live editor's accessibility tree after dismissing the
+dialog. Its observer source archive, signature check for the Flatpak and native result are under
+`artifacts/rust/prototype/87319f0/gnome-guided-dotnet-receipt/`.
+The result SHA-256 is `bb6ea245d8955dd437a96f82d5e701888748392904188dea7dbbab67b2cbcd4a`.
+
 ### Independent desktop consumer
 
 [Job Notebook](../tools/rust-qa/desktop-consumer/README.md) runs background
@@ -58,10 +98,6 @@ ties both reproducible archives and all six executable hashes to the
 observations. Its SHA-256 is
 `68c8c61262f293b8c85d86a16b62e5da05ea82abed5f0f7df852665714babdf5`.
 Native ARM64 consumer evidence remains open for RI-AC07.
-The next x64 handover follow-up concerns a login entry left by a previous
-Rust profile after a second .NET import. The current procedure requires the
-user to remove it in the operating system. Check whether Settings can
-identify the retired predecessor safely and offer that removal there.
 
 Two offline resolutions reproduced the same 20 combined-build inputs.
 Commit `68f02ab` records both Windows source indexes. Four first-party

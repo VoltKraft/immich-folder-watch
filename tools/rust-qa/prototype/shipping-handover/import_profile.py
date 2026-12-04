@@ -143,6 +143,23 @@ def trial(root, profile, launch, ref, pins):
     def retained_source(where=profile):
         return {p.name: (p.stat().st_ino, sha(p)) for p in (where / config.name, where / state.name)}
 
+    def wait_shipping_transfer(originals, asset_ids, previous=None):
+        bodies = [p.read_bytes() for p in originals]
+        def committed():
+            if peer.uploads != bodies:
+                return None
+            observed = rows(state, immutable=False)
+            clocks = observed['sync_account_status']
+            if [r['asset_id'] for r in observed['sync_entries']] != asset_ids or len(clocks) != 1:
+                return None
+            # The shipping worker commits the mapping before its account clock.
+            if previous is not None:
+                assert clocks[0]['account_scope'] == previous['account_scope']
+                if CHECK['utc_ticks'](clocks[0]['last_successful_sync_utc']) <= CHECK['utc_ticks'](previous['last_successful_sync_utc']):
+                    return None
+            return observed
+        return wait_for(committed, 35, f'The signed desktop did not persist the mapping and transfer clock for {asset_ids[-1]}')
+
     def guide(stage):
         desktop_run(root, 'guide-session-' + stage, 'guided_import.py', str(root), str(profile), str(base), stage)
         guided[stage] = json.loads((root / ('guided-' + stage + '.json')).read_bytes())
@@ -182,9 +199,7 @@ def trial(root, profile, launch, ref, pins):
                            seeded.replace(token, f"path: '{relative}'".encode()))
         assert not state.exists()
         with launch(profile, media):
-            wait_for(lambda: peer.uploads == [original.read_bytes()] and
-                     [r['asset_id'] for r in rows(state, immutable=False)['sync_entries']] == ['shipping-id'],
-                     35, 'The signed desktop did not persist the first original')
+            wait_shipping_transfer([original], ['shipping-id'])
             reject('running')
         log_check = {}
         if pins.get('importFileLogs'):
@@ -391,13 +406,9 @@ def trial(root, profile, launch, ref, pins):
                 peer.upload_receipt = {'id': 'shipping-return-id'}
                 third.write_bytes(b'Third original uploaded by the returning signed desktop.\n')
                 originals.append(third)
-                wait_for(lambda: peer.uploads == [p.read_bytes() for p in originals] and
-                         [r['asset_id'] for r in rows(state, immutable=False)['sync_entries']] ==
-                         [r['asset_id'] for r in after['sync_entries']] + ['shipping-return-id'],
-                         35, 'The returning .NET desktop did not record its next photo')
-                returned = rows(state, immutable=False)
+                expected_ids = [r['asset_id'] for r in after['sync_entries']] + ['shipping-return-id']
+                returned = wait_shipping_transfer(originals, expected_ids, previous=latest)
                 assert returned['sync_entries'][:-1] == after['sync_entries']
-                assert CHECK['utc_ticks'](returned['sync_account_status'][0]['last_successful_sync_utc']) > CHECK['utc_ticks'](latest['last_successful_sync_utc'])
             # Removing the deployment can leave its sandbox and synchronization worker alive.
             # A different runtime has no access to the first desktop's Flatpak inventory.
             setup_command(['flatpak', '--user', 'uninstall', '--noninteractive', ref])
