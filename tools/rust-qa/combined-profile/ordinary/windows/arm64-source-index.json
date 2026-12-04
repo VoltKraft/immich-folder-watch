@@ -7,9 +7,9 @@
     "additional-notices.zip": "ad2354a6bb59191f7183c011a13cce3303e16e18636f8556e1678d5a6533ddf7",
     "arm64-source.zip": "4140d1c50626d2ac75221015e0aacfc040ea336e4b9f4aa694022d58124e25c0",
     "integrated-sources.json": "5ba7764972e4a2ad05f25386a8cf11accb5a8226c83cd2066da6e84021e1bafa",
-    "project-sources.json": "cff9001c597ada80554b4b2dc27436e8f5ad1363c83a361e8acecf6a56e27235"
+    "project-sources.json": "530b51fcbf665878da864bd2bf68c1386e8e4445830da08dc6051ba442c24437"
   },
-  "selectionReceiptSha256": "eefe933e71e06bf249f9203b68f0b96c2149ae5efb0fda1d4a5d04057d7478a2",
-  "selectionSource": "598eafede8d61a1dccb53602f3975e8834abc760",
+  "selectionReceiptSha256": "1972cd1a4bb92f8665e758c4dee21ddac0b4c03a68a76e9028aab539c3322984",
+  "selectionSource": "c96be7e0bee4abe06ea72c66e69d5ad3bfdb2dfa",
   "target": "aarch64-pc-windows-msvc"
 }
