@@ -65,7 +65,7 @@ def ready_server(sample, inputs, out):
         yield api, key, receipt
 
 
-def attempt(port, stream, sample, inputs, out):
+def attempt(port, stream, sample, inputs, out, *, socket_path):
     https = inputs['trial'] == 'real-immich-https'
     with ready_server(sample, inputs, out) as (api, key, receipt):
         port.sendall(b'IFW-IMMICH HOST-READY\n')
@@ -130,7 +130,8 @@ def main(observer=attempt, *, trials=('real-immich', 'real-immich-https')):
     signal.signal(signal.SIGTERM, terminate)
     with closing(socket.socket(socket.AF_UNIX)) as port:
         port.settimeout(35 * 60)
-        port.connect(str(args.socket))
+        socket_path = args.socket.resolve(strict=True)
+        port.connect(str(socket_path))
         with port.makefile('rb') as stream:
             while line(stream) != READY:
                 pass  # Firmware can write boot messages before the guest owns its serial port.
@@ -138,7 +139,7 @@ def main(observer=attempt, *, trials=('real-immich', 'real-immich-https')):
             for number in range(1, 5):
                 out = args.output / f'attempt-{number}'
                 out.mkdir()
-                if observer(port, stream, sample, inputs, out):
+                if observer(port, stream, sample, inputs, out, socket_path=socket_path):
                     # The guest supervisor writes its own result after our final reply.
                     # A retry requested there must start with an empty server as well.
                     try:

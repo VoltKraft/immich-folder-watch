@@ -78,7 +78,7 @@ class Upload:
                            multipartSha256=msg['sha256'], seconds=round(time.monotonic()-self.started, 3))
 
 
-def observe(port, stream, sample, inputs, out):
+def observe(port, stream, sample, inputs, out, *, socket_path):
     assert 2*1024**2 < len(sample) <= 7*1024**2
     assert hashlib.sha256(sample).hexdigest() == inputs['files'][NAME]
     with ready_server(sample, inputs, out) as (api, key, receipt), ExitStack() as resources:
@@ -109,7 +109,7 @@ def observe(port, stream, sample, inputs, out):
                 assert len(probes) == len(times) == 4 and all(0 < t < 120 for t in times)
                 route = 'usb-slot' if sum(times) > 2.1 else 'serial'
                 if route == 'usb-slot':
-                    slot = SlotReader(resources, port.getpeername(), first_attempt=out.name == 'attempt-1')
+                    slot = SlotReader(resources, socket_path, first_attempt=out.name == 'attempt-1')
                 save(out/'probe.json', dict(chunkBytes=CHUNK, durations=times, sha256=probes, route=route,
                                             slot=slot.binding if slot else None))
                 reply = {'verified': 'probe'}

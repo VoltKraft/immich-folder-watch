@@ -42,6 +42,27 @@ TLS comparison peer. See the [video test](../tools/rust-qa/prototype/README.md#t
 `artifacts/rust/prototype/c7e8505/gnome-https-video/result.json`
 and `checks/https-video-reference.json` in the same revision directory.
 
+On the local Windows x64 desktop, Overview showed `prototype-camera.mp4`
+with **Wird hochgeladen** and **(0 von 1)** while the HTTPS receiver held
+the first 32 KiB of the request. The test
+relay then forwarded the complete multipart body in 186 chunks to Immich.
+The server created one video in **HTTPS Video** and returned the original
+6,078,464 bytes through its API. Their SHA-256 matched the GNOME original.
+An initial run stopped before opening the desktop because the host observer
+resolved its temporary disk relative to the wrong working directory. The
+repeat used the disk alongside the verified VM socket and a fresh library.
+After Quit and relaunch the German desktop reported one unchanged file,
+zero pending and zero failed. The NTFS file ID, mapping and account clock
+matched the first launch, and the second independent API read returned the
+same complete video. Both launches used TLS 1.3 with the HTTP exception off.
+The VM shut down and released its temporary disks and 2 GiB allocation.
+The receipt `checks/https-video-x64.json` in the revision directory joins
+both package hashes, the visible filenames and the server readbacks
+(SHA-256 `d23643ae663caca1713183f8a76c9bf8492bc88bde40ce9b8a8a2211d5ab0fed`).
+For testers who import a .NET profile, the remaining manual handover
+step after new uploads is the [final scan and export before returning to
+.NET](rust/prototype.md#recover-a-saved-state-after-transfers).
+
 ### First desktop upload over trusted HTTPS
 
 The `c7e8505` GNOME Shell 51.1 Wayland desktop connected to isolated Immich
