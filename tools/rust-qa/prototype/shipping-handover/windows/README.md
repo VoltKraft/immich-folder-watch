@@ -1648,3 +1648,21 @@ photo, mapping and clock survived both rejections. With the test PAC set,
 `HTTPS_PROXY` in its diagnostic. The PAC peer received zero requests and the
 original proxy setting was restored. The four results and five screenshots
 are in `artifacts/rust/local-windows-server-2025-x64/20261204/folder-review-0892ad1-01`.
+
+## Reopen the session log after a connection outage
+
+On the offline Windows x64 Desktop Experience guest, extract the package
+and run the [connection history observer](connection_history_ui.py) as
+the standard console user. Keep [its PowerShell observer](connection_history_ui.ps1)
+alongside it and retain the repository layout for `windows_editor.py` and
+`worker_flow.py`. The trial uses an empty private folder and a loopback peer.
+
+```powershell
+python.exe -B connection_history_ui.py C:\ifw-ui\app\immich-folder-watch.exe --output C:\ifw-ui\result.json
+```
+
+In the ordinary editor, **Open logs** should show the first successful
+ping, two HTTP 503 warnings, the final fallback error and the following
+successful ping. After **Quit** and a second launch the viewer must show
+the five original timestamps and messages. The test checks the peer's
+requests and the empty transfer history.

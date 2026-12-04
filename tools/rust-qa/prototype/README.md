@@ -918,6 +918,50 @@ For an imported .NET
 profile, repeat the [signed Flatpak handover](shipping-handover/README.md#import-into-a-writable-gnome-profile-and-return-to-net)
 with `--import-file-logs` and compare the old and new daily files.
 
+## Read connection history after a server outage
+
+Run [the connection-history trial](connection_history.py) on the packaged
+Linux x64 worker and the local Windows x64 VM. Keep `REVISION.txt` beside
+the executable.
+
+```sh
+python3 -B tools/rust-qa/prototype/connection_history.py "$worker" --output connection-history.json
+```
+
+Each log level uses an empty upload folder, a private profile and its own
+loopback server. The first ping succeeds. On the next 30-second check all
+three routes return HTTP 503. On recovery two HTTP 404 responses lead to
+a successful fallback. A final check succeeds on the second ping route.
+The trial compares the live status, authenticated requests, log levels and
+route names. After a normal stop and another start, the worker's `logs`
+command, the profile activity and the configured daily file must agree on
+the connection events. The response body, private URL prefix, response
+headers and API key must stay out of those records.
+
+The five profiles run in parallel. Use `--level warning` to repeat one
+level and `--previous` on `8a37872` to reproduce the missing history.
+The signed .NET 3.0.4 file logger's Information, Warning and Error
+observations for HTTP 503 are recorded in
+`artifacts/rust/prototype/8a37872/connection-history-control/signed.json`.
+
+Run `python3 -B tools/rust-qa/prototype/connection_stop.py "$worker"
+--output connection-stop.json` to check an orderly stop during an upload.
+The peer has received the complete multipart body and withholds its reply.
+With a simultaneous ping still waiting for headers, Stop must close the
+ping socket while the upload remains open. After the peer returns the asset
+ID, the watcher exits normally. Reopen the profile and check the same
+mapping, account clock and one unchanged original. On `8a37872` use
+`--previous` to observe the old worker accepting a ping response after Stop.
+
+Run `connection_deadline.py WORKER --output connection-deadline.json` on
+each native x64 worker to exercise the actual 120-second header timeout
+on the first ping and on the final fallback, plus a connection closed
+before any response. The three private peers run in parallel.
+On GNOME run `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY
+--check-logs connection-history`. The open session log must show the
+outage and subsequent recovery in the same window and retain the original
+timestamped entries after quitting and reopening the desktop.
+
 ## Upload all from a large local folder
 
 Run the [large-folder trial](large_upload_inventory.py) against the extracted

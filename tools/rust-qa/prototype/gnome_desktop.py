@@ -297,7 +297,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             profile = work / 'profile'
         if check_logs or check_appearance:
             import gnome_logs
-            gnome_logs.prepare(exe, profile, media, url)
+            gnome_logs.prepare(exe, profile, media, url, seed_photo=check_logs != 'connection-history')
         command_line = [str(exe)] if imported_exclusions or key_import else [str(exe), '--profile', str(profile)]
         app = None if queue_order or download_space else run(command_line, 'desktop-first.log')
 
@@ -652,7 +652,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                  log_readers=lambda: sorted(set(worker_pids((b'--follow',)))),
                                  displayed_url=displayed_url, open_locations=open_locations,
                                  hide=hide_editor, show=show_editor)
-            gnome_logs.verify(app, exe, profile, media, peer, output, ui, check_logs)
+            if check_logs == 'connection-history':
+                gnome_logs.verify_connection_history(app, exe, profile, peer, output, ui)
+            else:
+                gnome_logs.verify(app, exe, profile, media, peer, output, ui, check_logs)
             return
         if overlapping_uploads:
             gnome_overlapping_uploads.verify(app, exe, profile, media, peer, output, overlapping_uploads == 'duplicate-control',
@@ -1500,7 +1503,7 @@ def main():
                         help='observe unresolved local uploads between album polls and verify recovery')
     parser.add_argument('--check-final-inventory', action='store_true',
                         help='stop and restart the editor watcher after an arrival outside native watch coverage')
-    parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control'),
+    parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control', 'connection-history'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
     large.add_argument('--failure-notification', choices=('open', 'access', 'previous', 'delivery', 'delivery-control',

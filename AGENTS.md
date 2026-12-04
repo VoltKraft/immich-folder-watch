@@ -70,6 +70,12 @@ local file identities and repeat transfers after restart on
 Verify [album removal](tools/rust-qa/prototype/album_unassign.py),
 [ongoing connectivity](tools/rust-qa/prototype/connection_status.py) and
 [native filesystem wakeups](tools/rust-qa/prototype/native_watch.py) through the ordinary worker.
+For [background connection history](tools/rust-qa/prototype/connection_history.py),
+compare the saved log levels after a failing request and a successful fallback.
+Check [request timeouts](tools/rust-qa/prototype/connection_deadline.py) and
+[Stop with an upload in progress](tools/rust-qa/prototype/connection_stop.py) on both x64 workers.
+On GNOME use `--check-logs connection-history` to reopen the outage and recovery in the session log.
+For Windows use the [standard-user desktop observer](tools/rust-qa/prototype/shipping-handover/windows/connection_history_ui.py).
 For [upload ordering](tools/rust-qa/prototype/README.md#upload-order-when-local-modification-times-match),
 observe two equal-time photos admitted in separate scans, a due retry and a
 later edit to an already queued photo. Compare the uploaded bytes, current

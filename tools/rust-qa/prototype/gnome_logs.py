@@ -17,13 +17,14 @@ def invoke(exe, profile, action, draft=None):
     return json.loads(child.stdout)
 
 
-def prepare(exe, profile, media, url):
+def prepare(exe, profile, media, url, *, seed_photo=True):
     draft = invoke(exe, profile, 'describe')
     draft.update(serverUrl=url, apiKey=KEY, allowInsecureHttp=True,
                  sources=[{'path': str(media), 'mode': 'uploadAll', 'extensions': ['.jpg']}])
     draft['logging']['target'] = 'journald'
     invoke(exe, profile, 'save', draft)
-    (media / 'previous-session.jpg').write_bytes(PHOTO)
+    if seed_photo:
+        (media / 'previous-session.jpg').write_bytes(PHOTO)
 
 
 def viewer_contents(frame):
@@ -46,6 +47,59 @@ def viewer_contents(frame):
         return labels if can_close else None
     except GLib.Error:
         return None
+
+
+def verify_connection_history(app, exe, profile, peer, output, ui):
+    """Observe the outage and its recovery in one live window, then reopen the saved history."""
+    first_desktop = app.pid
+    first_worker = ui.wait(ui.worker_pid, 'the ordinary desktop watcher')
+    ui.click('Connection')
+    ui.click('Open logs')
+    frame = ui.control('Session log', ('frame',))
+    success = '[Information] Worker: Immich connectivity verified using endpoint server/ping.'
+    error = '[Error] Worker: Immich fallback connectivity check failed for endpoint server-info with HTTP 503.'
+
+    def matching(message):
+        return [line for line in viewer_contents(frame) or [] if message in line]
+
+    initial = ui.wait(lambda: matching(success), 'the initial successful check in the viewer')[-1]
+    try:
+        peer.tray_offline = True
+        failed = ui.wait(lambda: matching(error), 'the failed fallback in the same viewer', 45)[-1]
+    finally:
+        peer.tray_offline = False
+    warnings = []
+    for route in ['server/ping', 'server-info/ping']:
+        warning, = matching(f'[Warning] Worker: Ping check failed for endpoint {route} with HTTP 503.')
+        warnings.append(warning)
+    restored = ui.wait(lambda: [line for line in matching(success) if line > failed],
+                       'the recovered connection in the same viewer', 45)[-1]
+    assert ui.worker_pid() == first_worker and initial < failed < restored
+    ui.snapshot('recoveredConnection')
+    ui.click('Quit')
+    assert app.wait(timeout=12) == 0
+    app = ui.relaunch('desktop-reopened.log')
+    second_worker = ui.wait(ui.worker_pid, 'the watcher after reopening the desktop')
+    assert app.pid != first_desktop and first_worker != second_worker
+    ui.click('Connection')
+    ui.click('Open logs')
+    frame = ui.control('Session log', ('frame',))
+    history = [initial, *warnings, failed, restored]
+    def reopened():
+        lines = viewer_contents(frame) or []
+        return all(lines.count(line) == 1 for line in history)
+    ui.wait(reopened, 'the original connection history in the reopened viewer')
+    ui.snapshot('reopenedConnectionHistory')
+    ui.click('Quit')
+    assert app.wait(timeout=12) == 0 and not peer.uploads
+    state = invoke(exe, profile, 'describe')
+    assert state['lastSuccessfulSync'] is None and all(state['activity'].count(line) == 1 for line in history)
+    result = dict(gnome=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
+                  protocol='Wayland', desktopPids=[first_desktop, app.pid], workerPids=[first_worker, second_worker],
+                  reopenedEntries=history, uploadCount=len(peer.uploads), lastSuccessfulSync=state['lastSuccessfulSync'],
+                  sha256={p.name: hashlib.sha256(p.read_bytes()).hexdigest()
+                          for p in (exe, exe.with_name('immich-folder-watch-worker'))})
+    (output / 'result.json').write_text(json.dumps(result, indent=2) + '\n')
 
 
 def visible_transfer(frame, item, close):
