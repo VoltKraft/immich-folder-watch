@@ -283,7 +283,13 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         worker_filters = re.findall(r"^      - '(.*)'$", source.split("  workflow_dispatch:", 1)[0], re.M)
         self.assertIn("rust/**", worker_filters)
         self.assertEqual(paired_filters.count("rust/**"), 1)
-        self.assertEqual([p for p in paired_filters if p != "rust/**"],
+        # A notebook change needs the same-commit product pair for the local guest.
+        notebook_filters = {"tools/rust-qa/desktop-consumer/Cargo.*", "tools/rust-qa/desktop-consumer/src/**",
+                            "tools/rust-qa/desktop-consumer/graph.py"}
+        for filters in (worker_filters, paired_filters):
+            self.assertCountEqual([p for p in filters if p.startswith("tools/rust-qa/desktop-consumer/")],
+                                  notebook_filters)
+        self.assertEqual([p for p in paired_filters if p != "rust/**" and p not in notebook_filters],
                          re.findall(r"^      - '(.*)'$", tray.split("  workflow_dispatch:", 1)[0], re.M))
         for required in ("tools/rust-qa/yaml/**", "tools/rust-qa/performance/worker/**",
                          "tools/rust-qa/windows-cpu-paint/**", "tools/rust-qa/gui/**",

@@ -6,6 +6,9 @@ on:
     paths:
       - '.github/workflows/rust-windows-x64-build.yaml'
       - 'rust/**'
+      - 'tools/rust-qa/desktop-consumer/Cargo.*'
+      - 'tools/rust-qa/desktop-consumer/src/**'
+      - 'tools/rust-qa/desktop-consumer/graph.py'
       - 'tools/rust-qa/windows-local/workspace.py'
       - 'tools/rust-qa/prototype/worker_flow.py'
       - 'tools/rust-qa/prototype/sync_flow.py'
