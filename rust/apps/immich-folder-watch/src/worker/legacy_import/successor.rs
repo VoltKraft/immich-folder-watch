@@ -97,7 +97,10 @@ fn current_pair(store: &Directory) -> Result<Option<(Value, Option<Value>)>> {
 /// Identify only the direct predecessor of the import currently open in Settings.
 /// The immutable registry link and the predecessor's separate retirement fence
 /// must both name this successor. Ordinary startup does not need the old directory.
-pub(crate) fn retired_login_profile(selected: &Path, expected: &str) -> Result<Value> {
+pub(crate) fn retired_login_profile(
+    selected: &Path,
+    expected: &str,
+) -> Result<(Value, PrivateProfileWriter)> {
     let registry_path = registry()?;
     #[cfg(target_os = "linux")]
     linux::trusted_directory(&registry_path)?;
@@ -136,7 +139,10 @@ pub(crate) fn retired_login_profile(selected: &Path, expected: &str) -> Result<V
         return Err("The selected import changed while checking the login entry.".into());
     }
     election.check_current()?;
-    Ok(json!({"current":{"path":selected, "selection":expected}, "previous":old}))
+    Ok((
+        json!({"current":{"path":selected, "selection":expected}, "previous":old}),
+        election,
+    ))
 }
 
 pub(super) struct Previous {

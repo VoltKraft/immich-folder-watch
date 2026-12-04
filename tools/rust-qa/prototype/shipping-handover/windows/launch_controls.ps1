@@ -89,6 +89,11 @@ function Check-StartupLink([Diagnostics.Process]$app,[switch]$UseUIA){
     if($actual.TargetPath -ine $gui -or $actual.Arguments -cne $expected -or
        $actual.Description -cne 'Immich Folder Watch Rust prototype autostart'){throw 'Incorrect imported-profile startup command'}
     $observed=@{name=$entry.Name;target=$actual.TargetPath;arguments=$actual.Arguments}
+    if($env:IFW_GUIDED_LOGIN_ARCHIVE){
+        [IO.File]::Copy($entry.FullName,$env:IFW_GUIDED_LOGIN_ARCHIVE,$true)
+        $observed.sha256=(Get-FileHash -LiteralPath $entry.FullName).Hash.ToLowerInvariant()
+        $observed.path=$entry.FullName
+    }
     Press-LoginControl $labels $true
     $end=(Get-Date).AddSeconds(8)
     while([IO.File]::Exists($entry.FullName) -and (Get-Date) -lt $end){Start-Sleep -Milliseconds 100}

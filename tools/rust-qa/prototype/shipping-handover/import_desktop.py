@@ -164,6 +164,7 @@ def trial(profile, added, ordinary=False, guided=False, disable_login=False):
     worker = exe.with_name('immich-folder-watch-worker')
     reports = []
     login = None
+    login_entry_before_return = None
     with ExitStack() as stack:
         start_shell(stack, root, 'gnome-shell')
         explicit = ['--profile', str(profile)]
@@ -204,6 +205,7 @@ def trial(profile, added, ordinary=False, guided=False, disable_login=False):
             elif disable_login:
                 entry = Path(os.environ.get('XDG_CONFIG_HOME', Path.home()/'.config')) / 'autostart/immich-folder-watch-prototype.desktop'
                 assert login and entry.is_file()
+                login_entry_before_return = entry.read_bytes().decode('utf-8')
                 assert Atspi.Action.do_action(control('Settings', ('button', 'toggle button', 'radio button')), 0)
                 check = control('Start in background at login', 'check box')
                 assert check.get_state_set().contains(Atspi.StateType.CHECKED) and Atspi.Action.do_action(check, 0)
@@ -215,7 +217,7 @@ def trial(profile, added, ordinary=False, guided=False, disable_login=False):
         recovery = damaged_selection(stack, exe, worker, root, profile, default, login) if ordinary else None
     result = dict(gnome=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(), protocol='Wayland',
                   guiSha256=sha(exe), workerSha256=sha(worker), sessions=reports, launchRecovery=recovery,
-                  loginCommand=login, disabledLoginBeforeReturn=disable_login)
+                  loginCommand=login, disabledLoginBeforeReturn=disable_login, loginEntryBeforeReturn=login_entry_before_return)
     (root / 'gnome.json').write_text(json.dumps(result, indent=2) + '\n')
 
 

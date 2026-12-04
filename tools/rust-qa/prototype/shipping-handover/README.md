@@ -125,6 +125,15 @@ and verifies the single additional retirement marker against the new linked
 registration. Replaying the saved login command for the former directory
 must show its retirement and leave the watcher stopped.
 
+The observer restores the actual first desktop entry at its former XDG path.
+In Settings it cancels removal, substitutes an identical file with a different
+inode during confirmation, and then substitutes an independent command. It
+checks the preserved files and reopens Settings with the independent command
+present. After fresh consent removes the restored entry, the observer enables
+the new login setting and runs the command read from that entry. Foreground
+activation must reopen the new profile with the original watcher and four
+unchanged photos. The results are in `importProfile.repeatImport.retiredLogin`.
+
 Omit `--guided-import` to perform the first import through the worker and
 exercise the same second switch. With the original `84103aa` pair, select
 `--repeat-import blocked-control` to reproduce the prior visible refusal

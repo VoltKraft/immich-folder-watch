@@ -68,7 +68,7 @@ def run(args):
                                                  'import_desktop.py', 'guided_import.py', 'import_pointer.py',
                                                  'same_profile.py', 'deployment_switch.py')]
         if args.repeat_import:
-            test_sources.append(HERE / 'repeat_import.py')
+            test_sources += [HERE / 'repeat_import.py', HERE / 'retired_login.py']
         if args.desktop_export:
             test_sources.append(HERE / 'desktop_export.py')
         test_sources += [HERE.parent / 'worker_flow.py', QA / 'gui/desktop_input.py', QA / 'gui/native.py']
@@ -118,6 +118,9 @@ def run(args):
         assert all(hashlib.sha256(archive.read(str(p.relative_to(ROOT)))).hexdigest() == sha(p) for p in test_sources)
     result = json.loads((area / 'result.json').read_bytes())
     assert result['completed'] and len(result['desktopSessions']) == (1 if args.deployment_switch or args.album_poll else 2)
+    if args.repeat_import == 'updated' and args.ordinary_launch:
+        from repeat_import import verify_login
+        verify_login(result['importProfile'])
     print(f'{area}: {sha(area / "result.json")}')
 
 

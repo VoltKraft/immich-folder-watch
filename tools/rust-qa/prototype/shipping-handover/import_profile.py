@@ -28,7 +28,7 @@ def stopped_rows(database):
         return rows(Path(work) / database.name, immutable=False)
 
 
-def desktop_run(root, tag, script, *args, environment=None):
+def desktop_run(root, tag, script, *args, environment=None, timeout=150):
     runtime = Path('/tmp') / (tag + '-runtime')
     runtime.mkdir(mode=0o700)
     env = dict(os.environ if environment is None else environment, XDG_RUNTIME_DIR=str(runtime), XDG_SESSION_TYPE='wayland', XDG_CURRENT_DESKTOP='GNOME',
@@ -38,7 +38,7 @@ def desktop_run(root, tag, script, *args, environment=None):
     with (root / (tag + '.log')).open('x') as log:
         subprocess.run(['dbus-run-session', '--config-file=/usr/share/dbus-1/session.conf', '--', '/usr/bin/python3',
                         '-B', '/prototype/shipping-handover/' + script, *args], env=env, stdout=log, stderr=subprocess.STDOUT,
-                       check=True, timeout=150)
+                       check=True, timeout=timeout)
 
 
 def resume_interrupted(root, profile, clock, previous=False):
@@ -424,7 +424,7 @@ def trial(root, profile, launch, ref, pins):
             peer.upload_receipt = {'id': 'rust-repeat-id'}
             fourth = media / 'rust-repeat.jpg'
             desktop_run(root, 'gnome-repeat-import', 'repeat_import.py', str(root), str(profile), str(destination),
-                        str(fourth), pins['repeatImport'], *(r['asset_id'] for r in returned['sync_entries']))
+                        str(fourth), pins['repeatImport'], *(r['asset_id'] for r in returned['sync_entries']), timeout=240)
             repeated = json.loads((root / 'repeat-import.json').read_bytes())
             assert stopped_profile(active) == previous_files and sha(destination / 'legacy-import.json') == receipt_sha
             assert stopped_profile(profile) == donor_files and stopped_rows(state) == returned

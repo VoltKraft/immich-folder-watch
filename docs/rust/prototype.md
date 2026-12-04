@@ -658,8 +658,11 @@ executable, inspect its target in the current user's Startup folder or
 GNOME Startup Applications before removing it manually.
 
 The desktop asks its sibling worker to run `--profile CURRENT --expect-profile
-CURRENT_TOKEN retired-login-profile` before offering removal and again when
-you confirm. The JSON result names the current and previous imports with
+CURRENT_TOKEN retired-login-profile` before offering removal. When you
+confirm, the desktop repeats the check with `--hold`. The worker keeps
+the import registry locked until the desktop finishes the removal and
+closes its input pipe. Returning to Settings reads the startup files again.
+The JSON result names the current and previous imports with
 their selection tokens. A verified first import returns `previous: null`.
 An invalid receipt, missing predecessor or changed selection makes the query
 fail. It leaves the profile data and the operating system's login entry intact.

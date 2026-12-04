@@ -787,7 +787,9 @@ through ACPI and released the shared slot.
 ## Import again after returning to WPF
 
 For a fresh disposable desktop, use the [local installer](../../../windows-local/desktop-connection/README.md#guided-switch-from-installed-wpf-and-return)
-with `--trial guided-repeat`. In the first Rust profile, the observer enables
+with `--trial guided-repeat`. Select `--storage encrypted-local` for the
+ephemeral disk on local storage with the host's memory and disk reserves.
+In the first Rust profile, the observer enables
 the Windows login option, reads the actual startup shortcut and disables it
 through Settings. WPF then uploads its third photo and reopens it after
 restart. Once the MSI is removed again, the Rust editor should show the .NET
@@ -803,6 +805,16 @@ as for the [first switch](#guided-round-trip-on-a-fresh-windows-desktop).
 Use `--second-import-only` to check the second switch separately against
 the returned WPF rows. Its receipt also retains the observed and expected
 clock text from the first import. Omit the option for full-run acceptance.
+
+Pass `--require-login-cleanup` to the host verifier for the Settings exercise.
+The standard-user observer restores the first GUI-created shortcut from its
+original bytes and enables the successor's separate shortcut. It cancels
+removal, then substitutes an identical shortcut with a different NTFS file ID
+and a shortcut with a foreign target during confirmation. It checks both
+refusals and the foreign shortcut on reopening Settings. After fresh consent
+removes the restored predecessor, the observer starts the surviving successor
+command and activates its window through an ordinary launch. The report
+records both shortcut paths, file identities, the new watcher and its scan.
 
 ### Comparison with the earlier Windows prototype
 

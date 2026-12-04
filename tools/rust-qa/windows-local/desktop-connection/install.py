@@ -103,6 +103,7 @@ def observer_files(job, trial, output, *, compare_albums=False):
         if trial == 'guided-repeat':
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/repeat_import.' + ext
                          for ext in ('py', 'ps1'))
+            names.append('tools/rust-qa/prototype/shipping-handover/windows/retired_login.ps1')
         if trial == 'guided-return':
             names.append('tools/rust-qa/prototype/checkpoint_acl.py')
             names.extend('tools/rust-qa/prototype/shipping-handover/windows/return_copy.' + ext
@@ -802,8 +803,10 @@ def main():
         parser.error('Use --consumer-build with the desktop-consumer trial.')
     if args.album_control and args.trial != 'guided-repeat':
         parser.error('The optional paired album trial requires --trial guided-repeat.')
-    if args.trial in GUIDED_STAGES and (not args.msi or not args.powershell or args.storage != 'ram-zstd'):
-        parser.error('The guided test needs the pinned --msi, --powershell and --storage ram-zstd.')
+    if args.trial in GUIDED_STAGES:
+        storage = ('ram-zstd', 'encrypted-local') if args.trial == 'guided-repeat' else ('ram-zstd',)
+        if not args.msi or not args.powershell or args.storage not in storage:
+            parser.error('The guided test needs the pinned --msi and --powershell with --storage ' + ' or '.join(storage))
     if args.ram_cap_bytes is not None and (args.storage != 'ram-zstd' or not 4*GIB <= args.ram_cap_bytes <= 11.25*GIB):
         parser.error('The optional physical memory cap requires ram-zstd and a 4 to 11.25 GiB budget.')
     if args.ram_min_bytes is not None and (args.storage != 'ram-zstd' or
@@ -835,6 +838,12 @@ def main():
                 # Source files coexist with their generated DVDs. Scripts, firmware,
                 # screenshots and the optional exchange volume use the margin.
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
+                if args.trial in GUIDED_STAGES:
+                    staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
+                if args.album_control:
+                    with zipfile.ZipFile(args.album_control[0]) as archive:
+                        staging += 2*sum(archive.getinfo('immich-folder-watch-windows-x64/'+n).file_size
+                                         for n in ('immich-folder-watch-worker.exe', 'REVISION.txt'))
                 encrypted_headroom(root, staging)
             else:
                 starting_budget(root)

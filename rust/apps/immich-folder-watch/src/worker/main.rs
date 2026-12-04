@@ -31,7 +31,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|export-for-dotnet|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nimmich-folder-watch-worker --profile DIRECTORY --expect-profile TOKEN retired-login-profile\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Use export-for-dotnet for a final scan and a verified .NET profile copy. Add --expect-revision HASH to check, scan, watch or export-for-dotnet to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|export-for-dotnet|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nimmich-folder-watch-worker --profile DIRECTORY --expect-profile TOKEN retired-login-profile [--hold]\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Use export-for-dotnet for a final scan and a verified .NET profile copy. Add --expect-revision HASH to check, scan, watch or export-for-dotnet to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
@@ -739,13 +739,26 @@ async fn run() -> Result<()> {
         .and_then(|v| v.into_string().ok())
         .ok_or(USAGE)?;
     if verb == "retired-login-profile" {
-        if args.next().is_some() {
-            return Err(USAGE.into());
-        }
-        return emit(legacy_import::retired_login_profile(
+        let hold = match args.next() {
+            None => false,
+            Some(arg) if arg == "--hold" && args.next().is_none() => true,
+            _ => return Err(USAGE.into()),
+        };
+        let (mut proof, election) = legacy_import::retired_login_profile(
             profile.as_deref().ok_or(USAGE)?,
             expected.as_deref().ok_or(USAGE)?,
-        )?);
+        )?;
+        if hold {
+            proof["held"] = json!(true);
+        }
+        emit(proof)?;
+        // The editor closes the pipe after removing the approved entry. Its
+        // process exiting also closes the pipe and releases this election.
+        if hold && !io::stdin().lock().fill_buf()?.is_empty() {
+            return Err("Close the login confirmation pipe to release the selected import.".into());
+        }
+        drop(election);
+        return Ok(());
     }
     if verb == "import-legacy" {
         let source = PathBuf::from(args.next().filter(|s| !s.is_empty()).ok_or(USAGE)?);

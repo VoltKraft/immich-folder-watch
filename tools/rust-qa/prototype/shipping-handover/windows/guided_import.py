@@ -30,6 +30,7 @@ def observe(mode, gui, clock, *, quit_on_refusal=False, capture_login=None):
     if capture_login:
         env['IFW_LAUNCH_SELECTION'] = capture_login
         env['IFW_GUIDED_CAPTURE_LOGIN'] = '1'
+        env['IFW_GUIDED_LOGIN_ARCHIVE'] = str(TRIAL['AREA'] / 'previous-login.lnk')
     controls = (HERE/'launch_controls.ps1').read_text(encoding='ascii')
     observer = (HERE/'guided_import.ps1').read_text(encoding='ascii')
     return TRIAL['WINDOWS']['run_ps'](EDITOR + controls + observer,env=env,timeout=140)

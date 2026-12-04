@@ -182,7 +182,7 @@ def verify_retained_profiles(report, repeat):
     assert {'config.yaml', 'sync-state.db'} <= repeat['donorFilesBefore'].keys()
 
 
-def verify_second_import(report):
+def verify_second_import(report, require_login_cleanup=False):
     repeat = report['repeat']
     verify_retained_profiles(report, repeat)
     rows = repeat['rows']
@@ -233,12 +233,29 @@ def verify_second_import(report):
     assert '--autostart' in stale['command'] and report['claimSha256'] in stale['command'] and not stale['watcherCount']
     assert stale['exit'] == 0 and stale['hwnd'] and 'reserved for an earlier import' in stale['detail']
     assert 'reserved for an earlier import' in repeat['staleLoginRefusal']
+    if require_login_cleanup or 'sha256' in shortcut or 'retiredLogin' in repeat:
+        cleanup = repeat['retiredLogin']
+        prior, identical, foreign, restored, current = [cleanup[name].split(':') for name in (
+            'cancelled', 'refusedIdenticalCopy', 'refusedReplacement', 'reconfirmed', 'current')]
+        assert all(re.fullmatch(r'[0-9a-f]{64}', entry[1]) for entry in (prior, identical, foreign, restored, current))
+        assert len({int(entry[0]) for entry in (prior, identical, foreign, restored, current)}) == 5
+        assert shortcut['sha256'] == prior[1] == identical[1] == restored[1]
+        assert len({prior[1], foreign[1], current[1]}) == 3
+        assert cleanup['former'] == shortcut['path'] != cleanup['currentPath'] and cleanup['previous'] == report['destination']
+        assert PureWindowsPath(cleanup['former']).parent == PureWindowsPath(cleanup['currentPath']).parent
+        assert cleanup['currentTarget'] == shortcut['target']
+        destination = repeat['offer']['destination']
+        selection = repeat['newClaimSha256']
+        assert cleanup['currentArguments'] == f'--autostart --profile "{destination}" --expect-profile {selection}'
+        assert cleanup['sameEditorRecheckPid'] and cleanup['watcherPid'] and all(s in cleanup['watcherCommand'] for s in (destination, selection))
+        assert '0 uploaded' in cleanup['scan'] and '4 unchanged' in cleanup['scan']
     return dict(assetIds=[row['asset_id'] for row in latest['sync_entries']], fourthOriginalSha256=sha,
                 reopenedClock=stamp, restart=repeat['reopened']['scan'], retiredFiles=len(repeat['priorFilesBefore']),
-                formerLogin=shortcut['name'], refusedOldLogin=stale['detail'], uploads=repeat['uploads'])
+                formerLogin=shortcut['name'], refusedOldLogin=stale['detail'], uploads=repeat['uploads'],
+                **({'retiredLogin': repeat['retiredLogin']} if 'retiredLogin' in repeat else {}))
 
 
-def verify(run, msi, package, second_import_only=False):
+def verify(run, msi, package, second_import_only=False, require_login_cleanup=False):
     release = read(RELEASE)['assets']['windows-x64']
     assert digest(msi) == release['sha256'] and msi.stat().st_size == release['bytes']
     inputs, installation, result = [read(run / name) for name in ('inputs.json', 'installation.json', 'result.json')]
@@ -247,7 +264,7 @@ def verify(run, msi, package, second_import_only=False):
         assert result['desktopReturn'] and digest(run/'native-com1-result.json') == installation['nativeDesktopSha256']
         assert read(run/'native-com1-result.json') == result
     repeat = inputs['trial'] == 'guided-repeat'
-    assert not second_import_only or repeat
+    assert not (second_import_only or require_login_cleanup) or repeat
     assert inputs['shipping']['asset'] == release['id'] and inputs['shipping']['msiSha256'] == release['sha256']
     assert result['standardUser'] and result['architecture'].upper() == 'AMD64'
     assert installation['completed'] and installation['uiResultAccepted'] and installation['desktop']['fs'] == 'NTFS'
@@ -286,7 +303,7 @@ def verify(run, msi, package, second_import_only=False):
         return dict(checkedStage='second import after a writable WPF return', revision=result['sourceRevision'],
                     packageSha256=result['packageSha256'], msiSha256=release['sha256'], nativeReport=digest(run / 'result.json'),
                     initialImportObservedClock=result['rust']['imported']['clock'], expectedInitialClock=clocks[0],
-                    **verify_second_import(result))
+                    **verify_second_import(result, require_login_cleanup))
     verify_desktops(result, clocks)
     summary = dict(revision=result['sourceRevision'], packageSha256=result['packageSha256'], msiSha256=release['sha256'],
                 assetIds=[row['asset_id'] for row in result['rows']['returned']['sync_entries']], accountTimes=clocks, uploads=result['uploads'],
@@ -296,7 +313,7 @@ def verify(run, msi, package, second_import_only=False):
                 receipts={name: digest(run / name) for name in
                           ('inputs.json', 'installation.json', 'desktop-ready.json', 'result.json')})
     if repeat:
-        summary['repeat'] = verify_second_import(result)
+        summary['repeat'] = verify_second_import(result, require_login_cleanup)
     if 'desktopReturn' in result:
         export = result['desktopReturn']
         summary['desktopReturn'] = dict(ui=export['ui'], requests=export['requests'], copy=export['copy'], windowsAcl=export['windowsAcl'],
@@ -311,5 +328,7 @@ if __name__ == '__main__':
     parser.add_argument('package', type=Path)
     parser.add_argument('--second-import-only', action='store_true',
                         help='verify the second switch against the returned WPF rows, with its native inputs and receipts')
+    parser.add_argument('--require-login-cleanup', action='store_true',
+                        help='require native consent, replacement and successor-login evidence in a guided-repeat report')
     args = parser.parse_args()
-    print(json.dumps(verify(args.run, args.msi, args.package, args.second_import_only), indent=2))
+    print(json.dumps(verify(args.run, args.msi, args.package, args.second_import_only, args.require_login_cleanup), indent=2))

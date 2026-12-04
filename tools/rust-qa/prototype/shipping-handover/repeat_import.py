@@ -24,6 +24,25 @@ def tree_signature(root, files):
             'sha256': hashlib.sha256(json.dumps(files, sort_keys=True).encode()).hexdigest()}
 
 
+def verify_login(imported):
+    gui, repeated = imported['gnome'], imported['repeatImport']
+    login = repeated['retiredLogin']
+    old_sha = hashlib.sha256(gui['loginEntryBeforeReturn'].encode()).hexdigest()
+    former, copy, foreign, restored, current = [login[k] for k in (
+        'cancelled', 'refusedIdenticalCopy', 'refusedReplacement', 'reconfirmed', 'current')]
+    assert gui['disabledLoginBeforeReturn'] and repeated['loginDisabledAtReturn']
+    assert old_sha == former[1] == copy[1] == restored[1] and former[0] != copy[0] != foreign[0]
+    assert len({foreign[1], current[1], old_sha}) == 3 and all(item[0] > 0 for item in (former, copy, foreign, restored, current))
+    assert gui['loginCommand'] == ['/portable/immich-folder-watch', '--background', '--profile',
+                                  repeated['previousDestination'], '--expect-profile', repeated['previousClaimSha256']]
+    assert login['previous'] == repeated['previousDestination']
+    assert login['currentLoginCommand'] == [*gui['loginCommand'][:3], repeated['destination'],
+                                            '--expect-profile', repeated['successorClaimSha256']]
+    assert login['sameEditorRecheckPid'] and login['watcherPid']
+    assert login['loginScan'] == repeated['reopenedScan'] and '4 unchanged' in login['loginScan']
+    return login
+
+
 def run(root, donor, previous, fourth, mode, donor_ids):
     from guided_import import DesktopInput, visible
     from import_desktop import check_alive, checked_start, control_in, holds_file, nodes, start_shell, wait_for, watcher_pid
@@ -150,6 +169,9 @@ def run(root, donor, previous, fourth, mode, donor_ids):
                 report['staleLoginMessage'] = visible(stale, stale_log, 'reserved for an earlier import')
                 assert watcher_pid(stale, worker) is None
                 quit_editor(stale, stale_log)
+                from retired_login import observe as observe_login
+                report['retiredLogin'] = observe_login(root, stack, seat, launch, quit_editor, exe, worker, previous,
+                                                       destination, hashlib.sha256(new_record).hexdigest(), gui, len(donor_ids)+1)
             unchanged_claim()
             assert link.stat().st_ino == new_claim_id and link.read_bytes() == new_record
             report.update(watcherPids=[first, next_worker], reviewedAgainAfterCancel=True,

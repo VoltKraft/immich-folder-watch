@@ -32,15 +32,9 @@ impl LoginSettings {
             LoginAction::Check => autostart::status(profile),
             LoginAction::Set(enabled) => autostart::set(profile, enabled),
             LoginAction::Remove(previous) => {
-                let remove = || {
-                    if profile.retired_login_profile(worker)?.as_ref() != Some(&previous.profile) {
-                        return Err(
-                            "The selected import changed. Check login startup again.".into()
-                        );
-                    }
+                if let Err(error) = profile.with_retired_login(worker, &previous.profile, || {
                     autostart::remove_retired(&previous.entry)
-                };
-                if let Err(error) = remove() {
+                }) {
                     return Self::failed(error);
                 }
                 autostart::status(profile)

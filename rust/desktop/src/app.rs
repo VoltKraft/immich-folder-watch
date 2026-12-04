@@ -98,10 +98,15 @@ pub struct App {
     sync_error: Option<(String, Option<(u64, u64)>)>,
     last_sync: Option<String>,
     autostart: Option<LoginSettings>,
-    autostart_request: Option<std::sync::mpsc::Receiver<LoginSettings>>,
+    autostart_request: Option<LoginRequest>,
     previous_login_prompt: Option<PreviousLogin>,
     log: VecDeque<String>,
     previous_log: Vec<String>,
+}
+
+struct LoginRequest {
+    receive: std::sync::mpsc::Receiver<LoginSettings>,
+    settings_still_open: bool,
 }
 
 #[derive(Default)]
@@ -495,7 +500,10 @@ impl App {
             self.dotnet_return = DotnetReturn::Idle;
         }
         let (send, receive) = std::sync::mpsc::channel();
-        self.autostart_request = Some(receive);
+        self.autostart_request = Some(LoginRequest {
+            receive,
+            settings_still_open: true,
+        });
         let wake = ctx.clone();
         let worker = self.worker.clone();
         std::thread::spawn(move || {
@@ -503,6 +511,15 @@ impl App {
             let _ = send.send(result);
             wake.request_repaint();
         });
+    }
+    fn leave_login_settings(&mut self) {
+        self.autostart = None;
+        self.previous_login_prompt = None;
+        // An approved mutation finishes even if the user leaves this page.
+        // The next visit observes the files again after that operation ends.
+        if let Some(request) = &mut self.autostart_request {
+            request.settings_still_open = false;
+        }
     }
     fn receive(&mut self, ctx: &egui::Context) {
         self.receive_queries();
@@ -547,16 +564,16 @@ impl App {
                 }
             }
         }
-        if let Some(receive) = &self.autostart_request {
-            match receive.try_recv() {
+        if let Some(request) = &self.autostart_request {
+            match request.receive.try_recv() {
                 Ok(value) => {
-                    self.autostart = Some(value);
+                    self.autostart = request.settings_still_open.then_some(value);
                     self.autostart_request = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    self.autostart = Some(LoginSettings::failed(
-                        "Startup integration closed unexpectedly".into(),
-                    ));
+                    self.autostart = request.settings_still_open.then(|| {
+                        LoginSettings::failed("Startup integration closed unexpectedly".into())
+                    });
                     self.autostart_request = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
@@ -1041,6 +1058,7 @@ impl App {
                 ctx.send_viewport_cmd(Window::Focus);
             }
             Some(HostCommand::Hide) => {
+                self.leave_login_settings();
                 self.key_display = KeyDisplay::Hidden;
                 if let Some(query) = &mut self.log_query {
                     query.stop();
@@ -1087,6 +1105,7 @@ impl App {
     }
     fn open_notification(&mut self, page: Option<Page>) -> Option<HostCommand> {
         if let Some(page) = page {
+            self.leave_login_settings();
             self.page = page;
             self.key_display = KeyDisplay::Hidden;
             self.show_log = false;
@@ -1694,6 +1713,14 @@ impl App {
     }
 
     fn settings(&mut self, ui: &mut Ui) {
+        if self.suspended
+            || ui.input(|input| input.viewport().minimized == Some(true))
+            || (self.lifecycle.window_intent() == desktop_lifecycle::WindowIntent::HiddenByUser
+                && self.lifecycle.tray() == TrayAvailability::Available)
+        {
+            self.leave_login_settings();
+            return;
+        }
         if self.autostart.is_none() && self.autostart_request.is_none() {
             self.query_autostart(ui.ctx(), LoginAction::Check);
         }
@@ -2002,6 +2029,7 @@ impl eframe::App for App {
                         .choose(&mut self.page, page, tr(ui, page.title()))
                         .changed()
                     {
+                        self.leave_login_settings();
                         self.key_display = KeyDisplay::Hidden;
                     }
                 }

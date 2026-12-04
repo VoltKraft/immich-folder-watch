@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -48,6 +49,29 @@ def observe(gui, mode, destination=None, clock='', *, previous=PREVIOUS, fresh_d
         assert Path(login['target']) == gui
         env.update(IFW_REPEAT_LOGIN_TARGET=login['target'], IFW_REPEAT_LOGIN_ARGS=login['arguments'])
     return trial['WINDOWS']['run_ps'](script, env=env, timeout=100)
+
+
+def retired_login(gui, previous, destination, selection, login):
+    editor = runpy.run_path(str(trial['PROTO'] / 'windows_editor.py'))['EDITOR_INPUT']
+    script = editor + (HERE/'launch_controls.ps1').read_text('ascii') + (HERE/'retired_login.ps1').read_text('ascii')
+    archive = AREA/'previous-login.lnk'
+    assert trial['digest'](archive) == login['sha256']
+    scratch = Path(tempfile.mkdtemp(prefix='retired-login-', dir=AREA))
+    env = dict(os.environ, IFW_LAUNCH_GUI=str(gui), IFW_REPEAT_DEST=str(destination), IFW_REPEAT_PREVIOUS=str(previous),
+               IFW_REPEAT_SELECTION=selection, IFW_REPEAT_LOGIN_PATH=login['path'], IFW_REPEAT_LOGIN_ARGS=login['arguments'],
+               IFW_REPEAT_LOGIN_ARCHIVE=str(archive), IFW_REPEAT_SCRATCH=str(scratch), IFW_REPEAT_PYTHON=sys.executable,
+               IFW_REPEAT_ACTION_DE='Früheren Autostarteintrag entfernen', IFW_REPEAT_RETRY_DE='Autostart erneut prüfen',
+               IFW_REPEAT_HEADING_DE='Autostarteintrag für das frühere Profil entfernen?', IFW_REPEAT_OVERVIEW_DE='Übersicht')
+    report = trial['WINDOWS']['run_ps'](script, env=env, timeout=200)
+    original, same, foreign, restored, current = [report[k].split(':') for k in (
+        'cancelled', 'refusedIdenticalCopy', 'refusedReplacement', 'reconfirmed', 'current')]
+    assert original[1] == same[1] == restored[1] == login['sha256'] and foreign[1] != original[1]
+    assert len({int(entry[0]) for entry in (original, same, foreign, restored, current)}) == 5
+    assert report['currentArguments'] == f'--autostart --profile "{destination}" --expect-profile {selection}'
+    assert report['previous'] == str(previous) and Path(report['currentTarget']) == gui
+    assert report['former'] == login['path'] != report['currentPath']
+    assert trial['digest'](scratch/'foreign.lnk') == foreign[1]
+    return report
 
 
 def fresh(roundtrip, port, gui, saved):
@@ -164,8 +188,15 @@ def fresh(roundtrip, port, gui, saved):
     retained(claim)
     new_token = accepted['choice']['selection']
     assert all(new_token in visit['ui']['watcher']['command'] for visit in (accepted,arrival,final))
+    def cleanup_login():
+        with trial['peer'](port, 'after-second-switch-id') as server:
+            result = retired_login(gui, previous, dest, new_token, login)
+            assert not server.uploads and read(active) == reopened
+            retained(claim)
+            return result
+    cleanup = saved('repeat-login-cleanup', cleanup_login)
     return dict(offer=offer, priorClaim=old_claim, priorClaimSha256=token, newClaim=claim, newClaimSha256=new_token,
-                selection=accepted['choice'], staleLoginRefusal=stale['refusal'], loginShortcut=login,
+                selection=accepted['choice'], staleLoginRefusal=stale['refusal'], loginShortcut=login, retiredLogin=cleanup,
                 cancelled=before['ui'], accepted=accepted['ui'], staleLogin=stale['ui'], arrival=arrival['ui'], reopened=final['ui'],
                 rows=dict(donor=donor,imported=accepted['rows'],afterStaleLogin=stale['rows'],latest=arrival['rows'],reopened=reopened),
                 uploads={name:visit['posted'] for name,visit in [('cancel',before),('confirm',accepted),('staleLogin',stale),('arrival',arrival),('reopen',final)]},

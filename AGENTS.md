@@ -231,6 +231,9 @@ For a second import after newer .NET transfers, exercise the
 and the [local Windows handover](tools/rust-qa/prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf).
 Verify the former profile and its backups, the new transfer clock, refusal of
 the previous login selection and an ordinary restart after one new upload.
+For the previous login entry, check cancellation and explicit removal in
+Settings on both x64 desktops. Preserve an entry replaced during confirmation,
+then verify the current generation starts from its own login entry.
 On Windows, enable the original login shortcut through the editor, capture
 its target and arguments, and replay them after the second import.
 For abrupt loss during this switch, stop the [Linux guest](tools/rust-qa/prototype/shipping-handover/powercut-linux/README.md)

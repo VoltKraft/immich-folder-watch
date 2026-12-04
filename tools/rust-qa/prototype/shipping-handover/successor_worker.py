@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 from pathlib import Path
+import select
 import subprocess
 import tempfile
 
@@ -157,7 +158,40 @@ def trial(worker, flush_probe=None):
             run("--profile", ordinary, "describe")
             held.rename(missing)
             assert run("select-profile", "--background")["path"] == str(previous)
+        releases = []
+        for release in ("desktop-pipe-closed", "worker-exited"):
+            selected = run("select-profile")
+            args = ("--profile", selected["path"], "--expect-profile", selected["selection"],
+                    "retired-login-profile")
+            expected = run(*args)
+            assert expected["previous"] is not None
+            with subprocess.Popen([worker, *args, "--hold"], env=env, stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE) as held:
+                try:
+                    assert select.select([held.stdout], [], [], 30)[0], "No held login proof"
+                    assert json.loads(held.stdout.readline()) == {**expected, "held": True}
+                    yaml.write_text(f"# newer .NET settings: {release}\nlogging: {{target: file}}\n",
+                                    encoding="utf-8")
+                    proposal = offer()
+                    assert proposal["previousDestination"] == selected["path"]
+                    confirm(proposal, expected=False)
+                    assert not Path(proposal["destination"]).exists()
+                    assert not (Path(selected["path"]) / "active/settings-transactions").exists()
+                    if release == "desktop-pipe-closed":
+                        held.stdin.close()
+                        assert held.wait(timeout=10) == 0
+                    else:
+                        held.kill()
+                        assert held.wait(timeout=10) != 0
+                finally:
+                    if held.poll() is None:
+                        held.kill()
+            next_import = confirm(proposal)
+            assert next_import["importedProfile"]["previousSelection"] == selected["selection"]
+            run(*args, expected=False)
+            releases.append(release)
         return dict(generations=generations, rejectedSuccessorFlushes=failed_flushes,
+                    confirmedLoginRemovalBlockedImportUntil=releases,
                     previousWriterRefused=True, previousTokenRefused=True,
                     earlierProfilePreserved=True, resumedBeforeRegistryLink=True,
                     createdReviewedMissingParent=True, refusedParentInsideFormerProfile=True,

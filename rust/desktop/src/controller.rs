@@ -23,14 +23,71 @@ impl SelectedProfile {
             .filter(|value| *value != "default")
     }
 
-    pub(crate) fn retired_login_profile(&self, worker: &Path) -> Result<Option<Self>, String> {
-        let Some(token) = self.import_token() else {
-            return Ok(None);
-        };
+    fn retired_login_command(&self, worker: &Path) -> Option<Command> {
+        let token = self.import_token()?;
         let mut command = worker_command(worker);
         profile_args(&mut command, Some(&self.path), Some(token));
         command.arg("retired-login-profile");
-        let value = query(&mut command)?;
+        Some(command)
+    }
+
+    pub(crate) fn retired_login_profile(&self, worker: &Path) -> Result<Option<Self>, String> {
+        let Some(mut command) = self.retired_login_command(worker) else {
+            return Ok(None);
+        };
+        self.read_retired_login(&query(&mut command)?)
+    }
+
+    /// Pin the current registry generation for a confirmed local operation. No
+    /// user prompt runs while this worker holds the import election.
+    pub(crate) fn with_retired_login(
+        &self,
+        worker: &Path,
+        expected: &Self,
+        remove: impl FnOnce() -> Result<(), String>,
+    ) -> Result<(), String> {
+        let mut child = self
+            .retired_login_command(worker)
+            .ok_or("Select an installed-profile import before removing its previous login entry.")?
+            .arg("--hold")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        let operation = (|| {
+            let mut proof = Vec::new();
+            let output = child
+                .stdout
+                .take()
+                .ok_or("Missing login confirmation pipe")?;
+            BufReader::new(output)
+                .take(65537)
+                .read_until(b'\n', &mut proof)
+                .map_err(|e| e.to_string())?;
+            if proof.len() > 65536 || !proof.ends_with(b"\n") {
+                return Err("Missing or incomplete login confirmation".into());
+            }
+            let proof: Value = serde_json::from_slice(&proof).map_err(|e| e.to_string())?;
+            if proof["held"] != true
+                || self.read_retired_login(&proof)?.as_ref() != Some(expected)
+                || child.try_wait().map_err(|e| e.to_string())?.is_some()
+            {
+                return Err("The selected import changed. Check login startup again.".into());
+            }
+            remove()
+        })();
+        // Close on both success and refusal. The worker also gets EOF if the
+        // desktop exits unexpectedly, so its registry lock cannot be orphaned.
+        drop(child.stdin.take());
+        let exit = child.wait_with_output().map_err(|e| e.to_string())?;
+        if !exit.status.success() {
+            return Err(read_diagnostics(&*exit.stderr));
+        }
+        operation
+    }
+
+    fn read_retired_login(&self, value: &Value) -> Result<Option<Self>, String> {
         let read = |object: &Value| -> Result<Self, String> {
             let path = object["path"]
                 .as_str()
