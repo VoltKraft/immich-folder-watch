@@ -2,6 +2,29 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Restart after SQLite has written database pages
+
+On GNOME Shell with isolated Immich 3.4.2, stopping the `05fbacc` worker
+after a real album removal left a 12,824-byte rollback journal containing
+three published records. SQLite recovered the original mapping rows on a
+disposable copy. Its recovered database differed from the interrupted
+main file. The original Rust profile refused two scans and retained the
+same database and journal hashes. Immich saw no further transfer or album
+assignment. The [desktop trial](../tools/rust-qa/prototype/README.md#a-rollback-journal-after-sqlite-writes-database-pages)
+records the account time, file identity, rows, both asset IDs and the
+separate database digests under
+`artifacts/rust/prototype/05fbacc/gnome-hot-journal-control/result.json`.
+
+The four archived mapping transactions from `ea8b464` gave the same
+refusal on the previous x64 Linux package. Each recovered SQLite copy
+matched the original database byte for byte. The signed .NET 3.0.4 clock
+reader returned 638447798451234567 and 638447834451234567 ticks. On each
+already recovered copy, four normal worker starts uploaded 0, 0, 1 and
+0 photos. The first startup backup included the expired 2024 tombstone,
+which the subsequent normal scan removed. The other mappings, both album
+ownership rows and the pending timestamp repair survived. See
+`artifacts/rust/prototype/05fbacc/checks/hot-journal-reference-linux.json`.
+
 ### Check the saved Immich connection with a disconnected folder
 
 In `b6435a0`, disconnecting the only watched folder made **Check saved

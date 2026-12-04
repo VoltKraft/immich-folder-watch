@@ -143,6 +143,9 @@ Use the [recorded NTFS database pair](tools/rust-qa/prototype/rollback_recovery.
 on both workers, then check a new upload and its checkpoint. On GNOME also run
 the [journal interruption](tools/rust-qa/prototype/README.md#a-rollback-journal-left-before-sqlite-writes-the-database)
 with the ordinary editor and private Immich.
+When the main database already has changed pages, run the
+[GNOME hot journal comparison](tools/rust-qa/prototype/README.md#a-rollback-journal-after-sqlite-writes-database-pages).
+Check the original row IDs on a disposable recovered copy before reopening the desktop.
 For same-folder rename changes, run the [257-photo trial](tools/rust-qa/prototype/large_folder_moves.py)
 and verify [local removal beyond the first 256 files](tools/rust-qa/prototype/large_folder_deletion.py)
 against a surviving outside link, a replacement and a restarted watcher.

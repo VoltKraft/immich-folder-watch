@@ -249,13 +249,13 @@ def verify(app, ui, media, profile, api, token, key, scope_case, worker):
         assert app.wait(timeout=12) == 0
         if scope_case in ('offline-removal', 'offline-removal-control', 'offline-upload-removal',
                           'interrupted-removal', 'interrupted-removal-control',
-                          'interrupted-journal', 'interrupted-journal-control'):
+                          'interrupted-journal', 'interrupted-journal-control', 'hot-journal', 'hot-journal-control'):
             from gnome_offline_album import after_quit
             photo, sibling = (local, remote) if scope_case == 'offline-upload-removal' else (remote, local)
             return after_quit(ui, api, access, album_id, photo, sibling, before, mappings,
                               inventory, transfers, inventory_reads, first_worker,
                               case=scope_case, assignments=assignments,
-                              interrupt_worker=(worker, profile) if scope_case.startswith('interrupted-') else None)
+                              interrupt_worker=(worker, profile) if scope_case.startswith(('interrupted-', 'hot-journal')) else None)
         read_count = inventory_reads.count(album_id)
         assert read_count > 0
         reopened = ui.restart()

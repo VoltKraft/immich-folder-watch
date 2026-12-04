@@ -894,6 +894,28 @@ tables, each SQLite row ID and each saved checkpoint. It adds a photo to a
 different account after reopening the original rows. Use `--dotnet DOTNET
 --reader SHIPPING_CLOCK_READER` for the shipping .NET account time readback.
 
+### A rollback journal after SQLite writes database pages
+
+Run the extracted GNOME desktop with `--named-mirror hot-journal-control`
+on the `05fbacc` package. The observer stops its worker at the first sync
+of the **main database** after the downloaded photo moves into recovery.
+It checks the published journal header and opens a separate copy with
+SQLite. The rolled-back main file must differ from the interrupted main
+file and contain the original mapping rows and row IDs. Both normal starts
+of the old worker must refuse the unchanged pair before transferring media.
+To check a recovery implementation, select `--named-mirror hot-journal`
+instead. The two ordinary editor starts must retain the recovery file,
+the other album's original and the account time, with zero new uploads.
+
+For four interrupted mapping writes, run the
+[packaged worker comparison](hot_journal_recovery.py) with the worker
+and `artifacts/rust/rw03-mapping-interruption/ea8b464`. Supply
+`--previous OLD_WORKER` for direct comparison, or `--expect-refusal`
+when exercising the old package alone. Check the first sealed backup
+before the normal tombstone expiry and compare all four tables after a
+new transfer and a further restart. Supply the same `--dotnet` and
+`--reader` options as above for the signed shipping account clocks.
+
 ### Unnamed library mirror on GNOME
 
 Run the extracted desktop with a fresh evidence directory and a disposable

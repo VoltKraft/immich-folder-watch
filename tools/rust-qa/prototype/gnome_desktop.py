@@ -1513,7 +1513,8 @@ def main():
                                                        'linux-backslash-control', 'large-filtered',
                                                        'offline-removal', 'offline-removal-control', 'offline-upload-removal',
                                                        'interrupted-removal', 'interrupted-removal-control',
-                                                       'interrupted-journal', 'interrupted-journal-control'),
+                                                       'interrupted-journal', 'interrupted-journal-control',
+                                                       'hot-journal', 'hot-journal-control'),
                             help='download and upload in a named mirror and compare the scope controls on GNOME')
     real_cases.add_argument('--first-folder-album', choices=('suggested', 'empty-control'),
                         help='check folder album suggestions, saved overrides and real Immich memberships')

@@ -3,6 +3,9 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from contextlib import closing
+import shutil
+import sqlite3
 import subprocess
 import tempfile
 
@@ -35,31 +38,50 @@ def after_quit(ui, api, access, album, photo, sibling, before, mappings, invento
         from offline_membership_interruption import interrupt
         worker, profile = interrupt_worker
         database = profile / 'active' / 'sync-state.db'
-        at_journal = case in ('interrupted-journal', 'interrupted-journal-control')
+        hot = case in ('hot-journal', 'hot-journal-control')
+        at_journal = hot or case in ('interrupted-journal', 'interrupted-journal-control')
         with tempfile.TemporaryDirectory() as work:
             trace = interrupt(Path(work), [str(worker), '--profile', str(profile)], os.environ.copy(),
-                              journal_after_rename=(photo.name, database) if at_journal else None)
+                              journal_after_rename=(photo.name, database) if at_journal else None,
+                              at_database_sync=hot)
         recovered = list((photo.parent/'.ifw-internal-album-removals').glob('*/' + photo.name))
         journal = None
         if at_journal:
             retained, = recovered
             assert not photo.exists()
             journal_bytes = database.with_suffix('.db-journal').read_bytes()
-            assert len(journal_bytes) > 512 and journal_bytes[:12] == bytes(12)
+            assert len(journal_bytes) > 512
             assert int.from_bytes(journal_bytes[16:20], 'big') > 0
             journal = dict(header=journal_bytes[:28].hex(), bytes=len(journal_bytes),
                            sha256=hashlib.sha256(journal_bytes).hexdigest(),
                            databaseSha256=hashlib.sha256(database.read_bytes()).hexdigest())
-            assert mappings() == before
+            if hot:
+                # Reading the live hot family with SQLite could recover it before the product runs.
+                assert journal_bytes[:8] == bytes.fromhex('d9d505f920a163d7')
+                with tempfile.TemporaryDirectory() as scratch:
+                    copy = Path(scratch) / database.name
+                    shutil.copyfile(database, copy)
+                    shutil.copyfile(database.with_suffix('.db-journal'), copy.with_suffix('.db-journal'))
+                    with closing(sqlite3.connect(copy)) as reference:
+                        assert reference.execute('PRAGMA integrity_check').fetchall() == [('ok',)]
+                        reference.row_factory = sqlite3.Row
+                        rows = [dict(row) for row in reference.execute('SELECT rowid, * FROM sync_entries ORDER BY rowid')]
+                    journal['rolledBackDatabaseSha256'] = hashlib.sha256(copy.read_bytes()).hexdigest()
+                    assert journal['rolledBackDatabaseSha256'] != journal['databaseSha256']
+            else:
+                assert journal_bytes[:12] == bytes(12)
+                rows = mappings()
+            assert rows == before
         else:
             assert not recovered
             retained = photo
+            rows = mappings()
         assert os.path.samestat(retained.stat(), original_stat) and retained.read_bytes() == original
         assert inventory(album) == kept and len(assignments) == initial_assignments
         assert all(t['method'] == 'GET' and t['id'] == asset for t in transfers[initial_transfers:])
-        interruption = dict(trace=trace, rows=mappings(), requests=transfers[initial_transfers:],
+        interruption = dict(trace=trace, rows=rows, requests=transfers[initial_transfers:],
                             localInode=retained.stat().st_ino, journal=journal)
-        if case == 'interrupted-journal-control':
+        if case in ('interrupted-journal-control', 'hot-journal-control'):
             refusals = []
             observed = len(transfers)
             for _ in range(2):
