@@ -300,6 +300,23 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Scanning watched folders…" => "Überwachte Ordner werden geprüft…",
         "Set up connection" => "Verbindung einrichten",
         "Start in background at login" => "Bei Anmeldung im Hintergrund starten",
+        "Login startup" => "Autostart",
+        "Previous profile set to start at login" => "Früheres Profil mit Autostarteintrag",
+        "Remove previous login entry" => "Früheren Autostarteintrag entfernen",
+        "Remove login entry for the previous profile?" => {
+            "Autostarteintrag für das frühere Profil entfernen?"
+        }
+        "The profile and its backups will stay on disk." => {
+            "Das Profil und seine Sicherungen bleiben erhalten."
+        }
+        "Keep login entry" => "Autostarteintrag behalten",
+        "Remove login entry" => "Autostarteintrag entfernen",
+        "The previous login entry changed. Reopen Settings to check it again." => {
+            "Der frühere Autostarteintrag hat sich geändert. Prüfe den Autostart erneut."
+        }
+        "The selected import changed. Check login startup again." => {
+            "Der ausgewählte Import hat sich geändert. Prüfe den Autostart erneut."
+        }
         "Start watching" => "Überwachung starten",
         "Startup integration closed unexpectedly" => {
             "Die Autostart-Einrichtung wurde unerwartet beendet"

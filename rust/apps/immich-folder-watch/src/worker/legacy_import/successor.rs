@@ -58,6 +58,10 @@ fn check_link(old: &Value, new: &Value) -> Result<()> {
 }
 
 pub(super) fn current(store: &Directory) -> Result<Option<Value>> {
+    Ok(current_pair(store)?.map(|(current, _)| current))
+}
+
+fn current_pair(store: &Directory) -> Result<Option<(Value, Option<Value>)>> {
     // A surviving successor still claims the user's installed profile when its
     // original or intermediate registry entry has been moved out for recovery.
     let mut links = BTreeSet::new();
@@ -72,6 +76,7 @@ pub(super) fn current(store: &Directory) -> Result<Option<Value>> {
     let mut current = None;
     if store.entry_present(OsStr::new(CLAIM))? {
         let mut record = read_record(store, CLAIM)?;
+        let mut previous = None;
         loop {
             let name = key(&record)?;
             if !links.remove(&name) {
@@ -79,14 +84,59 @@ pub(super) fn current(store: &Directory) -> Result<Option<Value>> {
             }
             let next = read_record(store, &name)?;
             check_link(&record, &next)?;
-            record = next;
+            previous = Some(std::mem::replace(&mut record, next));
         }
-        current = Some(record);
+        current = Some((record, previous));
     }
     if !links.is_empty() {
         return Err("The import registry has disconnected successor records. Restore its original and intermediate receipts before starting the desktop.".into());
     }
     Ok(current)
+}
+
+/// Identify only the direct predecessor of the import currently open in Settings.
+/// The immutable registry link and the predecessor's separate retirement fence
+/// must both name this successor. Ordinary startup does not need the old directory.
+pub(crate) fn retired_login_profile(selected: &Path, expected: &str) -> Result<Value> {
+    let registry_path = registry()?;
+    #[cfg(target_os = "linux")]
+    linux::trusted_directory(&registry_path)?;
+    let registry = ConfigDirectory::open(&registry_path)?;
+    let election = PrivateProfileWriter::acquire_selected(&registry)?;
+    let (current, previous) = current_pair(registry.directory())?
+        .ok_or("There is no registered installed-profile handover.")?;
+    if path(&current)? != selected || crate::selection::import_token(&current)? != expected {
+        return Err(
+            "The registered import changed. Reopen Settings to check the login entry.".into(),
+        );
+    }
+    shipping::require_separate_shipping(selected)?;
+    let root = ConfigDirectory::open(selected)?;
+    if profile::Profile::signature(root.directory())? != SIGNATURE {
+        return Err("The selected directory has no original import marker.".into());
+    }
+    let (_, shipping, _) = verify_registered(&root, Some(&current))?;
+    let active = root.directory().open_directory(OsStr::new("active"))?;
+    let old = match previous {
+        Some(record) => {
+            let former = Previous::open(&record, &shipping)?;
+            former.verify_retirement(&current)?;
+            json!({"path":path(&record)?, "selection":crate::selection::import_token(&record)?})
+        }
+        None => Value::Null,
+    };
+    if !root
+        .directory()
+        .same_directory(&Directory::open_root(selected)?)?
+        || !active.same_directory(&root.directory().open_directory(OsStr::new("active"))?)?
+        || active.entry_present(OsStr::new(FENCE))?
+        || read_record(root.directory(), RECEIPT)? != current
+        || profile::Profile::signature(root.directory())? != SIGNATURE
+    {
+        return Err("The selected import changed while checking the login entry.".into());
+    }
+    election.check_current()?;
+    Ok(json!({"current":{"path":selected, "selection":expected}, "previous":old}))
 }
 
 pub(super) struct Previous {
@@ -163,9 +213,15 @@ impl Previous {
     }
 
     pub fn recheck(&self, lock: &FileLock) -> Result<()> {
+        if !lock.is_current()? {
+            return Err("The previous Rust profile changed during handover.".into());
+        }
+        self.check_identity()
+    }
+
+    fn check_identity(&self) -> Result<()> {
         let dir = self.root.directory();
-        if !lock.is_current()?
-            || !dir.same_directory(&Directory::open_root(path(&self.record)?)?)?
+        if !dir.same_directory(&Directory::open_root(path(&self.record)?)?)?
             || !self
                 .active
                 .same_directory(&dir.open_directory(OsStr::new("active"))?)?
@@ -175,6 +231,13 @@ impl Previous {
             return Err("The previous Rust profile changed during handover.".into());
         }
         Ok(())
+    }
+
+    fn verify_retirement(&self, current: &Value) -> Result<()> {
+        if self.pending()?.as_ref() != Some(current) {
+            return Err("The previous import has no matching retirement record.".into());
+        }
+        self.check_identity()
     }
 
     pub fn annotate(&self, new: &mut Value) -> Result<()> {
@@ -260,6 +323,8 @@ mod tests {
         let mut next =
             json!({"version":1,"source":home.join("shipping"),"destination":home.join("second")});
         former.annotate(&mut next).unwrap();
+        assert!(former.verify_retirement(&next).is_err());
+        assert_eq!(current_pair(&store).unwrap(), Some((first.clone(), None)));
         let fence = serde_json::to_vec(&json!({"format":KIND, "successor":next})).unwrap();
         profile::publish_new(&former.active, FENCE, &fence).unwrap();
         profile::sync_directory(&active_path, &former.active).unwrap();
@@ -267,12 +332,20 @@ mod tests {
         assert!(PrivateProfileWriter::acquire_selected(&already_selected).is_err());
         assert_eq!(current(&store).unwrap(), Some(first.clone()));
         assert_eq!(former.pending().unwrap(), Some(next.clone()));
+        former.verify_retirement(&next).unwrap();
+        assert!(former.verify_retirement(&first).is_err());
         let resumed = former.reserve().unwrap();
         former.commit(&resumed, &store, &next).unwrap();
         drop(resumed);
-        assert_eq!(current(&store).unwrap(), Some(next));
+        assert_eq!(
+            current_pair(&store).unwrap(),
+            Some((next.clone(), Some(first.clone())))
+        );
         assert_eq!(read_record(&store, CLAIM).unwrap(), first);
         assert!(PrivateProfileWriter::acquire_selected(&already_selected).is_err());
+        fs::remove_file(old_path.join(RECEIPT)).unwrap();
+        assert!(former.verify_retirement(&next).is_err());
+        assert_eq!(current(&store).unwrap(), Some(next));
         drop((former, store, old, base, already_selected));
         fs::remove_dir_all(home).unwrap();
     }

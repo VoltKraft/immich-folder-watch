@@ -10,7 +10,7 @@ use std::sync::{
 };
 use std::thread;
 
-#[derive(Clone)]
+#[derive(Clone, PartialEq, Eq)]
 pub(crate) struct SelectedProfile {
     pub path: PathBuf,
     pub selection: Option<String>,
@@ -21,6 +21,44 @@ impl SelectedProfile {
         self.selection
             .as_deref()
             .filter(|value| *value != "default")
+    }
+
+    pub(crate) fn retired_login_profile(&self, worker: &Path) -> Result<Option<Self>, String> {
+        let Some(token) = self.import_token() else {
+            return Ok(None);
+        };
+        let mut command = worker_command(worker);
+        profile_args(&mut command, Some(&self.path), Some(token));
+        command.arg("retired-login-profile");
+        let value = query(&mut command)?;
+        let read = |object: &Value| -> Result<Self, String> {
+            let path = object["path"]
+                .as_str()
+                .map(PathBuf::from)
+                .filter(|path| path.is_absolute())
+                .ok_or("Invalid imported login profile path")?;
+            Ok(Self {
+                path,
+                selection: Some(confirmed_token(&object["selection"])?),
+            })
+        };
+        if read(&value["current"])? != *self {
+            return Err("The selected import changed. Check login startup again.".into());
+        }
+        match value.get("previous") {
+            Some(Value::Null) => Ok(None),
+            Some(value) => {
+                let old = read(value)?;
+                if old.path == self.path || old.selection == self.selection {
+                    return Err(
+                        "The previous login profile is indistinguishable from the current import."
+                            .into(),
+                    );
+                }
+                Ok(Some(old))
+            }
+            None => Err("Invalid previous login profile response".into()),
+        }
     }
 }
 

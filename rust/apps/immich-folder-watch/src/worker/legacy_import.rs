@@ -3,7 +3,7 @@
 mod linux;
 pub(super) mod offer;
 mod successor;
-pub(crate) use successor::retained as retained_destinations;
+pub(crate) use successor::{retained as retained_destinations, retired_login_profile};
 #[cfg(windows)]
 #[allow(unsafe_code)]
 mod windows;
@@ -120,17 +120,30 @@ pub(super) fn check_imported(
     root: &ConfigDirectory,
     expected: Option<&Value>,
 ) -> Result<(PathBuf, Vec<PathBuf>)> {
+    let registry_path = registry()?;
     #[cfg(target_os = "linux")]
-    for path in [
-        root.logical_path(),
-        &registry()?,
-        &shipping::installed_package_profile()?,
-    ] {
+    linux::trusted_directory(&registry_path)?;
+    let registry = ConfigDirectory::open(&registry_path)?;
+    let claimed = successor::current(registry.directory())?;
+    if expected.is_some() && expected != claimed.as_ref() {
+        return Err("The selected directory does not own this installed-profile handover.".into());
+    }
+    let (record, source, parent) = verify_registered(root, claimed.as_ref())?;
+    // A previous importer may have exited after the rename and before flushing
+    // its parent. The ordinary editor can be the first process to see that name.
+    profile::sync_directory(parent.logical_path(), parent.directory())?;
+    Ok((source, successor::retained(&record)?))
+}
+
+fn verify_registered(
+    root: &ConfigDirectory,
+    claimed: Option<&Value>,
+) -> Result<(Value, PathBuf, ConfigDirectory)> {
+    #[cfg(target_os = "linux")]
+    for path in [root.logical_path(), &shipping::installed_package_profile()?] {
         linux::trusted_directory(path)?;
     }
     let record = read_record(root.directory(), RECEIPT)?;
-    let registry = ConfigDirectory::open(&registry()?)?;
-    let claimed = successor::current(registry.directory())?;
     let destination = Path::new(
         record["destination"]
             .as_str()
@@ -140,8 +153,7 @@ pub(super) fn check_imported(
     let parent_path = destination.parent().ok_or("Missing import parent.")?;
     let name = destination.file_name().ok_or("Missing import name.")?;
     let parent = ConfigDirectory::open(parent_path)?;
-    if claimed.as_ref() != Some(&record)
-        || expected.is_some_and(|earlier| earlier != &record)
+    if claimed != Some(&record)
         || record["version"] != 1
         || record["source"] != json!(source)
         || record["destinationId"] != json!(root.directory().directory_identity()?.to_bytes())
@@ -164,10 +176,7 @@ pub(super) fn check_imported(
     let selected = ConfigDirectory::open(&source)?;
     let donor = LegacyImport::open(&selected, profile::TEXT)?;
     check_generation(&record, &donor)?;
-    // A previous importer may have exited after the rename and before flushing
-    // its parent. The ordinary editor can be the first process to see that name.
-    profile::sync_directory(parent_path, parent.directory())?;
-    Ok((source, successor::retained(&record)?))
+    Ok((record, source, parent))
 }
 
 fn check_generation(record: &Value, donor: &LegacyImport<'_>) -> Result<()> {

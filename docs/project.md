@@ -82,6 +82,9 @@ may resume from the desktop when the original staging identity can be verified.
 After a return to .NET and further transfers, the next foreground handover
 must show both Rust destinations, retain the previous settings, database and
 backups, and reopen the new history without sending earlier photos again.
+Settings should identify a login entry for the immediately preceding import,
+show its profile before removal and preserve any replacement made after the
+prompt opened. Starting the newer profile at login remains a separate choice.
 [Operator procedure](rust/prototype.md#switch-from-the-installed-net-application).
 
 Known cosmetic defects and platform-specific refinements can accompany the

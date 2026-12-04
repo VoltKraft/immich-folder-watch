@@ -641,11 +641,28 @@ and profile available throughout the switch.
    database and backups remain available on disk. Keep the retirement record
    in its `active/settings-transactions` entry so older workers also recognize
    that the directory is retired.
-4. Open the desktop normally on subsequent starts. Enable **Start in background
-   at login** in the new profile if desired. An existing login entry that still
-   names the previous Rust profile cannot operate it. If you left one enabled,
-   remove that specific Rust entry from the current user's startup folder or
-   GNOME Startup Applications before enabling the new entry.
+4. Open the desktop normally on subsequent starts. If the previous import still
+   has a login entry, open **Settings**. Check the directory shown under
+   **Previous profile set to start at login**. Choose **Remove previous login
+   entry**, then **Remove login entry** to confirm. **Keep login entry** cancels.
+   The former profile, transfer history and backups stay available. Enable
+   **Start in background at login** for the current profile if desired.
+
+The portable desktop can remove a login entry created by the same executable
+for the immediately preceding import with its recorded selection token.
+Windows can have a separate shortcut for the current profile. Removing the
+previous shortcut preserves the current one. GNOME uses a shared startup
+filename. If an entry no longer matches, the desktop leaves it in place.
+For an older entry that contains only a path, or one created with another
+executable, inspect its target in the current user's Startup folder or
+GNOME Startup Applications before removing it manually.
+
+The desktop asks its sibling worker to run `--profile CURRENT --expect-profile
+CURRENT_TOKEN retired-login-profile` before offering removal and again when
+you confirm. The JSON result names the current and previous imports with
+their selection tokens. A verified first import returns `previous: null`.
+An invalid receipt, missing predecessor or changed selection makes the query
+fail. It leaves the profile data and the operating system's login entry intact.
 
 If publication was interrupted, start the desktop in the foreground and check
 the paths in **Finish your .NET profile import?**. Keep the named staging and

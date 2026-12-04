@@ -18,6 +18,7 @@ desktop-lifecycle = { path = "../crates/desktop-lifecycle" }
 desktop-tray = { path = "../desktop-tray" }
 eframe = { version = "=0.37.0", default-features = false, features = ["accesskit", "clipboard", "wgpu_no_default_features"] }
 raw-window-handle = "=0.6.2"
+safe-fs = { path = "../crates/safe-fs" }
 serde_json = "=1.0.154"
 wgpu = { version = "=30.0.0", default-features = false, features = ["std", "parking_lot", "wgsl"] }
 
@@ -26,13 +27,12 @@ async-io = "=2.6.0"
 blocking = "=1.7.0"
 futures-lite = "=2.6.1"
 percent-encoding = "=2.3.2"
-safe-fs = { path = "../crates/safe-fs" }
 zbus = { version = "=5.19.0", default-features = false, features = ["async-io"] }
 eframe = { version = "=0.37.0", default-features = false, features = ["wayland", "x11"] }
 wgpu = { version = "=30.0.0", default-features = false, features = ["vulkan"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "=0.62.2", default-features = false, features = ["std", "Win32_Foundation", "Win32_System_Com", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
+windows = { version = "=0.62.2", default-features = false, features = ["std", "Win32_Foundation", "Win32_Storage_FileSystem", "Win32_System_Com", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Threading", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell"] }
 wgpu = { version = "=30.0.0", default-features = false, features = ["dx12"] }
 
 [patch.crates-io]

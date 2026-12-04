@@ -1,5 +1,6 @@
 use crate::appearance::EditorUi as _;
 use crate::controller::{self, Action, Event, Running};
+use crate::login_settings::{LoginAction, LoginSettings, PreviousLogin};
 use crate::model::{
     AlbumSuggestion, Draft, TrayStatus, check_summary, media_summary, permissions_state,
 };
@@ -96,8 +97,9 @@ pub struct App {
     active_transfer: Option<controller::LiveTransfer>,
     sync_error: Option<(String, Option<(u64, u64)>)>,
     last_sync: Option<String>,
-    autostart: Option<Result<bool, String>>,
-    autostart_request: Option<std::sync::mpsc::Receiver<Result<bool, String>>>,
+    autostart: Option<LoginSettings>,
+    autostart_request: Option<std::sync::mpsc::Receiver<LoginSettings>>,
+    previous_login_prompt: Option<PreviousLogin>,
     log: VecDeque<String>,
     previous_log: Vec<String>,
 }
@@ -257,6 +259,7 @@ impl App {
             last_sync: None,
             autostart: None,
             autostart_request: None,
+            previous_login_prompt: None,
             log: VecDeque::new(),
             previous_log: Vec::new(),
         };
@@ -484,21 +487,19 @@ impl App {
         }
         self.log.push_back(text);
     }
-    fn query_autostart(&mut self, ctx: &egui::Context, enabled: Option<bool>) {
+    fn query_autostart(&mut self, ctx: &egui::Context, action: LoginAction) {
         let Some(profile) = self.profile.clone() else {
             return;
         };
-        if enabled == Some(true) {
+        if matches!(action, LoginAction::Set(true)) {
             self.dotnet_return = DotnetReturn::Idle;
         }
         let (send, receive) = std::sync::mpsc::channel();
         self.autostart_request = Some(receive);
         let wake = ctx.clone();
+        let worker = self.worker.clone();
         std::thread::spawn(move || {
-            let result = match enabled {
-                Some(on) => crate::autostart::set(&profile, on),
-                None => crate::autostart::status(&profile),
-            };
+            let result = LoginSettings::run(&worker, &profile, action);
             let _ = send.send(result);
             wake.request_repaint();
         });
@@ -553,7 +554,9 @@ impl App {
                     self.autostart_request = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
-                    self.autostart = Some(Err("Startup integration closed unexpectedly".into()));
+                    self.autostart = Some(LoginSettings::failed(
+                        "Startup integration closed unexpectedly".into(),
+                    ));
                     self.autostart_request = None;
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {}
@@ -1686,15 +1689,16 @@ impl App {
             && !self.quit_after_work
             && self.inspection.is_none()
             && (self.running.is_none() || self.watching())
-            && matches!(self.autostart, Some(Ok(false)))
+            && matches!(self.autostart.as_ref().map(|s| &s.current), Some(Ok(false)))
             && self.autostart_request.is_none()
     }
 
     fn settings(&mut self, ui: &mut Ui) {
         if self.autostart.is_none() && self.autostart_request.is_none() {
-            self.query_autostart(ui.ctx(), None);
+            self.query_autostart(ui.ctx(), LoginAction::Check);
         }
-        if let Some(Ok(value)) = &self.autostart {
+        let previous = self.autostart.as_ref().and_then(|s| s.previous.clone());
+        if let Some(Ok(value)) = self.autostart.as_ref().map(|s| &s.current) {
             let mut checked = *value;
             if ui
                 .check(
@@ -1704,12 +1708,14 @@ impl App {
                 )
                 .changed()
             {
-                self.query_autostart(ui.ctx(), Some(checked));
+                self.query_autostart(ui.ctx(), LoginAction::Set(checked));
             }
-        } else if let Some(Err(error)) = &self.autostart {
+        } else if let Some(Err(error)) = self.autostart.as_ref().map(|s| &s.current)
+            && (cfg!(windows) || previous.is_none())
+        {
             ui.colored_label(
                 ui.visuals().error_fg_color,
-                format!("Login startup: {error}"),
+                format!("{}: {}", tr(ui, "Login startup"), tr(ui, error)),
             );
             if ui
                 .available(
@@ -1718,7 +1724,20 @@ impl App {
                 )
                 .clicked()
             {
-                self.query_autostart(ui.ctx(), None);
+                self.query_autostart(ui.ctx(), LoginAction::Check);
+            }
+        }
+        if let Some(old) = previous {
+            ui.label(tr(ui, "Previous profile set to start at login"));
+            ui.label(old.profile.path.display().to_string());
+            if ui
+                .available(
+                    self.autostart_request.is_none(),
+                    egui::Button::new(tr(ui, "Remove previous login entry")),
+                )
+                .clicked()
+            {
+                self.previous_login_prompt = Some(old);
             }
         }
         if self.autostart_request.is_some() {
@@ -1738,7 +1757,7 @@ impl App {
                 ui,
                 "Save your changes before preparing the return copy.",
             ));
-        } else if matches!(self.autostart, Some(Ok(true))) {
+        } else if matches!(self.autostart.as_ref().map(|s| &s.current), Some(Ok(true))) {
             ui.label(tr(
                 ui,
                 "Turn off Start in background at login before preparing the return copy.",
@@ -2124,6 +2143,22 @@ impl eframe::App for App {
                     }
                 });
         });
+        if let Some(old) = self.previous_login_prompt.clone() {
+            egui::Modal::new(egui::Id::unique("remove-previous-login")).show(ui.ctx(), |ui| {
+                ui.heading(tr(ui, "Remove login entry for the previous profile?"));
+                ui.label(old.profile.path.display().to_string());
+                ui.label(tr(ui, "The profile and its backups will stay on disk."));
+                ui.horizontal_wrapped(|ui| {
+                    if ui.button(tr(ui, "Keep login entry")).clicked() {
+                        self.previous_login_prompt = None;
+                    }
+                    if ui.button(tr(ui, "Remove login entry")).clicked() {
+                        self.previous_login_prompt = None;
+                        self.query_autostart(ui.ctx(), LoginAction::Remove(old));
+                    }
+                });
+            });
+        }
         if self.return_prompt {
             egui::Modal::new(egui::Id::unique("return-to-dotnet")).show(ui.ctx(), |ui| {
                 ui.heading(tr(ui, "Prepare a verified copy for .NET?"));

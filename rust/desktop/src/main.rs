@@ -6,6 +6,7 @@ mod appearance;
 mod autostart;
 mod controller;
 mod language;
+mod login_settings;
 mod model;
 mod notifications;
 mod picker;

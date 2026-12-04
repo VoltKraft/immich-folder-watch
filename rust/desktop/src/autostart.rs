@@ -1,5 +1,7 @@
 //! Per-user launch at sign-in. The setting changes only in response to an explicit request.
 use crate::controller::SelectedProfile;
+mod retired;
+pub(crate) use retired::{RetiredEntry, inspect_retired, remove_retired};
 
 pub(crate) fn status(profile: &SelectedProfile) -> Result<bool, String> {
     platform::status(&profile.path, profile.import_token()).map_err(|e| e.to_string())
@@ -27,6 +29,24 @@ mod platform {
 
     type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
     const RECEIPT: &[u8] = b"GNOME Background portal confirmed autostart v1\n";
+
+    pub(super) fn retired_path(_: &Path) -> Result<Option<std::path::PathBuf>> {
+        if Path::new("/.flatpak-info").exists() {
+            return Ok(None);
+        }
+        portable::entry_path().map(Some)
+    }
+
+    pub(super) fn matches_retired(bytes: &[u8], profile: &Path, token: &str) -> Result<bool> {
+        Ok(bytes == portable::contents(profile, Some(token))?.as_bytes())
+    }
+
+    #[cfg(test)]
+    pub(super) fn write_test_entry(entry: &Path, profile: &Path, token: Option<&str>, exe: &Path) {
+        let contents = portable::contents_for(exe, profile, token).unwrap();
+        fs::write(entry, contents).unwrap();
+    }
+
     pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
         if !Path::new("/.flatpak-info").exists() {
             return portable::status(profile, token);
@@ -162,7 +182,7 @@ mod platform {
             sync::atomic::{AtomicU64, Ordering},
         };
 
-        fn entry_path() -> Result<PathBuf> {
+        pub(super) fn entry_path() -> Result<PathBuf> {
             let config = env::var_os("XDG_CONFIG_HOME")
                 .map(PathBuf::from)
                 .filter(|p| p.is_absolute())
@@ -192,8 +212,16 @@ mod platform {
             Ok(quoted.replace('\\', "\\\\"))
         }
 
-        fn contents(profile: &Path, token: Option<&str>) -> Result<String> {
-            let program = argument(&env::current_exe()?)?;
+        pub(super) fn contents(profile: &Path, token: Option<&str>) -> Result<String> {
+            contents_for(&env::current_exe()?, profile, token)
+        }
+
+        pub(super) fn contents_for(
+            exe: &Path,
+            profile: &Path,
+            token: Option<&str>,
+        ) -> Result<String> {
+            let program = argument(exe)?;
             let profile = argument(profile)?;
             let binding = token
                 .map(|token| format!(" --expect-profile {token}"))
@@ -346,6 +374,63 @@ mod platform {
         String::from_utf16_lossy(&buf[..buf.iter().position(|n| *n == 0).unwrap_or(buf.len())])
     }
 
+    pub(super) fn retired_path(profile: &Path) -> Result<Option<PathBuf>> {
+        let _apartment = Apartment::enter()?;
+        shortcut(profile).map(Some)
+    }
+
+    pub(super) fn matches_retired(bytes: &[u8], profile: &Path, token: &str) -> Result<bool> {
+        use windows::Win32::UI::Shell::{SHCreateMemStream, SLGP_RAWPATH};
+        let _apartment = Apartment::enter()?;
+        // Load the bytes from the observed file. Reopening its name through
+        // IPersistFile would allow a replacement shortcut to supply the fields.
+        // GetPath with SLGP_RAWPATH reads the stored path without resolving it.
+        unsafe {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            let persist: IPersistStream = link.cast()?;
+            let stream =
+                SHCreateMemStream(Some(bytes)).ok_or("Could not read the startup shortcut")?;
+            persist.Load(&stream)?;
+            let mut description = vec![0u16; 1024];
+            let mut args = vec![0u16; 32768];
+            let mut program = vec![0u16; 32768];
+            link.GetDescription(&mut description)?;
+            link.GetArguments(&mut args)?;
+            link.GetPath(&mut program, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32)?;
+            let end = program
+                .iter()
+                .position(|c| *c == 0)
+                .ok_or("Invalid startup target")?;
+            let target = std::ffi::OsString::from_wide(&program[..end]);
+            Ok(read_wide(&description) == DESCRIPTION
+                && read_wide(&args) == arguments(profile, Some(token))?
+                && Path::new(&target) == std::env::current_exe()?)
+        }
+    }
+
+    fn write_shortcut(path: &Path, exe: &Path, args: &str) -> Result<()> {
+        // SAFETY: all strings remain live through their synchronous COM calls.
+        unsafe {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            link.SetPath(&HSTRING::from(exe.as_os_str()))?;
+            link.SetArguments(&HSTRING::from(args))?;
+            link.SetDescription(&HSTRING::from(DESCRIPTION))?;
+            if let Some(parent) = exe.parent() {
+                link.SetWorkingDirectory(&HSTRING::from(parent.as_os_str()))?;
+            }
+            let persist: IPersistFile = link.cast()?;
+            let dest = HSTRING::from(path.as_os_str());
+            persist.Save(PCWSTR(dest.as_ptr()), true)?;
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn write_test_entry(entry: &Path, profile: &Path, token: Option<&str>, exe: &Path) {
+        let _apartment = Apartment::enter().unwrap();
+        write_shortcut(entry, exe, &arguments(profile, token).unwrap()).unwrap();
+    }
+
     fn owned(path: &Path, profile: &Path, token: Option<&str>) -> Result<bool> {
         match fs::symlink_metadata(path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
@@ -395,19 +480,7 @@ mod platform {
             ));
             fs::File::create_new(&staged)?;
             let result = (|| -> Result<()> {
-                unsafe {
-                    let link: IShellLinkW =
-                        CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-                    link.SetPath(&HSTRING::from(exe.as_os_str()))?;
-                    link.SetArguments(&HSTRING::from(arguments(profile, token)?))?;
-                    link.SetDescription(&HSTRING::from(DESCRIPTION))?;
-                    if let Some(parent) = exe.parent() {
-                        link.SetWorkingDirectory(&HSTRING::from(parent.as_os_str()))?;
-                    }
-                    let persist: IPersistFile = link.cast()?;
-                    let dest = HSTRING::from(staged.as_os_str());
-                    persist.Save(PCWSTR(dest.as_ptr()), true)?;
-                }
+                write_shortcut(&staged, &exe, &arguments(profile, token)?)?;
                 if !owned(&staged, profile, token)? {
                     return Err("The new startup shortcut could not be verified".into());
                 }
