@@ -2,6 +2,186 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Keep the selected folder when a profile is reordered
+
+The combined [local prototype](rust/prototype.md) uses
+`3aa402bbfd6a7b32063b07924e14886b3250b376`. Reloading saved settings
+keeps the selected folder by its exact path. If that path disappears,
+the selection moves to a neighboring row. An outstanding folder chooser
+or removal confirmation is discarded if its original target cannot be
+identified unambiguously.
+
+Extract the entire archive and follow the [desktop instructions](rust/prototype.md).
+Both archives reproduced byte for byte from the compiler outputs.
+
+| Platform | Archive under `artifacts/rust/prototype/3aa402b/` | SHA-256 |
+| --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `990eceb563d55b6d4ca135b2fd60f732c6b3aa12463022b3198a38e7c892bfd6` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `6f40fcfca3c6eec450709852a50a00c5a077bf24778b15abea14d90ad98bf49e` |
+
+In the preceding package `2ed9f69`, the GNOME editor selected folder B
+and its album Beta. An external save reordered the same folders from A, B
+to B, A. **Reload saved profile** then selected A. Editing the album and
+saving in the ordinary editor uploaded A's photo to the edited album.
+B's photo remained in Beta. The same edit in the preceding Windows x64
+desktop also sent A's photo to the edited album. The mismatched
+destinations survived restart on both hosts. See
+`artifacts/rust/prototype/2ed9f69/gnome-folder-selection-control/result.json` and
+`artifacts/rust/local-windows-server-2025-x64/20261203/folder-selection-control-2ed9f69-02/verified.json`.
+
+On GNOME, repeating the edit with `3aa402b` kept B selected. The peer
+received A's original in Alpha and B's original in the newly selected
+album. Both file identities, SQLite mappings and remote assignments
+survived restart with zero repeat uploads. On this same package the
+two warning types arrived within 3.76 seconds in either order. The
+GNOME Shell updated the unread warning after 300.27 seconds, returned
+its original ID and kept one visible entry. A real click opened the
+diagnosis in the original editor. See `artifacts/rust/prototype/3aa402b/`
+under `gnome-folder-selection`, `gnome-distinct-{access,sync}-first` and
+`gnome-distinct-retained`.
+
+The local Windows Server 2025 x64 desktop also kept Camera B selected
+and showed its original album Beta immediately after the reload. Changing
+the album sent only B's photo to the edited destination. The two
+originals had the same digests, asset IDs and album IDs as on GNOME.
+The next launch retained the NTFS identities, mappings and account clock
+with zero repeat uploads. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/folder-selection-fixed-3aa402b-01/verified.json`.
+
+Explorer showed exactly two warnings per trial, 3.737 seconds apart
+for access first and 4.254 seconds apart for synchronization first.
+The original watcher completed its control transfer after recovery.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/notification-order-fixed-3aa402b-01/verified.json`.
+
+The ordinary GNOME editor on first launch uploaded a 378-byte original
+to isolated Immich 3.4.2. After restart the server still held one
+original, and the saved folder and transfer clock matched. See
+`artifacts/rust/prototype/3aa402b/gnome-first-launch-immich/result.json`.
+On the Windows first launch and named-album mirror, Immich accepted two
+different uploads and served the independently published original once.
+The next desktop launch reported three unchanged and zero repeat transfers.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/shared-album-spot-3aa402b-01/verified.json`.
+
+The same Linux package ran all three modes in one profile. The upload-all
+inbox sent its existing photo, the upload-new inbox sent its new arrival,
+and the mirror received two originals. Removing one mirror file issued one
+recoverable trash request for its ID. The restarted watcher reported three
+unchanged and zero uploads, downloads, pending items or failures. A separate
+run against Immich 3.4.2 compared four different PNG originals and confirmed
+that only the removed mirror asset was in the trash. See
+`artifacts/rust/prototype/3aa402b/{gnome-three-modes/result.json,three-modes-immich.json}`.
+
+The shared three-mode profile also passed on local NTFS. The Windows
+editor sent one soft-trash request and restarted its watcher with three
+unchanged and zero repeat transfers. The worker passed all twelve
+mixed-source cases and preserved the remote original when another inbox
+held a hard link or a junction exposed the same file. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/mixed-mode-final-3aa402b-02/guest.json`.
+The first combined run exposed an obsolete check that prohibited the
+uploaded filename anywhere in the private activity history. Its Linux
+control failed the same check. The updated trial requires the exact
+successful upload line, rejects the filename on other lines and checks
+that neither test key appears in the activity or command output. The
+Linux file-log trial also exercised the three configured log levels
+and a key embedded in a synthetic path. See
+`artifacts/rust/prototype/3aa402b/{worker-flow,transfer-log-settings}.json`.
+
+The signed .NET 3.0.4 Flatpak wrote a private one-photo profile. The
+guided switch refused the still-installed package, then recovered an
+interrupted import after its removal. The ordinary Rust desktop reopened
+the chosen copy, recognized the existing photo and uploaded a second.
+Starting in the background recognized both originals. After switching
+back, the shipping desktop read both mappings and the later transfer clock.
+Both shipping sessions exited normally. See
+`artifacts/rust/prototype/3aa402b/gnome-guided-dotnet-full-retest/verified.json`.
+The first two attempts stopped in the test observer, once while reading
+a process that had exited and once before its pointer acquired focus on
+the confirmation dialog. The successful run checked the visible hover
+and revalidated the same dialog before each of its nine clicks.
+
+On Windows, the WPF desktop from the SHA-256-verified 3.0.4 release MSI
+had already uploaded one 47-byte original. The guided import retained its
+NTFS file ID, asset mapping and account clock. The first Rust scan
+recognized the original. After one new upload, the next ordinary session
+recognized both files and reported zero failures. See
+`artifacts/rust/local-windows-server-2025-x64/20261203/guided-import-3aa402b-reserve-01/verified.json`.
+
+The shipping .NET view model looks up the selected path with an ordinal
+comparison. Its source is identical to `v3.0.4`. All 11 navigation cases
+passed when rebuilt from the local package cache, including both source
+orders. The combined Rust desktop passed all 37 tests, formatting and Clippy.
+The action-target tests cover duplicate paths in either snapshot, removed
+paths, empty lists and renamed paths. See
+`artifacts/rust/prototype/separate-notifications-qa/{dotnet-navigation-rebuilt,desktop-test,desktop-clippy}.log`.
+
+The [PR checks](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47228740816)
+and the Windows x64 [desktop](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47228727718),
+[worker](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47228727775),
+[storage](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47228727690)
+and [WARP](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47228727930)
+compiler jobs completed successfully. The native Windows x64 product
+trials ran on the local 2 GiB guest. The deferred Windows ARM64 runs
+reproduced the predecessor's [source index mismatch](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47228727755)
+and [16 mapping-key failures](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47228727741).
+
+[CodeQL on the package revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47228740849)
+extracted all 199 tracked Rust sources on each target with zero extraction
+errors. Windows reported zero findings. Linux still fails its zero-alert
+check on the two known Digest proxy calculations in `digest_proxy.rs` at
+lines 28 and 29. The full SARIF findings match those of `2ed9f69`, including
+their data flows. The two Linux findings remain open under the agreed
+proxy compatibility decision. See
+`artifacts/rust/prototype/3aa402b/checks/hosted-3aa402b-verified.json`.
+
+The next x64 comparison can use the existing **Remove watched folder?**
+dialog. With two folders that have uploaded photos, remove B, save and
+check the original photos and the [account transfer history](configuration.md#persistent-sync-state).
+Add one photo in each folder, reopen the desktop and verify that only A's
+new photo uploads. The current native trials exercise reordering and editing.
+The .NET navigation test covers selection after removal.
+
+### Independent folder and connection warnings
+
+The preceding [x64 prototype](rust/prototype.md) used package commit
+`2ed9f697fc44fabf39519e73d544c63001f321f8`. A synchronization failure
+and a failed connection or permission check each have their own five-minute
+interval. A successful manual scan can post its completion at any time.
+When both problems are active, **View connection check** on Overview takes
+the user to the permission details in the same editor.
+
+The preceding package `1d00741` produced only the first warning in either
+order on both desktops. The GNOME 51.1 session observed the failed album
+inventory and two real HTTP 403 responses within twelve seconds. On the local
+Windows Server 2025 x64 VM, Explorer showed a single banner in each order
+while one watcher observed both conditions. Once the peer recovered, the
+Windows watcher downloaded the 65-byte original once. See
+`artifacts/rust/prototype/1d00741/gnome-distinct-{access,sync}-first/result.json`
+and `artifacts/rust/local-windows-server-2025-x64/20261203/notification-order-control-1d00741-02/verified.json`.
+
+GNOME delivered both warning types within 2.98 seconds for access first,
+and within 2.03 seconds for sync first. Two denied permission checks and
+three additional failed album queries produced exactly two warnings per
+trial. Opening them in reverse order reached the corresponding editor pages.
+After a successful permission check the shortcut disappeared while the folder
+error stayed visible. The same watcher downloaded the control original once.
+See `artifacts/rust/prototype/2ed9f69/gnome-distinct-{access,sync}-first/result.json`.
+
+After 300.237 seconds, the real GNOME Shell updated its single unread
+warning with the original ID. The editor addressed the issuing service and
+the shell returned the same ID. The private service comparison also checked
+a dismissed warning and a service restart. Both received a fresh submission
+with a zero replacement ID. The preceding package created another notice
+even for the warning left open. See `artifacts/rust/prototype/2ed9f69/`
+under `gnome-distinct-retained` and `notification-repeat-{retained,restart}`.
+
+The local Windows guest delivered both banners within 3.328 seconds for
+access first and 4.279 seconds for sync first. Each trial recorded two
+Explorer show callbacks while repeated failures continued. Clicking the
+banner with both problems active opened Overview at the affected file.
+**View connection check** then opened the `album.update` denial.
+The same watcher recovered the original and the guest shut down normally.
+See `artifacts/rust/local-windows-server-2025-x64/20261203/notification-order-fixed-2ed9f69-01/verified.json`.
+
 ### When the desktop cannot send a notification
 
 The [prototype](rust/prototype.md) at
@@ -98,12 +278,8 @@ The complete SARIF findings match those of `49c8737`, including the
 locations, messages, fingerprints and flows.
 See `artifacts/rust/prototype/1d00741/checks/hosted-1d00741-verified.json`.
 
-The next x64 prototype check concerns distinct problems in quick succession.
-The current five-minute limit is shared by permission warnings and
-synchronization warnings. A new permission loss can therefore stay silent
-after a folder error. Exercise this sequence and its reverse on each native
-desktop, preserving the limit for repeated reports of the same condition.
-See the [notification policy](rust/rw01-parity.md#notification-policy-selected-from-the-plan).
+The subsequent [overlapping-warning trials](#independent-folder-and-connection-warnings)
+cover both warning orders and the separate five-minute intervals.
 
 ### Open the running editor from a synchronization warning
 
