@@ -541,6 +541,16 @@ operation progress across three batches.
 
 ## Optional and required Immich permissions on GNOME
 
+For a disconnected watched folder, run `gnome_desktop.py --exe DESKTOP
+--check-permission-draft offline-folder --output NEW_DIRECTORY`. The
+ordinary editor checks its saved connection while the folder is absent,
+shows a changed permission result, then uploads one photo after the
+folder returns. Use `offline-folder-control` with `b6435a0` to see the
+older folder error before a request reaches Immich. The [worker
+comparison](offline_connection_check.py) also checks a revoked key, an
+outdated settings revision, refused Apply and Scan, and the original
+watcher. Use `--previous-worker OLD_WORKER` for the older comparison.
+
 Start the packaged desktop in the private GNOME session with an isolated
 HTTP peer that refuses `album.update`. Use a new directory for each run.
 

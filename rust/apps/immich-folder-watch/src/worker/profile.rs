@@ -216,18 +216,26 @@ impl Profile {
         })
     }
 
-    pub fn check_sources(&self, draft: &ifw_persistence::config_yaml::RuntimeConfig) -> Result<()> {
-        let private = self
-            .live
-            .parent()
-            .ok_or("private profile has no parent")?
-            .canonicalize()?;
+    pub fn check_log_destination(
+        &self,
+        draft: &ifw_persistence::config_yaml::RuntimeConfig,
+    ) -> Result<()> {
         let logging = draft.settings().logging;
         if logging.target().eq_ignore_ascii_case("file") && !logging.log_directory.is_empty() {
             for former in &self.retired_profiles {
                 shipping::require_disjoint(former, Path::new(&logging.log_directory))?;
             }
         }
+        Ok(())
+    }
+
+    pub fn check_sources(&self, draft: &ifw_persistence::config_yaml::RuntimeConfig) -> Result<()> {
+        self.check_log_destination(draft)?;
+        let private = self
+            .live
+            .parent()
+            .ok_or("private profile has no parent")?
+            .canonicalize()?;
         for source in &draft.settings().watch.sources {
             if source.path.is_empty() {
                 continue;

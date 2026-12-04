@@ -2,6 +2,26 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Check the saved Immich connection with a disconnected folder
+
+In `b6435a0`, disconnecting the only watched folder made **Check saved
+connection** report a missing local path before the worker contacted
+Immich. With the same folder and key the signed .NET 3.0.4 connection
+checker and the Rust draft inspector both reached the server and reported
+all ten permissions. The old worker succeeded when the folder returned.
+The control, including its HTTP requests, is in
+`artifacts/rust/prototype/b6435a0/checks/offline-folder-connection-control/baseline-signed.json`.
+
+The saved connection button now checks credentials and the permissions
+needed for the saved folder modes independently of the drives' availability.
+Logging still checks its destination. Starting a scan or applying folder
+settings requires their paths. In a Linux development run, the current
+worker issued twelve requests for a valid key and two for a revoked key.
+An outdated settings revision, Scan and Apply all stopped before HTTP.
+The same watcher uploaded one original when its folder returned and the
+YAML remained byte-identical.
+[Reproduce the desktop and worker comparisons](../tools/rust-qa/prototype/README.md#optional-and-required-immich-permissions-on-gnome).
+
 ### Restart with a rollback journal left by the worker
 
 The local Windows guest retained the database and journal from a stop
@@ -22,6 +42,25 @@ and rechecks the original files under its write reservation. Its normal
 startup backup covers the whole database. Data with a published rollback
 header or changed original pages still requires inspection.
 [Reproduce the two restart comparisons](../tools/rust-qa/prototype/README.md#a-rollback-journal-left-before-sqlite-writes-the-database).
+
+On GNOME, package `b6435a0` reopened twice after the same interruption
+against Immich 3.4.2. Both starts showed one unchanged file, zero pending
+and zero failed. The recovered file retained its inode, the original
+remained in the other album and Immich received zero uploads or album
+assignments. On a separate copy of the archived NTFS pair, four Linux
+worker starts uploaded 0, 0, 1 and 0 photos. All four checkpoints matched
+their live database. The signed .NET reader returned the original clock
+and the new account's time. The signed Flatpak also completed the guided
+profile switch, return to .NET and second import. See
+`artifacts/rust/prototype/b6435a0/gnome-interrupted-journal/result.json`,
+`gnome-guided-import/result.json` and `checks/native-rollback-recovery-linux.json`.
+
+Four separate Linux controls used actual hot journals from interrupted
+mapping inserts and replacements. Two normal starts preserved each file
+pair and requested inspection. SQLite recovered the original database
+byte for byte on disposable copies, including four file mappings, two
+account clocks, one pending timestamp repair and two owned albums.
+The SHA-256 comparisons are in `checks/hot-journal-comparison.json`.
 
 ### Recover an album move across process termination
 

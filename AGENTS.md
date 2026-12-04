@@ -188,6 +188,9 @@ Compare optional and required permission denials through **Save and apply** on
 [GNOME](tools/rust-qa/prototype/README.md#optional-and-required-immich-permissions-on-gnome)
 and [Windows](tools/rust-qa/prototype/shipping-handover/windows/README.md#optional-and-required-album-permissions-on-windows).
 Check the reason, the original watcher and the saved folder after restart.
+For a [saved connection check with a disconnected folder](tools/rust-qa/prototype/offline_connection_check.py),
+compare a valid and a revoked key, the saved revision and the next upload
+after reconnecting the folder on both x64 platforms.
 For changes to saved API key display, reopen both a fresh profile and a
 retired .NET test profile on [GNOME](tools/rust-qa/prototype/README.md#show-the-saved-api-key-on-gnome)
 and [Windows x64](tools/rust-qa/prototype/shipping-handover/windows/README.md#show-the-saved-api-key-on-windows).

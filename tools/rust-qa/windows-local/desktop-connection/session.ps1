@@ -60,6 +60,7 @@ try {
         'real-immich-video' { 'video_guest.py' }
         'three-folders' { 'three_folders.py' }
         'offline-membership' { 'offline_membership.py' }
+        'offline-connection' { 'offline_connection_ui.py' }
         'membership-interruption' { 'membership_interruption.py' }
         'desktop-consumer' { 'windows_trial.py' }
         'guided-handover' { 'fresh_guided.py' }
@@ -81,13 +82,16 @@ try {
     if ($job.rollbackControl) {
         Copy-Item (Join-Path $jobs 'rollback-control') -Destination $work -Recurse
     }
+    if ($job.connectionControl) {
+        Copy-Item (Join-Path $jobs 'connection-control') -Destination $work -Recurse
+    }
     $comparison = $job.albumControl -or $job.syncInventoryControl
     Set-Location $work
     foreach ($attempt in 1..4) {
         $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
         $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
         if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
-        if ($job.mode -in 'offline-membership','membership-interruption') { $script = Join-Path $jobs $entry }
+        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection') { $script = Join-Path $jobs $entry }
         if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
         if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
             $script = Join-Path $jobs 'guided_with_membership.py'
@@ -104,7 +108,7 @@ try {
         $stdout = $process.StandardOutput.ReadToEndAsync()
         $stderr = $process.StandardError.ReadToEndAsync()
         $timeout = if ($job.syncInventoryControl) { 3300000 }
-                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption') { 900000 }
+                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption','offline-connection') { 900000 }
                    else { 360000 }
         if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
         if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {

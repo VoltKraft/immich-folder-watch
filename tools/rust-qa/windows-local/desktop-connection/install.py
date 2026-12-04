@@ -32,12 +32,14 @@ CONTROL_REVISIONS = {
     'membership-control': '76d04ef1693c2d71f905807ea6b5e30d3d7b16e5',
     'membership-interruption': '5ec834d7e8f1f9ae0b475ba57681cc2817f0cfd0',
     'rollback-control': '7de7cdf2de4c8b24bd7d3659f12b9b9587d4d912',
+    'connection-control': 'b6435a0138a9371bd7752c680d410e3988801e4c',
 }
 CONTROL_PACKAGES = {
     'sync-inventory-control': '6afed69d6c71c885843b147c6865dbf39db16191d025be7284799b9b6fa7b984',
     'membership-control': '157bbbfbe92f2c58680c0737a8e5c53a560461231a1718b7d057fbaa582bb05c',
     'membership-interruption': 'e3dccd13439462057c86e1777785465381d9767bcb086aa6fd6d0cc8c5ad2dbb',
     'rollback-control': '379cb72c2eb2c02ce5460829da147c6804cedabe81e315a9f7119c8713f6ba22',
+    'connection-control': 'e19e4c7bfc249818adab2889b655cce30cf57046be82a646430c6a060f5eadfb',
 }
 TMP = Path('/tmp')
 QA = HERE.parents[1] / 'prototype'
@@ -56,7 +58,7 @@ GUIDED_STAGES = {
     'guided-return': ('install', 'remove', 'reinstall'),
     'guided-repeat': ('install', 'remove', 'reinstall', 'remove-again'),
 }
-DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https', 'real-immich-video')
+DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https', 'real-immich-video', 'offline-connection')
 FIRST_LAUNCH = ('real-immich', 'real-immich-https')
 
 
@@ -95,6 +97,19 @@ def answer(seed, compact):
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False):
     files = {}
+    if trial == 'offline-connection':
+        names = ('worker_flow.py', 'windows_editor.py', 'upload_new_stop.py', 'offline_connection_check.py',
+                 'shipping-handover/windows/launch_controls.ps1')
+        for name in names:
+            target = job/'tools/rust-qa/prototype'/name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(QA/name, target)
+            files[target.relative_to(job).as_posix()] = bootstrap.digest(target)
+        for suffix in ('py','ps1'):
+            name = 'offline_connection_ui.' + suffix
+            shutil.copyfile(HERE/name, job/name)
+            files[name] = bootstrap.digest(job/name)
+        return files
     if trial in ('offline-membership','membership-interruption'):
         names = ('cold_album_membership.py', 'album_unassign.py', 'overlap_delete.py', 'sync_flow.py',
                  'upload_new_stop.py', 'worker_flow.py')
@@ -194,7 +209,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('albumControl','syncInventoryControl','membershipControl','rollbackControl',
+                                ('albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl',
                                  'photoSha256','consumerSha256') if key in inputs})
 
 
@@ -245,7 +260,7 @@ def add_rollback_control(job, control, files):
 
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
-            consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None):
+            consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -333,6 +348,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         inputs['rollbackControl'] = add_rollback_control(job, rollback_control, files)
         if inputs['rollbackControl']['revision'] == inputs['revision']:
             raise ValueError('A journal replay needs a candidate built after the original capture.')
+    if connection_control:
+        inputs['connectionControl'] = add_worker_control(job,'connection-control',*connection_control,files)
+        if inputs['connectionControl']['revision'] == inputs['revision']:
+            raise ValueError('The check with a detached folder needs the previous and current workers.')
     if trial in GUIDED_STAGES:
         inputs['shipping'] = shipping
     if trial in DEFERRED_OBSERVERS:
@@ -498,6 +517,10 @@ def validate_result(inputs, desktop, result):
         runpy.run_path(str(HERE/'offline_membership.py'))['verify'](inputs, result)
     if inputs['trial'] == 'membership-interruption':
         runpy.run_path(str(HERE/'membership_interruption.py'))['verify'](inputs, result)
+    if inputs['trial'] == 'offline-connection':
+        runpy.run_path(str(HERE/'offline_connection_ui.py'))['verify'](inputs, result)
+        if result['packageSha256'] != inputs['packageSha256']:
+            raise RuntimeError('The Windows editor used a different package for the saved connection check.')
     if inputs['trial'] in FIRST_LAUNCH:
         first, restarted = result['observations']
         original = first['snapshot']
@@ -586,7 +609,7 @@ def save_result(output, inputs, stats, details):
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('albumControl' in inputs or 'syncInventoryControl' in inputs or combined_membership or inputs['trial'] in
             ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer',
-             'offline-membership', 'membership-interruption')):
+             'offline-membership', 'membership-interruption', 'offline-connection')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
@@ -1006,6 +1029,8 @@ def main():
                           help='Compare 100,000 and 100,001 entries with 87319f0 and the current package on NTFS')
     controls.add_argument('--membership-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
                           help='Previous NTFS package, 76d04ef for membership or 5ec834d for process interruption')
+    controls.add_argument('--connection-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                          help='Compare the b6435a0 saved connection check with the current worker and editor')
     parser.add_argument('--rollback-control', nargs=3, type=Path, metavar=('PACKAGE','RECEIPT','CAPTURE'),
                         help='Replay the recorded 7de7cdf NTFS journal with the old and current workers')
     parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
@@ -1024,6 +1049,8 @@ def main():
         parser.error('Use --membership-control with a membership comparison or the first guided handover.')
     if args.rollback_control and not (args.membership_control and args.trial == 'guided-handover'):
         parser.error('Use --rollback-control with the guided handover and its membership comparison.')
+    if bool(args.connection_control) != (args.trial == 'offline-connection'):
+        parser.error('Use --connection-control with the offline-connection trial.')
     if args.trial in GUIDED_STAGES:
         storage = ('ram-zstd', 'encrypted-local') if args.trial in ('guided-handover','guided-repeat') else ('ram-zstd',)
         if not args.msi or not args.powershell or args.storage not in storage:
@@ -1061,7 +1088,7 @@ def main():
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
                 if args.trial in GUIDED_STAGES:
                     staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
-                previous = args.album_control or args.sync_inventory_control or args.membership_control
+                previous = args.album_control or args.sync_inventory_control or args.membership_control or args.connection_control
                 for control in (previous, args.rollback_control):
                     if not control:
                         continue
@@ -1076,7 +1103,7 @@ def main():
                 stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
-                             args.membership_control,args.rollback_control)
+                             args.membership_control,args.rollback_control,args.connection_control)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

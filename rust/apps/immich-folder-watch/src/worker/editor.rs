@@ -282,11 +282,7 @@ pub async fn check_draft(profile: &Profile, connection_only: bool) -> Result<()>
         .into_editable()?
         .runtime_settings(&profile.config_base)?;
     let report = if connection_only {
-        let result =
-            immich_folder_watch::inspect_connection_http(&checked, env!("CARGO_PKG_VERSION"))
-                .await
-                .map_err(super::access_error)?;
-        super::format_access(&result).1
+        super::inspect_connection(&checked).await?.1
     } else {
         profile.check_sources(&checked)?;
         access_report(&checked).await?

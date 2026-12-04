@@ -433,3 +433,18 @@ contains the worker identities, logical database digests and transfer
 counts. The separate live interruption trial records which part of the
 commit the process reached. Its completed control also scans the original
 profile twice and a copy twice.
+
+### Check a saved connection with a detached folder
+
+Run the standalone Desktop Experience installer with the usual ISO, embedded
+Python, candidate ZIP, package receipt and a new result directory. Select
+`--trial offline-connection --storage encrypted-local --connection-control "$zip_b6435a0" "$receipt_b6435a0"`.
+Load the observer DVD using the same `load-observer` marker as the guided test.
+The [standard-account observer](offline_connection_ui.py) presses **Check
+saved connection** while the original watcher runs and its watched
+directory is temporarily renamed. It compares an accepted account with
+a denied key at the same loopback server, restores the directory, uploads
+one photo and reopens the editor to verify its asset ID and transfer time.
+The paired [worker comparison](../../prototype/offline_connection_check.py)
+runs the previous and current workers on separate private profiles.
+The complete native report is in `native-com1-result.json`.

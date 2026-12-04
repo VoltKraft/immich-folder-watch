@@ -87,7 +87,9 @@ profile, choose a sibling directory or start with the default profile.
    HTTP setting or the permissions required by your folders clears the
    result. Run the check again for the new settings. The current watcher
    continues with its saved settings. **Save and apply** shows the result
-   of its own check. Use **Check saved connection** to check again.
+   of its own check. **Check saved connection** tests the server, key and
+   permissions even when a watched drive is disconnected. Reconnect the
+   drive before applying folder settings or scanning it.
 3. For `uploadNew`, wait for monitoring to start on the overview, then add a
    test photo. **Start watching** resumes a paused session. For `uploadAll`,
    place the photo in the folder before monitoring begins. For `sync`, add a

@@ -12,7 +12,7 @@ use ifw_http::AccessHttp;
 use ifw_immich::access::{CheckState, connection::AccessTarget};
 use ifw_persistence::config_file::PrivateProfileWriter;
 use immich_folder_watch::{
-    check_editor_apply_access_http,
+    inspect_connection_http,
     storage_session::{StartupProfile, StorageSession, UtcTicks},
     upload_worker::{
         ALBUM_POLL_INTERVAL, ActiveTransfer, TransferCounts, TransferObserver, UploadWorker,
@@ -119,13 +119,13 @@ fn exists(path: &Path) -> bool {
     safe_fs::Directory::open_root(path).is_ok()
 }
 
-async fn check_access(
+async fn inspect_connection(
     draft: &ifw_persistence::config_yaml::RuntimeConfig,
 ) -> Result<(bool, Value)> {
-    let verified = check_editor_apply_access_http(draft, exists, env!("CARGO_PKG_VERSION"))
+    let result = inspect_connection_http(draft, env!("CARGO_PKG_VERSION"))
         .await
         .map_err(access_error)?;
-    Ok(format_access(verified.result()))
+    Ok(format_access(&result))
 }
 
 fn access_error(error: immich_folder_watch::ApplyCheckError<'_>) -> String {
@@ -296,20 +296,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let draft = doc
         .into_editable()?
         .runtime_settings(&profile.config_base)?;
-    if export {
-        recovery::check_destinations(profile, &draft)?;
-        profile::shipping::check_export_sources(&draft)?;
-    } else {
-        profile.check_sources(&draft)?;
-    }
-    let rejected = draft
-        .local_errors(exists)
-        .map_err(|_| "server URL could not be validated")?;
-    if let Some(first) = rejected.first() {
-        return Err(first.to_string().into());
-    }
     if verb == "check" {
-        let (ok, report) = check_access(&draft).await?;
+        profile.check_log_destination(&draft)?;
+        let (ok, report) = inspect_connection(&draft).await?;
         let _claim = (profile.config_base != profile.live)
             .then(|| legacy_import::guard_activity(&profile.root_directory))
             .transpose()?;
@@ -329,6 +318,18 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
             );
         }
         return Ok(());
+    }
+    if export {
+        recovery::check_destinations(profile, &draft)?;
+        profile::shipping::check_export_sources(&draft)?;
+    } else {
+        profile.check_sources(&draft)?;
+    }
+    let rejected = draft
+        .local_errors(exists)
+        .map_err(|_| "server URL could not be validated")?;
+    if let Some(first) = rejected.first() {
+        return Err(first.to_string().into());
     }
     let mut settings = draft.settings();
     let mut export_logging;

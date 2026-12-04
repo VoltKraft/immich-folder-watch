@@ -806,6 +806,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                  active_check=lambda: worker_pid((b'check', b'check-draft', b'inspect-connection', b'apply')))
             if check_permission_draft == 'draft':
                 result = verify_draft(app, peer, url, profile, media, ui, Atspi)
+            elif check_permission_draft in ('offline-folder', 'offline-folder-control'):
+                from gnome_offline_connection import verify
+                result = verify(app, exe, peer, url, profile, media, ui, check_permission_draft)
             else:
                 from gnome_permission_scope import verify
                 result = verify(app, exe, peer, url, profile, media, ui, check_permission_draft)
@@ -1520,7 +1523,7 @@ def main():
     parser.add_argument('--check-startup-settings', action='store_true',
                         help='check one release query per primary launch and preserve hidden folder preferences across mode changes')
     parser.add_argument('--check-permission-draft', nargs='?', const='draft',
-                        choices=('draft', 'explained', 'unexplained-control'),
+                        choices=('draft', 'explained', 'unexplained-control', 'offline-folder', 'offline-folder-control'),
                         help='check draft attribution or the effect of a denied optional and required permission')
     parser.add_argument('--check-album-failure', action='store_true',
                         help='observe unresolved local uploads between album polls and verify recovery')
