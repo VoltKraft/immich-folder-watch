@@ -36,6 +36,21 @@ folders, one root upload and two downloads in each case. Its restart found
 all three originals unchanged. See `checks/large-album-directory-regression.json`
 under the same revision for the directory ownership and low-handle controls.
 
+The local Windows Server 2025 x64 guest reproduced the old limit on NTFS.
+At 100,000 excluded files, the `76d04ef` worker uploaded and downloaded
+the same two JPEGs as Linux. After restart it reported both unchanged,
+with their original NTFS identities. The worker retained the mappings
+when the remote inventory was incomplete. During local deletion it
+refused to trash an asset with 100,001 entries still present, then sent
+one soft-trash request for the correct ID when 99,999 entries remained.
+The same standard account completed both guided imports from the 3.0.4
+MSI and reopened the successor profile with all four photos unchanged.
+The VM ran with 2 GiB RAM and shut down normally. The combined evidence
+is under `artifacts/rust/prototype/76d04ef/checks/windows-guided-large-mirror/`.
+The cross-platform comparison of both packages, the transfer bytes, restart
+counts and import receipts is `checks/x64-mirror-and-profile.json` in the
+same product revision (SHA-256 `a61bac8fb676d42b1d7a4675778f5be0a8a85a89680819fca061178e39d5d8ae`).
+
 One open sync behavior affects a normal offline interval. If a photo leaves
 a named album while the watcher is stopped, Rust currently keeps the local
 copy and reports that it lacks the earlier membership evidence. At
@@ -73,6 +88,13 @@ before extraction because the staging script still expected the desktop's
 crate as a direct desktop dependency on both targets. Offline metadata
 checks passed with 258 packages for Linux and 165 for Windows.
 [Original CodeQL run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47348047934).
+
+At `76d04ef` the Windows extraction succeeded. Each target completed
+40 CodeQL queries covering 205 verified source files. Windows produced zero
+findings over 66,211 lines. The Linux gate reported the same two HTTP Digest
+findings over 66,775 lines. Those two findings remain open. The artifact and
+SARIF hashes are in `artifacts/rust/prototype/76d04ef/checks/codeql-result.json`.
+[Analysis of the packaged revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47395956947).
 
 On GNOME Shell 51.1 with Wayland, the signed 3.0.4 Flatpak wrote a third
 photo after returning from Rust. The second import preserved that transfer
@@ -248,10 +270,10 @@ they are under `artifacts/rust/prototype/76d04ef/`. Both archives were
 packaged twice with matching SHA-256 digests. The package receipts are
 `checks/windows-package.json` and `checks/linux-package.json` in that directory.
 
-| Desktop | Archive | Start after extracting the whole archive |
-| --- | --- | --- |
-| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` |
-| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` |
+| Desktop | Archive | Start after extracting the whole archive | Archive SHA-256 |
+| --- | --- | --- | --- |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `157bbbfbe92f2c58680c0737a8e5c53a560461231a1718b7d057fbaa582bb05c` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `4cd8fddb120ea71562f42aacfcd68d228878263f06ddcd194b8fffc9ee2821a2` |
 
 For a first test, open **Connection** and enter the isolated Immich server's
 HTTPS API URL and test key. Under **Folders**, add an empty test folder and
