@@ -89,7 +89,14 @@ def verify(inputs, proof):
         run = proof[kind]
         observed = run['observed']
         assert run['executableSha256'] == expected
-        assert len(observed['restartRows']) == len(observed['uploads']) == 5 and observed['accountClock']
+        group = {'batch-one.jpg', 'batch-two.jpg', 'batch-three.jpg'}
+        expected_rows = {'first-photo.jpg', *group, 'next-partial.jpg'}
+        rows = observed['restartRows']
+        assert len(rows) == 5 and {(row[1], row[2]) for row in rows} == {(n, 'id-'+n) for n in expected_rows}
+        assert observed['accountClock']
+        uploads = [entry['name'] for entry in observed['uploads']]
+        assert uploads[0] == 'first-photo.jpg' and set(uploads[1:4]) == group
+        assert uploads[4:] == (['next-partial.jpg'] if kind == 'wpf' else ['next-partial.jpg', 'manual-scan.jpg'])
         assert observed['fullAfterFirst'] < 15
         if kind == 'previous':
             assert observed['firstFromArrival'] < 8 and observed['nextPartialFromFull'] < 8
