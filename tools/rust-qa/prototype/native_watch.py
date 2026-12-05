@@ -17,12 +17,12 @@ flow = runpy.run_path(str(Path(__file__).with_name("worker_flow.py")))
 
 
 class Monitor:
-    def __init__(self, worker, profile, sources, interval, peer):
+    def __init__(self, worker, profile, sources, interval, peer, *, batch_size=1):
         self.argv = [str(worker), "--profile", str(profile)]
         self.env = {k: v for k, v in os.environ.items() if not k.lower().endswith("_proxy")}
         self.env["NO_PROXY"] = "127.0.0.1"
         draft = dict(self.call("describe"), serverUrl=f"http://127.0.0.1:{peer.server_port}/api",
-                     allowInsecureHttp=True, apiKey=flow["KEY"], batchIntervalSeconds=interval,
+                     allowInsecureHttp=True, apiKey=flow["KEY"], batchIntervalSeconds=interval, maxBatchSize=batch_size,
                      sources=sources)
         self.call("save", draft)
         self.reports = queue.Queue()

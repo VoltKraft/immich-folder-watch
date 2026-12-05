@@ -307,6 +307,9 @@ def main():
     if desktop_return:
         report['desktopReturn'] = switched['desktopReturn']
         assert report['desktopReturn']['photo'] == GUIDED['photo'](desktop_return['pending_photo'](AREA))
+    if 'batchControl' in spec:
+        batch = runpy.run_path(str(HERE/'upload_batch.py'))
+        report['uploadBatch'] = batch['compare'](TRIAL, editor, worker, WORK, spec['batchControl'], saved)
     if hot:
         report['interruptedDatabase'] = switched['interruptedDatabase']
         (WORK/'hot-gui-completed.json').write_text(json.dumps(report, separators=(',', ':')), encoding='utf-8')
@@ -318,7 +321,7 @@ def main():
             report['boundedRecoverySpace'] = limited['compare'](disk, spec['hotJournalControl'], worker)
             limited['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report['boundedRecoverySpace'])
     # Keep the five paired recovery reports within the serial packet's bound.
-    payload = json.dumps(report, separators=(',', ':')) if hot else json.dumps(report, indent=2)
+    payload = json.dumps(report, separators=(',', ':')) if hot or 'batchControl' in spec else json.dumps(report, indent=2)
     args.output.write_text(payload + '\n', encoding='utf-8')
 
 

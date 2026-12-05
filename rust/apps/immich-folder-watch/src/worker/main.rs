@@ -398,6 +398,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     let (stop, mut stopped) = tokio::sync::oneshot::channel::<()>();
     let (stop_monitor, monitor_stopped) = tokio::sync::oneshot::channel::<()>();
     if verb == "watch" {
+        worker.enable_upload_batching(Duration::from_secs(
+            settings.watch.batch_interval_seconds as u64,
+        ));
         record(profile, settings, activity::Event::WatchStarted);
         let stop_requested = worker.stop_signal();
         std::thread::spawn(move || {
@@ -573,7 +576,9 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 one_shot_failure = report.failed != 0 || report.pending != 0;
                 break;
             }
-            let delay = if report.pending != 0 {
+            let awaiting_readiness = report.pending > report.waiting_for_upload_batch;
+            let periodic_sources = watches.as_ref().is_some_and(|w| w.coverage().1 != 0);
+            let delay = if awaiting_readiness || (periodic_sources && report.pending != 0) {
                 Duration::from_millis(750)
             } else {
                 Duration::from_secs(settings.watch.batch_interval_seconds as u64)
@@ -585,8 +590,11 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     if let Some(due) = report.cleanup_deadline {
                         next_local_scan = next_local_scan.min(tokio::time::Instant::from_std(due));
                     }
+                    if let Some(due) = report.upload_batch_deadline {
+                        next_local_scan = next_local_scan.min(tokio::time::Instant::from_std(due));
+                    }
                 }
-                let album_delay = if report.pending != 0 {
+                let album_delay = if awaiting_readiness {
                     Duration::from_millis(750)
                 } else {
                     ALBUM_POLL_INTERVAL

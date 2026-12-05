@@ -105,7 +105,7 @@ def trial(worker, area, previous):
         try:
             draft = call('describe')
             draft.update(serverUrl=f'http://127.0.0.1:{peer.server_port}/api',allowInsecureHttp=True,apiKey=KEY,
-                         batchIntervalSeconds=180,sources=[dict(mode='uploadAll',path=str(media),albumName='',extensions=['.png'])],
+                         batchIntervalSeconds=180,maxBatchSize=1,sources=[dict(mode='uploadAll',path=str(media),albumName='',extensions=['.png'])],
                          logging=dict(draft['logging'],target='file',level='debug',logDirectory=str(logs)))
             call('save',draft)
             with subprocess.Popen([*argv,'watch','--connection-status'],env=env,stdin=subprocess.PIPE,

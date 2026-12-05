@@ -94,6 +94,10 @@ For [upload ordering](tools/rust-qa/prototype/README.md#upload-order-when-local-
 observe two equal-time photos admitted in separate scans, a due retry and a
 later edit to an already queued photo. Compare the uploaded bytes, current
 file time and mappings through restart on GNOME and local Windows x64.
+For [upload batches](tools/rust-qa/prototype/README.md#upload-batch-interval-and-size),
+compare a single photo, a full batch and the next single photo against
+the shipping worker. Check the visible pending count, HTTP times and
+transfer history after restart on both x64 desktops.
 For [overlapping upload folders](tools/rust-qa/prototype/README.md#one-original-selected-by-two-upload-folders),
 compare both source orders with the signed worker and reopen the older prototype's duplicate mappings.
 For [different originals sharing a filename](tools/rust-qa/prototype/README.md#different-originals-sharing-a-filename),

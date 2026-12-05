@@ -486,3 +486,16 @@ one photo and reopens the editor to verify its asset ID and transfer time.
 The paired [worker comparison](../../prototype/offline_connection_check.py)
 runs the previous and current workers on separate private profiles.
 The complete native report is in `native-com1-result.json`.
+
+### Upload interval and batch size on Windows x64
+
+Run `--trial guided-handover` with the release MSI and PowerShell inputs above.
+Add `--batch-control OLD_PACKAGE OLD_RECEIPT` from the archived `0b2bb7c`
+Windows package. After the ordinary switch and return to WPF, the disposable
+standard user watches a private NTFS folder with a batch size of three and a
+16-second interval. Compare the archived worker, the candidate worker,
+the candidate's visible Overview and the reinstalled WPF desktop. Each run
+uploads a single waiting photo, a full batch and another waiting photo.
+Check the recorded HTTP times, five mappings, transfer clock and a cold
+restart. The Rust runs also request a manual scan while the watcher is stopped.
+The WPF run restores the verified handover profile before the guest shuts down.

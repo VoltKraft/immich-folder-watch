@@ -1878,7 +1878,7 @@ impl App {
             ],
         );
         for (key, label) in [
-            ("batchIntervalSeconds", "Scan interval (seconds)"),
+            ("batchIntervalSeconds", "Upload batch interval (seconds)"),
             ("maxBatchSize", "Files per batch"),
             (
                 "fileReadyTimeoutSeconds",

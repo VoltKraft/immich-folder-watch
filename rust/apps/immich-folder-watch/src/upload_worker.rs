@@ -153,6 +153,12 @@ pub struct ScanReport {
     pub cleanup_deadline: Option<Instant>,
     /// Next album pass needed to check the destination of a refused download.
     pub download_space_deadline: Option<Instant>,
+    /// Full inventory at which an undersized upload queue becomes eligible.
+    pub upload_batch_deadline: Option<Instant>,
+    /// Ready uploads waiting only for the configured batch size or interval.
+    pub waiting_for_upload_batch: usize,
+    /// Latest stability check for a readable new or changed file in this inventory.
+    batch_debounce_until: Option<Instant>,
 }
 
 impl ScanReport {
@@ -351,6 +357,8 @@ struct Source {
 
 struct Candidate {
     others: Vec<overlapping_uploads::Member>,
+    /// A plain matching mapping checked during this pass's batch-size count.
+    already_unchanged: bool,
     source: usize,
     relative: PathBuf,
     fingerprint: Fingerprint,
@@ -365,6 +373,12 @@ struct Candidate {
 }
 
 impl Candidate {
+    fn needs_upload_batch(&self, target: &overlapping_uploads::Target) -> bool {
+        !self.baseline_only
+            && self.cleanup_due.is_none()
+            && target.matching(self.fingerprint).is_none()
+    }
+
     fn retain_place(&self, next: &mut NonZeroU64) -> io::Result<QueuedUpload> {
         if let Some(queued) = self.queued {
             return Ok(queued);
@@ -395,6 +409,13 @@ impl Candidate {
     }
 }
 
+struct UploadBatchWindow {
+    interval: Duration,
+    deadline: Option<Instant>,
+    waiting: usize,
+    gave_debounce_grace: bool,
+}
+
 pub struct UploadWorker {
     stop_requested: Arc<AtomicBool>,
     pending_uploads: Option<pending::Journal>,
@@ -417,6 +438,7 @@ pub struct UploadWorker {
     last_upload_failures: usize,
     continued_upload: Option<(usize, Option<String>)>,
     batch: usize,
+    batch_window: Option<UploadBatchWindow>,
     retries: u32,
     base_delay: Duration,
     cleanup_sweeps: bool,
@@ -532,6 +554,7 @@ impl UploadWorker {
             last_upload_failures: 0,
             continued_upload: None,
             batch: settings.watch.max_batch_size as usize,
+            batch_window: None,
             retries: settings.retry.max_attempts as u32,
             base_delay: Duration::from_millis(settings.retry.base_delay_milliseconds as u64),
             cleanup_sweeps: true,
@@ -542,6 +565,18 @@ impl UploadWorker {
     /// A later manual scan or watcher can retry from the committed mapping.
     pub fn disable_cleanup_sweeps(&mut self) {
         self.cleanup_sweeps = false;
+    }
+
+    /// In continuous monitoring, dispatch ready uploads when the queue is full
+    /// or the configured interval elapses. The first interval starts after
+    /// startup reconciliation. Manual scans and exports drain immediately.
+    pub fn enable_upload_batching(&mut self, interval: Duration) {
+        self.batch_window = Some(UploadBatchWindow {
+            interval,
+            deadline: None,
+            waiting: 0,
+            gave_debounce_grace: false,
+        });
     }
 
     /// Run on the application worker thread. Each pass observes new and changed
@@ -696,6 +731,7 @@ impl UploadWorker {
         self.sync_downloads(http, &mut report, observer).await;
         report.upload_errors_start = report.errors.len();
         report.pending += self.pending_upload_count;
+        report.waiting_for_upload_batch = self.batch_window.as_ref().map_or(0, |w| w.waiting);
         report.unchecked_upload_failures = self.last_upload_failures;
         report.operation = self.last_operation;
         if report.sync_error.is_none()
@@ -716,6 +752,66 @@ impl UploadWorker {
             &HashMap::new(),
         )
         .await
+    }
+
+    fn ready_upload(&self, candidate: &Candidate) -> bool {
+        !candidate.baseline_only
+            && candidate.cleanup_due.is_none()
+            && overlapping_uploads::Target::select(&self.storage, &self.sources, candidate)
+                .is_ok_and(|target| candidate.needs_upload_batch(&target))
+    }
+
+    fn can_flush_uploads(&self, ready: &mut [Candidate]) -> bool {
+        let Some(window) = &self.batch_window else {
+            return true;
+        };
+        if window.deadline.is_some_and(|due| Instant::now() >= due) {
+            return true;
+        }
+        // The inventory includes unchanged mappings and uploadNew baselines.
+        // Only look up enough rows to establish that a real batch is ready.
+        if ready.len() < self.batch {
+            return false;
+        }
+        let mut count = 0;
+        for item in ready {
+            if self.stop_requested.load(Ordering::Acquire) {
+                break;
+            }
+            if item.baseline_only || item.cleanup_due.is_some() {
+                continue;
+            }
+            let Ok(target) =
+                overlapping_uploads::Target::select(&self.storage, &self.sources, item)
+            else {
+                continue;
+            };
+            if let Some(row) = target.matching(item.fingerprint) {
+                item.already_unchanged = !target.delete_after
+                    && item.others.is_empty()
+                    && self.sources[item.source]
+                        .album_for(&item.relative)
+                        .is_ok_and(|album| album == row.album_name);
+            } else {
+                count += 1;
+                if count == self.batch {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn retain_upload_place(&mut self, candidate: &Candidate) -> io::Result<()> {
+        if candidate.queued.is_none() && !candidate.baseline_only && candidate.cleanup_due.is_none()
+        {
+            let observed = self.sources[candidate.source]
+                .files
+                .get_mut(&candidate.relative)
+                .expect("inventory owns this candidate");
+            observed.queued = Some(candidate.retain_place(&mut self.next_upload_sequence)?);
+        }
+        Ok(())
     }
 
     async fn scan_uploads(
@@ -820,9 +916,13 @@ impl UploadWorker {
                 .then_with(|| left.admission_order().cmp(&right.admission_order()))
         });
         let mut transfers = 0;
+        let flush_uploads = self.can_flush_uploads(&mut ready);
+        let mut mappings_reusable = true;
+        let mut queued_after_flush = false;
         let candidates = ready.len();
         let continuation = self.continued_upload.take();
-        let mut show_upload = continuation.is_some();
+        let continuing = continuation.is_some();
+        let mut show_upload = continuing;
         let (processed, mut error_message) = continuation.unwrap_or_default();
         let mut operation = TransferCounts {
             direction: TransferDirection::Upload,
@@ -836,27 +936,31 @@ impl UploadWorker {
                 break;
             }
             if pause_batch || transfers >= self.batch {
-                // Only entries retained for another batch need a persistent place.
-                // Newly admitted ties are already in readiness and discovery order.
-                if candidate.queued.is_none()
-                    && !candidate.baseline_only
-                    && candidate.cleanup_due.is_none()
-                {
-                    let observed = self.sources[candidate.source]
-                        .files
-                        .get_mut(&candidate.relative)
-                        .expect("inventory owns this candidate");
-                    observed.queued = Some(candidate.retain_place(&mut self.next_upload_sequence)?);
+                if self.batch_window.is_some() && flush_uploads && !queued_after_flush {
+                    queued_after_flush = self.ready_upload(&candidate);
                 }
+                self.retain_upload_place(&candidate)?;
                 deferred = true;
                 report.pending += 1;
                 continue;
             }
-            let target =
-                overlapping_uploads::Target::select(&self.storage, &self.sources, &candidate);
+            // Once an upload, repair or album assignment can have changed
+            // state, reselect subsequent mappings at their actual turn.
+            let target = (!mappings_reusable || !candidate.already_unchanged)
+                .then(|| {
+                    overlapping_uploads::Target::select(&self.storage, &self.sources, &candidate)
+                })
+                .transpose();
+            let selected = target.as_ref().ok().and_then(Option::as_ref);
+            if !flush_uploads && selected.is_some_and(|t| candidate.needs_upload_batch(t)) {
+                self.retain_upload_place(&candidate)?;
+                report.pending += 1;
+                report.waiting_for_upload_batch += 1;
+                continue;
+            }
             let cleanup_retry = self.cleanup_sweeps
                 && (candidate.cleanup_due.is_some()
-                    || target.as_ref().is_ok_and(|t| {
+                    || selected.is_some_and(|t| {
                         t.delete_after
                             && t.matching(candidate.fingerprint)
                                 .is_some_and(|entry| entry.direction == TransferDirection::Upload)
@@ -869,7 +973,9 @@ impl UploadWorker {
                 operation,
             };
             let result = match target {
-                Ok(target) => {
+                Ok(None) => Ok(Outcome::Unchanged),
+                Ok(Some(target)) => {
+                    mappings_reusable = false;
                     process(
                         http,
                         &self.storage,
@@ -939,6 +1045,7 @@ impl UploadWorker {
                             self.resume_batch_at = Some(due);
                             pause_batch = true;
                         }
+                        queued_after_flush = true;
                         observation.queued = Some(queued);
                         attempts = candidate.attempts;
                     }
@@ -952,6 +1059,7 @@ impl UploadWorker {
                     deferred = true;
                 }
                 Ok(Outcome::ChangedAfterUpload) => {
+                    transfers += 1;
                     observation.state = State::Waiting {
                         due: Instant::now() + DEBOUNCE,
                         attempts: 0,
@@ -1001,8 +1109,27 @@ impl UploadWorker {
                 self.last_error = None;
             }
         }
-        if deferred {
+        if deferred || (continuing && report.waiting_for_upload_batch != 0) {
             self.continued_upload = Some((operation.processed, error_message));
+        }
+        if let Some(window) = &mut self.batch_window {
+            let now = Instant::now();
+            if window.deadline.is_none() || (flush_uploads && !queued_after_flush) {
+                // A periodic-only source may first reveal a file on the flush
+                // tick itself. Finish that inventory's stability check once;
+                // subsequent arrivals or edits cannot extend the same tick.
+                let grace = report.batch_debounce_until.filter(|_| {
+                    transfers == 0
+                        && !window.gave_debounce_grace
+                        && window.deadline.is_some_and(|due| due <= now)
+                });
+                window.gave_debounce_grace = grace.is_some();
+                window.deadline = Some(grace.unwrap_or_else(|| now + window.interval));
+            }
+            window.waiting = report.waiting_for_upload_batch;
+            report.upload_batch_deadline = window
+                .deadline
+                .filter(|due| *due > now || !flush_uploads || window.gave_debounce_grace);
         }
         if let Some(journal) = &mut self.pending_uploads {
             journal.save()?;
@@ -1255,8 +1382,19 @@ impl Source {
                     report.revisit_cleanup(*due);
                     continue;
                 }
-                State::Waiting { .. } => {
+                State::Waiting {
+                    due,
+                    attempts,
+                    baseline_only,
+                } => {
                     report.pending += 1;
+                    if *attempts == 0 && !baseline_only {
+                        report.batch_debounce_until = Some(
+                            report
+                                .batch_debounce_until
+                                .map_or(*due, |old| old.max(*due)),
+                        );
+                    }
                     continue;
                 }
                 State::Failed(error) => {
@@ -1270,6 +1408,7 @@ impl Source {
             };
             ready.push(Candidate {
                 others: Vec::new(),
+                already_unchanged: false,
                 source: index,
                 relative,
                 fingerprint,

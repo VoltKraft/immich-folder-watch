@@ -62,7 +62,8 @@ def observe(worker, root, peer, mixed, expect_old_delay, wait_for_batch):
     if mixed:
         sources[-2].update(mode="sync", albumName="Test album")
     batch = 28 if wait_for_batch else BATCH_SECONDS
-    monitor = native["Monitor"](worker, root / "profile", sources, batch, peer)
+    monitor = native["Monitor"](worker, root / "profile", sources, batch, peer,
+                                batch_size=3 if wait_for_batch else 1)
     try:
         first = monitor.wait(lambda r: not r["pending"])
         assert first["nativeWatchSources"] == 16 and first["periodicOnlySources"] == len(roots) - 16

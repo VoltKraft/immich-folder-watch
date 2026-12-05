@@ -49,7 +49,7 @@ def prepare(stack, exe, profile, media):
     worker = [str(exe.with_name('immich-folder-watch-worker')), '--profile', str(profile)]
     draft = json.loads(subprocess.check_output([*worker, 'describe'], text=True, timeout=15))
     draft.update(serverUrl=f'http://127.0.0.1:{peer.server_port}/api', allowInsecureHttp=True,
-                 apiKey=remote_poll.flow['KEY'], batchIntervalSeconds=remote_poll.BATCH_SECONDS,
+                 apiKey=remote_poll.flow['KEY'], batchIntervalSeconds=remote_poll.BATCH_SECONDS, maxBatchSize=1,
                  sources=[dict(remote_poll.native['source'](mirror, False), mode='sync', albumName='Test album'),
                           remote_poll.native['source'](inbox, False)])
     subprocess.run([*worker, 'save'], input=json.dumps(draft), text=True, capture_output=True, check=True, timeout=15)

@@ -295,7 +295,7 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Saving this change stops synchronization for this folder. Your local files stay in place." => {
             "Nach dem Speichern endet die Synchronisierung für diesen Ordner. Die lokalen Dateien bleiben erhalten."
         }
-        "Scan interval (seconds)" => "Prüfintervall (Sekunden)",
+        "Upload batch interval (seconds)" => "Batch-Intervall für Uploads (Sekunden)",
         "Scan once" => "Jetzt prüfen",
         "Scanning watched folders…" => "Überwachte Ordner werden geprüft…",
         "Set up connection" => "Verbindung einrichten",

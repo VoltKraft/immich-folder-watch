@@ -559,6 +559,170 @@ fn write_upload_at(path: &Path, bytes: &[u8], seconds: u64) {
 }
 
 #[tokio::test]
+async fn watch_waits_for_real_uploads_and_keeps_the_deadline_for_a_partial_tail() {
+    let fixture = Fixture::new();
+    fixture.write("mapped.jpg", b"mapped");
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.batch = 2;
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+
+    // Reconcile the saved mapping and a fresh photo at startup. Both files
+    // pass the debounce together, but only one belongs in the upload queue.
+    worker.sources[0].files.clear();
+    worker.enable_upload_batching(Duration::from_secs(3600));
+    let media = fixture.0.join("media");
+    let same_time = 1_600_000_000;
+    write_upload_at(&media.join("fresh.jpg"), b"fresh", same_time);
+    let startup = worker.scan_with(&server).await.unwrap();
+    let deadline = startup.upload_batch_deadline.unwrap();
+    advance(&mut worker);
+    let short = worker.scan_with(&server).await.unwrap();
+    assert_eq!(
+        (
+            short.uploaded,
+            short.unchanged,
+            short.waiting_for_upload_batch
+        ),
+        (0, 1, 1)
+    );
+    assert_eq!(short.upload_batch_deadline, Some(deadline));
+
+    // A native wake can observe two new names before either is ready.
+    write_upload_at(&media.join("second.jpg"), b"second", same_time);
+    write_upload_at(&media.join("third.jpg"), b"third", same_time);
+    let discovering = worker.scan_with(&server).await.unwrap();
+    assert_eq!(
+        (
+            discovering.uploaded,
+            discovering.pending,
+            discovering.waiting_for_upload_batch
+        ),
+        (0, 3, 1)
+    );
+    advance(&mut worker);
+    let full = worker.scan_with(&server).await.unwrap();
+    assert_eq!((full.uploaded, full.pending), (2, 1));
+    let tail = worker.scan_with(&server).await.unwrap();
+    assert_eq!((tail.uploaded, tail.waiting_for_upload_batch), (0, 1));
+    assert_eq!(tail.upload_batch_deadline, Some(deadline));
+    assert_eq!(server.uploads.borrow()[1], b"fresh");
+
+    worker.batch_window.as_mut().unwrap().deadline = Some(Instant::now());
+    let last = worker.scan_with(&server).await.unwrap();
+    assert_eq!((last.uploaded, last.pending), (1, 0));
+    assert!(last.upload_batch_deadline.unwrap() > deadline);
+    assert_eq!(server.uploads.borrow().len(), 4);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn watch_rechecks_a_previously_matching_mapping_after_an_upload() {
+    let fixture = Fixture::new();
+    let media = fixture.0.join("media");
+    write_upload_at(&media.join("mapped.jpg"), b"mapped", 1_600_000_001);
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    let saved = fixture.mapping(&storage, "mapped.jpg").unwrap();
+
+    worker.sources[0].files.clear();
+    worker.batch = 2;
+    worker.oldest_first = true;
+    worker.enable_upload_batching(Duration::from_secs(60));
+    write_upload_at(&media.join("first.jpg"), b"first", 1_600_000_000);
+    write_upload_at(&media.join("third.jpg"), b"third", 1_600_000_002);
+    let database = fixture.0.join("profile/sync-state.db");
+    server.on_upload.replace(Some(Box::new(move || {
+        change_synthetic_row(
+            &database,
+            "DELETE FROM sync_entries WHERE rowid=?",
+            saved.rowid,
+        );
+    })));
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    let full = worker.scan_with(&server).await.unwrap();
+    assert_eq!((full.uploaded, full.pending), (2, 1));
+    assert_eq!(
+        &*server.uploads.borrow(),
+        &[b"mapped".as_slice(), b"first", b"mapped"]
+    );
+    assert!(fixture.mapping(&storage, "mapped.jpg").is_some());
+    assert!(fixture.mapping(&storage, "third.jpg").is_none());
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn periodic_discovery_at_the_flush_deadline_allows_one_stability_check() {
+    let fixture = Fixture::new();
+    let (mut worker, storage) = fixture.start("uploadNew", 1);
+    worker.batch = 3;
+    let interval = Duration::from_secs(28);
+    worker.enable_upload_batching(interval);
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+
+    fixture.write("periodic.jpg", b"periodic");
+    worker.batch_window.as_mut().unwrap().deadline = Some(Instant::now());
+    let discovered = worker.scan_with(&server).await.unwrap();
+    assert_eq!((discovered.pending, discovered.uploaded), (1, 0));
+    let grace = discovered.upload_batch_deadline.unwrap();
+    assert!(grace <= Instant::now() + DEBOUNCE);
+
+    // At the next poll only the original observation has settled. A second
+    // file discovered during the grace must wait for the following interval.
+    advance(&mut worker);
+    worker.batch_window.as_mut().unwrap().deadline = Some(Instant::now());
+    fixture.write("later.jpg", b"later");
+    let first = worker.scan_with(&server).await.unwrap();
+    assert_eq!((first.uploaded, first.pending), (1, 1));
+    assert!(first.upload_batch_deadline.unwrap() >= grace + interval - DEBOUNCE);
+    advance(&mut worker);
+    let later = worker.scan_with(&server).await.unwrap();
+    assert_eq!((later.uploaded, later.waiting_for_upload_batch), (0, 1));
+    assert_eq!(&*server.uploads.borrow(), &[b"periodic"]);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
+async fn completing_a_due_upload_starts_a_new_interval_for_a_still_growing_file() {
+    let fixture = Fixture::new();
+    fixture.write("first.jpg", b"first");
+    let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.batch = 3;
+    let interval = Duration::from_secs(28);
+    worker.enable_upload_batching(interval);
+    let server = Server::default();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(
+        worker
+            .scan_with(&server)
+            .await
+            .unwrap()
+            .waiting_for_upload_batch,
+        1
+    );
+
+    fixture.write("new.jpg", b"new");
+    let due = Instant::now();
+    worker.batch_window.as_mut().unwrap().deadline = Some(due);
+    let first = worker.scan_with(&server).await.unwrap();
+    assert_eq!((first.uploaded, first.pending), (1, 1));
+    assert!(first.upload_batch_deadline.unwrap() >= due + interval);
+    advance(&mut worker);
+    let next = worker.scan_with(&server).await.unwrap();
+    assert_eq!((next.uploaded, next.waiting_for_upload_batch), (0, 1));
+    assert_eq!(&*server.uploads.borrow(), &[b"first"]);
+    storage.shutdown().unwrap();
+}
+
+#[tokio::test]
 async fn edit_before_a_selected_slot_waits_once_then_yields_to_stable_files() {
     for still_growing in [false, true] {
         let fixture = Fixture::new();
@@ -2091,8 +2255,13 @@ async fn child_preserves_an_ineligible_parents_tombstone_download_or_pending_rep
 #[tokio::test]
 async fn never_commits_an_upload_as_the_new_file_after_it_changes_in_flight() {
     let fixture = Fixture::new();
-    fixture.write("test.jpg", b"original");
+    let media = fixture.0.join("media");
+    write_upload_at(&media.join("test.jpg"), b"original", 1_600_000_000);
+    write_upload_at(&media.join("second.jpg"), b"second", 1_600_000_001);
     let (mut worker, storage) = fixture.start("uploadAll", 1);
+    worker.batch = 1;
+    worker.oldest_first = true;
+    worker.enable_upload_batching(Duration::from_secs(30));
     let server = Server::default();
     server
         .change_during_upload
@@ -2100,9 +2269,10 @@ async fn never_commits_an_upload_as_the_new_file_after_it_changes_in_flight() {
     worker.scan_with(&server).await.unwrap();
     advance(&mut worker);
     let changed = worker.scan_with(&server).await.unwrap();
-    assert_eq!((changed.uploaded, changed.pending), (0, 1));
+    assert_eq!((changed.uploaded, changed.pending), (0, 2));
+    assert_eq!(&*server.uploads.borrow(), &[b"original"]);
     assert!(fixture.mapping(&storage, "test.jpg").is_none());
-    worker.scan_with(&server).await.unwrap();
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
     advance(&mut worker);
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
     assert_eq!(fixture.mapping(&storage, "test.jpg").unwrap().file_size, 25);

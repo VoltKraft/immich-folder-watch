@@ -8,7 +8,7 @@ import subprocess
 import upload_queue_order as fixture
 
 
-def verify(exe, work, output, previous, launch, click, nodes, worker_pid, wait, stale_node):
+def verify(exe, work, output, scenario, launch, click, nodes, worker_pid, wait, stale_node, control):
     worker = exe.with_name('immich-folder-watch-worker')
     sessions = []
     cases = {}
@@ -18,6 +18,11 @@ def verify(exe, work, output, previous, launch, click, nodes, worker_pid, wait, 
         app = launch(profile, f'queue-editor-{len(sessions)}.log')
         watcher = wait(worker_pid, 'the private GNOME editor watcher')
         readings = []
+        if scenario == 'batch-interval' and sessions:
+            click('Settings')
+            control('Upload batch interval (seconds)')
+            control('Files per batch')
+            click('Overview')
 
         def observe():
             try:
@@ -50,11 +55,17 @@ def verify(exe, work, output, previous, launch, click, nodes, worker_pid, wait, 
             assert app.wait(timeout=15) == 0
             sessions.append(dict(editorPid=app.pid, watcherPid=watcher, overview=readings))
 
-    for order in fixture.ORDERS:
-        area = work / order
-        area.mkdir()
-        cases[order] = fixture.trial(worker, area, order, previous=previous, start=start)
-    assert len({s['editorPid'] for s in sessions}) == len({s['watcherPid'] for s in sessions}) == 4
+    if scenario == 'batch-interval':
+        import upload_batch_interval
+        cases[scenario] = upload_batch_interval.run(worker, work / 'batch', start=start)
+        expected = 2
+    else:
+        for order in fixture.ORDERS:
+            area = work / order
+            area.mkdir()
+            cases[order] = fixture.trial(worker, area, order, previous=scenario == 'previous', start=start)
+        expected = 4
+    assert len({s['editorPid'] for s in sessions}) == len({s['watcherPid'] for s in sessions}) == expected
     evidence = dict(revision=exe.with_name('REVISION.txt').read_text().strip(),
                     executableSha256={p.name: fixture.shared.digest(p) for p in (exe, worker)},
                     gnome=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),

@@ -2,6 +2,19 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Upload batch interval and size
+
+On Linux x64, an imported 16-second interval and batch size of three
+produced different HTTP traffic from the signed .NET 3.0.4 watcher and
+Rust `0b2bb7c`. With one ready photo, the first upload arrived after
+16.04 seconds in .NET and 0.97 seconds in Rust. Both sent three ready
+photos within one second. The next single photo reached the server
+16.98 seconds after the full batch in .NET and 0.99 seconds in Rust.
+Both workers reopened all five saved mappings without a duplicate.
+The [timing trial](../tools/rust-qa/prototype/README.md#upload-batch-interval-and-size)
+records the HTTP arrivals and account history in
+`artifacts/rust/prototype/0b2bb7c/checks/upload-batch-interval-reference.json`.
+
 ### Restart after SQLite has written database pages
 
 The x64 product at `0b2bb7c` can reopen a private profile whose main

@@ -115,6 +115,13 @@ each folder's saved mode.
 | Upload new files | Leaves that photo on disk. A photo added after monitoring starts is uploaded. |
 | Bidirectional sync with a named album | Downloads a new original added to that album during the pause. |
 
+While monitoring, the application shows waiting uploads in Overview. In
+Settings, **Files per batch** sets how many ready photos trigger an early
+upload. A smaller group waits for the **Upload batch interval (seconds)**.
+For example, with three files per batch and a 16-second interval, three
+ready photos can upload immediately. A single photo can wait until the
+interval expires. **Scan once** processes ready photos on demand.
+
 The worker saves a completed transfer's file mapping and account time in
 one SQLite transaction. If a mapping cannot be saved, the previous transfer
 time stays visible. On a later upload attempt Immich can recognize the

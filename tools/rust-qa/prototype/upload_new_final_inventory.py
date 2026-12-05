@@ -41,7 +41,7 @@ def configure(worker, root, peer, source_count):
     sources = [dict(path=str(p), mode="uploadNew", extensions=[".jpg"]) for p in roots]
     call("save", dict(call("describe"), apiKey=flow["flow"]["KEY"],
                       serverUrl=f"http://127.0.0.1:{peer.server_port}/api", allowInsecureHttp=True,
-                      sources=sources, batchIntervalSeconds=120))
+                      sources=sources, batchIntervalSeconds=120, maxBatchSize=1))
     return args, env, roots
 
 

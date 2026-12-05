@@ -80,7 +80,7 @@ try {
         try:
             draft = invoke("describe")
             draft.update(serverUrl=f"http://127.0.0.1:{peer.server_port}/api", allowInsecureHttp=True,
-                         apiKey=fixture["KEY"], batchIntervalSeconds=30,
+                         apiKey=fixture["KEY"], batchIntervalSeconds=30, maxBatchSize=1,
                          sources=[{"path": str(folder), "mode": "uploadAll", "extensions": [".jpg"]}])
             draft["localization"]["language"] = "en"
             invoke("save", draft)

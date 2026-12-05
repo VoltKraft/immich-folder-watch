@@ -554,8 +554,8 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                                      click, nodes, worker_pid, wait_for, GLib.Error)
             else:
                 import gnome_upload_queue_order
-                gnome_upload_queue_order.verify(exe, work, output, queue_order == 'previous', open_profile,
-                                               click, nodes, worker_pid, wait_for, GLib.Error)
+                gnome_upload_queue_order.verify(exe, work, output, queue_order, open_profile,
+                                               click, nodes, worker_pid, wait_for, GLib.Error, control)
             return
         if check_appearance:
             import gnome_appearance
@@ -1540,6 +1540,8 @@ def main():
                        help='recover a download after increasing free space on a private target volume')
     large.add_argument('--upload-queue-order', choices=('first-arrival', 'previous'),
                        help='observe the admission and upload order of new photos with equal file times')
+    large.add_argument('--upload-batch-interval', dest='upload_queue_order', action='store_const', const='batch-interval',
+                       help='observe partial and full upload batches from the running editor')
     large.add_argument('--check-appearance', action='store_true',
                        help='observe the active GNOME editor as light, dark and high contrast settings change')
     large.add_argument('--large-deletion', choices=('trash', 'preserve'),
@@ -1695,7 +1697,9 @@ def main():
             cmd.extend(['--failure-notification', args.failure_notification])
         if args.download_free_space:
             cmd.extend(['--download-free-space', args.download_free_space])
-        if args.upload_queue_order:
+        if args.upload_queue_order == 'batch-interval':
+            cmd.append('--upload-batch-interval')
+        elif args.upload_queue_order:
             cmd.extend(['--upload-queue-order', args.upload_queue_order])
         if args.missing_named_album:
             cmd.extend(['--missing-named-album', args.missing_named_album])

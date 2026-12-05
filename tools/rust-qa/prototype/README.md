@@ -131,6 +131,22 @@ compares all three Immich IDs, album memberships and original bytes with
 the local mappings. The supervisor writes both desktops' observations
 and the transfer counts after restart to `$trial/verified.json`.
 
+### Upload batch interval and size
+
+Run `upload_batch_interval.py WORKER` with the extracted worker. It sets
+a 16-second interval and a three-photo batch in a private profile. It
+compares the pending queue with the time each original reaches the HTTP
+peer. It then verifies the five saved mappings on restart and sends a
+sixth photo with an explicit scan. Add `--previous` for `0b2bb7c`.
+Use `--sdk SDK_DIRECTORY --signed-package FLATPAK_ASSEMBLY_DIRECTORY`
+for the comparison with the shipping .NET worker. Both parameters use
+the same inputs as [the overlapping upload trial](overlapping_uploads.py).
+
+On GNOME, run `gnome_desktop.py --exe DESKTOP --upload-batch-interval
+--output DIRECTORY` to observe the pending counts in Overview. The
+separate native watch trial uses a batch size of one so it can measure
+how quickly a file event wakes the worker.
+
 ### Upload order when local modification times match
 
 Run `python3 -B upload_queue_order.py WORKER` in this directory with the
