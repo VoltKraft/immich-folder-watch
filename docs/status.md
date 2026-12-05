@@ -4,7 +4,7 @@
 
 ### Upload batch interval and size
 
-On Linux x64, an imported 16-second interval and batch size of three
+On Linux x64, the same saved 16-second interval and batch size of three
 produced different HTTP traffic from the signed .NET 3.0.4 watcher and
 Rust `0b2bb7c`. With one ready photo, the first upload arrived after
 16.04 seconds in .NET and 0.97 seconds in Rust. Both sent three ready
@@ -14,6 +14,59 @@ Both workers reopened all five saved mappings without a duplicate.
 The [timing trial](../tools/rust-qa/prototype/README.md#upload-batch-interval-and-size)
 records the HTTP arrivals and account history in
 `artifacts/rust/prototype/0b2bb7c/checks/upload-batch-interval-reference.json`.
+
+The packaged Rust worker at `86e5544` sent the first photo after
+15.97 seconds, the full batch after 0.77 seconds and the next single photo
+16.01 seconds after the full batch. All five asset IDs and the account
+time survived restart. A manual scan sent a sixth photo in 0.77 seconds.
+The signed .NET worker in the same trial took 17.04, 0.90 and 16.98 seconds
+for the three monitored transfers. See
+`86e5544/checks/upload-batch-interval-linux.json` under `artifacts/rust/prototype`.
+
+On GNOME Shell 51.1 Wayland, Overview showed one pending upload before
+the first request. The partial batch, full batch and next single upload
+took 15.87, 0.77 and 16.01 seconds respectively. The second editor
+showed five unchanged files and zero uploads. The GNOME session used
+a separate unprivileged user for native filesystem notifications after
+the host account exhausted its inotify quota.
+See `86e5544/gnome-upload-batch-interval/result.json`. Both upload orders
+preserved the arrival order of equal-time photos through a retry. Each
+reopened editor showed 27 unchanged files. The signed .NET Flatpak
+also read the subsequent Rust transfer. After importing the updated
+.NET profile again and uploading a new photo, GNOME showed four unchanged
+files and zero uploads on the next launch.
+See `86e5544/gnome-guided-import/result.json`.
+
+With 16 native watch subscriptions, a 17th folder depended on periodic
+scanning. The packaged Linux worker discovered its first photo at
+28.00 seconds and completed the upload at 28.76 seconds. A second arrival
+during that file's stability check completed at 56.77 seconds. In the
+mixed-folder trial the watcher queried the remote album at 10 and 20
+seconds while a local upload waited. The two receipts are
+`checks/periodic-upload-batch-linux.json` and `checks/remote-poll-batch-linux.json`.
+
+The standard user on the local Windows Server 2025 x64 VM ran both Rust
+workers, the ordinary Rust editor and the installed WPF 3.0.4 application.
+The old worker sent a single photo in 0.98 seconds. The new worker took
+16.00 seconds, sent a full batch in 1.08 seconds and the next single photo
+16.03 seconds later. In the Rust editor the first arrival occurred during
+an existing batch window. It waited 13.91 seconds, the full batch took
+1.12 seconds and the next partial batch waited 16.05 seconds. WPF took
+17.00, 1.97 and 16.94 seconds respectively. All four runs retained the
+same five mappings and account time across restart. The Rust manual scan
+sent a sixth photo in 0.89 seconds.
+
+The WPF observer records its read-only Socket.IO polls separately. The
+test peer refused all seven with HTTP 404. The installed WPF application
+read the first Rust transfer after a round trip, added a third original,
+and reopened without another upload. The 2 GiB guest shut down normally.
+See `86e5544/checks/windows-batch-interval/verified.json` and
+`86e5544/checks/upload-batch-x64.json` under `artifacts/rust/prototype`.
+
+The four Windows x64 compiler jobs passed. CodeQL analyzed 213 Rust
+sources with 40 queries per target. Windows had zero findings. Linux
+reported the same two HTTP Digest proxy findings previously left open
+for acceptance. See `86e5544/checks/codeql-result.json`.
 
 ### Restart after SQLite has written database pages
 
@@ -658,15 +711,15 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The two portable archives use product revision `0b2bb7c`. In this checkout
-they are under `artifacts/rust/prototype/0b2bb7c/`. Both archives were
+The two portable archives use product revision `86e5544`. In this checkout
+they are under `artifacts/rust/prototype/86e5544/`. Both archives were
 packaged twice with matching SHA-256 digests. The package receipts are
 `checks/windows-package.json` and `checks/linux-package.json` in that directory.
 
 | Desktop | Archive | Start after extracting the whole archive | Archive SHA-256 |
 | --- | --- | --- | --- |
-| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `6674e1aeb3bbb87512ea862750dfe7ab02fae6e700f95bb89f56c0b119d225ed` |
-| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `6a193b55da5bfd148d99f276562b139babb5cd11c946f5a07f5b9462ec5b1e25` |
+| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `9dcd097f7e9a131b0decf57a6febf90c73f2edae2d40e59343c0b4d5e5ca9bf6` |
+| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `ac328a6f3ca9891d5997367f198973cc42639a6d9ccc196f71fdd48d0f66f3e3` |
 
 For a first test, open **Connection** and enter the isolated Immich server's
 HTTPS API URL and test key. Under **Folders**, add an empty test folder and

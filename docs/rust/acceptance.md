@@ -245,6 +245,21 @@ filesystem. A read-only inspection grants no writer admission.
 [Package results](../status.md#portable-profile-protection-at-16f8c53) ·
 [Command and output](prototype.md#inspect-a-net-test-profile).
 
+### Upload dispatch at the configured batch size or interval
+
+The continuous x64 watcher at `86e5544` counts ready originals that need
+an upload. A full batch can start early. An undersized batch is sent when
+the configured interval expires. A manual scan can send a single file
+immediately after its stability check. On Linux x64 a 16-second interval
+and a three-file batch produced a first upload after 15.97 seconds, a full
+batch after 0.77 seconds and the next single upload 16.01 seconds after
+the full batch. On the local Windows x64 desktop a full batch took
+1.12 seconds and the next partial batch waited 16.05 seconds. The signed
+Linux worker and installed WPF application reproduced the same dispatch
+order. Both Rust editors reopened five unchanged mappings.
+The [native timing results](../status.md#upload-batch-interval-and-size)
+record the HTTP arrivals, cold restart and manual scan.
+
 ### Remote album polling on a long local batch interval
 
 The worker at `660cb1d` queried the test album at startup. When the peer

@@ -120,7 +120,9 @@ Settings, **Files per batch** sets how many ready photos trigger an early
 upload. A smaller group waits for the **Upload batch interval (seconds)**.
 For example, with three files per batch and a 16-second interval, three
 ready photos can upload immediately. A single photo can wait until the
-interval expires. **Scan once** processes ready photos on demand.
+interval expires. For a folder with periodic scanning only, the watcher
+first discovers arrivals on its next local scan. **Scan once** processes
+ready photos on demand.
 
 The worker saves a completed transfer's file mapping and account time in
 one SQLite transaction. If a mapping cannot be saved, the previous transfer
