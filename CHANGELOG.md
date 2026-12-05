@@ -7,10 +7,122 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The Rust activity log records scheduled Immich connection checks, including the endpoint that succeeded and the HTTP status of failed checks. This history remains available after restarting the desktop.
+- The Rust editor shows when the desktop could not accept a notification. The message stays visible while you use the editor and clears when the desktop accepts another notification.
+- The Rust activity log identifies each completed upload and download by local path and Immich asset ID. Upload entries also include the album name.
+- Switch back to Rust after further transfers in .NET. The desktop shows the previous Rust profile and the new destination before importing the updated settings and history, and retains the previous copy and its backups.
+- Import the current user's .NET profile from the Rust desktop. The first-launch dialog shows the source and destination and asks before copying settings and synchronization history.
+- Import the current user's retired .NET MSI or Flatpak profile into a private writable Rust prototype profile, retaining settings, synchronization history and committed SQLite WAL data.
+
+- Run the Rust desktop prototype from a local archive on Windows x64 and GNOME Linux x64. The native editor and worker support all three sync modes, album changes, connection checks, background operation, per-user startup and transfer history in a separate test profile.
+- Show server connectivity, the last successful transfer time and the queue count in the Rust desktop tray while the editor is closed.
+- Start the private Rust storage worker with the writer already held by the settings editor, preserving exclusion through worker restart.
+- Apply approved settings on a private Windows NTFS profile, retain the original for rollback and restart the worker using the saved account.
+- Preserve the original Windows configuration under a second NTFS name while a private settings change is pending. A fresh writer can inspect or withdraw the reservation.
+- Apply checked settings on an exclusively controlled private Linux profile and recover an interrupted save using its original YAML and SQLite backup.
+- Validate the API key with an empty upload request when the initial album query is inconclusive during Save and Apply.
+- Track folder-to-album ownership on the active Rust storage worker. Its account-scoped session supports exact-ID lookup, creation, removal and rename and expires when another database writer commits.
+- Save and complete timestamp repairs on the active Rust storage worker. A successful completion updates the expected file mapping and clears its repair together. Retrying a completed repair preserves the current state.
+- Read all pending timestamp repairs for a watch source through the Rust storage worker, including repairs whose file mapping has already been removed.
+- Remove a single saved file mapping through the Rust storage worker. Repeating the operation reports that it was already absent. A pending timestamp repair keeps its original record.
+- Read a watch source's saved file mappings in their original SQLite order and look up individual files through the Rust storage worker. An incomplete or ambiguous result returns an error.
+- Start the Rust storage worker on the same SQLite connection that backed up and initialized the private profile. Startup revokes the configured account's album ownership, restores its last sync time and removes expired tombstones.
+- Save new and updated file mappings through the Rust storage worker. Updating a mapping preserves its SQLite row ID, pending timestamp repair and account transfer history.
+- Apply edits to the server URL and API key to the Rust configuration draft. Connection checks and YAML serialization use the edited values and preserve the HTTP policy loaded from the file.
+- Load the system log target supported by the current desktop when constructing a Rust settings draft. Existing file logging keeps its directory.
+- Keep the selected profile directory and original configuration open across Rust application connection checks. Each check uses its own snapshot, and profiles with decoding errors remain available for inspection.
+- Expire stored tombstones across accounts and watch sources in the Rust SQLite worker. A mapping expires at its exact UTC deadline and the operation reports its removal count after commit.
+- Read transfer mappings, tombstones and account sync times from detached .NET 3.0.4 SQLite snapshots in the Rust persistence adapter.
+- Persist the last successful transfer per account in the Rust SQLite adapter. Concurrent and retried completions retain the newest timestamp at the original 100-nanosecond precision.
+- Read album ownership and pending timestamp-repair records from v1 snapshots. Rust can now save, rename, remove and revoke album bindings within a caller-owned transaction using the stored account, source and directory keys.
+- Decode timestamps in shipping repair journals with explicit UTC offsets and preserve local wall times for host-specific conversion.
+- Save and complete pending timestamp repairs in the Rust SQLite adapter. Completion checks the original file mapping and commits its update and the journal removal together.
+- Capture a consistent SQLite v1 backup in Rust while the admitted source continues to receive writes in its WAL.
+- Preserve known v0 and v1 SQLite layouts before initialization. The Rust backup retains the original version, optional tables and row IDs, including committed WAL state.
+- Back up the original configuration and SQLite state together before a Rust schema change. Restore a verified pair into a fresh private directory, preserving the configuration encoding and rejecting mixed or incomplete backups.
+- Require the digest of the configuration checked by the caller before initializing a Rust storage profile. A changed YAML file leaves the SQLite database and backup sequence available for a retry.
+- Validate the five watch and retry scheduling integers in Rust and report every nonpositive field in the same order as .NET 3.0.4.
+- Read the original shipping YAML bytes through the Rust persistence library. It preserves the source digest and encoding and protects files with decoding errors from edits.
+- Prepare bounded UTF-8 YAML and the original file digest from a losslessly decoded Rust editing model.
+- Initialize missing tables in known legacy SQLite profiles under one write transaction. Rust saves the original database first and backfills each account's sync history only when its history table was absent.
+- Capture how the signed Linux worker handles an equal-size file edit between starts, including its upload retry, unchanged control file and persisted sync history.
+- Use the Windows contrast palette for text, selections and buttons in the Rust feasibility window, including changes while the window is hidden.
+- Document the proposed full Rust rewrite, GUI/library assessment, compatibility and security gates, staged migration, and reusable desktop architecture standard. No application implementation or runtime behavior changes.
+- Select the complete Rust candidate implementation on `rewrite/rust`, with a fixed RW-01 through RW-07 goal contract and explicit native, compatibility, security, licensing and reuse acceptance gates. Stable publication remains separate.
+- Add synthetic C# compatibility oracles for legacy YAML/SQLite, HTTP and synchronization behavior, and window lifecycle, with a four-platform native reference workflow isolated from publication. Shipping application behavior and dependencies are unchanged.
+- Exercise the original 3.0.4 MSI and Flatpak packages against synthetic migration profiles, including native repair, uninstall and retained-data checks.
+- Add a pinned Rust feasibility workspace for window lifecycle, legacy value codecs, handle-bound filesystem operations and realtime framing. Add native differential tests and an isolated 100,000-file desktop benchmark.
+- Add isolated Rust desktop, SQLite and TLS/WebSocket assessments with audited inputs, native window observations and C# readback of Rust-written WAL backups.
+- Add native Linux and Windows file-watch probes with overflow recovery. Exercise real screen readers, platform logs, document-portal file locking, and Windows display and resource behavior in the rewrite assessment.
+- Add an offline combined Rust dependency build, native SQLite crash and full-disk recovery checks, and Linux desktop assessments for system colors and activation through the visible Plasma tray icon.
+- Add Rust CodeQL checks for the Linux and Windows configurations of the foundation workspace on the rewrite draft PR.
+- Compare original UTF-8, UTF-16 and UTF-32 configuration files against the shipping reader and preserve damaged inputs during the rewrite assessment.
+- Compare Windows visibility timings across the shipping WPF application, retained eframe window and a Rust GDI control during a 100,000-file scan.
+- Capture the shipping worker’s SQLite backups and downloaded bytes around a synthetic transfer, then check its restart and account history on the native reference runners.
+- Restart the shipping worker from a Rust product backup after a synthetic download, upload, deletion or interrupted timestamp repair. Each case checks that the worker received the exact snapshot and retained its database history.
+- Verify that the shipping worker's synthetic peer retains the bytes it received before a database restart and that the worker reconciles the same asset without another upload.
+
+### Fixed
+
+- Reopen the same private Rust profile after an interrupted first launch. Setup resumes after space is freed and preserves existing profiles whose origin it cannot verify.
+- Bidirectional Rust mirrors with more than 512 direct subfolders can synchronize photos in the root and their albums.
+- The Rust worker can monitor **Upload new files** folders with more than 100,000 entries. Its final scan can save a late arrival for the next start even when most files in the folder are excluded.
+- The Rust worker can scan large **Upload all** folders even when more than 100,000 directory entries are present. It reconciles large existing sync histories in small pages and allows newly discovered photos to settle after a long first scan.
+- Undo in the Rust folder editor keeps each folder's own text history after another folder is removed. An undone album edit can no longer send a surviving folder's photos to the removed folder's album.
+- Save and apply reports invalid folder settings in the Rust editor without consuming the desktop warning for a subsequent Immich access failure.
+- Keep the selected folder when the Rust editor reloads a reordered profile. An album edit then applies to the folder the user originally selected.
+- The Rust desktop warns about a connection or permission failure even if a folder just failed to synchronize. Each kind of warning has its own five-minute interval. Overview links to the failed connection check when both problems are active.
+- Open the current synchronization error in Overview when a user clicks a desktop warning on GNOME or Windows. Keep the existing editor, unsaved settings and watcher.
+- Space out retries for a Rust download that would leave less than 1 GiB free. Other folders can keep syncing while the watcher waits for space.
+- Show the affected file and the 1 GiB free-space requirement when a Rust download runs out of room. The worker also checks the reserve before recording an empty original.
+- Upload equally dated photos in the order they entered the queue, across watched folders and batches. Editing a queued photo keeps its place and the upload uses its current contents.
+- Show the missing Immich album on Overview when a bidirectional folder refers to a name that the server does not list. The watcher retains existing photos and resumes when the album appears.
+- Apply the local time zone for the date of an Immich original when its timestamp omits the UTC offset. Download ordering and saved file dates now use that instant.
+- Keep queued Rust uploads when the order of extensions or exclusion patterns changes. Returning to a previously configured folder or account also clears withdrawn uploads left by an older prototype.
+- Leave a photo on disk when an interrupted save from an older Rust prototype cannot establish which folder selected it for upload.
+- Apply Windows contrast colors to the Rust editor and profile import dialogs, including changes made while a window is open.
+- Refresh the open Rust session log as the worker records transfers. Live file errors and progress paths mask the configured API key.
+- Use the current upload's Immich ID when assigning a replacement photo to another overlapping folder's album before local cleanup. Keep the replacement if that assignment fails.
+- Retry local removal after a verified upload when a folder becomes writable or a file is unlocked. The Rust watcher shows the recorded transfer time and checks the current file against Immich again before removing it.
+- Keep the previous successful sync time when saving a photo's transfer mapping fails. The Rust worker now saves the completed upload or download and its account time in one SQLite transaction.
+- Keep backslashes in Linux album directory names when switching from .NET. Older Rust mirrors can move a verified album to its native directory while preserving the original files and transfer history.
+- Keep downloading photos from other albums and the library root when an Immich album has a reserved local directory name. Existing photos and their mappings remain available while the album title is corrected.
+- Explain missing Immich permissions in the Rust Connection tab and show which folder settings can still be applied.
+- Show the saved API key on request after reopening or importing a profile in the Rust desktop. The Connection tab keeps a newly entered replacement separate until you save it.
+- Bind **Scan once** in the Rust desktop to the settings shown in the editor. After another process saves a different folder or server, the editor asks you to reload before scanning.
+- Keep downloading other photos when an Immich original has a filename the Rust mirror cannot use. Linux preserves a literal backslash in the original filename. Windows reports that photo and retains its server original.
+
+- An unavailable Immich original no longer holds up the other downloads in a small batch. The watcher retries it after first attempts for other photos.
+- The Rust folder editor shows which files a bidirectional source synchronizes. A named album uses the top level. An empty album name maps albums to subfolders. Returning to upload mode restores the saved subfolder preference. Linux folder exclusions remain editable for filenames containing a backslash at the top level.
+
+- Suggest the local folder's name as the Immich album when adding an upload folder in the Rust desktop. Switching a new folder to bidirectional sync clears an untouched suggestion. Explicit and saved album choices are preserved.
+- Upload a photo selected by two overlapping `uploadAll` folders only once and keep it locally if either folder retains originals. Existing equivalent mappings from an older prototype keep their row IDs after an edit.
+- Accept commas, semicolons and line breaks in the Rust folder editor's extension and exclusion lists. Two filenames entered as `private.jpg;passport.jpg` now exclude both from transfers.
+- Start newly added upload folders with **Include subfolders** off, matching the .NET desktop. The editor keeps each existing folder's saved selection.
+- Honor .NET filename and folder exclusions for photos with supplementary Unicode characters. An imported rule such as `??.jpg` now keeps `🦊.jpg` out of the upload queue.
+- Show the original folder path in GNOME sync errors when the Documents portal can resolve it. During uploads and downloads, the Windows and Linux overviews show the current filename.
+- Continue syncing unassigned photos and uniquely named albums when multiple Immich albums select the same local subfolder. Report the affected folder and preserve its files until the ambiguity is resolved.
+- Download one photo in the configured transfer order when several Immich originals share a free filename in a sync folder. Keep the selected photo and its mapping across restarts.
+- Move a locally deleted photo from a named sync mirror to the Immich trash when separate upload inboxes contain only independent files. Keep the remote original when an inbox still holds a copy or has an unresolved transfer.
+- Recover the observed local photo when it leaves a large named Immich album, including photos beyond the first 256 on Linux and local Windows NTFS. The original remains available in Immich and its other albums.
+- Propagate a verified local deletion in larger two-way folders to the Immich trash on Linux and local Windows NTFS. Retain the remote original when another name still reaches the local file or a replacement invalidates the observation.
+- Verify the staged SQLite history before finishing an interrupted .NET profile import. Older unpublished copies require a match with the retained standalone .NET database.
+- Open the imported .NET profile on ordinary Rust desktop and background launches. If the saved import cannot be opened, show a recovery window with a retry action.
+- Open the saved file-log directory from the Rust desktop, including relative paths in an imported profile. GNOME journal logging and a missing Windows event source now show worker activity from earlier sessions.
+- Retry a prototype upload for a requested album when its successful HTTP response omits the asset ID needed to finish the assignment.
+- Keep the selected writable profile recoverable when the Rust prototype is interrupted during a .NET profile import on Windows x64 or Linux x64.
+- Resume pending `uploadNew` files after stopping and reopening the Rust prototype. Files first seen while the watcher is stopped retain the normal startup behavior.
+
+- Preserve the local upload inbox file when Immich acknowledges an upload but the Rust worker cannot verify the returned asset ID, active status and complete original bytes.
+- Reopen a normally closed SQLite WAL profile in the Rust worker, preserve the original database and configuration before writing, and show the saved transfer time when the editor reopens.
+
 ## [3.0.4] - 2026-11-13
 
 ### Fixed
 
+- Reopen Linux watch subfolders inside an existing Documents grant in the Rust feasibility client. The client walks from the granted directory and reads the display label from the opened subfolder.
 Maintenance release focused on Windows distribution; Linux application behavior is unchanged. Configuration and stored data remain compatible; no migration is required.
 
 Before updating, choose Quit in the Windows tray menu. If an application process remains running, the installer safely aborts before removing the existing version; close the application and retry. Automatic installer-driven shutdown is not guaranteed. (Windows)

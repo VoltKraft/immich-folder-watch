@@ -1,0 +1,265 @@
+# Resuming a Rust checkpoint in the installed desktop
+
+The ordinary Rust worker uploads one synthetic file, downloads another, trashes the uploaded asset recoverably after local deletion and corrects the surviving download's timestamps. The fixture exports the generation after the date correction. It copies the verified YAML and database into an empty private profile at the installed application's usual location.
+
+Two normal starts and exits of the original 3.0.4 desktop exercise the writable profile. The loopback HTTP fixture introduces one new remote original after stopping Rust. The first desktop must download it exactly once, record its mapping and advance the account clock. Both desktops must inventory the album. The second exit must preserve the first exit's rows and clock. After each exit the shipping readers open copies to check the values. The observer checks the corrected original's native file identity and times, the database file identity, the trash, the local byte witness and the original Rust profile and sealed generations. Only empty or invalid API permission probes may attempt other writes during the two .NET sessions.
+
+## Linux x64
+
+Use the packaged native Rust worker, the storage readback assembly and .NET runtime described in the [storage guide](../../storage/README.md). The [installed apphost trial](../../instance/flatpak-apphost/README.md) describes the release bundle, detached signature and native runtime deployments. Supply a new evidence directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
+  --dotnet "$dotnet" --reader "$readback" --output "$out"
+```
+
+The launcher installs the original Flatpak inside a new user installation with private mount, network and process namespaces, X11 and D-Bus. It verifies the signed OSTree commit, compares the visible window process to the installed apphost and uses the editor's Quit button for each exit. `inputs.json` identifies the release, public key, original prototype executable and fixture source archive. `result.json` contains both process observations, the checked receipts, network requests and SQLite rows. The signing and desktop logs and the final synthetic writable profile are retained alongside the report.
+
+This is a loopback Immich API fixture. The separate [Immich server trial](../immich_server.py) exercises an actual server deployment. The Linux handover uses X11 to identify and quit the original Avalonia editor. The [GNOME test](../gnome_desktop.py) exercises the Rust desktop under Wayland.
+
+### Import into a writable GNOME profile and return to .NET
+
+Use the Linux x64 desktop and worker from one extracted Rust package and a fresh output directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
+  --import-profile "$desktop" --output "$out"
+```
+
+Add `--import-file-logs` to configure the original Flatpak with a relative
+`logs` folder. The signed .NET desktop creates the day's file before the
+switch. After two Rust GUI launches, compare that file's bytes and inode,
+the separate Rust log for the same day and the worker's resolved directory.
+Check that each desktop recorded its own upload once with the source path
+and asset ID. The Rust log reader must also return its new upload after restart.
+
+Add `--ordinary-launch` to open the imported copy without a profile
+argument. The fixture starts the packaged GNOME editor in the foreground
+and in the background. Its worker must hold the imported SQLite file, and
+secondary launches must reach that same process. The fixture enables login
+in the editor and parses the generated XDG desktop entry. It uses that entry
+with the stopped profile temporarily moved, checks that a queued worker
+rejects a substitute at the same path and retries after restoring the original.
+It also exercises a malformed claim with a separate default profile already present.
+
+Add `--guided-import` to perform the initial handover through the foreground
+editor. The GNOME observer reads both displayed paths and confirms a refusal
+while the signed Flatpak is installed. After uninstall it closes the offer,
+replaces the proposed donor YAML with a byte-identical file at confirmation,
+and occupies the displayed destination before another confirmation. It checks
+that each refusal preserves the original and the occupied name. It then
+confirms a new suggestion and reads the original clock in the same process.
+The observer uses the private Mutter screen capture and virtual pointer to
+locate the visible dialog and match its accessible controls. It focuses an
+empty part of that dialog, then verifies that the target button visibly
+responds to the pointer before clicking it. It dismisses the GNOME overview
+with Escape when needed.
+The confirm receipt records whether Quit and path review worked directly
+or needed the compositor's Alt+F4 and a fresh launch.
+
+In another disposable account the test interrupts the worker after it writes
+the import registration and before it publishes the copy. It checks missing,
+edited and unrelated SQLite files, restores the original and chooses **Finish
+import** while a separate profile is open. To repeat this case with an actual
+older receipt, also pass `--legacy-stage-worker` and the path to the
+`immich-folder-watch-worker` from the `52b44ec` Linux x64 package. The launcher
+verifies that worker's digest. Both generations must preserve the donor and
+return the same validated staging directory and account clock.
+
+In the private installation the signed 3.0.4 desktop receives synthetic settings with a relative media path and uploads the first photo. The Rust worker must refuse the import while the Flatpak runs and after Quit while it remains installed. The fixture then uninstalls the Flatpak with its data retained. The ordinary `import-legacy` command copies the settings and database into one fresh destination. The observer compares the original YAML bytes, all four SQLite tables and the saved transfer time. It returns the published directory to its recorded staging name to reproduce an interrupted rename. A retry must preserve an occupied destination and publish the original staged directory once the destination is free. Repeating the command must reopen the same profile. A second destination must be refused.
+
+The ordinary Rust desktop opens the imported profile under GNOME Wayland, automatically starts its watcher, uploads a second photo and quits through the visible editor. A second launch checks that both files are already synchronized. A later import request must preserve the new rows. With both desktops closed, the fixture exports the post-transfer checkpoint, retains the original .NET profile separately and places the exported pair at the installed application's usual location. It reinstalls the signed Flatpak, checks that the imported Rust worker refuses a scan and reopens the checkpoint in .NET. Both media files remain present. The peer must have received exactly one upload per photo across the complete switch and return.
+
+While the returning .NET desktop still runs, the fixture uninstalls its Flatpak. It launches Rust with a separate XDG runtime whose `flatpak ps` inventory is empty. The running .NET desktop must still block the Rust scan. After the desktop quits, the replaced source generation must also block that scan. `inputs.json` identifies both Rust executables, the signed release and the test sources. `result.json` records the installed apphost, both GNOME processes and their watchers, the database rows and the recovery receipt. The protected original and the returned shipping generation are under `run/retired-source` and `run/resumed-profile`.
+
+The import trial also runs a second copy of the retired donor in a private
+home. A test-only shared library returns an I/O error when the packaged worker
+flushes one selected directory. It checks refusal at creation of the registry,
+publication of the claim, its retry, the final rename, the import retry with
+a visible destination, and an ordinary desktop profile read. Once writes
+succeed again, the original directory identity and claim must match. See the
+[cold-boot trial](powercut-linux/README.md) for the corresponding guest stops.
+
+### Prepare the .NET return in the GNOME editor
+
+Add `--desktop-export --ordinary-launch --import-file-logs` to the Linux
+import trial above. The open Rust editor cancels the first confirmation.
+It then attempts a final upload while the private server refuses that
+original. Check the visible failure, empty set of new return directories,
+previous mapping count and account clock. Allow the same original, repeat
+from Settings and compare the displayed directory with the sealed YAML
+and snapshot. Reload the settings and check that the old export instructions
+disappear. The reinstalled signed Flatpak consumes this pair and uploads
+one further photo. Compare its rows with the Rust export and verify the
+original donor, including its previously written .NET log.
+
+Run the [pending-upload trial](../dotnet_export_queue.py) with
+`python3 -B tools/rust-qa/prototype/dotnet_export_queue.py WORKER --output RESULT.json`.
+It replaces the stopped upload-new source with an empty directory after a
+refused transfer. An ordinary scan can see zero files there. The export
+must still report the pending original. After the source returns, compare
+the single accepted upload and its clock with the published SQLite copy.
+
+### Import an updated .NET profile on GNOME
+
+Use the packaged desktop and worker from one Linux x64 archive. Set `out`
+to a fresh directory. This variation makes the returning signed 3.0.4 desktop
+upload a third photo before its second retirement.
+
+```sh
+qa=tools/rust-qa/prototype/shipping-handover
+python3 -B "$qa/linux.py" "$worker" --import-profile "$desktop" \
+  --ordinary-launch --guided-import --repeat-import updated --output "$out"
+```
+
+The first Rust desktop enables login through Settings, verifies the generated
+XDG entry and disables it before returning to .NET. On the second handover the
+ordinary foreground launcher shows the donor, previous Rust location and new
+destination. Quitting preserves the first registration and leaves the new
+destination free. Explicit confirmation opens the reviewed generation with the
+three stored asset IDs and the clock from .NET. Rust uploads only the fourth
+arrival. A fresh ordinary launch reports four unchanged and the new clock.
+The observer compares all four multipart bodies with the original files.
+It checks the contents and inodes of every file in the former Rust directory
+and verifies the single additional retirement marker against the new linked
+registration. Replaying the saved login command for the former directory
+must show its retirement and leave the watcher stopped.
+
+The observer restores the actual first desktop entry at its former XDG path.
+In Settings it cancels removal, substitutes an identical file with a different
+inode during confirmation, and then substitutes an independent command. It
+checks the preserved files and reopens Settings with the independent command
+present. After fresh consent removes the restored entry, the observer enables
+the new login setting and runs the command read from that entry. Foreground
+activation must reopen the new profile with the original watcher and four
+unchanged photos. The results are in `importProfile.repeatImport.retiredLogin`.
+
+Omit `--guided-import` to perform the first import through the worker and
+exercise the same second switch. With the original `84103aa` pair, select
+`--repeat-import blocked-control` to reproduce the prior visible refusal
+after the third photo. The GNOME observations, returned .NET rows, new Rust
+rows and upload digests are recorded in `result.json` under `importProfile`.
+
+The Linux worker fixture also interrupts the second handover by injecting an
+I/O error while flushing the retirement directory, registry directory or
+destination directory. To check durable recovery with the packaged worker,
+compile the adjacent observer and keep the JSON output.
+
+```sh
+checks=$(mktemp -d)
+cc -shared -fPIC -Wall -Wextra -Werror -o "$checks/import-flush.so" "$qa/import_flush.c"
+bwrap --unshare-all --die-with-parent --ro-bind /usr /usr \
+  --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp \
+  --ro-bind "$worker" /worker --ro-bind "$qa/successor_worker.py" /fixture.py \
+  --ro-bind "$checks/import-flush.so" /probe.so --chdir /tmp \
+  python3 -IB /fixture.py /worker --flush-probe /probe.so \
+  > "$checks/successor-flush.json"
+```
+
+To check a newer .NET database that has committed changes only in its WAL,
+run the same packaged worker with the Linux fixture from the C# reader.
+The fixture updates one row in each of the four tables twice. The second
+commit occurs after the worker has displayed its import offer. That offer
+must be refused. After fresh confirmation, the successor must contain the
+latest rows and the former Rust profile must retain the first generation.
+
+```sh
+bwrap --unshare-all --die-with-parent --clearenv --setenv PATH /usr/bin \
+  --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+  --ro-bind /etc /etc --proc /proc --dev /dev --tmpfs /tmp --ro-bind "$worker" /worker \
+  --ro-bind "$qa/successor_wal.py" /fixture.py \
+  --ro-bind rust/tests/fixtures/legacy/linux/sqlite/sensitive.sql /donor.sql \
+  --chdir /tmp python3 -IB /fixture.py /worker /donor.sql > "$checks/successor-wal.json"
+```
+
+#### When the system Flatpak runtime has advanced
+
+On a Linux x64 host with a configured system Flathub remote, the following
+commands obtain both reviewed public commits in a new private installation.
+Run from the repository root. The helper verifies the Flathub summary and
+commit, deploys the exact historical commit and records the independent
+OSTree signature and metadata digest for each runtime.
+
+```sh
+cache=$(mktemp -d)
+PYTHONPATH=tools/rust-qa/portal-dialog:tools/RustCompatibilityOracle/installed/launch \
+  python3 -B - "$cache" <<'PY'
+from pathlib import Path
+import subprocess
+import sys
+from graphics import pinned_extension
+from hosted_runtime import environment, install_signed_ref
+from runtime_pin import BRANCH, COMMITS, PLATFORM
+
+cache = Path(sys.argv[1]).resolve()
+env = environment(cache)
+for key in ('HOME', 'FLATPAK_USER_DIR', 'FLATPAK_SYSTEM_DIR', 'XDG_CONFIG_HOME',
+            'XDG_DATA_HOME', 'XDG_RUNTIME_DIR', 'XDG_CACHE_HOME', 'GNUPGHOME'):
+    Path(env[key]).mkdir(mode=0o700)
+subprocess.run(['flatpak', '--user', 'remote-add',
+                '--gpg-import=/var/lib/flatpak/repo/flathub.trustedkeys.gpg',
+                'flathub', 'https://dl.flathub.org/repo/'], env=env, check=True)
+gl = pinned_extension()
+install_signed_ref(cache, f'runtime/{PLATFORM}/x86_64/{BRANCH}', COMMITS['x86_64'],
+                   'platform-signature.txt', 'platform-verified.json')
+install_signed_ref(cache, gl['ref'], gl['commit'], 'graphics-signature.txt', 'graphics-verified.json')
+PY
+```
+
+Set `package` to the absolute path of the extracted product directory and
+`evidence` to an existing absolute output parent. The private mount namespace
+exposes the two verified branches at the paths the offline fixture expects.
+The inner launcher supplies a private network, home, D-Bus and desktop.
+
+```sh
+qa=tools/rust-qa/prototype/shipping-handover
+platform=runtime/org.freedesktop.Platform/x86_64/26.08
+graphics=runtime/org.freedesktop.Platform.GL.default/x86_64/26.08
+bwrap --unshare-user --unshare-pid --die-with-parent --ro-bind / / \
+  --dev-bind /dev /dev --proc /proc --tmpfs /tmp \
+  --ro-bind "$package" "$package" --bind "$evidence" "$evidence" \
+  --ro-bind "$cache/flatpak/$platform" "/var/lib/flatpak/$platform" \
+  --ro-bind "$cache/flatpak/$graphics" "/var/lib/flatpak/$graphics" \
+  -- python3 -B "$qa/linux.py" "$package/immich-folder-watch-worker" \
+  --import-profile "$package/immich-folder-watch" --ordinary-launch --guided-import \
+  --repeat-import updated --output "$evidence/gnome-guided-second-import"
+```
+
+### Switching a running Flatpak deployment
+
+To follow the shipping-created database through both the update and the return to 3.0.4, use the [same-profile procedure](same-profile.md). It checks the second transfer in the returned WAL.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
+  --deployment-switch --output "$out"
+```
+
+This Linux x64 test imports and authenticates the original 3.0.4 app, then exports the packaged Rust worker as a test-only successor with the same Flatpak ID, architecture and branch in a private offline repository. The new deployment runs the normal `describe` command against separate private settings. The running old desktop synchronizes two different local originals against the loopback peer and writes their mappings before and after the update.
+
+The observer opens the predecessor's `files/.ref` before switching the active deployment. A separate process with UID/GID 1000, zero effective and permitted capabilities and `NoNewPrivs` reopens the retained descriptor and requests a whole-file OFD write lock. The two orders use the same executable pair.
+
+1. With 3.0.4 running, its sandbox holds a read lock on the predecessor. After the update the successor's marker accepts an exclusive lock. The original marker continues to report the old sandbox PID, and the old desktop uploads a second original after the Rust worker has started.
+2. With 3.0.4 stopped, the observer's exclusive lock on the predecessor blocks both ordinary starts from different runtime paths. After redeploying the same signed commit, the observer opens the newly installed marker and retains its lock across the update and Rust start. A second exclusive request succeeds only after the first lock is released.
+
+The run for Rust `0184a23` and Flatpak 1.18.6 is stored in `artifacts/rust/prototype/0184a23/deployment-switch-final/`. The SHA-256 of `result.json` covering both orders is `52288c075469feed2e51c4f9838e8300701a51185bcfe7a4e795c7b91cf5d5f3`. The exact test sources in `source.zip` have SHA-256 `11b12e745ef2ffd50b97571e15d1d22555e3a131ff5d36b49337298cd375e428`.
+
+The evidence covers one owner-writable private installation. Flatpak creates a fresh `.ref` for each checkout and passes it to Bubblewrap before the application command. Its installation-level `lock` serializes deployment changes and its separate `repo-lock` protects repository objects. Admission to a shared writable profile additionally requires a trusted predecessor descriptor, coordination of subsequent repair and rollback operations and exclusion of legacy writers from other installations or launch paths. A system-owned deployment needs an owner with permission to open its marker for writing. [Flatpak deployment implementation](https://github.com/flatpak/flatpak/blob/1.18.6/common/flatpak-dir.c) · [Flatpak launch implementation](https://github.com/flatpak/flatpak/blob/1.18.6/common/flatpak-run.c) · [Bubblewrap lock implementation](https://github.com/containers/bubblewrap/blob/main/bubblewrap.c)
+
+## Timing the released desktop's album polling
+
+Run the signed original Flatpak with a synthetic sync mirror and a separate
+upload inbox in the private Linux fixture. The test refuses Socket.IO,
+adds a server original only after the initial album query and observes
+when the desktop pulls it. A new local photo remains queued during this
+pull and reaches the peer on normal Quit. The observer checks both original
+byte streams and the two saved database IDs.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/linux.py "$worker" \
+  --album-poll --output "$out"
+```
+
+## Windows x64
+
+The [Windows VM procedure](windows/README.md) exercises the same checkpoint with the original installed WPF application on the disposable console.

@@ -1,0 +1,207 @@
+$ErrorActionPreference = 'Stop'
+$port = [IO.Ports.SerialPort]::new('COM1', 115200, 'None', 8, 'One')
+$port.Open()
+try {
+    $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = [Security.Principal.WindowsPrincipal]::new($id)
+    $session = (Get-Process -Id $PID).SessionId
+    if ($env:USERNAME -ine 'ifw-ui' -or $session -eq 0 -or
+        $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+        throw 'Expected an interactive standard Windows account.'
+    }
+    $until = (Get-Date).AddSeconds(90)
+    do {
+        $shells = @(Get-Process explorer -ErrorAction SilentlyContinue | Where-Object SessionId -eq $session)
+        if ($shells) { break }
+        Start-Sleep 1
+    } until ((Get-Date) -ge $until)
+    if (-not $shells) { throw 'The standard desktop does not have an Explorer shell.' }
+    $until = (Get-Date).AddSeconds(60)
+    while (-not (Test-Path -LiteralPath 'C:\ifw-runtime\session-clean')) {
+        if ((Get-Date) -ge $until) { throw 'One-time logon cleanup did not complete.' }
+        Start-Sleep 1
+    }
+    $media = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' -and $_.IsReady })
+    if ('IFWGUISEED' -in $media.VolumeLabel) { throw 'Provisioning medium still visible.' }
+    $env:PATH = 'C:\ifw-runtime;' + $env:PATH
+    $volume = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
+    $runtime = Get-Item 'C:\ifw-runtime\vcruntime140.dll'
+    $ready = @{user=$env:USERNAME; sid=$id.User.Value; session=$session; administrator=$false
+               explorer=$shells[0].Id; edition=(Get-CimInstance Win32_OperatingSystem).Caption
+               fs=$volume.FileSystem; label=$volume.VolumeName; runtimeVersion=$runtime.VersionInfo.FileVersion
+               runtimeSha256=(Get-FileHash $runtime.FullName).Hash; ntBuild=[Environment]::OSVersion.Version.Build
+               preparationMediumAbsent=$true; logonCleanup=$true}
+    $port.WriteLine('IFW-DESKTOP READY ' + ($ready | ConvertTo-Json -Compress))
+    $test = $media | Where-Object VolumeLabel -eq 'IFWGUIJOB'
+    if (-not $test -and 'IFWGUIWAIT' -in $media.VolumeLabel) {
+        $until = [DateTime]::UtcNow.AddMinutes(12)
+        do {
+            $test = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' -and $_.IsReady -and $_.VolumeLabel -eq 'IFWGUIJOB' }
+            if ($test) { break }
+            Start-Sleep 1
+        } until ([DateTime]::UtcNow -gt $until)
+    }
+    if (-not $test) { throw 'The verified desktop observer DVD was not supplied.' }
+    $jobs = $test.RootDirectory.FullName
+    function Confirm-Disc([string]$jobs) {
+        $manifest = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
+        foreach ($entry in $manifest.files.PSObject.Properties) {
+            if ((Get-FileHash -LiteralPath (Join-Path $jobs $entry.Name)).Hash -ine $entry.Value) {
+                throw ('Input hash mismatch: ' + $entry.Name)
+            }
+        }
+    }
+    Confirm-Disc $jobs
+    $job = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
+    $entry = switch ($job.mode) {
+        'connection-history' { 'connection_history_ui.py' }
+        'real-immich' { 'real_immich_guest.py' }
+        'real-immich-https' { 'real_immich_guest.py' }
+        'real-immich-video' { 'video_guest.py' }
+        'three-folders' { 'three_folders.py' }
+        'offline-membership' { 'offline_membership.py' }
+        'offline-connection' { 'offline_connection_ui.py' }
+        'membership-interruption' { 'membership_interruption.py' }
+        'desktop-consumer' { 'windows_trial.py' }
+        'guided-handover' { 'fresh_guided.py' }
+        'guided-return' { 'fresh_guided.py' }
+        'guided-repeat' { 'fresh_guided.py' }
+        default { throw 'Unknown desktop trial.' }
+    }
+    $work = 'C:\ifw-ui'
+    Copy-Item (Join-Path $jobs 'app') -Destination $work -Recurse
+    if ($job.albumControl) {
+        Copy-Item (Join-Path $jobs 'album-control') -Destination $work -Recurse
+    }
+    if ($job.syncInventoryControl) {
+        Copy-Item (Join-Path $jobs 'sync-inventory-control') -Destination $work -Recurse
+    }
+    if ($job.membershipControl) {
+        Copy-Item (Join-Path $jobs 'membership-control') -Destination $work -Recurse
+    }
+    if ($job.rollbackControl) {
+        Copy-Item (Join-Path $jobs 'rollback-control') -Destination $work -Recurse
+    }
+    if ($job.firstStartControl) {
+        Copy-Item (Join-Path $jobs 'first-start-control') -Destination $work -Recurse
+    }
+    if ($job.batchControl) {
+        Copy-Item (Join-Path $jobs 'batch-control') -Destination $work -Recurse
+    }
+    if ($job.connectionControl) {
+        Copy-Item (Join-Path $jobs 'connection-control') -Destination $work -Recurse
+    }
+    if ($job.hotJournalControl) {
+        Copy-Item (Join-Path $jobs 'hot-journal-control') -Destination $work -Recurse
+    }
+    $comparison = $job.albumControl -or $job.syncInventoryControl
+    Set-Location $work
+    foreach ($attempt in 1..4) {
+        $port.WriteLine('IFW-DESKTOP ATTEMPT ' + $attempt)
+        $script = Join-Path $jobs ('tools\rust-qa\prototype\shipping-handover\windows\' + $entry)
+        if ($job.mode -ceq 'desktop-consumer') { $script = Join-Path $jobs ('tools\rust-qa\desktop-consumer\' + $entry) }
+        if ($job.mode -in 'offline-membership','membership-interruption','offline-connection') { $script = Join-Path $jobs $entry }
+        if ($comparison) { $script = Join-Path $jobs 'guided_with_albums.py' }
+        if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
+            $script = Join-Path $jobs 'guided_with_membership.py'
+        }
+        $output = Join-Path $work ('result-' + $attempt + '.json')
+        $native = [Diagnostics.ProcessStartInfo]::new()
+        $native.FileName = 'C:\ifw-runtime\python.exe'
+        $native.Arguments = '-X utf8 -IB "'+$script+'" C:\ifw-ui\app\immich-folder-watch.exe --output "'+$output+'"'
+        $native.WorkingDirectory = $work
+        $native.UseShellExecute = $false
+        $native.RedirectStandardOutput = $true
+        $native.RedirectStandardError = $true
+        $process = [Diagnostics.Process]::Start($native)
+        $stdout = $process.StandardOutput.ReadToEndAsync()
+        $stderr = $process.StandardError.ReadToEndAsync()
+        $timeout = if ($job.syncInventoryControl) { 3300000 }
+                   elseif ($job.mode -in 'real-immich','real-immich-https','real-immich-video','guided-handover','guided-return','guided-repeat','three-folders','offline-membership','membership-interruption','offline-connection') { 900000 }
+                   else { 360000 }
+        if (-not $process.WaitForExit($timeout)) { throw 'The Windows UI observer timed out.' }
+        if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
+            $trace = Join-Path $work 'membership-in-progress.trace.json'
+            if ([IO.File]::Exists($trace)) {
+                $traceBytes = [IO.File]::ReadAllBytes($trace)
+                if ($traceBytes.Length -gt 131072) { throw 'Unexpected membership diagnostic length.' }
+                $port.WriteLine('IFW-DESKTOP MEMBERSHIP-TRACE '+$attempt+' '+[Convert]::ToBase64String($traceBytes))
+            }
+        }
+        if ($process.ExitCode) {
+            if ($job.hotJournalControl) {
+                foreach ($phase in @('gui','replay')) {
+                    $prefix = Join-Path $work ('hot-' + $phase + '-completed.json')
+                    if ([IO.File]::Exists($prefix)) {
+                        $bytes = [IO.File]::ReadAllBytes($prefix)
+                        if ($bytes.Length -gt 131072) { throw 'Unexpected hot-journal phase result size.' }
+                        $port.WriteLine('IFW-DESKTOP HOT-' + $phase.ToUpperInvariant() + ' ' + [Convert]::ToBase64String($bytes))
+                    }
+                }
+            }
+            $guided = Join-Path $work 'guided-completed.json'
+            if (($comparison -or ($job.mode -ceq 'guided-handover' -and $job.membershipControl)) -and [IO.File]::Exists($guided)) {
+                $finished = [IO.File]::ReadAllBytes($guided)
+                if ($finished.Length -gt 131072) { throw 'Unexpected completed desktop result size.' }
+                $port.WriteLine('IFW-DESKTOP GUIDED ' + [Convert]::ToBase64String($finished))
+            }
+            $errorText = $stderr.GetAwaiter().GetResult()
+            $message = $errorText.Substring([Math]::Max(0,$errorText.Length-3500))
+            if ($attempt -eq 4) { throw ('Observer exit ' + $process.ExitCode + ' ' + $message) }
+            $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message))
+            $port.WriteLine('IFW-DESKTOP OBSERVER64 ' + $attempt + ' ' + $encoded)
+            $expectedLabel = 'IFWGUIR0' + ($attempt+1)
+            $until = (Get-Date).AddSeconds(240)
+            do {
+                $disc = [IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' -and $_.IsReady -and $_.VolumeLabel -eq $expectedLabel }
+                if ($disc) { break }
+                Start-Sleep 2
+            } until ((Get-Date) -ge $until)
+            if (-not $disc) { throw ('No corrected observer was supplied after attempt ' + $attempt) }
+            $jobs = $disc.RootDirectory.FullName
+            Confirm-Disc $jobs
+            $retry = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
+            if ($retry.mode -cne $job.mode -or $retry.sourceRevision -cne $job.sourceRevision -or
+                $retry.packageSha256 -cne $job.packageSha256) { throw 'Retry medium changed scenario or package.' }
+            if ($retry.syncInventoryControl.nonce -cne $job.syncInventoryControl.nonce) {
+                throw 'Retry medium changed the inventory job.'
+            }
+            if ($retry.membershipControl.nonce -cne $job.membershipControl.nonce) {
+                throw 'Retry medium changed the offline membership job.'
+            }
+            continue
+        }
+        break
+    }
+    $bytes = [IO.File]::ReadAllBytes($output)
+    if ($job.mode -in 'guided-handover','guided-return','guided-repeat') {
+        $stages = @('install','remove','reinstall')
+        if ($job.mode -ceq 'guided-repeat') { $stages += 'remove-again' }
+        foreach ($stage in $stages) {
+            $receipt = [IO.File]::ReadAllText(('C:\ifw-runtime\msi-'+$stage+'.json'))
+            $port.WriteLine('IFW-DESKTOP MSI '+$receipt)
+        }
+    }
+    if ($bytes.Length -gt 131072) { throw 'Unexpected UI result size.' }
+    if ($job.albumControl) {
+        $albumBytes = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'albums.json'))
+        if ($albumBytes.Length -gt 131072) { throw 'Unexpected album result size.' }
+        $port.WriteLine('IFW-DESKTOP ALBUMS ' + [Convert]::ToBase64String($albumBytes))
+    }
+    if ($job.syncInventoryControl) {
+        $inventory = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'inventory.json'))
+        if ($inventory.Length -gt 131072) { throw 'Unexpected inventory result size.' }
+        $port.WriteLine('IFW-DESKTOP INVENTORY ' + [Convert]::ToBase64String($inventory))
+    }
+    if ($job.mode -ceq 'guided-handover' -and $job.membershipControl) {
+        $membership = [IO.File]::ReadAllBytes([IO.Path]::ChangeExtension($output, 'membership.json'))
+        if ($membership.Length -gt 131072) { throw 'Unexpected membership result size.' }
+        $guiDigest = (Get-FileHash -LiteralPath $output -Algorithm SHA256).Hash.ToLowerInvariant()
+        $port.WriteLine('IFW-DESKTOP MEMBERSHIP ' + $guiDigest + ' ' + [Convert]::ToBase64String($membership))
+    }
+    $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
+} catch {
+    $details = [Text.Encoding]::UTF8.GetBytes($_.Exception.Message)
+    $port.WriteLine('IFW-DESKTOP ERROR64 ' + [Convert]::ToBase64String($details))
+    throw
+} finally { $port.Close() }

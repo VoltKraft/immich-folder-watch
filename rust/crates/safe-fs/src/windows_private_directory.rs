@@ -1,0 +1,299 @@
+//! Create a directory with its final inheritable DACL in the native create request.
+use super::{
+    DIRECTORY_ACCESS, FILE_CREATE, FILE_DIRECTORY_FILE, SHARE_READ_WRITE, denied,
+    open_with_security,
+};
+use std::ffi::{CStr, CString, OsStr, c_char, c_void};
+use std::fs::File;
+use std::io;
+use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
+use std::ptr::{self, null_mut};
+
+const READ_CONTROL: u32 = 0x20000;
+const OWNER_AND_DACL: u32 = 1 | 4;
+
+#[link(name = "kernel32")]
+unsafe extern "system" {
+    fn GetCurrentProcess() -> RawHandle;
+    fn LocalFree(memory: *mut c_void) -> *mut c_void;
+}
+
+#[link(name = "advapi32")]
+unsafe extern "system" {
+    fn OpenProcessToken(process: RawHandle, access: u32, token: *mut RawHandle) -> i32;
+    fn GetTokenInformation(
+        token: RawHandle,
+        class: u32,
+        data: *mut c_void,
+        size: u32,
+        used: *mut u32,
+    ) -> i32;
+    fn ConvertSidToStringSidA(sid: *const c_void, text: *mut *mut c_char) -> i32;
+    fn ConvertStringSecurityDescriptorToSecurityDescriptorA(
+        sddl: *const c_char,
+        revision: u32,
+        descriptor: *mut *mut c_void,
+        size: *mut u32,
+    ) -> i32;
+    fn ConvertSecurityDescriptorToStringSecurityDescriptorA(
+        descriptor: *const c_void,
+        revision: u32,
+        info: u32,
+        sddl: *mut *mut c_char,
+        size: *mut u32,
+    ) -> i32;
+    fn GetSecurityInfo(
+        handle: RawHandle,
+        kind: u32,
+        info: u32,
+        owner: *mut *mut c_void,
+        group: *mut *mut c_void,
+        dacl: *mut *mut c_void,
+        sacl: *mut *mut c_void,
+        descriptor: *mut *mut c_void,
+    ) -> u32;
+}
+
+/// Owned LocalAlloc result returned by the Windows security APIs.
+struct Local(*mut c_void);
+impl Drop for Local {
+    fn drop(&mut self) {
+        // SAFETY: created only after one of the allocating APIs succeeds.
+        unsafe { LocalFree(self.0) };
+    }
+}
+
+impl Local {
+    fn text(&self) -> io::Result<String> {
+        // SAFETY: callers use this only for successful SID/SDDL conversions,
+        // which return NUL-terminated ASCII strings valid until LocalFree.
+        let bytes = unsafe { CStr::from_ptr(self.0.cast()) };
+        Ok(bytes.to_str().map_err(io::Error::other)?.to_owned())
+    }
+}
+
+fn user_sid() -> io::Result<String> {
+    let mut token = null_mut();
+    // SAFETY: the output receives a query-only handle to this process's token.
+    if unsafe { OpenProcessToken(GetCurrentProcess(), 8, &mut token) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let token = unsafe { OwnedHandle::from_raw_handle(token) };
+    let mut needed = 0;
+    // SAFETY: the initial TokenUser length query has a null buffer.
+    unsafe { GetTokenInformation(token.as_raw_handle(), 1, null_mut(), 0, &mut needed) };
+    if !(size_of::<usize>() as u32..=65536).contains(&needed) {
+        return Err(io::Error::other("could not size the Windows account token"));
+    }
+    let mut data = vec![0usize; (needed as usize).div_ceil(size_of::<usize>())];
+    let mut text = null_mut();
+    // SAFETY: TokenUser returns an aligned SID_AND_ATTRIBUTES whose first
+    // field points to the SID in this live token buffer.
+    if unsafe {
+        GetTokenInformation(
+            token.as_raw_handle(),
+            1,
+            data.as_mut_ptr().cast(),
+            needed,
+            &mut needed,
+        )
+    } == 0
+        || unsafe { ConvertSidToStringSidA(data[0] as *const c_void, &mut text) } == 0
+    {
+        return Err(io::Error::last_os_error());
+    }
+    Local(text.cast()).text()
+}
+
+pub(super) struct Descriptor(Local);
+
+impl Descriptor {
+    pub(super) fn as_ptr(&self) -> *const c_void {
+        self.0.0
+    }
+
+    fn for_user() -> io::Result<Self> {
+        Self::for_current_user("OICI")
+    }
+
+    pub(super) fn for_file() -> io::Result<Self> {
+        Self::for_current_user("")
+    }
+
+    fn for_current_user(flags: &str) -> io::Result<Self> {
+        let user = user_sid()?;
+        let mut sddl = format!("O:{user}D:P(A;{flags};FA;;;SY)(A;{flags};FA;;;BA)");
+        if user != "S-1-5-18" {
+            sddl.push_str(&format!("(A;{flags};FA;;;{user})"));
+        }
+        let text = CString::new(sddl)?;
+        let mut descriptor = null_mut();
+        // SAFETY: Windows parses this NUL-terminated SDDL into an owned descriptor.
+        if unsafe {
+            ConvertStringSecurityDescriptorToSecurityDescriptorA(
+                text.as_ptr(),
+                1,
+                &mut descriptor,
+                null_mut(),
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        Ok(Self(Local(descriptor)))
+    }
+
+    fn read(file: &File) -> io::Result<Self> {
+        let mut descriptor = null_mut();
+        // SAFETY: SE_FILE_OBJECT, one live handle with READ_CONTROL, and only
+        // the independently allocated descriptor output are requested.
+        let result = unsafe {
+            GetSecurityInfo(
+                file.as_raw_handle(),
+                1,
+                OWNER_AND_DACL,
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                null_mut(),
+                &mut descriptor,
+            )
+        };
+        if result != 0 {
+            return Err(io::Error::from_raw_os_error(result as i32));
+        }
+        Ok(Self(Local(descriptor)))
+    }
+
+    fn sddl(&self) -> io::Result<String> {
+        let mut text = null_mut();
+        // SAFETY: the owned descriptor stays live until the OS copies its owner
+        // and DACL to a separately owned, NUL-terminated SDDL string.
+        if unsafe {
+            ConvertSecurityDescriptorToStringSecurityDescriptorA(
+                self.as_ptr(),
+                1,
+                OWNER_AND_DACL,
+                &mut text,
+                ptr::null_mut(),
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        Local(text.cast()).text()
+    }
+}
+
+fn protected_policy(sddl: &str) -> io::Result<(&str, &str)> {
+    let (owner, dacl) = sddl
+        .split_once("D:")
+        .ok_or_else(|| denied("missing directory DACL"))?;
+    let (flags, aces) = dacl
+        .split_once('(')
+        .ok_or_else(|| denied("empty directory DACL"))?;
+    // The filesystem may additionally report automatic inheritance processing.
+    if !owner.starts_with("O:") || !flags.contains('P') {
+        return Err(denied("the directory has no protected owner and DACL"));
+    }
+    Ok((owner, aces))
+}
+
+pub(super) fn create(parent: &File, name: &OsStr) -> io::Result<File> {
+    admit(parent, name, FILE_CREATE)
+}
+
+pub(super) fn ensure(parent: &File, name: &OsStr) -> io::Result<File> {
+    const FILE_OPEN_IF: u32 = 3;
+    admit(parent, name, FILE_OPEN_IF)
+}
+
+pub(super) fn open(parent: &File, name: &OsStr) -> io::Result<File> {
+    admit(parent, name, super::FILE_OPEN)
+}
+
+fn admit(parent: &File, name: &OsStr, disposition: u32) -> io::Result<File> {
+    let requested = Descriptor::for_user()?;
+    let directory = open_with_security(
+        parent,
+        name,
+        DIRECTORY_ACCESS | READ_CONTROL,
+        SHARE_READ_WRITE,
+        disposition,
+        FILE_DIRECTORY_FILE,
+        Some(&requested),
+    )?;
+    let actual = Descriptor::read(&directory)?.sddl()?;
+    if protected_policy(&requested.sddl()?)? != protected_policy(&actual)? {
+        return Err(denied(
+            "the filesystem did not preserve the private directory permissions",
+        ));
+    }
+    Ok(directory)
+}
+
+pub(super) fn require_member(file: &File) -> io::Result<()> {
+    let expected = Descriptor::for_user()?.sddl()?;
+    let (owner, aces) = protected_policy(&expected)?;
+    let handle = super::reopen_pinned(file, READ_CONTROL)?;
+    let actual = Descriptor::read(&handle)?.sddl()?;
+    let (file_owner, permissions) = actual
+        .split_once("D:")
+        .ok_or_else(|| denied("missing private file DACL"))?;
+    let (flags, entries) = permissions
+        .split_once('(')
+        .ok_or_else(|| denied("empty private file DACL"))?;
+    // The local system and administrators also receive explicit full control
+    // on the parent. An elevated account can create a file owned by either.
+    let inherited = entries == aces.replace(";OICI;", ";ID;");
+    let protected = flags.contains('P') && entries == aces.replace(";OICI;", ";;");
+    if ![owner, "O:SY", "O:BA"].contains(&file_owner) || !(inherited || protected) {
+        return Err(denied(
+            "the file does not have the private profile permissions",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_child_file_inherits_the_recovery_directory_trustees() {
+        let profile = crate::test_support::Synthetic::new();
+        let root = profile.root();
+        let _directory = root
+            .create_private_directory_new(OsStr::new("new"))
+            .unwrap();
+        let path = profile.0.join("new").join("child");
+        std::fs::write(&path, b"synthetic").unwrap();
+        let expected = Descriptor::for_user().unwrap().sddl().unwrap();
+        let actual = Descriptor::read(&File::open(path).unwrap())
+            .unwrap()
+            .sddl()
+            .unwrap();
+        let (_, requested) = protected_policy(&expected).unwrap();
+        let (_, inherited) = actual.split_once('(').unwrap();
+        assert_eq!(inherited, requested.replace(";OICI;", ";ID;"));
+    }
+
+    #[test]
+    fn a_receipt_in_an_ordinary_directory_has_a_protected_file_acl() {
+        let profile = crate::test_support::Synthetic::new();
+        let root = profile.root();
+        let name = OsStr::new("first-start");
+        let file = root.create_private_receipt(name).unwrap();
+        let secured = super::super::reopen_pinned(&file, READ_CONTROL).unwrap();
+        let actual = Descriptor::read(&secured).unwrap().sddl().unwrap();
+        let expected = Descriptor::for_file().unwrap().sddl().unwrap();
+        assert_eq!(
+            protected_policy(&actual).unwrap(),
+            protected_policy(&expected).unwrap()
+        );
+        root.open_private_file(name)
+            .unwrap()
+            .append_private_record(b"ready")
+            .unwrap();
+    }
+}

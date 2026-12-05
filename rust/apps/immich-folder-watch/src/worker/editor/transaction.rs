@@ -1,0 +1,379 @@
+//! Reconcile an interrupted ordinary Save under the persistent profile writer.
+//! A receipt binds the private roots, writer, original, candidate and approved bytes.
+//! A separate copy in the backup directory prevents a substituted live receipt from
+//! authorizing cleanup. No filename from a receipt is ever used as a path.
+use super::{Profile, Result, hex, keep_exact, read_bytes, read_held};
+use crate::profile::{TEXT, sync_directory};
+use ifw_persistence::config_file::PrivateProfileWriter;
+#[cfg(windows)]
+use ifw_persistence::config_yaml::MAX_FILE_BYTES;
+use ifw_persistence::config_yaml::decode_with_profile;
+use immich_folder_watch::upload_worker::{
+    JournalTransition, PendingApproval, PendingUploadEdit, prepare_saved_uploads,
+};
+use safe_fs::{Directory, EntryKind, VerifiedFile};
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{ffi::OsStr, io::Write};
+
+const RECEIPT: &str = "settings-save.receipt";
+const NEXT: &str = "settings-save-next.yaml";
+const PRIOR: &str = "settings-save-prior.yaml";
+const ACTIVE: &str = "config.yaml";
+const LIMIT: usize = 32768;
+const UNCERTAIN: &str =
+    "Incomplete or unfamiliar settings transaction. Its files were preserved for inspection.";
+type Member = ([u8; 24], [u8; 32]);
+const LEGACY: &str = "ifw-prototype-settings-v1";
+const CURRENT: &str = "ifw-prototype-settings-v2";
+
+fn transitions(value: &Value) -> Result<Vec<JournalTransition>> {
+    let rows = value.as_array().filter(|v| v.len() <= 2).ok_or(UNCERTAIN)?;
+    rows.iter()
+        .map(|r| serde_json::from_value(r.clone()).map_err(|_| UNCERTAIN.into()))
+        .collect()
+}
+
+fn digest(bytes: &[u8]) -> [u8; 32] {
+    Sha256::digest(bytes).into()
+}
+
+fn archive(bytes: &[u8]) -> String {
+    format!("settings-receipt-{}.json", hex(digest(bytes)))
+}
+
+fn reserved(dir: &Directory) -> Result<[bool; 3]> {
+    let mut present = [false; 3];
+    for entry in dir.entries(LIMIT)? {
+        let lower = entry.name.as_encoded_bytes().to_ascii_lowercase();
+        if [
+            b"settings-save".as_slice(),
+            b"settings-next-",
+            b"settings-prior-",
+        ]
+        .iter()
+        .any(|prefix| lower.starts_with(prefix))
+        {
+            let i = [RECEIPT, NEXT, PRIOR]
+                .iter()
+                .position(|s| entry.name == OsStr::new(s))
+                .filter(|_| entry.kind == EntryKind::File)
+                .ok_or(UNCERTAIN)?;
+            present[i] = true;
+        }
+    }
+    if !present[0] && (present[1] || present[2]) {
+        return Err(UNCERTAIN.into());
+    }
+    Ok(present)
+}
+
+pub(crate) fn pending(dir: &Directory) -> Result<bool> {
+    Ok(reserved(dir)?[0])
+}
+
+fn record(
+    profile: &Profile,
+    dir: &Directory,
+    receipt_id: [u8; 24],
+    old: Member,
+    new: Member,
+    approved: Option<&[JournalTransition]>,
+) -> Result<(Value, Vec<u8>)> {
+    let backup_name = format!("settings-{}.yaml", hex(old.1));
+    let mut backup = profile
+        .backup_directory
+        .open_single_link_file(OsStr::new(&backup_name))?;
+    let original_bytes = read_held(&mut backup)?;
+    if digest(&original_bytes) != old.1 || old.0 == new.0 || old.1 == new.1 {
+        return Err(UNCERTAIN.into());
+    }
+    let mut data = json!({
+        "format": LEGACY,
+        "profile": profile.id, "backupDirectory": profile.backup_directory.directory_identity()?.to_bytes(),
+        "writer": dir.single_link_identity(OsStr::new("writer.lock"))?.to_bytes(),
+        "backup": backup.identity().to_bytes(), "receipt": receipt_id, "original": old, "replacement": new
+    });
+    if let Some(rows) = approved {
+        data["format"] = CURRENT.into();
+        data["uploadJournals"] = json!(rows);
+    }
+    Ok((data, original_bytes))
+}
+
+fn check(file: &mut VerifiedFile, expected: Member) -> Result<Vec<u8>> {
+    if file.identity().to_bytes() == expected.0 {
+        let contents = read_held(file)?;
+        if digest(&contents) == expected.1 {
+            return Ok(contents);
+        }
+    }
+    Err(UNCERTAIN.into())
+}
+
+fn checked(dir: &Directory, name: &str, expected: Member) -> Result<VerifiedFile> {
+    let mut file = dir.open_single_link_file(OsStr::new(name))?;
+    check(&mut file, expected)?;
+    Ok(file)
+}
+
+fn pending_upload_edit(
+    profile: &Profile,
+    old: &[u8],
+    new: &[u8],
+    approval: PendingApproval<'_>,
+) -> Result<Option<PendingUploadEdit>> {
+    Ok(prepare_saved_uploads(
+        profile.root_directory.clone(),
+        profile
+            .live
+            .parent()
+            .ok_or("missing private profile root")?,
+        &profile.id,
+        &profile.config_base,
+        decode_with_profile(old, TEXT)?,
+        decode_with_profile(new, TEXT)?,
+        approval,
+    )?)
+}
+
+// A v1 settings exchange could already be on disk at upgrade. Keep two
+// matching copies of its journal approval before changing either account.
+// Both names are derived from the verified original settings receipt.
+fn legacy_upload_edit(
+    profile: &Profile,
+    receipt: &[u8],
+    old: &[u8],
+    new: &[u8],
+) -> Result<Option<PendingUploadEdit>> {
+    let settings_digest = hex(digest(receipt));
+    let name = format!("upload-resume-{settings_digest}.json");
+    let root = &profile.root_directory;
+    let root_path = profile
+        .live
+        .parent()
+        .ok_or("missing private profile root")?;
+    let backup = &profile.backup_directory;
+    let entry = OsStr::new(&name);
+    if root.entry_present(entry)? {
+        let bytes = read_bytes(root, &name)?;
+        if bytes != read_bytes(backup, &name)? {
+            return Err(UNCERTAIN.into());
+        }
+        let approval: Value = serde_json::from_slice(&bytes)?;
+        let rows = transitions(&approval["uploadJournals"])?;
+        if approval != json!({"settingsReceiptSha256": settings_digest, "uploadJournals": rows}) {
+            return Err(UNCERTAIN.into());
+        }
+        let edit = pending_upload_edit(profile, old, new, PendingApproval::Published(&rows))?;
+        // The previous owner may have published the root copy just before stopping.
+        // Persist its directory entry before retiring the remaining settings file.
+        sync_directory(root_path, root)?;
+        return Ok(edit);
+    }
+    // The v1 receipt identifies both YAML files but never identifies the journal.
+    // A row already keyed only to the replacement can belong to an earlier Save.
+    let edit = pending_upload_edit(profile, old, new, PendingApproval::Legacy)?;
+    if let Some(plan) = &edit
+        && plan
+            .transitions()
+            .iter()
+            .any(|[_, input, output]| input != output)
+    {
+        let bytes = serde_json::to_vec(&json!({
+            "settingsReceiptSha256": settings_digest, "uploadJournals": plan.transitions()
+        }))?;
+        keep_exact(backup, &name, &bytes)?;
+        sync_directory(&profile.backups, backup)?;
+        keep_exact(root, &name, &bytes)?;
+        sync_directory(root_path, root)?;
+    } else if backup.entry_present(entry)? {
+        return Err(UNCERTAIN.into());
+    }
+    Ok(edit)
+}
+
+pub(super) fn publish(
+    profile: &Profile,
+    writer: &PrivateProfileWriter,
+    original: VerifiedFile,
+    old_bytes: &[u8],
+    new_bytes: &[u8],
+) -> Result<()> {
+    // Detect a damaged or ambiguous queue while the original settings are still active.
+    let approved = pending_upload_edit(profile, old_bytes, new_bytes, PendingApproval::Prepare)?
+        .map(|edit| edit.transitions().to_vec())
+        .unwrap_or_default();
+    let dir = writer.directory();
+    #[cfg(target_os = "linux")]
+    original.sync_contents()?;
+    #[cfg(windows)]
+    original.sync_private_ntfs()?;
+    let old = (original.identity().to_bytes(), digest(old_bytes));
+    keep_exact(
+        &profile.backup_directory,
+        &format!("settings-{}.yaml", hex(old.1)),
+        old_bytes,
+    )?;
+    let mut candidate = dir.begin_download(OsStr::new(NEXT))?;
+    let new = (candidate.identity()?.to_bytes(), digest(new_bytes));
+    candidate.write_all(new_bytes)?;
+    let mut marker = dir.begin_download(OsStr::new(RECEIPT))?;
+    let receipt_id = marker.identity()?.to_bytes();
+    let (receipt, _) = record(profile, dir, receipt_id, old, new, Some(&approved))?;
+    let data = serde_json::to_vec(&receipt)?;
+    marker.write_all(&data)?;
+    keep_exact(&profile.backup_directory, &archive(&data), &data)?;
+    sync_directory(&profile.backups, &profile.backup_directory)?;
+    profile.check_writer(writer)?;
+    if reserved(dir)? != [false; 3] {
+        return Err(UNCERTAIN.into());
+    }
+    marker.publish()?;
+    sync_directory(&profile.live, dir)?;
+    candidate.publish()?;
+    let staged = checked(dir, NEXT, new)?;
+    let mut original = original;
+    check(&mut original, old)?;
+    profile.check_writer(writer)?;
+    #[cfg(target_os = "linux")]
+    {
+        staged.sync_contents()?;
+        original.exchange_private_entry(&staged)?;
+    }
+    #[cfg(windows)]
+    {
+        staged.sync_private_ntfs()?;
+        dir.link_verified_file_noreplace(&original, OsStr::new(ACTIVE), OsStr::new(PRIOR), LIMIT)?;
+        sync_directory(&profile.live, dir)?;
+        dir.replace_witnessed_original(
+            OsStr::new(NEXT),
+            OsStr::new(ACTIVE),
+            OsStr::new(PRIOR),
+            LIMIT,
+            new.0,
+            old.0,
+        )?;
+    }
+    drop(staged);
+    drop(original);
+    sync_directory(&profile.live, dir)?;
+    // The normal call must see the published replacement. Only a fresh owner
+    // is allowed to interpret a pre-exchange state as an interrupted Save.
+    checked(dir, ACTIVE, new)?;
+    recover(profile, writer)
+}
+
+pub(crate) fn recover(profile: &Profile, writer: &PrivateProfileWriter) -> Result<()> {
+    profile.check_writer(writer)?;
+    let dir = writer.directory();
+    let [receipt, next, prior] = reserved(dir)?;
+    if !receipt {
+        return Ok(());
+    }
+    let mut marker = dir.open_single_link_file(OsStr::new(RECEIPT))?;
+    let bytes = read_held(&mut marker)?;
+    let data: Value = serde_json::from_slice(&bytes).map_err(|_| UNCERTAIN)?;
+    let old: Member = serde_json::from_value(data["original"].clone()).map_err(|_| UNCERTAIN)?;
+    let new: Member = serde_json::from_value(data["replacement"].clone()).map_err(|_| UNCERTAIN)?;
+    let approved = match data["format"].as_str() {
+        Some(LEGACY) => None,
+        Some(CURRENT) => Some(transitions(&data["uploadJournals"])?),
+        _ => return Err(UNCERTAIN.into()),
+    };
+    let (expected, original_bytes) = record(
+        profile,
+        dir,
+        marker.identity().to_bytes(),
+        old,
+        new,
+        approved.as_deref(),
+    )?;
+    if data != expected || read_bytes(&profile.backup_directory, &archive(&bytes))? != bytes {
+        return Err(UNCERTAIN.into());
+    }
+
+    #[cfg(windows)]
+    if next && prior {
+        // A failed replacement left the active YAML and its original witness
+        // hard-linked. Validate the entire state before removing either name.
+        use std::io::Read;
+        let (_, mut saved) =
+            dir.open_linked_pair(OsStr::new(ACTIVE), OsStr::new(PRIOR), LIMIT, old.0)?;
+        let mut payload = Vec::new();
+        (&mut saved)
+            .take(MAX_FILE_BYTES as u64 + 1)
+            .read_to_end(&mut payload)?;
+        if payload.len() > MAX_FILE_BYTES || digest(&payload) != old.1 {
+            return Err(UNCERTAIN.into());
+        }
+        checked(dir, NEXT, new)?;
+        drop(saved);
+        dir.withdraw_linked_witness(OsStr::new(ACTIVE), OsStr::new(PRIOR), LIMIT, old.0)?;
+        sync_directory(&profile.live, dir)?;
+    }
+    let mut active = dir.open_single_link_file(OsStr::new(ACTIVE))?;
+    let applied = active.identity().to_bytes() == new.0;
+    check(&mut active, if applied { new } else { old })?;
+
+    #[cfg(target_os = "linux")]
+    let cleanup = {
+        if prior {
+            return Err(UNCERTAIN.into());
+        }
+        next.then_some((NEXT, if applied { old } else { new }))
+    };
+    #[cfg(windows)]
+    let cleanup = match (applied, next, prior) {
+        (true, false, true) => Some((PRIOR, old)),
+        (false, true, _) => Some((NEXT, new)),
+        (_, false, false) => None,
+        _ => return Err(UNCERTAIN.into()),
+    };
+    // A previous owner can have stopped after replacement or cleanup and
+    // before its directory flush. Persist the observed state at each boundary.
+    let remaining = cleanup
+        .map(|(name, member)| checked(dir, name, member))
+        .transpose()?;
+    sync_directory(&profile.live, dir)?;
+    // Seal a v1 transition before removing the last witness of the exchange.
+    // If recovery stops here, the next owner resumes the same approval.
+    let legacy_edit = if applied && approved.is_none() {
+        let active_bytes = check(&mut active, new)?;
+        legacy_upload_edit(profile, &bytes, &original_bytes, &active_bytes)?
+    } else {
+        None
+    };
+    if let Some(file) = remaining {
+        file.delete_current()?;
+        drop(file);
+        sync_directory(&profile.live, dir)?;
+    }
+    profile.check_writer(writer)?;
+    let active_bytes = check(&mut active, if applied { new } else { old })?;
+    // On Windows an unrelated reader can keep a delete-pending witness visible.
+    // Retain the receipt until every recorded cleanup has actually taken effect.
+    if reserved(dir)? != [true, false, false] || read_held(&mut marker)? != bytes {
+        return Err(UNCERTAIN.into());
+    }
+    if applied {
+        let edit = match &approved {
+            Some(rows) => pending_upload_edit(
+                profile,
+                &original_bytes,
+                &active_bytes,
+                PendingApproval::Published(rows),
+            )?,
+            None => legacy_edit,
+        };
+        if let Some(edit) = edit {
+            edit.commit()?;
+            profile.check_writer(writer)?;
+            check(&mut active, new)?;
+        }
+    }
+    marker.delete_current()?;
+    drop(marker);
+    sync_directory(&profile.live, dir)?;
+    Ok(())
+}

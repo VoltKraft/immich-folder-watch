@@ -1,0 +1,9 @@
+{
+  "lockSha256": "bbc6ba2168c4ac35363a685c85404d526d0af06eb8a49ed04b72d005d5919539",
+  "targetReportSha256": {
+    "aarch64-pc-windows-msvc": "2d53faa0a99bd2dccc578ddba7b3ac0c5decfdd25c3456c54fc2a443327a0aff",
+    "aarch64-unknown-linux-gnu": "22ae7ab9a4eae6ce0c90a2e6a623f48e357277d6f7f9d607d8f4ea2127b13a8b",
+    "x86_64-pc-windows-msvc": "1b35e4fe02e3411eabea64e63a03d17c32e781d4b25cbba2e790be4b6cf39cdb",
+    "x86_64-unknown-linux-gnu": "fb638982d6c6c79d668157cc49abf0a188fbe15457dc13d6aec1070063ff292a"
+  }
+}

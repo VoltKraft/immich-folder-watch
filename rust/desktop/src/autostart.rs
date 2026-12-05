@@ -1,0 +1,498 @@
+//! Per-user launch at sign-in. The setting changes only in response to an explicit request.
+use crate::controller::SelectedProfile;
+mod retired;
+pub(crate) use retired::{RetiredEntry, inspect_retired, remove_retired};
+
+pub(crate) fn status(profile: &SelectedProfile) -> Result<bool, String> {
+    platform::status(&profile.path, profile.import_token()).map_err(|e| e.to_string())
+}
+
+pub(crate) fn set(profile: &SelectedProfile, enabled: bool) -> Result<bool, String> {
+    platform::set(&profile.path, profile.import_token(), enabled).map_err(|e| e.to_string())
+}
+
+#[cfg(target_os = "linux")]
+mod platform {
+    use futures_lite::StreamExt;
+    use std::{
+        collections::HashMap,
+        fs,
+        io::{self, Write},
+        path::Path,
+        sync::atomic::{AtomicU64, Ordering},
+    };
+    use zbus::{
+        Connection, MatchRule, MessageStream, fdo,
+        message::Type,
+        zvariant::{OwnedObjectPath, OwnedValue, Value},
+    };
+
+    type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+    const RECEIPT: &[u8] = b"GNOME Background portal confirmed autostart v1\n";
+
+    pub(super) fn retired_path(_: &Path) -> Result<Option<std::path::PathBuf>> {
+        if Path::new("/.flatpak-info").exists() {
+            return Ok(None);
+        }
+        portable::entry_path().map(Some)
+    }
+
+    pub(super) fn matches_retired(bytes: &[u8], profile: &Path, token: &str) -> Result<bool> {
+        Ok(bytes == portable::contents(profile, Some(token))?.as_bytes())
+    }
+
+    #[cfg(test)]
+    pub(super) fn write_test_entry(entry: &Path, profile: &Path, token: Option<&str>, exe: &Path) {
+        let contents = portable::contents_for(exe, profile, token).unwrap();
+        fs::write(entry, contents).unwrap();
+    }
+
+    pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
+        if !Path::new("/.flatpak-info").exists() {
+            return portable::status(profile, token);
+        }
+        let path = profile.join("active/autostart-requested");
+        match fs::symlink_metadata(&path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+            Ok(m)
+                if m.is_file() && m.len() == RECEIPT.len() as u64 && fs::read(path)? == RECEIPT =>
+            {
+                Ok(true)
+            }
+            Ok(_) => Err("Unrecognized autostart confirmation in the selected profile".into()),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {
+        if !Path::new("/.flatpak-info").exists() {
+            return portable::set(profile, token, enabled);
+        }
+        let prior = status(profile, token)?;
+        let exe = std::env::current_exe()?;
+        let mut command = vec![
+            exe.to_str().ok_or("Desktop executable path is not UTF-8")?,
+            "--background",
+            "--profile",
+            profile.to_str().ok_or("Profile path is not UTF-8")?,
+        ];
+        if let Some(token) = token {
+            command.extend(["--expect-profile", token]);
+        }
+        let accepted = futures_lite::future::block_on(futures_lite::future::race(
+            request(enabled, command),
+            async {
+                async_io::Timer::after(std::time::Duration::from_secs(120)).await;
+                Err("The Background permission request timed out".into())
+            },
+        ))?;
+        if accepted != enabled {
+            return Err(
+                "The Background portal did not confirm the requested autostart setting".into(),
+            );
+        }
+        let path = profile.join("active/autostart-requested");
+        if enabled && !prior {
+            use std::os::unix::fs::OpenOptionsExt;
+            let mut file = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .open(&path)?;
+            file.write_all(RECEIPT)?;
+            file.sync_all()?;
+        } else if !enabled && prior {
+            fs::remove_file(path)?;
+        }
+        status(profile, token)
+    }
+
+    async fn request(enabled: bool, command: Vec<&str>) -> Result<bool> {
+        const SERVICE: &str = "org.freedesktop.portal.Desktop";
+        const OBJECT: &str = "/org/freedesktop/portal/desktop";
+        static NEXT: AtomicU64 = AtomicU64::new(1);
+        let bus = Connection::session().await?;
+        let daemon = fdo::DBusProxy::new(&bus).await?;
+        daemon.start_service_by_name(SERVICE.try_into()?, 0).await?;
+        let owner = daemon.get_name_owner(SERVICE.try_into()?).await?;
+        let sender = bus
+            .unique_name()
+            .ok_or("missing session bus identity")?
+            .as_str()
+            .trim_start_matches(':')
+            .replace('.', "_");
+        let token = format!(
+            "ifw_background_{}_{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        );
+        let request = format!("{OBJECT}/request/{sender}/{token}");
+        let rule = MatchRule::builder()
+            .msg_type(Type::Signal)
+            .sender(owner.as_str())?
+            .path(request.as_str())?
+            .interface("org.freedesktop.portal.Request")?
+            .member("Response")?
+            .build();
+        let mut replies = MessageStream::for_match_rule(rule, &bus, Some(1)).await?;
+        let options = HashMap::from([
+            ("handle_token", Value::from(token.as_str())),
+            ("autostart", Value::from(enabled)),
+            (
+                "reason",
+                Value::from("Watch folders and synchronize media with Immich"),
+            ),
+            ("commandline", Value::from(command)),
+        ]);
+        let message = bus
+            .call_method(
+                Some(owner.as_str()),
+                OBJECT,
+                Some("org.freedesktop.portal.Background"),
+                "RequestBackground",
+                &("", options),
+            )
+            .await?;
+        let returned: OwnedObjectPath = message.body().deserialize()?;
+        if returned.as_str() != request {
+            return Err("Unexpected Background request handle".into());
+        }
+        let reply = replies
+            .next()
+            .await
+            .ok_or("The Background portal disconnected")??;
+        let (code, mut options): (u32, HashMap<String, OwnedValue>) = reply.body().deserialize()?;
+        if code != 0 {
+            return Err("The Background permission request was cancelled or denied".into());
+        }
+        Ok(bool::try_from(options.remove("autostart").ok_or(
+            "Background portal omitted the autostart decision",
+        )?)?)
+    }
+
+    // The unpacked application has no installed portal identity. GNOME reads
+    // this per-user XDG entry at login. A sandboxed install uses the portal.
+    mod portable {
+        use super::{Path, Result, fs, io};
+        use std::{
+            env,
+            io::Write,
+            os::unix::fs::OpenOptionsExt,
+            path::PathBuf,
+            sync::atomic::{AtomicU64, Ordering},
+        };
+
+        pub(super) fn entry_path() -> Result<PathBuf> {
+            let config = env::var_os("XDG_CONFIG_HOME")
+                .map(PathBuf::from)
+                .filter(|p| p.is_absolute())
+                .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
+                .filter(|p| p.is_absolute())
+                .ok_or("No per-user GNOME configuration directory")?;
+            Ok(config.join("autostart/immich-folder-watch-prototype.desktop"))
+        }
+
+        fn argument(path: &Path) -> Result<String> {
+            let value = path.to_str().ok_or("Startup paths must be valid UTF-8")?;
+            if value.chars().any(char::is_control) {
+                return Err("A startup path contains a control character".into());
+            }
+            let mut quoted = String::from("\"");
+            for ch in value.chars() {
+                if matches!(ch, '"' | '\\' | '$' | '`') {
+                    quoted.push('\\');
+                }
+                if ch == '%' {
+                    quoted.push('%');
+                }
+                quoted.push(ch);
+            }
+            quoted.push('"');
+            // Exec quoting is decoded after the desktop-entry string escapes.
+            Ok(quoted.replace('\\', "\\\\"))
+        }
+
+        pub(super) fn contents(profile: &Path, token: Option<&str>) -> Result<String> {
+            contents_for(&env::current_exe()?, profile, token)
+        }
+
+        pub(super) fn contents_for(
+            exe: &Path,
+            profile: &Path,
+            token: Option<&str>,
+        ) -> Result<String> {
+            let program = argument(exe)?;
+            let profile = argument(profile)?;
+            let binding = token
+                .map(|token| format!(" --expect-profile {token}"))
+                .unwrap_or_default();
+            Ok(format!(
+                "[Desktop Entry]\nType=Application\nName=Immich Folder Watch (Rust prototype)\nExec={program} --background --profile {profile}{binding}\nTerminal=false\n"
+            ))
+        }
+
+        fn matches(path: &Path, expected: &str, legacy: &str) -> Result<bool> {
+            match fs::symlink_metadata(path) {
+                Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+                Ok(m)
+                    if m.is_file()
+                        && (m.len() == expected.len() as u64 || m.len() == legacy.len() as u64) =>
+                {
+                    let bytes = fs::read(path)?;
+                    if bytes == expected.as_bytes() || bytes == legacy.as_bytes() {
+                        Ok(true)
+                    } else {
+                        Err("The existing GNOME startup entry belongs to another executable or profile".into())
+                    }
+                }
+                Ok(_) => Err(
+                    "The existing GNOME startup entry belongs to another executable or profile"
+                        .into(),
+                ),
+                Err(e) => Err(e.into()),
+            }
+        }
+
+        pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
+            matches(
+                &entry_path()?,
+                &contents(profile, token)?,
+                &contents(profile, None)?,
+            )
+        }
+
+        pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {
+            let path = entry_path()?;
+            let expected = contents(profile, token)?;
+            let legacy = contents(profile, None)?;
+            if matches(&path, &expected, &legacy)? == enabled {
+                return Ok(enabled);
+            }
+            let parent = path.parent().ok_or("Missing startup directory")?;
+            if enabled {
+                fs::create_dir_all(parent)?;
+                static NEXT: AtomicU64 = AtomicU64::new(1);
+                let staged = parent.join(format!(
+                    ".ifw-{}-{}.tmp",
+                    std::process::id(),
+                    NEXT.fetch_add(1, Ordering::Relaxed)
+                ));
+                let mut file = fs::OpenOptions::new()
+                    .create_new(true)
+                    .write(true)
+                    .mode(0o600)
+                    .open(&staged)?;
+                let publish = (|| -> io::Result<()> {
+                    file.write_all(expected.as_bytes())?;
+                    file.sync_all()?;
+                    fs::hard_link(&staged, &path)
+                })();
+                fs::remove_file(staged)?;
+                publish?;
+            } else {
+                fs::remove_file(&path)?;
+            }
+            fs::File::open(parent)?.sync_all()?;
+            matches(&path, &expected, &legacy)
+        }
+    }
+}
+
+#[cfg(windows)]
+#[allow(unsafe_code)]
+mod platform {
+    use std::{
+        fs, io,
+        os::windows::ffi::{OsStrExt, OsStringExt},
+        path::{Path, PathBuf},
+    };
+    use windows::{
+        Win32::{
+            System::Com::*,
+            UI::Shell::{
+                FOLDERID_Startup, IShellLinkW, KF_FLAG_DEFAULT, SHGetKnownFolderPath, ShellLink,
+            },
+        },
+        core::{HSTRING, Interface, PCWSTR},
+    };
+
+    type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+    const DESCRIPTION: &str = "Immich Folder Watch Rust prototype autostart";
+
+    struct Apartment(bool);
+    impl Apartment {
+        fn enter() -> Result<Self> {
+            // SAFETY: COM initialization is paired on this same thread. A caller
+            // already using another apartment model retains its original ownership.
+            let hr = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) };
+            if hr.0 == 0x80010106u32 as i32 {
+                return Ok(Self(false));
+            } // RPC_E_CHANGED_MODE
+            hr.ok()?;
+            Ok(Self(true))
+        }
+    }
+    impl Drop for Apartment {
+        fn drop(&mut self) {
+            if self.0 {
+                unsafe { CoUninitialize() };
+            }
+        }
+    }
+
+    fn shortcut(profile: &Path) -> Result<PathBuf> {
+        // The Startup known folder follows the user's configured location.
+        let text = unsafe { SHGetKnownFolderPath(&FOLDERID_Startup, KF_FLAG_DEFAULT, None)? };
+        let directory = unsafe { std::ffi::OsString::from_wide(text.as_wide()) };
+        unsafe { CoTaskMemFree(Some(text.0.cast())) };
+        // The suffix distinguishes profiles. Contents are verified independently before deletion.
+        let suffix = profile
+            .as_os_str()
+            .encode_wide()
+            .fold(0xcbf29ce484222325u64, |v, c| {
+                (v ^ u64::from(c)).wrapping_mul(0x100000001b3)
+            });
+        Ok(PathBuf::from(directory)
+            .join(format!("Immich Folder Watch Prototype {suffix:016x}.lnk")))
+    }
+
+    fn arguments(profile: &Path, token: Option<&str>) -> Result<String> {
+        let path = profile
+            .to_str()
+            .ok_or("Profile path is not valid Unicode")?
+            .trim_end_matches('\\');
+        if path.contains('"') || path.is_empty() {
+            return Err("Invalid autostart profile".into());
+        }
+        let binding = token
+            .map(|token| format!(" --expect-profile {token}"))
+            .unwrap_or_default();
+        Ok(format!("--autostart --profile \"{path}\"{binding}"))
+    }
+
+    fn read_wide(buf: &[u16]) -> String {
+        String::from_utf16_lossy(&buf[..buf.iter().position(|n| *n == 0).unwrap_or(buf.len())])
+    }
+
+    pub(super) fn retired_path(profile: &Path) -> Result<Option<PathBuf>> {
+        let _apartment = Apartment::enter()?;
+        shortcut(profile).map(Some)
+    }
+
+    pub(super) fn matches_retired(bytes: &[u8], profile: &Path, token: &str) -> Result<bool> {
+        use windows::Win32::UI::Shell::{SHCreateMemStream, SLGP_RAWPATH};
+        let _apartment = Apartment::enter()?;
+        // Load the bytes from the observed file. Reopening its name through
+        // IPersistFile would allow a replacement shortcut to supply the fields.
+        // GetPath with SLGP_RAWPATH reads the stored path without resolving it.
+        unsafe {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            let persist: IPersistStream = link.cast()?;
+            let stream =
+                SHCreateMemStream(Some(bytes)).ok_or("Could not read the startup shortcut")?;
+            persist.Load(&stream)?;
+            let mut description = vec![0u16; 1024];
+            let mut args = vec![0u16; 32768];
+            let mut program = vec![0u16; 32768];
+            link.GetDescription(&mut description)?;
+            link.GetArguments(&mut args)?;
+            link.GetPath(&mut program, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32)?;
+            let end = program
+                .iter()
+                .position(|c| *c == 0)
+                .ok_or("Invalid startup target")?;
+            let target = std::ffi::OsString::from_wide(&program[..end]);
+            Ok(read_wide(&description) == DESCRIPTION
+                && read_wide(&args) == arguments(profile, Some(token))?
+                && Path::new(&target) == std::env::current_exe()?)
+        }
+    }
+
+    fn write_shortcut(path: &Path, exe: &Path, args: &str) -> Result<()> {
+        // SAFETY: all strings remain live through their synchronous COM calls.
+        unsafe {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            link.SetPath(&HSTRING::from(exe.as_os_str()))?;
+            link.SetArguments(&HSTRING::from(args))?;
+            link.SetDescription(&HSTRING::from(DESCRIPTION))?;
+            if let Some(parent) = exe.parent() {
+                link.SetWorkingDirectory(&HSTRING::from(parent.as_os_str()))?;
+            }
+            let persist: IPersistFile = link.cast()?;
+            let dest = HSTRING::from(path.as_os_str());
+            persist.Save(PCWSTR(dest.as_ptr()), true)?;
+        }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(super) fn write_test_entry(entry: &Path, profile: &Path, token: Option<&str>, exe: &Path) {
+        let _apartment = Apartment::enter().unwrap();
+        write_shortcut(entry, exe, &arguments(profile, token).unwrap()).unwrap();
+    }
+
+    fn owned(path: &Path, profile: &Path, token: Option<&str>) -> Result<bool> {
+        match fs::symlink_metadata(path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
+            Ok(m) if !m.is_file() || m.file_type().is_symlink() => {
+                return Err("Startup entry is not a regular shortcut".into());
+            }
+            Err(e) => return Err(e.into()),
+            _ => {}
+        }
+        // SAFETY: file and buffers remain live throughout the synchronous COM calls.
+        unsafe {
+            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+            let persist: IPersistFile = link.cast()?;
+            persist.Load(&HSTRING::from(path.as_os_str()), STGM_READ)?;
+            let mut desc = vec![0u16; 1024];
+            let mut args = vec![0u16; 32768];
+            link.GetDescription(&mut desc)?;
+            link.GetArguments(&mut args)?;
+            if read_wide(&desc) != DESCRIPTION
+                || (read_wide(&args) != arguments(profile, token)?
+                    && read_wide(&args) != arguments(profile, None)?)
+            {
+                return Err("A different startup shortcut occupies the prototype name".into());
+            }
+        }
+        Ok(true)
+    }
+
+    pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
+        let _apartment = Apartment::enter()?;
+        owned(&shortcut(profile)?, profile, token)
+    }
+
+    pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {
+        let _apartment = Apartment::enter()?;
+        let path = shortcut(profile)?;
+        let present = owned(&path, profile, token)?;
+        if enabled && !present {
+            let exe = std::env::current_exe()?;
+            // Construct the link outside its login name. An unsuccessful COM
+            // save cannot reserve an empty or incomplete autostart entry.
+            static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+            let staged = path.with_extension(format!(
+                "{}-{}.tmp",
+                std::process::id(),
+                NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            ));
+            fs::File::create_new(&staged)?;
+            let result = (|| -> Result<()> {
+                write_shortcut(&staged, &exe, &arguments(profile, token)?)?;
+                if !owned(&staged, profile, token)? {
+                    return Err("The new startup shortcut could not be verified".into());
+                }
+                fs::hard_link(&staged, &path)?;
+                Ok(())
+            })();
+            let cleanup = fs::remove_file(&staged);
+            result?;
+            cleanup?;
+        } else if present && !enabled {
+            fs::remove_file(&path)?;
+        }
+        owned(&path, profile, token)
+    }
+}

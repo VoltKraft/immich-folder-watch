@@ -1,0 +1,62 @@
+{
+  "priorInventorySha256": "b88b6c7c6fda70fd0829fb58dc1e7216c935455561f57a91d4a76b3ba07f1ebe",
+  "priorLockSha256": "ff44785e595316c7182d7a020b5904f632c67fa0ac0e8d5d239c684794c00793",
+  "targets": {
+    "aarch64-pc-windows-msvc": {
+      "additionalNoticesSha256": "ad2354a6bb59191f7183c011a13cce3303e16e18636f8556e1678d5a6533ddf7",
+      "changes": [
+        "ifw-yaml-assessment v0.0.0",
+        "native-gui-assessment v0.0.0"
+      ],
+      "edges": 615,
+      "editorResolutionSha256": "e2a2671ca072addfdfc1348cc31bded3e6c020ee2666004a23ae8ed7d218564e",
+      "lockSha256": "8a6ac15a26cd142977812901f4fa6145463e944dcb4ec3fe6d318d544a897d08",
+      "manifestSha256": "94fe3f084746e056e3d4fdf102e4ae6ab82553ffeb1462c1e6daedf3ee55076a",
+      "packages": 251,
+      "resolutionSha256": "d02a34c0c1cc6c4df18ed53793f359d483ff2385650ddc0bf6341ecb36a31270"
+    },
+    "aarch64-unknown-linux-gnu": {
+      "additionalNoticesSha256": null,
+      "changes": [
+        "ifw-yaml-assessment v0.0.0",
+        "native-gui-assessment v0.0.0"
+      ],
+      "edges": 969,
+      "editorResolutionSha256": "bf8fce93d1eabfe08e47bd75f27420ff03294be826c04410781b4c474ef80733",
+      "lockSha256": "c9d33d5592f40a1b3bd01316e3c620d91dedd169f29b734045b0bdb2190fedf7",
+      "manifestSha256": "4f1cdcbbfad4309d4ee5c4bde20cab6c7a7daeca1b7c3a05bdcdc2c7867c4071",
+      "packages": 339,
+      "resolutionSha256": "41d45613939dcffb33acfc2025a41d1b2b86a053b10b0cfac38dd4a4c6193628"
+    },
+    "x86_64-pc-windows-msvc": {
+      "additionalNoticesSha256": "ef50978f97f0f125d96274376a3114ccc8325f836481aacf029e1e565750b64c",
+      "changes": [
+        "constify v0.0.1",
+        "hdrshot-egui-backend v0.2.0",
+        "ifw-yaml-assessment v0.0.0",
+        "native-gui-assessment v0.0.0",
+        "strength_reduce v0.2.4",
+        "syn v2.0.119"
+      ],
+      "edges": 624,
+      "editorResolutionSha256": "19a722dd7220aa65124d226d5ba632e8e407152b20ceed7c3f4fc6cf9c1a2016",
+      "lockSha256": "59d5c03f7cda9a52ce16c6ac65f6af312abcda1edbd4e51ea75fd1c6c4b92c3f",
+      "manifestSha256": "af9f4035f57e9b05213d78b3d6607b8bbcb1f1f4d24d32e5771ddea6c522bc50",
+      "packages": 255,
+      "resolutionSha256": "5c56083d1fdf2079fc443aa4a67dda3203b4de868bec402aee5d21c146661ad2"
+    },
+    "x86_64-unknown-linux-gnu": {
+      "additionalNoticesSha256": null,
+      "changes": [
+        "ifw-yaml-assessment v0.0.0",
+        "native-gui-assessment v0.0.0"
+      ],
+      "edges": 969,
+      "editorResolutionSha256": "7392994abd71b26696829a19da03de84a1ec8b3b3c570c2f4801bbe511e905f6",
+      "lockSha256": "c9d33d5592f40a1b3bd01316e3c620d91dedd169f29b734045b0bdb2190fedf7",
+      "manifestSha256": "4f1cdcbbfad4309d4ee5c4bde20cab6c7a7daeca1b7c3a05bdcdc2c7867c4071",
+      "packages": 340,
+      "resolutionSha256": "3255d64b5a43b2a90057786628aa5e575e8c74bf4dd9897b49e2109c33baf329"
+    }
+  }
+}

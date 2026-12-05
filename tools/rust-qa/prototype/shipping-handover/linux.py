@@ -1,0 +1,158 @@
+"""Execute the writable .NET handover inside a disposable Linux desktop and network."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import platform
+import runpy
+import ssl
+import subprocess
+from zipfile import ZIP_DEFLATED, ZipFile
+
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[3]
+QA = ROOT / 'tools/rust-qa'
+HOST = runpy.run_path(str(QA / 'instance/flatpak-apphost/check.py'))
+
+
+def run(args):
+    if platform.machine() != 'x86_64':
+        raise RuntimeError('The local prototype requires a native x64 host')
+    release = json.loads((HOST['LAUNCH'].parent / 'release.json').read_bytes())['assets']['linux-x64']
+    bundle = ROOT / 'artifacts/rust/legacy-installer-inputs/v3.0.4' / release['name']
+    signature = ROOT / 'artifacts/rust/shipping-flatpak-launch/signature/3.0.4.commitmeta'
+    key = ROOT / 'packaging/flatpak/repository-signing-key.asc'
+    sha = HOST['sha']
+    if sha(bundle) != release['sha256'] or sha(signature) != HOST['SIGNATURES']['x86_64']:
+        raise ValueError('The release or detached signature differs from its pin')
+    runtime, platform_pin = HOST['deployment'](None)
+    gl, gl_pin = HOST['graphics_deployment'](None)
+    area = args.output.resolve()
+    area.mkdir(mode=0o700, parents=True)
+    worker = args.worker.resolve(strict=True)
+    reader_mounts = []
+    reader_pins = {}
+    deployment_test = args.deployment_switch or args.same_profile
+    if not deployment_test and not args.album_poll and not args.import_profile:
+        dotnet, reader = (p.resolve(strict=True) for p in (args.dotnet, args.reader))
+        reader_pins = dict(readerSha256=sha(reader), dotnetSha256=sha(dotnet))
+        reader_mounts = [(reader.parent, '/reader'), (dotnet, '/runtime/dotnet'),
+                         (dotnet.parent / 'host', '/runtime/host'), (dotnet.parent / 'shared', '/runtime/shared')]
+    test_sources = [HERE / name for name in ('handover.py', 'linux.py', 'linux_desktop.py')]
+    if deployment_test:
+        test_sources += [HERE / 'deployment_switch.py', HERE / 'deployment_lock.py', HERE.parent / 'worker_flow.py']
+    if args.same_profile:
+        test_sources.append(HERE / 'same_profile.py')
+    if args.album_poll:
+        test_sources.append(HERE / 'album_poll.py')
+    if args.import_profile:
+        desktop = args.import_profile.resolve(strict=True)
+        reader_pins['desktopSha256'] = sha(desktop)
+        if args.legacy_stage_worker:
+            previous = args.legacy_stage_worker.resolve(strict=True)
+            digest = sha(previous)
+            if digest != '1010aaa37d4209160dac11985dda4f0fc0751837fd273701e7045abebea85586':
+                raise ValueError('The legacy staging control requires the original 52b44ec Linux x64 package worker')
+            reader_pins['legacyStageWorkerSha256'] = digest
+            reader_mounts.append((previous, '/legacy-stage-worker'))
+        reader_mounts += [(desktop, '/portable/immich-folder-watch'), (worker, '/portable/immich-folder-watch-worker'),
+                          (QA / 'gui', '/gui-qa')]
+        fault_source = HERE / 'import_flush.c'
+        fault_library = area / 'import-flush.so'
+        subprocess.run(['cc', '-shared', '-fPIC', '-Wall', '-Wextra', '-Werror', '-o',
+                        fault_library, fault_source], check=True)
+        reader_pins['flushObserverSha256'] = sha(fault_library)
+        reader_mounts.append((fault_library, '/import-flush.so'))
+        test_sources += [HERE / name for name in ('import_flush.c', 'import_flush.py', 'import_profile.py',
+                                                 'import_desktop.py', 'guided_import.py', 'import_pointer.py',
+                                                 'same_profile.py', 'deployment_switch.py')]
+        if args.repeat_import:
+            test_sources += [HERE / 'repeat_import.py', HERE / 'retired_login.py']
+        if args.desktop_export:
+            test_sources.append(HERE / 'desktop_export.py')
+        test_sources += [HERE.parent / 'worker_flow.py', QA / 'gui/desktop_input.py', QA / 'gui/native.py']
+    test_sources += [HERE.parent / name for name in ('checkpoint.py', 'checkpoint_dates.py', 'checkpoint_deletion.py', 'sync_flow.py')]
+    test_sources += [QA / 'instance/flatpak-apphost' / name for name in ('check.py', 'observe_apphost.py')]
+    test_sources += [HOST['LAUNCH'] / name for name in ('run.py', 'observe.py', 'graphics.py')]
+    test_sources += [QA / 'portal-dialog' / name for name in ('flatpak_fixture.py', 'runtime_pin.py')]
+    test_sources += [QA / 'performance' / name for name in ('linux.py', 'observations.py', 'session.py', 'x11.py', 'worker/second_launch.py')]
+    test_sources += [key, HOST['LAUNCH'].parent / 'release.json']
+    with ZipFile(area / 'source.zip', 'x', compression=ZIP_DEFLATED) as archive:
+        for path in sorted(test_sources):
+            archive.write(path, path.relative_to(ROOT))
+    public_roots = next(Path(path).resolve(strict=True) for path in
+                        (ssl.get_default_verify_paths().cafile, '/etc/ssl/cert.pem', '/etc/ssl/certs/ca-certificates.crt')
+                        if path and Path(path).is_file())
+    inputs = dict(architecture='x86_64', ostree=HOST['COMMITS']['x86_64'], platform=platform_pin,
+                  bundle=release, signature=sha(signature), key=sha(key), glRef=gl_pin['ref'],
+                  glCommit=gl_pin['commit'], glMetadata=gl_pin['metadata_sha256'],
+                  workerSha256=sha(worker), **reader_pins,
+                  outerNamespaces=HOST['namespaces'](), sourceArchiveSha256=sha(area / 'source.zip'),
+                  publicRootsSha256=sha(public_roots), deploymentSwitch=args.deployment_switch,
+                  sameProfile=args.same_profile, albumPoll=args.album_poll, importProfile=bool(args.import_profile),
+                  importFileLogs=args.import_file_logs, ordinaryLaunch=args.ordinary_launch,
+                  guidedImport=args.guided_import, repeatImport=args.repeat_import, desktopExport=args.desktop_export)
+    HOST['save'](area / 'inputs.json', inputs)
+    cmd = HOST['namespace'](area, HOST['LAUNCH'], None)
+    (area / 'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
+    (area / 'etc/group').write_text('root:x:0:\n')
+    private = Path('/tmp/private-flatpak-system')
+    mounts = [(runtime, private / platform_pin['ref'] / platform_pin['commit']),
+              (gl, private / gl_pin['ref'] / gl_pin['commit']), (bundle, '/original.flatpak'),
+              (public_roots, '/trust.pem'), (signature, '/original.commitmeta'), (key, '/public-key.asc'),
+              (QA / 'portal-dialog', '/portal-fixture'), (QA / 'instance/flatpak-apphost', '/apphost-fixture'),
+              (HERE.parent, '/prototype'), (worker, '/worker'), *reader_mounts]
+    cmd[cmd.index('--chdir'):] = [
+        '--uid', '0', '--gid', '0', '--cap-add', 'CAP_SYS_ADMIN', '--cap-add', 'CAP_SETFCAP',
+        '--cap-add', 'CAP_NET_ADMIN', '--dev-bind', '/dev/fuse', '/dev/fuse', '--tmpfs', '/sys',
+        '--dir', '/var/tmp', '--dir', '/tmp/empty-certs', '--setenv', 'SSL_CERT_DIR', '/tmp/empty-certs', '--setenv', 'SSL_CERT_FILE', '/trust.pem', *(a for d in HOST['SYS_DIRS'] for a in ('--dir', d)),
+        *(a for src, dst in mounts for a in ('--ro-bind', str(src), str(dst))),
+        '--setenv', 'FLATPAK_SYSTEM_DIR', str(private), '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
+        '--dir', '/run/user/0', '--setenv', 'XDG_RUNTIME_DIR', '/run/user/0', '--chdir', '/qa',
+        '--', '/usr/bin/python3', '-B', '/prototype/shipping-handover/linux_desktop.py']
+    with (area / 'namespace.log').open('xb') as log:
+        timeout = 360 if args.legacy_stage_worker or args.repeat_import or args.desktop_export else 250
+        subprocess.run(cmd, check=True, timeout=timeout, stdout=log, stderr=subprocess.STDOUT)
+    with ZipFile(area / 'source.zip') as archive:
+        assert all(hashlib.sha256(archive.read(str(p.relative_to(ROOT)))).hexdigest() == sha(p) for p in test_sources)
+    result = json.loads((area / 'result.json').read_bytes())
+    assert result['completed'] and len(result['desktopSessions']) == (1 if args.deployment_switch or args.album_poll else 2)
+    if args.repeat_import == 'updated' and args.ordinary_launch:
+        from repeat_import import verify_login
+        verify_login(result['importProfile'])
+    print(f'{area}: {sha(area / "result.json")}')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    operation = parser.add_mutually_exclusive_group()
+    operation.add_argument('--deployment-switch', action='store_true', help='observe competing deployment locks during a private same-ID Flatpak update')
+    operation.add_argument('--same-profile', action='store_true', help='resume and return an original shipping database across a private Flatpak update')
+    operation.add_argument('--album-poll', action='store_true', help='time a remote album download with the original shipping desktop')
+    operation.add_argument('--import-profile', type=Path, metavar='DESKTOP',
+                           help='import a retired 3.0.4 profile and start the supplied Rust desktop twice under GNOME')
+    parser.add_argument('--import-file-logs', action='store_true',
+                        help='retain the signed desktop daily file and verify Rust logs beside it after import')
+    parser.add_argument('--ordinary-launch', action='store_true',
+                        help='start without a profile argument after import and check activation and recovery')
+    parser.add_argument('--guided-import', action='store_true',
+                        help='perform the first import and resume interrupted publication through the real GNOME editor')
+    parser.add_argument('--repeat-import', choices=('updated', 'blocked-control'),
+                        help='upload in the returned .NET desktop and review its newer generation in the ordinary Rust editor')
+    parser.add_argument('--desktop-export', action='store_true',
+                        help='prepare the return copy in the GNOME editor and consume it in the signed .NET desktop')
+    parser.add_argument('--legacy-stage-worker', type=Path,
+                        help='also resume an unpublished import created by the original 52b44ec package')
+    parser.add_argument('worker', type=Path)
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--dotnet', type=Path)
+    parser.add_argument('--reader', type=Path)
+    args = parser.parse_args()
+    if args.legacy_stage_worker and not args.guided_import:
+        parser.error('--legacy-stage-worker requires --guided-import')
+    if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:
+        parser.error('the import test options require --import-profile DESKTOP')
+    if not (args.deployment_switch or args.same_profile or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
+        parser.error('The writable shipping handover requires --dotnet and --reader')
+    run(args)

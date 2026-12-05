@@ -1,0 +1,69 @@
+"""Compile the product desktop for the local Windows x64 guest using the acquired GUI sources."""
+import json
+import os
+import runpy
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT / 'tools/rust-qa'))
+from gui import source_profile, windows_build
+from gui.startup import vendor
+
+
+def compile_desktop(package, binary, target, env, output, registry_digest, revision):
+    subprocess.run(['cargo', 'build', '--frozen', '--release', '--target', target,
+                    '--manifest-path', str(package / 'Cargo.toml')], cwd=ROOT, env=env, check=True)
+    image = Path(env['CARGO_TARGET_DIR']) / target / 'release' / binary
+    output.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(image, output / image.name)
+    evidence = {'revision': revision, 'target': target,
+                'lockSha256': source_profile.sha(package / 'Cargo.lock'),
+                'sourceSha256': {p.relative_to(package).as_posix(): source_profile.sha(p)
+                                 for p in sorted((package/'src').rglob('*.rs'))},
+                'registryReceiptSha256': registry_digest, 'executableSha256': source_profile.sha(image)}
+    if binary == 'job-notebook.exe':
+        evidence['dependencies'] = runpy.run_path(str(package/'graph.py'))['verify'](target, env)
+    else:
+        shared = ROOT/'rust/desktop-tray'
+        evidence['sharedTraySha256'] = {
+            p.relative_to(shared).as_posix(): source_profile.sha(p)
+            for p in [shared/'Cargo.toml', *sorted((shared/'src').rglob('*.rs'))]}
+    (output/'compiler.json').write_text(json.dumps(evidence, indent=2) + '\n', encoding='utf-8')
+
+
+def main():
+    if os.name != 'nt':
+        raise SystemExit('Run with the native Windows x64 compiler')
+    package = ROOT / 'rust/desktop'
+    gui = ROOT / 'tools/rust-qa/gui'
+    cargo_home = ROOT / 'artifacts/rust/assessment-cache'
+    consumer = ROOT / 'tools/rust-qa/desktop-consumer'
+    output = ROOT / 'artifacts/rust/local-vm-inputs'
+    target = 'x86_64-pc-windows-msvc'
+    subprocess.run([sys.executable, str(gui.parent / 'check-toolchain.py'), target], check=True)
+    reviewed = vendor.locked(gui).items()
+    if any(not vendor.locked(p).items() <= reviewed for p in (package, consumer)):
+        raise ValueError('Desktop dependencies do not match the reviewed GUI source inventory')
+    source_profile.prepare(fetch=True, registry=cargo_home / 'registry')
+    source_profile.validate()
+    acquire = {**os.environ, 'CARGO_HOME': str(cargo_home)}
+    source_profile.fetch_replay_registry(acquire)
+    subprocess.run(['cargo', 'fetch', '--locked', '--manifest-path', str(gui / 'Cargo.toml')],
+                   cwd=ROOT, env=acquire, check=True)
+    with tempfile.TemporaryDirectory(prefix='ifwp-') as tmp:
+        _, env = windows_build.prepare(Path(tmp), acquire, gui / 'Cargo.toml')
+        # Launch from repository root to select only the verified directory source in the private Cargo home.
+        registry_digest = source_profile.sha(Path(tmp) / 'r/registry-sources.json')
+        revision = subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip()
+        compile_desktop(package, 'immich-folder-watch.exe', target, env, output/'prototype-desktop',
+                        registry_digest, revision)
+        compile_desktop(consumer, 'job-notebook.exe', target, env, output/'desktop-consumer',
+                        registry_digest, revision)
+
+
+if __name__ == '__main__':
+    main()

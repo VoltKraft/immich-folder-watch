@@ -1,0 +1,517 @@
+# Connection history in a fresh Windows Server desktop
+
+The supervisor installs the German Windows Server 2025 x64 Desktop Experience
+evaluation from the supplied ISO in a new private directory on the host's
+`/tmp` tmpfs. The guest has two virtual CPUs, 2048 MiB RAM, a standalone
+sparse 42 GiB logical system disk and guest loopback networking. The existing
+[guest slot](../guest_slot.py) covers the entire installation and desktop test.
+
+Use the Windows package and JSON receipt from the double build. From the
+repository root, pass the verified ISO, embedded Python archive, ZIP, receipt
+and a new evidence directory.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence"
+```
+
+The default QCOW2 trial selects image index 2 with compact system files.
+For the [independent desktop check](../../desktop-consumer/README.md), pass
+`--storage encrypted-local` to keep the 42 GiB logical system disk on
+local storage. The supervisor creates an anonymous LUKS-encrypted QCOW2
+file in a new private directory under `/var/tmp` and gives QEMU a fresh key
+through a sealed anonymous file descriptor. This mode requires 51 GiB of
+free local disk space at startup. The guest still has 2048 MiB RAM. Its
+setup DVD and control sockets stay on tmpfs. The supervisor records disk
+allocation, free host resources and cleanup in `installation.json`.
+
+Pass `--storage ram-zstd` to install the same image with normal files on a
+42 GiB logical NBD volume. The host compresses its blocks in memory with
+the nbdkit memory plugin's zstd allocator. This requires a user systemd
+manager with delegated memory, swap and PID controls. The supervisor reads
+the kernel's actual limits before attaching the disk. Its backend service
+has swap disabled and an independent hard physical memory cap of at most
+11.25 GiB. The budget also reserves 4.8 GiB for the host, 2 GiB for the
+guest and 0.75 GiB for QEMU and setup overhead. A separate process checks
+the host every 200 ms and terminates the dedicated guest group below 4.8 GiB
+available host RAM or 3.45 GiB free tmpfs space. Kernel usage, peak,
+memory events and backend teardown are part of the receipt. Use
+`--ram-cap-bytes BYTES` to repeat a previously measured hard limit.
+
+The local trial used the host's nbdkit 1.48.1 and its BSD-3-Clause memory
+plugin. The plugin runs as a separate test process.
+[nbdkit memory plugin reference](https://libguestfs.org/nbdkit-memory-plugin.1.html)
+
+The first local Administrator
+login provisions the embedded Python runtime and registers the interactive
+test task. The supervisor ejects and removes the setup DVD before Windows
+reboots into the local standard `ifw-ui` account. A SYSTEM logon task clears
+the one-time logon password and cached answer files. The observer starts
+after confirming the cleanup and reads its inputs from a separate DVD.
+The [ordinary editor trial](../../prototype/shipping-handover/windows/connection_history_ui.py)
+starts in its Explorer session, opens the session log, waits for an HTTP 503
+outage and recovery, quits and reopens the desktop. It reads the saved rows
+through UI Automation and compares their original timestamps. The QA process
+adds the embedded runtime's directory to its own PATH for VCRUNTIME140.dll.
+Windows Setup maps the answer file's Users group to the local group on the
+German installation. [Microsoft's LocalAccount group reference](https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-useraccounts-localaccounts-localaccount-group)
+
+The supervisor requires at least 12 GiB available host RAM and a 9 GiB
+scratch-disk budget at launch. It samples available RAM and free tmpfs space
+twice per second. It stops upon reaching 4.65 GiB available RAM or 3.35 GiB
+free tmpfs, leaving headroom for the 4.25 GiB and 3 GiB operating reserves.
+The file-size limit also bounds a burst of writes to the system disk. Its
+limit is the smaller of 11.25 GiB and the space available after the tmpfs
+reserve. The installation and trial have a combined 35-minute deadline.
+
+The launcher prints the fresh temporary directory. If the Windows Boot
+Manager pauses on **Windows Setup [EMS Enabled]**, inspect its current
+`screen.ppm` and create an empty `continue-setup` file in that directory to
+send one Return key. The boot image, answer file and generated credentials
+expire with the temporary directory. The nonsecret package and script
+digests go to `inputs.json`, resource samples to `resources.jsonl`, and the
+outcome and measured peak to `installation.json`. A successful GUI run also
+returns its JSON over the virtual serial port. The supervisor records the
+UI result before shutdown. Installation completion also requires a normal
+helper exit and a QMP guest-shutdown event.
+
+After the standard account confirms that the credential medium is gone,
+`python3 -B console.py SCRATCH snapshot` captures the current display on
+the second private QMP Unix socket. `click X Y` addresses the original
+pixel coordinates and `key alt-tab` selects a window through Windows.
+
+If the connection-history observer exits with an error, inspect `observer-failure-N.json`
+while the supervisor continues to enforce the resource limits. After correcting
+the four observer inputs in the checkout, create an empty `retry-ui` file in
+the printed scratch directory within four minutes. Each retry mounts a
+uniquely labeled read-only DVD of just those inputs, whose hashes are
+recorded separately. The standard user runs up to four total attempts with
+the original packaged binaries and a fresh synthetic profile per attempt.
+
+## First launch with a private Immich server
+
+Pass `--storage ram-zstd --trial real-immich` to the same installer to run
+the first-launch trial on a fresh NTFS desktop. It places one generated
+PNG on the read-only job DVD and saves its matching host copy as
+`NEW_EVIDENCE/sample.png`. The two packaged executables and every observer
+input are bound to the DVD manifest. The ordinary standard-account session
+checks the manifest before starting the editor.
+
+Connect the [host peer](../../prototype/shipping-handover/windows/first_launch_peer.py)
+to the additional private serial socket as soon as the installer prints its
+scratch directory and `immich.sock` exists:
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/first_launch_peer.py \
+  "$scratch/immich.sock" "$new_evidence/sample.png" "$peer_output"
+```
+
+The guest's COM3 handshake signals that the standard account has finished
+setup. Once the host has checked its resource reserve and started its private
+Immich 3.4.2 instance, it releases the waiting observer. Windows uses a
+loopback listener for the product API connection. COM2 still serves the
+separate guest-shutdown request. The host peer stays connected until QEMU
+exits. A fresh guest READY after an observer retry starts another private
+server for that attempt. If the peer itself has exited, verify its cleanup
+and connect a new peer with its own output directory before mounting the
+corrected observer medium.
+
+Compare the peer's original and album after both editor exits with the
+guest's saved asset ID, original bytes, NTFS identity and transfer time.
+The reopened Overview must show one unchanged file. Keep the final host
+server report with the guest's `result.json` and `installation.json`.
+
+### First upload over HTTPS with Windows trust
+
+Start the same fresh desktop with `--storage ram-zstd --trial real-immich-https`.
+When the [HTTPS observer](../../prototype/shipping-handover/windows/https_first.py)
+is ready, create an empty `load-observer` file in the installer's private
+scratch directory. Wait for `observerDiscSha256` in `inputs.json`, then
+start the host peer with the same socket, sample PNG and output arguments
+as above.
+
+The supervisor generates a one-day CA and a server certificate for
+`localhost` in tmpfs. The DVD carries its public root and the TLS endpoint's
+leaf certificate and key. The CA's signing key is discarded before the DVD
+is mounted. The standard account first attempts Save and apply with the
+HTTP exception off. The host checks its request count and empty Immich
+library before acknowledging the refusal. The guest then adds the public
+root to its own Windows certificate store and retries through the ordinary
+editor. The test removes its root after the restart check. The serial relay
+connects the loopback TLS endpoint to the isolated Immich container.
+
+Compare the two editor launches and guest TLS report with the host's
+`untrusted.json`, `upload.json` and `restart.json`. Check the photo,
+album, NTFS identity and transfer time across restart. The guest and the
+read-only test DVDs expire with the supervisor's private storage.
+
+### Upload an original video over HTTPS
+
+Use the [shared video generator](../../prototype/video_sample.py) to create the
+synthetic 1280 × 720, 150-frame MP4. Pass that same file and keep its sibling
+`video.json` for both desktop trials.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial real-immich-video --storage ram-zstd --video "$media/prototype-camera.mp4"
+```
+
+Use `load-observer` as in the photo trial. Once the verified DVD is mounted,
+connect the video peer from another terminal.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/video_peer.py \
+  "$scratch/immich.sock" "$new_evidence/prototype-camera.mp4" "$new_evidence/immich"
+```
+
+The guest checks four 32 KiB round trips over its private COM3 connection
+before opening the editor. If their total exceeds 2.1 seconds, it sends
+each real data chunk through a 32 KiB file on the dedicated 8 MiB RAM-backed
+USB disk. The guest flushes the file and reports its digest and index over
+COM3. The host reads only the verified preallocated extent, validates that
+digest and acknowledges it before the guest overwrites the slot.
+On the faster serial path the chunk bytes travel directly in COM3 frames.
+The host prepares this test volume with dosfstools 4.2 and mtools 4.0.50,
+separate GPL-3.0-or-later command-line tools. The HTTPS trial uses the host
+OpenSSL CLI to issue the test certificates. The portable Windows package
+contains the editor and worker from the double build.
+The guest holds the first multipart chunk at its TLS listener until the
+Overview shows the filename and upload progress. The peer sends the real
+request body to Immich incrementally, acknowledges each ordered chunk,
+and matches the multipart digest and embedded original before returning the
+server's response. The video-specific multipart limit is 8 MiB. The usual
+API and serial frame limits still apply to every other request. After each
+editor exit it verifies the server's `VIDEO` type, asset ID, album and complete
+original against the guest's NTFS file and persisted mapping. Read the
+per-attempt `probe.json`, `stream.json` and `server.json` with the guest's
+`result.json` and `installation.json`.
+
+## Three folder modes
+
+Start a fresh desktop and use one standard-account profile for Upload all,
+Upload new and a named bidirectional mirror against private Immich 3.4.2.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial three-folders --storage ram-zstd
+```
+
+In another terminal, set `scratch` to the private directory printed by the
+supervisor. When the [desktop observer](../../prototype/shipping-handover/windows/three_folders.py)
+is ready, create an empty `load-observer` file in that directory. The host
+hashes the packaged binaries, seven scripts and five local test photos
+and attaches the read-only DVD. The two photos published to the mirror
+are staged separately on the host. Once `inputs.json` records all seven
+photo digests and `observerDiscSha256`, connect the host peer.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/three_folder_peer.py \
+  "$scratch/immich.sock" "$new_evidence"
+```
+
+The standard-account session releases the host peer over COM3. The host checks
+the RAM reserve before creating the isolated server. The editor connects to
+guest loopback and the peer forwards its HTTP requests to that server.
+The host checks the uploads, original downloads, bytes, IDs and album membership
+against the NTFS snapshots before stopping, while paused, after resuming,
+on a new live arrival and after an ordinary desktop restart. A retry in the
+same guest starts with a fresh server and profile. Each server attempt has
+its own directory under `immich`. Compare its six phase receipts and
+`server.json` with the guest's `result.json`. Check the project's container,
+network and volume cleanup in `cleanup.json` and the guest shutdown in
+`installation.json`.
+
+## Guided switch from installed WPF and return
+
+Use the fresh 2 GiB desktop to exercise the installed 3.0.4 application, its
+removal, the portable editor's guided profile switch and the return to WPF.
+From the repository root, reuse the ISO, embedded Python and Rust ZIP/receipt
+arguments above:
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial guided-handover --storage ram-zstd \
+  --msi artifacts/rust/legacy-installer-inputs/v3.0.4/immich-folder-watch-3.0.4-win-x64.msi \
+  --powershell artifacts/rust/local-windows-server-2025-x64/tool-inputs/PowerShell-7.7.0-win-x64.zip
+```
+
+The host verifies the MSI against the recorded release digest and places it
+on its own permanently read-only DVD. The Windows provisioning account installs
+the release with Windows Installer. The standard account runs the installed WPF
+and packaged Rust applications in its Explorer session. When the [observer](../../prototype/shipping-handover/windows/fresh_guided.py)
+is ready, create an empty `load-observer` file in the installer's printed
+scratch directory. The supervisor hashes the sources listed in
+[guided-observer.json](guided-observer.json) and inserts the complete job DVD.
+It records the package, PowerShell and disc digests in `inputs.json`.
+The guest checks each member before proceeding. Its HTTP peer uses guest
+loopback. This trial has a 50-minute upper bound.
+
+The standard observer closes all product processes before requesting ordinary
+uninstall and reinstall. A SYSTEM task checks two fixed marker filenames in
+order. It ignores their contents, uses the pinned release DVD and records
+the Windows Installer exit, product state, installed executable digest, MSI
+log digest and Authenticode status in the administrator-owned runtime
+directory. The session sends the three MSI receipts separately over COM1,
+followed by the original UTF-8 bytes from the desktop observer. The host
+checks the MSI records against the observer's copies. This preserves the
+seven fractional digits of the account clock in each transfer record.
+
+### Recover the imported database after a write is interrupted
+
+Use the guided-handover command above with `--storage encrypted-local` and
+`--hot-journal-control "$zip_05fbacc" "$receipt_05fbacc" artifacts/rust/rw03-mapping-interruption/ea8b464`.
+After the first Rust upload and editor shutdown, a separate SQLite process
+updates a mapping in the private import, flushes uncommitted pages to NTFS and
+is terminated. The observer checks the changed database, published rollback
+journal and a copy recovered independently with SQLite. The earlier worker
+must refuse twice and preserve both files. Reopening the Rust editor must
+recover the original mapping rows and account clock, retain the two interrupted
+files and preserve the original database and photo file identities.
+
+The reinstalled WPF application reads the checkpoint, uploads a third photo
+and reopens it without repeating the transfer. In the same guest, both packaged
+workers then open copies of four recorded interruptions and a freshly
+interrupted NTFS database with several published journal headers. Compare each
+recovery with SQLite, the initial checkpoint, a new upload and the following
+restart in the returned `native-com1-result.json`. The two packaged workers,
+the original capture hashes and the uploaded bytes are recorded in the result.
+
+Add `--hot-space-control "$zip_1b217e4" "$receipt_1b217e4"` to compare a
+failed recovery copy on a separate 32 MiB NTFS removable volume. The host
+formats a new file under its private tmpfs and writes a random marker. The
+guest checks the removable drive type, filesystem, label, size and marker
+before reserving space. Each worker receives a private copy of the same
+interrupted database and a 224 KiB configuration. With about 128 KiB free,
+check the two failed attempts, their unfinished backup files and both original
+database files. Release the reservation and reopen the same profile twice.
+The first start uploads one photo and the second must preserve its transfer
+clock. The returned `boundedRecoverySpace` record contains the remaining
+space, generation contents, native file identity and both package revisions.
+An observer retry resumes the successful guided phases on the same NTFS
+volume. Read the native startup, import, transfer and return results together
+with the installation receipt, guest shutdown and RAM-disk cleanup.
+
+### Second import after a WPF transfer
+
+### Prepare the WPF return in Settings
+
+Use the guided-handover command above with `--trial guided-return` and a new
+evidence directory. The private peer refuses a new photo from an upload-new
+folder. Use the ordinary editor to prepare the return copy, verify the refusal,
+then allow that photo and repeat from the same window. Compare the two files
+in the displayed directory with the sealed generation. Reinstall WPF in the
+guest, reopen the exported pair, transfer one further photo and restart WPF.
+
+### Repeat the import after WPF transfers
+
+Use the same command with `--trial guided-repeat` and a new evidence
+directory. This runs the entire first switch and return on a fresh NTFS
+volume. After WPF uploads the third photo and quits, the standard account
+requests one final uninstall of the original MSI. Only the read-only setup
+medium selects this additional `remove-again` stage during provisioning.
+The host verifies all four MSI operations against the guest's serial records.
+Follow the [second guided import](../../prototype/shipping-handover/windows/README.md#import-again-after-returning-to-wpf)
+to compare the original Rust profile, the WPF account clock and the next
+upload across another ordinary Rust restart.
+
+To check a large album mirror on the same NTFS guest, pass
+`--album-control PREVIOUS_PACKAGE PREVIOUS_RECEIPT` with `--trial guided-repeat`.
+Use the double-built `5b4bdbe` package for the control. After completing the
+desktop switch, the standard account starts each packaged worker on separate
+synthetic 512- and 513-directory mirrors. The supervisor compares the
+reported worker revisions and digests, and saves
+`large-album-directories-previous.json` and `large-album-directories-current.json`.
+
+### Compare a large filtered sync folder on NTFS
+
+Run the current Windows x64 package through the second guided import, then
+compare its worker with the double-built `87319f0` package in the same standard
+account. The encrypted local disk keeps the guest at 2048 MiB RAM.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial guided-repeat --storage encrypted-local --msi "$shipping_msi" --powershell "$powershell_zip" \
+  --sync-inventory-control "$previous_windows_package" "$previous_windows_receipt"
+```
+
+Supply the observer DVD as for the guided import. The
+[worker comparison](../../prototype/large_sync_inventory.py) counts 100,000
+and 100,001 entries before scanning each fresh profile. At the larger size
+the current worker must upload and download the two originals, preserve the
+mappings after an interrupted remote inventory and reopen without a repeat
+transfer. A subsequent local deletion must wait for a complete inventory
+before trashing the mapped photo. The previous worker must reproduce its
+original refusal. Each fixture and its NTFS temporary directory are removed.
+
+The host checks the job nonce, both packaged worker hashes and the exact
+guided desktop receipt over COM1. Find the per-worker results in
+`large-sync-inventory-previous.json` and `large-sync-inventory-current.json`.
+Check `inventoryComparisonAccepted`, normal guest shutdown and scratch cleanup
+in `installation.json`. Use a separate run for the 512-directory album comparison.
+
+## Album membership changed while Windows was offline
+
+Use the fresh encrypted local disk with the German Server 2025 x64 ISO,
+the archived Python runtime and the two verified portable packages.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$current_zip" "$current_receipt" "$new_output" \
+  --trial offline-membership --storage encrypted-local \
+  --membership-control "$zip_76d04ef" "$receipt_76d04ef"
+```
+
+In the standard account the [portable comparison](../../prototype/cold_album_membership.py)
+reopens two named albums after removing one membership on a private HTTP
+peer. It also checks a replaced local file, a recreated album, a profile
+from the previous worker, an incomplete inventory and a restored membership.
+For a locally uploaded photo it stops the watcher immediately after the album
+assignment. It compares both workers again after changing the membership.
+The [257-photo comparison](../../prototype/large_album_unassign.py) downloads
+the last photo in a second batch, stops the worker and changes its album
+membership. The next worker recovers that original and retains the other 256.
+The [desktop observer](offline_membership_ui.py) quits the ordinary editor
+and waits for its watcher to exit before changing the membership. On the
+next launch it reads the visible Overview, the recovery file's NTFS identity,
+the surviving local copy and its mapping.
+
+Compare `result.json` with `native-com1-result.json`. The report records both
+worker hashes, the job nonce, the album and asset IDs, and the original file
+hashes. The `desktop` section contains the two Overview reports, editor and
+watcher process IDs, and the recovery path relative to the first folder.
+Verify guest shutdown and disk, key and scratch cleanup in `installation.json`.
+
+## Interrupt a local album recovery
+
+Run the packaged x64 worker and its 5ec834d control in the same disposable
+NTFS standard account. Use the same ISO, Python runtime and encrypted local
+storage as the offline membership trial.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$current_zip" "$current_receipt" "$new_output" \
+  --storage encrypted-local --trial membership-interruption \
+  --membership-control "$zip_5ec834d" "$receipt_5ec834d"
+```
+
+The [guest observer](membership_interruption.py) reads the old worker's own
+tombstone through SQLite. It terminates the child scan when that row becomes
+visible. If the file has already moved, the observer applies just the three
+observed tombstone values to a second, previously synchronized profile. That
+profile retains its own original NTFS objects, account clock and membership
+history. The report identifies the actual process exit and which state each
+packaged worker reopened. The old worker receives the original ID from the
+duplicate upload and re-adds it to the album.
+
+The upgrade also compares the most recent recovery database with the original
+two synchronized rows and account clock. With their saved membership records
+available, the candidate must recover the same NTFS file. A separate profile
+retains the backup but has its two-slot membership history taken aside before
+restart. That case checks for a visible filename-specific failure and
+preservation of the local photo and remote membership across two scans.
+
+For the corrected release the private HTTP peer pauses the original response
+while the observer reserves a SQLite writer. The test stops the watcher after
+its pending record exists and the original file is still in place. In a second
+profile it releases the reservation and stops the watcher when the original
+leaves the mirror. If the watcher has already committed, the observer restores
+the previously saved pending record and synchronized row and retains the actual
+moved file. Compare `sourceMode`, `atProcessExit` and `afterCut` for the
+precise boundary reached. Both subsequent scans use the packaged worker.
+Check the recorded file identities, surviving album, account clock, original
+responses and all mutating HTTP requests. Compare the guest's complete COM1
+payload with the parsed result and check guest shutdown and resource release
+in `installation.json`.
+
+To check the installed WPF profile switch in the same standard account, use
+`--trial guided-handover --storage encrypted-local --membership-control "$zip_5ec834d" "$receipt_5ec834d"`
+and the pinned `--msi` and `--powershell` inputs from the guided switch above.
+Create `load-observer` as for the original guided job. After the WPF handover,
+the worker uses separate temporary profiles. Compare the original
+COM1 reports `native-com1-membership.json` and `native-com1-result.json`
+against their hashes in `installation.json`, then run
+`verify_fresh_handover.py` on the guided result.
+
+The paired run also exercises `album_unassign.py --case occupied-recovery-cleared`.
+It blocks the private recovery directory, observes the filename-specific
+error, and frees the destination in the same watcher. Check its ordinary
+Stop, readable checkpoint, recovered NTFS file and next startup in
+`refusedMove` inside the membership report.
+Each `membership-trace-N.json` records the size and header digest of each
+SQLite companion immediately after the selected process ends and before a
+cold scan. Stopped-state reads use a copy of the complete SQLite family.
+
+### Replay the interrupted Windows SQLite commit
+
+To compare the actual database and journal retained from the `7de7cdf`
+Windows run, add the following arguments to the guided handover with
+`--membership-control`. Use the original `7de7cdf` ZIP and package
+receipt as the first two arguments. The last argument is the preserved
+`checks/windows-guided-handover/native-after-move-sqlite` directory.
+
+```sh
+--rollback-control "$zip_7de7cdf" "$receipt_7de7cdf" "$capture_directory"
+```
+
+The standard account runs the [worker comparison](../../prototype/rollback_recovery.py)
+on fresh NTFS copies. Compare the previous worker's two startup refusals
+with the current worker's first two scans, the upload of one new photo
+and a fourth scan. `rollbackReplay` in `native-com1-membership.json`
+contains the worker identities, logical database digests and transfer
+counts. The separate live interruption trial records which part of the
+commit the process reached. Its completed control also scans the original
+profile twice and a copy twice.
+
+### Check a saved connection with a detached folder
+
+Run the standalone Desktop Experience installer with the usual ISO, embedded
+Python, candidate ZIP, package receipt and a new result directory. Select
+`--trial offline-connection --storage encrypted-local --connection-control "$zip_b6435a0" "$receipt_b6435a0"`.
+Load the observer DVD using the same `load-observer` marker as the guided test.
+The [standard-account observer](offline_connection_ui.py) presses **Check
+saved connection** while the original watcher runs and its watched
+directory is unavailable. The trial first attempts to rename the directory.
+If NTFS refuses that operation, it removes its own temporary SUBST drive
+letter and reattaches the same directory. Check `mediaDetach` for the
+method, Win32 error and directory identity on return. The observer reads
+the configured source back from the saved profile and records its
+availability before detachment, during the checks and after reattachment
+in `ui.configuredSource`. It compares an accepted account with a denied
+key at the same loopback server, restores the directory, uploads
+one photo and reopens the editor to verify its asset ID and transfer time.
+The paired [worker comparison](../../prototype/offline_connection_check.py)
+runs the previous and current workers on separate private profiles.
+The complete native report is in `native-com1-result.json`.
+
+### Upload interval and batch size on Windows x64
+
+Run `--trial guided-handover` with the release MSI and PowerShell inputs above.
+Add `--batch-control OLD_PACKAGE OLD_RECEIPT` from the archived `0b2bb7c`
+Windows package. After the ordinary switch and return to WPF, the disposable
+standard user watches a private NTFS folder with a batch size of three and a
+16-second interval. Compare the archived worker, the candidate worker,
+the candidate's visible Overview and the reinstalled WPF desktop. Each run
+uploads a single waiting photo, a full batch and another waiting photo.
+Check the recorded HTTP times, five mappings, transfer clock and a cold
+restart. The Rust runs also request a manual scan while the watcher is stopped.
+The WPF run restores the verified handover profile before the guest shuts down.
+
+### Interrupted creation of a fresh NTFS profile
+
+Run `--trial guided-handover --first-start-control OLD_PACKAGE OLD_RECEIPT`
+with the original Windows package at `86e5544` and the MSI/PowerShell inputs
+above. Before WPF creates its donor, run the packaged editor twice without
+arguments in the standard account. Check its empty folder list and the same
+configuration, database and marker in the account's default LocalAppData
+profile. Retain that disposable profile before the import trial.
+The standard desktop then performs the installed WPF round trip, observes
+the ordinary workers during profile creation, then uses a separate 32 MiB NTFS
+volume. A filler leaves 24 KiB available for each first start. The guest records
+the error, file sizes and NTFS identities, releases the space and opens the
+candidate profile twice in the ordinary Windows editor. Compare its visible
+empty folder list, one new upload and the saved history on the next scan.
+The former worker's unfinished profile is retained during both refusal checks.

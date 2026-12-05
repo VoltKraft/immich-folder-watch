@@ -1,0 +1,2043 @@
+//! Media reconciliation for an admitted settings and storage session.
+//! Media operations always start at the held watch root. Stored paths only select rows.
+use crate::storage_session::StorageSession;
+use ifw_http::{AccessHttp, UploadInfo};
+use ifw_legacy::{EntryStatus, TransferDirection, timestamp::UtcTicks};
+use ifw_persistence::{
+    config_yaml::RuntimeConfig,
+    repair_json::RawEntry,
+    repair_model::ValidatedEntry,
+    worker::{MappingReadBudget, MappingSource, MappingWrite, Receipt, StorageHandle, SubmitError},
+};
+use safe_fs::{Directory, EntryKind, VerifiedFile};
+use std::{
+    cell::Cell,
+    collections::{HashMap, HashSet},
+    ffi::OsStr,
+    io,
+    num::NonZeroU64,
+    path::{Component, Path, PathBuf},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::{Duration, Instant, SystemTime},
+};
+
+mod albums;
+mod filter;
+use filter::Filter;
+mod layout_receipt;
+mod membership;
+mod moves;
+mod overlapping_uploads;
+mod pending;
+mod removal;
+pub use pending::{JournalTransition, PendingApproval, PendingUploadEdit, prepare_saved_uploads};
+pub use removal::AlbumRemovalHistory;
+mod reconcile;
+mod rename_moves;
+mod repairs;
+mod upload_peers;
+mod watch;
+pub use watch::WatchSources;
+#[cfg(test)]
+mod tests;
+
+const DEBOUNCE: Duration = Duration::from_millis(750);
+/// Shipping interval for revisiting remote albums in the running watcher.
+pub const ALBUM_POLL_INTERVAL: Duration = Duration::from_secs(10);
+// The shipping worker revisits synchronized upload inbox entries at its five-second sweep.
+const CLEANUP_RETRY_INTERVAL: Duration = Duration::from_secs(5);
+const SCAN_LIMIT: usize = 100_000;
+const READ_ONE: MappingReadBudget = MappingReadBudget {
+    max_rows: 1,
+    max_bytes: 1 << 20,
+};
+
+/// Completed attempts and currently known work for a single transfer operation.
+#[derive(Clone, Copy, Debug)]
+pub struct TransferCounts {
+    pub direction: TransferDirection,
+    pub processed: usize,
+    pub total: usize,
+}
+
+/// The current media request and its position in the ordered candidate list.
+/// A candidate may already be synchronized or become ineligible before transfer.
+pub struct ActiveTransfer<'a> {
+    pub direction: TransferDirection,
+    pub path: &'a Path,
+    pub position: usize,
+    pub candidates: usize,
+    pub operation: TransferCounts,
+}
+
+/// Called once the worker has committed a transfer's mapping and account clock.
+pub enum CompletedTransfer<'a> {
+    Uploaded {
+        path: &'a Path,
+        album: &'a str,
+        asset_id: Option<&'a str>,
+    },
+    Downloaded {
+        path: &'a Path,
+        asset_id: &'a str,
+    },
+}
+
+/// Live requests and committed results are independent. In particular a request
+/// can finish successfully before a changed local mapping prevents its commit.
+#[derive(Clone, Copy)]
+pub struct TransferObserver<'a> {
+    pub progress: &'a (dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
+    pub completed: &'a (dyn Fn(CompletedTransfer<'_>) + Sync),
+}
+
+impl<'a> TransferObserver<'a> {
+    fn progress_only(progress: &'a (dyn Fn(Option<ActiveTransfer<'_>>) + Sync)) -> Self {
+        Self {
+            progress,
+            completed: &|_| {},
+        }
+    }
+}
+
+struct CandidateProgress<'a> {
+    observer: TransferObserver<'a>,
+    position: usize,
+    candidates: usize,
+    operation: TransferCounts,
+}
+
+impl CandidateProgress<'_> {
+    async fn transfer<T>(
+        &self,
+        direction: TransferDirection,
+        path: &Path,
+        request: impl std::future::Future<Output = T>,
+    ) -> T {
+        (self.observer.progress)(Some(ActiveTransfer {
+            direction,
+            path,
+            position: self.position,
+            candidates: self.candidates,
+            operation: self.operation,
+        }));
+        let result = request.await;
+        (self.observer.progress)(None);
+        result
+    }
+}
+
+#[derive(Debug, Default)]
+pub struct ScanReport {
+    pub uploaded: usize,
+    pub downloaded: usize,
+    pub unchanged: usize,
+    pub pending: usize,
+    pub failed: usize,
+    /// Upload or local inventory failures from a full pass not repeated by an album poll.
+    pub unchecked_upload_failures: usize,
+    pub errors: Vec<String>,
+    upload_errors_start: usize,
+    layout_blocked: bool,
+    pub operation: Option<TransferCounts>,
+    pub sync_error: Option<String>,
+    /// A consequence of an incomplete inventory, shown when there is no underlying error to report.
+    deferred_error: Option<String>,
+    /// The latest deadline of an individual file first seen busy, including
+    /// the stability check after its read handle becomes available.
+    pub readiness_deadline: Option<Instant>,
+    /// Next full local inventory needed for a recorded upload with unfinished cleanup.
+    pub cleanup_deadline: Option<Instant>,
+    /// Next album pass needed to check the destination of a refused download.
+    pub download_space_deadline: Option<Instant>,
+    /// Full inventory at which an undersized upload queue becomes eligible.
+    pub upload_batch_deadline: Option<Instant>,
+    /// Ready uploads waiting only for the configured batch size or interval.
+    pub waiting_for_upload_batch: usize,
+    /// Latest stability check for a readable new or changed file in this inventory.
+    batch_debounce_until: Option<Instant>,
+}
+
+impl ScanReport {
+    pub fn album_and_upload_errors(&self) -> (&[String], &[String]) {
+        self.errors.split_at(self.upload_errors_start)
+    }
+
+    fn wait_until(&mut self, deadline: Instant) {
+        self.readiness_deadline = Some(
+            self.readiness_deadline
+                .map_or(deadline, |old| old.max(deadline)),
+        );
+    }
+
+    fn revisit_cleanup(&mut self, due: Instant) {
+        self.cleanup_deadline = Some(self.cleanup_deadline.map_or(due, |old| old.min(due)));
+    }
+
+    fn revisit_download_space(&mut self, due: Instant) {
+        self.download_space_deadline =
+            Some(self.download_space_deadline.map_or(due, |old| old.min(due)));
+    }
+
+    fn error(&mut self, path: &Path, error: &str) {
+        self.sync_error = Some(format!("{}: {error}", path.display()));
+        self.report_failure(path, error);
+    }
+
+    fn deferred(&mut self, path: &Path, reason: &str) {
+        self.deferred_error = Some(format!("{}: {reason}", path.display()));
+        self.report_failure(path, reason);
+    }
+
+    fn report_failure(&mut self, path: &Path, error: &str) {
+        self.failed += 1;
+        if self.errors.len() < 100 {
+            self.errors.push(format!("{}: {error}", path.display()));
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Fingerprint {
+    size: u64,
+    modified: UtcTicks,
+}
+
+impl Fingerprint {
+    fn read(file: &VerifiedFile) -> io::Result<Self> {
+        Self::from_metadata(&file.metadata()?)
+    }
+
+    fn from_metadata(metadata: &std::fs::Metadata) -> io::Result<Self> {
+        #[cfg(target_os = "linux")]
+        let modified = UtcTicks::from_linux_mtime(metadata);
+        #[cfg(windows)]
+        let modified = {
+            let utc = safe_fs::WindowsWriteTime::from_metadata(metadata)?;
+            UtcTicks::from_windows_utc(utc.file_time, utc.date, utc.time, utc.milliseconds)
+        };
+        Ok(Self {
+            size: metadata.len(),
+            modified: modified.map_err(io::Error::other)?,
+        })
+    }
+}
+
+fn utc(time: SystemTime) -> io::Result<UtcTicks> {
+    let nanos = match time.duration_since(SystemTime::UNIX_EPOCH) {
+        Ok(value) => value.as_nanos() as i128,
+        Err(before) => -(before.duration().as_nanos() as i128),
+    };
+    let seconds = i64::try_from(nanos.div_euclid(1_000_000_000)).map_err(io::Error::other)?;
+    let fraction = nanos.rem_euclid(1_000_000_000) as u32;
+    UtcTicks::from_unix_time(seconds, fraction - fraction % 100).map_err(io::Error::other)
+}
+
+#[derive(Clone, Debug)]
+enum State {
+    Waiting {
+        due: Instant,
+        attempts: u32,
+        baseline_only: bool,
+    },
+    Done,
+    Initial,
+    Failed(String),
+    CleanupPending {
+        due: Instant,
+        attempts: u32,
+        error: String,
+    },
+}
+
+impl State {
+    fn retry_cleanup(
+        report: &mut ScanReport,
+        delay: Duration,
+        attempts: u32,
+        error: String,
+    ) -> Self {
+        let due = Instant::now() + delay;
+        report.revisit_cleanup(due);
+        Self::CleanupPending {
+            due,
+            attempts,
+            error,
+        }
+    }
+}
+
+struct Observation {
+    fingerprint: Fingerprint,
+    state: State,
+    from_previous_session: bool,
+    queued: Option<QueuedUpload>,
+}
+
+#[derive(Clone, Copy)]
+struct QueuedUpload {
+    modified: UtcTicks,
+    sequence: NonZeroU64,
+    waited_for_edit: bool,
+}
+
+struct Unreadable {
+    since: Instant,
+    baseline_only: bool,
+}
+
+fn readiness_error(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted
+    ) || (error.kind() == io::ErrorKind::PermissionDenied && error.raw_os_error().is_some())
+        || (cfg!(windows) && matches!(error.raw_os_error(), Some(32 | 33)))
+}
+
+fn media_read_error(path: &Path, error: &io::Error) -> String {
+    if cfg!(target_os = "linux")
+        && matches!(error.raw_os_error(), Some(38 | 95))
+        && std::env::var_os("XDG_RUNTIME_DIR")
+            .is_some_and(|dir| path.starts_with(Path::new(&dir).join("doc")))
+    {
+        return format!(
+            "{error}. This Documents portal could not provide a protected media read. \
+             The worker needs shared file locks. In the unpacked desktop, select the original folder directly."
+        );
+    }
+    error.to_string()
+}
+
+struct Source {
+    stop_requested: Arc<AtomicBool>,
+    resume_scope: pending::Token,
+    membership_error: Option<String>,
+    path: PathBuf,
+    mapping: MappingSource,
+    root: Option<Directory>,
+    root_path: PathBuf,
+    baseline: bool,
+    ready_timeout: Duration,
+    unreadable: HashMap<PathBuf, Unreadable>,
+    upload_new: bool,
+    sync: bool,
+    sync_ready: bool,
+    sync_inventory_complete: bool,
+    blocked: HashSet<PathBuf>,
+    removal_guards: HashSet<PathBuf>,
+    removal_replacements: HashMap<PathBuf, removal::Replacement>,
+    former_album_paths: HashSet<PathBuf>,
+    layout_journal: Option<layout_receipt::Journal>,
+    former_album_cursor: usize,
+    confirmed: HashMap<PathBuf, moves::ConfirmedLocal>,
+    rename_index: rename_moves::Index,
+    #[cfg(windows)]
+    rename_events: Option<safe_fs::watch::RenameWindow>,
+    albums: ifw_persistence::worker::AlbumSession,
+    folders: Option<albums::Folders>,
+    folder_handles_limited: bool,
+    rebaseline_album_folders: bool,
+    server_folders: HashMap<String, PathBuf>,
+    flat_album_id: Option<String>,
+    flat_album_in_inventory: bool,
+    missing_since: HashMap<PathBuf, Instant>,
+    album_names: HashMap<PathBuf, Option<String>>,
+    // Keep the names paired with the last directory observations until a
+    // complete album listing can establish a change to those directories.
+    suspended_album_names: Option<HashMap<PathBuf, Option<String>>>,
+    delete_after: bool,
+    recursive: bool,
+    album: String,
+    filter: Filter,
+    files: HashMap<PathBuf, Observation>,
+}
+
+struct Candidate {
+    others: Vec<overlapping_uploads::Member>,
+    /// A plain matching mapping checked during this pass's batch-size count.
+    already_unchanged: bool,
+    source: usize,
+    relative: PathBuf,
+    fingerprint: Fingerprint,
+    attempts: u32,
+    queued: Option<QueuedUpload>,
+    eligible_at: Instant,
+    inventory_order: usize,
+    cleanup_due: Option<Instant>,
+    baseline_only: bool,
+    pending_stamp: Option<(pending::Key, pending::Token)>,
+    from_previous_session: bool,
+}
+
+impl Candidate {
+    fn needs_upload_batch(&self, target: &overlapping_uploads::Target) -> bool {
+        !self.baseline_only
+            && self.cleanup_due.is_none()
+            && target.matching(self.fingerprint).is_none()
+    }
+
+    fn retain_place(&self, next: &mut NonZeroU64) -> io::Result<QueuedUpload> {
+        if let Some(queued) = self.queued {
+            return Ok(queued);
+        }
+        let sequence = *next;
+        *next = sequence
+            .checked_add(1)
+            .ok_or_else(|| io::Error::other("upload queue sequence exhausted"))?;
+        Ok(QueuedUpload {
+            modified: self.fingerprint.modified,
+            sequence,
+            waited_for_edit: false,
+        })
+    }
+
+    fn sort_timestamp(&self) -> UtcTicks {
+        self.queued
+            .map_or(self.fingerprint.modified, |q| q.modified)
+    }
+
+    fn admission_order(&self) -> (u64, Instant, usize, usize) {
+        (
+            self.queued.map_or(u64::MAX, |q| q.sequence.get()),
+            self.eligible_at,
+            self.source,
+            self.inventory_order,
+        )
+    }
+}
+
+struct UploadBatchWindow {
+    interval: Duration,
+    deadline: Option<Instant>,
+    waiting: usize,
+    gave_debounce_grace: bool,
+}
+
+pub struct UploadWorker {
+    stop_requested: Arc<AtomicBool>,
+    pending_uploads: Option<pending::Journal>,
+    membership: Option<pending::Journal>,
+    removals: Option<pending::Journal>,
+    removal_history: Option<AlbumRemovalHistory>,
+    layout_journal: Option<layout_receipt::Journal>,
+    storage: StorageHandle,
+    account: String,
+    sources: Vec<Source>,
+    upload_roots: overlapping_uploads::Roots,
+    next_upload_sequence: NonZeroU64,
+    resume_batch_at: Option<Instant>,
+    oldest_first: bool,
+    comparison_cursor: usize,
+    failed_downloads: Vec<reconcile::FailedDownload>,
+    last_operation: Option<TransferCounts>,
+    last_error: Option<(TransferDirection, String)>,
+    pending_upload_count: usize,
+    last_upload_failures: usize,
+    continued_upload: Option<(usize, Option<String>)>,
+    batch: usize,
+    batch_window: Option<UploadBatchWindow>,
+    retries: u32,
+    base_delay: Duration,
+    cleanup_sweeps: bool,
+}
+
+impl UploadWorker {
+    pub fn new(
+        config: &RuntimeConfig,
+        account: &str,
+        storage: &StorageSession,
+    ) -> io::Result<Self> {
+        if account != storage.account_scope() {
+            return Err(io::Error::other(
+                "active storage belongs to another account",
+            ));
+        }
+        let settings = config.settings();
+        if settings.scheduling_errors().next().is_some() {
+            return Err(io::Error::other("invalid watch or retry schedule"));
+        }
+        let stop_requested = Arc::new(AtomicBool::new(false));
+        let mut sources = Vec::new();
+        let sync_sources = settings
+            .watch
+            .sources
+            .iter()
+            .filter(|s| s.sync_mode() == "sync")
+            .count();
+        for source in &settings.watch.sources {
+            let path = PathBuf::from(&source.path);
+            if !path.is_absolute() {
+                return Err(io::Error::other("expected the resolved runtime watch root"));
+            }
+            let mapping = storage
+                .mapping_source(&source.path)
+                .map_err(io::Error::other)?;
+            let text = mapping.text_profile().rules();
+            sources.push(Source {
+                stop_requested: Arc::clone(&stop_requested),
+                membership_error: None,
+                resume_scope: {
+                    use sha2::{Digest, Sha256};
+                    Sha256::digest(serde_json::to_vec(source)?).into()
+                },
+                root_path: path.clone(),
+                path,
+                mapping,
+                root: None,
+                baseline: false,
+                ready_timeout: Duration::from_secs(
+                    settings.watch.file_ready_timeout_seconds as u64,
+                ),
+                unreadable: HashMap::new(),
+                upload_new: source.sync_mode() == "uploadNew",
+                sync: source.sync_mode() == "sync",
+                sync_ready: false,
+                sync_inventory_complete: false,
+                blocked: HashSet::new(),
+                removal_guards: HashSet::new(),
+                removal_replacements: HashMap::new(),
+                former_album_paths: HashSet::new(),
+                layout_journal: None,
+                former_album_cursor: 0,
+                confirmed: HashMap::new(),
+                rename_index: rename_moves::Index::new(sync_sources),
+                #[cfg(windows)]
+                rename_events: None,
+                albums: storage.albums().clone().with_native_directories(),
+                folders: None,
+                folder_handles_limited: false,
+                rebaseline_album_folders: false,
+                server_folders: HashMap::new(),
+                flat_album_id: None,
+                flat_album_in_inventory: false,
+                missing_since: HashMap::new(),
+                album_names: HashMap::new(),
+                suspended_album_names: None,
+                recursive: if source.sync_mode() == "sync" {
+                    source.album_name().is_empty()
+                } else {
+                    source.include_subdirectories()
+                },
+                delete_after: source.sync_mode() != "sync" && source.delete_after_upload(),
+                album: source.album_name().to_owned(),
+                filter: Filter::new(
+                    text,
+                    source.extensions(),
+                    source.exclude_file_names(),
+                    source.exclude_directories(),
+                ),
+                files: HashMap::new(),
+            });
+        }
+        Ok(Self {
+            stop_requested,
+            pending_uploads: None,
+            membership: None,
+            removals: None,
+            removal_history: None,
+            layout_journal: None,
+            storage: storage.handle(),
+            account: account.to_owned(),
+            upload_roots: overlapping_uploads::Roots::new(&sources),
+            next_upload_sequence: NonZeroU64::MIN,
+            resume_batch_at: None,
+            sources,
+            oldest_first: settings.watch.transfer_order() == "oldestFirst",
+            comparison_cursor: 0,
+            failed_downloads: Vec::new(),
+            last_operation: None,
+            last_error: None,
+            pending_upload_count: 0,
+            last_upload_failures: 0,
+            continued_upload: None,
+            batch: settings.watch.max_batch_size as usize,
+            batch_window: None,
+            retries: settings.retry.max_attempts as u32,
+            base_delay: Duration::from_millis(settings.retry.base_delay_milliseconds as u64),
+            cleanup_sweeps: true,
+        })
+    }
+
+    /// A finite manual scan attempts local cleanup once per recorded transfer.
+    /// A later manual scan or watcher can retry from the committed mapping.
+    pub fn disable_cleanup_sweeps(&mut self) {
+        self.cleanup_sweeps = false;
+    }
+
+    /// In continuous monitoring, dispatch ready uploads when the queue is full
+    /// or the configured interval elapses. The first interval starts after
+    /// startup reconciliation. Manual scans and exports drain immediately.
+    pub fn enable_upload_batching(&mut self, interval: Duration) {
+        self.batch_window = Some(UploadBatchWindow {
+            interval,
+            deadline: None,
+            waiting: 0,
+            gave_debounce_grace: false,
+        });
+    }
+
+    /// Run on the application worker thread. Each pass observes new and changed
+    /// files and handles one batch after debounce, rechecking the same open file.
+    pub async fn scan(&mut self, http: &AccessHttp<'_>) -> io::Result<ScanReport> {
+        self.scan_with_progress(http, &|_| {}).await
+    }
+
+    /// Finish an in-flight upload and leave the remaining observed files for the next start.
+    pub fn stop_signal(&self) -> Arc<AtomicBool> {
+        self.stop_requested.clone()
+    }
+
+    /// The ordinary prototype calls this only after admitting its private profile and
+    /// acquiring its single writer. An installed .NET profile cannot grant this access.
+    pub fn resume_uploads(
+        &mut self,
+        directory: Directory,
+        path: &Path,
+        profile_id: &[u8; 32],
+    ) -> io::Result<()> {
+        let named = self
+            .sources
+            .iter()
+            .filter(|s| s.sync && !s.album.is_empty())
+            .map(|s| s.resume_scope)
+            .collect::<HashSet<_>>();
+        if !named.is_empty() {
+            self.removals = Some(pending::Journal::open_removals(
+                directory.clone(),
+                path,
+                profile_id,
+                &self.account,
+            )?);
+            match pending::Journal::open_memberships(
+                directory.clone(),
+                path,
+                profile_id,
+                &self.account,
+            ) {
+                Ok(mut journal) => {
+                    journal.retain_sources(&named);
+                    self.membership = Some(journal);
+                }
+                Err(error) => {
+                    if let Some(source) = self
+                        .sources
+                        .iter_mut()
+                        .find(|s| named.contains(&s.resume_scope))
+                    {
+                        source.membership_error = Some(error.to_string());
+                    }
+                }
+            }
+        }
+        if cfg!(target_os = "linux") {
+            let journal =
+                layout_receipt::Journal::new(directory.clone(), profile_id, &self.account);
+            for source in &mut self.sources {
+                source.layout_journal = Some(journal.clone());
+            }
+            self.layout_journal = Some(journal);
+        }
+        let mut journal = pending::Journal::open(directory, path, profile_id, &self.account)?;
+        journal.retain_sources(
+            &self
+                .sources
+                .iter()
+                .filter(|s| s.upload_new)
+                .map(|s| s.resume_scope)
+                .collect(),
+        );
+        self.pending_uploads = Some(journal);
+        Ok(())
+    }
+
+    fn layout_ready(&self, report: &mut ScanReport) -> bool {
+        if let Some(journal) = &self.layout_journal
+            && let Err(error) = journal.recover(&self.sources, &self.storage)
+        {
+            report.error(Path::new("Album migration"), &error.to_string());
+            report.upload_errors_start = report.errors.len();
+            report.layout_blocked = true;
+            return false;
+        }
+        true
+    }
+
+    /// Observe live requests independently of the durable result of the scan.
+    pub async fn scan_with_progress(
+        &mut self,
+        http: &AccessHttp<'_>,
+        observer: &(dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
+    ) -> io::Result<ScanReport> {
+        self.scan_observed(http, TransferObserver::progress_only(observer))
+            .await
+    }
+
+    /// Run a full pass and deliver each completed transfer before moving to the next file.
+    pub async fn scan_observed(
+        &mut self,
+        http: &AccessHttp<'_>,
+        observer: TransferObserver<'_>,
+    ) -> io::Result<ScanReport> {
+        let mut report = ScanReport::default();
+        if !self.layout_ready(&mut report) {
+            return Ok(report);
+        }
+        let claimed = self.sync_downloads(http, &mut report, observer).await;
+        if report.layout_blocked {
+            return Ok(report);
+        }
+        report.upload_errors_start = report.errors.len();
+        let pending_pulls = report.pending;
+        let failed_pulls = report.failed;
+        if let Some(error) = report.sync_error.take() {
+            self.last_error = Some((TransferDirection::Download, error));
+        } else if report.downloaded != 0
+            || self
+                .last_error
+                .as_ref()
+                .is_some_and(|(origin, _)| *origin == TransferDirection::Download)
+        {
+            self.last_error = None;
+        }
+        let report = self.scan_uploads(http, report, observer, &claimed).await?;
+        self.pending_upload_count = report.pending - pending_pulls;
+        self.last_upload_failures = report.failed - failed_pulls;
+        Ok(report)
+    }
+
+    /// Reconcile the current album inventories without collecting or flushing the upload queue.
+    pub async fn poll_albums(
+        &mut self,
+        http: &AccessHttp<'_>,
+        observer: &(dyn Fn(Option<ActiveTransfer<'_>>) + Sync),
+    ) -> ScanReport {
+        self.poll_albums_observed(http, TransferObserver::progress_only(observer))
+            .await
+    }
+
+    /// Reconcile the current album inventories with per-transfer observation.
+    pub async fn poll_albums_observed(
+        &mut self,
+        http: &AccessHttp<'_>,
+        observer: TransferObserver<'_>,
+    ) -> ScanReport {
+        let mut report = ScanReport::default();
+        if !self.layout_ready(&mut report) {
+            return report;
+        }
+        self.sync_downloads(http, &mut report, observer).await;
+        report.upload_errors_start = report.errors.len();
+        report.pending += self.pending_upload_count;
+        report.waiting_for_upload_batch = self.batch_window.as_ref().map_or(0, |w| w.waiting);
+        report.unchecked_upload_failures = self.last_upload_failures;
+        report.operation = self.last_operation;
+        if report.sync_error.is_none()
+            && let Some((TransferDirection::Upload, error)) = &self.last_error
+        {
+            report.sync_error = Some(error.clone());
+        }
+        report.sync_error = report.sync_error.or(report.deferred_error.take());
+        report
+    }
+
+    #[cfg(test)]
+    async fn scan_with(&mut self, http: &impl UploadRemote) -> io::Result<ScanReport> {
+        self.scan_uploads(
+            http,
+            ScanReport::default(),
+            TransferObserver::progress_only(&|_| {}),
+            &HashMap::new(),
+        )
+        .await
+    }
+
+    fn ready_upload(&self, candidate: &Candidate) -> bool {
+        !candidate.baseline_only
+            && candidate.cleanup_due.is_none()
+            && overlapping_uploads::Target::select(&self.storage, &self.sources, candidate)
+                .is_ok_and(|target| candidate.needs_upload_batch(&target))
+    }
+
+    fn can_flush_uploads(&self, ready: &mut [Candidate]) -> bool {
+        let Some(window) = &self.batch_window else {
+            return true;
+        };
+        if window.deadline.is_some_and(|due| Instant::now() >= due) {
+            return true;
+        }
+        // The inventory includes unchanged mappings and uploadNew baselines.
+        // Only look up enough rows to establish that a real batch is ready.
+        if ready.len() < self.batch {
+            return false;
+        }
+        let mut count = 0;
+        for item in ready {
+            if self.stop_requested.load(Ordering::Acquire) {
+                break;
+            }
+            if item.baseline_only || item.cleanup_due.is_some() {
+                continue;
+            }
+            let Ok(target) =
+                overlapping_uploads::Target::select(&self.storage, &self.sources, item)
+            else {
+                continue;
+            };
+            if let Some(row) = target.matching(item.fingerprint) {
+                item.already_unchanged = !target.delete_after
+                    && item.others.is_empty()
+                    && self.sources[item.source]
+                        .album_for(&item.relative)
+                        .is_ok_and(|album| album == row.album_name);
+            } else {
+                count += 1;
+                if count == self.batch {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
+    fn retain_upload_place(&mut self, candidate: &Candidate) -> io::Result<()> {
+        if candidate.queued.is_none() && !candidate.baseline_only && candidate.cleanup_due.is_none()
+        {
+            let observed = self.sources[candidate.source]
+                .files
+                .get_mut(&candidate.relative)
+                .expect("inventory owns this candidate");
+            observed.queued = Some(candidate.retain_place(&mut self.next_upload_sequence)?);
+        }
+        Ok(())
+    }
+
+    async fn scan_uploads(
+        &mut self,
+        http: &impl UploadRemote,
+        mut report: ScanReport,
+        observer: TransferObserver<'_>,
+        claimed: &HashMap<PathBuf, usize>,
+    ) -> io::Result<ScanReport> {
+        let mut ready = Vec::new();
+        let mut pause_batch = self.resume_batch_at.is_some_and(|due| Instant::now() < due);
+        let mut inventoried = vec![false; self.sources.len()];
+        let incomplete_sync = self
+            .sources
+            .iter()
+            .any(|s| s.sync && !s.sync_inventory_complete);
+        let (_, guarded_peers) = reconcile::GuardedAlbums::conflicts(&self.sources);
+        for (index, source) in self.sources.iter_mut().enumerate() {
+            if guarded_peers.contains(&index) {
+                report.deferred(&source.path, "another configured source has a disputed Linux album directory; overlapping source temporarily paused");
+                continue;
+            }
+            if source.sync && !source.sync_ready {
+                continue;
+            }
+            // An unavailable source also hides physical overlap through aliases or mounts.
+            // Resume destructive inbox work as soon as every sync inventory is available.
+            if source.delete_after && incomplete_sync {
+                report.deferred(
+                    &source.path,
+                    "sync inventory is incomplete; upload and local removal deferred",
+                );
+                continue;
+            }
+            if let Err(error) = source.collect(
+                &self.storage,
+                index,
+                &mut ready,
+                &mut report,
+                self.pending_uploads.as_mut(),
+            ) {
+                if error.kind() == io::ErrorKind::Interrupted
+                    && self.stop_requested.load(Ordering::Acquire)
+                {
+                    break;
+                }
+                report.error(&source.path, &error.to_string());
+            } else {
+                inventoried[index] = true;
+            }
+        }
+        if let Some(journal) = &mut self.pending_uploads {
+            journal.save()?;
+        }
+        if let Some(error) = report.sync_error.take() {
+            self.last_error = Some((TransferDirection::Upload, error));
+        }
+        // A newly pulled path may also be visible through another configured root.
+        let guards = reconcile::GuardedAlbums::observe(&self.sources);
+        let mut guarded_paths = HashSet::new();
+        let mut guarded_files = HashSet::new();
+        for source in &self.sources {
+            for relative in &source.removal_guards {
+                guarded_paths.insert(source.destination_key(relative));
+                if let Some(identity) = relative
+                    .file_name()
+                    .and_then(|leaf| source.parent(relative).ok()?.file_identity(leaf).ok())
+                {
+                    guarded_files.insert(identity.to_bytes());
+                }
+            }
+        }
+        ready.retain(|item| {
+            let source = &self.sources[item.source];
+            let path = source.destination_key(&item.relative);
+            !guarded_paths.contains(&path)
+                && (guarded_files.is_empty()
+                    || item
+                        .relative
+                        .file_name()
+                        .and_then(|leaf| {
+                            source.parent(&item.relative).ok()?.file_identity(leaf).ok()
+                        })
+                        .is_some_and(|id| !guarded_files.contains(&id.to_bytes())))
+                && claimed.get(&path).is_none_or(|owner| *owner == item.source)
+                && guards.permits(source, item.source, &item.relative)
+        });
+        self.upload_roots
+            .admit(&self.sources, &inventoried, &mut ready);
+        ready.sort_by(|left, right| {
+            let modified = left.sort_timestamp().cmp(&right.sort_timestamp());
+            (left.attempts != 0 || left.cleanup_due.is_some())
+                .cmp(&(right.attempts != 0 || right.cleanup_due.is_some()))
+                // In a small batch, a perpetually locked file may be due again
+                // before all other cleanup retries have had their turn.
+                .then(left.cleanup_due.cmp(&right.cleanup_due))
+                .then(if self.oldest_first {
+                    modified
+                } else {
+                    modified.reverse()
+                })
+                .then_with(|| left.admission_order().cmp(&right.admission_order()))
+        });
+        let mut transfers = 0;
+        let flush_uploads = self.can_flush_uploads(&mut ready);
+        let mut mappings_reusable = true;
+        let mut queued_after_flush = false;
+        let candidates = ready.len();
+        let continuation = self.continued_upload.take();
+        let continuing = continuation.is_some();
+        let mut show_upload = continuing;
+        let (processed, mut error_message) = continuation.unwrap_or_default();
+        let mut operation = TransferCounts {
+            direction: TransferDirection::Upload,
+            processed,
+            total: processed.saturating_add(candidates),
+        };
+        let mut deferred = false;
+        for (index, candidate) in ready.into_iter().enumerate() {
+            if self.stop_requested.load(Ordering::Acquire) {
+                report.pending += candidates - index;
+                break;
+            }
+            if pause_batch || transfers >= self.batch {
+                if self.batch_window.is_some() && flush_uploads && !queued_after_flush {
+                    queued_after_flush = self.ready_upload(&candidate);
+                }
+                self.retain_upload_place(&candidate)?;
+                deferred = true;
+                report.pending += 1;
+                continue;
+            }
+            // Once an upload, repair or album assignment can have changed
+            // state, reselect subsequent mappings at their actual turn.
+            let target = (!mappings_reusable || !candidate.already_unchanged)
+                .then(|| {
+                    overlapping_uploads::Target::select(&self.storage, &self.sources, &candidate)
+                })
+                .transpose();
+            let selected = target.as_ref().ok().and_then(Option::as_ref);
+            if !flush_uploads && selected.is_some_and(|t| candidate.needs_upload_batch(t)) {
+                self.retain_upload_place(&candidate)?;
+                report.pending += 1;
+                report.waiting_for_upload_batch += 1;
+                continue;
+            }
+            let cleanup_retry = self.cleanup_sweeps
+                && (candidate.cleanup_due.is_some()
+                    || selected.is_some_and(|t| {
+                        t.delete_after
+                            && t.matching(candidate.fingerprint)
+                                .is_some_and(|entry| entry.direction == TransferDirection::Upload)
+                    }));
+            let source = &mut self.sources[candidate.source];
+            let progress = CandidateProgress {
+                observer,
+                position: index + 1,
+                candidates,
+                operation,
+            };
+            let result = match target {
+                Ok(None) => Ok(Outcome::Unchanged),
+                Ok(Some(target)) => {
+                    mappings_reusable = false;
+                    process(
+                        http,
+                        &self.storage,
+                        &self.account,
+                        self.membership.as_mut(),
+                        source,
+                        &candidate,
+                        target,
+                        &progress,
+                    )
+                    .await
+                }
+                Err(error) => Err(error),
+            };
+            if !candidate.baseline_only
+                && let Some((key, _)) = &candidate.pending_stamp
+                && matches!(&result, Ok(Outcome::Uploaded(_) | Outcome::Unchanged))
+                && let Some(journal) = &mut self.pending_uploads
+            {
+                journal.forget(key);
+            }
+            if !matches!(result, Ok(Outcome::ChangedBeforeUpload(_))) {
+                operation.processed = operation.processed.saturating_add(1);
+            }
+            // A pass containing only already synchronized mappings is idle.
+            show_upload |= !matches!(&result, Ok(Outcome::Unchanged | Outcome::Initial));
+            let observation = source
+                .files
+                .get_mut(&candidate.relative)
+                .expect("inventory owns this candidate");
+            observation.queued = None;
+            match result {
+                Ok(Outcome::Initial) => {
+                    observation.state = State::Initial;
+                    report.unchanged += 1;
+                }
+                Ok(Outcome::Unchanged) => {
+                    observation.state = State::Done;
+                    report.unchanged += 1;
+                }
+                Ok(Outcome::Uploaded(cleanup_error)) => {
+                    report.uploaded += 1;
+                    transfers += 1;
+                    observation.state = if let Some(reason) = cleanup_error {
+                        report.error(&source.path.join(&candidate.relative), &reason);
+                        error_message.clone_from(&report.sync_error);
+                        if self.cleanup_sweeps {
+                            State::retry_cleanup(&mut report, CLEANUP_RETRY_INTERVAL, 0, reason)
+                        } else {
+                            State::Failed(reason)
+                        }
+                    } else {
+                        State::Done
+                    };
+                }
+                Ok(Outcome::ChangedBeforeUpload(fingerprint)) => {
+                    let due = Instant::now() + DEBOUNCE;
+                    observation.fingerprint = fingerprint;
+                    let mut attempts = 0;
+                    if !cleanup_retry && candidate.cleanup_due.is_none() {
+                        let mut queued = candidate.retain_place(&mut self.next_upload_sequence)?;
+                        // Let a stable edit finish at its selected slot after a
+                        // fresh inventory. A writer still changing the file
+                        // after this one interval must let other uploads pass.
+                        if !queued.waited_for_edit {
+                            queued.waited_for_edit = true;
+                            self.resume_batch_at = Some(due);
+                            pause_batch = true;
+                        }
+                        queued_after_flush = true;
+                        observation.queued = Some(queued);
+                        attempts = candidate.attempts;
+                    }
+                    observation.state = State::Waiting {
+                        due,
+                        attempts,
+                        baseline_only: false,
+                    };
+                    report.wait_until(due);
+                    report.pending += 1;
+                    deferred = true;
+                }
+                Ok(Outcome::ChangedAfterUpload) => {
+                    transfers += 1;
+                    observation.state = State::Waiting {
+                        due: Instant::now() + DEBOUNCE,
+                        attempts: 0,
+                        baseline_only: false,
+                    };
+                    report.pending += 1;
+                }
+                Err(error) => {
+                    transfers += 1;
+                    report.error(&source.path.join(&candidate.relative), &error.message);
+                    error_message.clone_from(&report.sync_error);
+                    let attempt = candidate.attempts + 1;
+                    if error.retry && attempt < self.retries {
+                        let delay = self
+                            .base_delay
+                            .saturating_mul(1u32 << (attempt - 1).min(30))
+                            .min(Duration::from_secs(30));
+                        if cleanup_retry {
+                            observation.state =
+                                State::retry_cleanup(&mut report, delay, attempt, error.message);
+                        } else {
+                            observation.state = State::Waiting {
+                                due: Instant::now() + delay,
+                                attempts: attempt,
+                                baseline_only: candidate.baseline_only,
+                            };
+                            report.pending += 1;
+                        }
+                    } else if cleanup_retry {
+                        observation.state = State::retry_cleanup(
+                            &mut report,
+                            CLEANUP_RETRY_INTERVAL,
+                            0,
+                            error.message,
+                        );
+                    } else {
+                        observation.state = State::Failed(error.message);
+                    }
+                }
+            }
+        }
+        if candidates != 0 && show_upload {
+            self.last_operation = Some(operation);
+            if let Some(error) = &error_message {
+                self.last_error = Some((TransferDirection::Upload, error.clone()));
+            } else if matches!(self.last_error, Some((TransferDirection::Upload, _))) {
+                self.last_error = None;
+            }
+        }
+        if deferred || (continuing && report.waiting_for_upload_batch != 0) {
+            self.continued_upload = Some((operation.processed, error_message));
+        }
+        if let Some(window) = &mut self.batch_window {
+            let now = Instant::now();
+            if window.deadline.is_none() || (flush_uploads && !queued_after_flush) {
+                // A periodic-only source may first reveal a file on the flush
+                // tick itself. Finish that inventory's stability check once;
+                // subsequent arrivals or edits cannot extend the same tick.
+                let grace = report.batch_debounce_until.filter(|_| {
+                    transfers == 0
+                        && !window.gave_debounce_grace
+                        && window.deadline.is_some_and(|due| due <= now)
+                });
+                window.gave_debounce_grace = grace.is_some();
+                window.deadline = Some(grace.unwrap_or_else(|| now + window.interval));
+            }
+            window.waiting = report.waiting_for_upload_batch;
+            report.upload_batch_deadline = window
+                .deadline
+                .filter(|due| *due > now || !flush_uploads || window.gave_debounce_grace);
+        }
+        if let Some(journal) = &mut self.pending_uploads {
+            journal.save()?;
+        }
+        self.finish_membership_pass(&mut report);
+        report.operation = self.last_operation;
+        report.sync_error = self
+            .last_error
+            .as_ref()
+            .map(|(_, e)| e.clone())
+            .or(report.deferred_error.take());
+        Ok(report)
+    }
+}
+
+enum InventoryLimit<'a> {
+    Bounded(Cell<usize>),
+    Mirror {
+        stop: &'a AtomicBool,
+        remaining_files: Cell<usize>,
+    },
+    UntilStopped(&'a AtomicBool),
+    FinalUploadNew,
+}
+
+fn check_inventory_stop(stop: &AtomicBool) -> io::Result<()> {
+    if stop.load(Ordering::Acquire) {
+        Err(io::Error::new(
+            io::ErrorKind::Interrupted,
+            "upload inventory stopped",
+        ))
+    } else {
+        Ok(())
+    }
+}
+
+impl InventoryLimit<'_> {
+    fn charge(&self) -> io::Result<()> {
+        match self {
+            Self::Bounded(remaining) => remaining.set(
+                remaining
+                    .get()
+                    .checked_sub(1)
+                    .ok_or_else(|| io::Error::other("directory enumeration limit reached"))?,
+            ),
+            Self::UntilStopped(stop) | Self::Mirror { stop, .. } => {
+                return check_inventory_stop(stop);
+            }
+            Self::FinalUploadNew => {}
+        }
+        Ok(())
+    }
+}
+
+impl Source {
+    fn collect(
+        &mut self,
+        storage: &StorageHandle,
+        index: usize,
+        ready: &mut Vec<Candidate>,
+        report: &mut ScanReport,
+        journal: Option<&mut pending::Journal>,
+    ) -> io::Result<()> {
+        let root = self.held_root()?;
+        let mut inventory = HashMap::new();
+        let mut inventory_order = 0;
+        let limit = if self.sync {
+            // Discovery streams excluded names. Only matching files occupy
+            // the mirror's local candidate inventory.
+            InventoryLimit::Mirror {
+                stop: &self.stop_requested,
+                remaining_files: Cell::new(SCAN_LIMIT),
+            }
+        } else {
+            InventoryLimit::UntilStopped(&self.stop_requested)
+        };
+        self.inventory(
+            &root,
+            Path::new(""),
+            0,
+            &limit,
+            &mut |path, fingerprint| {
+                inventory.insert(path, (inventory_order, fingerprint));
+                inventory_order += 1;
+            },
+            report,
+        )?;
+        if !self.sync
+            && (!self.baseline || self.files.keys().any(|path| !inventory.contains_key(path)))
+        {
+            self.forget_missing(storage, &root, &inventory)?;
+        }
+        let now = Instant::now();
+        self.files.retain(|path, _| inventory.contains_key(path));
+        self.unreadable
+            .retain(|path, _| inventory.contains_key(path));
+        let mut journal = journal.filter(|_| self.upload_new);
+        let root_id = journal
+            .as_ref()
+            .map(|_| root.directory_identity())
+            .transpose()?;
+        if let (Some(journal), Some(root_id)) = (journal.as_deref_mut(), root_id) {
+            journal.retain_inventory(
+                &self.resume_scope,
+                root_id,
+                inventory.keys().map(PathBuf::as_path),
+            );
+        }
+        for (relative, (inventory_order, fingerprint)) in inventory {
+            if self.album_binding(&relative) == Some(None) {
+                continue;
+            }
+            let initial = !self.baseline && self.upload_new;
+            let key = root_id.map(|id| pending::key(&self.resume_scope, id, &relative));
+            let fingerprint = match fingerprint {
+                Ok(value) => value,
+                Err(error) => {
+                    if !initial
+                        && !self.unreadable.contains_key(&relative)
+                        && !self.files.contains_key(&relative)
+                        && let (Some(journal), Some(key)) = (journal.as_deref_mut(), key)
+                    {
+                        match self.pending_stamp(&root, &relative) {
+                            Ok(stamp) => journal.remember(key, stamp)?,
+                            Err(e) => report.error(
+                                &self.path.join(&relative),
+                                &format!("could not preserve pending upload for restart: {e}"),
+                            ),
+                        }
+                    }
+                    let wait = self
+                        .unreadable
+                        .entry(relative.clone())
+                        .or_insert(Unreadable {
+                            since: now,
+                            baseline_only: initial,
+                        });
+                    if readiness_error(&error)
+                        && now.duration_since(wait.since) < self.ready_timeout
+                    {
+                        report.pending += 1;
+                        report.wait_until(wait.since + self.ready_timeout);
+                    } else if readiness_error(&error) {
+                        report.error(
+                            &self.path.join(relative),
+                            &format!("file readiness timed out: {error}"),
+                        );
+                    } else {
+                        let path = self.path.join(relative);
+                        report.error(&path, &media_read_error(&path, &error));
+                    }
+                    continue;
+                }
+            };
+            let mut baseline_only = if let Some(wait) = self.unreadable.remove(&relative) {
+                report.wait_until(now + DEBOUNCE);
+                wait.baseline_only
+            } else {
+                initial
+            };
+            if self.blocked.contains(&self.path_key(&relative)) {
+                continue;
+            }
+            let previous = self.files.get(&relative);
+            let changed = previous.is_some_and(|old| old.fingerprint != fingerprint);
+            let waiting = previous.is_some_and(|o| {
+                !o.from_previous_session
+                    && matches!(
+                        o.state,
+                        State::Waiting {
+                            baseline_only: false,
+                            ..
+                        }
+                    )
+            });
+            let mut from_previous_session = false;
+            if (previous.is_none() || changed || waiting)
+                && let (Some(journal), Some(key)) = (journal.as_deref_mut(), key)
+            {
+                let saved = journal.entries.get(&key).copied();
+                if !baseline_only || saved.is_some() {
+                    match self.pending_stamp(&root, &relative) {
+                        Ok(current) if baseline_only => {
+                            if saved == Some(current) {
+                                baseline_only = false;
+                                from_previous_session = true;
+                            } else {
+                                journal.forget(&key);
+                            }
+                        }
+                        Ok(current) => journal.remember(key, current)?,
+                        Err(e) => {
+                            report.error(
+                                &self.path.join(&relative),
+                                &format!("could not verify pending upload for restart: {e}"),
+                            );
+                            if baseline_only && saved.is_some() {
+                                self.unreadable.insert(
+                                    relative,
+                                    Unreadable {
+                                        since: now,
+                                        baseline_only: true,
+                                    },
+                                );
+                                continue;
+                            }
+                        }
+                    }
+                }
+            }
+            let observed = self
+                .files
+                .entry(relative.clone())
+                .or_insert_with(|| Observation {
+                    fingerprint,
+                    from_previous_session,
+                    queued: None,
+                    state: State::Waiting {
+                        due: now + DEBOUNCE,
+                        attempts: 0,
+                        baseline_only,
+                    },
+                });
+            if observed.fingerprint != fingerprint {
+                observed.fingerprint = fingerprint;
+                observed.from_previous_session = false;
+                // A duplicate does not replace an admitted request, but the
+                // current bytes must settle again before using that place.
+                let attempts = match (&observed.state, observed.queued) {
+                    (State::Waiting { attempts, .. }, Some(_)) => *attempts,
+                    _ => 0,
+                };
+                observed.state = State::Waiting {
+                    due: now + DEBOUNCE,
+                    attempts,
+                    baseline_only: false,
+                };
+            }
+            let (attempts, baseline_only, eligible_at, cleanup_due) = match &observed.state {
+                State::Waiting {
+                    due,
+                    attempts,
+                    baseline_only,
+                } if now >= *due => (*attempts, *baseline_only, *due, None),
+                State::CleanupPending { due, attempts, .. } if now >= *due => {
+                    (*attempts, false, *due, Some(*due))
+                }
+                State::CleanupPending { due, error, .. } => {
+                    report.report_failure(&self.path.join(relative), error);
+                    report.revisit_cleanup(*due);
+                    continue;
+                }
+                State::Waiting {
+                    due,
+                    attempts,
+                    baseline_only,
+                } => {
+                    report.pending += 1;
+                    if *attempts == 0 && !baseline_only {
+                        report.batch_debounce_until = Some(
+                            report
+                                .batch_debounce_until
+                                .map_or(*due, |old| old.max(*due)),
+                        );
+                    }
+                    continue;
+                }
+                State::Failed(error) => {
+                    report.report_failure(&self.path.join(relative), error);
+                    continue;
+                }
+                State::Done | State::Initial => {
+                    report.unchanged += 1;
+                    continue;
+                }
+            };
+            ready.push(Candidate {
+                others: Vec::new(),
+                already_unchanged: false,
+                source: index,
+                relative,
+                fingerprint,
+                attempts,
+                queued: observed.queued,
+                eligible_at,
+                inventory_order,
+                baseline_only,
+                cleanup_due,
+                pending_stamp: key.and_then(|k| journal.as_ref()?.entries.get(&k).map(|s| (k, *s))),
+                from_previous_session: observed.from_previous_session,
+            });
+        }
+        self.baseline = true;
+        Ok(())
+    }
+
+    fn pending_stamp(&self, root: &Directory, relative: &Path) -> io::Result<pending::Token> {
+        let parent = self.parent(relative)?;
+        let name = relative
+            .file_name()
+            .ok_or_else(|| io::Error::other("invalid upload filename"))?;
+        let root = root.directory_identity()?;
+        if let Ok(observed) = parent.observe_child_file(name) {
+            return Ok(pending::stamp(
+                root,
+                observed.identity(),
+                observed.change_stamp()?,
+            ));
+        }
+        let file = parent.open_file(name)?;
+        Ok(pending::stamp(root, file.identity(), file.change_stamp()?))
+    }
+
+    fn held_root(&mut self) -> io::Result<Directory> {
+        let current = Directory::open_root(&self.path)?;
+        if let Some(held) = &self.root {
+            if !held.same_directory(&current)? {
+                return Err(io::Error::other("configured watch root changed identity"));
+            }
+        } else {
+            let spelling = std::fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
+            self.root_path = self.path_key(&spelling);
+            if !self.check_root(&current)? {
+                return Err(io::Error::other(
+                    "configured watch root changed during admission",
+                ));
+            }
+            self.root = Some(current);
+        }
+        Ok(self.root.as_ref().expect("watch root was admitted").clone())
+    }
+
+    fn album_binding(&self, relative: &Path) -> Option<Option<&str>> {
+        let parent = relative.parent()?;
+        let folder = parent.components().next()?;
+        self.album_names
+            .get(&self.path_key(Path::new(folder.as_os_str())))
+            .map(|name| name.as_deref())
+            .or_else(|| self.suspended_album_names.as_ref().map(|_| None))
+    }
+
+    fn album_for(&self, relative: &Path) -> Result<String, Failure> {
+        if self.sync
+            && self.album.is_empty()
+            && relative.components().count() > 1
+            && let Some(name) = relative.components().next()
+        {
+            let key = Path::new(name.as_os_str());
+            return match self.album_binding(relative) {
+                Some(Some(name)) => Ok(name.to_owned()),
+                Some(None) => Err(reconcile::problem(
+                    "the album directory has no unique verified binding",
+                )),
+                None => Ok(key.to_string_lossy().into_owned()),
+            };
+        }
+        Ok(self.album.clone())
+    }
+
+    /// Dropping a mapping in either upload mode only changes this account's
+    /// SQLite rows. Recheck actual absence so changing a filter or recursion
+    /// preference cannot discard a still-present mapping.
+    fn forget_missing<T>(
+        &self,
+        storage: &StorageHandle,
+        root: &Directory,
+        inventory: &HashMap<PathBuf, T>,
+    ) -> io::Result<()> {
+        let mut cursor = None;
+        loop {
+            check_inventory_stop(&self.stop_requested)?;
+            let page = committed(storage.try_get_synchronized_paths(self.mapping.clone(), cursor))?;
+            for relative in page.paths {
+                let path = Path::new(&relative);
+                if inventory.contains_key(path) {
+                    continue;
+                }
+                check_inventory_stop(&self.stop_requested)?;
+                if !root.same_directory(&Directory::open_root(&self.path)?)? {
+                    return Err(io::Error::other(
+                        "configured watch root changed during reconciliation",
+                    ));
+                }
+                if !entry_present(root, path)? {
+                    let key = self
+                        .mapping
+                        .clone()
+                        .file(&relative)
+                        .map_err(io::Error::other)?;
+                    committed(storage.try_delete_synchronized_path(key, &page.view))?;
+                }
+            }
+            cursor = page.next;
+            if cursor.is_none() {
+                return Ok(());
+            }
+        }
+    }
+
+    fn inventory(
+        &self,
+        directory: &Directory,
+        parent: &Path,
+        depth: usize,
+        limit: &InventoryLimit<'_>,
+        visit: &mut impl FnMut(PathBuf, io::Result<Fingerprint>),
+        report: &mut ScanReport,
+    ) -> io::Result<()> {
+        if depth > 128 {
+            return Err(io::Error::other("watch tree exceeds 128 levels"));
+        }
+        directory.visit_entries(
+            || limit.charge(),
+            |entry| {
+                let relative = parent.join(&entry.name);
+                if entry.name.to_str().is_none() {
+                    report.error(
+                        &self.path.join(&relative),
+                        "filename cannot be represented in the sync database",
+                    );
+                    return Ok(());
+                }
+                match entry.kind {
+                    EntryKind::Directory
+                        if self.recursive && self.filter.may_contain_files(&relative) =>
+                    {
+                        let child = directory.open_directory(&entry.name)?;
+                        self.inventory(&child, &relative, depth + 1, limit, visit, report)?;
+                    }
+                    EntryKind::File if self.filter.file(&relative) => {
+                        if let InventoryLimit::Mirror {
+                            remaining_files, ..
+                        } = limit
+                        {
+                            remaining_files.set(remaining_files.get().checked_sub(1).ok_or_else(
+                                || {
+                                    io::Error::other(
+                                        "matching files exceed the mirror inventory limit",
+                                    )
+                                },
+                            )?);
+                        }
+                        let selected = directory
+                            .open_file(&entry.name)
+                            .and_then(|f| Fingerprint::read(&f));
+                        visit(relative, selected);
+                    }
+                    _ => {}
+                }
+                Ok(())
+            },
+        )
+    }
+
+    fn parent(&self, relative: &Path) -> io::Result<Directory> {
+        let mut parent = self
+            .root
+            .as_ref()
+            .ok_or_else(|| io::Error::other("watch root is closed"))?
+            .clone();
+        for component in relative.parent().into_iter().flat_map(Path::components) {
+            let Component::Normal(name) = component else {
+                return Err(io::Error::other("invalid relative media path"));
+            };
+            parent = parent.open_directory(name)?;
+        }
+        Ok(parent)
+    }
+}
+
+fn entry_present(root: &Directory, relative: &Path) -> io::Result<bool> {
+    let mut parent = root.clone();
+    let mut components = relative.components().peekable();
+    while let Some(component) = components.next() {
+        let Component::Normal(name) = component else {
+            return Err(io::Error::other(
+                "stored mapping lacks a safe relative name",
+            ));
+        };
+        if !parent.entry_present(name)? {
+            return Ok(false);
+        }
+        if components.peek().is_none() {
+            return Ok(true);
+        }
+        parent = parent.open_directory(name)?;
+    }
+    Err(io::Error::other("stored mapping lacks a filename"))
+}
+
+enum Outcome {
+    Unchanged,
+    Initial,
+    ChangedBeforeUpload(Fingerprint),
+    ChangedAfterUpload,
+    Uploaded(Option<String>),
+}
+
+struct Failure {
+    message: String,
+    retry: bool,
+}
+
+impl From<io::Error> for Failure {
+    fn from(err: io::Error) -> Self {
+        Self {
+            message: err.to_string(),
+            retry: true,
+        }
+    }
+}
+
+impl From<ifw_http::Error> for Failure {
+    fn from(err: ifw_http::Error) -> Self {
+        if matches!(err, ifw_http::Error::DownloadDestination(_)) {
+            return Self {
+                message: err.to_string(),
+                retry: true,
+            };
+        }
+        use ifw_http::Error::{Disconnected, Status, Timeout, Transport};
+        let retry = matches!(
+            err,
+            Status(408 | 429 | 500 | 502 | 503 | 504) | Transport | Timeout | Disconnected
+        );
+        Self {
+            message: format!("Immich request failed ({err:?})"),
+            retry,
+        }
+    }
+}
+
+impl From<ifw_http::DownloadError> for Failure {
+    fn from(error: ifw_http::DownloadError) -> Self {
+        match error {
+            ifw_http::DownloadError::Request(error) => error.into(),
+            ifw_http::DownloadError::Destination(error) => error.into(),
+        }
+    }
+}
+
+fn committed<T>(receipt: Result<Receipt<T>, SubmitError>) -> io::Result<T> {
+    receipt
+        .map_err(io::Error::other)?
+        .wait()
+        .map_err(io::Error::other)
+}
+
+trait UploadRemote {
+    async fn upload(
+        &self,
+        file: Arc<Mutex<VerifiedFile>>,
+        info: UploadInfo<'_>,
+    ) -> Result<Option<String>, ifw_http::Error>;
+    async fn assign(&self, album: &str, asset: &str) -> Result<String, ifw_http::Error>;
+    async fn active_original_digest(&self, asset: &str, expected: u64) -> Result<String, Failure>;
+}
+
+impl UploadRemote for AccessHttp<'_> {
+    async fn upload(
+        &self,
+        file: Arc<Mutex<VerifiedFile>>,
+        info: UploadInfo<'_>,
+    ) -> Result<Option<String>, ifw_http::Error> {
+        self.upload_asset(file, info).await
+    }
+    async fn assign(&self, album: &str, asset: &str) -> Result<String, ifw_http::Error> {
+        let id = self.ensure_album(album).await?;
+        self.add_asset_to_album(&id, asset).await?;
+        Ok(id)
+    }
+    async fn active_original_digest(&self, asset: &str, expected: u64) -> Result<String, Failure> {
+        let mut digest = repairs::MediaDigest::default();
+        self.download_asset_with_length(asset, &mut digest, Some(expected))
+            .await?;
+        if self.asset_trashed(asset).await? {
+            return Err(reconcile::problem(
+                "Immich returned a trashed asset for the upload",
+            ));
+        }
+        Ok(digest.finish())
+    }
+}
+
+fn album_asset<'a>(
+    album: &str,
+    asset: Option<&'a str>,
+    retry_missing_id: bool,
+) -> Result<Option<&'a str>, Failure> {
+    if album.trim().is_empty() {
+        return Ok(None);
+    }
+    asset
+        .filter(|s| !s.trim().is_empty())
+        .map(Some)
+        .ok_or_else(|| Failure {
+            message: "Immich returned no asset ID for the requested album".into(),
+            retry: retry_missing_id,
+        })
+}
+
+struct ConfirmedUpload {
+    asset: Option<String>,
+    album_id: Option<String>,
+    original_digest: Option<String>,
+}
+
+async fn upload_and_confirm(
+    http: &impl UploadRemote,
+    held: &Arc<Mutex<VerifiedFile>>,
+    info: UploadInfo<'_>,
+    album: &str,
+    delete_after: bool,
+    cleanup_albums: Option<&[String]>,
+    verify_local: impl Fn(&mut VerifiedFile, &str) -> Result<(), Failure>,
+) -> Result<ConfirmedUpload, Failure> {
+    let expected = info.length;
+    let asset = http.upload(Arc::clone(held), info).await?;
+    // A repeat upload can return the existing ID if the first reply omitted it.
+    let album_asset_id = album_asset(album, asset.as_deref(), true)?;
+    let cleanup_id = if delete_after {
+        Some(
+            asset
+                .as_deref()
+                .filter(|id| !id.is_empty() && id.trim() == *id)
+                .ok_or_else(|| {
+                    reconcile::problem(
+                        "Immich returned no exact asset ID for the upload; local file retained",
+                    )
+                })?,
+        )
+    } else {
+        None
+    };
+    let album_id = if let Some(id) = album_asset_id
+        && cleanup_albums.is_none()
+    {
+        Some(http.assign(album, id).await?)
+    } else {
+        None
+    };
+    let original_digest = if let Some(id) = cleanup_id {
+        let digest = http
+            .active_original_digest(id, expected)
+            .await
+            .map_err(|error| Failure {
+                message: format!(
+                    "Could not verify the uploaded original; local file retained: {}",
+                    error.message
+                ),
+                retry: error.retry,
+            })?;
+        if let Some(cleanup_albums) = cleanup_albums {
+            // A replacement may have the saved path, size and timestamp. Confirm
+            // the returned original against this lease before changing its albums.
+            {
+                let mut selected = held
+                    .lock()
+                    .map_err(|_| io::Error::other("upload reader interrupted"))?;
+                verify_local(&mut selected, &digest)?;
+            }
+            let mut assigned = HashSet::new();
+            for name in std::iter::once(album).chain(cleanup_albums.iter().map(String::as_str)) {
+                if !name.is_empty() && assigned.insert(name) {
+                    http.assign(name, id).await?;
+                }
+            }
+        }
+        Some(digest)
+    } else {
+        None
+    };
+    Ok(ConfirmedUpload {
+        asset,
+        original_digest,
+        album_id,
+    })
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn process(
+    http: &impl UploadRemote,
+    storage: &StorageHandle,
+    account: &str,
+    membership: Option<&mut pending::Journal>,
+    source: &mut Source,
+    item: &Candidate,
+    mut target: overlapping_uploads::Target,
+    progress: &CandidateProgress<'_>,
+) -> Result<Outcome, Failure> {
+    let album = source.album_for(&item.relative)?;
+    let matches = target.matching(item.fingerprint);
+    let retry_cleanup = target.delete_after
+        && matches.is_some_and(|entry| entry.direction == TransferDirection::Upload);
+    if let Some(entry) = matches
+        && !retry_cleanup
+    {
+        let mut current = &entry.album_name;
+        for desired in std::iter::once(&album).chain(&target.also_assign) {
+            if current != desired {
+                if let Some(id) = album_asset(desired, entry.asset_id.as_deref(), false)? {
+                    http.assign(desired, id).await?;
+                }
+                current = desired;
+            }
+        }
+        if *current != entry.album_name {
+            let mut updated = entry.clone();
+            updated.album_name.clone_from(current);
+            updated.last_synchronized_at_utc = utc(SystemTime::now())?;
+            let row =
+                ValidatedEntry::from_stored(&updated, &target.source).map_err(io::Error::other)?;
+            target.commit(storage, MappingWrite::MappingOnly(row))?;
+        }
+        return Ok(Outcome::Unchanged);
+    }
+    if !retry_cleanup && item.baseline_only {
+        return Ok(Outcome::Initial);
+    }
+
+    let parent = source.parent(&item.relative)?;
+    let name = item
+        .relative
+        .file_name()
+        .and_then(OsStr::to_str)
+        .ok_or_else(|| io::Error::other("invalid media filename"))?;
+    let selected = parent.open_file(OsStr::new(name))?;
+    if let Some((id, change)) = source
+        .removal_replacements
+        .get(&source.path_key(&item.relative))
+        && (selected.identity() != *id
+            || selected.change_stamp()? != *change
+            || !selected.is_current_single_link()?)
+    {
+        return Err(reconcile::problem(
+            "the replacement changed after comparison; both files retained",
+        ));
+    }
+    if let Some((_, expected)) = item.pending_stamp {
+        let root = source
+            .root
+            .as_ref()
+            .ok_or_else(|| io::Error::other("watch root is closed"))?;
+        if pending::stamp(
+            root.directory_identity()?,
+            selected.identity(),
+            selected.change_stamp()?,
+        ) != expected
+        {
+            // The object acknowledged by the private journal is no longer present.
+            return Ok(if item.from_previous_session {
+                Outcome::Unchanged
+            } else {
+                Outcome::ChangedBeforeUpload(Fingerprint::read(&selected)?)
+            });
+        }
+    }
+    let fingerprint = Fingerprint::read(&selected)?;
+    if fingerprint != item.fingerprint || !selected.is_current_entry()? {
+        return Ok(Outcome::ChangedBeforeUpload(fingerprint));
+    }
+    let created = match selected.metadata()?.created() {
+        Ok(time) => utc(time)?,
+        #[cfg(target_os = "linux")]
+        Err(e) if e.kind() == io::ErrorKind::Unsupported => item.fingerprint.modified,
+        Err(e) => return Err(e.into()),
+    };
+    let full = source.path.join(&item.relative);
+    let display = full
+        .to_str()
+        .ok_or_else(|| io::Error::other("invalid upload display path"))?;
+    let media = Arc::new(Mutex::new(selected));
+    let info = UploadInfo {
+        display_path: display,
+        filename: name,
+        length: item.fingerprint.size,
+        created_ticks: created.ticks(),
+        modified_ticks: item.fingerprint.modified.ticks(),
+    };
+    let still_selected = |file: &VerifiedFile| -> io::Result<bool> {
+        Ok(file.is_current_entry()?
+            && Fingerprint::read(file)? == item.fingerprint
+            && source.parent(&item.relative)?.same_directory(&parent)?
+            && source.check_root(source.root.as_ref().expect("root selected"))?)
+    };
+    let verify_local = |file: &mut VerifiedFile, original: &str| -> Result<(), Failure> {
+        if !file.is_current_single_link()?
+            || repairs::digest(file)? != original
+            || !still_selected(file)?
+        {
+            return Err(reconcile::problem(
+                "The local file or its contents differ from the verified Immich original; local file retained",
+            ));
+        }
+        Ok(())
+    };
+    let cleanup_albums = retry_cleanup.then_some(target.also_assign.as_slice());
+    let ConfirmedUpload {
+        asset,
+        original_digest,
+        album_id,
+    } = progress
+        .transfer(
+            TransferDirection::Upload,
+            &full,
+            upload_and_confirm(
+                http,
+                &media,
+                info,
+                &album,
+                target.delete_after,
+                cleanup_albums,
+                verify_local,
+            ),
+        )
+        .await?;
+    if asset.as_deref().is_none_or(|id| id.trim().is_empty()) && target.shared {
+        return Err(Failure {
+            message: "Immich returned no asset ID for the overlapping upload sources".into(),
+            retry: true,
+        });
+    }
+    let mut selected = media
+        .lock()
+        .map_err(|_| io::Error::other("upload reader interrupted"))?;
+    if !still_selected(&selected)? {
+        return Ok(Outcome::ChangedAfterUpload);
+    }
+    if let Some(original) = &original_digest {
+        verify_local(&mut selected, original)?;
+    }
+    let completed = utc(SystemTime::now())?;
+    let row = ValidatedEntry::from_raw(
+        RawEntry {
+            account_scope: Some(account.to_owned()),
+            source_path: target.source.to_str().map(str::to_owned),
+            relative_path: Some(target.relative.clone()),
+            asset_id: asset.clone(),
+            album_name: Some(album.clone()),
+            file_size: i64::try_from(item.fingerprint.size).map_err(io::Error::other)?,
+            last_write_time_utc: item.fingerprint.modified,
+            direction: TransferDirection::Upload as i32,
+            status: EntryStatus::Synchronized as i32,
+            last_synchronized_at_utc: completed,
+            tombstone_expires_at_utc: None,
+        },
+        &target.source,
+    )
+    .map_err(io::Error::other)?;
+    target.commit(storage, MappingWrite::CompletedTransfer(row))?;
+    (progress.observer.completed)(CompletedTransfer::Uploaded {
+        path: &full,
+        album: &album,
+        asset_id: asset.as_deref(),
+    });
+    if let Some(original) = original_digest {
+        // A committed upload remains a completed transfer if a subsequent local
+        // operation fails. Each cleanup retry must upload and verify a fresh lease.
+        let cleanup = (|| -> Result<(), Failure> {
+            // The mapping commit may have stalled while the bytes changed in place.
+            verify_local(&mut selected, &original)?;
+            selected.delete_current()?;
+            let key = target
+                .mapping
+                .file(&target.relative)
+                .map_err(io::Error::other)?;
+            committed(storage.try_delete_mapping(key))?;
+            Ok(())
+        })();
+        return Ok(Outcome::Uploaded(cleanup.err().map(|error| {
+            format!(
+                "The upload was recorded, but local cleanup could not finish: {}",
+                error.message
+            )
+        })));
+    } else if source.sync
+        && let Some(id) = asset
+    {
+        source.remember_local(
+            &item.relative,
+            &parent,
+            &id,
+            item.fingerprint,
+            completed,
+            moves::LocalFile::Transferred(&selected),
+        );
+        if let (Some(journal), Some(album_id)) = (membership, album_id)
+            && !source.album.is_empty()
+            && target.source == source.path
+        {
+            let observation = (|| -> io::Result<bool> {
+                if !selected.is_current_single_link()? {
+                    return Ok(false);
+                }
+                let key = target
+                    .mapping
+                    .file(&target.relative)
+                    .map_err(io::Error::other)?;
+                if let Some(row) = committed(storage.try_get_mapping(key, READ_ONE))?
+                    && row.asset_id.as_deref() == Some(&id)
+                    && row.last_synchronized_at_utc == completed
+                {
+                    source.record_upload_member(journal, &album_id, &row, &parent, &selected)?;
+                }
+                Ok(true)
+            })();
+            source.membership_observed(observation);
+        }
+    }
+    Ok(Outcome::Uploaded(None))
+}

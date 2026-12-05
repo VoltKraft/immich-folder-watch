@@ -1,0 +1,1258 @@
+"""Install a fresh Desktop Experience guest and collect an ordinary editor trial."""
+import argparse
+import base64
+from contextlib import contextmanager, ExitStack, nullcontext
+import importlib.util
+import json
+import os
+from pathlib import Path
+import resource
+import runpy
+import secrets
+import select
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+from xml.etree import ElementTree as ET
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parent / 'core-worker'
+SPEC = importlib.util.spec_from_file_location('ifw_core_install', CORE / 'install.py')
+bootstrap = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(bootstrap)
+GIB = 1024**3
+CONTROL_REVISIONS = {
+    'first-start-control': '86e55443788f9db9f22a7eab0224ec77ef5473d1',
+    'batch-control': '0b2bb7c9b9b0b5d41f345404403f5b6263c890dd',
+    'album-control': '5b4bdbea2eba616ace125510d5477f28bc962ae0',
+    'sync-inventory-control': '87319f0b31b6a504159f70854afac76ddefab77a',
+    'membership-control': '76d04ef1693c2d71f905807ea6b5e30d3d7b16e5',
+    'membership-interruption': '5ec834d7e8f1f9ae0b475ba57681cc2817f0cfd0',
+    'rollback-control': '7de7cdf2de4c8b24bd7d3659f12b9b9587d4d912',
+    'connection-control': 'b6435a0138a9371bd7752c680d410e3988801e4c',
+    'hot-journal-control': '05fbacc00f4cf1cb6e99da908c2449daf438d78a',
+    'space-worker': '1b217e4d9fe3ad6c8b35c80febf2676f7561a9e6',
+}
+CONTROL_PACKAGES = {
+    'first-start-control': '9dcd097f7e9a131b0decf57a6febf90c73f2edae2d40e59343c0b4d5e5ca9bf6',
+    'batch-control': '6674e1aeb3bbb87512ea862750dfe7ab02fae6e700f95bb89f56c0b119d225ed',
+    'sync-inventory-control': '6afed69d6c71c885843b147c6865dbf39db16191d025be7284799b9b6fa7b984',
+    'membership-control': '157bbbfbe92f2c58680c0737a8e5c53a560461231a1718b7d057fbaa582bb05c',
+    'membership-interruption': 'e3dccd13439462057c86e1777785465381d9767bcb086aa6fd6d0cc8c5ad2dbb',
+    'rollback-control': '379cb72c2eb2c02ce5460829da147c6804cedabe81e315a9f7119c8713f6ba22',
+    'connection-control': 'e19e4c7bfc249818adab2889b655cce30cf57046be82a646430c6a060f5eadfb',
+    'hot-journal-control': '6fcab29796c893f8f3d7e1e8b5c3b0eb338856d48c2a6aa54f232f091c825143',
+    'space-worker': '7dd893cd7f9b208249461f2bbd92155f3b962df9bd4d28e3371ecb37ee3dc26e',
+}
+TMP = Path('/tmp')
+QA = HERE.parents[1] / 'prototype'
+PACKAGE_FILES = ('immich-folder-watch.exe', 'immich-folder-watch-worker.exe', 'REVISION.txt')
+UI_FILES = ('windows_editor.py', 'worker_flow.py', 'shipping-handover/windows/connection_history_ui.py',
+            'shipping-handover/windows/connection_history_ui.ps1')
+IMMICH_FILES = ('windows_editor.py', 'windows_guest.py', 'shipping-handover/windows/real_immich_guest.py',
+                'shipping-handover/windows/real_immich.ps1', 'shipping-handover/windows/launch_controls.ps1',
+                'shipping-handover/windows/first_immich_controls.ps1')
+REPO = QA.parents[2]
+MSI_SHA = '419938c3fec0c113bf0f33dbf1a9bd4a6748df1e7930acb20fec5fc3f265a187'
+PWSH_SHA = '7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f'
+
+GUIDED_STAGES = {
+    'guided-handover': ('install', 'remove', 'reinstall'),
+    'guided-return': ('install', 'remove', 'reinstall'),
+    'guided-repeat': ('install', 'remove', 'reinstall', 'remove-again'),
+}
+DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https', 'real-immich-video', 'offline-connection')
+FIRST_LAUNCH = ('real-immich', 'real-immich-https')
+
+
+def write_json(path, value):
+    path.write_text(json.dumps(value, indent=2) + '\n')
+
+
+def answer(seed, compact):
+    ns = 'urn:schemas-microsoft-com:unattend'
+    wcm = 'http://schemas.microsoft.com/WMIConfig/2002/State'
+    ET.register_namespace('', ns)
+    ET.register_namespace('wcm', wcm)
+    def tag(name):
+        return f'{{{ns}}}{name}'
+    admin, standard = [secrets.token_urlsafe(27) + 'aA1!' for _ in range(2)]
+    xml = ET.fromstring((CORE / 'unattend.xml').read_text().replace('@GENERATED@', admin))
+    for node in xml.iter():
+        if node.text:
+            node.text = node.text.replace('IFW-CORE-QA', 'IFW-DESKTOP-QA').replace('IFWCore', 'IFWDesktop').replace('IFWCORESEED', 'IFWGUISEED')
+    image = xml.find('.//' + tag('ImageInstall'))
+    assert image.find('.//' + tag('Key')).text == '/IMAGE/INDEX'
+    assert image.find('.//' + tag('Compact')).text == 'true'
+    image.find('.//' + tag('Compact')).text = 'true' if compact else 'false'
+    image.find('.//' + tag('Value')).text = '2'
+    accounts = xml.find('.//' + tag('UserAccounts'))
+    account = ET.SubElement(ET.SubElement(accounts, tag('LocalAccounts')), tag('LocalAccount'), {f'{{{wcm}}}action': 'add'})
+    password = ET.SubElement(account, tag('Password'))
+    ET.SubElement(password, tag('Value')).text = standard
+    ET.SubElement(password, tag('PlainText')).text = 'true'
+    ET.SubElement(account, tag('Group')).text = 'Users'
+    ET.SubElement(account, tag('Name')).text = 'ifw-ui'
+    ET.ElementTree(xml).write(seed / 'Autounattend.xml', encoding='utf-8', xml_declaration=True)
+    (seed / 'logon.txt').write_text(standard, encoding='ascii')
+
+
+def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
+                   compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False):
+    files = {}
+    if trial == 'offline-connection':
+        names = ('worker_flow.py', 'windows_editor.py', 'upload_new_stop.py', 'offline_connection_check.py',
+                 'shipping-handover/windows/launch_controls.ps1')
+        for name in names:
+            target = job/'tools/rust-qa/prototype'/name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(QA/name, target)
+            files[target.relative_to(job).as_posix()] = bootstrap.digest(target)
+        for suffix in ('py','ps1'):
+            name = 'offline_connection_ui.' + suffix
+            shutil.copyfile(HERE/name, job/name)
+            files[name] = bootstrap.digest(job/name)
+        return files
+    if trial in ('offline-membership','membership-interruption'):
+        names = ('cold_album_membership.py', 'album_unassign.py', 'overlap_delete.py', 'sync_flow.py',
+                 'upload_new_stop.py', 'worker_flow.py')
+        if trial == 'membership-interruption':
+            names += ('offline_membership_interruption.py',)
+            local = ('membership_interruption.py',)
+        else:
+            names += ('large_album_unassign.py', 'large_folder_deletion.py', 'large_folder_moves.py',
+                      'windows_editor.py', 'windows_guest.py', 'shipping-handover/windows/launch_controls.ps1',
+                      'shipping-handover/windows/missing_album.ps1')
+            local = ('offline_membership.py', 'offline_membership_ui.py')
+        folder = job/'tools/rust-qa/prototype'
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            target = folder/name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(QA/name, target)
+            files[target.relative_to(job).as_posix()] = bootstrap.digest(target)
+        for name in local:
+            shutil.copyfile(HERE/name, job/name)
+            files[name] = bootstrap.digest(job/name)
+        return files
+    if trial == 'desktop-consumer':
+        names = ('desktop-consumer/windows_trial.py', 'desktop-consumer/windows_trial.ps1',
+                 'prototype/windows_tray.py', 'prototype/windows_guest.py', 'prototype/windows_editor.py',
+                 'prototype/checkpoint_acl.py',
+                 'prototype/shipping-handover/windows/launch_controls.ps1')
+        for name in names:
+            relative = Path('tools/rust-qa') / name
+            destination = job / relative
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO / relative, destination)
+            files[relative.as_posix()] = bootstrap.digest(destination)
+        return files
+    if trial in ('real-immich-https','real-immich-video'):
+        return runpy.run_path(str(HERE/'https_disc.py'))['assemble'](QA, job, output, IMMICH_FILES,
+                                                                     video=trial == 'real-immich-video')
+    if trial == 'three-folders':
+        return runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output)
+    if trial in GUIDED_STAGES:
+        names = json.loads((HERE / 'guided-observer.json').read_bytes())
+        if compare_membership:
+            if trial != 'guided-handover':
+                raise ValueError('The interrupted membership comparison requires the first guided handover.')
+            files.update(observer_files(job, 'membership-interruption', output))
+            shutil.copyfile(HERE/'guided_with_membership.py', job/'guided_with_membership.py')
+            files['guided_with_membership.py'] = bootstrap.digest(job/'guided_with_membership.py')
+        if first_start:
+            names.extend('tools/rust-qa/prototype/' + name for name in
+                         ('first_profile_start.py', 'shipping-handover/windows/first_profile.py',
+                          'shipping-handover/windows/first_profile.ps1'))
+            job.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(HERE/'hot_space.py', job/'hot_space.py')
+            files['hot_space.py'] = bootstrap.digest(job/'hot_space.py')
+        if compare_batch:
+            names.extend('tools/rust-qa/prototype/' + name for name in
+                         ('upload_batch_interval.py', 'upload_queue_order.py', 'overlapping_uploads.py'))
+            names.extend('tools/rust-qa/prototype/shipping-handover/windows/' + name for name in
+                         ('upload_batch.py', 'upload_order.py', 'upload_order.ps1', 'remote_time.py'))
+        if compare_rollback:
+            names.append('tools/rust-qa/prototype/rollback_recovery.py')
+        if compare_hot:
+            names.extend('tools/rust-qa/prototype/' + name for name in
+                         ('hot_journal_recovery.py', 'rollback_recovery.py', 'sync_flow.py'))
+            job.mkdir(parents=True, exist_ok=True)
+            for name in ('hot_handover.py', 'hot_space.py'):
+                shutil.copyfile(HERE/name, job/name)
+                files[name] = bootstrap.digest(job/name)
+        if trial == 'guided-repeat':
+            names.extend('tools/rust-qa/prototype/shipping-handover/windows/repeat_import.' + ext
+                         for ext in ('py', 'ps1'))
+            names.append('tools/rust-qa/prototype/shipping-handover/windows/retired_login.ps1')
+        if trial == 'guided-return':
+            names.append('tools/rust-qa/prototype/checkpoint_acl.py')
+            names.extend('tools/rust-qa/prototype/shipping-handover/windows/return_copy.' + ext
+                         for ext in ('py', 'ps1'))
+        if compare_albums or compare_inventory:
+            job.mkdir(parents=True, exist_ok=True)
+            observers = ('large_sync_inventory.py', 'upload_new_stop.py') if compare_inventory else (
+                'large_album_directories.py', 'download_order.py')
+            names.extend('tools/rust-qa/prototype/' + name for name in (*observers, 'sync_flow.py'))
+            shutil.copyfile(HERE/'guided_with_albums.py', job/'guided_with_albums.py')
+            files['guided_with_albums.py'] = bootstrap.digest(job/'guided_with_albums.py')
+        for name in names:
+            path = Path(name)
+            source = (REPO / path).resolve(strict=True)
+            if (path.is_absolute() or '..' in path.parts or not source.is_relative_to(REPO)
+                    or not (source.suffix in ('.py','.ps1') and source.is_relative_to(QA)
+                            or name in ('tools/rust-qa/windows-msi-interop/reverse/quit-source.ps1',
+                                        'packaging/windows/Test-InstalledUpgrade.ps1'))):
+                raise ValueError(f'Unexpected guided observer member {name}')
+            dest = job/path
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copyfile(source,dest)
+            files[name] = bootstrap.digest(dest)
+        return files
+    for source in IMMICH_FILES if trial == 'real-immich' else UI_FILES:
+        name = 'tools/rust-qa/prototype/' + source
+        destination = job / name
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(QA / source, destination)
+        files[name] = bootstrap.digest(destination)
+    if trial == 'real-immich':
+        shutil.copyfile(output / 'sample.png', job / 'sample.png')
+        files['sample.png'] = bootstrap.digest(job / 'sample.png')
+    return files
+
+
+def make_dvd(path, label, directory):
+    subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-J', '-joliet-long', '-R', '-V', label,
+                    '-o', path, directory], check=True)
+
+
+def manifest(inputs, files):
+    return dict(mode=inputs['trial'], sourceRevision=inputs['revision'],
+                packageSha256=inputs['packageSha256'],
+                packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
+                files=files, **{key: inputs[key] for key in
+                                ('firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl',
+                                 'photoSha256','consumerSha256') if key in inputs})
+
+
+def add_worker_control(job, dirname, package, receipt_file, files, *, version=None):
+    receipt = json.loads(receipt_file.read_bytes())
+    selection = version or dirname
+    revision = CONTROL_REVISIONS[selection]
+    if (receipt['revision'] != revision or bootstrap.digest(package) != receipt['packageSha256']
+            or receipt['packageSha256'] != receipt['repeatSha256']
+            or selection in CONTROL_PACKAGES and receipt['packageSha256'] != CONTROL_PACKAGES[selection]):
+        raise ValueError(f'{dirname} requires the original double-built {revision[:7]} Windows package.')
+    old = job/dirname
+    old.mkdir()
+    worker = 'immich-folder-watch-worker.exe'
+    with zipfile.ZipFile(package) as archive:
+        for name in (worker, 'REVISION.txt'):
+            (old/name).write_bytes(archive.read('immich-folder-watch-windows-x64/' + name))
+            sha = bootstrap.digest(old/name)
+            if sha != receipt['entries'][name]:
+                raise ValueError(f'Unexpected member in {dirname}: {name}')
+            files[dirname + '/' + name] = sha
+    if (old/'REVISION.txt').read_text(encoding='ascii').strip() != revision:
+        raise ValueError(f'Unexpected commit marker in {dirname}.')
+    return dict(revision=revision, packageSha256=receipt['packageSha256'], workerSha256=files[dirname + '/' + worker])
+
+
+def add_rollback_control(job, control, files):
+    package, receipt, captured = control
+    result = add_worker_control(job, 'rollback-control', package, receipt, files)
+    evidence = captured/'evidence.json'
+    if bootstrap.digest(evidence) != '5fc0bafec3159faf664d4f3c0916eff6cc1f390562d9b8d3495572acf016e62e':
+        raise ValueError('Expected the original record of the 7de7cdf Windows commit interruption.')
+    record = json.loads(evidence.read_bytes())
+    family = {'sync-state.db', 'sync-state.db-journal'}
+    if record['sourceRevision'] != result['revision'] or set(record['files']) != family:
+        raise ValueError('The retained family does not match the previous Windows worker.')
+    checksums = {name: record['files'][name]['sha256'] for name in family}
+    checksums['evidence.json'] = bootstrap.digest(evidence)
+    destination = job/'rollback-control'/'family'
+    destination.mkdir()
+    for name, checksum in checksums.items():
+        target = destination/name
+        shutil.copyfile(captured/name, target)
+        if bootstrap.digest(target) != checksum:
+            raise ValueError(f'The retained Windows capture changed: {name}')
+        files[target.relative_to(job).as_posix()] = checksum
+    return dict(result, files=checksums)
+
+
+def add_hot_control(job, control, files):
+    package, receipt, captured = control
+    result = add_worker_control(job, 'hot-journal-control', package, receipt, files)
+    evidence = captured / 'verified.json'
+    helper = runpy.run_path(str(HERE/'hot_handover.py'))
+    if bootstrap.digest(evidence) != helper['CAPTURE_RECEIPT']:
+        raise ValueError('Expected the verified ea8b464 interruption record.')
+    cases = json.loads(evidence.read_bytes())['cases']
+    if set(cases) != helper['CASES']:
+        raise ValueError('Unexpected interruption cases.')
+    expected = {'verified.json': helper['CAPTURE_RECEIPT']}
+    for name, case in cases.items():
+        expected[name + '/interrupted/state.db'] = case['modifiedMain']
+        expected[name + '/interrupted/state.db-journal'] = case['hotJournal']
+    for name, checksum in expected.items():
+        target = job / 'hot-journal-control/captures' / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(captured/name, target)
+        if bootstrap.digest(target) != checksum:
+            raise ValueError(f'The archived SQLite input changed: {name}')
+        files[target.relative_to(job).as_posix()] = checksum
+    return dict(result, captures=expected)
+
+
+def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
+            consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None):
+    if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
+        raise ValueError('The ISO or Python runtime differs from the verified input.')
+    receipt = json.loads(receipt_file.read_bytes())
+    if not (bootstrap.digest(package) == receipt['packageSha256'] == receipt['repeatSha256']):
+        raise ValueError('The package differs from the repeated Windows x64 build.')
+    seed = root / 'seed'
+    seed.mkdir()
+    answer(seed, mode == 'qcow2')
+    if space_control or first_start_control:
+        volume = runpy.run_path(str(HERE/'hot_space.py'))['create'](root)
+        write_json(seed/'hot-space.json', volume)
+    if trial in GUIDED_STAGES:
+        release = json.loads((REPO/'tools/RustCompatibilityOracle/installed/release.json').read_bytes())['assets']['windows-x64']
+        if (msi.stat().st_size != release['bytes'] or bootstrap.digest(msi) != release['sha256']
+                or release['sha256'] != MSI_SHA or bootstrap.digest(powershell) != PWSH_SHA):
+            raise ValueError('Different archived release MSI or PowerShell x64 editor observer.')
+        with tempfile.TemporaryDirectory(dir=root) as temp:
+            release_dir = Path(temp)
+            shutil.copyfile(msi,release_dir/'shipping.msi')
+            make_dvd(root/'shipping.iso','IFWMSI304',release_dir)
+        shipping = dict(msiSha256=MSI_SHA,bytes=release['bytes'],asset=release['id'],
+                        discSha256=bootstrap.digest(root/'shipping.iso'),powershellSha256=PWSH_SHA)
+        shutil.copyfile(HERE/'shipping_msi.ps1',seed/'shipping_msi.ps1')
+        if trial == 'guided-repeat':
+            (seed/'repeat-import').touch()
+    shutil.copyfile(python, seed / 'python.zip')
+    for script in ('provision.ps1', 'session.ps1', 'clear-logon.ps1'):
+        shutil.copyfile(HERE / script, seed / script)
+    shutil.copyfile(CORE / 'finish.ps1', seed / 'finish.ps1')
+    make_dvd(root / 'seed.iso', 'IFWGUISEED', seed)
+    shutil.rmtree(seed)
+    job = root / 'job'
+    app = job / 'app'
+    app.mkdir(parents=True)
+    files = {}
+    imports = {}
+    with zipfile.ZipFile(package) as archive:
+        for name in PACKAGE_FILES:
+            destination = app / name
+            destination.write_bytes(archive.read('immich-folder-watch-windows-x64/' + name))
+            checksum = bootstrap.digest(destination)
+            if checksum != receipt['entries'][name]:
+                raise ValueError(f'Unexpected package member {name}')
+            files['app/' + name] = checksum
+            if name.endswith('.exe'):
+                pe = subprocess.check_output(['objdump', '-p', destination], text=True)
+                imports[name] = [line.split(': ', 1)[1] for line in pe.splitlines() if 'DLL Name:' in line]
+    if (app / 'REVISION.txt').read_text().strip() != receipt['revision']:
+        raise ValueError('Different source revision in the package.')
+    if trial == 'real-immich':
+        (output / 'sample.png').write_bytes(runpy.run_path(str(QA / 'immich_server.py'))['png']())
+    if trial in GUIDED_STAGES:
+        shutil.copyfile(powershell,job/'powershell.zip')
+        files['powershell.zip'] = bootstrap.digest(job/'powershell.zip')
+        if files['powershell.zip'] != PWSH_SHA:
+            raise ValueError('Unexpected copy of the archived PowerShell runtime.')
+    elif trial not in DEFERRED_OBSERVERS:
+        files.update(observer_files(job, trial, output))
+    inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
+                  files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
+                  nativeImports=imports)
+    if consumer_build:
+        compiler = json.loads((consumer_build/'compiler.json').read_bytes())
+        if (compiler['revision'] != inputs['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
+                or compiler['dependencies']['root'] != 'job-notebook'):
+            raise ValueError('The desktop consumer was not compiled for the selected revision and target.')
+        destination = app/'job-notebook.exe'
+        shutil.copyfile(consumer_build/destination.name, destination)
+        inputs['consumerSha256'] = files['app/'+destination.name] = bootstrap.digest(destination)
+        if compiler['executableSha256'] != inputs['consumerSha256']:
+            raise ValueError('The independent desktop differs from its compiler receipt.')
+        shutil.copyfile(consumer_build/'compiler.json', output/'consumer-compiler.json')
+    if album_control or inventory_control:
+        key, dirname, pair = (('syncInventoryControl', 'sync-inventory-control', inventory_control)
+                              if inventory_control else ('albumControl', 'album-control', album_control))
+        control = inputs[key] = add_worker_control(job, dirname, *pair, files)
+        if control['revision'] == inputs['revision']:
+            raise ValueError(f'The candidate must differ from the {dirname} package.')
+        if inventory_control:
+            control['nonce'] = secrets.token_hex(16)
+    if membership_control:
+        selection = 'membership-control' if trial == 'offline-membership' else 'membership-interruption'
+        control = add_worker_control(job, 'membership-control', *membership_control, files, version=selection)
+        if control['revision'] == inputs['revision']:
+            raise ValueError('The membership candidate must differ from its previous package.')
+        inputs['membershipControl'] = dict(control, nonce=secrets.token_hex(16))
+    if rollback_control:
+        inputs['rollbackControl'] = add_rollback_control(job, rollback_control, files)
+        if inputs['rollbackControl']['revision'] == inputs['revision']:
+            raise ValueError('A journal replay needs a candidate built after the original capture.')
+    if first_start_control:
+        control = add_worker_control(job, 'first-start-control', *first_start_control, files)
+        if control['revision'] == inputs['revision']:
+            raise ValueError('The first-start comparison needs the archived and current workers.')
+        inputs['firstStartControl'] = dict(control, spaceVolume=volume)
+    if batch_control:
+        inputs['batchControl'] = add_worker_control(job, 'batch-control', *batch_control, files)
+        if inputs['batchControl']['revision'] == inputs['revision']:
+            raise ValueError('The upload batch comparison requires the former and current packages.')
+    if connection_control:
+        inputs['connectionControl'] = add_worker_control(job,'connection-control',*connection_control,files)
+        if inputs['connectionControl']['revision'] == inputs['revision']:
+            raise ValueError('The check with a detached folder needs the previous and current workers.')
+    if hot_control:
+        inputs['hotJournalControl'] = add_hot_control(job, hot_control, files)
+        if inputs['hotJournalControl']['revision'] == inputs['revision']:
+            raise ValueError('The guided hot journal comparison needs a different current package.')
+        if space_control:
+            inputs['hotJournalControl']['spaceVolume'] = volume
+            inputs['hotJournalControl']['spaceWorker'] = add_worker_control(
+                job, 'hot-journal-control/space-worker', *space_control, files, version='space-worker')
+    if trial in GUIDED_STAGES:
+        inputs['shipping'] = shipping
+    if trial in DEFERRED_OBSERVERS:
+        with tempfile.TemporaryDirectory(dir=root) as temp:
+            (Path(temp)/'waiting.txt').write_text('Waiting for the desktop observer disc.\n')
+            make_dvd(root / 'job.iso', 'IFWGUIWAIT', Path(temp))
+    else:
+        seal_job(root, inputs, 'job.iso')
+    if mode == 'qcow2':
+        subprocess.run(['qemu-img', 'create', '-f', 'qcow2', root / 'system.qcow2', '42G'], check=True)
+    shutil.copyfile(bootstrap.FIRMWARE / 'OVMF_VARS_4M.qcow2', root / 'uefi.qcow2')
+    return inputs
+
+
+def seal_job(root, inputs, name):
+    job = root / 'job'
+    write_json(job/'manifest.json',manifest(inputs,inputs['files']))
+    inputs['manifestSha256'] = bootstrap.digest(job/'manifest.json')
+    make_dvd(root/name,'IFWGUIJOB',job)
+    inputs['observerDiscSha256'] = bootstrap.digest(root/name)
+    shutil.rmtree(job)
+
+
+class Monitor(bootstrap.Monitor):
+    def __init__(self, root, output, stack):
+        self.sock = stack.enter_context(socket.socket(socket.AF_UNIX))
+        # QEMU opens the Unix socket before it finishes loading its encrypted
+        # disk and firmware. Give the initial greeting the guest startup budget.
+        self.sock.settimeout(20)
+        self.sock.connect(str(root / 'monitor.sock'))
+        self.stream = stack.enter_context(self.sock.makefile('rwb', buffering=0))
+        self.events = stack.enter_context((output / 'qmp.jsonl').open('x'))
+        assert 'QMP' in json.loads(self.stream.readline())
+        self.sock.settimeout(3)
+        self.call('qmp_capabilities')
+        assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
+
+
+def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False):
+    name = 'ifw-desktop-connection'
+    args = ['qemu-system-x86_64', '-name', name, '-nodefaults', '-no-user-config',
+            *disk_options, '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
+            '-smp', '2', '-m', '2048M', '-nic', 'none', '-display', 'none',
+            '-device', 'VGA,vgamem_mb=16', '-device', 'qemu-xhci', '-device', 'usb-tablet',
+            '-drive', f'if=pflash,unit=0,format=qcow2,readonly=on,file={bootstrap.FIRMWARE}/OVMF_CODE_4M.qcow2',
+            '-drive', 'if=pflash,unit=1,format=qcow2,file=uefi.qcow2',
+            '-drive', 'if=none,id=os,discard=unmap,detect-zeroes=unmap,'+drive,
+            '-device', 'ide-hd,drive=os,bus=ide.0,bootindex=1',
+            '-drive', f'if=none,id=install,format=raw,media=cdrom,readonly=on,file={iso}',
+            '-device', 'ide-cd,drive=install,bus=ide.1,bootindex=2',
+            '-drive', 'if=none,id=seed,format=raw,media=cdrom,readonly=on,file=seed.iso',
+            '-device', 'ide-cd,id=seed-disc,drive=seed,bus=ide.2',
+            '-drive', 'if=none,id=retry,format=raw,media=cdrom,readonly=on,file=job.iso',
+            '-device', 'ide-cd,id=retry-disc,drive=retry,bus=ide.3',
+            '-qmp', 'unix:monitor.sock,server=on,wait=off', '-serial', 'file:serial.log',
+            '-chardev', 'socket,id=console,path=console.sock,server=on,wait=off',
+            '-mon', 'chardev=console,mode=control',
+            '-serial', 'unix:finish.sock,server=on,wait=off']
+    if trial in (*FIRST_LAUNCH, 'three-folders', 'real-immich-video'):
+        rate = ',baudbase=9216000' if trial == 'real-immich-video' else ''
+        args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
+                     '-device', 'isa-serial,index=2,irq=5,chardev=immich'+rate])
+    if trial == 'real-immich-video':
+        args.extend(['-drive', 'if=none,id=video-slot,format=raw,cache=writethrough,file=video-slot.fat',
+                     '-device', 'usb-storage,id=video-usb,drive=video-slot,removable=on'])
+    if hot_space:
+        args.extend(['-drive', 'if=none,id=hot-ntfs,format=raw,cache=writethrough,file=hot-space.ntfs',
+                     '-device', 'usb-storage,id=hot-usb,drive=hot-ntfs,removable=on'])
+    if trial in GUIDED_STAGES:
+        args.extend(['-drive','if=none,id=shipping,format=raw,media=cdrom,readonly=on,file=shipping.iso',
+                     '-device','ide-cd,id=shipping-disc,drive=shipping,bus=ide.4'])
+    # The supervisor owns this foreground helper and its private process group.
+    # Losing the helper does not release the QEMU copy of the slot lock.
+    bound = bool(disk_options)
+    if bound:
+        parent = os.getpid()
+        lib = runpy.run_path(str(HERE.parent / 'guest_slot.py'))
+        gate, release = os.pipe()
+    synced, ready = os.pipe()
+    pid = os.fork()
+    if pid == 0:
+        os.close(synced)
+        try:
+            if bound:
+                lib['bind_to_supervisor'](parent)
+                os.close(release)
+            signal.signal(signal.SIGTERM, signal.SIG_DFL)
+            signal.signal(signal.SIGINT, signal.SIG_DFL)
+            os.setsid()
+            os.write(ready, b'1')
+            os.close(ready)
+            if bound:
+                if os.read(gate, 1) != b'1':
+                    raise RuntimeError('No resource guard authorized this guest.')
+                os.close(gate)
+            # Only the main supervisor may hold the compressed service lease.
+            os.closerange(3, os.sysconf('SC_OPEN_MAX'))
+            _, hard = resource.getrlimit(resource.RLIMIT_FSIZE)
+            resource.setrlimit(resource.RLIMIT_FSIZE, (max_file, hard))
+            bootstrap.guest_slot_path()
+            if bound:
+                lib['exec_foreground'](args, cwd=root)
+            else:
+                runpy.run_path(str(HERE.parent / 'guest_slot.py'))['run'](args, cwd=root)
+        except BaseException as exc:
+            print(f'Could not finish the disposable QEMU process: {exc}', flush=True)
+            os._exit(1)
+        os._exit(0)
+    os.close(ready)
+    if bound:
+        os.close(gate)
+    return pid, synced, release if bound else None
+
+
+def exited(pid):
+    # Keep the helper PID reserved until cleanup signals its process group.
+    return os.waitid(os.P_PID, pid, os.WEXITED | os.WNOHANG | os.WNOWAIT) is not None
+
+
+def live_members(group):
+    for path in Path('/proc').glob('[0-9]*/stat'):
+        try:
+            parts = path.read_text().rsplit(') ', 1)[1].split()
+        except (FileNotFoundError, ProcessLookupError, PermissionError):
+            continue
+        if int(parts[2]) == group and parts[0] != 'Z':
+            return True
+    return False
+
+
+def group_stopped(pid, seconds):
+    end = time.monotonic() + seconds
+    while True:
+        if exited(pid) and not live_members(pid):
+            return True
+        if time.monotonic() >= end:
+            return False
+        time.sleep(.15)
+
+
+def stop_group(pid):
+    if not group_stopped(pid, 0):
+        os.killpg(pid, signal.SIGTERM)
+        if not group_stopped(pid, 6):
+            os.killpg(pid, signal.SIGKILL)
+            if not group_stopped(pid, 6):
+                raise RuntimeError('The dedicated QEMU process group is still active.')
+    os.waitpid(pid, 0)
+
+
+def validate_result(inputs, desktop, result):
+    pair = {name: inputs['files']['app/' + name] for name in PACKAGE_FILES if name.endswith('.exe')}
+    if (result['sourceRevision'] != inputs['revision'] or result['sha256'] != pair
+            or result['standardUser'] is not True or result['architecture'].upper() != 'AMD64'
+            or desktop['fs'] != 'NTFS' or desktop['label'] != 'IFWDesktop'
+            or desktop['user'].lower() != 'ifw-ui' or desktop['administrator'] is not False
+            or not desktop['session'] or not desktop['explorer']
+            or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
+        raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'desktop-consumer':
+        observer = runpy.run_path(str(REPO/'tools/rust-qa/desktop-consumer/windows_trial.py'))
+        observer['verify'](result, inputs)
+        if result['ui']['explorerPid'] != desktop['explorer'] or result['permissions']['private']['user'] != desktop['sid']:
+            raise RuntimeError('The desktop consumer was not verified in the original Explorer session and profile.')
+    if inputs['trial'] == 'offline-membership':
+        runpy.run_path(str(HERE/'offline_membership.py'))['verify'](inputs, result)
+    if inputs['trial'] == 'membership-interruption':
+        runpy.run_path(str(HERE/'membership_interruption.py'))['verify'](inputs, result)
+    if 'hotJournalControl' in inputs:
+        runpy.run_path(str(HERE/'hot_handover.py'))['verify'](inputs, result)
+        if 'spaceVolume' in inputs['hotJournalControl']:
+            runpy.run_path(str(HERE/'hot_space.py'))['verify'](inputs, result['boundedRecoverySpace'])
+    if 'firstStartControl' in inputs:
+        runpy.run_path(str(QA/'shipping-handover/windows/first_profile.py'))['verify'](inputs, result['firstProfile'])
+    if 'batchControl' in inputs:
+        runpy.run_path(str(QA/'shipping-handover/windows/upload_batch.py'))['verify'](inputs, result['uploadBatch'])
+    if inputs['trial'] == 'offline-connection':
+        runpy.run_path(str(HERE/'offline_connection_ui.py'))['verify'](inputs, result)
+        if result['packageSha256'] != inputs['packageSha256']:
+            raise RuntimeError('The Windows editor used a different package for the saved connection check.')
+    if inputs['trial'] in FIRST_LAUNCH:
+        first, restarted = result['observations']
+        original = first['snapshot']
+        if (result['packageSha256'] != inputs['packageSha256'] or original != restarted['snapshot']
+                or original['sha256'] != inputs['files']['sample.png'] or not original['fileId']
+                or not original['assetId'] or not original['clock'] or original['album'] != 'Windows Camera'
+                or original['filename'] != 'windows-camera.png' or not original['configRevision']
+                or first['ui']['exit'] != 0 or restarted['ui']['exit'] != 0
+                or any(first['ui'][k] == restarted['ui'][k] for k in ('editorPid', 'workerPid'))
+                or '1 uploaded' not in first['ui']['overview'] or '0 uploaded' not in restarted['ui']['overview']
+                or '1 unchanged' not in restarted['ui']['overview']):
+            raise RuntimeError('The real Immich trial did not confirm the same transfer after restart.')
+        if inputs['trial'] == 'real-immich-https':
+            tls = result['tls']
+            if (tls['rootDerSha256'] != inputs['files']['qa-root.der']
+                    or tls['leafPemSha256'] != inputs['files']['qa-server.pem'] or tls['serverName'] != 'localhost'
+                    or tls['trust']['store'] != 'CurrentUser/Root'
+                    or any(tls['trust'][key] is not True for key in ('absentBefore','presentAfterAdd','absentAfterCleanup'))
+                    or any(tls['untrusted'][key] != 0 for key in ('accepted','requests','savedSources','mappings','clocks'))
+                    or not first['ui']['tlsRejection'] or not tls['untrusted']['alerts'] or not tls['accepted']['handshakes']
+                    or any(row['snapshot']['allowInsecureHttp'] is not False or row['ui']['httpOff'] is not True
+                           for row in result['observations'])):
+                raise RuntimeError('The HTTPS trial did not confirm rejected and trusted native connections.')
+    if inputs['trial'] == 'real-immich-video':
+        first, restarted = result['observations']
+        clip = first['snapshot']
+        tls = result['tls']
+        stream = result['videoUpload']
+        name = 'prototype-camera.mp4'
+        if (result['packageSha256'] != inputs['packageSha256'] or restarted['snapshot'] != clip
+                or clip['sha256'] != inputs['files'][name] or clip['filename'] != name or clip['album'] != 'HTTPS Video'
+                or not clip['fileId'] or not clip['clock'] or clip['allowInsecureHttp'] is not False
+                or stream['assetId'] != clip['assetId'] or stream['prefixBytes'] != 32768 or stream['status'] != 201
+                or len(result['videoProbeSeconds']) != 4 or first['ui']['active']['filename'] != name
+                or any(first['ui'][k] == restarted['ui'][k] for k in ('editorPid','workerPid'))
+                or any(row['ui']['exit'] or row['ui']['httpOff'] is not True for row in result['observations'])
+                or tls['rootDerSha256'] != inputs['files']['qa-root.der']
+                or tls['leafPemSha256'] != inputs['files']['qa-server.pem'] or tls['serverName'] != 'localhost'
+                or tls['trust']['store'] != 'CurrentUser/Root' or not tls['trust']['absentAfterCleanup']):
+            raise RuntimeError('The Windows video trial did not confirm the same original after restart.')
+    if inputs['trial'] == 'three-folders':
+        observations = result['observations']
+        sessions = result['sessions']
+        expected = ('initial', 'stopped', 'paused', 'resumed', 'live', 'restart')
+        if (result['packageSha256'] != inputs['packageSha256'] or tuple(observations) != expected
+                or observations['initial'] != observations['stopped'] or observations['live'] != observations['restart']
+                or result['restartInventoryReads'] < 1 or result['observedPauseSeconds'] < 3
+                or len(sessions) != 2 or sessions[0]['editorPid'] == sessions[1]['editorPid']
+                or any(session['exit'] != 0 for session in sessions)
+                or [len(session['workerPids']) for session in sessions] != [2, 1]
+                or len({pid for session in sessions for pid in session['workerPids']}) != 3):
+            raise RuntimeError('The three-folder session did not confirm pause, resume and an ordinary restart.')
+    if inputs['trial'] in GUIDED_STAGES:
+        stages = GUIDED_STAGES[inputs['trial']]
+        if set(result['msi']) != set(stages):
+            raise RuntimeError('The desktop did not report the expected MSI operations.')
+        for stage in stages:
+            present = stage in ('install', 'reinstall')
+            receipt = result['msi'][stage]
+            if (receipt['msiSha256'] != MSI_SHA or receipt['exitCode'] != 0
+                    or receipt['imagePresent'] is not present or receipt['productState'] != (5 if present else -1)):
+                raise RuntimeError(f'Missing successful shipping MSI {stage} operation.')
+
+
+def serial_records(root):
+    log = root/'serial.log'
+    if not log.exists():
+        return
+    with log.open('rb') as port:
+        raw = port.read(1024*1024+1)
+    if len(raw) > 1024*1024:
+        raise RuntimeError('Unexpected serial output length.')
+    for line in raw.split(b'\n')[:-1]:
+        marker, _, value = line.strip(b'\r').partition(b' ')
+        if marker == b'IFW-DESKTOP':
+            phase, _, details = value.partition(b' ')
+            yield phase, details
+
+
+def save_result(output, inputs, stats, details):
+    payload = base64.b64decode(details, validate=True)
+    result = json.loads(payload)
+    validate_result(inputs, stats['desktop'], result)
+    if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
+        raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
+    combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
+    if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
+            ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer',
+             'offline-membership', 'membership-interruption', 'offline-connection')):
+        original = output/'native-com1-result.json'
+        original.write_bytes(payload)
+        stats['nativeDesktopSha256'] = bootstrap.digest(original)
+        if combined_membership and stats['nativeDesktopSha256'] != stats.get('membershipGuidedSha256'):
+            raise RuntimeError('The membership and guided results came from different desktop runs.')
+        if 'syncInventoryControl' in inputs:
+            if stats['nativeDesktopSha256'] != stats.get('inventoryGuidedSha256'):
+                raise RuntimeError('The inventory comparison must follow this exact guided desktop result.')
+            stats['inventoryComparisonAccepted'] = True
+    write_json(output/'result.json', result)
+    stats['uiResultAccepted'] = True
+    return result
+
+
+def save_guided_membership(output, inputs, stats, details):
+    gui_digest, encoded = details.split(b' ', 1)
+    if len(gui_digest)!=64 or any(chr(b) not in '0123456789abcdef' for b in gui_digest):
+        raise ValueError('Missing SHA-256 for the paired desktop result.')
+    payload = base64.b64decode(encoded, validate=True)
+    result = json.loads(payload)
+    runpy.run_path(str(HERE/'membership_interruption.py'))['verify'](inputs, result)
+    if result['sha256'] != {n:inputs['files']['app/'+n] for n in PACKAGE_FILES if n.endswith('.exe')}:
+        raise ValueError('The membership trial used different packaged executables.')
+    if 'rollbackControl' in inputs:
+        verify_rollback_replay(inputs, result['rollbackReplay'])
+    original = output/'native-com1-membership.json'
+    original.write_bytes(payload)
+    stats['nativeMembershipSha256'] = bootstrap.digest(original)
+    stats['membershipGuidedSha256'] = gui_digest.decode('ascii')
+
+
+def verify_rollback_replay(inputs, replay):
+    control = inputs['rollbackControl']
+    if replay['control'] != control:
+        raise ValueError('The Windows journal capture differs from the selected job.')
+    report = replay['report']
+    former, current = report['previous'], report['recovery']
+    family = {k:v for k,v in control['files'].items() if k != 'evidence.json'}
+    candidate = inputs['files']['app/immich-folder-watch-worker.exe']
+    if (report['source'] != family or not report['originalPreserved'] or former['preservedFamily'] != family
+            or former['workerSha256'] != control['workerSha256'] or former['sourceRevision'] != control['revision']
+            or current['workerSha256'] != candidate or current['sourceRevision'] != inputs['revision']
+            or replay['candidateWorkerSha256'] != candidate):
+        raise ValueError('The native replay did not use both packages and preserve the original database and journal.')
+    refused = {'error':'the database journal requires inspection'}
+    capture = report['captureLogicalSha256']
+    if former['refusals'] != [refused, refused] or capture != 'cb1fc3caf70057b6056d7e2635d09fc71a4d2a571a084ba4430b570e1388106c':
+        raise ValueError('The previous worker or the captured SQLite records differ from the original run.')
+    for reopened in (current, report['completedCommit']):
+        scans = reopened['scans']
+        if (reopened['workerSha256'] != candidate or reopened['sourceRevision'] != inputs['revision']
+                or [s['uploaded'] for s in scans] != [0,0,1,0] or any(s['downloaded'] or s['failed'] for s in scans)
+                or any(s['logicalSha256'] != capture for s in scans[:2]) or scans[2]['logicalSha256'] == capture
+                or scans[2]['logicalSha256'] != scans[3]['logicalSha256']):
+            raise ValueError('The four cold starts did not preserve the retained records and transfer one new photo.')
+
+
+def save_album_results(output, inputs, stats, details):
+    payload = base64.b64decode(details, validate=True)
+    results = json.loads(payload)
+    control = inputs['albumControl']
+    if set(results) != {'previous', 'current'}:
+        raise ValueError('Missing a native album-directory comparison.')
+    for kind, data in results.items():
+        old = kind == 'previous'
+        revision = control['revision'] if old else inputs['revision']
+        worker_sha = control['workerSha256'] if old else inputs['files']['app/immich-folder-watch-worker.exe']
+        if (data['previous'] is not old or data['sourceRevision'] != revision or data['workerSha256'] != worker_sha
+                or not data['tempRemoved'] or data['at512']['report']['failed']
+                or bool(data['at513']['report']['failed']) != old
+                or not old and (not data['ownership'] or data['afterRestart']['report']['unchanged'] != 3)):
+            raise RuntimeError(f'The {kind} album-directory comparison differs from its verified package or expected outcome.')
+    for kind, data in results.items():
+        write_json(output / ('large-album-directories-' + kind + '.json'), data)
+    original = output/'native-com1-albums.json'
+    original.write_bytes(payload)
+    stats['nativeAlbumsSha256'] = bootstrap.digest(original)
+    stats['albumComparisonAccepted'] = True
+
+
+def save_inventory_results(output, inputs, stats, details):
+    payload = base64.b64decode(details, validate=True)
+    record = json.loads(payload)
+    control, runs = inputs['syncInventoryControl'], record['runs']
+    if (record['nonce'] != control['nonce'] or list(runs) != ['previous', 'current']
+            or len(record['guidedSha256']) != 64):
+        raise ValueError('Different inventory job or worker order.')
+    old, current = runs.values()
+    worker = 'app/immich-folder-watch-worker.exe'
+    for data, previous, revision, digest in ((old, True, control['revision'], control['workerSha256']),
+                                             (current, False, inputs['revision'], inputs['files'][worker])):
+        if (data['previous'] is not previous or data['sourceRevision'] != revision or data['workerSha256'] != digest
+                or data['tempRemoved'] is not True or (data['controlEntries'], data['initialEntries']) != (100000, 100001)
+                or (data['controlScan']['uploaded'], data['controlScan']['failed']) != (1, 0)):
+            raise ValueError('Unexpected packaged worker or 100,000-entry boundary control.')
+    first, reopened, removed = old['firstScan'], current['reopened'], current['localDeletion']
+    if (not first['failed'] or first['uploaded'] or 'directory enumeration limit reached' not in str(first['errors'])
+            or (current['firstScan']['uploaded'], current['firstScan']['failed']) != (1, 0)
+            or (current['download']['downloaded'], current['download']['failed']) != (1, 0)
+            or not current['incomplete']['failed'] or current['deletes'] or current['originals'] != ['remote-id']
+            or [reopened[k] for k in ('uploaded','downloaded','failed','unchanged')] != [0,0,0,2]
+            or [r[:4] for r in current['mappings']] != [['local.jpg','local-id',0,0],['remote.jpg','remote-id',1,0]]
+            or len(current['localFileIds']) != 2 or not all(current['localFileIds'])
+            or current['localFileIds'][0] == current['localFileIds'][1] or not current['clock']
+            or removed['actualEntriesAtRefusal'] <= 100000 or removed['remainingEntries'] != 99999
+            or 'directory enumeration limit reached' not in str(removed['refused']['errors'])
+            or removed['recovered']['failed'] or removed['trash'] != ['local-id']):
+        raise ValueError('Unexpected large-mirror transfer, reopened mapping or local deletion result.')
+    for kind, data in runs.items():
+        write_json(output / ('large-sync-inventory-' + kind + '.json'), data)
+    original = output/'native-com1-inventory.json'
+    original.write_bytes(payload)
+    stats['nativeInventorySha256'] = bootstrap.digest(original)
+    stats['inventoryGuidedSha256'] = record['guidedSha256']
+
+
+def starting_budget(root):
+    max_file = min(int(11.25*GIB), shutil.disk_usage(root).free - int(3.35*GIB))
+    if bootstrap.available() < 12*GIB or max_file < 9*GIB:
+        raise RuntimeError('Insufficient starting headroom for setup on the private tmpfs.')
+    return max_file
+
+
+def encrypted_headroom(root, staging=0):
+    """Reserve room for the guest and staging media when the disk lives on local storage."""
+    if (bootstrap.available() < int((4.8 + 2 + .75)*GIB) + staging
+            or shutil.disk_usage(root).free < int(3.45*GIB) + staging):
+        raise RuntimeError('Insufficient memory or tmpfs space for the desktop and its staging media.')
+
+
+@contextmanager
+def independent_guard(root, output, group, disk=None):
+    with ExitStack() as stack:
+        identity = os.pidfd_open(group)
+        stack.callback(os.close,identity)
+        read, write = os.pipe()
+        stack.callback(os.close,read)
+        lease = stack.enter_context(os.fdopen(write, 'wb', buffering=0))
+        args = [sys.executable,'-IB',HERE/'reserve_watch.py',str(group),str(identity),str(read),
+                root,output/'resource-watcher-stop.json']
+        fds = [read,identity]
+        if disk is not None:
+            receipt, ready = os.pipe()
+            stack.callback(os.close,receipt)
+            fds.extend([disk.reserve_fd,ready])
+            args.extend(map(str,(disk.reserve_fd,disk.reserve_bytes,ready)))
+        try:
+            proc = subprocess.Popen(args,pass_fds=fds)
+        finally:
+            if disk is not None:
+                os.close(ready)
+        try:
+            if disk is not None and (not select.select([receipt],[],[],5)[0] or os.read(receipt,1) != b'1'):
+                raise RuntimeError('The independent disk and memory guard did not confirm the reserve.')
+            yield proc
+        finally:
+            lease.close()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=3)
+
+
+def observe(root, output, iso, inputs, stats, requested, backend):
+    encrypted = stats['storage'] == 'encrypted-local'
+    drive = 'format=qcow2,file=system.qcow2'
+    disk_options = ()
+    if encrypted:
+        encrypted_headroom(root)
+        drive = backend.drive
+        disk_options = backend.qemu_args
+        max_file = backend.max_file_bytes
+    else:
+        max_file = starting_budget(root)
+    if backend is not None and not encrypted:
+        nbd = 'file.driver=nbd,file.server.type=unix,file.server.path=' + str(backend.socket_path)
+        info = subprocess.check_output(['qemu-img','info','--output=json','--image-opts','driver=raw,'+nbd],text=True)
+        if json.loads(info)['virtual-size'] != 42*GIB:
+            raise RuntimeError('The compressed memory export has the wrong logical size.')
+        drive = 'format=raw,' + nbd
+    stats.update(diskFileLimit=max_file, ramMiB=2048, vcpus=2, network='none', logicalDiskGiB=42,
+                 imageIndex=2, compact=stats['storage'] == 'qcow2', minHostAvailable=bootstrap.available(),
+                 minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
+    started = time.monotonic()
+    early = ExitStack()
+    pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options,
+                                   hot_space='firstStartControl' in inputs or 'spaceVolume' in inputs.get('hotJournalControl', {}))
+    try:
+        with (os.fdopen(release,'wb',buffering=0) if encrypted else nullcontext()) as start, os.fdopen(channel,'rb') as handoff:
+            if handoff.read(1) != b'1':
+                raise RuntimeError('The launch helper did not acquire its process group.')
+            if encrypted:
+                guard = early.enter_context(independent_guard(root, output, pid, backend))
+                start.write(b'1')
+        while not (root / 'monitor.sock').exists():
+            if requested:
+                raise InterruptedError(f'Supervisor received {requested[0]}.')
+            if exited(pid) or time.monotonic()-started > 20:
+                raise RuntimeError('The new offline guest did not start.')
+            time.sleep(.2)
+        with ExitStack() as stack, (output/'resources.jsonl').open('x') as history:
+            monitor = Monitor(root, output, stack)
+            if not encrypted:
+                guard = stack.enter_context(independent_guard(root, output, pid)) if backend is not None else None
+            next_log, next_screen, stop = 0, 0, None
+            result = None
+            while True:
+                if requested:
+                    raise InterruptedError(f'Supervisor received {requested[0]}.')
+                elapsed = time.monotonic()-started
+                if stats['storage'] == 'encrypted-local':
+                    sample = backend.sample()
+                    disk = sample['allocatedBytes']
+                    measured = dict(storageCurrent=disk, fileLength=sample['fileLength'], freeDiskBytes=sample['freeDiskBytes'])
+                    storage_full = (sample['fileLength'] > max_file - 64*1024**2
+                                    or sample['freeDiskBytes'] < backend.reserve_bytes)
+                    stats['minDiskFree'] = min(stats.get('minDiskFree',sample['freeDiskBytes']),sample['freeDiskBytes'])
+                    stats['maxDiskFileLength'] = max(stats.get('maxDiskFileLength',0), sample['fileLength'])
+                elif backend is not None:
+                    sample = backend.sample()
+                    disk = sample['currentBytes']
+                    measured = dict(storageCurrent=disk, storagePeak=sample['peakBytes'], storageSwap=sample['swapBytes'],
+                                    storageEvents=sample['events'])
+                    storage_limit = stats['storageLimitBytes']
+                    storage_full = disk > storage_limit - 64*1024**2
+                    stats['storagePeakBytes'] = max(stats.get('storagePeakBytes',0), sample['peakBytes'])
+                    if sample['swapBytes'] or sample['events'].get('oom_kill'):
+                        raise RuntimeError('The compressed disk exhausted its hard memory limit or used swap.')
+                else:
+                    image = (root/'system.qcow2').stat()
+                    disk = image.st_blocks * 512
+                    measured = dict(allocatedDisk=disk, diskFileLength=image.st_size)
+                    storage_full = image.st_size > max_file - 64*1024**2
+                    stats['maxDiskFileLength'] = max(image.st_size,stats.get('maxDiskFileLength',0))
+                free = shutil.disk_usage(root).free
+                memory = bootstrap.available()
+                stats['minHostAvailable'] = min(memory,stats['minHostAvailable'])
+                stats['minTmpfsFree'] = min(free,stats['minTmpfsFree'])
+                stats['maxDiskAllocated'] = max(disk,stats['maxDiskAllocated'])
+                if elapsed >= next_log:
+                    history.write(json.dumps(dict(seconds=round(elapsed), **measured,
+                                                  freeTmpfs=free, availableHost=memory))+'\n')
+                    history.flush()
+                    next_log = elapsed + 10
+                if memory < 4.65*GIB or free < 3.35*GIB or storage_full:
+                    stats['resourceAtStop'] = dict(availableHost=memory, freeTmpfs=free, **measured)
+                    raise RuntimeError('Setup reached the reserved host resources.')
+                if guard and guard.poll() is not None:
+                    stats['reserveWatcherExit'] = guard.returncode
+                    if guard.returncode or not exited(pid):
+                        raise RuntimeError('The independent resource monitor stopped or reached its reserve.')
+                for phase, details in serial_records(root):
+                    if phase in (b'HOT-GUI', b'HOT-REPLAY') and 'hotJournalControl' in inputs:
+                        target = output / (phase.decode().lower() + '-completed.json')
+                        if not target.exists():
+                            raw = base64.b64decode(details, validate=True)
+                            gui = json.loads(raw)
+                            validate_result({k:v for k,v in inputs.items() if k != 'hotJournalControl'}, stats['desktop'], gui)
+                            if phase == b'HOT-REPLAY':
+                                runpy.run_path(str(HERE/'hot_handover.py'))['verify'](inputs, gui)
+                            target.write_bytes(raw)
+                    if (phase == b'GUIDED' and inputs['trial'] in GUIDED_STAGES
+                            and any(k in inputs for k in ('albumControl','syncInventoryControl','membershipControl')) and not stats.get('guidedResultPreserved')):
+                        gui = json.loads(base64.b64decode(details, validate=True))
+                        validate_result(inputs, stats['desktop'], gui)
+                        name = ('guided-before-membership.json' if 'membershipControl' in inputs else
+                                'guided-before-inventory.json' if 'syncInventoryControl' in inputs else 'guided-before-albums.json')
+                        write_json(output/name, gui)
+                        stats['guidedResultPreserved'] = True
+                    if phase == b'MEMBERSHIP-TRACE' and inputs['trial']=='guided-handover' and 'membershipControl' in inputs:
+                        attempt,encoded=details.split(b' ',1)
+                        if attempt not in (b'1',b'2',b'3',b'4'):
+                            raise ValueError('Invalid membership diagnostic attempt number.')
+                        target = output/('membership-trace-'+attempt.decode('ascii')+'.json')
+                        if not target.exists():
+                            raw_trace = base64.b64decode(encoded,validate=True)
+                            document = json.loads(raw_trace)
+                            if document['sourceRevision']!=inputs['revision'] or document['nonce']!=inputs['membershipControl']['nonce']:
+                                raise ValueError('The membership diagnostic belongs to a different job.')
+                            target.write_bytes(raw_trace)
+                    if phase == b'ALBUMS' and 'albumControl' in inputs and not stats.get('albumComparisonAccepted'):
+                        save_album_results(output, inputs, stats, details)
+                    if phase == b'INVENTORY' and 'syncInventoryControl' in inputs and not stats.get('nativeInventorySha256'):
+                        save_inventory_results(output, inputs, stats, details)
+                    if (phase == b'MEMBERSHIP' and inputs['trial']=='guided-handover' and 'membershipControl' in inputs
+                            and 'nativeMembershipSha256' not in stats):
+                        save_guided_membership(output, inputs, stats, details)
+                    if phase == b'MSI' and inputs['trial'] in GUIDED_STAGES:
+                        record = json.loads(details)
+                        stage = record['stage']
+                        if stage not in GUIDED_STAGES[inputs['trial']]:
+                            raise ValueError('Unexpected shipping MSI receipt.')
+                        receipts = stats.setdefault('shippingReceipts',{})
+                        if receipts.setdefault(stage,record) != record:
+                            raise RuntimeError('The shipping MSI receipt changed during the trial.')
+                    if phase in (b'PROVISION', b'RESTART', b'READY'):
+                        stats['lastPhase'] = phase.decode()
+                    if phase == b'RELEASE-SEED' and not stats.get('seedEjected'):
+                        monitor.call('eject',{'id':'seed-disc','force':True})
+                        (root/'seed.iso').unlink()
+                        stats['seedEjected'] = True
+                    if phase == b'READY' and 'desktop' not in stats:
+                        stats['desktop'] = json.loads(details)
+                        write_json(output / 'desktop-ready.json', dict(desktop=stats['desktop'], scratch=str(root),
+                                   availableHost=memory, freeTmpfs=free, elapsedSeconds=elapsed))
+                    if phase == b'OBSERVER64':
+                        failed, encoded = details.split(b' ',1)
+                        if failed not in (b'1',b'2',b'3'):
+                            raise ValueError('Invalid observer attempt number.')
+                        attempt = failed.decode()
+                        failures = stats.setdefault('observerFailures',{})
+                        if attempt not in failures:
+                            failures[attempt] = base64.b64decode(encoded, validate=True).decode('utf-8')
+                            write_json(output/f'observer-failure-{attempt}.json',failures[attempt])
+                    if phase in (b'ERROR', b'ERROR64'):
+                        diag = base64.b64decode(details, validate=True) if phase == b'ERROR64' else details
+                        raise RuntimeError(diag.decode('utf-8', errors='replace'))
+                    if phase == b'RESULT' and result is None:
+                        result = save_result(output, inputs, stats, details)
+                        stats['shutdownAcknowledged'] = bootstrap.request_guest_shutdown(root)
+                        if not stats['shutdownAcknowledged']:
+                            monitor.call('system_powerdown')
+                        stop = time.monotonic()
+                if exited(pid):
+                    if guard:
+                        stats['reserveWatcherExit'] = guard.wait(timeout=5)
+                        if stats['reserveWatcherExit'] != 0:
+                            raise RuntimeError('The independent resource monitor stopped the guest.')
+                    exit_record = os.waitid(os.P_PID, pid, os.WEXITED | os.WNOWAIT)
+                    stats['helperExit'] = dict(code=exit_record.si_code, status=exit_record.si_status)
+                    try:
+                        monitor.drain()
+                    except (ConnectionResetError, BrokenPipeError):
+                        pass
+                    stats['shutdownEvents'] = [event['data'] for event in
+                        map(json.loads,(output/'qmp.jsonl').read_text().splitlines()) if event['event']=='SHUTDOWN']
+                    if result is None:
+                        raise RuntimeError('The guest exited before producing the UI result.')
+                    if exit_record.si_code != os.CLD_EXITED or exit_record.si_status != 0:
+                        raise RuntimeError('The desktop test completed but the QEMU helper exited abnormally.')
+                    if not any(event.get('guest') is True and event.get('reason')=='guest-shutdown'
+                               for event in stats['shutdownEvents']):
+                        raise RuntimeError('The desktop test completed without a confirmed guest shutdown.')
+                    return
+                limit = 50*60 if inputs['trial'] in DEFERRED_OBSERVERS else 35*60
+                if 'syncInventoryControl' in inputs:
+                    limit = 75*60
+                if elapsed >= limit or (stop and time.monotonic()-stop>105):
+                    raise TimeoutError('The bounded setup or shutdown time expired.')
+                if elapsed >= next_screen and 'desktop' not in stats and not stop:
+                    monitor.call('screendump',{'filename': str(root/'screen.ppm')})
+                    next_screen = elapsed+20
+                retry = root / 'retry-ui'
+                load_observer = root / 'load-observer'
+                if inputs['trial'] in DEFERRED_OBSERVERS and load_observer.exists() and 'observerDiscSha256' not in inputs:
+                    load_observer.unlink()
+                    inputs['files'].update(observer_files(root/'job', inputs['trial'], output,
+                                                          compare_albums='albumControl' in inputs,
+                                                          compare_inventory='syncInventoryControl' in inputs,
+                                                          compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
+                                                          compare_rollback='rollbackControl' in inputs,
+                                                          first_start='firstStartControl' in inputs, compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs))
+                    if inputs['trial'] == 'three-folders':
+                        inputs['photoSha256'] = json.loads((output/'media-digests.json').read_bytes())
+                    seal_job(root,inputs,'guided.iso')
+                    monitor.call('blockdev-change-medium',{'id':'retry-disc','filename':str(root/'guided.iso'),
+                                                          'format':'raw','read-only-mode':'read-only'})
+                    write_json(output/'inputs.json',inputs)
+                failures = stats.get('observerFailures',{})
+                supplied = stats.setdefault('retryInputs',{})
+                next_attempt = str(len(supplied)+2)
+                if retry.exists() and str(len(supplied)+1) in failures and int(next_attempt) <= 4:
+                    retry.unlink()
+                    directory = root / ('retry-inputs-'+next_attempt)
+                    supplied[next_attempt] = observer_files(directory, inputs['trial'], output,
+                                                            compare_albums='albumControl' in inputs,
+                                                            compare_inventory='syncInventoryControl' in inputs,
+                                                            compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
+                                                            compare_rollback='rollbackControl' in inputs,
+                                                            first_start='firstStartControl' in inputs, compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
+                    write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
+                    dvd = root / ('retry-'+next_attempt+'.iso')
+                    make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)
+                    monitor.call('blockdev-change-medium',{'id':'retry-disc','filename': str(dvd),
+                                                          'format':'raw','read-only-mode':'read-only'})
+                if elapsed < 9 or (root/'continue-setup').exists():
+                    key = 'spc' if elapsed<9 else 'ret'
+                    (root/'continue-setup').unlink(missing_ok=True)
+                    monitor.call('send-key',{'keys':[{'type':'qcode','data':key}]})
+                if stop:
+                    # Receive the OS power-off QMP event before the socket closes.
+                    try:
+                        monitor.drain()
+                    except (ConnectionResetError, BrokenPipeError):
+                        pass
+                time.sleep(.5)
+    finally:
+        try:
+            stop_group(pid)
+        finally:
+            early.close()
+        stats['elapsedSeconds'] = round(time.monotonic()-started,1)
+        if not stats.get('uiResultAccepted'):
+            try:
+                for phase, details in serial_records(root):
+                    if phase == b'READY':
+                        stats['desktop'] = json.loads(details)
+                    if phase == b'RESULT':
+                        save_result(output, inputs, stats, details)
+            except (ValueError, KeyError, RuntimeError) as error:
+                stats['lateEvidenceError'] = str(error)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    for name in ('windows_iso','python_zip','package','receipt','output'):
+        parser.add_argument(name, type=Path)
+    parser.add_argument('--storage', choices=('qcow2','ram-zstd','encrypted-local'), default='qcow2')
+    parser.add_argument('--trial', choices=('connection-history','real-immich','desktop-consumer','offline-membership',
+                                          'membership-interruption',*DEFERRED_OBSERVERS), default='connection-history')
+    parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
+    parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
+    parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
+    controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--first-start-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                          help='Compare interrupted first startup on a separate 32 MiB NTFS volume.')
+    controls.add_argument('--batch-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                          help='Compare the former upload batch timer with the current worker, editor and installed WPF.')
+    controls.add_argument('--album-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                        help='Also exercise 512 and 513 album directories with 5b4bdbe and the current package')
+    controls.add_argument('--sync-inventory-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                          help='Compare 100,000 and 100,001 entries with 87319f0 and the current package on NTFS')
+    controls.add_argument('--membership-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                          help='Previous NTFS package, 76d04ef for membership or 5ec834d for process interruption')
+    controls.add_argument('--connection-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                          help='Compare the b6435a0 saved connection check with the current worker and editor')
+    controls.add_argument('--hot-journal-control', nargs=3, type=Path, metavar=('PACKAGE','RECEIPT','CAPTURES'),
+                          help='Compare 05fbacc and current startup on the imported profile and the four ea8b464 captures')
+    parser.add_argument('--rollback-control', nargs=3, type=Path, metavar=('PACKAGE','RECEIPT','CAPTURE'),
+                        help='Replay the recorded 7de7cdf NTFS journal with the old and current workers')
+    parser.add_argument('--hot-space-control', nargs=2, type=Path, metavar=('PACKAGE', 'RECEIPT'),
+                        help='Compare incomplete recovery copies with 1b217e4 on a separate 32 MiB NTFS test volume')
+    parser.add_argument('--ram-cap-bytes', type=int, help='replay a previous ram-zstd budget if current resources permit')
+    parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
+    parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
+    args = parser.parse_args()
+    if bool(args.video) != (args.trial == 'real-immich-video'):
+        parser.error('Use --video with the real-immich-video trial.')
+    if bool(args.consumer_build) != (args.trial == 'desktop-consumer'):
+        parser.error('Use --consumer-build with the desktop-consumer trial.')
+    if (args.album_control or args.sync_inventory_control) and args.trial != 'guided-repeat':
+        parser.error('The optional paired worker comparison requires --trial guided-repeat.')
+    if args.trial in ('offline-membership','membership-interruption') and not args.membership_control:
+        parser.error('The standalone membership comparison requires --membership-control.')
+    if args.membership_control and args.trial not in ('offline-membership','membership-interruption','guided-handover'):
+        parser.error('Use --membership-control with a membership comparison or the first guided handover.')
+    if args.rollback_control and not (args.membership_control and args.trial == 'guided-handover'):
+        parser.error('Use --rollback-control with the guided handover and its membership comparison.')
+    if bool(args.connection_control) != (args.trial == 'offline-connection'):
+        parser.error('Use --connection-control with the offline-connection trial.')
+    if args.first_start_control and args.trial != 'guided-handover':
+        parser.error('Use --first-start-control with the guided handover.')
+    if args.batch_control and args.trial != 'guided-handover':
+        parser.error('Use --batch-control with the guided handover and installed WPF.')
+    if args.hot_journal_control and args.trial != 'guided-handover':
+        parser.error('The hot journal trial uses the first installed-WPF handover.')
+    if args.hot_space_control and not args.hot_journal_control:
+        parser.error('Use --hot-space-control with --hot-journal-control.')
+    if args.trial in GUIDED_STAGES:
+        storage = ('ram-zstd', 'encrypted-local') if args.trial in ('guided-handover','guided-repeat') else ('ram-zstd',)
+        if not args.msi or not args.powershell or args.storage not in storage:
+            parser.error('The guided test needs the pinned --msi and --powershell with --storage ' + ' or '.join(storage))
+    if args.ram_cap_bytes is not None and (args.storage != 'ram-zstd' or not 4*GIB <= args.ram_cap_bytes <= 11.25*GIB):
+        parser.error('The optional physical memory cap requires ram-zstd and a 4 to 11.25 GiB budget.')
+    if args.ram_min_bytes is not None and (args.storage != 'ram-zstd' or
+            not 4*GIB <= args.ram_min_bytes <= (args.ram_cap_bytes or 11.25*GIB)):
+        parser.error('The minimum RAM budget must be between 4 GiB and the selected compressed-disk limit.')
+    if subprocess.check_output(['stat','-f','-c','%T',TMP],text=True).strip() != 'tmpfs':
+        parser.error('This recipe requires /tmp on tmpfs.')
+    os.umask(0o077)
+    requested = []
+    def interrupt(signum, _frame):
+        requested.append(signal.Signals(signum).name)
+    signal.signal(signal.SIGTERM, interrupt)
+    signal.signal(signal.SIGINT, interrupt)
+    output = args.output.resolve()
+    output.mkdir(parents=True,exist_ok=False)
+    stats = {'completed':False, 'storage':args.storage, 'trial':args.trial}
+    try:
+        with tempfile.TemporaryDirectory(dir=TMP,prefix='ifw-de-') as name:
+            root = Path(name)
+            print(f'New scratch: {root}', flush=True)
+            stats['scratch'] = name
+            iso = args.windows_iso.resolve(strict=True)
+            if args.storage == 'encrypted-local':
+                with zipfile.ZipFile(args.package) as archive:
+                    application = sum(archive.getinfo('immich-folder-watch-windows-x64/'+n).file_size
+                                      for n in PACKAGE_FILES)
+                if args.consumer_build:
+                    application += (args.consumer_build/'job-notebook.exe').stat().st_size
+                # Source files coexist with their generated DVDs. Scripts, firmware,
+                # screenshots and the optional exchange volume use the margin.
+                staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
+                if args.trial in GUIDED_STAGES:
+                    staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
+                previous = args.first_start_control or args.batch_control or args.album_control or args.sync_inventory_control or args.membership_control or args.connection_control or args.hot_journal_control
+                if args.hot_space_control or args.first_start_control:
+                    staging += 32*1024**2
+                for control in (previous, args.rollback_control, args.hot_space_control):
+                    if not control:
+                        continue
+                    with zipfile.ZipFile(control[0]) as archive:
+                        staging += 2*sum(archive.getinfo('immich-folder-watch-windows-x64/'+n).file_size
+                                         for n in ('immich-folder-watch-worker.exe', 'REVISION.txt'))
+                encrypted_headroom(root, staging)
+            else:
+                starting_budget(root)
+            if args.video:
+                runpy.run_path(str(HERE/'https_disc.py'))['stage_video'](QA, args.video, output)
+                stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
+            inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
+                             args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
+                             args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
+                             args.hot_space_control,args.batch_control,args.first_start_control)
+            write_json(output/'inputs.json',inputs)
+            if requested:
+                raise InterruptedError(f'Supervisor received {requested[0]}.')
+            backing = nullcontext(None)
+            if args.storage == 'ram-zstd':
+                from memory_disk import compressed_disk
+                cap = min(starting_budget(root), bootstrap.available() - int((4.8 + 2 + .75)*GIB))
+                if args.ram_cap_bytes is not None:
+                    cap = min(cap,args.ram_cap_bytes)
+                cap -= cap % os.sysconf('SC_PAGE_SIZE')
+                minimum = args.ram_min_bytes or 4*GIB
+                if cap < minimum:
+                    raise RuntimeError(f'Compressed desktop needs a {minimum}-byte budget; only {cap} bytes available.')
+                stats['storageLimitBytes'] = cap
+                stats['memoryBackend'] = {}
+                backing = compressed_disk(root,cap,stats['memoryBackend'])
+            elif args.storage == 'encrypted-local':
+                from encrypted_disk import encrypted_disk
+                stats['encryptedDisk'] = {}
+                backing = encrypted_disk(root,stats['encryptedDisk'])
+            with backing as backend:
+                observe(root,output,iso,inputs,stats,requested,backend)
+            if args.album_control and not stats.get('albumComparisonAccepted'):
+                raise RuntimeError('The desktop did not return both verified album-directory results.')
+            if args.sync_inventory_control and not stats.get('inventoryComparisonAccepted'):
+                raise RuntimeError('The desktop did not return both verified sync inventory results.')
+            stats['completed'] = True
+    except (Exception, KeyboardInterrupt) as exc:
+        stats['error'] = f'{type(exc).__name__}: {exc}'
+    finally:
+        stats['scratchRemoved'] = not Path(stats['scratch']).exists() if 'scratch' in stats else None
+        write_json(output/'installation.json',stats)
+    if not stats['completed']:
+        raise SystemExit(stats.get('error', 'Trial interrupted.'))
+
+
+if __name__ == '__main__':
+    main()
