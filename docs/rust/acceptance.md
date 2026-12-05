@@ -245,6 +245,38 @@ filesystem. A read-only inspection grants no writer admission.
 [Package results](../status.md#portable-profile-protection-at-16f8c53) ·
 [Command and output](prototype.md#inspect-a-net-test-profile).
 
+### Restarting an interrupted first launch on x64
+
+The portable packages at `232be0d` record which files the worker created
+before publishing a fresh profile. After an interrupted initialization,
+the next launch can finish the same directory if the files and their
+recorded identities still match. An unrelated lock, a replaced file or
+an established profile with a missing marker leaves the directory intact.
+A filesystem without durable file identities can complete a fresh profile
+in one run. If that run is interrupted, the editor asks for an empty
+directory. The existing .NET import uses its own handover procedure.
+
+On GNOME x64 the worker completed an 8,192-byte SQLite prefix. The
+desktop reopened an interrupted profile, uploaded one original to Immich
+3.4.2 and retained its mapping after restart. A separate library mirror
+uploaded two originals and downloaded two. Reopening kept all four
+identities and sent no further transfers. The switch from the signed
+3.0.4 Flatpak preserved its donor mapping and the returning .NET desktop
+read the first Rust transfer.
+
+On local Windows Server 2025 x64, NTFS returned error 112 with 24 KiB
+free. After space was freed, the desktop completed the same database
+file. A second launch retained its identity, and a subsequent upload
+survived restart without repetition. The standard account opened its
+default profile twice with the same protected marker. Switching from
+installed WPF 3.0.4 to Rust and back preserved the original mapping,
+the new Rust transfer and the account time. A second local guest
+exercised the three folder modes against Immich 3.4.2. The server and
+desktop agreed on the three uploads and two downloads. The next editor
+queried the inventory twice and repeated zero transfers.
+[Native package results](../status.md#restart-after-interrupted-first-profile-creation) ·
+[GNOME first-start trial](../../tools/rust-qa/prototype/README.md#restart-an-interrupted-first-launch-on-gnome).
+
 ### Upload dispatch at the configured batch size or interval
 
 The continuous x64 watcher at `86e5544` counts ready originals that need

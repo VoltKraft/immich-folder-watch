@@ -13,6 +13,99 @@ start also refused that directory. The old-worker observations are
 `artifacts/rust/prototype/86e5544/checks/first-profile-size-limit-reference.json`
 and `first-profile-interrupted-reference.json` in the same directory.
 
+The worker at `479e2c1` writes an initialization receipt before its first
+lock file and records the identities and generations of the files it is
+creating. An interruption can leave an empty or partially written SQLite
+database, YAML or receipt. The next launch verifies the recorded files
+and their contents before completing the same profile.
+
+The Linux debug worker recovered an 8,192-byte database prefix in place.
+The completed database held 45,056 bytes. A new photo uploaded once,
+then a second scan reopened the same mapping and transfer time. The
+worker also recovered after a refusal to flush the initial directory
+entry and after a refusal to flush the populated active directory. It
+preserved an unrelated directory, a directory containing only a foreign
+empty or populated lock, and an established profile missing its marker.
+On an isolated ext4 image two successive files had the same inode and
+different native generation numbers. The receipt test verifies that
+changing the generation invalidates a match. See `first-profile-debug.json`
+and `ext4-reused-inode.json` in `artifacts/rust/prototype/479e2c1/checks`.
+
+The portable packages use revision `232be0d`, which retains the same Rust
+sources and fixes acquisition of the [reviewed egui input](rust/rw02-font-coverage.md).
+A clean checkout reproduced all 213 files of the approved GUI source trees.
+The [GNOME first-start trial](../tools/rust-qa/prototype/README.md#restart-an-interrupted-first-launch-on-gnome)
+reopened the interrupted directory and uploaded a 378-byte PNG to isolated
+Immich 3.4.2. The second launch showed one unchanged file and zero uploads,
+downloads, pending files or failures. SQLite and the server retained
+`bf84ccf3-3629-49eb-b9b8-f36248a21893`. Both desktop processes exited
+normally. See `232be0d/gnome-interrupted-first-launch/result.json` under
+`artifacts/rust/prototype`.
+
+The installed, signed Linux 3.0.4 Flatpak uploaded the donor photo to the
+local API peer. The portable GNOME editor opened the imported history,
+uploaded a second original and reopened both mappings with zero repeat
+transfers. The returning .NET desktop read the exported generation with
+both rows. In a separate GNOME mirror against Immich 3.4.2, two uploads
+and two downloads covered the root and an album folder. The next launch
+kept all four IDs, original bytes and the account time. Its server log
+contained no repeat transfer. See `232be0d/gnome-guided-import/result.json`
+and `232be0d/gnome-bidirectional-restart/result.json`.
+
+A second switch imported three mappings after further .NET transfers.
+The portable editor uploaded a fourth original. Both an ordinary restart
+and a launch from the updated login entry reported four unchanged files.
+The GNOME test observer retried a stale AT-SPI node while reading Settings.
+See `232be0d/gnome-guided-second-import/result.json`.
+
+The local Windows Server 2025 x64 desktop ran with 2 GiB and a standard
+user account. With 24,576 bytes free on a separate NTFS volume, Windows
+returned error 112 during first profile creation. After space was freed,
+the ordinary editor completed the same zero-byte SQLite file to 45,056
+bytes. A second editor reopened it. In a separate process interruption
+the database already held all 45,056 bytes when the worker stopped before
+publishing the marker. In both cases a photo uploaded once and its
+mapping survived the next start. The default profile under LocalAppData also
+opened twice with the same protected marker. The installed WPF 3.0.4 app
+uploaded one donor photo, Rust uploaded one further photo after import,
+and the returning WPF app read both before uploading a third. Neither
+reopened desktop repeated an upload. The guest shut down normally. See
+`232be0d/checks/windows-first-start/verified.json`.
+
+The second fresh Windows guest exercised all three folder modes against
+isolated Immich 3.4.2. Three uploads and two downloads had five distinct
+server IDs. In all six phases the server and desktop reports agreed.
+The next editor start performed two inventory reads. It reported seven
+unchanged files, zero uploads, downloads, pending files or failures.
+The original bytes, NTFS identities, mappings and account time were
+preserved. The guest shut down normally. See
+`232be0d/checks/windows-transfers/verified.json`.
+
+The local portable archives and their SHA-256 values are under
+`artifacts/rust/prototype/232be0d`.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `b4231aa36e18099995d0484dc9d4e1beca5db069625b071585a32397099d4aa0` |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `c938d7a057c181399c029331218758768685f7d3cb42443260909367a35d2c42` |
+
+The joint receipt `checks/first-start-x64.json` in the same directory has
+SHA-256 `d7e1c51464872494e0a2a50a4467b3cc3dbcbe410d597c8e34b872a3839c2e52`.
+
+CodeQL analyzed 215 Rust sources for each x64 target at the packaged
+revision. Windows reported zero findings. Linux reported the two existing
+HTTP Digest proxy findings at `digest_proxy.rs` lines 28 and 29. Both
+remain open under the recorded proxy compatibility decision. The separate
+Windows combined and tray compiler fixtures at that revision still pinned
+four older `safe-fs` sources. Two offline reconstructions reproduced all
+20 selection files for the corrected manifests in `f9f035b`. Its
+[combined compiler run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47530987032)
+and [Explorer tray compiler run](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47530987061)
+use the corrected manifests. The two archives above use the product
+binaries from `232be0d`. See
+`232be0d/checks/first-profile-static.json` and
+`232be0d/combined-selection/verified.json`.
+
 ### Upload batch interval and size
 
 On Linux x64, the same saved 16-second interval and batch size of three

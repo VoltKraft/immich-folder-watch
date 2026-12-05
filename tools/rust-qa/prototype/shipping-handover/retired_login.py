@@ -17,7 +17,8 @@ def settings_without(app, log, absent, present):
             labels = {n.get_name() for n in nodes(app.pid) if n.get_process_id() == app.pid}
         except GLib.Error as error:
             if error.domain != 'atspi_error' or error.message not in (
-                    'The application no longer exists', "Unknown interface 'org.a11y.atspi.Accessible'"):
+                    'The application no longer exists', 'Process is defunct',
+                    "Unknown interface 'org.a11y.atspi.Accessible'"):
                 raise
             stable = 0
             return False
