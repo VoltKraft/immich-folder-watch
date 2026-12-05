@@ -13,6 +13,8 @@ use std::{
     ffi::OsStr,
     io::{self, Read, Seek},
 };
+#[cfg(test)]
+mod tests;
 
 const LOCK: &str = "writer.lock";
 const DATABASE: &str = "sync-state.db";
@@ -20,13 +22,30 @@ const YAML: &str = "config.yaml";
 const SEALED: &str = "ifw-first-start-sealed-";
 const OCCUPIED: &str = "Choose an empty private directory for a new prototype profile.";
 const CHANGED: &str = "The interrupted prototype setup changed. Preserve this directory and choose an empty private directory.";
+const NO_GENERATION: &str = "This filesystem cannot identify the original interrupted setup. Preserve this directory and choose an empty private directory.";
 
-fn bound_name(prefix: &str, members: &[FileIdentity]) -> String {
+type Member = (FileIdentity, Option<[u8; 32]>);
+
+fn bound_name(prefix: &str, members: &[Member]) -> Option<String> {
     let mut hash = Sha256::new();
-    for member in members {
+    for (member, generation) in members {
         hash.update(member.to_bytes());
+        hash.update((*generation)?);
     }
-    format!("{prefix}{}", hex(hash.finalize().into()))
+    Some(format!("{prefix}{}", hex(hash.finalize().into())))
+}
+
+fn directory_member(dir: &Directory) -> Result<Member> {
+    Ok((dir.directory_identity()?, dir.recorded_generation()?))
+}
+
+fn file_member(file: &VerifiedFile) -> Result<Member> {
+    Ok((file.identity(), file.recorded_generation()?))
+}
+
+fn lock_member(dir: &Directory) -> Result<Member> {
+    let lock = dir.observe_child_file(OsStr::new(LOCK))?;
+    Ok((lock.identity(), lock.recorded_generation()?))
 }
 
 // Check every name, including any reserved staging names omitted by a media
@@ -127,18 +146,25 @@ fn check_children(
 pub(super) fn finish(root: &ConfigDirectory) -> Result<()> {
     let path = root.logical_path();
     let dir = root.directory();
-    let root_id = dir.directory_identity()?;
-    let initial = bound_name("ifw-first-start-", &[root_id]);
+    let root_member = directory_member(dir)?;
+    let durable_initial = bound_name("ifw-first-start-", &[root_member]);
+    let initial = durable_initial
+        .as_deref()
+        .unwrap_or("ifw-first-start-session-only");
+    let mut created_receipt = None;
     // An unrecognized occupied root must not receive a lock or any other file.
     if !dir.entry_present(OsStr::new(LOCK))? {
         let before = names(dir, 1)?;
         if before.is_empty() {
-            dir.create_private_receipt(OsStr::new(&initial))?
-                .sync_all()?;
-        } else if before != [initial.as_str()] {
+            let created = dir.create_private_receipt(OsStr::new(initial))?;
+            created.sync_all()?;
+            created_receipt = Some(created);
+        } else if before != [initial] {
             return Err(OCCUPIED.into());
+        } else if durable_initial.is_none() {
+            return Err(NO_GENERATION.into());
         }
-        let receipt = dir.open_private_file(OsStr::new(&initial))?;
+        let receipt = dir.open_private_file(OsStr::new(initial))?;
         if receipt.metadata()?.len() != 0 {
             return Err(CHANGED.into());
         }
@@ -152,9 +178,9 @@ pub(super) fn finish(root: &ConfigDirectory) -> Result<()> {
     }
 
     let list = names(dir, 4)?;
-    let preparing = list.contains(&initial);
+    let preparing = list.iter().any(|entry| entry == initial);
     let receipt_name = if preparing {
-        initial.as_str()
+        initial
     } else {
         list.iter()
             .find(|name| name.starts_with(SEALED))
@@ -168,6 +194,15 @@ pub(super) fn finish(root: &ConfigDirectory) -> Result<()> {
         return Err(CHANGED.into());
     }
     let mut receipt = dir.open_private_file(OsStr::new(receipt_name))?;
+    // A filesystem without a suitable generation can finish the first call
+    // with its handles still pinned, but cannot authorize a later recovery.
+    if let Some(created) = &created_receipt {
+        if FileIdentity::from_file(created)? != receipt.identity() {
+            return Err(CHANGED.into());
+        }
+    } else if durable_initial.is_none() {
+        return Err(NO_GENERATION.into());
+    }
     if preparing && receipt.metadata()?.len() != 0 {
         return Err(CHANGED.into());
     }
@@ -211,26 +246,32 @@ pub(super) fn finish(root: &ConfigDirectory) -> Result<()> {
     };
     let db = member(DATABASE)?;
     let config = member(YAML)?;
-    let sealed = bound_name(
+    let durable_sealed = bound_name(
         SEALED,
         &[
-            root_id,
-            dir.single_link_identity(OsStr::new(LOCK))?,
-            receipt.identity(),
-            active.directory_identity()?,
-            backups.directory_identity()?,
-            active.single_link_identity(OsStr::new(LOCK))?,
-            db.identity(),
-            config.identity(),
+            root_member,
+            lock_member(dir)?,
+            file_member(&receipt)?,
+            directory_member(&active)?,
+            directory_member(&backups)?,
+            lock_member(&active)?,
+            file_member(&db)?,
+            file_member(&config)?,
         ],
     );
+    if durable_sealed.is_none() && created_receipt.is_none() {
+        return Err(NO_GENERATION.into());
+    }
+    let sealed = durable_sealed
+        .as_deref()
+        .unwrap_or("ifw-first-start-sealed-session-only");
     if preparing {
         sync_directory(&live, &active)?;
         sync_directory(&backup_path, &backups)?;
         sync_directory(path, dir)?;
         let receipt_id = receipt.identity();
-        receipt.rename_private_noreplace(OsStr::new(&sealed))?;
-        receipt = dir.open_private_file(OsStr::new(&sealed))?;
+        receipt.rename_private_noreplace(OsStr::new(sealed))?;
+        receipt = dir.open_private_file(OsStr::new(sealed))?;
         if receipt.identity() != receipt_id {
             return Err(CHANGED.into());
         }
@@ -274,7 +315,7 @@ pub(super) fn finish(root: &ConfigDirectory) -> Result<()> {
     }
     check_children(Some(&active), Some(&backups), false)?;
     let members = names(dir, 4)?;
-    if members.len() != 4 || !members.contains(&sealed) {
+    if members.len() != 4 || !members.iter().any(|name| name == sealed) {
         return Err(CHANGED.into());
     }
     writer.check_directory(&live)?;
