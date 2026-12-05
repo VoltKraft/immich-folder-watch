@@ -1,18 +1,21 @@
 # Running the Rust desktop prototype
 
-The native desktop and worker run together as two sibling executables.
-On Linux x64 start `immich-folder-watch`. On Windows x64 the desktop
-executable is `immich-folder-watch.exe`. Keep the worker in the same directory.
-Unpack the entire local test archive and launch the desktop as your normal user.
+Extract the entire archive into one directory and start it as your normal user.
+On Linux x64, run `./immich-folder-watch`. On Windows x64, double-click
+`Start-Immich-Folder-Watch.exe`. Keep the starter, editor and worker together.
 The Windows local trial uses Server 2025 Desktop Experience. The Linux
 desktop uses Vulkan and has been exercised in a native x64 GNOME Wayland
 session. Use a private test account on an isolated Immich server and synthetic
 media. Each platform archive includes the third-party notices.
 
-On a clean Windows x64 installation, install the x64 Microsoft Visual C++
-v14 Redistributable if the desktop reports a missing `VCRUNTIME140.dll`.
-Microsoft provides the current installer on its
-[Visual C++ Redistributable downloads page](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/).
+On a fresh Windows system the starter checks for the x64 Microsoft Visual
+C++ v14 runtime. If it is missing, choose **OK** to open Microsoft's
+download page or **Cancel** to quit. Install the x64 Redistributable,
+then open the starter again. Windows may ask an administrator to approve
+the Microsoft installation. Once the runtime is present, the starter
+opens the editor under your account.
+Older ZIPs with only `immich-folder-watch.exe` and the worker require the
+same runtime. [Microsoft's x64 download and installation information](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/).
 
 On first launch the desktop offers to import settings and sync history if it finds
 the installed .NET application’s profile. A fresh account opens a separate

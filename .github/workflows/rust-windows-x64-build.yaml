@@ -12,6 +12,8 @@ on:
       - 'tools/rust-qa/windows-local/workspace.py'
       - 'tools/rust-qa/prototype/worker_flow.py'
       - 'tools/rust-qa/prototype/sync_flow.py'
+      - 'tools/rust-qa/prototype/build_windows_launcher.py'
+      - 'tools/rust-qa/windows-imports/formats.py'
       - 'tools/rust-qa/workspace_sources.py'
       - 'tools/rust-qa/workspace_http.py'
       - 'tools/rust-qa/workspace-http/**'
@@ -66,6 +68,8 @@ jobs:
           $env:CARGO_HOME = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/cargo-home'
           $env:CARGO_TARGET_DIR = Join-Path $env:GITHUB_WORKSPACE 'artifacts/rust/prototype-worker-build'
           python -B tools/rust-qa/workspace_sources.py $env:NATIVE_TARGET --fetch --output (Join-Path $out.FullName 'sources.json') | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python -B tools/rust-qa/prototype/build_windows_launcher.py $out.FullName
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Set-Location rust
           cargo build --frozen --release -p immich-folder-watch --bin immich-folder-watch-worker --target $env:NATIVE_TARGET

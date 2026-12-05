@@ -2,6 +2,17 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Starting the Windows portable package on a fresh desktop
+
+Both programs in the `232be0d` Windows archive import `VCRUNTIME140.dll`.
+The successful earlier VM trials made the QA Python directory available
+to the product through `PATH`. They verified synchronization and handover
+with the DLL present. A bare Windows desktop also needs a way to open
+the prerequisite instructions. The portable starter uses Windows system
+libraries for its first dialog and opens Microsoft's x64 runtime download
+page on request. The desktop and worker still use the separately installed
+Microsoft runtime.
+
 ### Restart after interrupted first profile creation
 
 The Linux x64 package at `86e5544` left a private profile without its
@@ -815,15 +826,10 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The two portable archives use product revision `86e5544`. In this checkout
-they are under `artifacts/rust/prototype/86e5544/`. Both archives were
-packaged twice with matching SHA-256 digests. The package receipts are
-`checks/windows-package.json` and `checks/linux-package.json` in that directory.
-
-| Desktop | Archive | Start after extracting the whole archive | Archive SHA-256 |
-| --- | --- | --- | --- |
-| Windows x64 | `windows-x64/immich-folder-watch-windows-x64.zip` | `immich-folder-watch.exe` | `9dcd097f7e9a131b0decf57a6febf90c73f2edae2d40e59343c0b4d5e5ca9bf6` |
-| Linux x64 with GNOME | `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `./immich-folder-watch` | `ac328a6f3ca9891d5997367f198973cc42639a6d9ccc196f71fdd48d0f66f3e3` |
+The [first-start record](#restart-after-interrupted-first-profile-creation)
+lists the last tested pair, revision `232be0d`, its local paths and archive
+digests. Extract the whole archive into one directory. The package's
+`README.md` gives the start command that matches its revision.
 
 For a first test, open **Connection** and enter the isolated Immich server's
 HTTPS API URL and test key. Under **Folders**, add an empty test folder and

@@ -395,6 +395,11 @@ python3 tools/rust-qa/prototype/package.py windows-x64 \
 
 Compare the SHA-256 of both ZIPs. The packager fixes member order, paths,
 timestamps and permissions so local staging times, timezone and umask can vary.
+When the binary revision contains the Windows portable starter, the worker
+compiler archive must include `Start-Immich-Folder-Watch.exe` and
+`launcher-compiler.json`. The packager verifies the launcher's image hash,
+source hash and revision before adding it. Older compiler archives can
+still reproduce their original two-program ZIP using the matching guide.
 
 To check pending `uploadNew` work, run the [normal stop and restart trial](upload_new_stop.py)
 with the extracted worker path. It observes four new files in a running watch,

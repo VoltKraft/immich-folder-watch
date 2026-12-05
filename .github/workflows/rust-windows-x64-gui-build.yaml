@@ -25,6 +25,8 @@ on:
       - 'rust/assets/fonts/**'
       # Portable packages verify that the desktop and worker came from the same commit.
       - 'rust/**'
+      - 'tools/rust-qa/prototype/build_windows_launcher.py'
+      - 'tools/rust-qa/windows-imports/formats.py'
       - 'rust/audit/gui*'
       - 'rust/audit/notices/**'
       - 'rust/toolchain-inputs.json'

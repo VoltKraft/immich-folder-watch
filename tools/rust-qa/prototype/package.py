@@ -1,4 +1,4 @@
-"""Bundle the two ordinary executables and their local testing instructions."""
+"""Bundle the native programs and their local testing instructions."""
 import argparse
 import gzip
 import hashlib
@@ -14,6 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 NAMES = ("immich-folder-watch", "immich-folder-watch-worker")
+WINDOWS_LAUNCHER = "Start-Immich-Folder-Watch.exe"
+WINDOWS_LAUNCHER_SOURCE = "rust/apps/windows-portable-start/main.rs"
 NOTICES = {
     "linux-x64": "9bc581c723cee10b8b09b5ff2a12b08d8797cd183f54a816e4602ab4c9d25024",
     "windows-x64": "f22e570504e3cfc892779afe05c08fa247e4cc0c35bbaccd5f359ac56de76a4c",
@@ -59,6 +61,22 @@ def windows_image(folder, archive, name, receipt_name, field):
     return receipt["revision"]
 
 
+def add_windows_launcher(stage, worker_archive, revision):
+    # Historical worker archives predate the launcher. Use the source revision
+    # to distinguish them from an incomplete current compiler artifact.
+    tracked = subprocess.check_output(
+        ["git", "ls-tree", "--name-only", revision, "--", WINDOWS_LAUNCHER_SOURCE], cwd=ROOT, text=True)
+    if not tracked.strip():
+        return
+    built = windows_image(stage, worker_archive, WINDOWS_LAUNCHER, "launcher-compiler.json", "sha256")
+    if built != revision:
+        raise ValueError("Launcher and worker have different source revisions")
+    manifest = json.loads((stage / (Path(WINDOWS_LAUNCHER).stem + "-compiler.json")).read_bytes())
+    source = subprocess.check_output(["git", "show", revision + ":" + WINDOWS_LAUNCHER_SOURCE], cwd=ROOT)
+    if manifest["sourceSha256"] != sha(source):
+        raise ValueError("The launcher compiler receipt does not identify its source")
+
+
 def write_windows_zip(stage, out):
     with zipfile.ZipFile(out, "w") as bundle:
         for path in sorted(stage.iterdir(), key=lambda p: p.name):
@@ -96,6 +114,7 @@ def main():
             worker = windows_image(stage, args.worker, NAMES[1] + ".exe", "build.json", "sha256")
             if desktop != worker:
                 raise ValueError("Worker and desktop have different source revisions")
+            add_windows_launcher(stage, args.worker, worker)
             (stage / "REVISION.txt").write_bytes((desktop + "\n").encode("ascii"))
         else:
             for source, name in zip((args.desktop, args.worker), NAMES, strict=True):
