@@ -20,6 +20,13 @@ MANUAL = 'manual-scan.jpg'
 
 
 class BatchPeer(shared.Peer):
+    def do_GET(self):
+        if (self.server.shipping_desktop and self.path == '/socket.io/?EIO=4&transport=polling'
+                and self.headers.get('x-api-key') == shared.KEY):
+            self.server.realtime_polls += 1
+            return self.reply(404, {})
+        return super().do_GET()
+
     def reply(self, status, value):
         if self.path == '/api/assets' and status == 201:
             self.server.receipts.append((self.server.posts[-1], time.monotonic()))
@@ -61,6 +68,8 @@ def run(worker, root, *, previous=False, oracle=None, start=None, shipping_datab
             return worker_session(command, root, env, shipping)
     with shared.serving(desktop_checks=True, handler=BatchPeer) as peer:
         peer.receipts = []
+        peer.shipping_desktop = shipping_database is not None
+        peer.realtime_polls = 0
         peer.originals = {name:('Private batch original ' + name).encode() for name in (SINGLE, *GROUP, TAIL, MANUAL)}
 
         def add(name):
@@ -131,7 +140,8 @@ def run(worker, root, *, previous=False, oracle=None, start=None, shipping_datab
                     firstQueue=admission, fullFromArrival=group_end-group_began, fullAfterFirst=group_end-first,
                     nextPartialFromFull=tail-group_end, nextQueue=tail_admission,
                     uploads=[dict(name=n, seconds=t-launched) for n,t in peer.receipts],
-                    restartRows=before[0], accountClock=before[1], manualScanSeconds=manual)
+                    restartRows=before[0], accountClock=before[1], manualScanSeconds=manual,
+                    realtimePolls=peer.realtime_polls)
 
 
 def main():

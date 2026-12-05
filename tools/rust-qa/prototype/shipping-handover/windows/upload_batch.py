@@ -103,6 +103,7 @@ def verify(inputs, proof):
         else:
             assert observed['firstFromLaunch'] >= 15.5 and observed['nextPartialFromFull'] >= 15.5
         if kind == 'wpf':
+            assert observed['realtimePolls'] > 0
             assert observed['manualScanSeconds'] is None and len({s['pid'] for s in run['sessions']}) == 2
         else:
             assert 0 <= observed['manualScanSeconds'] < 8
