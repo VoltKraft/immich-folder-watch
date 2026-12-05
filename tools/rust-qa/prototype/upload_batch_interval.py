@@ -113,7 +113,8 @@ def run(worker, root, *, previous=False, oracle=None, start=None, shipping_datab
         before = state(database)
         names = [SINGLE, *GROUP, TAIL]
         assert peer.posts[0] == SINGLE and set(peer.posts[1:-1]) == set(GROUP) and peer.posts[-1] == TAIL
-        assert len(peer.posts) == len(names) and not peer.unexpected and not peer.puts
+        assert len(peer.posts) == len(names) and not peer.unexpected and not peer.puts, (
+            'watcher requests', peer.posts, peer.unexpected, peer.puts)
         assert {(r[1], r[2]) for r in before[0]} == {(n,'id-'+n) for n in names}
         with start(profile, database, env) as observe:
             wait(lambda lines:any(is_inventory(r, shipping, len(names)) for r in lines), observe, 'cold inventory')
