@@ -124,7 +124,13 @@ The [private reconstruction](../../tools/rust-qa/font-coverage/bidi_candidate.py
 uses the original published egui and epaint 0.37.0 crate archives. It extracts
 17 Rust-file changes from upstream comparison
 `fc9d66dda742d722eedaa8684d23f86369cf8e5f...e0bc7924dac211c5ff727d55922662ce371ec819`.
-The full patch digest is `6d849fed4a055ef4b9f7b198fb1d8f195d47f7c3e1ce2a1cc745953983ab569b`.
+The [archived comparison](../../tools/rust-qa/gui/upstream/pr-8828.diff) has
+SHA-256 `6d849fed4a055ef4b9f7b198fb1d8f195d47f7c3e1ce2a1cc745953983ab569b`.
+Both reconstruction paths use these bytes. On December 5 the upstream comparison
+shortened the abbreviated object IDs in 22 diff headers from twelve characters
+to eleven. The source hunks remained identical. The archived change uses the
+upstream [MIT](../../rust/audit/notices/egui-MIT) or
+[Apache-2.0](../../rust/audit/notices/egui-Apache-2.0) license.
 The applied Rust-file projection is `e88857f13581c6363781817cb7a3536fb1a089f1b11a6123479b08701cac3160`.
 Existing egui MIT and Apache notices match the upstream head byte for byte.
 The upstream proposal remained unmerged at review. [Exact comparison](https://github.com/ahmedhosnypro/egui/compare/fc9d66dda742d722eedaa8684d23f86369cf8e5f...e0bc7924dac211c5ff727d55922662ce371ec819).

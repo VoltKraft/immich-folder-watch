@@ -21,6 +21,7 @@ BUILD_INPUTS = HERE / "artifacts"
 SOURCES = BUILD_INPUTS / "text"
 FONTS = BUILD_INPUTS / "fonts"
 CACHE = ROOT / "artifacts/rust/gui-source-inputs"
+EGUI_PATCH = HERE / "upstream/pr-8828.diff"
 REPLAY_REVISION = "6c953e32c0b2710bfe06b19805214946653480af"
 REPLAY_MANIFESTS = {
     "tools/rust-qa/gui/Cargo.toml": "41e0bf2c09e9401d3743ecc05dfab9e7308f2e2bd4f8f4d6a455146cbed971f4",
@@ -232,7 +233,13 @@ def prepare(fetch=False, registry=None):
     history = ROOT / "artifacts/rust/font-coverage"
     registry = registry or ROOT / "artifacts/rust/assessment-cache/registry"
     for name, original in approved["originals"].items():
-        cached(name, original["url"], original["sha256"], [history / "upstream" / name], fetch, 10_000_000)
+        if name == EGUI_PATCH.name:
+            # The pinned GitHub comparison can change its abbreviated blob IDs.
+            if sha(EGUI_PATCH) != original["sha256"]:
+                raise ValueError(f"Changed archived upstream comparison {name}")
+            cached(name, original["url"], original["sha256"], [EGUI_PATCH], False, 10_000_000)
+        else:
+            cached(name, original["url"], original["sha256"], [history / "upstream" / name], fetch, 10_000_000)
     for name, digest in approved["baseCrates"].items():
         basename = f"{name}-0.37.0.crate"
         cached(basename, f"https://static.crates.io/crates/{name}/{basename}", digest,

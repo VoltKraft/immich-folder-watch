@@ -41,6 +41,7 @@ tools/rust-qa/appearance/** text eol=lf
 tools/rust-qa/plasma/** text eol=lf
 tools/rust-qa/build-gui-probe.py text eol=lf
 tools/rust-qa/gui/** text eol=lf
+tools/rust-qa/gui/upstream/pr-8828.diff -text !eol whitespace=-blank-at-eol
 tools/rust-qa/gui/src/tray-icon.argb -text
 tools/rust-qa/gui/flatpak/references/*.bgra.xz binary
 tools/rust-qa/instance/** text eol=lf

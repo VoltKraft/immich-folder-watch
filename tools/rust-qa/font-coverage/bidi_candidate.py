@@ -100,7 +100,9 @@ def prepare(gui, acquire):
     inputs.mkdir(exist_ok=True)
     for name, (url, digest) in REQUIRED.items():
         path = inputs / name
-        if not path.is_file() and acquire:
+        if name == "pr-8828.diff" and not path.is_file():
+            acquire_original(path, (ROOT / "tools/rust-qa/gui/upstream" / name).as_uri(), digest, 10_000_000)
+        elif not path.is_file() and acquire:
             acquire_original(path, url, digest, 10_000_000)
         if sha(path) != digest:
             raise ValueError(f"Unexpected pinned source {name}")

@@ -38,7 +38,7 @@ def environment(work, toolchain):
 def source_witness():
     files = [ROOT / "rust/toolchain-inputs.json", ROOT / "rust/Cargo.toml",
              ROOT / "rust/tests/fixtures/behavior/legacy-upload.json", QA / "audit-graph.py",
-             QA / "check-toolchain.py", QA / "storage/evidence.py", QA / "gui/source_profile.py",
+             QA / "check-toolchain.py", QA / "storage/evidence.py", QA / "gui/source_profile.py", source_profile.EGUI_PATCH,
              QA / "gui/startup/vendor.py", QA / "gui/startup/audit_profile.py",
              QA / "yaml/prepare.py", QA / "realtime/hyper_util_source.py",
              QA / "realtime/hyper-util-connect.patch", QA / "windows-local/combined.py", QA / "realtime/guest.py"]
