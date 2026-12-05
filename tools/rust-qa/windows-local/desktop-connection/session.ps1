@@ -82,6 +82,9 @@ try {
     if ($job.rollbackControl) {
         Copy-Item (Join-Path $jobs 'rollback-control') -Destination $work -Recurse
     }
+    if ($job.firstStartControl) {
+        Copy-Item (Join-Path $jobs 'first-start-control') -Destination $work -Recurse
+    }
     if ($job.batchControl) {
         Copy-Item (Join-Path $jobs 'batch-control') -Destination $work -Recurse
     }

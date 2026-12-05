@@ -41,7 +41,24 @@ pub fn create_fresh_database(
             | OpenFlags::SQLITE_OPEN_NOFOLLOW
             | OpenFlags::SQLITE_OPEN_PRIVATE_CACHE,
     )?;
-    schema::check_sqlite_build(&db)?;
+    initialize_fresh_catalog(&mut db)?;
+    drop(db);
+    new_file.sync_all()?;
+    writer.check_current()?;
+    Ok(())
+}
+
+/// Produce the complete empty shipping v1 database before writing any profile
+/// data. Fresh-profile recovery can compare an interrupted write with this
+/// image without opening the candidate database for mutation.
+pub fn fresh_database_image() -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let mut db = Connection::open_in_memory()?;
+    initialize_fresh_catalog(&mut db)?;
+    Ok(db.serialize("main")?.to_vec())
+}
+
+fn initialize_fresh_catalog(db: &mut Connection) -> Result<(), Box<dyn std::error::Error>> {
+    schema::check_sqlite_build(db)?;
     db.execute_batch("PRAGMA trusted_schema=OFF; PRAGMA synchronous=FULL")?;
     let tx = db.transaction()?;
     for ddl in v1_catalog::SHIPPING_DDL {
@@ -50,9 +67,6 @@ pub fn create_fresh_database(
     tx.pragma_update(Some("main"), "user_version", 1)?;
     inspect_catalog(&tx, 1)?;
     tx.commit()?;
-    drop(db);
-    new_file.sync_all()?;
-    writer.check_current()?;
     Ok(())
 }
 

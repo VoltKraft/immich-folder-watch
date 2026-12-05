@@ -27,6 +27,7 @@ bootstrap = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(bootstrap)
 GIB = 1024**3
 CONTROL_REVISIONS = {
+    'first-start-control': '86e55443788f9db9f22a7eab0224ec77ef5473d1',
     'batch-control': '0b2bb7c9b9b0b5d41f345404403f5b6263c890dd',
     'album-control': '5b4bdbea2eba616ace125510d5477f28bc962ae0',
     'sync-inventory-control': '87319f0b31b6a504159f70854afac76ddefab77a',
@@ -38,6 +39,7 @@ CONTROL_REVISIONS = {
     'space-worker': '1b217e4d9fe3ad6c8b35c80febf2676f7561a9e6',
 }
 CONTROL_PACKAGES = {
+    'first-start-control': '9dcd097f7e9a131b0decf57a6febf90c73f2edae2d40e59343c0b4d5e5ca9bf6',
     'batch-control': '6674e1aeb3bbb87512ea862750dfe7ab02fae6e700f95bb89f56c0b119d225ed',
     'sync-inventory-control': '6afed69d6c71c885843b147c6865dbf39db16191d025be7284799b9b6fa7b984',
     'membership-control': '157bbbfbe92f2c58680c0737a8e5c53a560461231a1718b7d057fbaa582bb05c',
@@ -101,7 +103,7 @@ def answer(seed, compact):
 
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
-                   compare_rollback=False, compare_hot=False, compare_batch=False):
+                   compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False):
     files = {}
     if trial == 'offline-connection':
         names = ('worker_flow.py', 'windows_editor.py', 'upload_new_stop.py', 'offline_connection_check.py',
@@ -163,6 +165,13 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             files.update(observer_files(job, 'membership-interruption', output))
             shutil.copyfile(HERE/'guided_with_membership.py', job/'guided_with_membership.py')
             files['guided_with_membership.py'] = bootstrap.digest(job/'guided_with_membership.py')
+        if first_start:
+            names.extend('tools/rust-qa/prototype/' + name for name in
+                         ('first_profile_start.py', 'shipping-handover/windows/first_profile.py',
+                          'shipping-handover/windows/first_profile.ps1'))
+            job.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(HERE/'hot_space.py', job/'hot_space.py')
+            files['hot_space.py'] = bootstrap.digest(job/'hot_space.py')
         if compare_batch:
             names.extend('tools/rust-qa/prototype/' + name for name in
                          ('upload_batch_interval.py', 'upload_queue_order.py', 'overlapping_uploads.py'))
@@ -227,7 +236,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl',
+                                ('firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl',
                                  'photoSha256','consumerSha256') if key in inputs})
 
 
@@ -303,7 +312,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -312,7 +321,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     seed = root / 'seed'
     seed.mkdir()
     answer(seed, mode == 'qcow2')
-    if space_control:
+    if space_control or first_start_control:
         volume = runpy.run_path(str(HERE/'hot_space.py'))['create'](root)
         write_json(seed/'hot-space.json', volume)
     if trial in GUIDED_STAGES:
@@ -394,6 +403,11 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         inputs['rollbackControl'] = add_rollback_control(job, rollback_control, files)
         if inputs['rollbackControl']['revision'] == inputs['revision']:
             raise ValueError('A journal replay needs a candidate built after the original capture.')
+    if first_start_control:
+        control = add_worker_control(job, 'first-start-control', *first_start_control, files)
+        if control['revision'] == inputs['revision']:
+            raise ValueError('The first-start comparison needs the archived and current workers.')
+        inputs['firstStartControl'] = dict(control, spaceVolume=volume)
     if batch_control:
         inputs['batchControl'] = add_worker_control(job, 'batch-control', *batch_control, files)
         if inputs['batchControl']['revision'] == inputs['revision']:
@@ -582,6 +596,8 @@ def validate_result(inputs, desktop, result):
         runpy.run_path(str(HERE/'hot_handover.py'))['verify'](inputs, result)
         if 'spaceVolume' in inputs['hotJournalControl']:
             runpy.run_path(str(HERE/'hot_space.py'))['verify'](inputs, result['boundedRecoverySpace'])
+    if 'firstStartControl' in inputs:
+        runpy.run_path(str(QA/'shipping-handover/windows/first_profile.py'))['verify'](inputs, result['firstProfile'])
     if 'batchControl' in inputs:
         runpy.run_path(str(QA/'shipping-handover/windows/upload_batch.py'))['verify'](inputs, result['uploadBatch'])
     if inputs['trial'] == 'offline-connection':
@@ -674,7 +690,7 @@ def save_result(output, inputs, stats, details):
     if inputs['trial'] in GUIDED_STAGES and result['msi'] != stats.get('shippingReceipts'):
         raise RuntimeError('The desktop report differs from the native MSI operation receipts.')
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
-    if ('batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
+    if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
             ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer',
              'offline-membership', 'membership-interruption', 'offline-connection')):
         original = output/'native-com1-result.json'
@@ -864,7 +880,7 @@ def observe(root, output, iso, inputs, stats, requested, backend):
     started = time.monotonic()
     early = ExitStack()
     pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options,
-                                   hot_space='spaceVolume' in inputs.get('hotJournalControl', {}))
+                                   hot_space='firstStartControl' in inputs or 'spaceVolume' in inputs.get('hotJournalControl', {}))
     try:
         with (os.fdopen(release,'wb',buffering=0) if encrypted else nullcontext()) as start, os.fdopen(channel,'rb') as handoff:
             if handoff.read(1) != b'1':
@@ -1039,7 +1055,7 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                                                           compare_inventory='syncInventoryControl' in inputs,
                                                           compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                           compare_rollback='rollbackControl' in inputs,
-                                                          compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs))
+                                                          first_start='firstStartControl' in inputs, compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs))
                     if inputs['trial'] == 'three-folders':
                         inputs['photoSha256'] = json.loads((output/'media-digests.json').read_bytes())
                     seal_job(root,inputs,'guided.iso')
@@ -1057,7 +1073,7 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                                                             compare_inventory='syncInventoryControl' in inputs,
                                                             compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                             compare_rollback='rollbackControl' in inputs,
-                                                            compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
+                                                            first_start='firstStartControl' in inputs, compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
                     dvd = root / ('retry-'+next_attempt+'.iso')
                     make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)
@@ -1102,6 +1118,8 @@ def main():
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
     controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--first-start-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
+                          help='Compare interrupted first startup on a separate 32 MiB NTFS volume.')
     controls.add_argument('--batch-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
                           help='Compare the former upload batch timer with the current worker, editor and installed WPF.')
     controls.add_argument('--album-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
@@ -1136,6 +1154,8 @@ def main():
         parser.error('Use --rollback-control with the guided handover and its membership comparison.')
     if bool(args.connection_control) != (args.trial == 'offline-connection'):
         parser.error('Use --connection-control with the offline-connection trial.')
+    if args.first_start_control and args.trial != 'guided-handover':
+        parser.error('Use --first-start-control with the guided handover.')
     if args.batch_control and args.trial != 'guided-handover':
         parser.error('Use --batch-control with the guided handover and installed WPF.')
     if args.hot_journal_control and args.trial != 'guided-handover':
@@ -1179,8 +1199,8 @@ def main():
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
                 if args.trial in GUIDED_STAGES:
                     staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
-                previous = args.batch_control or args.album_control or args.sync_inventory_control or args.membership_control or args.connection_control or args.hot_journal_control
-                if args.hot_space_control:
+                previous = args.first_start_control or args.batch_control or args.album_control or args.sync_inventory_control or args.membership_control or args.connection_control or args.hot_journal_control
+                if args.hot_space_control or args.first_start_control:
                     staging += 32*1024**2
                 for control in (previous, args.rollback_control, args.hot_space_control):
                     if not control:
@@ -1197,7 +1217,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control)
+                             args.hot_space_control,args.batch_control,args.first_start_control)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

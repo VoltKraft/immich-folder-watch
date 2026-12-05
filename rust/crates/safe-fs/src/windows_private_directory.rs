@@ -113,10 +113,18 @@ impl Descriptor {
     }
 
     fn for_user() -> io::Result<Self> {
+        Self::for_current_user("OICI")
+    }
+
+    pub(super) fn for_file() -> io::Result<Self> {
+        Self::for_current_user("")
+    }
+
+    fn for_current_user(flags: &str) -> io::Result<Self> {
         let user = user_sid()?;
-        let mut sddl = format!("O:{user}D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)");
+        let mut sddl = format!("O:{user}D:P(A;{flags};FA;;;SY)(A;{flags};FA;;;BA)");
         if user != "S-1-5-18" {
-            sddl.push_str(&format!("(A;OICI;FA;;;{user})"));
+            sddl.push_str(&format!("(A;{flags};FA;;;{user})"));
         }
         let text = CString::new(sddl)?;
         let mut descriptor = null_mut();
@@ -232,14 +240,16 @@ pub(super) fn require_member(file: &File) -> io::Result<()> {
     let (file_owner, permissions) = actual
         .split_once("D:")
         .ok_or_else(|| denied("missing private file DACL"))?;
-    let (_, entries) = permissions
+    let (flags, entries) = permissions
         .split_once('(')
         .ok_or_else(|| denied("empty private file DACL"))?;
     // The local system and administrators also receive explicit full control
     // on the parent. An elevated account can create a file owned by either.
-    if ![owner, "O:SY", "O:BA"].contains(&file_owner) || entries != aces.replace(";OICI;", ";ID;") {
+    let inherited = entries == aces.replace(";OICI;", ";ID;");
+    let protected = flags.contains('P') && entries == aces.replace(";OICI;", ";;");
+    if ![owner, "O:SY", "O:BA"].contains(&file_owner) || !(inherited || protected) {
         return Err(denied(
-            "the file did not inherit the private directory permissions",
+            "the file does not have the private profile permissions",
         ));
     }
     Ok(())
@@ -266,5 +276,24 @@ mod tests {
         let (_, requested) = protected_policy(&expected).unwrap();
         let (_, inherited) = actual.split_once('(').unwrap();
         assert_eq!(inherited, requested.replace(";OICI;", ";ID;"));
+    }
+
+    #[test]
+    fn a_receipt_in_an_ordinary_directory_has_a_protected_file_acl() {
+        let profile = crate::test_support::Synthetic::new();
+        let root = profile.root();
+        let name = OsStr::new("first-start");
+        let file = root.create_private_receipt(name).unwrap();
+        let secured = super::super::reopen_pinned(&file, READ_CONTROL).unwrap();
+        let actual = Descriptor::read(&secured).unwrap().sddl().unwrap();
+        let expected = Descriptor::for_file().unwrap().sddl().unwrap();
+        assert_eq!(
+            protected_policy(&actual).unwrap(),
+            protected_policy(&expected).unwrap()
+        );
+        root.open_private_file(name)
+            .unwrap()
+            .append_private_record(b"ready")
+            .unwrap();
     }
 }

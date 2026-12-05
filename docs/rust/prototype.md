@@ -25,6 +25,13 @@ The installed application's data directory and its subdirectories are reserved,
 even before the first .NET launch. If the editor asks for a separate prototype
 profile, choose a sibling directory or start with the default profile.
 
+If the first launch stops while creating a fresh profile, reopen the same
+directory. A recorded initialization lets the worker finish setup. Older
+builds could leave files without recording which setup created them. If
+the app asks for an empty directory, keep the existing one and use
+`--profile` to choose another private location. An installed .NET profile
+with transfer history has its own [import procedure](#switch-from-the-installed-net-application).
+
 1. Open Connection and enter the server API URL, including its final `/api`,
    and the test account's API key. For HTTPS, use the hostname on the server
    certificate, for example `https://photos.example.test/api`. The app uses

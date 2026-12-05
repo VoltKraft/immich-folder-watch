@@ -212,7 +212,14 @@ pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
 }
 
 pub(super) fn ensure_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
-    let directory = ensure_directory(parent, name)?;
+    check_private_child(parent, ensure_directory(parent, name)?)
+}
+
+pub(super) fn open_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    check_private_child(parent, open_directory(parent, name)?)
+}
+
+fn check_private_child(parent: &File, directory: File) -> io::Result<File> {
     require_private(&directory)?;
     require_same_mount(parent, &directory)?;
     Ok(directory)

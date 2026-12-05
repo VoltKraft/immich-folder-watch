@@ -33,6 +33,9 @@ the December 4 backing-image checksum finding and its impact on the next guest r
 to verify real transfer bytes and recoverable trash. Repeat the
 [GNOME first launch against Immich](tools/rust-qa/prototype/README.md#gnome-first-launch-with-immich-342)
 with the extracted desktop and confirm one original after restart. For
+[interrupted fresh profile creation](tools/rust-qa/prototype/README.md#restart-an-interrupted-first-launch-on-gnome),
+open the same directory in the native editor and verify the first transfer
+and its saved mapping on the next launch. For
 [HTTPS first launch](tools/rust-qa/prototype/README.md#first-upload-over-https-with-system-trust),
 compare the unknown-issuer refusal and the accepted original with the
 HTTP exception off on GNOME and the local Windows x64 VM. For a

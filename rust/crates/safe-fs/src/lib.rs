@@ -409,6 +409,16 @@ impl Directory {
         )
     }
 
+    /// Admit an existing private child under the same policy as its creation
+    /// without recreating a directory missing from an interrupted operation.
+    pub fn open_private_directory(&self, name: &OsStr) -> io::Result<Self> {
+        validate_child(name)?;
+        Self::from_file(
+            native::open_private_directory(&self.0.file, name)?,
+            Some(self.clone()),
+        )
+    }
+
     /// Check an optional member through its metadata handle, without taking any
     /// lock or opening file data. Missing names are allowed during admission.
     pub fn check_private_file_if_present(&self, name: &OsStr) -> io::Result<()> {
@@ -439,8 +449,29 @@ impl Directory {
     /// directory. An existing name or alias is preserved. The caller can flush
     /// the result and keep its identity alive while reopening it for publication.
     pub fn create_private_file_noreplace(&self, name: &OsStr) -> io::Result<File> {
+        self.create_profile_member(name, native::create_private_file)
+    }
+
+    /// Create a private receipt in a user-selected profile root. On Windows,
+    /// give it the application user's protected file ACL at creation because
+    /// the root may use the ordinary account's inherited permissions.
+    pub fn create_private_receipt(&self, name: &OsStr) -> io::Result<File> {
+        #[cfg(windows)]
+        let create = native::create_protected_file;
+        #[cfg(unix)]
+        let create = native::create_private_file;
+        let file = self.create_profile_member(name, create)?;
+        native::require_private_member(&self.0.file, &file)?;
+        Ok(file)
+    }
+
+    fn create_profile_member(
+        &self,
+        name: &OsStr,
+        create: fn(&File, &OsStr) -> io::Result<File>,
+    ) -> io::Result<File> {
         generated_filename(name)?;
-        let file = native::create_private_file(&self.0.file, name)?;
+        let file = create(&self.0.file, name)?;
         let created = native::info(&file)?;
         if created.kind != EntryKind::File
             || created.links != 1

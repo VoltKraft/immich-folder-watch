@@ -499,3 +499,19 @@ uploads a single waiting photo, a full batch and another waiting photo.
 Check the recorded HTTP times, five mappings, transfer clock and a cold
 restart. The Rust runs also request a manual scan while the watcher is stopped.
 The WPF run restores the verified handover profile before the guest shuts down.
+
+### Interrupted creation of a fresh NTFS profile
+
+Run `--trial guided-handover --first-start-control OLD_PACKAGE OLD_RECEIPT`
+with the original Windows package at `86e5544` and the MSI/PowerShell inputs
+above. Before WPF creates its donor, run the packaged editor twice without
+arguments in the standard account. Check its empty folder list and the same
+configuration, database and marker in the account's default LocalAppData
+profile. Retain that disposable profile before the import trial.
+The standard desktop then performs the installed WPF round trip, observes
+the ordinary workers during profile creation, then uses a separate 32 MiB NTFS
+volume. A filler leaves 24 KiB available for each first start. The guest records
+the error, file sizes and NTFS identities, releases the space and opens the
+candidate profile twice in the ordinary Windows editor. Compare its visible
+empty folder list, one new upload and the saved history on the next scan.
+The former worker's unfinished profile is retained during both refusal checks.

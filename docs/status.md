@@ -2,6 +2,17 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Restart after interrupted first profile creation
+
+The Linux x64 package at `86e5544` left a private profile without its
+final marker when a 4 KiB process file-size limit interrupted SQLite
+creation. Two cold starts with the limit removed refused the directory.
+A separate test refused the directory flush after the worker had written
+its 45,056-byte SQLite database and 28-byte configuration. The next
+start also refused that directory. The old-worker observations are
+`artifacts/rust/prototype/86e5544/checks/first-profile-size-limit-reference.json`
+and `first-profile-interrupted-reference.json` in the same directory.
+
 ### Upload batch interval and size
 
 On Linux x64, the same saved 16-second interval and batch size of three

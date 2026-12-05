@@ -131,6 +131,20 @@ compares all three Immich IDs, album memberships and original bytes with
 the local mappings. The supervisor writes both desktops' observations
 and the transfer counts after restart to `$trial/verified.json`.
 
+### Restart an interrupted first launch on GNOME
+
+Run `gnome_desktop.py --exe DESKTOP --interrupted-first-start --output DIRECTORY`
+with the extracted Linux package. It interrupts setup in a new private
+profile and records the worker's on-disk state in `interrupted-setup.json`.
+The ordinary GNOME editor then opens that directory, configures a test
+folder and uploads a photo to isolated Immich. The first-launch report in
+`result.json` identifies the original, both editor sessions, the recovered
+database and the mapping and transfer time after restart. Run
+`first_profile_start.py WORKER --previous OLDER_WORKER --output RESULT.json`
+to check process loss, an 8 KiB partial database on Linux, and the original
+worker's refusal. Supply `--initialized-by ANOTHER_WORKER` to complete a
+first start begun by a different build that uses the same receipt format.
+
 ### Upload batch interval and size
 
 Run `upload_batch_interval.py WORKER` with the extracted worker. It sets

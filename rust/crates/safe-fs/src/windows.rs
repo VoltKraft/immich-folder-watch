@@ -415,6 +415,10 @@ pub(super) fn ensure_private_directory(parent: &File, name: &OsStr) -> io::Resul
     private_directory::ensure(parent, name).and_then(public_handle)
 }
 
+pub(super) fn open_private_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    private_directory::open(parent, name).and_then(public_handle)
+}
+
 pub(super) fn require_private_member(_parent: &File, file: &File) -> io::Result<()> {
     private_directory::require_member(file)
 }
@@ -431,6 +435,20 @@ pub(super) fn create_private_file(parent: &File, name: &OsStr) -> io::Result<Fil
         SHARE_ALL,
         FILE_CREATE,
         FILE_NON_DIRECTORY_FILE,
+    )
+    .and_then(public_handle)
+}
+
+pub(super) fn create_protected_file(parent: &File, name: &OsStr) -> io::Result<File> {
+    let descriptor = private_directory::Descriptor::for_file()?;
+    open_with_security(
+        parent,
+        name,
+        0x40000000 | READ_ATTRIBUTES,
+        SHARE_ALL,
+        FILE_CREATE,
+        FILE_NON_DIRECTORY_FILE,
+        Some(&descriptor),
     )
     .and_then(public_handle)
 }

@@ -1061,13 +1061,14 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                           'originalSha256': digest, 'originalBytes': len(picture_bytes), 'assetCountAfterRestart': 1,
                           'chooser': chooser, 'guiPids': [first_pid, app.pid], 'workerPids': [first_worker, next_worker],
                           'normalQuitExitCodes': [0, 0], 'configRevision': first['revision'], 'lastSuccessfulSync': clock,
+                          'reopenedScan': reopened_scan,
                           'desktopSha256': hashlib.sha256(exe.read_bytes()).hexdigest(), 'workerSha256': hashlib.sha256(worker.read_bytes()).hexdigest()}
                 if large_upload_folder:
                     count = sum(1 for _ in media.iterdir())
                     assert count == 100000 + unchanged
                     assert os.path.samestat(initial_stat, existing.stat()) and existing.read_bytes() == existing_bytes
                     assert os.path.samestat(chosen_stat, chosen.stat())
-                    result.update(sourceEntriesAfterRestart=count, reopenedScan=reopened_scan, mode=saved_source['mode'],
+                    result.update(sourceEntriesAfterRestart=count, mode=saved_source['mode'],
                                   originalIdentity=[chosen_stat.st_dev, chosen_stat.st_ino])
                     if new_only:
                         result.update(baselineName=existing.name, baselineSha256=hashlib.sha256(existing_bytes).hexdigest(),
@@ -1495,6 +1496,8 @@ def main():
                         help='check Upload all or Upload new and restart with 100,000 excluded files')
     parser.add_argument('--real-server', action='store_true', help='exercise the ordinary first-run GUI against a disposable Immich 3.4.2 server')
     real_cases = parser.add_mutually_exclusive_group()
+    real_cases.add_argument('--interrupted-first-start', action='store_true',
+                            help='reopen an interrupted new profile in GNOME, upload one original to Immich and restart')
     real_cases.add_argument('--https-video-clip', type=Path, metavar='PROTOTYPE_CAMERA_MP4',
                             help='upload a verified fixture video over HTTPS while observing the native Overview')
     real_cases.add_argument('--https-first-upload', action='store_true',
@@ -1585,9 +1588,9 @@ def main():
     args = parser.parse_args()
     if args.https_video_clip:
         args.https_first_upload = args.https_video_clip.resolve(strict=True)
-    if args.large_upload_folder and (args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes or args.https_first_upload):
+    if args.large_upload_folder and (args.interrupted_first_start or args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes or args.https_first_upload):
         parser.error('--large-upload-folder runs its own first upload and restart')
-    if args.large_upload_folder or args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes or args.https_first_upload:
+    if args.interrupted_first_start or args.large_upload_folder or args.first_folder_album or args.named_mirror or args.library_mirror or args.upload_clock or args.cleanup_retry or args.three_modes or args.https_first_upload:
         args.real_server = True
     if (args.folder_removal or args.failure_notification or args.download_free_space or args.upload_queue_order or args.large_deletion or args.large_album_unassign or args.mixed_mode_delete or args.duplicate_names or args.duplicate_album_titles or args.imported_exclusions or args.new_folder_scope or args.filter_entry or args.pending_filters or args.remote_timestamps or args.missing_named_album or args.overlapping_uploads or args.scan_revision or args.key_display) and any([args.check_autostart, args.check_chooser, args.check_grant_label, args.check_tray,
                                    args.real_server, args.check_startup_settings, args.check_permission_draft,
@@ -1635,6 +1638,15 @@ def main():
             path = work / variable.lower()
             path.mkdir(mode=0o700)
             env[variable] = str(path)
+        if args.interrupted_first_start:
+            from first_profile_start import interrupt_linux, state as persisted_state
+            preparation = work / 'interrupted-bootstrap'
+            preparation.mkdir(mode=0o700)
+            profile = work / 'synthetic-profile'
+            proof = interrupt_linux(args.exe.resolve().with_name('immich-folder-watch-worker'), profile, preparation)
+            if (profile / 'prototype-v1').exists():
+                raise AssertionError('The preparation already completed first-start publication')
+            (args.output / 'interrupted-setup.json').write_text(json.dumps(proof, indent=2) + '\n')
         env.update(XDG_CURRENT_DESKTOP='GNOME', XDG_SESSION_TYPE='wayland', GSETTINGS_BACKEND='keyfile',
                    GIO_USE_VFS='local', ATSPI_DBUS_IMPLEMENTATION='dbus-daemon', LC_ALL='C.UTF-8', NO_PROXY='127.0.0.1')
         cmd = ['dbus-run-session', '--', sys.executable, str(Path(__file__).resolve()), '--exe', str(args.exe.resolve()),
@@ -1750,6 +1762,23 @@ def main():
                 timeout = (395 if args.failure_notification == 'retained' else 330 if args.paired_desktops
                            else 280 if args.check_tray or args.first_folder_album or args.named_mirror or args.library_mirror or args.three_modes or args.https_first_upload else 180)
                 subprocess.run(cmd, env=env, stdout=log, stderr=subprocess.STDOUT, check=True, timeout=timeout)
+                if args.interrupted_first_start:
+                    assert (profile / 'prototype-v1').read_bytes() == b'Immich Folder Watch private Rust prototype profile v1\n'
+                    database = profile / 'active/sync-state.db'
+                    for item in (profile, database):
+                        before = proof['interruptedTree'][item.relative_to(profile).as_posix()]['identity']
+                        after = item.stat()
+                        assert before == [after.st_dev, after.st_ino]
+                    report_path = args.output / 'result.json'
+                    report = json.loads(report_path.read_bytes())
+                    rows, clocks = persisted_state(database)
+                    row, = rows
+                    clock, = clocks
+                    assert row[1:] == ('from-gnome.png', report['assetId'], report['originalBytes'])
+                    assert clock[1] == report['lastSuccessfulSync']
+                    report['recoveredMapping'] = dict(rowId=row[0], filename=row[1], assetId=row[2], bytes=row[3],
+                                                      accountClock=clock[1], databaseIdentity=proof['interruptedTree']['active/sync-state.db']['identity'])
+                    report_path.write_text(json.dumps(report, indent=2) + '\n')
             finally:
                 # The Documents service can still be releasing its FUSE mount after the private bus exits.
                 mount = Path(env['XDG_RUNTIME_DIR']) / 'doc'

@@ -245,6 +245,11 @@ def main():
         STATE.mkdir()
     assert saved('package', lambda: descriptor) == descriptor
     installation = msi('install')
+    if 'firstStartControl' in spec:
+        first = runpy.run_path(str(HERE/'first_profile.py'))
+        default = saved('first-default', lambda: first['ordinary_default'](editor, GUIDED['DEFAULT']))
+        if not (STATE/'seed.json').exists():
+            retain(GUIDED['DEFAULT'])
 
     def create_donor():
         powershell_zip = STATE / 'powershell.zip'
@@ -307,6 +312,9 @@ def main():
     if desktop_return:
         report['desktopReturn'] = switched['desktopReturn']
         assert report['desktopReturn']['photo'] == GUIDED['photo'](desktop_return['pending_photo'](AREA))
+    if 'firstStartControl' in spec:
+        report['firstProfile'] = first['compare'](TRIAL, editor, worker, WORK, spec['firstStartControl'], saved)
+        report['firstProfile']['ordinaryDefault'] = default
     if 'batchControl' in spec:
         batch = runpy.run_path(str(HERE/'upload_batch.py'))
         report['uploadBatch'] = batch['compare'](TRIAL, editor, worker, WORK, spec['batchControl'], saved)
@@ -321,7 +329,7 @@ def main():
             report['boundedRecoverySpace'] = limited['compare'](disk, spec['hotJournalControl'], worker)
             limited['verify'](dict(revision=revision, hotJournalControl=spec['hotJournalControl']), report['boundedRecoverySpace'])
     # Keep the five paired recovery reports within the serial packet's bound.
-    payload = json.dumps(report, separators=(',', ':')) if hot or 'batchControl' in spec else json.dumps(report, indent=2)
+    payload = json.dumps(report, separators=(',', ':')) if hot or 'batchControl' in spec or 'firstStartControl' in spec else json.dumps(report, indent=2)
     args.output.write_text(payload + '\n', encoding='utf-8')
 
 

@@ -59,14 +59,15 @@ def drive(volume):
     return found
 
 
-def fill(volume, root, filler):
+def fill(volume, root, filler, *, reserve=RESERVE):
+    assert 8*1024 <= reserve <= RESERVE
     assert drive(volume)[0] == root and filler.parent.parent == root / 'IFW-HOT-TESTS'
     before = shutil.disk_usage(root).free
     assert before > 2 * 1024**2
     # NTFS releases any allocation beyond EOF when the last writing handle closes.
     with filler.open('xb') as file:
         block = os.urandom(65536)
-        needed = before - RESERVE
+        needed = before - reserve
         while needed:
             size = min(needed, len(block))
             file.write(block[:size])
@@ -74,13 +75,14 @@ def fill(volume, root, filler):
         file.flush()
         os.fsync(file.fileno())
     # Account for NTFS metadata allocations on the first write.
+    low, high = (96*1024, 152*1024) if reserve == RESERVE else (reserve, reserve + 4095)
     for _ in range(3):
         free = shutil.disk_usage(root).free
-        if 96*1024 <= free <= 152*1024:
+        if low <= free <= high:
             return dict(before=before, available=free, fillerBytes=filler.stat().st_size)
         assert drive(volume)[0] == root
         with filler.open('r+b') as file:
-            size = filler.stat().st_size + free - RESERVE
+            size = filler.stat().st_size + free - reserve
             assert 0 < size < BYTES
             file.truncate(size)
             file.flush()

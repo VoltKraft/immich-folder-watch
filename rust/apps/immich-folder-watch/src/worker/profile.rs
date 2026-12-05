@@ -1,12 +1,12 @@
 //! A separate, user-selected prototype profile. Only an empty private directory
 //! can become a new profile. A missing file in an existing profile is an error.
+mod bootstrap;
 pub(super) mod shipping;
 
 use super::Result;
 use ifw_persistence::{
     config_file::{ActiveConfigFile, ConfigDirectory, PrivateProfileWriter},
     config_yaml::{DecodedConfig, LegacyTextProfile},
-    pre_migration::create_fresh_database,
 };
 use safe_fs::Directory;
 use std::{
@@ -46,6 +46,7 @@ pub fn default_path() -> Result<PathBuf> {
     Ok(base.join("immich-folder-watch-prototype"))
 }
 
+#[cfg(test)]
 pub(super) fn private_dir(path: &Path) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -109,41 +110,8 @@ impl Profile {
         let path = std::path::absolute(path)?;
         let root = shipping::open_separate(&path)?;
         let dir = root.directory();
-        let has_marker = || dir.entry_present(OsStr::new(MARKER));
-        let live = path.join("active");
-        let backups = path.join("backups");
-        if !has_marker()? {
-            // Check before claiming a lock so an unrelated nonempty directory stays untouched.
-            let bootstrap_only = || -> Result<bool> {
-                Ok(fs::read_dir(&path)?
-                    .collect::<io::Result<Vec<_>>>()?
-                    .iter()
-                    .all(|e| e.file_name() == OsStr::new("writer.lock")))
-            };
-            if !bootstrap_only()? {
-                return Err("choose an empty private directory for a new prototype profile".into());
-            }
-            let lock = PrivateProfileWriter::acquire(&path)?;
-            lock.check_directory(&path)?;
-            if !has_marker()? {
-                if !bootstrap_only()? {
-                    return Err("prototype setup found existing data".into());
-                }
-                private_dir(&live)?;
-                private_dir(&backups)?;
-                let active = PrivateProfileWriter::acquire(&live)?;
-                create_fresh_database(&active, &live)?;
-                let target = if cfg!(windows) {
-                    "eventLog"
-                } else {
-                    "journald"
-                };
-                let yaml = format!("logging: {{target: {target}}}\n");
-                publish_new(active.directory(), "config.yaml", yaml.as_bytes())?;
-                sync_directory(&live, active.directory())?;
-                publish_new(dir, MARKER, SIGNATURE)?;
-                sync_directory(&path, dir)?;
-            }
+        if !dir.entry_present(OsStr::new(MARKER))? {
+            bootstrap::finish(&root)?;
         }
         Self::open_admitted(&root, None)
     }
