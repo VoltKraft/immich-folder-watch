@@ -364,9 +364,18 @@ impl Fixture {
         fs::write(self.0.join("media").join(relative), data).unwrap();
     }
 
+    fn media_source_label(&self) -> PathBuf {
+        let media = self.0.join("media");
+        // Windows TEMP may spell the user's directory with its 8.3 alias.
+        // The worker writes the expanded configuration path to SQLite.
+        #[cfg(windows)]
+        let media = safe_fs::expand_legacy_config_path(&media, &media).unwrap();
+        media
+    }
+
     fn mapping(&self, storage: &StorageSession, name: &str) -> Option<ifw_persistence::SyncEntry> {
         let source = storage
-            .mapping_source(self.0.join("media").to_str().unwrap())
+            .mapping_source(self.media_source_label().to_str().unwrap())
             .unwrap();
         committed(
             storage
@@ -1675,7 +1684,7 @@ async fn old_shared_fixture(duplicate: bool) -> (Fixture, Server, i64) {
     let mut existing = fixture.mapping(&storage, file).unwrap();
     let original_rowid = existing.rowid;
     if duplicate {
-        let child = fixture.0.join("media/holidays");
+        let child = fixture.media_source_label().join("holidays");
         existing.source_path = child.to_str().unwrap().into();
         existing.relative_path = "old.jpg".into();
         existing.album_name = "Child".into();
@@ -1865,7 +1874,7 @@ async fn shared_cleanup_assigns_identical_album_titles_once() {
 async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stale_write() {
     let (fixture, server, original_rowid) = old_shared_fixture(true).await;
     let file = "holidays/old.jpg";
-    let child = fixture.0.join("media/holidays");
+    let child = fixture.media_source_label().join("holidays");
     let (mut worker, storage) = fixture.start_config(SHARED_YAML, 2);
     let secondary = || {
         committed(storage.handle().try_get_mapping(
