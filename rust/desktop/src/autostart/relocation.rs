@@ -53,11 +53,15 @@ fn update(old: &RetiredEntry, profile: &Path, token: Option<&str>, exe: &Path) -
     if platform::registered_target(&prepared.bytes, profile, token)?.as_deref() != Some(exe) {
         return Err("The new login entry could not be verified.".into());
     }
+    let candidate_id = prepared.checked(|file| Ok(file.identity()))?;
     let result = replace(old, &prepared, &stage, exchange);
     // On a prepublication refusal discard only our own original candidate.
     // Once exchanged, the same path can contain someone else's registration.
-    if result.is_err() {
-        let _ = stage.discard("candidate", &prepared);
+    if result.is_err()
+        && let Ok(left) = stage.observe("candidate")
+        && matches(&left, candidate_id, &prepared.bytes).unwrap_or(false)
+    {
+        let _ = stage.discard("candidate", &left);
     }
     result
 }
@@ -195,6 +199,10 @@ fn replace(
     publish: impl FnOnce(&Path, &Stage, &'static str, &'static str) -> Result<&'static str>,
 ) -> Result<()> {
     let candidate_id = prepared.checked(|file| Ok(file.identity()))?;
+    // ReplaceFileW opens the private candidate without file sharing. Check its
+    // identity again at the published name before discarding the displaced link.
+    #[cfg(windows)]
+    prepared.release()?;
     let active = stage.startup_name(old.path.file_name().ok_or(CHANGED)?);
     let (backup, old_id) = old.checked(|file| {
         let name = publish(&active, stage, "candidate", "previous")?;
@@ -211,6 +219,7 @@ fn replace(
             Err(CHANGED.into())
         }
     });
+    old.release()?;
     let Ok(displaced) = displaced else {
         // A replacement or edit arrived between validation and the atomic OS
         // operation. Restore exactly what it displaced while our candidate is live.
@@ -221,7 +230,6 @@ fn replace(
         }
         return Err(CHANGED.into());
     };
-    old.release()?;
     stage.discard(backup, &displaced)?;
     #[cfg(target_os = "linux")]
     old.parent.sync_entries()?;
@@ -267,19 +275,28 @@ fn exchange(
     candidate: &'static str,
     backup: &'static str,
 ) -> Result<&'static str> {
-    use windows::Win32::Storage::FileSystem::{REPLACE_FILE_FLAGS, ReplaceFileW};
+    use windows::Win32::Storage::FileSystem::{MoveFileW, REPLACE_FILE_FLAGS, ReplaceFileW};
     use windows::core::HSTRING;
     // ReplaceFileW requires an existing entry and keeps the displaced shortcut
     // in the private staging directory. All strings outlive this synchronous call.
     unsafe {
-        ReplaceFileW(
-            &HSTRING::from(active.as_os_str()),
+        let destination = HSTRING::from(active.as_os_str());
+        let rollback = HSTRING::from(stage.staging_name(backup).as_os_str());
+        if let Err(error) = ReplaceFileW(
+            &destination,
             &HSTRING::from(stage.staging_name(candidate).as_os_str()),
-            &HSTRING::from(stage.staging_name(backup).as_os_str()),
+            &rollback,
             REPLACE_FILE_FLAGS(0),
             None,
             None,
-        )?;
+        ) {
+            // ERROR_UNABLE_TO_MOVE_REPLACEMENT_2 leaves the prior file at the
+            // backup name. MoveFileW restores it only if the login name is free.
+            if error.code() == windows::core::HRESULT::from_win32(1177) {
+                MoveFileW(&rollback, &destination)?;
+            }
+            return Err(error.into());
+        }
     }
     Ok(backup)
 }
