@@ -109,6 +109,7 @@ fn begin_write_with(
 /// detected under the next write reservation. The worker invalidates it on
 /// its own identity mutations and can retain it across isolated clock writes.
 pub(super) struct AccountProof {
+    spellings: crate::repair_model::SourceSpellings,
     account: String,
     version: i64,
 }
@@ -162,9 +163,12 @@ pub(super) fn upsert(
         },
     )?;
     let version = tx.query_one("PRAGMA main.data_version", [], |r| r.get::<_, i64>(0))?;
-    let certified = previous
-        .as_ref()
-        .is_some_and(|p| p.account == entry.account_scope() && p.version == version && concordant);
+    let certified = previous.as_ref().is_some_and(|p| {
+        p.account == entry.account_scope()
+            && p.spellings == entry.spellings
+            && p.version == version
+            && concordant
+    });
     let (key, write, certify) = if certified {
         let exists: bool = tx.query_one(
             "SELECT EXISTS (SELECT 1 FROM main.sync_entries
@@ -247,6 +251,7 @@ pub(super) fn upsert(
     *read_proof = previous_read.and_then(|p| p.after_upsert(entry, concordant, version));
     if certify {
         *proof = Some(AccountProof {
+            spellings: entry.spellings.clone(),
             account: entry.account_scope().to_owned(),
             version,
         });

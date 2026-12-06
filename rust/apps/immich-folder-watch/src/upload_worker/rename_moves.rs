@@ -578,12 +578,16 @@ impl Source {
                         "renamed file differs from the active Immich original; both retained",
                     ));
                 }
-                let original =
-                    ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
+                let original = self
+                    .mapping()?
+                    .validate_stored(row)
+                    .map_err(io::Error::other)?;
                 let mut raw = super::repairs::raw(row)?;
                 raw.relative_path = Some(target_text.into());
-                let replacement =
-                    ValidatedEntry::from_raw(raw, &self.path).map_err(io::Error::other)?;
+                let replacement = self
+                    .mapping()?
+                    .validate_entry(raw)
+                    .map_err(io::Error::other)?;
                 committed(storage.try_move_mapping(original, replacement))?;
                 Ok::<_, Failure>(())
             }

@@ -167,7 +167,8 @@ pub(crate) fn read(
                 .as_str()
                 .map_err(|_| HistoryError::Source(SnapshotError::InvalidValue("repair_json")))?;
             let raw = decode_repair(json, &local_offset).map_err(HistoryError::RepairDecode)?;
-            let repair = ValidatedRepair::from_raw(raw, cwd).map_err(HistoryError::RepairModel)?;
+            let repair = ValidatedRepair::from_raw_with(raw, cwd, &source.spellings)
+                .map_err(HistoryError::RepairModel)?;
             let entry = repair.original_entry();
             if keys.modes[0].key(entry.source_path()) != keys.requested[0] {
                 return Err(HistoryError::UnresolvedMappingKey);

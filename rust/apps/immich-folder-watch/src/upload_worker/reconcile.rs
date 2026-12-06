@@ -114,7 +114,7 @@ impl OtherSources<'_> {
                 return Err(ambiguous());
             }
             let rows =
-                committed(storage.try_get_source_entries(peer.mapping.clone(), READ_SOURCE))?;
+                committed(storage.try_get_source_entries(peer.mapping()?.clone(), READ_SOURCE))?;
             if rows
                 .iter()
                 .any(|row| row.asset_id.as_deref().is_none_or(|id| id == asset))
@@ -950,10 +950,7 @@ impl Source {
                 ffi::OsString,
                 os::windows::ffi::{OsStrExt, OsStringExt},
             };
-            let units = ordinal_units(
-                path.as_os_str().encode_wide(),
-                self.mapping.text_profile().rules(),
-            );
+            let units = ordinal_units(path.as_os_str().encode_wide(), self.text_profile.rules());
             PathBuf::from(OsString::from_wide(&units))
         }
         #[cfg(not(windows))]
@@ -975,7 +972,11 @@ impl Source {
         let text = path
             .to_str()
             .ok_or_else(|| problem("invalid remote destination path"))?;
-        let key = self.mapping.clone().file(text).map_err(io::Error::other)?;
+        let key = self
+            .mapping()?
+            .clone()
+            .file(text)
+            .map_err(io::Error::other)?;
         let row = committed(storage.try_get_mapping(key, READ_ONE))?;
         if row.as_ref().map(|r| r.rowid) != rowid {
             return Err(problem(
@@ -1224,7 +1225,7 @@ impl Source {
         if cold.is_empty() {
             return Ok(());
         }
-        let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
+        let rows = committed(storage.try_get_source_entries(self.mapping()?.clone(), READ_SOURCE))?;
         let mut historical = Vec::new();
         for row in &rows {
             if row.status != EntryStatus::Synchronized {
@@ -1489,7 +1490,7 @@ impl Source {
         {
             self.recover_times(storage)?;
         }
-        let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
+        let rows = committed(storage.try_get_source_entries(self.mapping()?.clone(), READ_SOURCE))?;
         let now = utc(SystemTime::now())?;
         let mut mappings = self.index_mappings(rows)?;
         let mut guarded_ids = HashSet::new();
@@ -1909,8 +1910,9 @@ impl Source {
             return Err(problem("destination changed before recording the download"));
         }
         let completion = utc(SystemTime::now())?;
-        let row = ValidatedEntry::from_raw(
-            RawEntry {
+        let row = self
+            .mapping()?
+            .validate_entry(RawEntry {
                 account_scope: Some(account.into()),
                 source_path: self.path.to_str().map(str::to_owned),
                 relative_path: remote.path.to_str().map(str::to_owned),
@@ -1922,10 +1924,8 @@ impl Source {
                 status: EntryStatus::Synchronized as i32,
                 last_synchronized_at_utc: completion,
                 tombstone_expires_at_utc: None,
-            },
-            &self.path,
-        )
-        .map_err(io::Error::other)?;
+            })
+            .map_err(io::Error::other)?;
         let update = if present {
             MappingWrite::MappingOnly(row)
         } else {
@@ -1953,7 +1953,7 @@ impl Source {
         {
             let observation = (|| -> io::Result<bool> {
                 let key = self
-                    .mapping
+                    .mapping()?
                     .clone()
                     .file(
                         remote
@@ -2144,7 +2144,10 @@ impl Source {
         {
             return Ok(false);
         }
-        let previous = ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
+        let previous = self
+            .mapping()?
+            .validate_stored(row)
+            .map_err(io::Error::other)?;
         let id = row
             .asset_id
             .as_deref()
@@ -2191,7 +2194,8 @@ impl Source {
         }
         // Another source's transfer or the membership checks may have taken time.
         // A newly copied/renamed local file makes trashing the original ambiguous.
-        let latest = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
+        let latest =
+            committed(storage.try_get_source_entries(self.mapping()?.clone(), READ_SOURCE))?;
         let mut files = HashMap::new();
         let settled = self.local_changes_settled(root, &self.index_mappings(latest)?, &mut files);
         if files.keys().any(|path| self.path_key(path) == canonical) {
@@ -2206,7 +2210,7 @@ impl Source {
         // A second mirror may have gained a pending copy during the remote
         // membership query or the comparison of same-size inbox files.
         others.check_sync_peers(storage, self, root, row)?;
-        let marked = tombstone(storage, row, &self.path)?;
+        let marked = tombstone(storage, row, self.mapping()?)?;
         let last_check = (|| -> Result<(), Failure> {
             let peers = upload_peers::Target {
                 source: self,
@@ -2363,7 +2367,7 @@ impl Source {
                     "missing local file or changed watch root; mapping retained",
                 ));
             }
-            tombstone(storage, row, &self.path)?;
+            tombstone(storage, row, self.mapping()?)?;
             return Ok(());
         }
         let parent = self.parent(relative)?;
@@ -2422,7 +2426,7 @@ impl Source {
             let journal = removals.ok_or_else(|| {
                 problem("the private album recovery history is unavailable; original retained")
             })?;
-            let mark = tombstone_record(row, &self.path)?;
+            let mark = tombstone_record(row, self.mapping()?)?;
             Some((
                 removal::prepare(journal, &parent, row, &held, &original, &mark)?,
                 mark,
@@ -2479,9 +2483,11 @@ impl Source {
                 }),
             )?;
         } else {
-            let previous =
-                ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
-            let marked = tombstone(storage, row, &self.path)?;
+            let previous = self
+                .mapping()?
+                .validate_stored(row)
+                .map_err(io::Error::other)?;
+            let marked = tombstone(storage, row, self.mapping()?)?;
             let remove = || -> io::Result<()> {
                 if !self.check_root(root)?
                     || !self.parent(relative)?.same_directory(&parent)?
@@ -2508,12 +2514,15 @@ impl Source {
     }
 }
 
-pub(super) fn tombstone_record(row: &SyncEntry, source: &Path) -> io::Result<ValidatedEntry> {
+pub(super) fn tombstone_record(
+    row: &SyncEntry,
+    source: &MappingSource,
+) -> io::Result<ValidatedEntry> {
     let completed = utc(SystemTime::now())?;
     let expiry =
         UtcTicks::from_ticks(completed.ticks() + 120 * 10_000_000).map_err(io::Error::other)?;
-    ValidatedEntry::from_raw(
-        RawEntry {
+    source
+        .validate_entry(RawEntry {
             account_scope: Some(row.account_scope.clone()),
             source_path: Some(row.source_path.clone()),
             relative_path: Some(row.relative_path.clone()),
@@ -2525,16 +2534,14 @@ pub(super) fn tombstone_record(row: &SyncEntry, source: &Path) -> io::Result<Val
             status: EntryStatus::Tombstone as i32,
             last_synchronized_at_utc: completed,
             tombstone_expires_at_utc: Some(expiry),
-        },
-        source,
-    )
-    .map_err(io::Error::other)
+        })
+        .map_err(io::Error::other)
 }
 
 pub(super) fn tombstone(
     storage: &StorageHandle,
     row: &SyncEntry,
-    source: &Path,
+    source: &MappingSource,
 ) -> io::Result<SyncEntry> {
     let record = tombstone_record(row, source)?;
     let completed = record.last_synchronized_at_utc();

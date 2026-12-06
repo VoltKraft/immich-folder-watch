@@ -154,7 +154,7 @@ impl Target {
         let mut absent = Vec::new();
         let mut read = |source: &Source, relative: &str| -> io::Result<_> {
             let key = source
-                .mapping
+                .mapping()?
                 .clone()
                 .file(relative)
                 .map_err(io::Error::other)?;
@@ -172,7 +172,7 @@ impl Target {
             duplicate_rows: Vec::new(),
             absent: Vec::new(),
             shared,
-            mapping: owner.mapping.clone(),
+            mapping: owner.mapping()?.clone(),
             source: owner.path.clone(),
             relative: relative.into(),
             also_assign: Vec::new(),
@@ -248,7 +248,7 @@ impl Target {
                 target.duplicate_rows.push(row);
             } else {
                 target.existing = Some(row);
-                target.mapping = other.mapping.clone();
+                target.mapping = other.mapping()?.clone();
             }
         }
         if let Some(row) = &target.existing {

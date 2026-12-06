@@ -111,11 +111,12 @@ pub(crate) fn update_shared_upload(
         {
             return Err(conflict());
         }
-        let source = MappingSource::new(
+        let source = MappingSource::with_spellings(
             &row.account_scope,
             &row.source_path,
             Path::new(&row.source_path),
             profile,
+            &transferred.spellings,
         )?;
         let file = source.file(&row.relative_path)?;
         check_selected(&tx, &file, Some(row.rowid), mode)?;

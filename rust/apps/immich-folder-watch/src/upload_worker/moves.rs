@@ -374,7 +374,7 @@ impl Source {
                     .to_str()
                     .ok_or_else(|| problem("invalid renamed filename"))?;
                 let dest_key = self
-                    .mapping
+                    .mapping()?
                     .clone()
                     .file(target)
                     .map_err(io::Error::other)?;
@@ -398,9 +398,14 @@ impl Source {
                 raw.relative_path = Some(target.into());
                 raw.album_name = Some(target_album);
                 raw.last_synchronized_at_utc = utc(SystemTime::now())?;
-                let entry = ValidatedEntry::from_raw(raw, &self.path).map_err(io::Error::other)?;
-                let original =
-                    ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
+                let entry = self
+                    .mapping()?
+                    .validate_entry(raw)
+                    .map_err(io::Error::other)?;
+                let original = self
+                    .mapping()?
+                    .validate_stored(row)
+                    .map_err(io::Error::other)?;
                 committed(storage.try_move_mapping(original, entry))?;
                 let mut moved = self
                     .confirmed
@@ -426,9 +431,11 @@ impl Source {
                 others
                     .check_exclusive_asset(http, storage, self, root, row)
                     .await?;
-                let original =
-                    ValidatedEntry::from_stored(row, &self.path).map_err(io::Error::other)?;
-                let marked = tombstone(storage, row, &self.path)?;
+                let original = self
+                    .mapping()?
+                    .validate_stored(row)
+                    .map_err(io::Error::other)?;
+                let marked = tombstone(storage, row, self.mapping()?)?;
                 let outcome = async {
                     if !unchanged()? {
                         return Err(problem("file changed before sending the trash request"));

@@ -545,3 +545,78 @@ fn conflicting_journal_precedes_mapping_payload_and_write_index_budgets() {
     assert_eq!(before, state_rows(&db, "sync_timestamp_repairs"));
     assert_eq!(worker.shutdown().unwrap().failed_writes, 4);
 }
+
+#[test]
+#[cfg(windows)]
+fn short_shaped_literal_reopens_its_mapping_and_pending_repair_only_with_native_evidence() {
+    use ifw_persistence::{
+        repair_json::{RawEntry, RawRepair},
+        repair_model::{SourceSpellings, ValidatedEntry},
+    };
+    let fixture = Database::new();
+    let leaf = fixture.0.join("TEST~7");
+    std::fs::create_dir(&leaf).unwrap();
+    let path = safe_fs::existing_legacy_long_path(&leaf).unwrap();
+    let display = path.to_str().unwrap();
+    let raw = RawEntry {
+        account_scope: Some("literal camera".into()),
+        source_path: Some(display.into()),
+        relative_path: Some("photo.jpg".into()),
+        album_name: Some("Camera".into()),
+        asset_id: Some("id".into()),
+        ..RawEntry::default()
+    };
+    assert!(ValidatedEntry::from_raw(raw.clone(), &path).is_err());
+    let source = || {
+        let names = SourceSpellings::capture([display].into_iter());
+        MappingSource::with_spellings("literal camera", display, &path, OLD, &names).unwrap()
+    };
+    let original = source().validate_entry(raw.clone()).unwrap();
+    let raw_repair = RawRepair {
+        original_entry: Some(raw),
+        content_sha256: Some("ab".repeat(32)),
+        ..RawRepair::default()
+    };
+    let repair = source().validate_repair(raw_repair.clone()).unwrap();
+    let worker = StorageWorker::start(fixture.open()).unwrap();
+    let handle = worker.handle();
+    handle.try_upsert_mapping(original).unwrap().wait().unwrap();
+    handle
+        .try_save_timestamp_repair(source(), repair, None, |_| None)
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
+    let worker = StorageWorker::start(fixture.open()).unwrap();
+    let handle = worker.handle();
+    let listed = handle
+        .try_get_timestamp_repairs(source(), BUDGET, None, |_| None)
+        .unwrap()
+        .wait()
+        .unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].original_entry().source_path(), display);
+    assert!(ValidatedRepair::from_raw(raw_repair, &path).is_err());
+    let read = || {
+        handle
+            .try_get_mapping(source().file("photo.jpg").unwrap(), BUDGET)
+            .unwrap()
+            .wait()
+            .unwrap()
+            .unwrap()
+    };
+    let before = read();
+    let updated = listed[0]
+        .original_entry()
+        .with_last_write_time_utc(super::tick(500));
+    handle
+        .try_complete_timestamp_repair(source(), listed[0].clone(), Some(updated), None, |_| None)
+        .unwrap()
+        .wait()
+        .unwrap();
+    let after = read();
+    assert_eq!(after.rowid, before.rowid);
+    assert_eq!(after.source_key, before.source_key);
+    assert_eq!(after.last_write_time_utc, super::tick(500));
+    assert_eq!(worker.shutdown().unwrap().failed_writes, 0);
+}

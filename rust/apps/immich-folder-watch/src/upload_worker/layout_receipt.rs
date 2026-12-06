@@ -247,7 +247,7 @@ impl Journal {
             return Err(invalid());
         }
         let rows = committed(
-            storage.try_get_source_entries(source.mapping.clone(), reconcile::READ_SOURCE),
+            storage.try_get_source_entries(source.mapping()?.clone(), reconcile::READ_SOURCE),
         )?;
         let rows: Vec<_> = rows
             .iter()

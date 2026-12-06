@@ -221,7 +221,7 @@ pub(super) fn former_layouts(
     source: &mut Source,
     storage: &StorageHandle,
 ) -> Result<Vec<FormerLayout>, Failure> {
-    let rows = committed(storage.try_get_source_entries(source.mapping.clone(), READ_SOURCE))?;
+    let rows = committed(storage.try_get_source_entries(source.mapping()?.clone(), READ_SOURCE))?;
     let mut groups = BTreeMap::<PathBuf, BTreeSet<String>>::new();
     for row in rows {
         let relative = Path::new(&row.relative_path);
@@ -470,7 +470,7 @@ impl Source {
                 .ok_or_else(|| problem("invalid saved album name"))?;
             if committed(storage.try_get_owned_album(
                 &self.albums,
-                self.mapping.clone(),
+                self.mapping()?.clone(),
                 name.into(),
             ))?
             .is_some()
@@ -481,7 +481,7 @@ impl Source {
             }
         }
         let repairs = committed(storage.try_get_timestamp_repairs(
-            self.mapping.clone(),
+            self.mapping()?.clone(),
             READ_SOURCE,
             None,
             |_| None,
@@ -499,7 +499,7 @@ impl Source {
         if !dir.matches_observation(&pin)? {
             return Err(problem("the previous directory changed during admission"));
         }
-        let rows = committed(storage.try_get_source_entries(self.mapping.clone(), READ_SOURCE))?;
+        let rows = committed(storage.try_get_source_entries(self.mapping()?.clone(), READ_SOURCE))?;
         let mut remotes = HashMap::new();
         for remote in &inventory.files {
             remotes
@@ -554,8 +554,10 @@ impl Source {
                     "a former local original was edited or replaced; preserve the edit before retrying",
                 ));
             }
-            let original =
-                ValidatedEntry::from_stored(&row, &self.path).map_err(io::Error::other)?;
+            let original = self
+                .mapping()?
+                .validate_stored(&row)
+                .map_err(io::Error::other)?;
             let mut raw = repairs::raw(&row)?;
             raw.relative_path = Some(
                 target
@@ -563,7 +565,10 @@ impl Source {
                     .ok_or_else(|| problem("invalid destination path"))?
                     .into(),
             );
-            let target = ValidatedEntry::from_raw(raw, &self.path).map_err(io::Error::other)?;
+            let target = self
+                .mapping()?
+                .validate_entry(raw)
+                .map_err(io::Error::other)?;
             members.push(Member {
                 file,
                 stamp,

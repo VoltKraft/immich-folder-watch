@@ -66,8 +66,12 @@ pub(crate) fn relocate(
             crate::read_entry(rows.next()?.ok_or(HistoryError::Database)?)
                 .map_err(HistoryError::Source)?
         };
-        let current = ValidatedEntry::from_stored(&stored, Path::new(original.source_path()))
-            .map_err(HistoryError::RepairModel)?;
+        let current = ValidatedEntry::from_stored_with(
+            &stored,
+            Path::new(original.source_path()),
+            &original.spellings,
+        )
+        .map_err(HistoryError::RepairModel)?;
         if !current.equivalent(original, PathMode::Sensitive) {
             return Err(HistoryError::UnresolvedMappingKey);
         }

@@ -75,7 +75,7 @@ pub(super) fn raw(row: &SyncEntry) -> io::Result<RawEntry> {
 impl Source {
     pub(super) fn recover_times(&self, storage: &StorageHandle) -> io::Result<()> {
         let repairs = committed(storage.try_get_timestamp_repairs(
-            self.mapping.clone(),
+            self.mapping()?.clone(),
             MappingReadBudget {
                 max_rows: SCAN_LIMIT,
                 max_bytes: 64 << 20,
@@ -127,18 +127,17 @@ impl Source {
                 "file changed before preparing a timestamp repair",
             ));
         }
-        let repair = ValidatedRepair::from_raw(
-            RawRepair {
+        let repair = self
+            .mapping()?
+            .validate_repair(RawRepair {
                 original_entry: Some(raw(row)?),
                 creation_time_utc: created,
                 last_write_time_utc: modified,
                 content_sha256: Some(sha),
-            },
-            &self.path,
-        )
-        .map_err(io::Error::other)?;
+            })
+            .map_err(io::Error::other)?;
         committed(storage.try_save_timestamp_repair(
-            self.mapping.clone(),
+            self.mapping()?.clone(),
             repair.clone(),
             None,
             |_| None,
@@ -154,14 +153,15 @@ impl Source {
         let old = repair.original_entry();
         let path = Path::new(old.relative_path());
         let key = self
-            .mapping
+            .mapping()?
             .clone()
             .file(old.relative_path())
             .map_err(io::Error::other)?;
         let current = committed(storage.try_get_mapping(key, READ_ONE))?;
+        let mapping = self.mapping()?;
         let current = current
             .as_ref()
-            .map(|r| ValidatedEntry::from_stored(r, &self.path))
+            .map(|r| mapping.validate_stored(r))
             .transpose()
             .map_err(io::Error::other)?;
         let root = self
@@ -170,7 +170,7 @@ impl Source {
             .ok_or_else(|| io::Error::other("watch root closed"))?;
         let finish = |updated| {
             committed(storage.try_complete_timestamp_repair(
-                self.mapping.clone(),
+                self.mapping()?.clone(),
                 repair.clone(),
                 updated,
                 None,

@@ -1,6 +1,9 @@
 //! Validated v1 timestamp-repair records. Stored path keys identify database
 //! rows. They do not authorize access to files or establish a historical casing profile.
 
+#[cfg(windows)]
+mod retired_source;
+
 use crate::SyncEntry;
 use crate::repair_json::{RawEntry, RawRepair};
 use ifw_legacy::casing::ReferenceCaseMap;
@@ -56,10 +59,139 @@ impl fmt::Display for ModelError {
 
 impl std::error::Error for ModelError {}
 
+/// Native spelling evidence scoped to the current configuration. Construction
+/// accepts resolved configured directories. No spelling read from a database
+/// or journal is ever passed to the filesystem by the model.
+#[derive(Clone, Default)]
+pub struct SourceSpellings {
+    #[cfg(windows)]
+    configured:
+        Option<std::sync::Arc<std::collections::BTreeMap<String, Option<safe_fs::Directory>>>>,
+}
+
+impl PartialEq for SourceSpellings {
+    fn eq(&self, _other: &Self) -> bool {
+        #[cfg(windows)]
+        {
+            match (&self.configured, &_other.configured) {
+                (Some(a), Some(b)) => std::sync::Arc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+        }
+        #[cfg(unix)]
+        {
+            true
+        }
+    }
+}
+
+impl Eq for SourceSpellings {}
+
+impl SourceSpellings {
+    pub fn capture<'a>(roots: impl Iterator<Item = &'a str>) -> Self {
+        #[cfg(windows)]
+        {
+            Self::default().including(roots)
+        }
+        #[cfg(unix)]
+        {
+            let _ = roots;
+            Self::default()
+        }
+    }
+
+    /// Retry the unavailable configured directories. Readers holding the old
+    /// evidence keep an immutable snapshot until their operation completes.
+    #[cfg(windows)]
+    pub fn including<'a>(&self, roots: impl Iterator<Item = &'a str>) -> Self {
+        let mut result = self.clone();
+        for root in roots {
+            let Ok(normalized) = lexical_source(root, Path::new("")) else {
+                continue;
+            };
+            if result.confirmed(&normalized) {
+                continue;
+            }
+            let pin = if normalized.contains('~') {
+                let path = Path::new(&normalized);
+                // Keep the verified directory from being renamed while another
+                // configured source is comparing its historical mappings.
+                let Ok(pin) = safe_fs::Directory::open_root(path) else {
+                    continue;
+                };
+                if !safe_fs::existing_legacy_long_path(path)
+                    .is_ok_and(|name| name.as_os_str() == path.as_os_str())
+                    || !safe_fs::Directory::open_root(path)
+                        .and_then(|current| pin.same_directory(&current))
+                        .unwrap_or(false)
+                {
+                    continue;
+                }
+                Some(pin)
+            } else {
+                None
+            };
+            std::sync::Arc::make_mut(result.configured.get_or_insert_with(Default::default))
+                .insert(normalized, pin);
+        }
+        result
+    }
+
+    #[cfg(windows)]
+    fn confirmed(&self, path: &str) -> bool {
+        self.configured
+            .as_ref()
+            .is_some_and(|roots| roots.contains_key(path))
+    }
+
+    /// A valid configured tilde label can be retried if the volume returns.
+    pub fn awaiting_confirmation(&self, path: &str) -> bool {
+        #[cfg(windows)]
+        {
+            lexical_source(path, Path::new(""))
+                .is_ok_and(|s| s.contains('~') && !self.confirmed(&s))
+        }
+        #[cfg(unix)]
+        {
+            let _ = path;
+            false
+        }
+    }
+
+    // A retired label is usable only to exclude a row. Its spelling is not
+    // established and must never be returned as a validated entry.
+    pub(crate) fn excludes_retired(&self, display: &str, requested: &str) -> bool {
+        #[cfg(windows)]
+        {
+            display.contains('~')
+                && self.confirmed(requested)
+                && !self.confirmed(display)
+                && lexical_source(display, Path::new("")).is_ok_and(|s| s == display)
+                && retired_source::disjoint(display, requested)
+        }
+        #[cfg(unix)]
+        {
+            let _ = (display, requested);
+            false
+        }
+    }
+
+    pub(crate) fn normalized_source(&self, source: &str, cwd: &Path) -> Result<String, ModelError> {
+        let normalized = lexical_source(source, cwd)?;
+        #[cfg(windows)]
+        if normalized.contains('~') && !self.confirmed(&normalized) {
+            return Err(ModelError::UnsupportedSourcePath);
+        }
+        Ok(normalized)
+    }
+}
+
 /// The eleven public fields of the shipping mapping after native path and UTC
 /// normalization. Database rowid and the physical path keys are kept separately.
 #[derive(Clone)]
 pub struct ValidatedEntry {
+    pub(crate) spellings: SourceSpellings,
     account_scope: String,
     source_path: String,
     relative_path: String,
@@ -77,6 +209,24 @@ impl ValidatedEntry {
     /// Validate the fully decoded record. Relative source paths are resolved
     /// against the explicit native working directory without opening them.
     pub fn from_raw(raw: RawEntry, cwd: &Path) -> Result<Self, ModelError> {
+        Self::from_raw_with(raw, cwd, &SourceSpellings::default())
+    }
+
+    pub(crate) fn from_raw_with(
+        raw: RawEntry,
+        cwd: &Path,
+        spellings: &SourceSpellings,
+    ) -> Result<Self, ModelError> {
+        Self::from_raw_using(raw, spellings, |source| {
+            spellings.normalized_source(source, cwd)
+        })
+    }
+
+    fn from_raw_using(
+        raw: RawEntry,
+        spellings: &SourceSpellings,
+        normalize: impl FnOnce(&str) -> Result<String, ModelError>,
+    ) -> Result<Self, ModelError> {
         let account_scope = nonblank(raw.account_scope, "AccountScope")?;
         let source = nonblank(raw.source_path, "SourcePath")?;
         let relative = nonblank(raw.relative_path, "RelativePath")?;
@@ -93,8 +243,10 @@ impl ValidatedEntry {
         if (status == EntryStatus::Tombstone) != raw.tombstone_expires_at_utc.is_some() {
             return Err(ModelError::InvalidField("TombstoneExpiresAtUtc"));
         }
-        let (source_path, relative_path) = normalized_paths(&source, &relative, cwd)?;
+        let source_path = normalize(&source)?;
+        let relative_path = normalized_relative(&relative)?;
         Ok(Self {
+            spellings: spellings.clone(),
             account_scope,
             source_path,
             relative_path,
@@ -112,7 +264,15 @@ impl ValidatedEntry {
     /// Project the SQL row into the mapping compared by C#. Before writing,
     /// the caller must separately verify its stored keys in the selected mode.
     pub fn from_stored(row: &SyncEntry, cwd: &Path) -> Result<Self, ModelError> {
-        Self::from_raw(
+        Self::from_stored_with(row, cwd, &SourceSpellings::default())
+    }
+
+    pub(crate) fn from_stored_with(
+        row: &SyncEntry,
+        cwd: &Path,
+        spellings: &SourceSpellings,
+    ) -> Result<Self, ModelError> {
+        Self::from_raw_with(
             RawEntry {
                 account_scope: Some(row.account_scope.clone()),
                 source_path: Some(row.source_path.clone()),
@@ -128,6 +288,7 @@ impl ValidatedEntry {
                 tombstone_expires_at_utc: row.tombstone_expires_at_utc,
             },
             cwd,
+            spellings,
         )
     }
 
@@ -225,10 +386,41 @@ pub struct ValidatedRepair {
 impl ValidatedRepair {
     /// Validate after decoding all JSON properties, including repeated ones.
     pub fn from_raw(raw: RawRepair, cwd: &Path) -> Result<Self, ModelError> {
+        Self::from_raw_with(raw, cwd, &SourceSpellings::default())
+    }
+
+    pub(crate) fn from_raw_with(
+        raw: RawRepair,
+        cwd: &Path,
+        spellings: &SourceSpellings,
+    ) -> Result<Self, ModelError> {
+        Self::from_raw_using(raw, |entry| {
+            ValidatedEntry::from_raw_with(entry, cwd, spellings)
+        })
+    }
+
+    /// Check the other fields of a repair proven disjoint from the query.
+    /// No entry or source label escapes this validation.
+    pub(crate) fn retired_identity(raw: RawRepair) -> Result<(String, String), ModelError> {
+        let checked = Self::from_raw_using(raw, |entry| {
+            ValidatedEntry::from_raw_using(entry, &SourceSpellings::default(), |source| {
+                Ok(source.to_owned())
+            })
+        })?;
+        Ok((
+            checked.original.account_scope,
+            checked.original.relative_path,
+        ))
+    }
+
+    fn from_raw_using(
+        raw: RawRepair,
+        validate: impl FnOnce(RawEntry) -> Result<ValidatedEntry, ModelError>,
+    ) -> Result<Self, ModelError> {
         let entry = raw
             .original_entry
             .ok_or(ModelError::InvalidField("OriginalEntry"))?;
-        let original = ValidatedEntry::from_raw(entry, cwd)?;
+        let original = validate(entry)?;
         let mut digest = raw
             .content_sha256
             .ok_or(ModelError::InvalidField("ContentSha256"))?;
@@ -293,6 +485,7 @@ pub(crate) fn normalized_paths(
     source: &str,
     relative: &str,
     cwd: &Path,
+    spellings: &SourceSpellings,
 ) -> Result<(String, String), ModelError> {
     if source.chars().all(char::is_whitespace) {
         return Err(ModelError::InvalidField("SourcePath"));
@@ -301,12 +494,12 @@ pub(crate) fn normalized_paths(
         return Err(ModelError::InvalidField("RelativePath"));
     }
     Ok((
-        normalized_source(source, cwd)?,
+        spellings.normalized_source(source, cwd)?,
         normalized_relative(relative)?,
     ))
 }
 
-pub(crate) fn normalized_source(source: &str, cwd: &Path) -> Result<String, ModelError> {
+fn lexical_source(source: &str, cwd: &Path) -> Result<String, ModelError> {
     let path = Path::new(source);
     let absolute = if path.is_absolute() {
         Cow::Borrowed(path)
@@ -338,7 +531,7 @@ pub(crate) fn normalized_source(source: &str, cwd: &Path) -> Result<String, Mode
             Prefix::UNC(server, share) => !server.is_empty() && !share.is_empty(),
             _ => false,
         };
-        if !ordinary || normalized.contains('~') {
+        if !ordinary {
             return Err(ModelError::UnsupportedSourcePath);
         }
     }

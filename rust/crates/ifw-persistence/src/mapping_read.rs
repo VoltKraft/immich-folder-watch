@@ -9,7 +9,9 @@ use crate::{
     pre_migration::inspect_catalog,
     read_entry,
     repair_identity::MAX_IDENTITY_BYTES,
-    repair_model::{PathMode, ValidatedEntry, normalized_relative, normalized_source},
+    repair_model::{
+        ModelError, PathMode, SourceSpellings, ValidatedEntry, ValidatedRepair, normalized_relative,
+    },
 };
 use rusqlite::{Connection, OptionalExtension, Statement, TransactionBehavior, params};
 use std::{mem::size_of, path::Path, sync::Arc};
@@ -32,6 +34,7 @@ pub struct MappingSource {
     pub(super) account: String,
     pub(super) path: String,
     pub(super) profile: LegacyTextProfile,
+    pub(crate) spellings: SourceSpellings,
 }
 
 impl MappingSource {
@@ -42,6 +45,23 @@ impl MappingSource {
         source_path: &str,
         cwd: &Path,
         text_profile: LegacyTextProfile,
+    ) -> Result<Self, HistoryError> {
+        Self::with_spellings(
+            account_scope,
+            source_path,
+            cwd,
+            text_profile,
+            &SourceSpellings::default(),
+        )
+    }
+
+    /// Identify a configured source using its session's verified long names.
+    pub fn with_spellings(
+        account_scope: &str,
+        source_path: &str,
+        cwd: &Path,
+        text_profile: LegacyTextProfile,
+        spellings: &SourceSpellings,
     ) -> Result<Self, HistoryError> {
         if account_scope.trim().is_empty() {
             return Err(HistoryError::InvalidAccount);
@@ -55,8 +75,9 @@ impl MappingSource {
         if !cwd.is_absolute() || source_path.trim().is_empty() {
             return Err(HistoryError::UnresolvedMappingKey);
         }
-        let path =
-            normalized_source(source_path, cwd).map_err(|_| HistoryError::UnresolvedMappingKey)?;
+        let path = spellings
+            .normalized_source(source_path, cwd)
+            .map_err(|_| HistoryError::UnresolvedMappingKey)?;
         if !identity_fits(&path) {
             return Err(HistoryError::MappingReadLimit);
         }
@@ -64,7 +85,26 @@ impl MappingSource {
             account: account_scope.into(),
             path,
             profile: text_profile,
+            spellings: spellings.clone(),
         })
+    }
+
+    pub fn validate_entry(
+        &self,
+        raw: crate::repair_json::RawEntry,
+    ) -> Result<ValidatedEntry, ModelError> {
+        ValidatedEntry::from_raw_with(raw, Path::new(&self.path), &self.spellings)
+    }
+
+    pub fn validate_stored(&self, row: &SyncEntry) -> Result<ValidatedEntry, ModelError> {
+        ValidatedEntry::from_stored_with(row, Path::new(&self.path), &self.spellings)
+    }
+
+    pub fn validate_repair(
+        &self,
+        raw: crate::repair_json::RawRepair,
+    ) -> Result<ValidatedRepair, ModelError> {
+        ValidatedRepair::from_raw_with(raw, Path::new(&self.path), &self.spellings)
     }
 
     /// Reference text rules selected for this source when opening the storage session.
@@ -241,7 +281,19 @@ fn verify_source(
             .get_ref(1)?
             .as_str()
             .map_err(|_| HistoryError::UnresolvedMappingKey)?;
-        let normalized = normalized_source(display, Path::new(""))
+        if source.spellings.excludes_retired(display, &source.path)
+            && keys
+                .modes
+                .iter()
+                .zip(&keys.requested)
+                .all(|(mode, query)| stored != query && mode.key(stored) != *query)
+            && !keys.matches(display, stored, &SAME_ACCOUNT)?
+        {
+            continue;
+        }
+        let normalized = source
+            .spellings
+            .normalized_source(display, Path::new(""))
             .map_err(|_| HistoryError::UnresolvedMappingKey)?;
         found |= keys.matches(&normalized, stored, &SAME_ACCOUNT)?;
     }
@@ -414,7 +466,9 @@ fn visit_matching(
             .as_str()
             .map_err(|_| HistoryError::UnresolvedMappingKey)?;
         if last_origin.as_deref() != Some(origin) {
-            let normalized = normalized_source(origin, Path::new(""))
+            let normalized = source
+                .spellings
+                .normalized_source(origin, Path::new(""))
                 .map_err(|_| HistoryError::UnresolvedMappingKey)?;
             for (i, mode) in keys.modes.iter().enumerate() {
                 let original = mode.key(&normalized);

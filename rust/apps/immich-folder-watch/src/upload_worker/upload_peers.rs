@@ -92,7 +92,7 @@ impl reconcile::OtherSources<'_> {
                 return Err(ambiguous());
             }
             let rows = committed(storage.try_get_source_entries(
-                peer.mapping.clone(),
+                peer.mapping()?.clone(),
                 MappingReadBudget {
                     max_rows: *walk.remaining,
                     ..reconcile::READ_SOURCE

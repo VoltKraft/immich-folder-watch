@@ -37,7 +37,7 @@ pub use unlink::{UnlinkObserver, UnlinkParent, UnlinkToken};
 #[cfg(windows)]
 mod legacy_config_path;
 #[cfg(windows)]
-pub use legacy_config_path::expand_legacy_config_path;
+pub use legacy_config_path::{existing_legacy_long_path, expand_legacy_config_path};
 
 #[cfg(windows)]
 #[path = "windows.rs"]

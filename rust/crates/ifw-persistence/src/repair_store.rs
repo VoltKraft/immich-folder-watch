@@ -224,7 +224,7 @@ pub(super) fn complete_pending(
                 let mut rows = select.query([id])?;
                 read_entry(rows.next()?.ok_or(RepairError::MappingChanged)?)?
             };
-            let current = ValidatedEntry::from_stored(&current, cwd)?;
+            let current = ValidatedEntry::from_stored_with(&current, cwd, &original.spellings)?;
             if !modes
                 .iter()
                 .any(|m| current.path_keys(*m) == key && current.equivalent(original, *m))

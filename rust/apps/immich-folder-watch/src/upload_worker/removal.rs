@@ -188,9 +188,9 @@ pub(super) fn reconcile(
         ));
     }
     let leaf = leaf.to_owned();
+    let mark = reconcile::tombstone_record(row, source.mapping()?)?;
     let source = source.path.clone();
     let root = root.clone();
-    let mark = reconcile::tombstone_record(row, &source)?;
     note_completion(journal, row, &mark)?;
     committed(
         storage.try_replace_mapping_with_move(row.clone(), mark, move || {
@@ -394,7 +394,10 @@ impl Source {
         if self.recorded_member_matches(Some(journal), album, &prior, root, &file)? != Some(true) {
             return Err(hold());
         }
-        let entry = ValidatedEntry::from_stored(&prior, &self.path).map_err(io::Error::other)?;
+        let entry = self
+            .mapping()?
+            .validate_stored(&prior)
+            .map_err(io::Error::other)?;
         let expected = Fingerprint::read(&file)?;
         let stamp = file.change_stamp()?;
         let root = root.clone();

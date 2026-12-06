@@ -1647,7 +1647,8 @@ async fn overlapping_upload_retries_only_the_owner_and_keeps_its_mapping_after_r
     assert_eq!(latest.rowid, old.rowid);
     assert_eq!(latest.album_name, "Child");
     let secondary = worker.sources[0]
-        .mapping
+        .mapping()
+        .unwrap()
         .clone()
         .file("shared.jpg")
         .unwrap();
@@ -1877,10 +1878,17 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     let child = fixture.media_source_label().join("holidays");
     let (mut worker, storage) = fixture.start_config(SHARED_YAML, 2);
     let secondary = || {
-        committed(storage.handle().try_get_mapping(
-            worker.sources[1].mapping.clone().file("old.jpg").unwrap(),
-            READ_ONE,
-        ))
+        committed(
+            storage.handle().try_get_mapping(
+                worker.sources[1]
+                    .mapping()
+                    .unwrap()
+                    .clone()
+                    .file("old.jpg")
+                    .unwrap(),
+                READ_ONE,
+            ),
+        )
         .unwrap()
         .unwrap()
     };
@@ -1899,7 +1907,12 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     let previous_clock = clock();
     let other_rowid = previous_other.rowid;
     let handle = storage.handle();
-    let owner_key = worker.sources[0].mapping.clone().file(file).unwrap();
+    let owner_key = worker.sources[0]
+        .mapping()
+        .unwrap()
+        .clone()
+        .file(file)
+        .unwrap();
     let completed = AtomicU64::new(0);
     let observer = TransferObserver {
         progress: &|_| {},
@@ -2016,7 +2029,7 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
 async fn album_reassignment_does_not_restore_a_concurrently_removed_mapping() {
     let (fixture, server, owner) = old_shared_fixture(true).await;
     let (mut worker, storage) = fixture.start_config(SHARED_YAML, 2);
-    let child = worker.sources[1].mapping.clone();
+    let child = worker.sources[1].mapping().unwrap().clone();
     let existing_child = committed(
         storage
             .handle()
@@ -2113,7 +2126,12 @@ async fn independent_child_uploads_when_an_unrelated_tree_breaks_the_parent_inve
         b"retained original"
     );
     assert!(fixture.mapping(&storage, "holidays/child.jpg").is_none());
-    let mine = worker.sources[1].mapping.clone().file("child.jpg").unwrap();
+    let mine = worker.sources[1]
+        .mapping()
+        .unwrap()
+        .clone()
+        .file("child.jpg")
+        .unwrap();
     assert_eq!(
         committed(storage.handle().try_get_mapping(mine, READ_ONE))
             .unwrap()
@@ -2142,11 +2160,11 @@ async fn removal_retains_the_original_if_an_absent_mapping_or_repair_appears_dur
         committed(
             storage
                 .handle()
-                .try_delete_mapping(parent.mapping.clone().file(file).unwrap()),
+                .try_delete_mapping(parent.mapping().unwrap().clone().file(file).unwrap()),
         )
         .unwrap();
         let source = if late_child { child } else { parent };
-        let mapping = source.mapping.clone();
+        let mapping = source.mapping().unwrap().clone();
         let key = mapping
             .clone()
             .file(if late_child { "old.jpg" } else { file })
@@ -2250,7 +2268,12 @@ async fn child_preserves_an_ineligible_parents_tombstone_download_or_pending_rep
         assert!(server.uploads.borrow().is_empty());
         assert!(server.placements.borrow().is_empty());
         assert_eq!(fixture.mapping(&storage, "holidays/old.jpg"), Some(before));
-        let child = worker.sources[1].mapping.clone().file("old.jpg").unwrap();
+        let child = worker.sources[1]
+            .mapping()
+            .unwrap()
+            .clone()
+            .file("old.jpg")
+            .unwrap();
         assert!(
             committed(storage.handle().try_get_mapping(child, READ_ONE))
                 .unwrap()
@@ -2322,4 +2345,69 @@ fn windows_sync_path_keys_follow_the_shipping_ordinal_comparer() {
     let invalid = reconcile::ordinal_units([0xd800, 0x61].into_iter(), rules);
     assert_eq!(invalid, [0xd800, 0x41]);
     assert_ne!(invalid, key("�a"));
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn unavailable_literal_tilde_source_recovers_without_blocking_its_neighbor() {
+    let fixture = Fixture::new();
+    let plain = "immich: {serverApiUrl: 'https://synthetic.invalid/api', apiKey: synthetic-worker}
+watch:
+  sources:
+    - {path: ../media, syncMode: uploadAll, extensions: [jpg]}";
+    let both = format!(
+        "{plain}\n    - {{path: '../Camera originals~edited', syncMode: uploadAll, extensions: [jpg]}}"
+    );
+    let server = Server::default();
+    let literal = fixture.0.join("Camera originals~edited");
+    fixture.write("neighbor.jpg", b"first");
+    let (mut worker, storage) = fixture.start_config(&both, 1);
+    assert!(worker.sources[1].mapping().is_err());
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    fs::create_dir(&literal).unwrap();
+    fs::write(literal.join("camera.jpg"), b"second").unwrap();
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    let read = |worker: &UploadWorker, storage: &StorageSession| {
+        let source = worker.sources[1].mapping().unwrap();
+        committed(
+            storage
+                .handle()
+                .try_get_mapping(source.clone().file("camera.jpg").unwrap(), READ_ONE),
+        )
+        .unwrap()
+        .unwrap()
+    };
+    let before = read(&worker, &storage);
+    let expected = safe_fs::existing_legacy_long_path(&literal).unwrap();
+    assert_eq!(before.source_path, expected.to_str().unwrap());
+    assert!(before.source_key.ends_with(r"\CAMERA ORIGINALS~EDITED"));
+    assert!(ValidatedEntry::from_stored(&before, &literal).is_err());
+    drop(worker);
+    storage.shutdown().unwrap();
+
+    let (mut worker, storage) = fixture.start_config(&both, 2);
+    assert_eq!(read(&worker, &storage), before);
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
+    drop(worker);
+    storage.shutdown().unwrap();
+
+    // A disconnected or retired directory still has a legitimate row in SQLite.
+    // The remaining folder must keep uploading without probing the historical path.
+    fs::rename(&literal, literal.with_file_name("offline")).unwrap();
+    let (mut worker, storage) = fixture.start_config(plain, 3);
+    fixture.write("next.jpg", b"third");
+    worker.scan_with(&server).await.unwrap();
+    advance(&mut worker);
+    assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
+    assert_eq!(
+        &*server.uploads.borrow(),
+        &[b"first".to_vec(), b"second".to_vec(), b"third".to_vec()]
+    );
+    storage.shutdown().unwrap();
 }

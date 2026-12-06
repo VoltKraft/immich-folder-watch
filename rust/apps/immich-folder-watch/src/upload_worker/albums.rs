@@ -143,6 +143,7 @@ impl Source {
         root: &Directory,
         storage: &StorageHandle,
     ) -> Result<(), Failure> {
+        let mapping = self.mapping()?.clone();
         let Some(old) = &mut self.folders else {
             return Ok(());
         };
@@ -172,13 +173,13 @@ impl Source {
             if let Some(directory) = path.to_str()
                 && let Some(id) = committed(storage.try_get_owned_album(
                     &self.albums,
-                    self.mapping.clone(),
+                    mapping.clone(),
                     directory.into(),
                 ))?
             {
                 let revoked = committed(storage.try_remove_owned_album(
                     &self.albums,
-                    self.mapping.clone(),
+                    mapping.clone(),
                     directory.into(),
                     id,
                 ))?;
@@ -267,7 +268,7 @@ impl Source {
             }
             let owned = committed(storage.try_get_owned_album(
                 &self.albums,
-                self.mapping.clone(),
+                self.mapping()?.clone(),
                 prior_text.into(),
             ))?;
             let Some(album) = owned else {
@@ -278,7 +279,7 @@ impl Source {
             };
             let revoked = committed(storage.try_remove_owned_album(
                 &self.albums,
-                self.mapping.clone(),
+                self.mapping()?.clone(),
                 prior_text.into(),
                 album.clone(),
             ))?;
@@ -307,7 +308,7 @@ impl Source {
                     || remote.iter().any(|(_, n)| n == target)
                     || committed(storage.try_get_owned_album(
                         &self.albums,
-                        self.mapping.clone(),
+                        self.mapping()?.clone(),
                         target.into(),
                     ))?
                     .is_some()
@@ -327,7 +328,7 @@ impl Source {
                 {
                     committed(storage.try_save_owned_album(
                         &self.albums,
-                        self.mapping.clone(),
+                        self.mapping()?.clone(),
                         target.into(),
                         album.clone(),
                     ))?;
@@ -377,7 +378,7 @@ impl Source {
                 if matches_current(root, path, &selected.pin)? {
                     committed(storage.try_save_owned_album(
                         &self.albums,
-                        self.mapping.clone(),
+                        self.mapping()?.clone(),
                         target.into(),
                         id.clone(),
                     ))?;
@@ -438,7 +439,7 @@ impl Source {
             }
             let old_binding = committed(storage.try_get_owned_album(
                 &self.albums,
-                self.mapping.clone(),
+                self.mapping()?.clone(),
                 name(prior)?.into(),
             ))?;
             if old_binding.is_some_and(|existing| existing != *id) {
@@ -446,7 +447,7 @@ impl Source {
             }
             let owned = committed(storage.try_remove_owned_album(
                 &self.albums,
-                self.mapping.clone(),
+                self.mapping()?.clone(),
                 name(prior)?.into(),
                 id.clone(),
             ))?;
@@ -469,7 +470,7 @@ impl Source {
             if owned && matches_current(root, &dest, &held.pin)? {
                 committed(storage.try_save_owned_album(
                     &self.albums,
-                    self.mapping.clone(),
+                    self.mapping()?.clone(),
                     name(&dest)?.into(),
                     id.clone(),
                 ))?;
@@ -495,7 +496,7 @@ impl Source {
 
     fn album_rows(&self, storage: &StorageHandle) -> io::Result<Vec<SyncEntry>> {
         committed(storage.try_get_source_entries(
-            self.mapping.clone(),
+            self.mapping()?.clone(),
             MappingReadBudget {
                 max_rows: SCAN_LIMIT,
                 max_bytes: 64 << 20,
@@ -558,15 +559,23 @@ impl Source {
             let label = target
                 .to_str()
                 .ok_or_else(|| io::Error::other("invalid renamed mapping path"))?;
-            let key = self.mapping.clone().file(label).map_err(io::Error::other)?;
+            let key = self
+                .mapping()?
+                .clone()
+                .file(label)
+                .map_err(io::Error::other)?;
             let mut replacement = super::repairs::raw(&row)?;
             replacement.relative_path = Some(label.into());
             replacement.album_name = Some(new_album.into());
-            let entry =
-                ValidatedEntry::from_raw(replacement, &self.path).map_err(io::Error::other)?;
+            let entry = self
+                .mapping()?
+                .validate_entry(replacement)
+                .map_err(io::Error::other)?;
             if let Some(existing) = committed(storage.try_get_mapping(key, READ_ONE))? {
-                let present =
-                    ValidatedEntry::from_stored(&existing, &self.path).map_err(io::Error::other)?;
+                let present = self
+                    .mapping()?
+                    .validate_stored(&existing)
+                    .map_err(io::Error::other)?;
                 if !entry.equivalent(&present, ifw_persistence::repair_model::PathMode::Sensitive) {
                     return Err(io::Error::other(
                         "renamed mapping destination is already occupied",
@@ -577,7 +586,7 @@ impl Source {
             }
             // A failure between these commits preserves the original mapping.
             let original = self
-                .mapping
+                .mapping()?
                 .clone()
                 .file(&row.relative_path)
                 .map_err(io::Error::other)?;

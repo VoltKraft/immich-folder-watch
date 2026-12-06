@@ -1,5 +1,7 @@
 use crate::repair_json::decode_repair;
-use crate::repair_model::{PathMode, ValidatedEntry, ValidatedRepair, normalized_paths};
+use crate::repair_model::{
+    PathMode, ValidatedEntry, ValidatedRepair, normalized_paths, normalized_relative,
+};
 use crate::repair_store::RepairError;
 use ifw_legacy::timestamp::LocalClockTicks;
 use rusqlite::{Connection, params};
@@ -151,6 +153,7 @@ impl Lookup {
 }
 
 pub(super) struct Search<'a> {
+    entry: &'a ValidatedEntry,
     account: &'a str,
     modes: &'a [PathMode<'a>],
     queries: Vec<FileKey>,
@@ -164,6 +167,7 @@ impl<'a> Search<'a> {
         source: Option<&str>,
     ) -> Self {
         Self {
+            entry,
             account: entry.account_scope(),
             modes,
             queries: modes.iter().map(|m| entry.path_keys(*m)).collect(),
@@ -178,6 +182,43 @@ impl<'a> Search<'a> {
         Ok(())
     }
 
+    // Exclusion is specific to this request. A physical collision or an
+    // unaccounted historical key still makes the mapping ambiguous.
+    fn retired_source(&self, display: &str, stored: &str) -> bool {
+        self.entry
+            .spellings
+            .excludes_retired(display, self.entry.source_path())
+            && self
+                .modes
+                .iter()
+                .zip(&self.queries)
+                .enumerate()
+                .all(|(i, (mode, query))| {
+                    query.0 != stored
+                        && mode.key(stored) != query.0
+                        && self
+                            .sources
+                            .as_ref()
+                            .is_none_or(|sources| sources[i] == query.0)
+                })
+    }
+
+    fn check_retired_keys(
+        &self,
+        stored: (&str, &str),
+        display: (&str, &str),
+    ) -> Result<(), RepairError> {
+        if self
+            .modes
+            .iter()
+            .any(|mode| mode.key(display.0) == stored.0 && mode.key(display.1) == stored.1)
+        {
+            Ok(())
+        } else {
+            Err(RepairError::UnresolvedKey)
+        }
+    }
+
     fn mappings(
         &self,
         db: &Connection,
@@ -188,7 +229,20 @@ impl<'a> Search<'a> {
         let mut stmt = db.prepare(sql)?;
         let mut rows = stmt.query([self.account])?;
         while let Some(row) = rows.next()? {
-            let paths = normalized_paths(text(row, 2)?, text(row, 3)?, cwd)?;
+            let (origin, stored_source) = (text(row, 2)?, text(row, 0)?);
+            if self.retired_source(origin, stored_source) {
+                let relative = text(row, 3)?;
+                if relative.trim().is_empty() {
+                    return Err(RepairError::UnresolvedKey);
+                }
+                self.check_retired_keys(
+                    (stored_source, text(row, 1)?),
+                    (origin, &normalized_relative(relative)?),
+                )?;
+                found.all_concordant = false;
+                continue;
+            }
+            let paths = normalized_paths(origin, text(row, 3)?, cwd, &self.entry.spellings)?;
             if found.observe(
                 (text(row, 0)?.to_owned(), text(row, 1)?.to_owned()),
                 (&paths.0, &paths.1),
@@ -221,7 +275,23 @@ impl<'a> Search<'a> {
         cwd: &Path,
         offset: &impl Fn(LocalClockTicks) -> Option<i16>,
     ) -> Result<(), RepairError> {
-        let repair = ValidatedRepair::from_raw(decode_repair(json, offset)?, cwd)?;
+        let raw = decode_repair(json, offset)?;
+        if let Some(origin) = raw
+            .original_entry
+            .as_ref()
+            .and_then(|entry| entry.source_path.as_deref())
+            && self.retired_source(origin, &stored.0)
+        {
+            let origin = origin.to_owned();
+            let (account, relative) = ValidatedRepair::retired_identity(raw)?;
+            if account != self.account {
+                return Err(RepairError::UnresolvedKey);
+            }
+            self.check_retired_keys((&stored.0, &stored.1), (&origin, &relative))?;
+            found.all_concordant = false;
+            return Ok(());
+        }
+        let repair = ValidatedRepair::from_raw_with(raw, cwd, &self.entry.spellings)?;
         let entry = repair.original_entry();
         if entry.account_scope() != self.account {
             return Err(RepairError::UnresolvedKey);

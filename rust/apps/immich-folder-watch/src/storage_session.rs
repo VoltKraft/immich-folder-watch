@@ -435,6 +435,10 @@ impl StorageSession {
         self.worker.handle()
     }
 
+    pub(crate) fn text_profile(&self) -> LegacyTextProfile {
+        self.session.text_profile
+    }
+
     /// Resolve a configured source for a database query using this session's
     /// approved account, original text profile and configuration directory.
     /// On Windows, rooted paths without a drive and drive-relative paths

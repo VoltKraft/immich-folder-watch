@@ -4,9 +4,9 @@ use crate::storage_session::StorageSession;
 use ifw_http::{AccessHttp, UploadInfo};
 use ifw_legacy::{EntryStatus, TransferDirection, timestamp::UtcTicks};
 use ifw_persistence::{
-    config_yaml::RuntimeConfig,
+    config_yaml::{LegacyTextProfile, RuntimeConfig},
     repair_json::RawEntry,
-    repair_model::ValidatedEntry,
+    repair_model::{SourceSpellings, ValidatedEntry},
     worker::{MappingReadBudget, MappingSource, MappingWrite, Receipt, StorageHandle, SubmitError},
 };
 use safe_fs::{Directory, EntryKind, VerifiedFile};
@@ -316,7 +316,9 @@ struct Source {
     resume_scope: pending::Token,
     membership_error: Option<String>,
     path: PathBuf,
-    mapping: MappingSource,
+    mapping: Option<MappingSource>,
+    #[cfg(windows)]
+    text_profile: LegacyTextProfile,
     root: Option<Directory>,
     root_path: PathBuf,
     baseline: bool,
@@ -417,6 +419,8 @@ struct UploadBatchWindow {
 }
 
 pub struct UploadWorker {
+    #[cfg(windows)]
+    spellings: SourceSpellings,
     stop_requested: Arc<AtomicBool>,
     pending_uploads: Option<pending::Journal>,
     membership: Option<pending::Journal>,
@@ -444,6 +448,23 @@ pub struct UploadWorker {
     cleanup_sweeps: bool,
 }
 
+fn supported_mapping(
+    account: &str,
+    path: &str,
+    profile: LegacyTextProfile,
+    spellings: &SourceSpellings,
+) -> io::Result<Option<MappingSource>> {
+    match MappingSource::with_spellings(account, path, Path::new(path), profile, spellings) {
+        Ok(source) => Ok(Some(source)),
+        Err(ifw_persistence::account_history::HistoryError::UnresolvedMappingKey)
+            if spellings.awaiting_confirmation(path) =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(io::Error::other(error)),
+    }
+}
+
 impl UploadWorker {
     pub fn new(
         config: &RuntimeConfig,
@@ -467,15 +488,21 @@ impl UploadWorker {
             .iter()
             .filter(|s| s.sync_mode() == "sync")
             .count();
+        let spellings = SourceSpellings::capture(
+            settings
+                .watch
+                .sources
+                .iter()
+                .map(|source| source.path.as_str()),
+        );
         for source in &settings.watch.sources {
             let path = PathBuf::from(&source.path);
             if !path.is_absolute() {
                 return Err(io::Error::other("expected the resolved runtime watch root"));
             }
-            let mapping = storage
-                .mapping_source(&source.path)
-                .map_err(io::Error::other)?;
-            let text = mapping.text_profile().rules();
+            let text_profile = storage.text_profile();
+            let mapping = supported_mapping(account, &source.path, text_profile, &spellings)?;
+            let text = text_profile.rules();
             sources.push(Source {
                 stop_requested: Arc::clone(&stop_requested),
                 membership_error: None,
@@ -486,6 +513,8 @@ impl UploadWorker {
                 root_path: path.clone(),
                 path,
                 mapping,
+                #[cfg(windows)]
+                text_profile,
                 root: None,
                 baseline: false,
                 ready_timeout: Duration::from_secs(
@@ -533,6 +562,8 @@ impl UploadWorker {
             });
         }
         Ok(Self {
+            #[cfg(windows)]
+            spellings,
             stop_requested,
             pending_uploads: None,
             membership: None,
@@ -559,6 +590,30 @@ impl UploadWorker {
             base_delay: Duration::from_millis(settings.retry.base_delay_milliseconds as u64),
             cleanup_sweeps: true,
         })
+    }
+
+    #[cfg(windows)]
+    fn refresh_source_spellings(&mut self) {
+        if self.sources.iter().all(|source| source.mapping.is_some()) {
+            return;
+        }
+        let updated = self.spellings.including(
+            self.sources
+                .iter()
+                .filter(|s| s.mapping.is_none())
+                .filter_map(|s| s.path.to_str()),
+        );
+        if self.spellings != updated {
+            for source in &mut self.sources {
+                let path = source.path.to_str().expect("runtime source was a string");
+                // Initial construction already checked account, text profile and bounds.
+                source.mapping =
+                    supported_mapping(&self.account, path, source.text_profile, &updated)
+                        .ok()
+                        .flatten();
+            }
+            self.spellings = updated;
+        }
     }
 
     /// A finite manual scan attempts local cleanup once per recorded transfer.
@@ -653,7 +708,9 @@ impl UploadWorker {
         Ok(())
     }
 
-    fn layout_ready(&self, report: &mut ScanReport) -> bool {
+    fn layout_ready(&mut self, report: &mut ScanReport) -> bool {
+        #[cfg(windows)]
+        self.refresh_source_spellings();
         if let Some(journal) = &self.layout_journal
             && let Err(error) = journal.recover(&self.sources, &self.storage)
         {
@@ -745,6 +802,8 @@ impl UploadWorker {
 
     #[cfg(test)]
     async fn scan_with(&mut self, http: &impl UploadRemote) -> io::Result<ScanReport> {
+        #[cfg(windows)]
+        self.refresh_source_spellings();
         self.scan_uploads(
             http,
             ScanReport::default(),
@@ -1443,13 +1502,31 @@ impl Source {
         Ok(pending::stamp(root, file.identity(), file.change_stamp()?))
     }
 
+    fn mapping(&self) -> io::Result<&MappingSource> {
+        self.mapping.as_ref().ok_or_else(|| {
+            io::Error::other("could not confirm the configured folder's Windows long name")
+        })
+    }
+
     fn held_root(&mut self) -> io::Result<Directory> {
+        self.mapping()?;
         let current = Directory::open_root(&self.path)?;
         if let Some(held) = &self.root {
             if !held.same_directory(&current)? {
                 return Err(io::Error::other("configured watch root changed identity"));
             }
         } else {
+            // Pin the NTFS directory before confirming the label again. Selection
+            // and the first scan can be separated by a rename or new DOS alias.
+            #[cfg(windows)]
+            if self.path.as_os_str().as_encoded_bytes().contains(&b'~')
+                && safe_fs::existing_legacy_long_path(&self.path)?.as_os_str()
+                    != self.path.as_os_str()
+            {
+                return Err(io::Error::other(
+                    "configured watch root changed its long name",
+                ));
+            }
             let spelling = std::fs::canonicalize(&self.path).unwrap_or_else(|_| self.path.clone());
             self.root_path = self.path_key(&spelling);
             if !self.check_root(&current)? {
@@ -1501,7 +1578,8 @@ impl Source {
         let mut cursor = None;
         loop {
             check_inventory_stop(&self.stop_requested)?;
-            let page = committed(storage.try_get_synchronized_paths(self.mapping.clone(), cursor))?;
+            let page =
+                committed(storage.try_get_synchronized_paths(self.mapping()?.clone(), cursor))?;
             for relative in page.paths {
                 let path = Path::new(&relative);
                 if inventory.contains_key(path) {
@@ -1515,7 +1593,7 @@ impl Source {
                 }
                 if !entry_present(root, path)? {
                     let key = self
-                        .mapping
+                        .mapping()?
                         .clone()
                         .file(&relative)
                         .map_err(io::Error::other)?;
@@ -1840,8 +1918,10 @@ async fn process(
             let mut updated = entry.clone();
             updated.album_name.clone_from(current);
             updated.last_synchronized_at_utc = utc(SystemTime::now())?;
-            let row =
-                ValidatedEntry::from_stored(&updated, &target.source).map_err(io::Error::other)?;
+            let row = target
+                .mapping
+                .validate_stored(&updated)
+                .map_err(io::Error::other)?;
             target.commit(storage, MappingWrite::MappingOnly(row))?;
         }
         return Ok(Outcome::Unchanged);
@@ -1962,8 +2042,9 @@ async fn process(
         verify_local(&mut selected, original)?;
     }
     let completed = utc(SystemTime::now())?;
-    let row = ValidatedEntry::from_raw(
-        RawEntry {
+    let row = target
+        .mapping
+        .validate_entry(RawEntry {
             account_scope: Some(account.to_owned()),
             source_path: target.source.to_str().map(str::to_owned),
             relative_path: Some(target.relative.clone()),
@@ -1975,10 +2056,8 @@ async fn process(
             status: EntryStatus::Synchronized as i32,
             last_synchronized_at_utc: completed,
             tombstone_expires_at_utc: None,
-        },
-        &target.source,
-    )
-    .map_err(io::Error::other)?;
+        })
+        .map_err(io::Error::other)?;
     target.commit(storage, MappingWrite::CompletedTransfer(row))?;
     (progress.observer.completed)(CompletedTransfer::Uploaded {
         path: &full,

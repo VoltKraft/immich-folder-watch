@@ -27,6 +27,26 @@ unsafe extern "system" {
 /// units returns an error. Callers should perform this lookup off the UI thread.
 /// The result carries no authority to access the named file.
 pub fn expand_legacy_config_path(original: &Path, resolved: &Path) -> io::Result<PathBuf> {
+    expand(original, resolved, false)
+}
+
+/// Return the long spelling of an existing, ordinary absolute Windows path.
+/// Every component must resolve. No missing suffix or failed lookup is accepted.
+pub fn existing_legacy_long_path(resolved: &Path) -> io::Result<PathBuf> {
+    use std::path::{Component, Prefix};
+    if !resolved.is_absolute()
+        || !matches!(resolved.components().next(), Some(Component::Prefix(p))
+            if matches!(p.kind(), Prefix::Disk(_) | Prefix::UNC(_, _)))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected ordinary absolute path",
+        ));
+    }
+    expand(resolved, resolved, true)
+}
+
+fn expand(original: &Path, resolved: &Path, require_existing: bool) -> io::Result<PathBuf> {
     let source = original.as_os_str().as_encoded_bytes();
     let raw = resolved.as_os_str().as_encoded_bytes();
     // Even verbatim names remain bounded by the product's decoded-text limit.
@@ -48,7 +68,7 @@ pub fn expand_legacy_config_path(original: &Path, resolved: &Path) -> io::Result
             "expected resolved Windows configuration path",
         ));
     }
-    if !raw.contains(&b'~') {
+    if !require_existing && !raw.contains(&b'~') {
         return Ok(resolved.to_owned());
     }
     // Use the extended syntax for lookup. Restore the resolved spelling of
@@ -109,6 +129,9 @@ pub fn expand_legacy_config_path(original: &Path, resolved: &Path) -> io::Result
         wire[end] = terminator;
         if len == 0 {
             let error = io::Error::last_os_error();
+            if require_existing {
+                return Err(error);
+            }
             if !matches!(error.raw_os_error(), Some(2 | 3)) {
                 return Ok(resolved.to_owned());
             }
