@@ -52,6 +52,15 @@ profile with all five Immich IDs and the exact saved account time. The
 2 GiB guest shut down normally. See
 `bcd0876/checks/windows-portable-update/verified.json`.
 
+The first Windows Job Notebook run reached the expected NTFS refusal, but
+its observer expected an older diagnostic. A second 2 GiB guest checked
+the current diagnostic and passed both file and directory refusal tests.
+With the product open, the notebook completed all 40 batches while hidden,
+reopened from the tray, quit and recovered its saved setting on restart.
+The product configuration and database matched the originals. See
+`bcd0876/checks/windows-job-notebook/verified.json`, SHA-256
+`0cddae22f9dd2633313592011b9d1480ac682e27fa0331d7f38cef1bf21817b4`.
+
 The local packages are in `artifacts/rust/prototype/bcd0876`. Each archive
 was packed twice with identical results.
 
@@ -68,8 +77,9 @@ zero findings. Linux reported the two existing HTTP Digest proxy findings.
 The portable starter's existing compiler command was missing from the
 workflow policy test at this revision. The check at `dfac403` includes the
 exact command and its input paths for both compiler jobs. The local release
-tooling suite passed its 175 runnable tests. See
-`bcd0876/checks/portable-update-codeql.json`.
+tooling suite passed its 175 runnable tests. The
+[hosted release-tooling check](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47595228413/job/145910528964)
+then passed all 202 tests at `b32858e`. See `bcd0876/checks/portable-update-codeql.json`.
 
 ### Starting the Windows portable package on a fresh desktop
 

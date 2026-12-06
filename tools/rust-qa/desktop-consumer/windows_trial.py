@@ -16,12 +16,12 @@ def sha(path):
         return hashlib.file_digest(src, 'sha256').hexdigest()
 
 
-def rejected_start(notebook, parent, detail):
+def rejected_start(notebook, parent, *details):
     p = subprocess.run([notebook, '--profile', parent], capture_output=True, timeout=15)
     diagnostic = p.stderr.decode('utf-8','replace').strip()
     assert p.returncode == 1, (p.returncode,diagnostic)
-    if diagnostic:
-        assert detail in diagnostic, diagnostic
+    expected = {f'Error: Custom {{ kind: PermissionDenied, error: "{detail}" }}' for detail in details}
+    assert diagnostic in expected, diagnostic
     return dict(exit=p.returncode, diagnostic=diagnostic)
 
 
@@ -59,7 +59,8 @@ def check_private_profile(notebook, base, qa):
     assert len(log_after['rules']) == len(log_before['rules'])+1
     assert [r for r in log_after['rules'] if r['sid'] != 'S-1-5-32-546'] == log_before['rules']
     assert acl['command'](inspect, IFW_CHECK_PATH=original) == private
-    log_result = rejected_start(notebook, base, 'the file did not inherit the private directory permissions')
+    log_result = rejected_start(notebook, base, 'the file does not have the private profile permissions',
+                                'the file did not inherit the private directory permissions')
     assert files() == before
     log_result.update(filesBefore=before, filesAfter=files(), originalAcl=log_before, changedAcl=log_after)
     subprocess.run(['icacls.exe', str(activity), '/remove:g', '*S-1-5-32-546'], check=True, capture_output=True, timeout=15)
