@@ -250,8 +250,9 @@ def session(args):
 
     def verify(app, log, exe):
         proc_exe = Path('/proc', str(app.pid), 'exe')
-        assert proc_exe.samefile(exe)
+        # Gio can return the child's PID before it has executed the desktop.
         watcher = wait_for(lambda: watcher_pid(app, exe.with_name(NAME+'-worker')), 15, 'No sibling watcher')
+        assert proc_exe.samefile(exe), f'Expected {exe}, running {proc_exe.readlink()}'
         wait_for(lambda: holds_file(watcher, database), 8, 'Watcher did not open the saved database')
         return dict(editorPid=app.pid, editor=str(proc_exe.readlink()), workerPid=watcher,
                     worker=str(Path('/proc', str(watcher), 'exe').readlink()), databaseInode=database.stat().st_ino)

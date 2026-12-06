@@ -1397,6 +1397,23 @@ Run `overlapping_uploads_immich.py WORKER --output FILE` against the disposable
 Immich 3.4.2 instance to compare upload counts, server originals and membership
 of both albums after restart. Select `--expect-duplicate` on the older binary.
 
+## A tilde in the watched folder name
+
+Run the [literal source name trial](literal_source_paths.py) against the
+packaged Linux worker and its private Immich server.
+
+```sh
+python3 -B tools/rust-qa/prototype/literal_source_paths.py "$worker" --output "$results/linux-literal-source.json"
+```
+
+Three folders contain different photos named `photo.png`. Two of the
+folders are named `Camera originals~edited` and `TEST~7`. Check the
+originals and their separate asset IDs, remove the two sources from the
+configuration, and upload another photo from the remaining folder. The
+final start restores all three sources and reads the four existing mappings.
+On Windows use the [local NTFS trial](../windows-local/core-worker/README.md)
+to compare a literal tilde with the generated 8.3 alias of a camera folder.
+
 ## Filename and directory exclusions from a .NET profile
 
 For list entry in the ordinary GNOME editor, run `gnome_desktop.py --exe DESKTOP

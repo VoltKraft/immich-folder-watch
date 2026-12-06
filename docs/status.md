@@ -20,6 +20,17 @@ before an upload or mapping. The guest verified the original file ID and
 bytes after restart. See
 `bcd0876/checks/windows-literal-source-history/source-spellings.json`.
 
+The Linux x64 package at `37e3c37` uploaded three different originals from
+`Camera originals~edited`, `TEST~7` and a third folder to private Immich
+3.4.2. Removing the first two sources from the configuration allowed one
+new photo in the remaining folder. Restoring the configuration reopened
+all four asset IDs. The four scans uploaded 3, 0, 1 and 0 files. The
+shipping .NET 10.0.12 store and the Rust store also exchanged mappings
+in both writer orders and agreed on 540 read results in nine Linux
+profiles, including 108 timestamp repair queries. See
+`37e3c37/checks/linux-literal-source.json` and
+`37e3c37/checks/storage-interoperability.json`.
+
 ### Install the Rust desktop as a GNOME Flatpak
 
 The local x86_64 bundle contains both Rust executables, the project
