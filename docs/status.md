@@ -31,6 +31,17 @@ profiles, including 108 timestamp repair queries. See
 `37e3c37/checks/linux-literal-source.json` and
 `37e3c37/checks/storage-interoperability.json`.
 
+The ordinary Windows x64 worker from the same commit uploaded from
+`Camera originals~edited` and retained the original row on restart. The
+normal-name directory also retained its mapping when selected through its
+generated NTFS alias. While the watcher was running, disconnecting the
+private camera drive left the neighboring folder uploading. Reconnecting
+the drive resumed the camera upload. Starting the worker with that drive
+already disconnected reported the missing configured directory. After
+the drive returned, two more starts preserved all four asset IDs and the
+account time. See
+`37e3c37/checks/windows-literal-source-reconnect/source-spellings.json`.
+
 ### Install the Rust desktop as a GNOME Flatpak
 
 The local x86_64 bundle contains both Rust executables, the project
@@ -87,6 +98,16 @@ The combined package and runtime receipt is
 `f11ebd93138e6d650b9a83104966b86d5c68ddd38227bb41d9ceb6430f9e25fe`.
 
 ### Login startup after moving a portable update
+
+The `37e3c37` Linux package repeated the update from `5fae0a1` on
+GNOME Shell 51.1. The default profile updated its entry while the old
+editor was running. An explicit profile updated it after the old program
+directory was removed. The imported profile retained all three .NET
+mappings and its selection token. Each new GNOME session launched the
+updated editor and worker with the same database. Two photos reached
+private Immich in each test, one before the update and the other while
+the editor was hidden after login. See
+`37e3c37/checks/linux-portable-update.json`.
 
 The previous `5fae0a1` GNOME package kept its original absolute login command
 after a copy in a second directory opened the same profile. A fresh private

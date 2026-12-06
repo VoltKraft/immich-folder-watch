@@ -69,6 +69,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Opening a portable Rust update from a new folder preserves enabled login startup for the same profile on Windows and GNOME.
+- The Rust worker on Windows can upload from a folder with a literal tilde in its name and reopen the same transfer history after restart.
 - Reopen the same private Rust profile after an interrupted first launch. Setup resumes after space is freed and preserves existing profiles whose origin it cannot verify.
 - Bidirectional Rust mirrors with more than 512 direct subfolders can synchronize photos in the root and their albums.
 - The Rust worker can monitor **Upload new files** folders with more than 100,000 entries. Its final scan can save a late arrival for the next start even when most files in the folder are excluded.

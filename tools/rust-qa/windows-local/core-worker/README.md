@@ -49,6 +49,11 @@ then with the 8.3 alias of the same private NTFS directory as `TMP` and
 under short `TEMP`. The control must reproduce the 18 original mapping
 failures, and the corrected library must pass both paths. A separate
 diagnostic records a single test under a long name containing a literal tilde.
+For versions with the literal-name correction, add `--literal-history`
+to the new workspace command. This requires the application test for the
+unavailable source and its neighbor, and the storage test that reopens a
+mapping and pending repair for the existing NTFS directory `TEST~7`. It
+also runs the complete upload test set under the literal tilde TEMP name.
 
 To compare ordinary production workers, pass the
 `rust-prototype-worker-windows-x64-<commit>` compiler artifact instead.
@@ -58,6 +63,15 @@ alias of the same directory. It compares the original bytes, asset ID,
 stored source path, SQLite file identity, mapping row ID and account time
 through restart and reselection. A second private profile uses the literal directory
 name `Camera originals~edited` and reopens its saved mapping on the next scan.
+The corrected worker also watches that directory beside an independent
+upload folder. The running watcher uploads from the neighbor during a
+disconnect and from the returned directory after its original NTFS
+identity is available again. A separate cold scan records the result
+while the source is missing. If path validation refuses this scan, the
+test removes the disconnected source from the settings and checks the
+pending neighbor upload. After restoring both sources it checks two more
+starts for stable mappings and account time. The drive receipt records
+the detach method and release of its private test letter.
 
 ```sh
 python3 -B "$core/short_temp.py" "$scratch" "$old_worker_zip" "$old_worker_sha" "$old_revision" "$old_results" --worker-only --previous

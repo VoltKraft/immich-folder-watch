@@ -373,16 +373,15 @@ impl Fixture {
         media
     }
 
-    fn mapping(&self, storage: &StorageSession, name: &str) -> Option<ifw_persistence::SyncEntry> {
-        let source = storage
-            .mapping_source(self.media_source_label().to_str().unwrap())
+    fn mapping(&self, worker: &UploadWorker, name: &str) -> Option<ifw_persistence::SyncEntry> {
+        let media = self.media_source_label();
+        let source = worker
+            .sources
+            .iter()
+            .find(|source| source.path == media)
             .unwrap();
-        committed(
-            storage
-                .handle()
-                .try_get_mapping(source.file(name).unwrap(), READ_ONE),
-        )
-        .unwrap()
+        let key = source.mapping().unwrap().clone().file(name).unwrap();
+        committed(worker.storage.try_get_mapping(key, READ_ONE)).unwrap()
     }
 }
 
@@ -637,7 +636,7 @@ async fn watch_rechecks_a_previously_matching_mapping_after_an_upload() {
     worker.scan_with(&server).await.unwrap();
     advance(&mut worker);
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
-    let saved = fixture.mapping(&storage, "mapped.jpg").unwrap();
+    let saved = fixture.mapping(&worker, "mapped.jpg").unwrap();
 
     worker.sources[0].files.clear();
     worker.batch = 2;
@@ -661,8 +660,8 @@ async fn watch_rechecks_a_previously_matching_mapping_after_an_upload() {
         &*server.uploads.borrow(),
         &[b"mapped".as_slice(), b"first", b"mapped"]
     );
-    assert!(fixture.mapping(&storage, "mapped.jpg").is_some());
-    assert!(fixture.mapping(&storage, "third.jpg").is_none());
+    assert!(fixture.mapping(&worker, "mapped.jpg").is_some());
+    assert!(fixture.mapping(&worker, "third.jpg").is_none());
     storage.shutdown().unwrap();
 }
 
@@ -1072,7 +1071,7 @@ async fn final_inventory_preserves_filtered_arrivals_and_live_edits_only() {
     assert!(server.uploads.borrow().is_empty());
     worker.preserve_uploads_on_stop().unwrap();
     assert_eq!(worker.pending_uploads.as_ref().unwrap().entries.len(), 3);
-    assert!(fixture.mapping(&storage, "holidays/late.jpg").is_none());
+    assert!(fixture.mapping(&worker, "holidays/late.jpg").is_none());
     drop(worker);
     storage.shutdown().unwrap();
 
@@ -1265,7 +1264,7 @@ async fn committed_cleanup_retries_in_watch_and_verifies_the_current_file_again(
             .unwrap();
         assert_eq!((report.uploaded, report.failed, report.pending), (1, 1, 0));
         assert!(report.sync_error.unwrap().contains("upload was recorded"));
-        let row = fixture.mapping(&storage, name).unwrap();
+        let row = fixture.mapping(&worker, name).unwrap();
         assert_eq!(row.asset_id.as_deref(), Some("synthetic-asset"));
         let account = worker.account.clone();
         let clock = || {
@@ -1315,7 +1314,7 @@ async fn committed_cleanup_retries_in_watch_and_verifies_the_current_file_again(
         let mismatch = worker.scan_with(&server).await.unwrap();
         assert_eq!((mismatch.uploaded, mismatch.failed), (0, 1));
         assert_eq!(fs::read(&photo).unwrap(), b"next");
-        assert_eq!(fixture.mapping(&storage, name).unwrap(), row);
+        assert_eq!(fixture.mapping(&worker, name).unwrap(), row);
         assert_eq!(clock(), Some(row.last_synchronized_at_utc));
 
         server.original.replace(Some(b"next".to_vec()));
@@ -1326,7 +1325,7 @@ async fn committed_cleanup_retries_in_watch_and_verifies_the_current_file_again(
             (1, 0, 0)
         );
         assert!(clock().unwrap() >= row.last_synchronized_at_utc);
-        assert!(!photo.exists() && fixture.mapping(&storage, name).is_none());
+        assert!(!photo.exists() && fixture.mapping(&worker, name).is_none());
         assert_eq!(fs::read(&outside).unwrap(), b"sent");
         assert_eq!(
             &*server.original_requests.borrow(),
@@ -1391,9 +1390,9 @@ async fn an_older_cleanup_deadline_gets_the_next_single_file_batch() {
     }
     let next = worker.scan_with(&server).await.unwrap();
     assert_eq!((next.uploaded, next.failed, next.pending), (1, 0, 1));
-    assert!(fixture.mapping(&storage, "b.jpg").is_none());
+    assert!(fixture.mapping(&worker, "b.jpg").is_none());
     assert!(!fixture.0.join("media/b.jpg").exists());
-    assert!(fixture.mapping(&storage, "a.jpg").is_some());
+    assert!(fixture.mapping(&worker, "a.jpg").is_some());
     assert_eq!(fs::read(fixture.0.join("media/a.jpg")).unwrap(), b"sent");
     storage.shutdown().unwrap();
 }
@@ -1420,7 +1419,7 @@ async fn cleanup_requires_a_fresh_id_and_matching_original_after_each_restart() 
         if sequence < 3 {
             assert_eq!((report.failed, report.uploaded, report.pending), (1, 0, 0));
             assert_eq!(fs::read(&photo).unwrap(), b"sent");
-            assert!(fixture.mapping(&storage, "photo.jpg").is_none());
+            assert!(fixture.mapping(&worker, "photo.jpg").is_none());
             assert!(
                 committed(
                     storage
@@ -1464,7 +1463,7 @@ async fn album_upload_retries_an_incomplete_receipt_before_mapping_or_cleanup() 
         assert!(server.placements.borrow().is_empty());
         assert!(server.original_requests.borrow().is_empty());
         assert_eq!(fs::read(&photo).unwrap(), b"sent");
-        assert!(fixture.mapping(&storage, "photo.jpg").is_none());
+        assert!(fixture.mapping(&worker, "photo.jpg").is_none());
         assert!(
             committed(
                 storage
@@ -1486,11 +1485,11 @@ async fn album_upload_retries_an_incomplete_receipt_before_mapping_or_cleanup() 
         assert_eq!(&*server.placements.borrow(), &["Test"]);
         if cleanup {
             assert_eq!(&*server.original_requests.borrow(), &["synthetic-asset"]);
-            assert!(!photo.exists() && fixture.mapping(&storage, "photo.jpg").is_none());
+            assert!(!photo.exists() && fixture.mapping(&worker, "photo.jpg").is_none());
         } else {
             assert!(server.original_requests.borrow().is_empty());
             assert_eq!(fs::read(&photo).unwrap(), b"sent");
-            let row = fixture.mapping(&storage, "photo.jpg").unwrap();
+            let row = fixture.mapping(&worker, "photo.jpg").unwrap();
             assert_eq!(row.asset_id.as_deref(), Some("synthetic-asset"));
             assert_eq!(row.album_name, "Test");
         }
@@ -1542,7 +1541,7 @@ async fn upload_new_observes_baseline_changes_and_preserves_restart_history() {
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
     assert_eq!(&*server.uploads.borrow(), &[b"still writing".to_vec()]);
     assert_eq!(&*server.placements.borrow(), &["Test"]);
-    let remote = fixture.mapping(&storage, "holidays/photo.JPG").unwrap();
+    let remote = fixture.mapping(&worker, "holidays/photo.JPG").unwrap();
     assert_eq!(remote.asset_id.as_deref(), Some("synthetic-asset"));
     assert_eq!(remote.file_size, 13);
     let clock = committed(
@@ -1567,8 +1566,8 @@ async fn upload_new_observes_baseline_changes_and_preserves_restart_history() {
     );
     fs::remove_file(fixture.0.join("media/holidays/photo.JPG")).unwrap();
     worker.scan_with(&server).await.unwrap();
-    assert!(fixture.mapping(&storage, "holidays/photo.JPG").is_none());
-    assert!(fixture.mapping(&storage, "old.jpg").is_some());
+    assert!(fixture.mapping(&worker, "holidays/photo.JPG").is_none());
+    assert!(fixture.mapping(&worker, "old.jpg").is_some());
     storage.shutdown().unwrap();
 }
 
@@ -1583,11 +1582,11 @@ async fn transient_error_retries_and_preserves_local_file_and_mapping_boundary()
     advance(&mut worker);
     let failed = worker.scan_with(&server).await.unwrap();
     assert_eq!((failed.failed, failed.uploaded, failed.pending), (1, 0, 1));
-    assert!(fixture.mapping(&storage, "test.jpg").is_none());
+    assert!(fixture.mapping(&worker, "test.jpg").is_none());
     assert_eq!(worker.scan_with(&server).await.unwrap().pending, 1);
     advance(&mut worker);
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
-    assert!(fixture.mapping(&storage, "test.jpg").is_some());
+    assert!(fixture.mapping(&worker, "test.jpg").is_some());
     assert_eq!(
         fs::read(fixture.0.join("media/test.jpg")).unwrap(),
         b"synthetic bytes"
@@ -1622,7 +1621,7 @@ async fn overlapping_upload_retries_only_the_owner_and_keeps_its_mapping_after_r
     assert_eq!((done.failed, done.uploaded), (0, 1));
     assert_eq!(server.uploads.borrow().len(), 2);
     assert_eq!(&*server.placements.borrow(), &["Parent"]);
-    let old = fixture.mapping(&storage, file).unwrap();
+    let old = fixture.mapping(&worker, file).unwrap();
     storage.shutdown().unwrap();
 
     let (mut worker, storage) = fixture.start_config(&config(child, parent), 2);
@@ -1630,7 +1629,7 @@ async fn overlapping_upload_retries_only_the_owner_and_keeps_its_mapping_after_r
     advance(&mut worker);
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 0);
     assert_eq!(&*server.placements.borrow(), &["Parent", "Child", "Parent"]);
-    assert_eq!(fixture.mapping(&storage, file).unwrap().rowid, old.rowid);
+    assert_eq!(fixture.mapping(&worker, file).unwrap().rowid, old.rowid);
     fixture.write(file, b"a later ordinary edit");
     worker.scan_with(&server).await.unwrap();
     advance(&mut worker);
@@ -1643,7 +1642,7 @@ async fn overlapping_upload_retries_only_the_owner_and_keeps_its_mapping_after_r
             b"a later ordinary edit".to_vec()
         ]
     );
-    let latest = fixture.mapping(&storage, file).unwrap();
+    let latest = fixture.mapping(&worker, file).unwrap();
     assert_eq!(latest.rowid, old.rowid);
     assert_eq!(latest.album_name, "Child");
     let secondary = worker.sources[0]
@@ -1682,21 +1681,22 @@ async fn old_shared_fixture(duplicate: bool) -> (Fixture, Server, i64) {
     original.scan_with(&server).await.unwrap();
     advance(&mut original);
     assert_eq!(original.scan_with(&server).await.unwrap().uploaded, 1);
-    let mut existing = fixture.mapping(&storage, file).unwrap();
+    let mut existing = fixture.mapping(&original, file).unwrap();
     let original_rowid = existing.rowid;
+    drop(original);
+    storage.shutdown().unwrap();
     if duplicate {
-        let child = fixture.media_source_label().join("holidays");
-        existing.source_path = child.to_str().unwrap().into();
+        // The old duplicate belongs to the second configured root. Use that
+        // root's native evidence when seeding the historical database row.
+        let (shared, storage) = fixture.start_config(SHARED_YAML, 2);
+        let child = &shared.sources[1];
+        existing.source_path = child.path.to_str().unwrap().into();
         existing.relative_path = "old.jpg".into();
         existing.album_name = "Child".into();
-        committed(
-            storage
-                .handle()
-                .try_upsert_mapping(ValidatedEntry::from_stored(&existing, &child).unwrap()),
-        )
-        .unwrap();
+        let duplicate = child.mapping().unwrap().validate_stored(&existing).unwrap();
+        committed(storage.handle().try_upsert_mapping(duplicate)).unwrap();
+        storage.shutdown().unwrap();
     }
-    storage.shutdown().unwrap();
     (fixture, server, original_rowid)
 }
 
@@ -1719,7 +1719,7 @@ async fn shared_cleanup_reconciles_old_mappings_with_the_newly_verified_asset() 
     worker.retries = 1;
     let relative = "holidays/old.jpg";
     let photo = fixture.0.join("media").join(relative);
-    let first = fixture.mapping(&storage, relative).unwrap();
+    let first = fixture.mapping(&worker, relative).unwrap();
     assert_eq!(first.asset_id.as_deref(), Some("synthetic-asset"));
     let modified = fs::metadata(&photo).unwrap().modified().unwrap();
     let outside = fixture.0.join("moved.jpg");
@@ -1739,7 +1739,7 @@ async fn shared_cleanup_reconciles_old_mappings_with_the_newly_verified_asset() 
     let different = worker.scan_with(&server).await.unwrap();
     assert_eq!((different.failed, different.uploaded), (1, 0));
     assert!(server.placements.borrow().is_empty());
-    assert_eq!(fixture.mapping(&storage, relative).as_ref(), Some(&first));
+    assert_eq!(fixture.mapping(&worker, relative).as_ref(), Some(&first));
 
     server.original.replace(Some(b"new".to_vec()));
     server.refuse_album.set(Some("Child"));
@@ -1748,7 +1748,7 @@ async fn shared_cleanup_reconciles_old_mappings_with_the_newly_verified_asset() 
     assert_eq!((refused.failed, refused.uploaded), (1, 0));
     assert_eq!(&*server.placements.borrow(), &["Parent", "Child"]);
     assert_eq!(fs::read(&photo).unwrap(), b"new");
-    assert_eq!(fixture.mapping(&storage, relative).as_ref(), Some(&first));
+    assert_eq!(fixture.mapping(&worker, relative).as_ref(), Some(&first));
     assert_eq!(
         committed(
             storage
@@ -1769,7 +1769,7 @@ async fn shared_cleanup_reconciles_old_mappings_with_the_newly_verified_asset() 
     );
     assert_eq!(&*server.original_requests.borrow(), &["replacement-id"; 3]);
     assert_eq!(&*server.uploads.borrow(), &[b"old", b"new", b"new", b"new"]);
-    assert!(fixture.mapping(&storage, relative).is_none());
+    assert!(fixture.mapping(&worker, relative).is_none());
     assert!(!photo.exists());
     assert_eq!(fs::read(&outside).unwrap(), b"old");
     fixture.write("holidays/first.jpg", b"first");
@@ -1817,7 +1817,7 @@ watch:
         .await
         .unwrap();
     assert_eq!((incomplete.uploaded, incomplete.failed), (1, 1));
-    let old = fixture.mapping(&storage, name).unwrap();
+    let old = fixture.mapping(&original, name).unwrap();
     storage.shutdown().unwrap();
 
     let modified = fs::metadata(&photo).unwrap().modified().unwrap();
@@ -1836,7 +1836,7 @@ watch:
     let unverified = worker.scan_with(&server).await.unwrap();
     assert_eq!((unverified.uploaded, unverified.failed), (0, 1));
     assert_eq!(&*server.placements.borrow(), &["Before"]);
-    assert_eq!(fixture.mapping(&storage, name).as_ref(), Some(&old));
+    assert_eq!(fixture.mapping(&worker, name).as_ref(), Some(&old));
     assert_eq!(fs::read(&photo).unwrap(), b"new");
     server.original.replace(Some(b"new".to_vec()));
     advance(&mut worker);
@@ -1847,7 +1847,7 @@ watch:
         &*server.original_requests.borrow(),
         &["synthetic-asset", "new-asset", "new-asset"]
     );
-    assert!(fixture.mapping(&storage, name).is_none());
+    assert!(fixture.mapping(&worker, name).is_none());
     assert!(!photo.exists());
     assert_eq!(fs::read(&outside).unwrap(), b"old");
     storage.shutdown().unwrap();
@@ -1876,7 +1876,7 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     let (fixture, server, original_rowid) = old_shared_fixture(true).await;
     let file = "holidays/old.jpg";
     let child = fixture.media_source_label().join("holidays");
-    let (mut worker, storage) = fixture.start_config(SHARED_YAML, 2);
+    let (mut worker, storage) = fixture.start_config(SHARED_YAML, 3);
     let secondary = || {
         committed(
             storage.handle().try_get_mapping(
@@ -1893,7 +1893,7 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
         .unwrap()
     };
     let previous_other = secondary();
-    let previous_owner = fixture.mapping(&storage, file).unwrap();
+    let previous_owner = fixture.mapping(&worker, file).unwrap();
     let account = worker.account.clone();
     let clock = || {
         committed(
@@ -1967,12 +1967,12 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
     assert_eq!((failed.failed, failed.uploaded), (1, 0));
     assert_eq!(clock(), previous_clock);
     assert_eq!(
-        fixture.mapping(&storage, file).unwrap().asset_id.as_deref(),
+        fixture.mapping(&worker, file).unwrap().asset_id.as_deref(),
         Some("synthetic-asset")
     );
     // The failed CAS left the independently edited secondary and both original
     // asset IDs intact. A new attempt selects the current pair.
-    let key = storage.mapping_source(child.to_str().unwrap()).unwrap();
+    let key = worker.sources[1].mapping().unwrap().clone();
     let read_secondary = || {
         committed(
             storage
@@ -1992,7 +1992,7 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
         .unwrap();
     assert_eq!(completed.load(Ordering::Relaxed), 1);
     assert_eq!((retried.failed, retried.uploaded), (0, 1));
-    let main = fixture.mapping(&storage, file).unwrap();
+    let main = fixture.mapping(&worker, file).unwrap();
     let other = read_secondary();
     assert_eq!(clock(), main.last_synchronized_at_utc);
     assert_eq!(clock(), other.last_synchronized_at_utc);
@@ -2028,7 +2028,7 @@ async fn existing_agreeing_shared_rows_follow_an_edit_together_and_refuse_a_stal
 #[tokio::test]
 async fn album_reassignment_does_not_restore_a_concurrently_removed_mapping() {
     let (fixture, server, owner) = old_shared_fixture(true).await;
-    let (mut worker, storage) = fixture.start_config(SHARED_YAML, 2);
+    let (mut worker, storage) = fixture.start_config(SHARED_YAML, 3);
     let child = worker.sources[1].mapping().unwrap().clone();
     let existing_child = committed(
         storage
@@ -2047,7 +2047,7 @@ async fn album_reassignment_does_not_restore_a_concurrently_removed_mapping() {
     let result = worker.scan_with(&server).await.unwrap();
     assert_eq!((result.uploaded, result.failed), (0, 1));
     assert!(server.uploads.borrow().is_empty());
-    assert!(fixture.mapping(&storage, "holidays/old.jpg").is_none());
+    assert!(fixture.mapping(&worker, "holidays/old.jpg").is_none());
     assert_eq!(
         committed(
             storage
@@ -2069,13 +2069,13 @@ async fn incomplete_upload_inventory_keeps_the_missing_files_mapping_until_a_com
     worker.scan_with(&server).await.unwrap();
     advance(&mut worker);
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
-    let original = fixture.mapping(&storage, "before.jpg").unwrap();
+    let original = fixture.mapping(&worker, "before.jpg").unwrap();
     fs::remove_file(fixture.0.join("media/before.jpg")).unwrap();
     fixture.write("later.jpg", b"new arrival");
     worker.stop_requested.store(true, Ordering::Release);
     worker.scan_with(&server).await.unwrap();
     assert_eq!(
-        fixture.mapping(&storage, "before.jpg"),
+        fixture.mapping(&worker, "before.jpg"),
         Some(original.clone())
     );
     assert!(!worker.sources[0].files.contains_key(Path::new("later.jpg")));
@@ -2085,11 +2085,11 @@ async fn incomplete_upload_inventory_keeps_the_missing_files_mapping_until_a_com
     let deep: PathBuf = std::iter::repeat_n("x", 129).collect();
     fs::create_dir_all(branch.join(deep)).unwrap();
     assert_eq!(worker.scan_with(&server).await.unwrap().failed, 1);
-    assert_eq!(fixture.mapping(&storage, "before.jpg"), Some(original));
+    assert_eq!(fixture.mapping(&worker, "before.jpg"), Some(original));
     assert_eq!(server.uploads.borrow().len(), 1);
     fs::remove_dir_all(branch).unwrap();
     worker.scan_with(&server).await.unwrap();
-    assert!(fixture.mapping(&storage, "before.jpg").is_none());
+    assert!(fixture.mapping(&worker, "before.jpg").is_none());
     advance(&mut worker);
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
     storage.shutdown().unwrap();
@@ -2125,7 +2125,7 @@ async fn independent_child_uploads_when_an_unrelated_tree_breaks_the_parent_inve
         fs::read(fixture.0.join("media/holidays/child.jpg")).unwrap(),
         b"retained original"
     );
-    assert!(fixture.mapping(&storage, "holidays/child.jpg").is_none());
+    assert!(fixture.mapping(&worker, "holidays/child.jpg").is_none());
     let mine = worker.sources[1]
         .mapping()
         .unwrap()
@@ -2144,7 +2144,7 @@ async fn independent_child_uploads_when_an_unrelated_tree_breaks_the_parent_inve
 
 #[tokio::test]
 async fn removal_retains_the_original_if_an_absent_mapping_or_repair_appears_during_upload() {
-    use ifw_persistence::{repair_json::RawRepair, repair_model::ValidatedRepair};
+    use ifw_persistence::repair_json::RawRepair;
 
     for (late_child, late_repair) in [(true, false), (false, false), (false, true)] {
         let (fixture, server, _) = old_shared_fixture(false).await;
@@ -2156,7 +2156,7 @@ async fn removal_retains_the_original_if_an_absent_mapping_or_repair_appears_dur
         let file = "holidays/old.jpg";
         let parent = &worker.sources[0];
         let child = &worker.sources[1];
-        let mut late = fixture.mapping(&storage, file).unwrap();
+        let mut late = fixture.mapping(&worker, file).unwrap();
         committed(
             storage
                 .handle()
@@ -2175,29 +2175,24 @@ async fn removal_retains_the_original_if_an_absent_mapping_or_repair_appears_dur
             late.relative_path = "old.jpg".into();
         }
         let held = storage.handle();
-        let path = source.path.clone();
         let late_mapping = mapping.clone();
         *server.on_upload.borrow_mut() = Some(Box::new(move || {
             if late_repair {
-                let repair = ValidatedRepair::from_raw(
-                    RawRepair {
+                let repair = late_mapping
+                    .validate_repair(RawRepair {
                         original_entry: Some(repairs::raw(&late).unwrap()),
                         creation_time_utc: late.last_write_time_utc,
                         last_write_time_utc: late.last_write_time_utc,
                         content_sha256: Some(
                             repairs::digest(&mut io::Cursor::new(b"old")).unwrap(),
                         ),
-                    },
-                    &path,
-                )
-                .unwrap();
+                    })
+                    .unwrap();
                 committed(held.try_save_timestamp_repair(late_mapping, repair, None, |_| None))
                     .unwrap();
             } else {
-                committed(
-                    held.try_upsert_mapping(ValidatedEntry::from_stored(&late, &path).unwrap()),
-                )
-                .unwrap();
+                committed(held.try_upsert_mapping(late_mapping.validate_stored(&late).unwrap()))
+                    .unwrap();
             }
         }));
         *server.original.borrow_mut() = Some(b"old".to_vec());
@@ -2235,7 +2230,7 @@ async fn removal_retains_the_original_if_an_absent_mapping_or_repair_appears_dur
             );
         }
         if late_child || late_repair {
-            assert!(fixture.mapping(&storage, file).is_none());
+            assert!(fixture.mapping(&worker, file).is_none());
         }
         storage.shutdown().unwrap();
     }
@@ -2256,7 +2251,7 @@ async fn child_preserves_an_ineligible_parents_tombstone_download_or_pending_rep
         );
         let (mut worker, storage) = fixture.start_config(&yaml, 2);
         change_synthetic_row(&fixture.0.join("profile/sync-state.db"), sql, owner);
-        let before = fixture.mapping(&storage, "holidays/old.jpg").unwrap();
+        let before = fixture.mapping(&worker, "holidays/old.jpg").unwrap();
         assert_eq!(before.rowid, owner);
         fixture.write("holidays/old.jpg", b"new contents at old name");
         server.uploads.borrow_mut().clear();
@@ -2267,7 +2262,7 @@ async fn child_preserves_an_ineligible_parents_tombstone_download_or_pending_rep
         assert_eq!((result.uploaded, result.failed), (0, 1));
         assert!(server.uploads.borrow().is_empty());
         assert!(server.placements.borrow().is_empty());
-        assert_eq!(fixture.mapping(&storage, "holidays/old.jpg"), Some(before));
+        assert_eq!(fixture.mapping(&worker, "holidays/old.jpg"), Some(before));
         let child = worker.sources[1]
             .mapping()
             .unwrap()
@@ -2303,11 +2298,11 @@ async fn never_commits_an_upload_as_the_new_file_after_it_changes_in_flight() {
     let changed = worker.scan_with(&server).await.unwrap();
     assert_eq!((changed.uploaded, changed.pending), (0, 2));
     assert_eq!(&*server.uploads.borrow(), &[b"original"]);
-    assert!(fixture.mapping(&storage, "test.jpg").is_none());
+    assert!(fixture.mapping(&worker, "test.jpg").is_none());
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
     advance(&mut worker);
     assert_eq!(worker.scan_with(&server).await.unwrap().uploaded, 1);
-    assert_eq!(fixture.mapping(&storage, "test.jpg").unwrap().file_size, 25);
+    assert_eq!(fixture.mapping(&worker, "test.jpg").unwrap().file_size, 25);
     storage.shutdown().unwrap();
 }
 

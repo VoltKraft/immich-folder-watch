@@ -17,6 +17,10 @@ import tempfile
 import zipfile
 
 
+NEIGHBOR_TEST = 'upload_worker::tests::unavailable_literal_tilde_source_recovers_without_blocking_its_neighbor'
+REPAIR_TEST = 'repair_write::short_shaped_literal_reopens_its_mapping_and_pending_repair_only_with_native_evidence'
+
+
 def digest(path):
     with path.open('rb') as stream:
         return hashlib.file_digest(stream, 'sha256').hexdigest()
@@ -187,6 +191,10 @@ def guest():
             assert native_path(literal, 'GetLongPathNameW') == literal
             result['literalLongName'] = tests(program, literal, 'upload_worker::tests::upload_new_observes_baseline_changes_and_preserves_restart_history')
             result['completeLibrary'] = tests(program,short,None)
+            if job.get('literalHistory'):
+                result['literalUploads'] = tests(program, literal)
+                result['neighborAndReconnect'] = tests(program, short, NEIGHBOR_TEST)
+                result['mappingAndRepair'] = tests(disc / 'storage-tests.exe', long, REPAIR_TEST)
         if 'portableRevision' in job or job.get('workerOnly'):
             result['portableRevision'] = job.get('portableRevision', job['revision'])
             result['portableWorker'] = {}
@@ -204,6 +212,9 @@ def guest():
                     assert literal['uploadsByScan'] == [1, 0] and literal['scanErrors'] == [[], []]
                     assert literal['originalBodies'] == [literal['photo']['sha256']]
                     assert literal['mappings'] == [(literal['source'], 'photo.jpg', 'synthetic-photo-id')]
+                    with tempfile.TemporaryDirectory(dir=long) as td:
+                        reconnect = runpy.run_path(str(disc / 'reconnect_source.py'))['trial']
+                        result['sourceReconnected'] = reconnect(disc, Path(td), mappings)
     print('IFW-CORE RESULT '+ json.dumps(result, separators=(',',':')), flush=True)
 
 
@@ -222,9 +233,13 @@ def host():
                         help='use the ordinary compiler worker ZIP to check the sources and restart')
     parser.add_argument('--previous', action='store_true',
                         help='check the known failure in the original library suite or ordinary worker')
+    parser.add_argument('--literal-history', action='store_true',
+                        help='also run the new native neighbor and storage-history regression tests')
     args = parser.parse_args()
     if args.worker_only and args.portable:
         parser.error('Choose the compiler worker or the application test suite with its optional portable worker.')
+    if args.literal_history and (args.previous or args.worker_only):
+        parser.error('--literal-history requires the corrected workspace compiler archive.')
     root = args.scratch
     if (root.parent != Path('/tmp') or root.resolve() != root or root.stat().st_uid != os.getuid()
             or root.stat().st_mode & 0o077 or not (root/'qemu.pid').exists() or (root/'finish').exists()):
@@ -250,10 +265,21 @@ def host():
                 if (receipt['suite'] != 'workspace'
                         or receipt['compilerSha256'] != hashlib.sha256(compiler).hexdigest()):
                     raise ValueError('Application test compiler stream mismatch.')
-                name, = [name for name, row in workspace['harnesses'](compiler).items()
+                harnesses = workspace['harnesses'](compiler)
+                name, = [name for name, row in harnesses.items()
                          if row['kind'] == ['lib'] and row['target'] == 'immich_folder_watch']
                 program = folder/'app-tests.exe'
                 expected = receipt['binaries'][name]['sha256']
+                if args.literal_history:
+                    storage, = [item for item, row in harnesses.items() if row['target'] == 'storage_worker'
+                                and row['kind'] == ['test'] and '/ifw-persistence#' in row['package']]
+                    if z.namelist().count(storage) != 1:
+                        raise ValueError('Missing or ambiguous storage test executable.')
+                    out = folder / 'storage-tests.exe'
+                    with out.open('xb') as dest, z.open(storage) as src:
+                        shutil.copyfileobj(src, dest)
+                    if digest(out) != receipt['binaries'][storage]['sha256']:
+                        raise ValueError('Storage test executable does not match the compiler receipt.')
             if z.namelist().count(name) != 1:
                 raise ValueError('Missing or ambiguous native executable.')
             with program.open('xb') as out, z.open(name) as src:
@@ -266,17 +292,34 @@ def host():
                 portable = unpack_worker(*args.portable,folder)
             if args.portable or args.worker_only:
                 shutil.copyfile(Path(__file__).resolve().parents[2]/'prototype/worker_flow.py', folder/'worker_flow.py')
+            if args.worker_only and not args.previous:
+                shutil.copyfile(Path(__file__).with_name('reconnect_source.py'), folder / 'reconnect_source.py')
+                for script in ('upload_new_stop.py', 'offline_connection_check.py'):
+                    shutil.copyfile(Path(__file__).resolve().parents[2] / 'prototype' / script, folder / script)
             job = dict(revision=args.revision, archiveSha256=digest(args.archive), workerOnly=args.worker_only, previous=args.previous,
                        executable=name, files={p.name:digest(p) for p in folder.iterdir()})
             if not args.worker_only:
                 job['compilerSha256'] = receipt['compilerSha256']
+                job['literalHistory'] = args.literal_history
             if portable:
                 job['portableRevision'] = portable['revision']
                 job['portableSha256'] = portable['packageSha256']
             identifier, image, job = publish_dvd(root, folder, job)
         submit(root, args.output, identifier, image, job, ['source-spellings' if args.worker_only else 'short-temp'])
         if not args.worker_only:
-            check_library(json.loads((args.output / 'short-temp.json').read_bytes()), args.previous)
+            result = json.loads((args.output / 'short-temp.json').read_bytes())
+            check_library(result, args.previous)
+            if args.literal_history:
+                literal = result['literalLongName']
+                if literal['exit'] != 0 or literal['passed'] != 1:
+                    raise ValueError('The upload test under a literal tilde temporary path did not pass.')
+                uploads = result['literalUploads']
+                if uploads['exit'] or uploads['tests'] != result['long']['tests']:
+                    raise ValueError('The upload suite under a literal tilde temporary path did not pass.')
+                for key, case in [('neighborAndReconnect', NEIGHBOR_TEST), ('mappingAndRepair', REPAIR_TEST)]:
+                    suite = result[key]
+                    if suite['tests'] != [case] or suite['passed'] != 1 or suite['exit'] != 0:
+                        raise ValueError(f'The native regression {case} did not pass.')
 
 
 if __name__ == '__main__':
