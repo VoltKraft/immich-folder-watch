@@ -152,6 +152,16 @@ the installed .NET desktop remains open.
 
 ### Login startup after moving a portable update
 
+At `d97ff1e` the local Windows x64 guest signed in from the updated folder
+`Portable Größe 50%=Fotos` and retained the five mappings and their account
+time. The GNOME archive reopened the default, explicit and registered .NET
+profiles. GDesktopAppInfo and the generated systemd service each launched
+the new Linux editor from a quoted path containing a percent sign. The
+worker used the original database and uploaded one new photo per start.
+GNOME reports a visible refusal for a backslash, dollar sign or backtick
+in a program or profile path and preserves the previous login entry.
+The native receipts are in `d97ff1e/checks/portable-update-x64.json`.
+
 The `bcd0876` editor updated an existing GNOME autostart entry and Windows
 Startup shortcut from the `5fae0a1` package. Opening the new copy while
 the old watcher was running kept the original profile. Both x64 desktops

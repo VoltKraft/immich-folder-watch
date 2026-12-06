@@ -162,8 +162,11 @@ try{
         if ($env:IFW_PORTABLE_UPDATE) {$relocation=Move-WhileOpen} else {Observe 'live'}
     }else{
         $child=Capture-Worker
-        $overview=Wait-LabelText $proc @('0 uploaded  ·  0 downloaded')
-        if(-not $overview.Contains('0 pending') -or -not $overview.Contains('0 failed')){throw "Unexpected restart overview: $overview"}
+        # Six existing photos settle before the live arrival, seven after it.
+        # The first inventory also reports zero transfers while those files are pending.
+        $unchanged=if ($phase -eq 'restart') {7} else {6}
+        $expected="0 uploaded  ·  0 downloaded  ·  $unchanged unchanged  ·  0 pending  ·  0 failed"
+        $overview=Wait-LabelText $proc @($expected) -Exact
         if ($env:IFW_PORTABLE_UPDATE) {
             $relocation=Read-UpdatedEntry
             if ($phase -eq 'login') {Observe 'live'}

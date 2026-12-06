@@ -42,6 +42,13 @@ the drive returned, two more starts preserved all four asset IDs and the
 account time. See
 `37e3c37/checks/windows-literal-source-reconnect/source-spellings.json`.
 
+The packaged-source tests at `d97ff1e` passed all 40 upload cases under
+the long NTFS temporary path, its Windows-generated 8.3 name and a directory
+with a literal tilde in its name. All 66 application-library tests passed
+under the 8.3 name. The disconnected-drive and `TEST~7` timestamp-repair
+checks each passed on the local Windows x64 VM. See
+`d97ff1e/checks/windows-literal-history/short-temp.json`.
+
 ### Install the Rust desktop as a GNOME Flatpak
 
 The local x86_64 bundle contains both Rust executables, the project
@@ -98,6 +105,81 @@ The combined package and runtime receipt is
 `f11ebd93138e6d650b9a83104966b86d5c68ddd38227bb41d9ceb6430f9e25fe`.
 
 ### Login startup after moving a portable update
+
+The tested archives are in `artifacts/rust/prototype/d97ff1e`. Both archives
+were packed twice with identical results.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `eea68b9c88c3569aaf3f74bc6bb28e711547eee867cd047c4a14e7deadadbeb2` |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `237e3bee30ada9730e39e5ecf3f29023ada9f003df1d43813afc865e0e031cd2` |
+
+On the local Windows Server 2025 x64 desktop, a standard user signed out
+and signed back in. The new Explorer process started the updated editor
+from `C:\ifw-ui\Portable Größe 50%=Fotos\immich-folder-watch.exe`. The worker reopened
+the same profile with all five Immich asset IDs and the exact saved
+transfer time. The three uploads and two downloads occurred once each.
+The shortcut also updated when the old editor was open and when its folder
+was gone. Job Notebook completed its background work and the 2 GiB guest
+shut down normally. See `d97ff1e/checks/windows-portable-update-2/verified.json`.
+The two-platform receipt is `d97ff1e/checks/portable-update-x64.json`,
+SHA-256 `de756f369fa3b8154b462fb53d4aa12af1c67d08877f8f8a90ddd9ebfc599070`.
+
+The portable editor at `37e3c37` wrote a GNOME login entry that neither
+GDesktopAppInfo nor the systemd XDG generator could launch from
+`Aktualisiert "50%=Größe"`. The generator looked for a directory with two
+percent signs. The `6216e3c` package passed the package directory as an
+argument to `/usr/bin/env -C` and both launch mechanisms opened the new
+version. See `37e3c37/gnome-literal-login-control-01/refused-login.json`
+and `6216e3c/gnome-literal-login/result.json`.
+
+The `d97ff1e` Linux package opened the same private profile named
+`Bilder "25%=Größe"` through GDesktopAppInfo and the generated systemd
+service in GNOME Shell 51.1. The checks read the running executable paths,
+the worker's open database and the private session environment. Both
+background starts uploaded a new original. A subsequent foreground start
+from a directory containing a literal backslash kept the working login
+entry byte-for-byte, displayed the reason and uploaded another photo.
+A user could also disable an entry written there by the old version.
+Immich 3.4.2 received all four originals exactly once.
+See `d97ff1e/gnome-literal-login/result.json` and `refusal.json`.
+
+The same archive passed three more GNOME updates. Opening the new copy
+while the previous editor was running updated the default profile's login
+entry. A separate profile reopened after removal of the earlier program
+directory. A profile imported from the signed .NET Flatpak retained its
+selection token, its three imported mappings and the later Rust upload.
+Each fresh session reopened the original database and uploaded one new
+photo while hidden. Job Notebook and the startup settings check also
+passed. See `d97ff1e/checks/linux-portable-update.json`.
+
+An earlier systemd control used the host session bus when its environment
+file failed to load. That temporary unit was stopped and removed. The
+final service checks its private runtime before starting the editor and
+the observer compares its actual home, runtime directory and bus address.
+
+On the first local Windows run at `d97ff1e`, Overview briefly showed six
+pending files while the worker was scanning. The observer read the zero
+upload and download counts at that point and exited before sign-in. The
+corrected observer waits for all six files to be recognized before the
+live arrival and all seven after restart. See
+`d97ff1e/checks/windows-portable-update/observer-failure-1.json`.
+
+Two local offline reconstructions of the combined Windows inputs matched
+all 20 files. Compared with the previous selection, three source manifests
+changed to reflect the same two Rust files. Both Windows targets retained
+the original dependency graphs, notices and third-party archives. The
+source indices at `535124ac` used that receipt. The
+[Windows x64 combined build](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47704711005)
+then passed. See `d97ff1e/combined-selection/verified.json`.
+
+The separate Explorer tray compiler also rejected its older inventory
+worker source pins. Before the correction, the local Windows staging
+tool reproduced that refusal. With the two verified source digests at
+`e38267af`, it staged all 23 inputs and passed both staging tests.
+The same reviewed sources built the Linux inventory worker offline.
+The [Windows x64 Explorer tray compiler](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47707383239)
+also passed. See `d97ff1e/combined-selection/inventory-worker/verified.json`.
 
 The `37e3c37` Linux package repeated the update from `5fae0a1` on
 GNOME Shell 51.1. The default profile updated its entry while the old
@@ -166,7 +248,7 @@ The product configuration and database matched the originals. See
 `bcd0876/checks/windows-job-notebook/verified.json`, SHA-256
 `0cddae22f9dd2633313592011b9d1480ac682e27fa0331d7f38cef1bf21817b4`.
 
-The local packages are in `artifacts/rust/prototype/bcd0876`. Each archive
+The earlier packages are in `artifacts/rust/prototype/bcd0876`. Each archive
 was packed twice with identical results.
 
 | Archive | SHA-256 |
@@ -1063,7 +1145,7 @@ same 20 files, including identical dependency and license inputs.
 ### Try the local packages
 
 The [portable update record](#login-startup-after-moving-a-portable-update)
-lists the tested pair, revision `bcd0876`, its local paths and archive
+lists the tested pair, revision `d97ff1e`, its local paths and archive
 digests. Extract the whole archive into one directory. The package's
 `README.md` gives the start command that matches its revision.
 
