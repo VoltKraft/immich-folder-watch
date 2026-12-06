@@ -103,6 +103,12 @@ def trial(work, server, spec, editor, worker, disc):
                **{'IFW_MODE_'+k.upper():str(v) for k,v in folders.items()})
     if 'runtimeControl' in spec:
         env['IFW_PORTABLE_LAUNCHER'] = str(editor.with_name('Start-Immich-Folder-Watch.exe'))
+    relocation = 'portableUpdate' in spec
+    if relocation:
+        old = Path(shutil.copytree(Path(r'C:\ifw-ui\runtime-control'), work/'Original portable version'))
+        assert (old/'REVISION.txt').read_text('ascii').strip() == spec['portableUpdate']['controlRevision']
+        assert {k:sha(old/k) for k in spec['portableUpdate']['controlExecutables']} == spec['portableUpdate']['controlExecutables']
+        env.update(IFW_UPDATE_EDITOR=str(editor), IFW_PORTABLE_UPDATE=str(HERE/'portable_update.ps1'))
     script = work/'observe.ps1'
     controls = runpy.run_path(str(PROTO/'windows_editor.py'))['EDITOR_INPUT']
     script.write_text("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n"
@@ -119,7 +125,14 @@ def trial(work, server, spec, editor, worker, disc):
     pause_seconds, published = None, None
     def verify_host(stage):
         assert server.exchange(dict(check=stage, snapshot=results[stage])) == {'verified':stage}, stage
-    for session, steps in [('configure', ('initial', 'stopped', 'paused', 'resumed', 'live')), ('restart', ('restart',))]:
+    phases = ('initial', 'stopped', 'paused', 'resumed')
+    sessions_to_run = [('configure', (*phases, 'live')), ('restart', ('restart',))]
+    if relocation:
+        sessions_to_run = [('configure', phases), ('update', ()), ('login', ('live',)), ('restart', ('restart',))]
+    for session, steps in sessions_to_run:
+        app = old/editor.name if relocation and session == 'configure' else editor
+        if relocation:
+            env.update(IFW_EDITOR_EXE=str(app), IFW_PORTABLE_LAUNCHER=str(app.with_name('Start-Immich-Folder-Watch.exe')))
         reads = len(inventories)
         out, err = work/(session+'.out'), work/(session+'.err')
         with out.open('wb') as stdout, err.open('wb') as stderr, subprocess.Popen(
@@ -143,13 +156,13 @@ def trial(work, server, spec, editor, worker, disc):
                         assert len(routes) == quiet, routes[quiet:]
                     if phase == 'live':
                         add('new-live.png')
-                    results[phase] = snapshot(profile, folders, worker, env, spec['photoSha256'], phase)
+                    results[phase] = snapshot(profile, folders, app.with_name(worker.name), env, spec['photoSha256'], phase)
                     if phase != 'restart':
                         verify_host(phase)
                     ack = work/(phase+'.pending')
                     ack.write_text(json.dumps({'clock': results[phase]['clock']}), encoding='ascii')
                     ack.replace(work/(phase+'.json'))
-                observer.wait(timeout=55)
+                observer.wait(timeout=120 if session == 'update' else 55)
                 if observer.returncode:
                     raise RuntimeError(f'{session} UI failed: {err.read_text("utf-8",errors="replace")[-2400:]}')
             finally:
@@ -167,9 +180,9 @@ def trial(work, server, spec, editor, worker, disc):
         if session == 'restart':
             assert len(inventories) > reads, 'Restart did not read the mirror album'
             verify_host('restart')
-    assert all(s['exit'] == 0 for s in sessions) and len({s['editorPid'] for s in sessions}) == 2
+    assert all(s['exit'] == 0 for s in sessions) and len({s['editorPid'] for s in sessions}) == len(sessions_to_run)
     pids = [pid for s in sessions for pid in s['workerPids']]
-    assert len(pids) == len(set(pids)) == 3
+    assert len(pids) == len(set(pids)) == len(sessions_to_run) + 1
     assert results['initial'] == results['stopped']
     assert results['stopped']['rows'] == results['paused']['rows']
     assert results['stopped']['clock'] == results['paused']['clock'] < results['resumed']['clock'] < results['live']['clock']
@@ -201,8 +214,31 @@ def main():
     prereq = None
     if 'runtimeControl' in spec:
         prereq = runpy.run_path(str(HERE/'portable_runtime.py'))['install_after_cancel'](editor, spec)
-    with GUEST['bridge'](fresh=True) as server, tempfile.TemporaryDirectory(prefix='ifw-three-modes-') as name:
-        report = trial(Path(name).resolve(), server, spec, editor, worker, disc)
+    if 'portableUpdate' in spec:
+        prereq = runpy.run_path(str(HERE/'portable_runtime.py'))['install'](spec['portableUpdate'])
+    with GUEST['bridge'](fresh=True) as server:
+        if 'portableUpdate' in spec:
+            # The next Windows login opens this same profile on the disposable NTFS disk.
+            work = Path(tempfile.mkdtemp(prefix='ifw-portable-update-', dir=args.output.parent))
+            report = trial(work, server, spec, editor, worker, disc)
+            report['profile'] = str(work/'Local App Data/immich-folder-watch-prototype')
+        else:
+            with tempfile.TemporaryDirectory(prefix='ifw-three-modes-') as name:
+                report = trial(Path(name).resolve(), server, spec, editor, worker, disc)
+    if 'portableUpdate' in spec and 'consumerSha256' in spec:
+        # Keep the application directory identical to the extracted product ZIP.
+        try:
+            with tempfile.TemporaryDirectory(prefix='paired-notebook-') as name:
+                pair = Path(name)
+                for binary in (editor, worker, args.output.parent/'job-notebook.exe'):
+                    dest = pair/binary.name
+                    shutil.copyfile(binary, dest)
+                    expected = spec['consumerSha256'] if binary.name == 'job-notebook.exe' else digests[binary.name]
+                    assert sha(dest) == expected
+                consumer = runpy.run_path(str(PROTO.parent/'desktop-consumer/windows_trial.py'))
+                report['jobNotebook'] = dict(passed=True, report=consumer['run'](pair/editor.name))
+        except Exception as error:
+            report['jobNotebook'] = dict(passed=False, error=str(error))
     if prereq is not None:
         report['runtimePrerequisite'] = prereq
     report.update(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=digests,

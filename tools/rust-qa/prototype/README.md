@@ -495,6 +495,23 @@ The Overview shows each filename and its progress count while that transfer is a
 The scan completion notification is correlated to the running editor's
 process ID on the private session bus.
 
+### Moving a portable update with login startup enabled
+
+Run the [GNOME update trial](gnome_portable_update.py) with the old and
+new Linux archives in that order. Each run needs a fresh output directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_portable_update.py \
+  "$previous_archive" "$updated_archive" --output "$new_directory" --old-running
+```
+
+Use `--separate --remove-old --config-link` for an explicit profile, a linked
+XDG configuration directory and an old executable that is already gone.
+Use `--imported-from DONOR` for an existing test Flatpak profile and check
+the import token in the login command. Compare the command GNOME reads from the login entry,
+the running editor and worker paths, the saved profile and the next upload.
+For Windows use the [local Server 2025 trial](../windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled).
+
 For the default scope of Add watched folder, use
 `gnome_desktop.py --exe DESKTOP --output NEW_DIRECTORY --new-folder-scope root`.
 The trial creates two files after `uploadNew` starts, observes which file

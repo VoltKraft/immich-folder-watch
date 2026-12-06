@@ -139,6 +139,18 @@ process. The separate explicit profile and the retired WPF donor retained
 their own data.
 [Source, package hashes and native receipts](../status.md#opening-the-imported-profile-from-the-normal-desktop-launcher).
 
+### Login startup after moving a portable update
+
+The `bcd0876` editor updated an existing GNOME autostart entry and Windows
+Startup shortcut from the `5fae0a1` package. Opening the new copy while
+the old watcher was running kept the original profile. Both x64 desktops
+subsequently started the editor and worker from the new folder. A missing
+old executable was also covered. GNOME used the XDG entry in a private
+Wayland session and retained the .NET selection token for an imported
+profile. The local Windows guest completed a new interactive sign-in with
+the same account and all five original mappings.
+[Native package results](../status.md#login-startup-after-moving-a-portable-update).
+
 ### First import from the packaged desktop
 
 The `f283d0e` desktop offers to copy the retained .NET profile on foreground

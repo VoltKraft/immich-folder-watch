@@ -229,6 +229,40 @@ its own directory under `immich`. Compare its six phase receipts and
 network and volume cleanup in `cleanup.json` and the guest shutdown in
 `installation.json`.
 
+### Updating the portable directory with login startup enabled
+
+Use the previous and current Windows ZIPs and their matching double-build
+receipts. The standard account enables login startup in the old editor.
+Check the native Startup shortcut's target, arguments and working directory
+after opening the update, then compare the running processes and watched
+photos with the original profile.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial three-folders --storage encrypted-local \
+  --portable-update-from "$previous_zip" "$previous_receipt" "$vc_redist_x64"
+```
+
+Use the archived `5fae0a1` ZIP, the signed offline runtime below and the private
+Immich peer above. The editor enables its original shortcut, then the observer
+opens the new program while the original still runs. For a second comparison,
+it closes the old program, restores the original shortcut bytes, moves the old
+folder away and opens the new version. The first launch through the updated
+shortcut uploads a new original. The next launch compares all five mappings.
+
+The guest then signs out of the standard account. After
+`relogin-requested.json` appears, inspect `console.py "$scratch" snapshot`,
+send `console.py "$scratch" key ctrl-alt-delete` when Windows requests it
+and inspect another snapshot. When Windows shows the password field for
+`ifw-ui`, create an empty `enter-standard-login` file in the scratch directory.
+The supervisor types the temporary account password from memory. The second
+interactive logon checks the Explorer session, image and arguments started by
+Windows, child watcher, shortcut command, original asset IDs and account clock.
+For an independent tray and hidden-job check in this same guest, also pass
+`--consumer-build DIRECTORY` with the verified Job Notebook compiler output
+from the same commit. Its result is recorded separately under `jobNotebook`.
+
 ### Portable start on a fresh Windows desktop
 
 Use the Microsoft x64 v14 Redistributable whose SHA-256 is

@@ -18,7 +18,7 @@ def main():
     click.add_argument('x',type=int)
     click.add_argument('y',type=int)
     key = commands.add_parser('key')
-    key.add_argument('keys',choices=('alt-tab','esc','tab','shift-tab','ret','spc','left','right','up','down'))
+    key.add_argument('keys',choices=('ctrl-alt-delete','alt-tab','esc','tab','shift-tab','ret','spc','left','right','up','down'))
     args = parser.parse_args()
     root = args.scratch.resolve(strict=True)
     state = root.stat()

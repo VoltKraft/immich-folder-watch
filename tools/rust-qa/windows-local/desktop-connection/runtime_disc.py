@@ -51,14 +51,16 @@ def unpack(package, receipt, dest, files, *, launcher):
             files[dest.name + '/' + name] = digest
 
 
-def stage_packages(job, control, package, receipt, files):
+def stage_packages(job, control, package, receipt, files, *, update=False):
     previous, receipt_file, _ = control
     old = json.loads(receipt_file.read_bytes())
-    if (old['revision'] != OLD_REVISION or not sha(previous) == old['packageSha256'] == old['repeatSha256'] == OLD_ZIP
-            or receipt['revision'] == OLD_REVISION):
-        raise ValueError('Expected the archived 232be0d runtime control and a newer candidate.')
-    unpack(previous, old, job/'runtime-control', files, launcher=False)
+    revision = '5fae0a1c166b32e5d5323eb722416df61aaa6eeb' if update else OLD_REVISION
+    digest = 'd1220049632578c7892ae838c2d376a0ff9e77eef27bf5b4b3c746a1ebebcc43' if update else OLD_ZIP
+    if (old['revision'] != revision or not sha(previous) == old['packageSha256'] == old['repeatSha256'] == digest
+            or receipt['revision'] == revision):
+        raise ValueError(f'Expected the archived {revision[:7]} package and a newer candidate.')
+    unpack(previous, old, job/'runtime-control', files, launcher=update)
     unpack(package, receipt, job/'app', files, launcher=True)
-    return dict(controlRevision=OLD_REVISION, controlPackageSha256=OLD_ZIP,
+    return dict(controlRevision=revision, controlPackageSha256=digest,
                 controlExecutables={n: old['entries'][n] for n in PAIR},
                 launcherSha256=receipt['entries'][START], redistributableSha256=REDIST)

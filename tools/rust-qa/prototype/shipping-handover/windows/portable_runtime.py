@@ -95,6 +95,10 @@ def before_install(editor, spec):
 
 def install_after_cancel(editor, spec):
     missing = before_install(editor, spec)
+    return dict(missing=missing, installer=install(spec['runtimeControl']), registryAfter=registry_runtime())
+
+
+def install(control):
     (AREA/'install-vc-runtime.request').touch()
     result = QA/'vc-runtime.json'
     error = QA/'vc-runtime-error.txt'
@@ -106,10 +110,10 @@ def install_after_cancel(editor, spec):
             raise TimeoutError('No protected system installer receipt.')
         time.sleep(.25)
     installer = json.loads(result.read_bytes())
-    assert installer['sha256'] == spec['runtimeControl']['redistributableSha256'] and installer['signature'] == 'Valid'
+    assert installer['sha256'] == control['redistributableSha256'] and installer['signature'] == 'Valid'
     assert installer['exitCode'] == 0 and installer['actorSid'] == 'S-1-5-18'
     assert sha(Path(installer['systemDll'])) == installer['dllSha256'].lower() and any(registry_runtime().values())
-    return dict(missing=missing, installer=installer, registryAfter=registry_runtime())
+    return installer
 
 
 def verify(inputs, result):

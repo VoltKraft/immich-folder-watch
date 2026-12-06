@@ -84,7 +84,13 @@ function Observe([string]$stage){
     $clocks[$stage]=Wait-LabelText $proc @($ack.clock)
 }
 
-if ($env:IFW_PORTABLE_LAUNCHER) {
+$relocation=$null
+if ($env:IFW_PORTABLE_UPDATE) {
+    . ([scriptblock]::Create([IO.File]::ReadAllText($env:IFW_PORTABLE_UPDATE,[Text.Encoding]::UTF8)))
+}
+if ($env:IFW_PORTABLE_UPDATE -and $phase -in 'login','restart') {
+    $proc=Start-LoginEntry
+} elseif ($env:IFW_PORTABLE_LAUNCHER) {
     $startInfo=[Diagnostics.ProcessStartInfo]::new($env:IFW_PORTABLE_LAUNCHER)
     $startInfo.WorkingDirectory=$area
     $startInfo.UseShellExecute=$true
@@ -153,12 +159,16 @@ try{
         Use-Control 'start'
         $child=Capture-Worker
         Observe 'resumed'
-        Observe 'live'
+        if ($env:IFW_PORTABLE_UPDATE) {$relocation=Move-WhileOpen} else {Observe 'live'}
     }else{
         $child=Capture-Worker
         $overview=Wait-LabelText $proc @('0 uploaded  ·  0 downloaded')
         if(-not $overview.Contains('0 pending') -or -not $overview.Contains('0 failed')){throw "Unexpected restart overview: $overview"}
-        Observe 'restart'
+        if ($env:IFW_PORTABLE_UPDATE) {
+            $relocation=Read-UpdatedEntry
+            if ($phase -eq 'login') {Observe 'live'}
+            if ($phase -eq 'restart') {Observe 'restart'}
+        }else{Observe 'restart'}
     }
     Use-Control 'quit'
     $exit=[NativeEditor]::ExitCode($handle,16000)
@@ -166,6 +176,11 @@ try{
     $report=@{editorPid=$proc.Id;workerPids=$workers.ToArray();exit=$exit;overview=$overview;visibleClocks=$clocks;
       actions=$actions.ToArray();uiCulture=[Globalization.CultureInfo]::CurrentUICulture.Name}
     if ($portableLaunch) {$report.portableLaunch=$portableLaunch;$report.runtimeImages=$runtimeImages.ToArray()}
+    if ($env:IFW_PORTABLE_UPDATE) {
+        if ($phase -eq 'configure') {Restore-WithMissingDonor}
+        $report.relocation=$relocation
+        $report.runtimeImages=$runtimeImages.ToArray()
+    }
     $report | ConvertTo-Json -Depth 6 -Compress
 }finally{
     if($child){$child.Dispose()}

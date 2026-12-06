@@ -256,6 +256,10 @@ before adding a third photo. Check the next WPF start for repeated uploads.
 For the [photo exchange between the two x64 desktops](tools/rust-qa/prototype/README.md#exchange-photos-between-gnome-and-windows),
 start both packaged editors against the same disposable Immich album.
 Compare original bytes, asset IDs, and repeat transfers after restart on both sides.
+For changes to portable login startup, register the previous archive, then
+open the update from a different directory on [GNOME](tools/rust-qa/prototype/README.md#moving-a-portable-update-with-login-startup-enabled)
+and [Windows x64](tools/rust-qa/windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled).
+Check the executable and profile selected by the native startup entry.
 For changes to the first-import dialog, exercise `--guided-import` with
 the signed Flatpak donor and the guided switch on the local Windows guest.
 Check the source and destination shown before consent, refusal while the old

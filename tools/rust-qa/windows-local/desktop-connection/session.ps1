@@ -31,7 +31,11 @@ try {
                runtimeSha256=(Get-FileHash $runtime.FullName).Hash; ntBuild=[Environment]::OSVersion.Version.Build
                preparationMediumAbsent=$true; logonCleanup=$true}
     $port.WriteLine('IFW-DESKTOP READY ' + ($ready | ConvertTo-Json -Compress))
+    $nextLogin='C:\ifw-ui\portable-next-login.json'
     $test = $media | Where-Object VolumeLabel -eq 'IFWGUIJOB'
+    if (-not $test -and [IO.File]::Exists($nextLogin)) {
+        $test = $media | Where-Object VolumeLabel -Match '^IFWGUIR0[234]$'
+    }
     if (-not $test -and 'IFWGUIWAIT' -in $media.VolumeLabel) {
         $until = [DateTime]::UtcNow.AddMinutes(12)
         do {
@@ -52,7 +56,15 @@ try {
     }
     Confirm-Disc $jobs
     $job = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
-    if (-not $job.runtimeControl) { $env:Path = 'C:\ifw-runtime;' + $env:Path }
+    if ($job.portableUpdate -and [IO.File]::Exists($nextLogin)) {
+        $observeLogin=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\portable_signin.ps1'
+        $checked=& $observeLogin -Pending $nextLogin -Edition $ready
+        $bytes=[IO.File]::ReadAllBytes($checked)
+        if ($bytes.Length -gt 131072) {throw 'Unexpected portable sign-in result size.'}
+        $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))
+        return
+    }
+    if (-not ($job.runtimeControl -or $job.portableUpdate)) { $env:Path = 'C:\ifw-runtime;' + $env:Path }
     $entry = switch ($job.mode) {
         'connection-history' { 'connection_history_ui.py' }
         'real-immich' { 'real_immich_guest.py' }
@@ -71,7 +83,10 @@ try {
     $work = 'C:\ifw-ui'
     Copy-Item (Join-Path $jobs 'app') -Destination $work -Recurse
     $applicationDirectory = Join-Path $work 'app'
-    if ($job.runtimeControl) {
+    if ($job.portableUpdate -and $job.consumerSha256) {
+        Copy-Item (Join-Path $jobs 'job-notebook.exe') -Destination $work
+    }
+    if ($job.runtimeControl -or $job.portableUpdate) {
         Copy-Item (Join-Path $jobs 'runtime-control') -Destination $work -Recurse
         $applicationDirectory = Join-Path $work 'Portable application'
         Move-Item -LiteralPath (Join-Path $work 'app') -Destination $applicationDirectory
@@ -178,6 +193,15 @@ try {
             continue
         }
         break
+    }
+    if ($job.portableUpdate) {
+        $loginId=(& whoami.exe /logonid | Out-String).Trim()
+        $pending=@{report=$output;logonId=$loginId;explorer=$ready.explorer;sid=$ready.sid}
+        [IO.File]::WriteAllText($nextLogin,($pending | ConvertTo-Json -Compress))
+        $port.WriteLine('IFW-DESKTOP RELOGIN '+(@{user=$ready.user;sid=$ready.sid;explorer=$ready.explorer} | ConvertTo-Json -Compress))
+        & shutdown.exe /l
+        if($LASTEXITCODE){throw 'Windows refused the standard user sign-out.'}
+        return
     }
     $bytes = [IO.File]::ReadAllBytes($output)
     if ($job.mode -in 'guided-handover','guided-return','guided-repeat') {

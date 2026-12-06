@@ -2,6 +2,75 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Login startup after moving a portable update
+
+The previous `5fae0a1` GNOME package kept its original absolute login command
+after a copy in a second directory opened the same profile. A fresh private
+GNOME session launched the old editor and worker when that directory still
+existed. With the old directory removed, the XDG autostart generator produced
+no service for that entry. Both controls are under
+`artifacts/rust/prototype/5fae0a1` in `gnome-portable-stale-login` and
+`gnome-portable-missing-login`.
+
+The `75d9e5b` packages update the matching login entry on a foreground launch
+from the new directory, including a launch that activates an already running
+editor. The update preserves the selected profile and its import token. A
+background launch cannot redirect startup. The Linux desktop suite passed 47
+tests, including a missing old executable, a replaced entry and a disabled
+entry. The Windows x64 code compiled with its tests. See
+`75d9e5b/checks/portable-login-rust-checks.json`.
+
+The GNOME trial also found that `75d9e5b` left the old login command in place
+when the user's XDG configuration home was a symbolic link. The control is
+`75d9e5b/gnome-linked-config-comparison/refused-update.json`. The update
+at `bcd0876` follows the configured base location and still verifies the
+identity of the startup directory and entry underneath it. Its 48 Linux
+desktop tests and Clippy passed. See `bcd0876/checks/rust-desktop-tests.json`
+and the [operator guide](rust/prototype.md).
+
+The packaged GNOME Wayland trial registered the old version in Settings and
+opened the new version from a different directory. Each case then started a
+fresh private GNOME Shell session, generated the XDG autostart service and
+launched its desktop entry with GDesktopAppInfo. The new editor and worker
+used the original SQLite file. The default profile updated its entry while
+the old watcher was still running. A separate profile retained its linked
+configuration home with the old program directory already removed. The
+registered Flatpak import kept its selection token and all three .NET
+mappings. Each case uploaded one original before the update and a different
+original while hidden after login. Job Notebook and the startup-settings
+trial also passed. See `bcd0876/checks/linux-portable-update.json`.
+
+On the local Windows Server 2025 x64 VM, the old editor remained running
+while the new copy updated its Startup shortcut. Restoring the original
+shortcut and moving the old directory away also recovered the new target.
+The updated shortcut kept the quoted profile path, and a neighboring
+shortcut remained intact. The first launch through the updated shortcut
+uploaded a new photo. The restart repeated none of the three uploads or
+two downloads. After an actual sign-out and sign-in, a new Explorer process
+started the editor from the new folder. Its worker reopened the original
+profile with all five Immich IDs and the exact saved account time. The
+2 GiB guest shut down normally. See
+`bcd0876/checks/windows-portable-update/verified.json`.
+
+The local packages are in `artifacts/rust/prototype/bcd0876`. Each archive
+was packed twice with identical results.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `f89ca3025041d8ce45e899dd0968b232c85908be3a96d1124339bcc533fd60dd` |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `a211a3d21936ad7bdfeeeb441a91bdb8548ba481d250743e946a3f5a6be9afce` |
+
+The joint receipt `bcd0876/checks/portable-update-x64.json` has SHA-256
+`8d961daa859272773ab67e57608033c1dff4a8352ff0f652982fdbf0033721e8`.
+
+CodeQL analyzed 217 Rust files with 40 queries per target. Windows reported
+zero findings. Linux reported the two existing HTTP Digest proxy findings.
+The portable starter's existing compiler command was missing from the
+workflow policy test at this revision. The check at `dfac403` includes the
+exact command and its input paths for both compiler jobs. The local release
+tooling suite passed its 175 runnable tests. See
+`bcd0876/checks/portable-update-codeql.json`.
+
 ### Starting the Windows portable package on a fresh desktop
 
 Both programs in the `232be0d` Windows archive import `VCRUNTIME140.dll`.
@@ -63,9 +132,7 @@ Both archives were packaged twice with identical digests. The joint receipt
 CodeQL analyzed all 216 tracked Rust source files on each x64 target.
 Windows reported zero findings. Linux reported the two existing HTTP
 Digest proxy findings. See `5fae0a1/checks/portable-runtime-codeql.json`.
-The next x64 packaging check is opening an updated portable copy after
-the old copy was registered for login. The current guide asks the user
-to disable login startup before moving the executables.
+Later packages handle the [login entry after a portable update](#login-startup-after-moving-a-portable-update).
 
 ### Restart after interrupted first profile creation
 
