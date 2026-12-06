@@ -60,13 +60,32 @@ The restored .NET desktop uploaded only the next test photo.
 See `d97ff1e/flatpak-linux-x64/shipping-update-control/result.json`.
 
 A second trial uninstalled the updated Flatpak with its user data intact.
-The portable worker waited for the old Flatpak instances to disappear and
+Immediately after uninstall the portable worker still found a Flatpak
+instance and refused the import. Retrying after the instances exited
 imported the original profile. Two GNOME sessions opened this copy. Rust
 uploaded one new photo and exported a verified pair for .NET. The restored
 signed desktop reopened both asset IDs and uploaded a third photo. The
 loopback API peer counted one upload per photo across the round trip.
 See `d97ff1e/flatpak-linux-x64/shipping-update-control-3/result.json`
 (SHA-256 `1cc010e30619cf6bf9a90eaaab5185fe926a16398fd561a197c90a57ee85645b`).
+
+At `4a6d0d91` the installed editor showed the retained .NET profile path
+and directions to import it with the portable application. The English
+and German dialogs both quit with the donor intact. Terminal confirmation
+reported the same recovery procedure. After uninstall, the packaged GNOME
+editor reopened the imported history twice and the signed desktop accepted
+the exported pair. The API peer received each of the three originals once.
+All 55 desktop unit tests passed. The bundle has SHA-256
+`f0324cf2f051b7d66c1b5b2a74f38d5eac70225d97ff666b5c05aaa3809e470f`.
+The dialog offered **Continue without importing** and **Quit**. The second
+run checked the full button list in both languages and again completed the
+round trip. See `4a6d0d9/flatpak-linux-x64/retained-profile-2/result.json`
+(SHA-256 `d30d6bf13f711d8fe6eb6fd2662cafa2e0649baf4b6a9ade083a0971d8844642`).
+In a separate session the ordinary portable editor confirmed the import
+after removal of the signed Flatpak, preserved an occupied destination
+and resumed an interrupted import. See
+`4a6d0d9/flatpak-linux-x64/guided-portable-1/result.json`
+(SHA-256 `28daa32660a5fdcd496a00698862642237c1c1c6736fc300552724fa3d93c323`).
 
 The local x86_64 bundle contains both Rust executables, the project
 license, the reviewed third-party notices and the desktop entry and icon.

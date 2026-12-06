@@ -31,6 +31,12 @@ and keep its settings and transfer history, use the ordinary uninstall command.
 flatpak uninstall --user io.github.voltkraft.immich-folder-watch
 ```
 
+If this bundle was installed over the .NET Flatpak, open the editor to
+see the existing profile path. Quit all sessions, use the uninstall
+command above to retain your test data, then open the portable Rust
+application and confirm **Import profile**. Keep the donor directory for
+the [return to .NET](../../../../docs/rust/prototype.md#switch-from-the-installed-net-application).
+
 ## Use an external test folder
 
 Select the folder in the editor's chooser. On a GNOME Documents portal

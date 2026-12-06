@@ -16,6 +16,9 @@ from run import APP, sha
 from same_profile import rows, worker
 from session import wait_for
 
+# This released test input predates the in-sandbox migration guidance.
+ORIGINAL_CONTROL = '586672dc641344e18cb2c77f3a27145ecac719c47cf524d011eb1db235e8c80d'
+
 
 def portable_round_trip(root, profile, peer, before, donor):
     """Keep the original data on uninstall, import it and export the new transfer for .NET."""
@@ -127,6 +130,15 @@ def trial(root, profile, launch, predecessor, pins, report):
             selection, = worker(rust, 'select-profile', '--offer-import')
             result['offer'] = selection
             proposal = selection['importOffer']
+            expect_advice = package['bundleSha256'] != ORIGINAL_CONTROL
+            assert proposal.get('requiresPortable', False) is expect_advice
+            if expect_advice and pins.get('portableAfterUpdate'):
+                from import_profile import desktop_run
+                desktop_run(root, 'installed-advice', 'flatpak_import_advice.py', str(root), str(profile), package['commit'])
+                readings = json.loads((root / 'installed-import-dialog.json').read_bytes())
+                assert [item['locale'] for item in readings] == ['en_US.UTF-8', 'de_DE.UTF-8']
+                assert all(item['desktopSha256'] == package['files']['bin/immich-folder-watch'] for item in readings)
+                result['dialog'] = readings
             assert Path(proposal['source']) == profile
             dest = Path(proposal['destination'])
             assert dest.is_absolute() and not dest.exists() and not proposal['resume']
@@ -136,6 +148,10 @@ def trial(root, profile, launch, predecessor, pins, report):
             if confirmation.returncode == 0:
                 raise AssertionError('The installed worker admitted an import without a product-owned predecessor guard')
             error = json.loads(confirmation.stderr)['error']
+            if expect_advice:
+                assert 'portable Rust application' in error and 'keeping its app data' in error
+            else:
+                assert 'os error 2' in error
             result['confirmation'] = dict(exit=confirmation.returncode, error=error, destinationExists=dest.exists())
             assert not dest.exists() and donor() == before and peer.uploads == [original.read_bytes()]
             result['copyRefusedAndDonorPreserved'] = True

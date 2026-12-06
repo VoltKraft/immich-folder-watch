@@ -148,6 +148,10 @@ previous Rust profile, activated one editor on a second launch and retained
 the Immich mappings through restart and uninstall. This Rust-to-Rust update
 contributes local x64 evidence to PAR-08 and PAR-09. Same-ID cutover from
 the installed .NET desktop remains open.
+At `4a6d0d91` the installed GNOME dialog showed the retained signed .NET
+profile and the portable import procedure in English and German. After an
+ordinary uninstall the portable worker imported the donor. Two GNOME launches
+and the return to the signed application retained the existing transfer rows.
 [Install, update and sandbox observations](../status.md#install-the-rust-desktop-as-a-gnome-flatpak).
 
 ### Login startup after moving a portable update
