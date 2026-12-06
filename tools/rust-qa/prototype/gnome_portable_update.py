@@ -1,18 +1,18 @@
 """Reopen an existing GNOME profile from the XDG login entry after moving a portable update."""
 import argparse
-from contextlib import ExitStack, nullcontext
+from contextlib import ExitStack, contextmanager, nullcontext
 import hashlib
 import json
 import os
 from pathlib import Path
 import select
-import shlex
 import shutil
 import signal
 import subprocess
 import sys
 import tarfile
 import tempfile
+from types import SimpleNamespace
 from urllib.parse import urlsplit
 
 from first_profile_start import state
@@ -24,6 +24,7 @@ QA = Path(__file__).resolve().parents[1]
 NAME = 'immich-folder-watch'
 ARCHIVE_DIR = NAME + '-linux-x64'
 START_AT_LOGIN = 'Start in background at login'
+UNSUPPORTED_PATH = 'GNOME login startup cannot use a backslash, dollar sign or backtick in the application or profile path.'
 TABS = ('button', 'toggle button', 'radio button', 'check box')
 
 
@@ -50,7 +51,7 @@ def extract(archive, directory):
 
 
 def selected_flags(args):
-    flags = ('old_running', 'separate', 'reference', 'remove_old', 'config_link')
+    flags = ('old_running', 'separate', 'reference', 'remove_old', 'config_link', 'special_paths', 'check_refused_path')
     return ['--' + name.replace('_', '-') for name in flags if getattr(args, name)]
 
 
@@ -99,7 +100,8 @@ def run(args):
     with tempfile.TemporaryDirectory(prefix='ifw-gnome-update-') as tmp:
         work = Path(tmp)
         old, old_build = extract(args.archives[0], work/'Old portable version')
-        new, new_build = extract(args.archives[1], work/'Updated portable version')
+        new_folder = 'Aktualisiert "50%=Größe"' if args.special_paths else 'Updated portable version'
+        new, new_build = extract(args.archives[1], work/new_folder)
         assert args.reference == (old_build['revision'] == new_build['revision'])
         env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy') and k not in
                ('DISPLAY', 'WAYLAND_DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'DBUS_SYSTEM_BUS_ADDRESS', 'LD_PRELOAD')}
@@ -121,7 +123,8 @@ def run(args):
         worker = old.with_name(NAME + '-worker')
         default = Path(json.loads(subprocess.check_output([worker, 'select-profile'], env=env))['path'])
         assert default.is_relative_to(work)
-        profile = work/'Separate profile' if args.separate else default
+        profile_folder = 'Bilder "25%=Größe"' if args.special_paths else 'Separate profile'
+        profile = work/profile_folder if args.separate else default
         if args.imported_from:
             home = Path(env['HOME'])
             donor = home/'.var/app/io.github.voltkraft.immich-folder-watch/config/immich-folder-watch'
@@ -159,7 +162,10 @@ def run(args):
             version = api.call('GET', '/server/version', headers=access)
             configure(worker, env, profile, media, url, key)
             reports = {}
-            for stage in ('update', 'login'):
+            stages = ['update', 'login']
+            if args.check_refused_path:
+                stages.append('refusal')
+            for stage in stages:
                 runtime = work / (stage + '-runtime')
                 runtime.mkdir(mode=0o700)
                 env['XDG_RUNTIME_DIR'] = str(runtime)
@@ -170,6 +176,10 @@ def run(args):
                     subprocess.run(cmd, check=True, timeout=120, env=env, stdout=log, stderr=subprocess.STDOUT)
                 reports[stage] = json.loads((output / (stage + '.json')).read_bytes())
             expected = [original] if args.reference and args.remove_old else [original, after]
+            if args.special_paths and not (args.reference and args.remove_old):
+                expected.append(media/'after systemd login.png')
+            if args.check_refused_path:
+                expected.append(media/'after refused relocation.png')
             assert [(r['name'], r['result']) for r in transfers] == [(p.name, 'created') for p in expected]
             rows, clocks = state(profile/'active/sync-state.db')
             assets = api.call('POST', '/search/metadata', {'page': 1, 'size': 100}, access)['assets']
@@ -188,7 +198,7 @@ def run(args):
                 assert set(donor_rows) <= set(rows) and set(donor_clocks) <= set(clocks)
         assert config.is_symlink() == args.config_link
         assert config_identity == (config.lstat().st_ino, config.stat().st_ino)
-        report = dict(symlinkedConfigHome=args.config_link, configHomeInodes=config_identity,
+        report = dict(specialPaths=args.special_paths, symlinkedConfigHome=args.config_link, configHomeInodes=config_identity,
                       gnome=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
                       server=version, image=SERVER, previous=old_build, updated=new_build, stages=reports,
                       separateProfile=args.separate, oldFolderRemovedBeforeUpdate=args.remove_old, oldRunningDuringUpdate=args.old_running,
@@ -228,6 +238,77 @@ class DesktopChild:
             os.close(self.fd)
 
 
+@contextmanager
+def generated_service(unit, work, wait_for):
+    """Run the generated service once with the private GNOME bus and profile."""
+    host_runtime = Path('/run/user') / str(os.getuid())
+    manager_env = dict(os.environ, XDG_RUNTIME_DIR=str(host_runtime),
+                       DBUS_SESSION_BUS_ADDRESS=f'unix:path={host_runtime}/bus')
+    unit_dir = host_runtime/'systemd/user'
+    try:
+        unit_dir.mkdir()
+        created_dir = True
+    except FileExistsError:
+        created_dir = False
+    try:
+        with ExitStack() as stack:
+            # Give this unit a unique name. It is never enabled in the host session.
+            copy = stack.enter_context(tempfile.NamedTemporaryFile(dir=unit_dir, prefix='ifw-qa-login-', suffix='.service'))
+            service = Path(copy.name)
+            copy.write(unit.read_bytes())
+            copy.flush()
+            changes = service.with_name(service.name + '.d')
+            changes.mkdir(mode=0o700)
+            stack.callback(changes.rmdir)
+            private_env = work/'systemd-login.env'
+            keys = ('HOME', 'XDG_RUNTIME_DIR', 'XDG_CONFIG_HOME', 'XDG_DATA_HOME', 'XDG_CACHE_HOME',
+                    'XDG_STATE_HOME', 'XDG_SESSION_TYPE', 'XDG_CURRENT_DESKTOP', 'DBUS_SESSION_BUS_ADDRESS',
+                    'DBUS_SYSTEM_BUS_ADDRESS', 'WAYLAND_DISPLAY', 'GIO_USE_VFS', 'GSETTINGS_BACKEND',
+                    'ATSPI_DBUS_IMPLEMENTATION', 'LC_ALL', 'HTTPS_PROXY', 'NO_PROXY')
+            # These values are selected by this fixture and contain no shell escapes.
+            with private_env.open('x') as out:
+                for key in keys:
+                    value = os.environ[key]
+                    assert not any(c in value for c in ('"', '\\', '\n', '\r'))
+                    out.write(f'{key}="{value}"\n')
+            settings = changes/'private-session.conf'
+            stack.callback(settings.unlink)
+            runtime = os.environ['XDG_RUNTIME_DIR'].replace('%', '%%')
+            settings.write_text(f'[Service]\nEnvironmentFile={str(private_env).replace("%", "%%")}\n'
+                                f'ExecCondition=/usr/bin/test "${{XDG_RUNTIME_DIR}}" = "{runtime}"\n'
+                                'UnsetEnvironment=DISPLAY XAUTHORITY AT_SPI_BUS_ADDRESS\n')
+            systemctl = ['systemctl', '--user']
+            with subprocess.Popen([*systemctl, 'start', '--wait', service.name], env=manager_env) as starter:
+                try:
+                    def main_pid():
+                        if starter.poll() is not None:
+                            raise RuntimeError(f'{service.name} exited before the desktop started ({starter.returncode})')
+                        result = subprocess.run([*systemctl, 'show', '-p', 'MainPID', '--value', service.name],
+                                                env=manager_env, capture_output=True, text=True, timeout=5)
+                        return int(result.stdout.strip() or '0') if result.returncode == 0 else None
+                    pid = wait_for(main_pid, 12, 'systemd did not start the generated login service')
+                    values = Path('/proc', str(pid), 'environ').read_bytes().split(b'\0')
+                    for name in ('HOME', 'XDG_RUNTIME_DIR', 'DBUS_SESSION_BUS_ADDRESS'):
+                        assert os.fsencode(f'{name}={os.environ[name]}') in values
+                    yield SimpleNamespace(pid=pid, args=[service.name], poll=starter.poll, wait=starter.wait,
+                                          returncode=None), service.name
+                finally:
+                    state = subprocess.check_output(
+                        [*systemctl, 'show', '-p', 'ActiveState', '--value', service.name],
+                        env=manager_env, text=True, timeout=12).strip()
+                    if starter.poll() is None or state not in ('inactive', 'failed'):
+                        subprocess.run([*systemctl, 'stop', service.name], env=manager_env,
+                                       capture_output=True, timeout=12, check=True)
+                    failed = subprocess.run([*systemctl, 'is-failed', '--quiet', service.name],
+                                            env=manager_env, timeout=12)
+                    if failed.returncode == 0:
+                        subprocess.run([*systemctl, 'reset-failed', service.name], env=manager_env,
+                                       capture_output=True, timeout=12, check=True)
+    finally:
+        if created_dir and not any(unit_dir.iterdir()):
+            unit_dir.rmdir()
+
+
 def session(args):
     sys.path[:0] = [str(QA/'prototype/shipping-handover'), str(QA/'gui'), str(QA/'performance'), str(QA/'gui/flatpak')]
     from import_desktop import Atspi, check_alive, checked_start, control_in, holds_file, nodes, start_shell, wait_for, watcher_pid
@@ -243,6 +324,13 @@ def session(args):
         keyfile.load_from_file(str(entry), GLib.KeyFileFlags.NONE)
         parsed, argv = GLib.shell_parse_argv(keyfile.get_string('Desktop Entry', 'Exec'))
         assert parsed
+        # A registered product command has only literal percent signs. GIO
+        # expands desktop field codes after tokenizing the command.
+        argv = [arg.replace('%%', '%') for arg in argv]
+        if argv[:2] == ['/usr/bin/env', '-C']:
+            directory, program = argv[2:4]
+            assert os.path.isabs(directory) and program == './' + NAME
+            argv = [str(Path(directory)/program), *argv[4:]]
         return argv
 
     def button(app, log, label, roles='button'):
@@ -293,7 +381,68 @@ def session(args):
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         bus_id, = bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'GetId',
                                 None, None, Gio.DBusCallFlags.NONE, 3000, None).unpack()
-        if args.session == 'update':
+        if args.session == 'refusal':
+            # The normal login entry already started the product from the updated directory.
+            safe_entry = entry.read_bytes()
+            safe_hash = sha(entry)
+            assert command()[0] == str(new)
+            refused = work/r'Another version \x61'/NAME
+            shutil.copytree(new.parent, refused.parent)
+            log = output/'refused-editor.log'
+            app = checked_start(stack, [refused, *explicit], log)
+            launched = verify(app, log, refused)
+            login = json.loads((output/'login.json').read_bytes())['launched']
+            assert launched['databaseInode'] == login['databaseInode']
+            before, _ = state(database)
+            assert entry.read_bytes() == safe_entry
+            dialog_log = output/'refused-dialog.log'
+            dialog = checked_start(stack, [refused, *explicit], dialog_log)
+            reason = control_in(dialog, dialog_log, UNSUPPORTED_PATH, 'label').get_name()
+            quit_app(dialog, dialog_log)
+            (work/'My test photos/after refused relocation.png').write_bytes(png())
+            wait_for(lambda: len(state(database)[0]) == len(before) + 1, 18, 'Foreground upload after refused relocation')
+            quit_app(app, log)
+            assert entry.read_bytes() == safe_entry and set(before) <= set(state(database)[0])
+
+            # Register this exact path with the previous package in a second private XDG home.
+            # Then replace its executables in place so the current editor sees the real old entry.
+            current = work/'Refused version saved'
+            refused.parent.rename(current)
+            shutil.copytree(work/'Old folder archived', refused.parent)
+            other_config = work/'Separate autostart home'
+            other_config.mkdir(mode=0o700)
+            legacy_env = dict(os.environ, XDG_CONFIG_HOME=str(other_config))
+            legacy_entry = other_config/'autostart'/entry.name
+            # Keep all launches on the same configured profile, including when it is the default.
+            legacy_args = [refused, '--profile', profile]
+            old_app = checked_start(stack, legacy_args, log, env=legacy_env)
+            button(old_app, log, 'Settings', TABS)
+            button(old_app, log, START_AT_LOGIN, 'check box')
+            wait_for(legacy_entry.is_file, 10, 'Previous version did not register its literal path')
+            old_hash = sha(legacy_entry)
+            old_entry = legacy_entry.read_text()
+            quit_app(old_app, log)
+            refused.parent.rename(work/'Previous version saved')
+            current.rename(refused.parent)
+            replacement = checked_start(stack, legacy_args, log, env=legacy_env)
+            button(replacement, log, 'Settings', TABS)
+            checkbox = control_in(replacement, log, START_AT_LOGIN, 'check box')
+            assert checkbox.get_state_set().contains(Atspi.StateType.CHECKED) and sha(legacy_entry) == old_hash
+            assert Atspi.Action.do_action(checkbox, 0)
+            wait_for(lambda: not legacy_entry.exists(), 10, 'Explicit disable kept the old entry')
+            def unchecked():
+                check = control_in(replacement, log, START_AT_LOGIN, 'check box')
+                return check if not check.get_state_set().contains(Atspi.StateType.CHECKED) else None
+            checkbox = wait_for(unchecked, 10, 'Login setting did not become unchecked')
+            assert Atspi.Action.do_action(checkbox, 0)
+            enable_reason = control_in(replacement, log, 'Login startup: ' + UNSUPPORTED_PATH, 'label').get_name()
+            quit_app(replacement, log)
+            assert not legacy_entry.exists() and entry.read_bytes() == safe_entry
+            write(output/'refusal.json', dict(bus=bus_id, refusedExecutable=str(refused), previousLogin=command(),
+                workingEntrySha256Before=safe_hash, workingEntrySha256After=sha(entry), foreground=launched,
+                visibleRefusal=reason, legacyEntry=old_entry, legacyEntrySha256=old_hash, legacyExplicitlyDisabled=True,
+                visibleEnableRefusal=enable_reason))
+        elif args.session == 'update':
             baseline = output / 'old-editor.log'
             previous = checked_start(stack, [old, *explicit], baseline)
             initial = verify(previous, baseline, old)
@@ -388,35 +537,56 @@ def session(args):
             generated = work/'generated'
             generated.mkdir()
             generator = '/usr/lib/systemd/user-generators/systemd-xdg-autostart-generator'
-            subprocess.run([generator, generated, generated, generated], check=True,
-                           env={**os.environ, 'XDG_CONFIG_DIRS': str(work/'empty-config-dirs')})
+            run_generator = subprocess.run([generator, generated, generated, generated], check=True,
+                env={**os.environ, 'XDG_CONFIG_DIRS': str(work/'empty-config-dirs')}, text=True, capture_output=True)
+            versions = dict(glib=f'{GLib.MAJOR_VERSION}.{GLib.MINOR_VERSION}.{GLib.MICRO_VERSION}',
+                            systemd=subprocess.check_output(['systemctl', '--version'], text=True).splitlines()[0])
             units = list((generated/'xdg-desktop-autostart.target.wants').glob('*immich*.service'))
             if args.reference and args.remove_old:
                 assert not old.exists() and not units
                 write(output/'login.json', dict(bus=bus_id, staleEntry=str(entry), argv=command(),
                                                 missingExecutable=str(old), generatedUnits=[]))
                 return
+            if not units:
+                try:
+                    GioUnix.DesktopAppInfo.new_from_filename(str(entry))
+                    lookup = 'found'
+                except (GLib.Error, TypeError) as error:
+                    lookup = str(error)
+                write(output/'refused-login.json', dict(entry=entry.read_text(), expected=command(),
+                      gioLookup=lookup, generatedUnits=[], generatorMessage=run_generator.stderr, versions=versions))
+                raise AssertionError('No generated autostart unit: ' + run_generator.stderr)
             unit, = units
             body = unit.read_text()
-            exec_start, = [line.removeprefix('ExecStart=:') for line in body.splitlines() if line.startswith('ExecStart=:')]
-            assert shlex.split(exec_start) == command() and f'SourcePath={entry}' in body
+            exec_start, = [line for line in body.splitlines() if line.startswith('ExecStart=:')]
+            assert f'SourcePath={entry}' in body
+            if not args.special_paths:
+                # The ordinary fixture paths need only space quoting in the generated unit.
+                assert exec_start == 'ExecStart=:' + ' '.join(f'"{arg}"' if ' ' in arg else arg for arg in command())
             (output/'generated-autostart.service').write_text(body)
             def starts():
                 return [line for file in (profile/'active/activity').glob('immich-folder-watch-*.log')
                         for line in file.read_text().splitlines() if
                         'Folder monitoring started.' in line]
+            log = output/'login-bus.log'
+            target = old if args.reference else new
+            def observe_login(handle):
+                launched = verify(handle, log, target)
+                proc = Path('/proc', str(handle.pid))
+                argv = [os.fsdecode(a) for a in (proc/'cmdline').read_bytes().rstrip(b'\0').split(b'\0')]
+                expected = command()
+                assert (proc/'cwd'/argv[0]).samefile(expected[0]) and argv[1:] == expected[1:]
+                launched['argv'] = argv
+                assert update['first']['databaseInode'] == launched['databaseInode']
+                if update['updated']:
+                    assert update['updated']['databaseInode'] == launched['databaseInode']
+                launched['trayOwner'] = wait_for(lambda: registered(handle), 10, 'No tray item after the login launch')
+                assert not any(node.get_role_name() == 'frame' for node in nodes(handle.pid))
+                return launched
             prior_starts = set(starts())
             handle = launch_entry()
             pid = handle.pid
-            log = output/'login-bus.log'
-            target = old if args.reference else new
-            launched = verify(handle, log, target)
-            argv = Path('/proc', str(pid), 'cmdline').read_bytes().rstrip(b'\0').split(b'\0')
-            assert [os.fsdecode(a) for a in argv] == command()
-            assert update['first']['databaseInode'] == launched['databaseInode']
-            if update['updated']:
-                assert update['updated']['databaseInode'] == launched['databaseInode']
-            launched['trayOwner'] = wait_for(lambda: registered(handle), 10, 'No tray item after the login launch')
+            launched = observe_login(handle)
             started, *_ = wait_for(lambda: [line for line in starts() if line not in prior_starts],
                                    16, 'No new monitoring session in the saved activity log')
             assert not any(node.get_role_name() == 'frame' for node in nodes(pid))
@@ -431,9 +601,25 @@ def session(args):
             control_in(handle, log, 'Stop watching', 'button')
             assert watcher_pid(handle, target.with_name(NAME+'-worker')) == launched['workerPid']
             quit_app(handle, log)
+            service_launch = None
+            if args.special_paths:
+                before_systemd = state(database)
+                with generated_service(unit, work, wait_for) as (app, runtime_unit):
+                    service_launch = observe_login(app)
+                    assert state(database) == before_systemd
+                    (work/'My test photos/after systemd login.png').write_bytes(png())
+                    wait_for(lambda: len(state(database)[0]) == len(before_systemd[0]) + 1,
+                             18, 'New arrival after systemd login')
+                    assert not any(node.get_role_name() == 'frame' for node in nodes(app.pid))
+                    subprocess.run([new, *explicit], check=True, timeout=15, capture_output=True)
+                    control_in(app, log, 'Stop watching', 'button')
+                    assert watcher_pid(app, target.with_name(NAME+'-worker')) == service_launch['workerPid']
+                    quit_app(app, log)
+                    service_launch.update(runtimeUnit=runtime_unit, generatedUnitSha256=sha(unit), privateSession=True,
+                                          transferredWhileHidden=True, exit=0)
             write(output/'login.json', dict(bus=bus_id, generatedUnit=unit.name, desktopEntry=str(entry),
                  desktopEntrySha256=sha(entry), argv=command(), launched=launched, watchStarted=started,
-                 reopenedRows=reopened_rows, reopenedClock=reopen_clock,
+                 reopenedRows=reopened_rows, reopenedClock=reopen_clock, systemdLaunch=service_launch, versions=versions,
                  transferredWhileHidden=True, exit=0))
 
 
@@ -445,14 +631,22 @@ if __name__ == '__main__':
     profiles.add_argument('--imported-from', type=Path, help='retired synthetic Flatpak profile from the signed cbf4e11 trial')
     profiles.add_argument('--separate', action='store_true', help='use a named explicit profile instead of the default profile')
     parser.add_argument('--config-link', action='store_true', help='use a symlink to the private GNOME configuration directory')
+    parser.add_argument('--special-paths', action='store_true', help='move into a directory containing a percent sign, quotes, equals and non-ASCII text, with an explicit profile containing the same characters')
+    parser.add_argument('--check-refused-path', action='store_true', help='also open the update from a directory with a literal backslash, then remove and try to enable a legacy entry there')
     parser.add_argument('--old-running', action='store_true', help='also open the new executable while the previous watcher runs at login')
     parser.add_argument('--remove-old', action='store_true', help='remove the old directory before opening the update')
     parser.add_argument('--reference', action='store_true', help='verify the previous behavior with the same archive twice')
-    parser.add_argument('--session', choices=['update', 'login'], help=argparse.SUPPRESS)
+    parser.add_argument('--session', choices=['update', 'login', 'refusal'], help=argparse.SUPPRESS)
     parser.add_argument('--fixture-ip', help=argparse.SUPPRESS)
     for option in ('old', 'new', 'work', 'profile'):
         parser.add_argument('--' + option, type=Path, help=argparse.SUPPRESS)
     arguments = parser.parse_args()
+    if arguments.check_refused_path and arguments.reference:
+        parser.error('--check-refused-path requires a newer package')
+    if arguments.special_paths:
+        if arguments.imported_from:
+            parser.error('--special-paths exercises an explicit profile')
+        arguments.separate = True
     if arguments.session:
         session(arguments)
     elif len(arguments.archives) == 2 and arguments.imported_from and not arguments.fixture_ip:

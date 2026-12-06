@@ -250,6 +250,9 @@ opens the new program while the original still runs. For a second comparison,
 it closes the old program, restores the original shortcut bytes, moves the old
 folder away and opens the new version. The first launch through the updated
 shortcut uploads a new original. The next launch compares all five mappings.
+The updated Windows package is extracted under `Portable Größe 50%=Fotos`.
+Check that the shortcut target, working directory and running editor retain
+that exact name after the second sign-in.
 
 The guest then signs out of the standard account. After
 `relogin-requested.json` appears, inspect `console.py "$scratch" snapshot`,

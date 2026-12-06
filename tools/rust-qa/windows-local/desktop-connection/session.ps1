@@ -89,6 +89,10 @@ try {
     if ($job.runtimeControl -or $job.portableUpdate) {
         Copy-Item (Join-Path $jobs 'runtime-control') -Destination $work -Recurse
         $applicationDirectory = Join-Path $work 'Portable application'
+        if ($job.portableUpdate) {
+            # Keep the script readable by Windows PowerShell's legacy code page.
+            $applicationDirectory = Join-Path $work ('Portable Gr' + [char]0x00F6 + [char]0x00DF + 'e 50%=Fotos')
+        }
         Move-Item -LiteralPath (Join-Path $work 'app') -Destination $applicationDirectory
     }
     if ($job.albumControl) {
