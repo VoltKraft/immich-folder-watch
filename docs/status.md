@@ -81,6 +81,14 @@ The dialog offered **Continue without importing** and **Quit**. The second
 run checked the full button list in both languages and again completed the
 round trip. See `4a6d0d9/flatpak-linux-x64/retained-profile-2/result.json`
 (SHA-256 `d30d6bf13f711d8fe6eb6fd2662cafa2e0649baf4b6a9ade083a0971d8844642`).
+Selecting **Ohne Übernahme fortfahren** opened a separate database
+with no sources, credentials or transfer rows. The .NET donor remained
+intact and the later portable import and return completed. On the first
+attempt the accessibility action for **Quit** timed out before the second
+dialog. In the completed run the English dialog exited on the subsequent
+window-close command and the German editor exited on **Beenden**.
+See `4a6d0d9/flatpak-linux-x64/retained-profile-4/result.json`
+(SHA-256 `331bce64858165841bed5d34f688ccf9f0d6a63f7cd42ecd30ec45c834aca279`).
 In a separate session the ordinary portable editor confirmed the import
 after removal of the signed Flatpak, preserved an occupied destination
 and resumed an interrupted import. See

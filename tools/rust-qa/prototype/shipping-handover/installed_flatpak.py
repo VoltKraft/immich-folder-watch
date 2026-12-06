@@ -133,11 +133,16 @@ def trial(root, profile, launch, predecessor, pins, report):
             expect_advice = package['bundleSha256'] != ORIGINAL_CONTROL
             assert proposal.get('requiresPortable', False) is expect_advice
             if expect_advice and pins.get('portableAfterUpdate'):
-                from import_profile import desktop_run
-                desktop_run(root, 'installed-advice', 'flatpak_import_advice.py', str(root), str(profile), package['commit'])
+                from import_profile import desktop_run, stopped_rows
+                default = Path(selection['path'])
+                desktop_run(root, 'installed-advice', 'flatpak_import_advice.py', str(root), str(profile), package['commit'], str(default))
                 readings = json.loads((root / 'installed-import-dialog.json').read_bytes())
                 assert [item['locale'] for item in readings] == ['en_US.UTF-8', 'de_DE.UTF-8']
                 assert all(item['desktopSha256'] == package['files']['bin/immich-folder-watch'] for item in readings)
+                assert readings[1]['openedDefault'] == str(default)
+                fresh, = worker(rust, 'describe')
+                snapshot = stopped_rows(default / 'active/sync-state.db')
+                assert not fresh['sources'] and not fresh['hasApiKey'] and not any(snapshot.values())
                 result['dialog'] = readings
             assert Path(proposal['source']) == profile
             dest = Path(proposal['destination'])
