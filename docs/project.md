@@ -74,6 +74,11 @@ without arguments should reopen that selected copy. Foreground activation
 and background start should reach the same profile. A missing or invalid
 registered import should offer recovery in the desktop. An explicit
 `--profile` remains available for separate profiles.
+After a portable update to a different directory, opening the new copy
+with the same profile should update its existing login entry. Verify the
+next background launch uses the new editor and worker and reopens the
+same transfer history on Windows x64 and Linux x64 with GNOME. Preserve
+disabled startup and entries belonging to other profiles.
 On the first foreground launch, a user with a retained MSI or Flatpak profile
 can confirm the initial import from the desktop. Show the source and proposed
 destination before creating the copy. A refusal must keep the original

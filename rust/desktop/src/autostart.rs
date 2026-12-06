@@ -1,6 +1,8 @@
-//! Per-user launch at sign-in. The setting changes only in response to an explicit request.
+//! Per-user launch at sign-in. A portable update may retarget an existing registration.
 use crate::controller::SelectedProfile;
+mod relocation;
 mod retired;
+pub(crate) use relocation::relocate;
 pub(crate) use retired::{RetiredEntry, inspect_retired, remove_retired};
 
 pub(crate) fn status(profile: &SelectedProfile) -> Result<bool, String> {
@@ -39,6 +41,31 @@ mod platform {
 
     pub(super) fn matches_retired(bytes: &[u8], profile: &Path, token: &str) -> Result<bool> {
         Ok(bytes == portable::contents(profile, Some(token))?.as_bytes())
+    }
+
+    pub(super) fn registered_target(
+        bytes: &[u8],
+        profile: &Path,
+        token: Option<&str>,
+    ) -> Result<Option<std::path::PathBuf>> {
+        portable::registered_target(bytes, profile, token)
+    }
+
+    pub(super) fn write_entry(
+        path: &Path,
+        exe: &Path,
+        profile: &Path,
+        token: Option<&str>,
+    ) -> Result<()> {
+        use std::os::unix::fs::OpenOptionsExt;
+        let mut file = fs::OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .mode(0o600)
+            .open(path)?;
+        file.write_all(portable::contents_for(exe, profile, token)?.as_bytes())?;
+        file.sync_all()?;
+        Ok(())
     }
 
     #[cfg(test)]
@@ -231,6 +258,46 @@ mod platform {
             ))
         }
 
+        /// Decode only the one quoted argument emitted by `argument`. A full
+        /// round trip below rejects custom commands, field codes and options.
+        pub(super) fn registered_target(
+            bytes: &[u8],
+            profile: &Path,
+            token: Option<&str>,
+        ) -> Result<Option<PathBuf>> {
+            let Ok(text) = std::str::from_utf8(bytes) else {
+                return Ok(None);
+            };
+            let Some((_, exec)) = text.split_once("\nExec=\"") else {
+                return Ok(None);
+            };
+            let mut chars = exec.chars();
+            let mut program = String::new();
+            loop {
+                match chars.next() {
+                    Some('"') => break,
+                    Some('%') if chars.next() == Some('%') => program.push('%'),
+                    Some('\\') if chars.next() == Some('\\') => match chars.next() {
+                        Some(c @ ('"' | '$' | '`')) => program.push(c),
+                        Some('\\') if chars.next() == Some('\\') => program.push('\\'),
+                        _ => return Ok(None),
+                    },
+                    Some('%' | '\\') | None => return Ok(None),
+                    Some(c) => program.push(c),
+                }
+            }
+            let target = PathBuf::from(program);
+            if !target.is_absolute() {
+                return Ok(None);
+            }
+            for binding in [token, None] {
+                if text == contents_for(&target, profile, binding)? {
+                    return Ok(Some(target));
+                }
+            }
+            Ok(None)
+        }
+
         fn matches(path: &Path, expected: &str, legacy: &str) -> Result<bool> {
             match fs::symlink_metadata(path) {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
@@ -302,7 +369,7 @@ mod platform {
 #[allow(unsafe_code)]
 mod platform {
     use std::{
-        fs, io,
+        fs,
         os::windows::ffi::{OsStrExt, OsStringExt},
         path::{Path, PathBuf},
     };
@@ -379,12 +446,10 @@ mod platform {
         shortcut(profile).map(Some)
     }
 
-    pub(super) fn matches_retired(bytes: &[u8], profile: &Path, token: &str) -> Result<bool> {
+    fn link_fields(bytes: &[u8]) -> Result<(PathBuf, String, String, PathBuf)> {
         use windows::Win32::UI::Shell::{SHCreateMemStream, SLGP_RAWPATH};
         let _apartment = Apartment::enter()?;
-        // Load the bytes from the observed file. Reopening its name through
-        // IPersistFile would allow a replacement shortcut to supply the fields.
-        // GetPath with SLGP_RAWPATH reads the stored path without resolving it.
+        // Read the stored path without asking the shell to resolve or repair it.
         unsafe {
             let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
             let persist: IPersistStream = link.cast()?;
@@ -394,18 +459,56 @@ mod platform {
             let mut description = vec![0u16; 1024];
             let mut args = vec![0u16; 32768];
             let mut program = vec![0u16; 32768];
+            let mut working = vec![0u16; 32768];
             link.GetDescription(&mut description)?;
             link.GetArguments(&mut args)?;
             link.GetPath(&mut program, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32)?;
-            let end = program
-                .iter()
-                .position(|c| *c == 0)
-                .ok_or("Invalid startup target")?;
-            let target = std::ffi::OsString::from_wide(&program[..end]);
-            Ok(read_wide(&description) == DESCRIPTION
-                && read_wide(&args) == arguments(profile, Some(token))?
-                && Path::new(&target) == std::env::current_exe()?)
+            link.GetWorkingDirectory(&mut working)?;
+            let path = |buf: &[u16]| -> Result<PathBuf> {
+                let end = buf
+                    .iter()
+                    .position(|c| *c == 0)
+                    .ok_or("Invalid startup path")?;
+                Ok(std::ffi::OsString::from_wide(&buf[..end]).into())
+            };
+            Ok((
+                path(&program)?,
+                read_wide(&description),
+                read_wide(&args),
+                path(&working)?,
+            ))
         }
+    }
+
+    pub(super) fn matches_retired(bytes: &[u8], profile: &Path, token: &str) -> Result<bool> {
+        let (target, desc, args, _) = link_fields(bytes)?;
+        Ok(desc == DESCRIPTION
+            && args == arguments(profile, Some(token))?
+            && target == std::env::current_exe()?)
+    }
+
+    pub(super) fn registered_target(
+        bytes: &[u8],
+        profile: &Path,
+        token: Option<&str>,
+    ) -> Result<Option<PathBuf>> {
+        let (target, desc, args, working) = link_fields(bytes)?;
+        Ok((desc == DESCRIPTION
+            && target.is_absolute()
+            && target.parent() == Some(working.as_path())
+            && (args == arguments(profile, token)? || args == arguments(profile, None)?))
+        .then_some(target))
+    }
+
+    pub(super) fn write_entry(
+        path: &Path,
+        exe: &Path,
+        profile: &Path,
+        token: Option<&str>,
+    ) -> Result<()> {
+        let _apartment = Apartment::enter()?;
+        write_shortcut(path, exe, &arguments(profile, token)?)?;
+        Ok(fs::OpenOptions::new().write(true).open(path)?.sync_all()?)
     }
 
     fn write_shortcut(path: &Path, exe: &Path, args: &str) -> Result<()> {
@@ -432,29 +535,12 @@ mod platform {
     }
 
     fn owned(path: &Path, profile: &Path, token: Option<&str>) -> Result<bool> {
-        match fs::symlink_metadata(path) {
-            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(false),
-            Ok(m) if !m.is_file() || m.file_type().is_symlink() => {
-                return Err("Startup entry is not a regular shortcut".into());
-            }
-            Err(e) => return Err(e.into()),
-            _ => {}
-        }
-        // SAFETY: file and buffers remain live throughout the synchronous COM calls.
-        unsafe {
-            let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
-            let persist: IPersistFile = link.cast()?;
-            persist.Load(&HSTRING::from(path.as_os_str()), STGM_READ)?;
-            let mut desc = vec![0u16; 1024];
-            let mut args = vec![0u16; 32768];
-            link.GetDescription(&mut desc)?;
-            link.GetArguments(&mut args)?;
-            if read_wide(&desc) != DESCRIPTION
-                || (read_wide(&args) != arguments(profile, token)?
-                    && read_wide(&args) != arguments(profile, None)?)
-            {
-                return Err("A different startup shortcut occupies the prototype name".into());
-            }
+        let Some(entry) = super::retired::RetiredEntry::observe(path.to_owned())? else {
+            return Ok(false);
+        };
+        let target = registered_target(&entry.bytes, profile, token)?;
+        if target.as_deref() != Some(std::env::current_exe()?.as_path()) {
+            return Err("A different startup shortcut occupies the prototype name".into());
         }
         Ok(true)
     }

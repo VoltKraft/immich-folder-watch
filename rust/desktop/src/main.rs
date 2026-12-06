@@ -51,7 +51,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     });
     let scheduled = background;
     let mut election = None;
-    let (profile, desktop) = loop {
+    let (profile, desktop, login_update) = loop {
         let controller::StartupSelection {
             profile,
             offer,
@@ -71,23 +71,41 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 continue;
             }
         };
+        // A foreground launch of the updated package may activate the old
+        // editor in the tray. Retarget before election so the next sign-in
+        // still opens the chosen package. Scheduled starts never retarget.
+        let login_update = if !scheduled && offer.is_none() && warning.is_none() {
+            autostart::relocate(&profile).err()
+        } else {
+            None
+        };
         let desktop = match election.take() {
             Some((path, desktop)) if path == profile.path => desktop,
             old => {
                 drop(old);
                 let Some(desktop) = platform::Desktop::elect(&profile.path, background)? else {
+                    if let Some(error) = login_update
+                        && startup::retry_login(error)?
+                    {
+                        continue;
+                    }
                     return Ok(());
                 };
                 desktop
             }
         };
         if offer.is_none() && warning.is_none() {
-            break (profile, desktop);
+            break (profile, desktop, login_update);
         }
         let (action, desktop) = startup::import(&worker, offer, warning, desktop)?;
         match action {
             startup::ImportDecision::Quit => return Ok(()),
-            startup::ImportDecision::Continue => break (profile, desktop),
+            startup::ImportDecision::Continue => {
+                let update = (!scheduled)
+                    .then(|| autostart::relocate(&profile).err())
+                    .flatten();
+                break (profile, desktop, update);
+            }
             startup::ImportDecision::Review => {}
             startup::ImportDecision::Imported(destination, token) => {
                 selected = Some(destination);
@@ -99,6 +117,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let visible = !background || !desktop.primary.tray_available();
     let initial = egui::Context::default();
     let mut app = app::App::new(initial.clone(), worker, Some(profile), desktop, background);
+    if let Some(error) = login_update {
+        app.notice(error, true);
+    }
     app.suspended = !visible;
     let app = std::rc::Rc::new(std::cell::RefCell::new(app));
     loop {

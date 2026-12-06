@@ -13,6 +13,8 @@ use std::{
 };
 
 struct Problem {
+    title: &'static str,
+    help: &'static str,
     detail: String,
     retry: Rc<Cell<bool>>,
     german: bool,
@@ -22,11 +24,9 @@ impl eframe::App for Problem {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let text = |s| crate::language::text(self.german, s);
         egui::CentralPanel::default().show(ui, |ui| {
-            ui.heading(text("Could not open the saved profile"));
+            ui.heading(text(self.title));
             ui.label(&self.detail);
-            ui.label(text(
-                "Check the registered import and its original location, then try again.",
-            ));
+            ui.label(text(self.help));
             ui.horizontal(|ui| {
                 if ui.button(text("Try again")).clicked() {
                     self.retry.set(true);
@@ -41,6 +41,26 @@ impl eframe::App for Problem {
 }
 
 pub(super) fn retry(detail: String) -> Result<bool, eframe::Error> {
+    retry_dialog(
+        "Could not open the saved profile",
+        "Check the registered import and its original location, then try again.",
+        detail,
+    )
+}
+
+pub(super) fn retry_login(detail: String) -> Result<bool, eframe::Error> {
+    retry_dialog(
+        "Could not update login startup",
+        "Check the existing login entry and open the updated application again.",
+        detail,
+    )
+}
+
+fn retry_dialog(
+    title: &'static str,
+    help: &'static str,
+    detail: String,
+) -> Result<bool, eframe::Error> {
     let decision = Rc::new(Cell::new(false));
     let retry = decision.clone();
     let options = dialog_options([540., 210.]);
@@ -50,6 +70,8 @@ pub(super) fn retry(detail: String) -> Result<bool, eframe::Error> {
         Box::new(move |cc| {
             crate::configure_window(cc);
             Ok(Box::new(Problem {
+                title,
+                help,
                 detail,
                 retry,
                 german: crate::language::system_german(),

@@ -10,9 +10,9 @@ const CHANGED: &str = "The previous login entry changed. Reopen Settings to chec
 
 #[derive(Clone, Debug)]
 pub(crate) struct RetiredEntry {
-    path: PathBuf,
-    parent: Directory,
-    bytes: Arc<[u8]>,
+    pub(super) path: PathBuf,
+    pub(super) parent: Directory,
+    pub(super) bytes: Arc<[u8]>,
     stamp: [u8; 16],
     // Keep the inode/file ID live across user consent. Release the handle in
     // every clone on success so a Windows delete disposition takes effect.
@@ -61,6 +61,16 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 impl RetiredEntry {
     fn inspect(path: PathBuf, profile: &Path, token: &str) -> Result<Option<Self>> {
+        let Some(entry) = Self::observe(path)? else {
+            return Ok(None);
+        };
+        if !platform::matches_retired(&entry.bytes, profile, token)? {
+            return Err("The startup entry does not belong to the retired profile.".into());
+        }
+        Ok(Some(entry))
+    }
+
+    pub(super) fn observe(path: PathBuf) -> Result<Option<Self>> {
         let parent = match parent_of(&path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             result => result?,
@@ -72,9 +82,6 @@ impl RetiredEntry {
         };
         let stamp = file.change_stamp()?;
         let bytes = read_contents(&mut file)?;
-        if !platform::matches_retired(&bytes, profile, token)? {
-            return Err("The startup entry does not belong to the retired profile.".into());
-        }
         if file.change_stamp()? != stamp
             || !file.is_current_single_link()?
             || !parent.same_directory(&parent_of(&path)?)?
@@ -90,9 +97,7 @@ impl RetiredEntry {
         }))
     }
 
-    fn remove(&self) -> Result<()> {
-        let mut held = self.held.lock().map_err(|_| CHANGED)?;
-        let file = held.as_mut().ok_or(CHANGED)?;
+    fn verify(&self, file: &mut VerifiedFile) -> Result<()> {
         if !self.parent.same_directory(&parent_of(&self.path)?)?
             || !file.is_current_single_link()?
             || file.change_stamp()? != self.stamp
@@ -101,6 +106,25 @@ impl RetiredEntry {
         {
             return Err(CHANGED.into());
         }
+        Ok(())
+    }
+
+    pub(super) fn checked<T>(&self, action: impl FnOnce(&VerifiedFile) -> Result<T>) -> Result<T> {
+        let mut held = self.held.lock().map_err(|_| CHANGED)?;
+        let file = held.as_mut().ok_or(CHANGED)?;
+        self.verify(file)?;
+        action(file)
+    }
+
+    pub(super) fn release(&self) -> Result<()> {
+        self.held.lock().map_err(|_| CHANGED)?.take();
+        Ok(())
+    }
+
+    fn remove(&self) -> Result<()> {
+        let mut held = self.held.lock().map_err(|_| CHANGED)?;
+        let file = held.as_mut().ok_or(CHANGED)?;
+        self.verify(file)?;
         file.delete_current()?;
         held.take();
         Ok(())

@@ -115,6 +115,10 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Review paths again" => "Pfade erneut prüfen",
         "Continue without importing" => "Ohne Übernahme fortfahren",
         "Importing profile…" => "Profil wird übernommen…",
+        "Could not update login startup" => "Autostart konnte nicht aktualisiert werden",
+        "Check the existing login entry and open the updated application again." => {
+            "Prüfen Sie den vorhandenen Autostart-Eintrag und öffnen Sie die aktualisierte Anwendung erneut."
+        }
         "Could not open the saved profile" => {
             "Das gespeicherte Profil konnte nicht geöffnet werden"
         }

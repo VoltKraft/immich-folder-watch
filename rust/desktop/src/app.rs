@@ -461,7 +461,7 @@ impl App {
             self.running = Some(process);
         }
     }
-    fn notice(&mut self, text: String, error: bool) {
+    pub(crate) fn notice(&mut self, text: String, error: bool) {
         self.error = error;
         self.status.clone_from(&text);
         self.add_log(text);

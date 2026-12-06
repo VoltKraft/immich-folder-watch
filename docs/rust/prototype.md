@@ -406,10 +406,22 @@ copy stays in place. The same applies when a folder is inaccessible or the
 combined check of other sources exceeds 100,000 entries.
 
 The Settings page controls the application language, log settings and login
-startup. Enabling startup registers the extracted desktop and
-its selected profile for the current user. Disable it before moving the
-executables. The unpacked GNOME application uses an XDG autostart entry and
-Windows uses a Startup shortcut. The desktop checks the project's stable
+startup. Enabling **Start in background at login** registers the selected
+profile in your GNOME autostart directory or Windows Startup folder.
+
+To update a portable installation, **Quit** the running app, extract the
+whole new archive into the folder you intend to keep, and open the new
+copy once before signing out. Open `Start-Immich-Folder-Watch.exe` on
+Windows or `./immich-folder-watch` on GNOME. Your default or registered imported
+profile opens as usual. If you normally use `--profile DIRECTORY`, pass
+that same directory on the first launch from the new folder. Leave the
+profile itself in place. The next sign-in opens the new copy in the
+background with the same settings and transfer history. If the previous
+copy was still running, opening the update can bring the old window
+forward while updating the login entry. Use **Quit** to close the old
+copy before opening the new editor. If startup was off, it stays off.
+
+The desktop checks the project's stable
 GitHub release once per primary start. Settings lets you repeat the check.
 The version comparison uses the shipping 3.0.4 baseline. A newer stable
 release appears as a link in the header. This feed belongs to the .NET
