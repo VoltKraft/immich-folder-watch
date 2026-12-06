@@ -87,6 +87,17 @@ and resumed an interrupted import. See
 `4a6d0d9/flatpak-linux-x64/guided-portable-1/result.json`
 (SHA-256 `28daa32660a5fdcd496a00698862642237c1c1c6736fc300552724fa3d93c323`).
 
+The Windows x64 package from the same commit also passed the guided switch
+with the signed 3.0.4 MSI. In a standard account on the local Server 2025
+guest, the Rust editor refused import while WPF was installed. After
+removal it copied the WPF settings and transfer and uploaded one new original.
+The source retained its original settings and database. Reinstalled WPF
+opened the returned pair with the same two IDs and account time, uploaded
+a third photo and reopened all three rows. Both restarts sent zero uploads.
+The 2 GiB guest shut down normally. See
+`4a6d0d9/checks/windows-guided-handover/result.json`
+(SHA-256 `e9d95bf3cff75c2de148bae4ca31f98e9b64e767f3c2e34639e9de09b4f78f96`).
+
 The local x86_64 bundle contains both Rust executables, the project
 license, the reviewed third-party notices and the desktop entry and icon.
 It uses the shipping application ID and Freedesktop Platform 26.08 with
