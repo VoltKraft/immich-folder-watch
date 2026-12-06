@@ -23,6 +23,10 @@ fn parent_of(path: &Path) -> io::Result<Directory> {
     let parent = path
         .parent()
         .ok_or_else(|| io::Error::other("Missing startup directory"))?;
+    #[cfg(target_os = "linux")]
+    let resolved = resolve_config_base(parent, platform::config_home().as_deref())?;
+    #[cfg(target_os = "linux")]
+    let parent: &Path = &resolved;
     let root = parent
         .ancestors()
         .last()
@@ -42,6 +46,22 @@ fn parent_of(path: &Path) -> io::Result<Directory> {
         directory = directory.open_directory(name)?;
     }
     Ok(directory)
+}
+
+#[cfg(target_os = "linux")]
+fn resolve_config_base<'a>(
+    parent: &'a Path,
+    config: Option<&Path>,
+) -> io::Result<std::borrow::Cow<'a, Path>> {
+    // GNOME follows the user's configuration base. Keep verifying each child
+    // below it without following links, including the autostart directory.
+    if let Some(base) = config
+        && let Ok(relative) = parent.strip_prefix(base)
+        && relative.starts_with("autostart")
+    {
+        return Ok(std::fs::canonicalize(base)?.join(relative).into());
+    }
+    Ok(parent.into())
 }
 
 fn read_contents(file: &mut VerifiedFile) -> io::Result<Vec<u8>> {
@@ -71,6 +91,12 @@ impl RetiredEntry {
     }
 
     pub(super) fn observe(path: PathBuf) -> Result<Option<Self>> {
+        // A missing login name is a disabled entry. No directory needs opening.
+        #[cfg(target_os = "linux")]
+        if matches!(std::fs::symlink_metadata(&path), Err(e) if e.kind() == io::ErrorKind::NotFound)
+        {
+            return Ok(None);
+        }
         let parent = match parent_of(&path) {
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
             result => result?,
@@ -203,6 +229,35 @@ mod tests {
         fn drop(&mut self) {
             fs::remove_dir_all(&self.0).unwrap();
         }
+    }
+
+    #[test]
+    #[cfg(target_os = "linux")]
+    fn follow_the_config_home_alias_but_keep_the_login_directory_and_file_bound() {
+        use std::os::unix::fs::symlink;
+        let fixture = Fixture::new();
+        let alias = fixture.0.join("config alias");
+        let real = fixture.0.join("real config");
+        symlink(&real, &alias).unwrap();
+        let logical = alias.join("autostart/immich-folder-watch-prototype.desktop");
+        assert!(RetiredEntry::observe(logical.clone()).unwrap().is_none());
+        fs::create_dir_all(real.join("autostart")).unwrap();
+        let resolve = || {
+            resolve_config_base(logical.parent().unwrap(), Some(&alias))
+                .map(|parent| parent.join(logical.file_name().unwrap()))
+        };
+        fs::write(&logical, b"saved login").unwrap();
+        let expected = fs::canonicalize(&real)
+            .unwrap()
+            .join("autostart")
+            .join(logical.file_name().unwrap());
+        assert_eq!(resolve().unwrap(), expected);
+        let observed = RetiredEntry::observe(resolve().unwrap()).unwrap().unwrap();
+        fs::rename(real.join("autostart"), real.join("prior")).unwrap();
+        symlink(real.join("prior"), real.join("autostart")).unwrap();
+        assert!(RetiredEntry::observe(resolve().unwrap()).is_err());
+        assert!(observed.remove().is_err());
+        assert_eq!(fs::read(&logical).unwrap(), b"saved login");
     }
 
     #[test]

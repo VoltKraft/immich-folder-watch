@@ -32,6 +32,15 @@ mod platform {
     type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
     const RECEIPT: &[u8] = b"GNOME Background portal confirmed autostart v1\n";
 
+    pub(super) fn config_home() -> Option<std::path::PathBuf> {
+        use std::{env, path::PathBuf};
+        env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
+            .filter(|p| p.is_absolute())
+    }
+
     pub(super) fn retired_path(_: &Path) -> Result<Option<std::path::PathBuf>> {
         if Path::new("/.flatpak-info").exists() {
             return Ok(None);
@@ -210,12 +219,7 @@ mod platform {
         };
 
         pub(super) fn entry_path() -> Result<PathBuf> {
-            let config = env::var_os("XDG_CONFIG_HOME")
-                .map(PathBuf::from)
-                .filter(|p| p.is_absolute())
-                .or_else(|| env::var_os("HOME").map(|p| PathBuf::from(p).join(".config")))
-                .filter(|p| p.is_absolute())
-                .ok_or("No per-user GNOME configuration directory")?;
+            let config = super::config_home().ok_or("No per-user GNOME configuration directory")?;
             Ok(config.join("autostart/immich-folder-watch-prototype.desktop"))
         }
 
