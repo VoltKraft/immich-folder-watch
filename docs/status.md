@@ -2,6 +2,61 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Install the Rust desktop as a GNOME Flatpak
+
+The local x86_64 bundle contains both Rust executables, the project
+license, the reviewed third-party notices and the desktop entry and icon.
+It uses the shipping application ID and Freedesktop Platform 26.08 with
+the Wayland socket. Its session bus policy grants access to the tray
+watcher. The repository and installation for these trials were private.
+[Build and user commands](../tools/rust-qa/prototype/flatpak/README.md).
+
+The original packaged editor at `bcd0876` exited with
+`org.freedesktop.DBus.Error.ServiceUnknown` on a fresh GNOME 51.1
+installation. The filtered bus refused the portable per-profile name.
+The installed editor at `27f96a5` requests its per-profile name under the
+Flatpak application ID. The 50 native desktop tests passed. The two
+bundle installs and ordinary uninstall retained a test file's original
+inode and SHA-256. See `bcd0876/flatpak-linux-x64/gnome-start-control/result.json`
+and `27f96a5/flatpak-linux-x64/user-bundle-transaction.json` under
+`artifacts/rust/prototype`.
+
+The installed `a99869d` update reported the exported application ID to
+GNOME. A second ordinary launch activated the same editor and worker at
+each start. Across the update the app uploaded two originals and downloaded
+one from private Immich 3.4.2. The next launch repeated zero transfers.
+The YAML, database identity, three asset IDs and account time survived
+the restart and ordinary uninstall. The stock Documents portal refused
+the external folder's shared file lock with `ENOSYS`; that original
+remained untouched. The successful transfers in this run used a directory
+inside the application's data. The receipt is
+`a99869d/flatpak-linux-x64/stock-upgrade/result.json`.
+
+The same package and settings with the reviewed lock-capable Documents
+portal in the private test session also uploaded the externally granted
+camera photo. Immich returned the original bytes. The next launch retained
+all four IDs, including the photo uploaded after the update, with zero
+repeated transfers. The receipt is
+`a99869d/flatpak-linux-x64/granted-upgrade/result.json`.
+
+On the stock portal a separate trial granted access to a single external
+directory with a Flatpak user override. The operator entered its absolute
+path in **Folders** and chose **Save and apply**. Immich received the
+original once and returned identical bytes. On restart Overview showed
+one unchanged file and zero uploads, downloads, pending or failed items.
+The neighboring directory remained inaccessible. See
+`a99869d/flatpak-linux-x64/direct-folder/result.json`.
+
+The local bundle `a99869d/flatpak-linux-x64/immich-folder-watch.flatpak`
+has SHA-256 `5ee70ae2d673664a4fa1a47a040d2188725c4727c845386e33f9ff3edbb8ae90`.
+Two independent exports and reimports produced OSTree commit
+`3ee8a61bffe27ffcaada1e35fcc8f3e56e421311bf069bb753bdaceadbe48668`.
+The outer bundles differed in the eight-byte creation timestamp written
+by Flatpak. See `a99869d/checks/flatpak-reproducibility.json`.
+The combined package and runtime receipt is
+`a99869d/checks/installed-flatpak-x64.json`, SHA-256
+`f11ebd93138e6d650b9a83104966b86d5c68ddd38227bb41d9ceb6430f9e25fe`.
+
 ### Login startup after moving a portable update
 
 The previous `5fae0a1` GNOME package kept its original absolute login command
@@ -957,8 +1012,8 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The [portable startup record](#starting-the-windows-portable-package-on-a-fresh-desktop)
-lists the tested pair, revision `5fae0a1`, its local paths and archive
+The [portable update record](#login-startup-after-moving-a-portable-update)
+lists the tested pair, revision `bcd0876`, its local paths and archive
 digests. Extract the whole archive into one directory. The package's
 `README.md` gives the start command that matches its revision.
 

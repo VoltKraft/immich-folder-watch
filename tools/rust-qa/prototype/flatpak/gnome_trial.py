@@ -1,0 +1,527 @@
+"""Install a local Rust Flatpak in a disposable GNOME session; observe its update and retained profile."""
+import argparse
+from contextlib import ExitStack, nullcontext
+import errno
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import re
+import subprocess
+import sys
+from urllib.parse import urlsplit
+
+HERE = Path(__file__).resolve().parent
+PROTO = HERE.parent
+QA = PROTO.parent
+APP = 'io.github.voltkraft.immich-folder-watch'
+REF = f'app/{APP}/x86_64/master'
+PROGRAM = 'immich-folder-watch'
+OUT = Path('/qa')
+RUNTIME_DIR = Path('/run/user/0')
+SYSTEM = Path('/tmp/private-flatpak-system')
+sys.path[:0] = [str(PROTO), str(QA/'performance'), str(QA/'portal-dialog')]
+
+
+def sha(path):
+    with path.open('rb') as src:
+        return hashlib.file_digest(src, 'sha256').hexdigest()
+
+
+def write(path, value):
+    path.write_text(json.dumps(value, indent=2) + '\n')
+
+
+def command(args, **opts):
+    return subprocess.check_output(args, text=True, timeout=30, **opts).strip()
+
+
+def local_runtime(name):
+    ref = f'runtime/{name}/x86_64/26.08'
+    path = Path(command(['flatpak', '--system', 'info', '--show-location', ref]))
+    assert re.fullmatch('[a-f0-9]{64}', path.name) and path == Path('/var/lib/flatpak') / ref / path.name
+    assert path.resolve(strict=True) == path
+    return path, dict(ref=ref, commit=path.name, metadata=sha(path/'metadata'))
+
+
+def run(args):
+    from flatpak_fixture import SYS_DIRS
+    from linux import namespace
+    from immich_server import disposable_server
+    if platform.machine() != 'x86_64':
+        raise ValueError('The installed desktop trial requires a native Linux x64 host')
+    output = args.output.resolve()
+    output.mkdir(parents=True, mode=0o700, exist_ok=False)
+    pins = {}
+    cmd = namespace(output, QA, None)
+    cmd[cmd.index('--chdir'):] = ['--uid', '0', '--gid', '0', '--cap-add', 'CAP_SYS_ADMIN', '--cap-add', 'CAP_SETFCAP',
+                                  '--cap-add', 'CAP_NET_ADMIN',
+                                  '--dev-bind', '/dev/fuse', '/dev/fuse', '--tmpfs', '/sys', '--dir', '/var/tmp',
+                                  *(part for path in SYS_DIRS for part in ('--dir', path))]
+    for name in ('org.freedesktop.Platform', 'org.freedesktop.Platform.GL.default'):
+        path, pin = local_runtime(name)
+        pins[name] = pin
+        cmd.extend(['--ro-bind', str(path), str(SYSTEM/pin['ref']/path.name)])
+    (output/'etc/passwd').write_text('root:x:0:0:Synthetic user:/tmp/home:/bin/false\n')
+    (output/'etc/group').write_text('root:x:0:\n')
+    portal = None
+    if args.patched_documents:
+        from gnome_desktop import PATCHED_DOCUMENTS_SHA256
+        program = args.patched_documents.resolve(strict=True)
+        portal = sha(program)
+        if portal != PATCHED_DOCUMENTS_SHA256:
+            raise ValueError('Select the reviewed private Documents portal')
+        cmd += ['--ro-bind', str(program), '/usr/libexec/xdg-document-portal']
+    bundles = []
+    for index, src in enumerate(args.bundles):
+        src = src.resolve(strict=True)
+        cmd += ['--ro-bind', str(src), f'/app-{index}.flatpak']
+        expected = json.loads(src.with_name('build.json').read_bytes())
+        digest = sha(src)
+        if expected['ref'] != REF or expected['bundleSha256'] != digest:
+            raise ValueError(f'The package and its checked build receipt disagree at {src}')
+        images = {name:expected['files']['bin/'+name] for name in (PROGRAM, PROGRAM+'-worker')}
+        bundles.append(dict(sha256=digest, name=src.name, revision=expected['revision'], commit=expected['commit'], images=images))
+    observer = output/'observer.py'
+    observer.write_bytes(Path(__file__).read_bytes())
+    # Freeze this observation even if other QA work continues in the checkout.
+    cmd.extend(['--ro-bind', str(observer), '/app/prototype/flatpak/gnome_trial.py'])
+    write(output/'inputs.json', dict(runtime=pins, bundles=bundles, mode=args.mode, patchedDocuments=portal, observer=sha(observer)))
+    cmd += ['--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS', '--dir', str(RUNTIME_DIR),
+            '--setenv', 'XDG_RUNTIME_DIR', str(RUNTIME_DIR), '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
+            '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
+            '--setenv', 'XDG_CURRENT_DESKTOP', 'GNOME', '--setenv', 'XDG_SESSION_TYPE', 'wayland',
+            '--setenv', 'GSETTINGS_BACKEND', 'memory', '--setenv', 'HTTPS_PROXY', 'http://127.0.0.1:9',
+            '--setenv', 'NO_PROXY', '127.0.0.1,localhost', '--chdir', '/tmp', '--', 'dbus-run-session', '--',
+            '/usr/bin/python3', '-B', '/app/prototype/flatpak/gnome_trial.py', '--inside']
+    server = nullcontext((None, None))
+    if args.mode in ('update', 'single-folder'):
+        # The isolated server uses its own Docker network. Share network only for this case.
+        cmd.insert(cmd.index('--die-with-parent'), '--share-net')
+        server = disposable_server(low_memory=True)
+    with server as (_, api), (output/'session.log').open('w') as log:
+        if api:
+            cmd.extend([urlsplit(api.url).hostname])
+        subprocess.run(cmd, check=True, timeout=260, stdout=log, stderr=subprocess.STDOUT)
+    print(output/'result.json')
+
+
+def install(index, previous=None):
+    cmd = ['flatpak', '--user']
+    if previous is None:
+        command(['ostree', '--repo=/tmp/refs', 'init', '--mode=archive-z2'])
+    command(['flatpak', 'build-import-bundle', '/tmp/refs', f'/app-{index}.flatpak'])
+    if previous is None:
+        command([*cmd, 'remote-add', '--no-gpg-verify', 'fixture', 'file:///tmp/refs'])
+        command([*cmd, 'install', '--noninteractive', '--no-related', '--no-deps', 'fixture', REF])
+    else:
+        command([*cmd, 'update', '--noninteractive', '--no-related', '--no-deps', REF])
+    commit = command([*cmd, 'info', '--show-commit', REF])
+    assert re.fullmatch('[a-f0-9]{64}', commit) and commit != previous
+    location = Path(command([*cmd, 'info', '--show-location', REF]))
+    assert location == Path(os.environ['FLATPAK_USER_DIR'])/REF/commit
+    images = {name:sha(location/'files/bin'/name) for name in (PROGRAM, PROGRAM+'-worker')}
+    expected = json.loads((OUT/'inputs.json').read_bytes())['bundles'][index]
+    assert commit == expected['commit'] and images == expected['images']
+    return dict(commit=commit, revision=expected['revision'], images=images, location=str(location))
+
+
+def grant_directory(media):
+    from gi.repository import Gio, GLib
+    interface = 'org.freedesktop.portal.Documents'
+    obj = '/org/freedesktop/portal/documents'
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    def call(method, args=None):
+        return bus.call_sync(interface, obj, interface, method, args, None, Gio.DBusCallFlags.NONE, 8000, None).unpack()
+    raw, = call('GetMountPoint')
+    mount = Path(os.fsdecode(bytes(raw).rstrip(b'\0')))
+    assert mount == RUNTIME_DIR/'doc'
+    handle = os.open(media, os.O_DIRECTORY|os.O_PATH|os.O_CLOEXEC)
+    try:
+        fds = Gio.UnixFDList.new()
+        idx = fds.append(handle)
+    finally:
+        os.close(handle)
+    reply, _ = bus.call_with_unix_fd_list_sync(interface, obj, interface, 'AddFull',
+               GLib.Variant('(ahusas)', ([idx], 8, APP, ['read', 'write'])), None, Gio.DBusCallFlags.NONE, 8000, fds, None)
+    (token,), _ = reply.unpack()
+    path, apps = call('Info', GLib.Variant('(s)', (token,)))
+    assert bytes(path).rstrip(b'\0') == os.fsencode(media) and set(apps[APP]) == {'read','write'}
+    return mount/token/media.name
+
+
+def files_at(portable):
+    from first_profile_start import state
+    active = portable/'active'
+    return dict(yaml=sha(active/'config.yaml'), databaseInode=(active/'sync-state.db').stat().st_ino,
+                rowsAndClocks=state(active/'sync-state.db'))
+
+
+def installed_worker(verb, draft=None):
+    cmd = ['flatpak', 'run', '--user', '--command='+PROGRAM+'-worker', REF, verb]
+    result = subprocess.run(cmd, input=json.dumps(draft) if draft is not None else '', text=True,
+                            capture_output=True, timeout=30)
+    if result.returncode:
+        # The worker may handle a synthetic API credential during Save. Retain
+        # only its public error, never its settings, stdout or request input.
+        raise RuntimeError(f'{verb}: {result.stderr[-600:]}')
+    return json.loads(result.stdout)
+
+
+def app_process(name):
+    for proc in Path('/proc').glob('[0-9]*'):
+        try:
+            if os.readlink(proc/'exe') == '/app/bin/'+name:
+                return proc
+        except (FileNotFoundError, PermissionError, ProcessLookupError):
+            continue
+    return None
+
+
+def bus_names():
+    from gi.repository import Gio
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+    names, = bus.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus', 'ListNames',
+                          None, None, Gio.DBusCallFlags.NONE, 3000, None).unpack()
+    return [n for n in names if n.startswith(APP+'.Prototype.p')]
+
+
+def control(name, roles, *, pattern=False):
+    import gi
+    gi.require_version('Atspi', '2.0')
+    from gi.repository import Atspi, GLib
+    from session import wait_for
+    def lookup():
+        ctx = GLib.MainContext.default()
+        while ctx.pending():
+            ctx.iteration(False)
+        queue = [Atspi.get_desktop(0)]
+        try:
+            for _ in range(600):
+                if not queue:
+                    break
+                node = queue.pop(0)
+                if node is None:
+                    continue
+                node.clear_cache()
+                matched = re.fullmatch(name, node.get_name() or '') if pattern else node.get_name() == name
+                if matched and node.get_role_name() in roles:
+                    return node
+                queue.extend(node.get_child_at_index(i) for i in range(min(70,node.get_child_count())))
+        except GLib.Error:
+            return None
+    return wait_for(lookup, 15, f'Missing installed editor control {name}')
+
+def desktop(start, build, wanted, profile, transfers, *, new_id, after_map=None):
+    from session import checked_start, check_alive, wait_for
+    log = OUT / (start+'-desktop.log')
+    with ExitStack() as stack:
+        child = checked_start(stack, ['flatpak', 'run', '--user', '--env=WAYLAND_DEBUG=client', REF], log)
+
+        def ready():
+            check_alive(child, log)
+            main, worker = app_process(PROGRAM), app_process(PROGRAM+'-worker')
+            if not main or not worker or b'watch' not in (worker/'cmdline').read_bytes().split(b'\0'):
+                return None
+            if 'xdg_toplevel' not in log.read_text(errors='replace'):
+                return None
+            return main, worker
+
+        main, worker = wait_for(ready, 25, 'Installed editor and its watch process did not start')
+        ids = [proc.name for proc in (main, worker)]
+        refs = {n:sha(proc/'exe') for n, proc in zip((PROGRAM, PROGRAM+'-worker'), (main, worker))}
+        assert refs == build['images']
+        assert worker.name in {p for thread in (main/'task').iterdir() for p in (thread/'children').read_text().split()}
+        metadata = (main/'root/.flatpak-info').read_text()
+        assert 'app-commit='+build['commit'] in metadata and 'name='+APP in metadata
+        assert (main/'root'/str(profile/'active/sync-state.db').lstrip('/')).samefile(profile/'active/sync-state.db')
+        registered, = wait_for(bus_names, 8, 'The same-profile D-Bus service was not registered')
+        if after_map is not None:
+            after_map()
+        wait_for(lambda: check_alive(child, log) or wanted(), 65, 'Expected committed state or transfer was not observed')
+        if after_map is not None:
+            _, current = wait_for(ready, 12, 'Missing watcher after the applied transfer')
+            ids[1] = current.name
+        reopened_summary = None
+        if start.endswith('restart'):
+            reopened_summary = control(r'0 uploaded\s+·\s+0 downloaded\s+·\s+[1-9]\d* unchanged\s+·\s+0 pending\s+·\s+\d+ failed',
+                                       ('label',), pattern=True).get_name()
+        wait_for(lambda: re.search(r'xdg_toplevel[#@]\d+\.set_app_id\("([^"]+)"\)', log.read_text(errors='replace')),
+                 8, 'The client did not set a Wayland app ID')
+        labels = sorted(set(re.findall(r'xdg_toplevel[#@]\d+\.set_app_id\("([^"]+)"\)', log.read_text(errors='replace'))))
+        assert labels == [APP if new_id else PROGRAM+'-prototype'], labels
+        monitor_log = OUT / (start+'-activation.log')
+        monitor = checked_start(stack, ['stdbuf','-oL','dbus-monitor','--session',
+                                "type='method_call',interface='org.freedesktop.Application',member='Activate'"], monitor_log)
+        wait_for(lambda: check_alive(monitor, monitor_log) or 'NameAcquired' in monitor_log.read_text(), 5,
+                 'The test bus monitor was not ready')
+        previous_maps = log.read_text(errors='replace').count('set_app_id(')
+        def action(name):
+            return command(['gdbus','call','--session','--dest',registered,'--object-path','/io/github/voltkraft/ImmichFolderWatch/Prototype',
+                            '--method','org.freedesktop.Application.ActivateAction',name,'[]','{}'])
+        action('close')
+        wait_for(lambda: re.search(r'xdg_toplevel[#@]\d+\.destroy\(', log.read_text(errors='replace')), 10,
+                 'The original editor did not retire its native window')
+        second = subprocess.run(['flatpak','run','--user',REF], capture_output=True, text=True, timeout=18)
+        assert not second.returncode, second.stderr
+        wait_for(lambda: 'member=Activate' in monitor_log.read_text() and 'ifw-profile' in monitor_log.read_text(),
+                 8, 'The second ordinary start did not send Activate for the profile')
+        assert [app_process(n).name for n in (PROGRAM, PROGRAM+'-worker')] == ids
+        assert bus_names() == [registered]
+        wait_for(lambda: log.read_text(errors='replace').count('set_app_id(') > previous_maps, 12,
+                 'The second start did not reopen the hidden native editor')
+        # Quit uses the public action exposed by the same editor to its tray.
+        action('quit')
+        assert child.wait(timeout=20) == 0
+        wait_for(lambda: not bus_names() and not app_process(PROGRAM+'-worker'), 8, 'The editor did not retire')
+        important = [line for line in log.read_text(errors='replace').splitlines()
+                     if 'set_app_id(' in line or 'set_title(' in line or ('xdg_surface' in line and 'ack_configure(' in line)]
+        assert any('set_title("Immich Folder Watch")' in line for line in important) and any('ack_configure(' in line for line in important)
+        return dict(guiPid=ids[0], workerPid=ids[1], commit=build['commit'], images=refs, waylandAppId=labels,
+                    windowProtocol=important[:18], secondLaunchExit=second.returncode, activatedExistingProfile=True,
+                    busName=registered, exit=child.returncode, transfers=len(transfers), reopenedSummary=reopened_summary)
+
+
+def exercise_update(report, ip, grant, media):
+    from immich_server import Peer, PERMISSIONS, create_api_keys, png
+    from gnome_named_mirror import observe_transfers, publish
+    from first_profile_start import state
+    api = Peer(ip)
+    token, (key,) = create_api_keys(api, PERMISSIONS)
+    auth = {'x-api-key':key}
+    report['immichVersion'] = api.call('GET','/server/version',headers=auth)
+    data = Path.home()/'.var/app'/APP/'data'
+    profile = data/'immich-folder-watch-prototype'
+    report['profile'] = str(profile)
+    # Seed only the isolated app's data through its installed settings worker.
+    # Each GUI launch below uses the ordinary package command with no arguments.
+    profile_draft = installed_worker('describe')
+    owned = data/'Private mirror'
+    owned.mkdir()
+    granted = media/'from granted camera.png'
+    granted.write_bytes(png())
+    grant_error = 0
+    with (grant/granted.name).open('rb') as stream:
+        try:
+            fcntl.flock(stream, fcntl.LOCK_SH|fcntl.LOCK_NB)
+        except OSError as error:
+            grant_error = error.errno
+    assert grant_error in (0, errno.ENOSYS, errno.EOPNOTSUPP)
+    report['grantFlockErrno'] = grant_error
+    report['documentsBinary'] = sha(Path('/usr/libexec/xdg-document-portal'))
+    if json.loads((OUT/'inputs.json').read_bytes())['patchedDocuments']:
+        assert grant_error == 0
+    report['sessions'] = []
+    album = api.call('POST','/albums',{'albumName':'Flatpak test mirror'},auth)
+    sources = [dict(path=str(owned), mode='sync', albumName=album['albumName'], extensions=['.png']),
+               dict(path=str(grant), mode='uploadAll',extensions=['.png'])]
+    all_uploads = {}
+    remote = Path('/tmp/from remote camera.png')
+    remote.write_bytes(png())
+    foreign = publish(api,token,album['id'],remote)
+    received = owned/remote.name
+    with observe_transfers(api) as (url, transfers, _):
+        profile_draft.update(serverUrl=url, apiKey=key, allowInsecureHttp=True, batchIntervalSeconds=1, sources=sources)
+        saved = installed_worker('save',profile_draft)
+        assert saved.get('saved',True)
+        def new_photo(name):
+            photo=owned/name
+            photo.write_bytes(png())
+            all_uploads[name]=photo
+        new_photo('before update.png')
+        if not grant_error:
+            all_uploads[granted.name]=granted
+        def ready():
+            if not received.is_file() or received.read_bytes()!=remote.read_bytes():
+                return False
+            rows,_ = state(profile/'active/sync-state.db')
+            return {r[1] for r in rows} == {*all_uploads,remote.name}
+        report['sessions'].append(desktop('old',report['first'],ready,profile,transfers,new_id=False))
+        before=files_at(profile)
+        report['beforeUpdate']=before
+        if grant_error:
+            msgs = [line for path in (profile/'active/activity').glob('*.log') for line in path.read_text().splitlines()
+                    if granted.name in line and '[Error]' in line and 'shared file locks' in line]
+            assert msgs and not any(t.get('name')==granted.name for t in transfers)
+            report['grantRefusal'] = msgs[-1]
+        previous_count=len(transfers)
+        report['second']=install(1,report['first']['commit'])
+        assert files_at(profile)==before
+        new_photo('after update.png')
+        report['sessions'].append(desktop('update',report['second'],ready,profile,transfers,new_id=True))
+        after=files_at(profile)
+        assert after['databaseInode']==before['databaseInode'] and after['yaml']==before['yaml']
+        assert set(before['rowsAndClocks'][0]) < set(after['rowsAndClocks'][0])
+        assert len(transfers) == previous_count+1 and transfers[-1].get('name')=='after update.png'
+        last_count=len(transfers)
+        report['sessions'].append(desktop('restart',report['second'],ready,profile,transfers,new_id=True))
+        assert files_at(profile)==after and len(transfers)==last_count
+        report['finalProfile']=after
+        original_requests=[t for t in transfers if t['method']=='POST']
+        assert len(original_requests)==len(all_uploads)
+        assert {t['name'] for t in original_requests}==set(all_uploads)
+        for t in original_requests:
+            assert t['result']=='created' and t['sha256']==sha(all_uploads[t['name']])
+            assert api.call('GET','/assets/'+t['id']+'/original',headers=auth,raw=True)==all_uploads[t['name']].read_bytes()
+        assert [t['id'] for t in transfers if t['method']=='GET']==[foreign]
+        ids={r[2] for r in after['rowsAndClocks'][0]}
+        page=api.call('POST','/search/metadata',{'page':1,'size':100},auth)['assets']
+        assert not page.get('nextPage') and {a['id'] for a in page['items']}==ids
+        assert ids=={foreign,*(t['id'] for t in original_requests)}
+        report['transfers']=transfers
+        report['serverAssetIds']=sorted(ids)
+
+
+def edit_direct_path(directory):
+    """Add the literal granted path in the installed editor through its native editable text control."""
+    import gi
+    gi.require_version('Atspi', '2.0')
+    from gi.repository import Atspi
+    from session import wait_for
+    def click(name):
+        node = control(name, ('button','radio button','toggle button','check box','combo box'))
+        assert Atspi.Action.do_action(node, 0), name
+
+    click('Folders')
+    click('Add folder')
+    node = control('Local folder', ('text','entry'))
+    assert Atspi.EditableText.set_text_contents(node, str(directory)), 'The editor refused its folder text action'
+    wait_for(lambda: Atspi.Text.get_text(control('Local folder', ('text','entry')),0,-1)==str(directory),
+             8, 'The path field did not retain the literal directory')
+    click('Synchronization mode')
+    click('Upload all files')
+    click('Save and apply')
+    control('Connection verified and configuration applied', ('label',))
+
+
+def single_folder(report, ip):
+    from first_profile_start import state
+    from gnome_named_mirror import observe_transfers
+    from immich_server import Peer, PERMISSIONS, create_api_keys, png
+    from session import wait_for
+    api = Peer(ip)
+    _, (key,) = create_api_keys(api, PERMISSIONS)
+    auth = {'x-api-key':key}
+    report['immichVersion']=api.call('GET','/server/version',headers=auth)
+    data = Path.home()/'.var/app'/APP/'data'
+    profile = data/'immich-folder-watch-prototype'
+    directory = Path.home()/'external-camera'
+    other = Path.home()/'private-neighbor'
+    report['profile']=str(profile)
+    directory.mkdir()
+    other.mkdir()
+    hidden=other/'private.jpg'
+    hidden.write_bytes(png())
+    def file_access(path):
+        return command(['flatpak','--user','info','--file-access='+str(path),REF])
+    assert file_access(directory) == file_access(other) == 'hidden'
+    command(['flatpak','override','--user','--filesystem='+str(directory),APP])
+    assert file_access(directory) == 'read-write' and file_access(other) == 'hidden'
+    command(['flatpak','run','--user','--command=sh',REF,'-ec','test -d "$1" && ! test -e "$2"','sh',str(directory),str(other)])
+    report['explicitGrant'] = dict(path=str(directory), permission='read-write', neighboringFolder='hidden')
+    seeded = installed_worker('describe')
+    owned = data/'Empty start folder'
+    owned.mkdir()
+    with observe_transfers(api) as (url, transfers, _):
+        seeded.update(serverUrl=url, apiKey=key, allowInsecureHttp=True, batchIntervalSeconds=1,
+                      sources=[dict(path=str(owned), mode='uploadAll',extensions=['.png'])])
+        installed_worker('save',seeded)
+        original=directory/'explicitly allowed.png'
+        original.write_bytes(png())
+        def ready():
+            rows,_ = state(profile/'active/sync-state.db')
+            return len(rows)==1 and rows[0][1] == original.name
+        first = desktop('direct-folder',report['first'],ready,profile,transfers,new_id=True, after_map=lambda: edit_direct_path(directory))
+        saved = installed_worker('describe')['sources']
+        assert [(s['path'],s['mode']) for s in saved] == [(str(owned),'uploadAll'),(str(directory),'uploadAll')]
+        before=files_at(profile)
+        again = desktop('direct-folder-restart',report['first'],ready,profile,transfers,new_id=True)
+        assert files_at(profile) == before
+        transfer, = transfers
+        assert transfer['method']=='POST' and transfer['name']==original.name and transfer['result']=='created'
+        assert api.call('GET','/assets/'+transfer['id']+'/original',headers=auth,raw=True)==original.read_bytes()
+        page=api.call('POST','/search/metadata',{'page':1,'size':100},auth)['assets']
+        assert [a['id'] for a in page['items']]==[transfer['id']] and not page.get('nextPage')
+        assert hidden.exists() and file_access(other)=='hidden'
+        report.update(sessions=[first,again],finalProfile=before,transfers=transfers,savedFolder=saved[-1]['path'])
+
+
+def inside(ip):
+    # Synthetic passwd entry fixes getpwuid(0) for Flatpak. Neither the host
+    # installation, its user data, nor its desktop bus is mounted.
+    from session import checked_start, check_alive, wait_for
+    from gi.repository import Gio
+    from flatpak_fixture import LAUNCH_BUS, start_launch_bus
+    pins = json.loads((OUT/'inputs.json').read_bytes())
+    report = dict(passed=False, gnome=command(['gnome-shell','--version']), mode=pins['mode'])
+    try:
+        assert os.getuid() == 0 and Path.home() == Path('/tmp/home') and not Path.home().exists()
+        assert not Path('/var/lib/flatpak').exists() and os.environ['FLATPAK_SYSTEM_DIR'] == str(SYSTEM)
+        os.umask(0o077)
+        Path.home().mkdir()
+        RUNTIME_DIR.chmod(0o700)
+        for pin in pins['runtime'].values():
+            path = SYSTEM/pin['ref']/pin['commit']
+            assert sha(path/'metadata') == pin['metadata']
+            assert any(line.split()[4] == str(path) and 'ro' in line.split()[5].split(',')
+                       for line in Path('/proc/self/mountinfo').read_text().splitlines())
+            (path.parent/'active').symlink_to(path.name)
+        command(['ostree', '--repo='+str(SYSTEM/'repo'), 'init', '--mode=bare-user-only'])
+        with ExitStack() as stack:
+            os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = os.environ['DBUS_SESSION_BUS_ADDRESS']
+            os.environ['WAYLAND_DISPLAY'] = 'ifw-flatpak-wayland'
+            shell_log = OUT/'gnome-shell.log'
+            shell = checked_start(stack, ['gnome-shell','--wayland','--headless','--no-x11','--virtual-monitor=1024x768',
+                                          '--wayland-display=ifw-flatpak-wayland'], shell_log)
+            wait_for(lambda: check_alive(shell,shell_log) or (RUNTIME_DIR/os.environ['WAYLAND_DISPLAY']).is_socket(),
+                     20, 'GNOME did not open its Wayland socket')
+            bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+            report['bus'] = start_launch_bus(stack,bus)
+            os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS
+            if pins['mode'] in ('update', 'single-folder'):
+                command(['gdbus','call','--session','--dest','org.a11y.Bus','--object-path','/org/a11y/bus',
+                         '--method','org.freedesktop.DBus.Properties.Set','org.a11y.Status','IsEnabled','<true>'])
+            media = Path('/tmp/isolated camera')
+            media.mkdir()
+            grant = grant_directory(media)
+            report['directoryGrant'] = str(grant)
+            if pins['bundles']:
+                report['first'] = install(0)
+            if pins['mode'] == 'denied':
+                p = subprocess.run(['flatpak','run','--user',REF], text=True, capture_output=True, timeout=20)
+                report['firstLaunch'] = dict(exit=p.returncode, log=p.stderr.strip())
+                assert p.returncode == 1 and p.stderr.strip() == 'Error: "org.freedesktop.DBus.Error.ServiceUnknown: org.freedesktop.DBus.Error.ServiceUnknown"', p.stderr
+            if pins['mode'] == 'update':
+                exercise_update(report, ip, grant, media)
+            if pins['mode'] == 'single-folder':
+                single_folder(report, ip)
+            if pins['bundles']:
+                command(['flatpak','--user','uninstall','--noninteractive',REF])
+                assert not command(['flatpak','--user','list','--app','--columns=ref'])
+                if pins['mode'] in ('update', 'single-folder'):
+                    assert files_at(Path(report['profile'])) == report['finalProfile']
+                    report['retainedOnUninstall'] = True
+        assert sha(Path(__file__)) == pins['observer']
+        report['passed'] = True
+    except Exception as error:
+        report['error'] = repr(error)
+        raise
+    finally:
+        write(OUT/'result.json',report)
+
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['--inside']:
+        inside(sys.argv[2] if len(sys.argv)>2 else None)
+    else:
+        parser = argparse.ArgumentParser(description=__doc__)
+        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder'), required=True)
+        parser.add_argument('--patched-documents', type=Path, help='bind the qualified flock-capable portal only inside the private desktop')
+        parser.add_argument('--output', type=Path, required=True)
+        parser.add_argument('bundles', nargs='*', type=Path)
+        args = parser.parse_args()
+        if len(args.bundles) != {'preflight':0,'denied':1,'update':2, 'single-folder':1}[args.mode]:
+            parser.error('Supply zero bundles for preflight, one for denied, or old and new for update')
+        run(args)

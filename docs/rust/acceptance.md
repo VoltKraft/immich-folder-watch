@@ -139,6 +139,17 @@ process. The separate explicit profile and the retired WPF donor retained
 their own data.
 [Source, package hashes and native receipts](../status.md#opening-the-imported-profile-from-the-normal-desktop-launcher).
 
+### Installed Rust desktop on GNOME x64
+
+The private `a99869d` Flatpak update started the ordinary Rust editor and
+worker using the shipping application ID. Its Wayland window reported the
+ID of the exported desktop entry to GNOME. The installed app resumed the
+previous Rust profile, activated one editor on a second launch and retained
+the Immich mappings through restart and uninstall. This Rust-to-Rust update
+contributes local x64 evidence to PAR-08 and PAR-09. Same-ID cutover from
+the installed .NET desktop remains open.
+[Install, update and sandbox observations](../status.md#install-the-rust-desktop-as-a-gnome-flatpak).
+
 ### Login startup after moving a portable update
 
 The `bcd0876` editor updated an existing GNOME autostart entry and Windows
