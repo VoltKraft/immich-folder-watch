@@ -5,6 +5,12 @@ mod retired;
 pub(crate) use relocation::relocate;
 pub(crate) use retired::{RetiredEntry, inspect_retired, remove_retired};
 
+#[derive(Debug, PartialEq, Eq)]
+struct RegisteredTarget {
+    executable: std::path::PathBuf,
+    needs_command_repair: bool,
+}
+
 pub(crate) fn status(profile: &SelectedProfile) -> Result<bool, String> {
     platform::status(&profile.path, profile.import_token()).map_err(|e| e.to_string())
 }
@@ -49,14 +55,16 @@ mod platform {
     }
 
     pub(super) fn matches_retired(bytes: &[u8], profile: &Path, token: &str) -> Result<bool> {
-        Ok(bytes == portable::contents(profile, Some(token))?.as_bytes())
+        let entries =
+            portable::expected_entries(&std::env::current_exe()?, profile, &[Some(token)])?;
+        Ok(entries.iter().any(|entry| entry.as_bytes() == bytes))
     }
 
     pub(super) fn registered_target(
         bytes: &[u8],
         profile: &Path,
         token: Option<&str>,
-    ) -> Result<Option<std::path::PathBuf>> {
+    ) -> Result<Option<super::RegisteredTarget>> {
         portable::registered_target(bytes, profile, token)
     }
 
@@ -210,6 +218,7 @@ mod platform {
     // this per-user XDG entry at login. A sandboxed install uses the portal.
     mod portable {
         use super::{Path, Result, fs, io};
+        use crate::autostart::RegisteredTarget;
         use std::{
             env,
             io::Write,
@@ -217,6 +226,9 @@ mod platform {
             path::PathBuf,
             sync::atomic::{AtomicU64, Ordering},
         };
+
+        const EDITOR: &str = "immich-folder-watch";
+        const ENV_CD: &str = "/usr/bin/env -C ";
 
         pub(super) fn entry_path() -> Result<PathBuf> {
             let config = super::config_home().ok_or("No per-user GNOME configuration directory")?;
@@ -243,8 +255,17 @@ mod platform {
             Ok(quoted.replace('\\', "\\\\"))
         }
 
-        pub(super) fn contents(profile: &Path, token: Option<&str>) -> Result<String> {
-            contents_for(&env::current_exe()?, profile, token)
+        // GLib and the systemd generator locate the first Exec word before
+        // expanding %% and systemd restricts quoting in the executable name.
+        // Pass a special package directory as data to a fixed executable.
+        fn needs_directory_argument(exe: &Path) -> bool {
+            exe.is_absolute()
+                && exe.file_name() == Some(EDITOR.as_ref())
+                && exe
+                    .as_os_str()
+                    .as_encoded_bytes()
+                    .iter()
+                    .any(|b| matches!(b, b'%' | b'=' | b'\'' | b'"' | b'\\' | b'$' | b'`'))
         }
 
         pub(super) fn contents_for(
@@ -252,7 +273,16 @@ mod platform {
             profile: &Path,
             token: Option<&str>,
         ) -> Result<String> {
-            let program = argument(exe)?;
+            let program = if needs_directory_argument(exe) {
+                let directory = exe.parent().ok_or("Missing startup executable directory")?;
+                format!("{ENV_CD}{} ./{EDITOR}", argument(directory)?)
+            } else {
+                argument(exe)?
+            };
+            contents(&program, profile, token)
+        }
+
+        fn contents(program: &str, profile: &Path, token: Option<&str>) -> Result<String> {
             let profile = argument(profile)?;
             let binding = token
                 .map(|token| format!(" --expect-profile {token}"))
@@ -262,64 +292,96 @@ mod platform {
             ))
         }
 
-        /// Decode only the one quoted argument emitted by `argument`. A full
-        /// round trip below rejects custom commands, field codes and options.
+        fn quoted_path(argument: &str) -> Option<PathBuf> {
+            let mut chars = argument.strip_prefix('"')?.chars();
+            let mut value = String::new();
+            loop {
+                match chars.next() {
+                    Some('"') => break,
+                    Some('%') if chars.next() == Some('%') => value.push('%'),
+                    Some('\\') if chars.next() == Some('\\') => match chars.next() {
+                        Some(c @ ('"' | '$' | '`')) => value.push(c),
+                        Some('\\') if chars.next() == Some('\\') => value.push('\\'),
+                        _ => return None,
+                    },
+                    Some('%' | '\\') | None => return None,
+                    Some(c) => value.push(c),
+                }
+            }
+            let path = PathBuf::from(value);
+            path.is_absolute().then_some(path)
+        }
+
+        /// Re-render the complete entry, including profile and binding. A
+        /// historically direct command remains recognizable after an upgrade.
         pub(super) fn registered_target(
             bytes: &[u8],
             profile: &Path,
             token: Option<&str>,
-        ) -> Result<Option<PathBuf>> {
+        ) -> Result<Option<RegisteredTarget>> {
             let Ok(text) = std::str::from_utf8(bytes) else {
                 return Ok(None);
             };
-            let Some((_, exec)) = text.split_once("\nExec=\"") else {
+            let Some((_, exec)) = text.split_once("\nExec=") else {
                 return Ok(None);
             };
-            let mut chars = exec.chars();
-            let mut program = String::new();
-            loop {
-                match chars.next() {
-                    Some('"') => break,
-                    Some('%') if chars.next() == Some('%') => program.push('%'),
-                    Some('\\') if chars.next() == Some('\\') => match chars.next() {
-                        Some(c @ ('"' | '$' | '`')) => program.push(c),
-                        Some('\\') if chars.next() == Some('\\') => program.push('\\'),
-                        _ => return Ok(None),
-                    },
-                    Some('%' | '\\') | None => return Ok(None),
-                    Some(c) => program.push(c),
-                }
-            }
-            let target = PathBuf::from(program);
-            if !target.is_absolute() {
+            let directory = exec.strip_prefix(ENV_CD);
+            let Some(path) = quoted_path(directory.unwrap_or(exec)) else {
                 return Ok(None);
-            }
+            };
+            let target = if directory.is_some() {
+                path.join(EDITOR)
+            } else {
+                path
+            };
+            let needs_command_repair = directory.is_none() && needs_directory_argument(&target);
             for binding in [token, None] {
-                if text == contents_for(&target, profile, binding)? {
-                    return Ok(Some(target));
+                let expected = if needs_command_repair {
+                    contents(&argument(&target)?, profile, binding)?
+                } else {
+                    contents_for(&target, profile, binding)?
+                };
+                if text == expected {
+                    return Ok(Some(RegisteredTarget {
+                        executable: target,
+                        needs_command_repair,
+                    }));
                 }
             }
             Ok(None)
         }
 
-        fn matches(path: &Path, expected: &str, legacy: &str) -> Result<bool> {
+        // The first representation is the one written on an explicit enable.
+        pub(super) fn expected_entries(
+            exe: &Path,
+            profile: &Path,
+            bindings: &[Option<&str>],
+        ) -> Result<Vec<String>> {
+            let mut entries = Vec::new();
+            for &binding in bindings {
+                entries.push(contents_for(exe, profile, binding)?);
+                if needs_directory_argument(exe) {
+                    entries.push(contents(&argument(exe)?, profile, binding)?);
+                }
+            }
+            Ok(entries)
+        }
+
+        fn matches(path: &Path, entries: &[String]) -> Result<bool> {
             match fs::symlink_metadata(path) {
                 Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
-                Ok(m)
-                    if m.is_file()
-                        && (m.len() == expected.len() as u64 || m.len() == legacy.len() as u64) =>
-                {
-                    let bytes = fs::read(path)?;
-                    if bytes == expected.as_bytes() || bytes == legacy.as_bytes() {
-                        Ok(true)
-                    } else {
-                        Err("The existing GNOME startup entry belongs to another executable or profile".into())
+                Ok(m) => {
+                    if m.is_file() && entries.iter().any(|entry| m.len() == entry.len() as u64) {
+                        let bytes = fs::read(path)?;
+                        if entries.iter().any(|entry| bytes == entry.as_bytes()) {
+                            return Ok(true);
+                        }
                     }
+                    Err(
+                        "The existing GNOME startup entry belongs to another executable or profile"
+                            .into(),
+                    )
                 }
-                Ok(_) => Err(
-                    "The existing GNOME startup entry belongs to another executable or profile"
-                        .into(),
-                ),
                 Err(e) => Err(e.into()),
             }
         }
@@ -327,16 +389,14 @@ mod platform {
         pub(super) fn status(profile: &Path, token: Option<&str>) -> Result<bool> {
             matches(
                 &entry_path()?,
-                &contents(profile, token)?,
-                &contents(profile, None)?,
+                &expected_entries(&env::current_exe()?, profile, &[token, None])?,
             )
         }
 
         pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {
             let path = entry_path()?;
-            let expected = contents(profile, token)?;
-            let legacy = contents(profile, None)?;
-            if matches(&path, &expected, &legacy)? == enabled {
+            let entries = expected_entries(&env::current_exe()?, profile, &[token, None])?;
+            if matches(&path, &entries)? == enabled {
                 return Ok(enabled);
             }
             let parent = path.parent().ok_or("Missing startup directory")?;
@@ -354,7 +414,7 @@ mod platform {
                     .mode(0o600)
                     .open(&staged)?;
                 let publish = (|| -> io::Result<()> {
-                    file.write_all(expected.as_bytes())?;
+                    file.write_all(entries[0].as_bytes())?;
                     file.sync_all()?;
                     fs::hard_link(&staged, &path)
                 })();
@@ -364,7 +424,63 @@ mod platform {
                 fs::remove_file(&path)?;
             }
             fs::File::open(parent)?.sync_all()?;
-            matches(&path, &expected, &legacy)
+            matches(&path, &entries)
+        }
+
+        #[cfg(test)]
+        mod tests {
+            use super::*;
+
+            #[test]
+            fn retired_imports_require_the_exact_executable_and_binding_in_both_entry_formats() {
+                let exe = Path::new("/Größe 50%=2/immich-folder-watch");
+                let profile = Path::new("/custom profile");
+                let token = "a".repeat(64);
+                let other_token = "b".repeat(64);
+                for program in [
+                    argument(exe).unwrap(),
+                    "/usr/bin/env -C \"/Größe 50%%=2\" ./immich-folder-watch".to_owned(),
+                ] {
+                    let bound = contents(&program, profile, Some(&token)).unwrap();
+                    let unbound = contents(&program, profile, None).unwrap();
+                    let retired = expected_entries(exe, profile, &[Some(&token)]).unwrap();
+                    assert!(retired.contains(&bound));
+                    assert!(!retired.contains(&unbound));
+                    assert!(
+                        !expected_entries(exe, profile, &[Some(&other_token)])
+                            .unwrap()
+                            .contains(&bound)
+                    );
+                    assert!(
+                        !expected_entries(
+                            Path::new("/another/immich-folder-watch"),
+                            profile,
+                            &[Some(&token)]
+                        )
+                        .unwrap()
+                        .contains(&bound)
+                    );
+                    assert!(
+                        expected_entries(exe, profile, &[Some(&token), None])
+                            .unwrap()
+                            .contains(&unbound)
+                    );
+                }
+            }
+
+            #[test]
+            fn ordinary_direct_commands_and_renamed_executables_keep_their_login_format() {
+                let profile = Path::new("/profile with 50%");
+                for exe in [
+                    Path::new("/Bilder Juli/immich-folder-watch"),
+                    Path::new("/50%/renamed"),
+                ] {
+                    assert_eq!(
+                        contents_for(exe, profile, None).unwrap(),
+                        contents(&argument(exe).unwrap(), profile, None).unwrap()
+                    );
+                }
+            }
         }
     }
 }
@@ -495,13 +611,16 @@ mod platform {
         bytes: &[u8],
         profile: &Path,
         token: Option<&str>,
-    ) -> Result<Option<PathBuf>> {
+    ) -> Result<Option<super::RegisteredTarget>> {
         let (target, desc, args, working) = link_fields(bytes)?;
         Ok((desc == DESCRIPTION
             && target.is_absolute()
             && target.parent() == Some(working.as_path())
             && (args == arguments(profile, token)? || args == arguments(profile, None)?))
-        .then_some(target))
+        .then_some(super::RegisteredTarget {
+            executable: target,
+            needs_command_repair: false,
+        }))
     }
 
     pub(super) fn write_entry(
@@ -543,7 +662,7 @@ mod platform {
             return Ok(false);
         };
         let target = registered_target(&entry.bytes, profile, token)?;
-        if target.as_deref() != Some(std::env::current_exe()?.as_path()) {
+        if target.map(|entry| entry.executable) != Some(std::env::current_exe()?) {
             return Err("A different startup shortcut occupies the prototype name".into());
         }
         Ok(true)

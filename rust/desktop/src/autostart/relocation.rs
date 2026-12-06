@@ -41,8 +41,8 @@ fn update(old: &RetiredEntry, profile: &Path, token: Option<&str>, exe: &Path) -
     } else {
         "immich-folder-watch"
     };
-    if target == exe
-        || target.file_name() != Some(product.as_ref())
+    if (target.executable == exe && !target.needs_command_repair)
+        || target.executable.file_name() != Some(product.as_ref())
         || exe.file_name() != Some(product.as_ref())
     {
         return Ok(());
@@ -50,7 +50,9 @@ fn update(old: &RetiredEntry, profile: &Path, token: Option<&str>, exe: &Path) -
     let stage = Stage::new(old)?;
     platform::write_entry(&stage.staging_name("candidate"), exe, profile, token)?;
     let prepared = stage.observe("candidate")?;
-    if platform::registered_target(&prepared.bytes, profile, token)?.as_deref() != Some(exe) {
+    if !platform::registered_target(&prepared.bytes, profile, token)?
+        .is_some_and(|entry| entry.executable == exe && !entry.needs_command_repair)
+    {
         return Err("The new login entry could not be verified.".into());
     }
     let candidate_id = prepared.checked(|file| Ok(file.identity()))?;
@@ -388,7 +390,9 @@ mod tests {
         f.update().unwrap();
         let bytes = fs::read(&f.path).unwrap();
         assert_eq!(
-            platform::registered_target(&bytes, &f.profile, Some(&f.token)).unwrap(),
+            platform::registered_target(&bytes, &f.profile, Some(&f.token))
+                .unwrap()
+                .map(|entry| entry.executable),
             Some(f.new.clone())
         );
         assert!(
@@ -426,7 +430,9 @@ mod tests {
         f.update().unwrap();
         let bytes = fs::read(&f.path).unwrap();
         assert_eq!(
-            platform::registered_target(&bytes, &f.profile, Some(&f.token)).unwrap(),
+            platform::registered_target(&bytes, &f.profile, Some(&f.token))
+                .unwrap()
+                .map(|entry| entry.executable),
             Some(f.new.clone())
         );
         assert!(
@@ -492,14 +498,70 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
+    fn repair_a_historical_percent_command_in_place_once_and_after_a_move() {
+        let f = Fixture::new();
+        let package = f.root.join("Bilder 50% = O'Brien");
+        let exe = package.join("immich-folder-watch");
+        let historical = |exe: &Path| {
+            format!(
+                "[Desktop Entry]\nType=Application\nName=Immich Folder Watch (Rust prototype)\nExec=\"{}\" --background --profile \"{}\" --expect-profile {}\nTerminal=false\n",
+                exe.display().to_string().replace('%', "%%"),
+                f.profile.display(),
+                f.token
+            )
+        };
+        let expected = format!(
+            "[Desktop Entry]\nType=Application\nName=Immich Folder Watch (Rust prototype)\nExec=/usr/bin/env -C \"{}/Bilder 50%% = O'Brien\" ./immich-folder-watch --background --profile \"{}\" --expect-profile {}\nTerminal=false\n",
+            f.root.display(),
+            f.profile.display(),
+            f.token
+        );
+        for from in [&f.old, &exe] {
+            let original = historical(from);
+            fs::write(&f.path, &original).unwrap();
+            let observed = f.observe();
+            let target = platform::registered_target(&observed.bytes, &f.profile, Some(&f.token))
+                .unwrap()
+                .unwrap();
+            assert_eq!(target.executable, *from);
+            assert_eq!(target.needs_command_repair, from == &exe);
+            let id = observed.checked(|file| Ok(file.identity())).unwrap();
+            for (profile, token) in [
+                (&f.profile, None),
+                (&f.profile, Some("wrong-token")),
+                (&f.root, Some(f.token.as_str())),
+            ] {
+                update(&observed, profile, token, &exe).unwrap();
+                assert_eq!(fs::read_to_string(&f.path).unwrap(), original);
+            }
+            update(&observed, &f.profile, Some(&f.token), &exe).unwrap();
+            assert_eq!(fs::read_to_string(&f.path).unwrap(), expected);
+            let fixed = f.observe();
+            let new_id = fixed.checked(|file| Ok(file.identity())).unwrap();
+            assert_ne!(id, new_id);
+            update(&fixed, &f.profile, Some(&f.token), &exe).unwrap();
+            assert_eq!(
+                f.observe().checked(|file| Ok(file.identity())).unwrap(),
+                new_id
+            );
+            f.check_clean();
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
     fn escaped_desktop_paths_are_supported_and_custom_exec_or_hidden_flags_survive() {
         let f = Fixture::new();
         let old = f.root.join("old\\\"`$%").join("immich-folder-watch");
         let profile = f.root.join("escaped \"\\ $ % profile");
         f.put(&old, &profile, None);
         let canonical = fs::read_to_string(&f.path).unwrap();
+        assert!(canonical.contains("\nExec=/usr/bin/env -C \""));
         for other in [
             canonical.replace(" --background", " --foreign --background"),
+            canonical.replace("/usr/bin/env -C", "/usr/local/bin/env -C"),
+            canonical.replace("/usr/bin/env -C", "/usr/bin/env --chdir"),
+            canonical.replace("./immich-folder-watch", "./different-program"),
             format!("{canonical}Hidden=true\n"),
         ] {
             fs::write(&f.path, &other).unwrap();
@@ -509,7 +571,9 @@ mod tests {
         f.put(&old, &profile, None);
         update(&f.observe(), &profile, None, &f.new).unwrap();
         assert_eq!(
-            platform::registered_target(&fs::read(&f.path).unwrap(), &profile, None).unwrap(),
+            platform::registered_target(&fs::read(&f.path).unwrap(), &profile, None)
+                .unwrap()
+                .map(|entry| entry.executable),
             Some(f.new.clone())
         );
     }
