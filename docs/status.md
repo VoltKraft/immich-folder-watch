@@ -2,6 +2,24 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Windows short temporary paths and literal source names
+
+The local 2 GiB Server 2025 x64 guest ran the application library under
+both names of the same NTFS temporary directory. In the previous build,
+`a99869d`, all 39 upload tests passed under its long name and 18 failed
+under its generated 8.3 name. The test fixtures at `311504e` query the
+stored long source label. All 39 upload tests passed in both runs and the
+complete application library passed all 65 tests with the short temporary
+path. See `311504e/checks/windows-temp-alias.json`.
+
+A separate trial used the ordinary portable worker at `bcd0876`. Selecting
+the 8.3 alias of an already mapped source retained its database, file ID,
+mapping row and transfer time. Selecting a source literally named
+`Camera originals~edited` saved its configuration but failed the first scan
+before an upload or mapping. The guest verified the original file ID and
+bytes after restart. See
+`bcd0876/checks/windows-literal-source-history/source-spellings.json`.
+
 ### Install the Rust desktop as a GNOME Flatpak
 
 The local x86_64 bundle contains both Rust executables, the project

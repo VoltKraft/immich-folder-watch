@@ -32,6 +32,38 @@ package. Submit the same case with the corrected package and omit
 `--previous`. Compare the transfers with 512 and 513 directories, the
 recorded album ownership and the result of reopening the profile.
 
+For a Windows workspace test under a short temporary directory name, use the
+original `rust-workspace-windows-x64-<commit>` compiler ZIP and its Actions
+SHA-256. Run the two commands in turn on the same guest, with distinct result
+directories and full Git revisions.
+
+```sh
+python3 -B "$core/short_temp.py" "$scratch" "$old_workspace" "$old_sha" "$old_revision" "$old_results" --previous
+python3 -B "$core/short_temp.py" "$scratch" "$new_workspace" "$new_sha" "$new_revision" "$new_results"
+```
+
+The guest runs every upload-worker library test first with the long name,
+then with the 8.3 alias of the same private NTFS directory as `TMP` and
+`TEMP`. Compare each case, its exit code and its panic location in
+`short-temp.json`. Both versions also run the complete application library
+under short `TEMP`. The control must reproduce the 18 original mapping
+failures, and the corrected library must pass both paths. A separate
+diagnostic records a single test under a long name containing a literal tilde.
+
+To compare ordinary production workers, pass the
+`rust-prototype-worker-windows-x64-<commit>` compiler artifact instead.
+The test saves a normally named source, sends a synthetic original to the
+guest's loopback peer, reopens the profile and selects the verified 8.3
+alias of the same directory. It compares the original bytes, asset ID,
+stored source path, SQLite file identity, mapping row ID and account time
+through restart and reselection. A second private profile uses the literal directory
+name `Camera originals~edited` and reopens its saved mapping on the next scan.
+
+```sh
+python3 -B "$core/short_temp.py" "$scratch" "$old_worker_zip" "$old_worker_sha" "$old_revision" "$old_results" --worker-only --previous
+python3 -B "$core/short_temp.py" "$scratch" "$new_worker_zip" "$new_worker_sha" "$new_revision" "$new_results" --worker-only
+```
+
 Each job has its own read-only DVD digest and temporary profiles. The host writes the exact fixture and worker digests to inputs.json. It saves the selected JSON results and serial output only after the guest job has exited. Once all selected jobs have exited, request a shutdown, wait for the installer command to exit, then collect the process, QMP and resource receipts. The cleanup command verifies the free VM slot and standalone scratch disk before releasing the entire task directory, including its answer file and guest credential.
 
 ```sh

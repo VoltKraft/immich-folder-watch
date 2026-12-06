@@ -67,16 +67,21 @@ def disk(root, package, receipt_path, previous, cases, legacy):
         shutil.copyfile(HERE / 'run_cases.py', stage / 'run_cases.py')
         job = dict(revision=revision, packageSha256=receipt['packageSha256'], previous=previous, cases=cases,
                    trialNonce=secrets.token_hex(8), files={p.relative_to(stage).as_posix():digest(p) for p in sorted(stage.rglob('*')) if p.is_file()})
-        description = json.dumps(job, indent=2).encode()
-        job_id = hashlib.sha256(description).hexdigest()
-        (stage / 'job.json').write_bytes(description)
-        (stage / 'job-id.txt').write_text(job_id)
-        image = Path(tmp) / 'test.iso'
-        subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-J', '-R', '-V', 'IFWCORETEST',
-                        '-o', image, stage], check=True)
-        img_sha = digest(image)
-        image.rename(root / 'jobs' / (img_sha + '.iso'))
-        (root / 'jobs' / (img_sha + '.json')).write_bytes(description)
+        return publish_dvd(root, stage, job)
+
+
+def publish_dvd(root, stage, job):
+    """Seal the guest inputs and their manifest before mounting the read-only DVD."""
+    description = json.dumps(job, indent=2).encode()
+    job_id = hashlib.sha256(description).hexdigest()
+    (stage / 'job.json').write_bytes(description)
+    (stage / 'job-id.txt').write_text(job_id)
+    image = stage.parent / 'test.iso'
+    subprocess.run(['xorriso', '-as', 'mkisofs', '-quiet', '-J', '-R', '-V', 'IFWCORETEST',
+                    '-o', image, stage], check=True)
+    img_sha = digest(image)
+    image.rename(root / 'jobs' / (img_sha + '.iso'))
+    (root / 'jobs' / (img_sha + '.json')).write_bytes(description)
     return job_id, img_sha, job
 
 
@@ -138,8 +143,13 @@ def run_trial(args, cases):
     root = args.scratch
     current_job_finished(root)
     job_id, img_sha, job = disk(root, args.package, args.package_receipt, args.previous, cases, args.legacy)
-    args.output.mkdir(parents=True, exist_ok=False)
-    (args.output / 'inputs.json').write_text(json.dumps(dict(jobId=job_id, dvdSha256=img_sha, **job), indent=2) + '\n')
+    submit(root, args.output, job_id, img_sha, job, cases)
+
+
+def submit(root, output, job_id, img_sha, job, cases):
+    """Mount a prepared job and retain its verified per-case serial results."""
+    output.mkdir(parents=True, exist_ok=False)
+    (output / 'inputs.json').write_text(json.dumps(dict(jobId=job_id, dvdSha256=img_sha, **job), indent=2) + '\n')
     marker = root / ('insert-' + job_id)
     marker.write_text(img_sha)
     marker.replace(root / 'insert')
@@ -153,7 +163,7 @@ def run_trial(args, cases):
             if exit_marker in relevant:
                 code = int(relevant.split(exit_marker, 1)[1].splitlines()[0])
                 raw = start + relevant.split(exit_marker, 1)[0] + exit_marker + str(code) + '\n'
-                (args.output / 'serial.log').write_text(raw)
+                (output / 'serial.log').write_text(raw)
                 if code:
                     raise RuntimeError(f'The guest trial exited with code {code}.')
                 results = [json.loads(l.removeprefix('IFW-CORE RESULT ')) for l in raw.splitlines() if l.startswith('IFW-CORE RESULT ')]
@@ -163,7 +173,7 @@ def run_trial(args, cases):
                     assert result['sourceRevision'] == job['revision']
                     if result['case'] in ('watch', 'stop', 'connection-history', 'connection-stop', 'large-album-directories'):
                         assert result['tempRemoved']
-                    (args.output / (result['case'] + '.json')).write_text(json.dumps(result, indent=2) + '\n')
+                    (output / (result['case'] + '.json')).write_text(json.dumps(result, indent=2) + '\n')
                 return
         if not (root / 'qemu.pid').exists():
             break
