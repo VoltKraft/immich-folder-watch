@@ -21,7 +21,34 @@ mod menu;
 mod notices;
 const APP_PATH: &str = "/io/github/voltkraft/ImmichFolderWatch/Prototype";
 const INTERFACE: &str = "org.freedesktop.Application";
+const FLATPAK_ID: &str = "io.github.voltkraft.immich-folder-watch";
+const PORTABLE_ID: &str = "immich-folder-watch-prototype";
 type PlatformData = HashMap<String, OwnedValue>;
+
+pub(crate) fn desktop_app_id() -> &'static str {
+    if Path::new("/.flatpak-info").is_file()
+        && std::env::var_os("FLATPAK_ID").as_deref() == Some(std::ffi::OsStr::new(FLATPAK_ID))
+    {
+        FLATPAK_ID
+    } else {
+        PORTABLE_ID
+    }
+}
+
+fn election_name(profile: &[u8], app_id: &str) -> String {
+    // The full path travels in Activate. Hash it here to bound the bus name.
+    let hash = profile.iter().fold(0xcbf29ce484222325_u64, |hash, b| {
+        (hash ^ u64::from(*b)).wrapping_mul(0x100000001b3)
+    });
+    // Flatpak permits names under its application ID. Unpacked editors must
+    // still reach running portable versions that registered the original name.
+    let namespace = if app_id == FLATPAK_ID {
+        FLATPAK_ID
+    } else {
+        "io.github.voltkraft.ImmichFolderWatch"
+    };
+    format!("{namespace}.Prototype.p{hash:016x}")
+}
 
 #[derive(Clone)]
 struct Actions(Control);
@@ -204,11 +231,7 @@ async fn election(
     control: Control,
 ) -> Result<Option<Primary>, Box<dyn std::error::Error>> {
     let profile = path.as_os_str().as_bytes().to_vec();
-    // A bounded bus-name component; the Activate request separately confirms the complete path.
-    let hash = profile.iter().fold(0xcbf29ce484222325_u64, |hash, b| {
-        (hash ^ u64::from(*b)).wrapping_mul(0x100000001b3)
-    });
-    let name = format!("io.github.voltkraft.ImmichFolderWatch.Prototype.p{hash:016x}");
+    let name = election_name(&profile, desktop_app_id());
     let action = Actions(control.clone());
     let tooltip = Arc::new(Mutex::new(
         crate::model::TrayStatus::new(crate::language::system_german(), None, false, None, 0)
@@ -288,4 +311,28 @@ async fn election(
         notices,
         _connection: connection,
     }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn portable_election_can_activate_preexisting_versions() {
+        assert_eq!(
+            election_name(b"/tmp/demo", PORTABLE_ID),
+            "io.github.voltkraft.ImmichFolderWatch.Prototype.pb586f966ebdc4713"
+        );
+    }
+
+    #[test]
+    fn installed_profiles_own_distinct_names_inside_their_flatpak_namespace() {
+        let name = election_name(b"/tmp/demo", FLATPAK_ID);
+        assert_eq!(
+            name,
+            "io.github.voltkraft.immich-folder-watch.Prototype.pb586f966ebdc4713"
+        );
+        assert!(zbus::names::WellKnownName::try_from(name.as_str()).is_ok());
+        assert_ne!(name, election_name(b"/tmp/another", FLATPAK_ID));
+    }
 }
