@@ -8,6 +8,13 @@ desktop uses Vulkan and has been exercised in a native x64 GNOME Wayland
 session. Use a private test account on an isolated Immich server and synthetic
 media. Each platform archive includes the third-party notices.
 
+The local GNOME x64 Flatpak uses the same application ID as the shipping
+.NET Flatpak and runs the Rust editor and worker inside the sandbox. Use
+a fresh GNOME test account or VM with Freedesktop Platform 26.08 for this
+package. Choose test folders through the Documents portal. See the
+[local Flatpak procedure](../../tools/rust-qa/prototype/flatpak/README.md)
+for installation, updates and removal.
+
 On a fresh Windows system the starter checks for the x64 Microsoft Visual
 C++ v14 runtime. If it is missing, choose **OK** to open Microsoft's
 download page or **Cancel** to quit. Install the x64 Redistributable,

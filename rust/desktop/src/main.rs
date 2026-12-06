@@ -127,9 +127,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             break;
         }
         let mut options = eframe::NativeOptions {
-            viewport: egui::ViewportBuilder::default()
-                .with_title("Immich Folder Watch")
-                .with_app_id("immich-folder-watch-prototype")
+            viewport: window::viewport()
                 .with_inner_size([820., 630.])
                 .with_min_inner_size([420., 350.]),
             persist_window: false,

@@ -83,10 +83,7 @@ fn retry_dialog(
 
 fn dialog_options(size: [f32; 2]) -> eframe::NativeOptions {
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("Immich Folder Watch")
-            .with_app_id("immich-folder-watch-prototype")
-            .with_inner_size(size),
+        viewport: crate::window::viewport().with_inner_size(size),
         persist_window: false,
         ..Default::default()
     };

@@ -3,6 +3,16 @@ use crate::app::App;
 use eframe::egui;
 use std::{cell::RefCell, rc::Rc};
 
+pub(crate) fn viewport() -> egui::ViewportBuilder {
+    #[cfg(target_os = "linux")]
+    let app_id = crate::platform_linux::desktop_app_id();
+    #[cfg(windows)]
+    let app_id = "immich-folder-watch-prototype";
+    egui::ViewportBuilder::default()
+        .with_title("Immich Folder Watch")
+        .with_app_id(app_id)
+}
+
 pub(crate) struct Window(pub(crate) Rc<RefCell<App>>, pub(crate) bool);
 impl eframe::App for Window {
     fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
