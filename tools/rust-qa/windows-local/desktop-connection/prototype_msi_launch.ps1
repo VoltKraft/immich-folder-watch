@@ -1,0 +1,35 @@
+# The disposable machine's fixed provisioning task runs the protected offline builder and installer.
+$ErrorActionPreference = 'Stop'
+$runtime = 'C:\ifw-runtime'
+$code = Join-Path $runtime 'prototype-msi'
+$state = Join-Path $runtime 'msi-state'
+if ($env:COMPUTERNAME -ine 'IFW-DESKTOP-QA' -or
+    [Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne 'S-1-5-18' -or
+    (Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'").VolumeName -cne 'IFWDesktop') {
+    throw 'Expected the isolated Windows desktop provisioning identity.'
+}
+try {
+    New-Item -Path $state -ItemType Directory -ErrorAction Stop | Out-Null
+    $python = Join-Path $runtime 'python.exe'
+    $entry = Join-Path $code 'prototype_msi_system.py'
+    if (-not ([IO.File]::Exists($python) -and [IO.File]::Exists($entry))) {
+        throw 'Missing executable or script in the protected provisioning directory.'
+    }
+    $start = [ordered]@{
+        userSid=[Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+        scriptSha256=(Get-FileHash -LiteralPath $entry).Hash.ToLowerInvariant()
+        builderSha256=(Get-FileHash -LiteralPath (Join-Path $code 'build.py')).Hash.ToLowerInvariant()
+        started=[DateTime]::UtcNow.ToString('o')
+    }
+    [IO.File]::WriteAllText((Join-Path $state 'started.json'), ($start | ConvertTo-Json -Compress))
+    $run = Start-Process -FilePath $python -ArgumentList '-X','utf8','-IB',$entry -WorkingDirectory $code -Wait -PassThru `
+        -RedirectStandardOutput (Join-Path $state 'task-output.log') -RedirectStandardError (Join-Path $state 'task-error.log')
+    if ($run.ExitCode -ne 0) {
+        $tail = (Get-Content -LiteralPath (Join-Path $state 'task-error.log') -Tail 16) -join [Environment]::NewLine
+        throw ('MSI provisioning Python exit ' + $run.ExitCode + ' ' + $tail)
+    }
+} catch {
+    $caught = $_.Exception.Message
+    [IO.File]::WriteAllText((Join-Path $runtime 'msi-task-error.txt'), $caught)
+    throw
+}

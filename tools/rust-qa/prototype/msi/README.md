@@ -1,0 +1,85 @@
+# Private Windows x64 prototype MSI
+
+The MSI installs the contents of an approved portable Rust ZIP in
+`%ProgramW6432%\Immich Folder Watch Rust Prototype`. Its Start menu entry
+opens the portable starter. The editor uses the standard user's existing
+Rust profile selection and transfer history. The installer owns its
+program files and Start menu shortcut. The default profile, any explicitly
+selected profile, the .NET donor and the watched folders are outside the
+installer's file list.
+
+The private MSI family uses upgrade code
+`{5CC2816A-E16B-505C-9063-12526ABF607F}`. The isolated upgrade test begins
+with version 0.1.1 from `37e3c37` and updates it with version 0.1.2 from
+`d97ff1e`. The prototype appears as **Immich Folder Watch Rust Prototype
+(x64)** in Installed apps. For a transfer test install the Microsoft x64
+runtime in the disposable guest and use a standard account with synthetic
+media. Use **Quit** before repair, upgrade and removal.
+
+## Build from the portable archive
+
+The builder uses native x64 Python 3.11 or later, Windows Installer and the
+same WiX 6.0.2 SDK and Util NuGet packages as the private MSI transaction
+trial. It checks the NuGet archive hashes before extracting their tools.
+It checks each portable ZIP against its original digest and verifies its
+member set, checksum manifest, three x64 PE executables and their matching
+compiler receipts. ZIP and receipt checks also run on Linux.
+
+```powershell
+python.exe -IB build.py new.zip --check-input
+python.exe -IB build.py old.zip wix.nupkg util.nupkg C:\IFW-MsiBuild\old
+python.exe -IB build.py new.zip wix.nupkg util.nupkg C:\IFW-MsiBuild\new
+```
+
+Use fresh output directories. Each build creates two MSIs from independent
+trees, normalizes Windows Installer's build UUID, summary timestamps and
+compound-file root modification time, then compares the complete files.
+A successful build writes `prototype.msi`
+and `build.json` with the installer and portable payload hashes. A WiX
+failure or unequal builds retain their diagnostics in the output directory.
+
+The local Windows x64 guest produced these SHA-256 digests in two builds
+per version. Extracting each embedded cabinet independently recovered all
+eleven original files from its portable ZIP.
+
+| Private MSI version | Portable revision | MSI SHA-256 |
+|---|---|---|
+| 0.1.1 | `37e3c37` | `2c13d4ee7d4ae65523da971e2b34371574f7538c693124fe5ee83f81b60c8c6c` |
+| 0.1.2 | `d97ff1e` | `ae65980160834a11b2262589028468befdf570cda1c804250e8296b364e195f9` |
+
+## Exercise an installed update
+
+Install the old package on the private Windows desktop. In the standard
+account, open **Immich Folder Watch Rust Prototype** from the Start menu,
+save the synthetic profile and record its SQLite file identity, mappings and
+account time after a transfer. Quit the editor. Remove one installed test
+file, then run Windows Installer repair with the old MSI. Compare the
+repaired file and the rest of the payload with the hashes in its build
+receipt. Reopen through the shortcut and check the same profile.
+
+Quit and install the new MSI. Check the version and product code in
+Installed apps, launch the same shortcut, compare the editor and worker
+images with the new receipt and verify the saved profile and a subsequent
+transfer. After a normal Quit, remove the new product. Check removal of
+its registration, installed files and shortcut, along with retention of
+the user's profile, media and mappings.
+
+The local Server 2025 x64 trial opened the Start menu shortcut as a
+standard user after install, repair and upgrade. Repair restored the
+removed worker. An attempted upgrade while monitoring was active returned
+1603 and the watcher kept running. After Quit the upgrade succeeded. The
+same NTFS database contained three transfer mappings after restart and
+uninstall, with the three original photos and the saved settings intact.
+The host receipt is
+`artifacts/rust/prototype/d97ff1e/checks/windows-prototype-msi-3/verified.json`.
+
+If **Start at login** is enabled, turn it off in the editor's Settings
+before uninstalling. To keep starting at login from a portable replacement,
+open that replacement once with the same profile after uninstalling. The
+user's Startup shortcut can still point to the removed executable in
+Program Files until the editor updates it. The MSI removes its own Start
+menu entry.
+
+The production-family cutover has separate requirements for retiring
+active .NET writers and admitting the new installed writer after commit.
+[Existing Windows transaction evidence](../../instance/cross-session/transaction/image-sharing.md).

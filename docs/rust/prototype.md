@@ -15,6 +15,14 @@ package. Choose test folders through the Documents portal. See the
 [local Flatpak procedure](../../tools/rust-qa/prototype/flatpak/README.md)
 for installation, updates and removal.
 
+On a private Windows x64 test system you can also install the local Rust
+MSI and open **Immich Folder Watch Rust Prototype** from the Start menu.
+Quit the application before an MSI update. Turn off login startup before
+removing the installed app, or open its portable replacement once with the
+same profile. The package uses its own product family. See the
+[MSI test instructions](../../tools/rust-qa/prototype/msi/README.md)
+and [local package checksums](../status.md#private-windows-x64-installer).
+
 On a fresh Windows system the starter checks for the x64 Microsoft Visual
 C++ v14 runtime. If it is missing, choose **OK** to open Microsoft's
 download page or **Cancel** to quit. Install the x64 Redistributable,

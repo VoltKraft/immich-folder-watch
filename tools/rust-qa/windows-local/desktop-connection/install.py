@@ -68,7 +68,7 @@ GUIDED_STAGES = {
     'guided-return': ('install', 'remove', 'reinstall'),
     'guided-repeat': ('install', 'remove', 'reinstall', 'remove-again'),
 }
-DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https', 'real-immich-video', 'offline-connection')
+DEFERRED_OBSERVERS = (*GUIDED_STAGES, 'three-folders', 'real-immich-https', 'real-immich-video', 'offline-connection', 'prototype-msi')
 FIRST_LAUNCH = ('real-immich', 'real-immich-https')
 
 
@@ -108,6 +108,16 @@ def answer(seed, compact, standard=None):
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False):
     files = {}
+    if trial == 'prototype-msi':
+        names = {name: HERE/name for name in ('prototype_msi_user.py', 'prototype_msi_user.ps1')}
+        names['worker_flow.py'] = QA/'worker_flow.py'
+        names['launch_controls.ps1'] = QA/'shipping-handover/windows/launch_controls.ps1'
+        for name, src in names.items():
+            dest = job/name
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, dest)
+            files[name] = bootstrap.digest(dest)
+        return files
     if trial == 'offline-connection':
         names = ('worker_flow.py', 'windows_editor.py', 'upload_new_stop.py', 'offline_connection_check.py',
                  'shipping-handover/windows/launch_controls.ps1')
@@ -318,7 +328,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -331,6 +341,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     if portable:
         runtime = runpy.run_path(str(HERE/'runtime_disc.py'))
         runtime['stage_seed'](seed, portable[2])
+    if prototype_msi:
+        old, sdk, extension, redist = prototype_msi
+        runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
+        msi_inputs = runpy.run_path(str(HERE/'prototype_msi_disc.py'))['stage'](root, seed, package, old, sdk, extension)
     if space_control or first_start_control:
         volume = runpy.run_path(str(HERE/'hot_space.py'))['create'](root)
         write_json(seed/'hot-space.json', volume)
@@ -384,6 +398,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if prototype_msi:
+        inputs['msiBuildInputs'] = msi_inputs
     if portable:
         key = 'portableUpdate' if portable_update else 'runtimeControl'
         inputs[key] = runtime['stage_packages'](job, portable, package, receipt, files, update=bool(portable_update))
@@ -499,6 +515,9 @@ def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=Fals
         rate = ',baudbase=9216000' if trial == 'real-immich-video' else ''
         args.extend(['-chardev', 'socket,id=immich,path=immich.sock,server=on,wait=off',
                      '-device', 'isa-serial,index=2,irq=5,chardev=immich'+rate])
+    if trial == 'prototype-msi':
+        args.extend(['-drive', 'if=none,id=msi-results,format=raw,cache=writethrough,file=msi-results.fat',
+                     '-device', 'usb-storage,id=msi-usb,drive=msi-results,removable=on'])
     if trial == 'real-immich-video':
         args.extend(['-drive', 'if=none,id=video-slot,format=raw,cache=writethrough,file=video-slot.fat',
                      '-device', 'usb-storage,id=video-usb,drive=video-slot,removable=on'])
@@ -596,6 +615,8 @@ def validate_result(inputs, desktop, result):
             or not desktop['session'] or not desktop['explorer']
             or not desktop['preparationMediumAbsent'] or not desktop['logonCleanup']):
         raise RuntimeError('Guest identity or runtime inputs do not match the pinned trial.')
+    if inputs['trial'] == 'prototype-msi':
+        runpy.run_path(str(HERE/'prototype_msi_user.py'))['verify'](inputs, desktop, result)
     if inputs['trial'] == 'desktop-consumer':
         observer = runpy.run_path(str(REPO/'tools/rust-qa/desktop-consumer/windows_trial.py'))
         observer['verify'](result, inputs)
@@ -715,7 +736,7 @@ def save_result(output, inputs, stats, details):
     combined_membership = inputs['trial']=='guided-handover' and 'membershipControl' in inputs
     if ('firstStartControl' in inputs or 'batchControl' in inputs or 'albumControl' in inputs or 'syncInventoryControl' in inputs or 'hotJournalControl' in inputs or combined_membership or inputs['trial'] in
             ('three-folders', 'real-immich-https', 'real-immich-video', 'guided-return', 'desktop-consumer',
-             'offline-membership', 'membership-interruption', 'offline-connection')):
+             'offline-membership', 'membership-interruption', 'offline-connection', 'prototype-msi')):
         original = output/'native-com1-result.json'
         original.write_bytes(payload)
         stats['nativeDesktopSha256'] = bootstrap.digest(original)
@@ -1180,6 +1201,8 @@ def main():
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
     controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--prototype-msi-inputs', nargs=4, type=Path, metavar=('OLD_ZIP','WIX','UTIL','VC_REDIST'),
+                          help='Compare two locally built private prototype MSIs on the disposable desktop.')
     controls.add_argument('--portable-update-from', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
                           help='Open a relocated portable update and start the same profile from its Windows login shortcut.')
     controls.add_argument('--runtime-control', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
@@ -1207,6 +1230,8 @@ def main():
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
     portable = args.runtime_control or args.portable_update_from
+    if bool(args.prototype_msi_inputs) != (args.trial == 'prototype-msi'):
+        parser.error('Use --prototype-msi-inputs with --trial prototype-msi.')
     if portable and args.trial != 'three-folders':
         parser.error('The portable package controls require the three-folder desktop trial.')
     if bool(args.video) != (args.trial == 'real-immich-video'):
@@ -1272,6 +1297,8 @@ def main():
                     with zipfile.ZipFile(old_zip) as previous_zip, zipfile.ZipFile(args.package) as current_zip:
                         staging += 2*(redist.stat().st_size + sum(inf.file_size for inf in previous_zip.infolist())
                                       + sum(inf.file_size for inf in current_zip.infolist()) - application)
+                if args.prototype_msi_inputs:
+                    staging += 160*MIB + 2*(args.package.stat().st_size + sum(p.stat().st_size for p in args.prototype_msi_inputs))
                 if args.consumer_build:
                     staging += 2*(args.consumer_build/'job-notebook.exe').stat().st_size
                 if args.trial in GUIDED_STAGES:
@@ -1294,7 +1321,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -1309,8 +1336,15 @@ def main():
                 from encrypted_disk import encrypted_disk
                 stats['encryptedDisk'] = {}
                 backing = encrypted_disk(root,stats['encryptedDisk'])
-            with backing as backend:
-                observe(root,output,iso,inputs,stats,requested,backend,console_login)
+            try:
+                with backing as backend:
+                    observe(root,output,iso,inputs,stats,requested,backend,console_login)
+            finally:
+                if args.prototype_msi_inputs:
+                    media = runpy.run_path(str(HERE/'prototype_msi_disc.py'))
+                    media['retrieve'](root, output, stats.get('uiResultAccepted', False))
+                    if stats.get('uiResultAccepted'):
+                        stats['msiResults'] = media['verify_native_outputs'](output/'installer', inputs)
             if args.album_control and not stats.get('albumComparisonAccepted'):
                 raise RuntimeError('The desktop did not return both verified album-directory results.')
             if args.sync_inventory_control and not stats.get('inventoryComparisonAccepted'):

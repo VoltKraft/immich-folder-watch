@@ -589,3 +589,39 @@ the error, file sizes and NTFS identities, releases the space and opens the
 candidate profile twice in the ordinary Windows editor. Compare its visible
 empty folder list, one new upload and the saved history on the next scan.
 The former worker's unfinished profile is retained during both refusal checks.
+
+## Installing and updating the private x64 prototype MSI
+
+The fixture builds the 0.1.1 and 0.1.2 installers from the verified Windows
+portable packages for `37e3c37` and `d97ff1e`. It uses the two offline WiX
+6.0.2 packages and the verified Microsoft x64 Visual C++ Redistributable.
+The guest has 2048 MiB RAM. Its standard user runs both versions from the
+all-users Start Menu shortcut against a loopback HTTP test peer.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$new_package" "$new_package_receipt" "$new_evidence" \
+  --trial prototype-msi --storage encrypted-local --guest-ram-mib 2048 \
+  --prototype-msi-inputs "$old_package" "$wix_sdk_nupkg" "$wix_util_nupkg" "$vc_redist"
+```
+
+As in the other deferred desktop trials, create `load-observer` in the
+reported private scratch directory once `desktop-ready.json` exists.
+The build inputs are provisioned in the administrator-owned runtime.
+The observer DVD supplies the standard-user scripts. A fixed SYSTEM task
+runs install, repairs a deliberately removed worker, tries to upgrade with
+the old watcher running, then upgrades after Quit and removes the package.
+The standard account checks three synthetic uploads, existing mappings, file
+identities and its saved profile across these actions and a second launch.
+
+After shutdown, `installer/{old,new}/` holds each MSI, its two compiler logs
+and its build receipt. The five native Windows Installer logs and their
+operation receipts are in `installer/`. The interactive observations are
+in `native-com1-result.json`. Check `installation.json` for the RAM, shutdown
+event, storage cleanup and overall result. The private prototype MSIs use
+their own product and upgrade identifiers.
+
+Run `python3 -B tools/rust-qa/windows-local/desktop-connection/prototype_msi_disc.py "$new_evidence"`
+after shutdown. It reads both MSI cabinets using 7-Zip, checks all contained
+file digests, compares the SYSTEM receipts with the standard user's copies
+and records the released VM slot in `verified.json`.

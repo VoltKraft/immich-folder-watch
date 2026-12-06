@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Import the current user's .NET profile from the Rust desktop. The first-launch dialog shows the source and destination and asks before copying settings and synchronization history.
 - Import the current user's retired .NET MSI or Flatpak profile into a private writable Rust prototype profile, retaining settings, synchronization history and committed SQLite WAL data.
 - After a local Rust Flatpak update, show the retained .NET profile directory and explain how to open it with the portable application.
+- Add a private x64 Windows Installer package for installing, repairing and upgrading the Rust prototype in a test account.
 
 - Run the Rust desktop prototype from a local archive on Windows x64 and GNOME Linux x64. The native editor and worker support all three sync modes, album changes, connection checks, background operation, per-user startup and transfer history in a separate test profile.
 - Show server connectivity, the last successful transfer time and the queue count in the Rust desktop tray while the editor is closed.

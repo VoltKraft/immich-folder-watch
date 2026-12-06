@@ -50,6 +50,15 @@ try {
         $vc = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument $arguments
         Register-ScheduledTask -TaskName IFWDesktopVcRuntime -Action $vc -Trigger $logon -Principal $system | Out-Null
     }
+    $prototype = Join-Path $PSScriptRoot 'prototype-msi'
+    if ([IO.Directory]::Exists($prototype)) {
+        Copy-Item -LiteralPath $prototype -Destination $runtime -Recurse
+        $launcher = Join-Path $runtime 'prototype-msi\prototype_msi_launch.ps1'
+        if (-not [IO.File]::Exists($launcher)) { throw 'Private MSI provisioning launcher was not staged.' }
+        $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\prototype-msi\prototype_msi_launch.ps1'
+        $build = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument $arguments -WorkingDirectory $runtime
+        Register-ScheduledTask -TaskName IFWPrototypeInstaller -Action $build -Trigger $logon -Principal $system | Out-Null
+    }
     if ($handover) {
         Copy-Item (Join-Path $PSScriptRoot 'shipping_msi.ps1') $runtime
         & 'C:\ifw-runtime\shipping_msi.ps1' -Operation install

@@ -139,6 +139,14 @@ process. The separate explicit profile and the retired WPF donor retained
 their own data.
 [Source, package hashes and native receipts](../status.md#opening-the-imported-profile-from-the-normal-desktop-launcher).
 
+### Private Windows x64 MSI
+
+The [private Windows MSI lifecycle](../status.md#private-windows-x64-installer)
+contributed x64 installer evidence for a separate Rust product family.
+The installed binaries, repair, refusal during live monitoring, completed
+upgrade and ordinary removal were observed on the local Server 2025 guest.
+Its standard-user profile retained three uploads and its account time.
+
 ### Installed Rust desktop on GNOME x64
 
 The private `a99869d` Flatpak update started the ordinary Rust editor and

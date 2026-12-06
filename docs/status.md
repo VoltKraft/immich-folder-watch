@@ -2,6 +2,46 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Private Windows x64 installer
+
+The [private MSI](../tools/rust-qa/prototype/msi/README.md) packages the
+tested portable ZIP under its own Windows Installer product family. The
+test pair uses versions 0.1.1 (`37e3c37`) and 0.1.2 (`d97ff1e`).
+The first local guest reached the standard user's desktop but the MSI build
+never began. The next guest recorded the SYSTEM account identity in its
+German OEM encoding. Reading its SID from the original output fixed the
+provisioning check.
+
+The two native builds of the older MSI then differed in four bytes of the
+root directory timestamp in the compound file. All 27 internal streams
+were identical. Normalizing the timestamp in each original file produced
+SHA-256 `474410c5f34979cc6e5c1098614fb8c7f599fef22a7593ebd9362ca25f1d45cf`.
+See `d97ff1e/checks/windows-prototype-msi-2/compiler-diagnostic/root-time-verification.json`.
+
+The third local Server 2025 x64 guest built each corrected MSI twice with
+identical bytes. All eleven cabinet members matched their source ZIP in
+each version. A standard user opened the desktop from its installed Start
+menu entry. Windows Installer repaired the removed worker. Updating while
+the editor and watcher were open returned 1603 and the original processes
+continued. After **Quit**, the update succeeded. The new Start menu launch
+used the updated binaries with the same profile. Three different uploads
+occurred once each. Ordinary uninstall removed the product registration,
+installed files and Start menu shortcut. The original files, mappings,
+database identity and account time remained available. The 2 GiB guest
+shut down normally.
+
+| Private MSI | SHA-256 |
+| --- | --- |
+| 0.1.1 | `2c13d4ee7d4ae65523da971e2b34371574f7538c693124fe5ee83f81b60c8c6c` |
+| 0.1.2 | `ae65980160834a11b2262589028468befdf570cda1c804250e8296b364e195f9` |
+
+Both installer files are under
+`artifacts/rust/prototype/d97ff1e/checks/windows-prototype-msi-3/installer`,
+in the `old` and `new` directories. The combined check is
+`d97ff1e/checks/windows-prototype-msi-3/verified.json`, SHA-256
+`43d4e6477d1de048250596d7dced23d41d6a62e5a82b7210e24560eefca05294`.
+A production upgrade of the shipping .NET MSI remains a separate gate.
+
 ### Windows short temporary paths and literal source names
 
 The local 2 GiB Server 2025 x64 guest ran the application library under
