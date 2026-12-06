@@ -1,8 +1,8 @@
 {
   "rust/Cargo.toml": "73213eabb256603ef2871e2557d05de5c9813dc9549a53748d6f3e2ee2b27d27",
   "rust/crates/safe-fs/Cargo.toml": "43d4b45c895966202490d387dcc9a2e1d720c6afc52db67c2bb6d253bd67eb86",
-  "rust/crates/safe-fs/src/legacy_config_path.rs": "b2fdc498364ad29808cee71b38bb7b0ecbd1c7c43b3f10812c4689e7de4f4683",
-  "rust/crates/safe-fs/src/lib.rs": "658b5bf4eb89c10b1798ccae75a3f6d4512822cdb8a1d53f7f631f64620a90ed",
+  "rust/crates/safe-fs/src/legacy_config_path.rs": "0a365e0f50ad3f14a54898f1f9eeb5918adecaeec3d889a958c87b73b03bbc38",
+  "rust/crates/safe-fs/src/lib.rs": "072455b2cf2358c666f94893999f13eda0addf450e24dccc7d590bdcd8da1677",
   "rust/crates/safe-fs/src/linux.rs": "4dc5ce9a6f114d05e255136ef378eb78076f02b539ea38f4659fdc12e49e887c",
   "rust/crates/safe-fs/src/staging.rs": "a0e734aef121285660273a72db377646f2f4926aee859b1dd155d15db54fc7c0",
   "rust/crates/safe-fs/src/unlink.rs": "3363e643f1961ea3721ec78774bdcc9139d4ca01e5b6e69aa051742896453294",
