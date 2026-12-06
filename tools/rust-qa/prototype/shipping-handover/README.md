@@ -228,6 +228,19 @@ bwrap --unshare-user --unshare-pid --die-with-parent --ro-bind / / \
 
 ### Switching a running Flatpak deployment
 
+Use `linux.py WORKER --installed-flatpak BUNDLE --output NEW_DIRECTORY`
+to update the signed deployment to the complete local Rust Flatpak in a
+private installation. The fixture checks the installed executable hashes,
+the original signed app's deployment lock and the retained database. It
+then restores the signed commit and verifies its next upload against a
+loopback API peer. The package and worker must share the same build receipt.
+
+Add `--portable-after-update` to uninstall the updated Flatpak while keeping
+its data and confirm the import with the portable worker. Place the matching
+portable editor alongside the worker. Two GNOME sessions upload one new
+original and reopen its mapping. The worker exports the verified pair for
+the signed desktop, which must retain both mappings and upload a third photo.
+
 To follow the shipping-created database through both the update and the return to 3.0.4, use the [same-profile procedure](same-profile.md). It checks the second transfer in the returned WAL.
 
 ```sh

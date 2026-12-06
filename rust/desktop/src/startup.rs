@@ -190,8 +190,11 @@ impl eframe::App for ImportDialog {
         let text = |s| crate::language::text(self.german, s);
         egui::CentralPanel::default().show(ui, |ui| {
             let resume = self.offer.as_ref().is_some_and(|offer| offer.resume);
+            let portable = self.offer.as_ref().is_some_and(|offer| offer.requires_portable);
             let previous = self.offer.as_ref().and_then(|offer| offer.previous_destination.as_ref());
-            let (title, confirm) = if resume {
+            let (title, confirm) = if portable {
+                ("Open your .NET profile in the portable application", "")
+            } else if resume {
                 ("Finish your .NET profile import?", "Finish import")
             } else if previous.is_some() {
                 ("Import the updated .NET profile?", "Import updated profile")
@@ -204,24 +207,30 @@ impl eframe::App for ImportDialog {
                 if let Some(offer) = &self.offer {
                     ui.label(text("Existing .NET profile"));
                     ui.label(offer.source.display().to_string());
-                    if let Some(previous) = previous {
-                        ui.label(text("Previous Rust profile"));
-                        ui.label(previous.display().to_string());
-                    }
-                    ui.label(text("Rust profile destination"));
-                    ui.label(offer.destination.display().to_string());
-                    ui.add_space(8.);
-                    ui.label(text(if previous.is_some() {
-                        "Continue if the .NET profile contains the sync history you want to use. Quit and uninstall the .NET app, keeping its data. Rust will start monitoring its folders. Your previous Rust settings, history and backups stay in the folder shown above."
+                    if portable {
+                        ui.add_space(8.);
+                        ui.label(text("Quit Immich Folder Watch in all sessions and uninstall the Flatpak, keeping its app data. Open the portable Rust application and choose Import profile."));
                     } else {
-                        "Quit the .NET app in all sessions and uninstall it, keeping its app data. Rust will open a writable copy of its settings and sync history and monitor its configured folders."
-                    }));
+                        if let Some(previous) = previous {
+                            ui.label(text("Previous Rust profile"));
+                            ui.label(previous.display().to_string());
+                        }
+                        ui.label(text("Rust profile destination"));
+                        ui.label(offer.destination.display().to_string());
+                        ui.add_space(8.);
+                        ui.label(text(if previous.is_some() {
+                            "Continue if the .NET profile contains the sync history you want to use. Quit and uninstall the .NET app, keeping its data. Rust will start monitoring its folders. Your previous Rust settings, history and backups stay in the folder shown above."
+                        } else {
+                            "Quit the .NET app in all sessions and uninstall it, keeping its app data. Rust will open a writable copy of its settings and sync history and monitor its configured folders."
+                        }));
+                    }
                 }
                 if let Some(error) = &self.detail { ui.colored_label(ui.visuals().error_fg_color, error); }
             });
             if self.progress.pending.is_some() { ui.spinner(); ui.label(text("Importing profile…")); }
             ui.available_ui(self.progress.pending.is_none(), |ui| ui.horizontal_wrapped(|ui| {
                 if let Some(offer) = &self.offer
+                    && !offer.requires_portable
                     && ui.button(text(confirm)).clicked() {
                     let (send, receive) = mpsc::channel();
                     let offer = offer.clone();

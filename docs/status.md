@@ -51,6 +51,23 @@ checks each passed on the local Windows x64 VM. See
 
 ### Install the Rust desktop as a GNOME Flatpak
 
+Updating the signed 3.0.4 deployment to the actual `d97ff1e` Rust bundle
+retained the original .NET profile. The installed worker found the source,
+but confirming the import returned `No such file or directory`. The sandbox
+lacks the host Flatpak CLI used to verify retirement. Rolling back to the
+original signed commit reopened the same database inode and transfer time.
+The restored .NET desktop uploaded only the next test photo.
+See `d97ff1e/flatpak-linux-x64/shipping-update-control/result.json`.
+
+A second trial uninstalled the updated Flatpak with its user data intact.
+The portable worker waited for the old Flatpak instances to disappear and
+imported the original profile. Two GNOME sessions opened this copy. Rust
+uploaded one new photo and exported a verified pair for .NET. The restored
+signed desktop reopened both asset IDs and uploaded a third photo. The
+loopback API peer counted one upload per photo across the round trip.
+See `d97ff1e/flatpak-linux-x64/shipping-update-control-3/result.json`
+(SHA-256 `1cc010e30619cf6bf9a90eaaab5185fe926a16398fd561a197c90a57ee85645b`).
+
 The local x86_64 bundle contains both Rust executables, the project
 license, the reviewed third-party notices and the desktop entry and icon.
 It uses the shipping application ID and Freedesktop Platform 26.08 with

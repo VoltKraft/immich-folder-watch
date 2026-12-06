@@ -39,7 +39,7 @@ def main():
             display, report['xserver'] = private_session(services)
             report['launchBus'] = start_launch_bus(services, Gio.bus_get_sync(Gio.BusType.SESSION))
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS
-            if pins.get('deploymentSwitch') or pins.get('sameProfile'):
+            if pins.get('deploymentSwitch') or pins.get('sameProfile') or pins.get('installedFlatpak'):
                 import deployment_switch
                 deployment_switch.install_original()
             else:
@@ -75,7 +75,10 @@ def main():
                         assert session['exit'] == 0
                 wait_for(lambda: not output(['flatpak', 'ps', '--columns=application']), 5, 'Flatpak instance survived Quit')
             try:
-                if pins.get('sameProfile'):
+                if pins.get('installedFlatpak'):
+                    from installed_flatpak import trial as installed_trial
+                    installed_trial(root, profile, launch, exe, pins, report)
+                elif pins.get('sameProfile'):
                     from same_profile import trial as same_profile_trial
                     report['sameProfile'] = same_profile_trial(root, profile, launch, exe, pins, report)
                 elif pins.get('deploymentSwitch'):

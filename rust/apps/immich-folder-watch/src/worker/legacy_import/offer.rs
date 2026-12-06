@@ -213,6 +213,10 @@ pub(crate) fn discover() -> Result<Option<Value>> {
     let mut result = json!({"path":path, "selection":selection, "importOffer":{
         "source":shipping, "destination":destination, "token":token, "resume":resume
     }});
+    #[cfg(target_os = "linux")]
+    if linux::inside_flatpak()? {
+        result["importOffer"]["requiresPortable"] = json!(true);
+    }
     if let Some(previous) = previous {
         result["importOffer"]["previousDestination"] = previous;
     }

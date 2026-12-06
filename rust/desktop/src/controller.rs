@@ -146,6 +146,7 @@ pub(crate) struct ImportOffer {
     pub destination: PathBuf,
     pub previous_destination: Option<PathBuf>,
     pub resume: bool,
+    pub requires_portable: bool,
     token: String,
 }
 
@@ -184,6 +185,11 @@ impl ImportOffer {
             destination,
             previous_destination,
             resume: value["resume"].as_bool().ok_or("Invalid import offer")?,
+            requires_portable: value
+                .get("requiresPortable")
+                .map(|value| value.as_bool().ok_or("Invalid portable import instruction"))
+                .transpose()?
+                .unwrap_or(false),
             token: confirmed_token(&value["token"])?,
         })
     }
@@ -748,12 +754,14 @@ mod tests {
             "source":parent.join("shipping"), "destination":parent.join("next"),
             "resume":false, "token":"7".repeat(64)
         });
-        assert!(
-            ImportOffer::read(&offer)
-                .unwrap()
-                .previous_destination
-                .is_none()
-        );
+        let fresh = ImportOffer::read(&offer).unwrap();
+        assert!(fresh.previous_destination.is_none());
+        assert!(!fresh.requires_portable);
+        offer["requiresPortable"] = serde_json::json!(true);
+        assert!(ImportOffer::read(&offer).unwrap().requires_portable);
+        offer["requiresPortable"] = serde_json::json!("true");
+        assert!(ImportOffer::read(&offer).is_err());
+        offer.as_object_mut().unwrap().remove("requiresPortable");
         offer["previousDestination"] = serde_json::json!(previous);
         assert_eq!(
             ImportOffer::read(&offer).unwrap().previous_destination,

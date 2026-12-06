@@ -677,6 +677,13 @@ receipt and choose **Try again**. An interrupted import can be resumed with
 the original import command. Use `--profile DIRECTORY` to open a separate
 test profile explicitly.
 
+If you already applied the test Rust Flatpak over the .NET Flatpak, quit
+Immich Folder Watch in every session. Uninstall the Flatpak and keep its
+application data. Open the portable Rust application and confirm the import
+from the displayed .NET directory. The portable worker checks that the
+Flatpak has finished exiting before it copies the saved profile. If the
+check still finds the application just after uninstall, retry once it exits.
+
 Older login entries recorded the profile path. To bind an existing entry to
 the identity of this import, turn **Start in background at login** off and on
 once in the imported profile.

@@ -33,7 +33,7 @@ def run(args):
     worker = args.worker.resolve(strict=True)
     reader_mounts = []
     reader_pins = {}
-    deployment_test = args.deployment_switch or args.same_profile
+    deployment_test = args.deployment_switch or args.same_profile or args.installed_flatpak
     if not deployment_test and not args.album_poll and not args.import_profile:
         dotnet, reader = (p.resolve(strict=True) for p in (args.dotnet, args.reader))
         reader_pins = dict(readerSha256=sha(reader), dotnetSha256=sha(dotnet))
@@ -44,6 +44,25 @@ def run(args):
         test_sources += [HERE / 'deployment_switch.py', HERE / 'deployment_lock.py', HERE.parent / 'worker_flow.py']
     if args.same_profile:
         test_sources.append(HERE / 'same_profile.py')
+    if args.installed_flatpak:
+        candidate = args.installed_flatpak.resolve(strict=True)
+        receipt = json.loads(candidate.with_name('build.json').read_bytes())
+        if (receipt['ref'] != 'app/io.github.voltkraft.immich-folder-watch/x86_64/master'
+                or sha(candidate) != receipt['bundleSha256']
+                or sha(worker) != receipt['files']['bin/immich-folder-watch-worker']):
+            raise ValueError('The installed Rust bundle and worker must match their build receipt')
+        reader_pins['installedFlatpak'] = receipt
+        reader_mounts.append((candidate, '/candidate.flatpak'))
+        test_sources.extend([HERE / 'same_profile.py', HERE / 'installed_flatpak.py'])
+        if args.portable_after_update:
+            desktop = worker.with_name('immich-folder-watch')
+            if sha(desktop) != receipt['files']['bin/immich-folder-watch']:
+                raise ValueError('The portable editor must match the installed Rust bundle')
+            reader_pins['portableAfterUpdate'] = True
+            reader_mounts += [(desktop, '/portable/immich-folder-watch'), (worker, '/portable/immich-folder-watch-worker'),
+                              (QA / 'gui', '/gui-qa')]
+            test_sources += [HERE / name for name in ('import_profile.py', 'import_flush.py', 'import_desktop.py')]
+            test_sources += [QA / 'gui/desktop_input.py', QA / 'gui/native.py']
     if args.album_poll:
         test_sources.append(HERE / 'album_poll.py')
     if args.import_profile:
@@ -129,6 +148,7 @@ if __name__ == '__main__':
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument('--deployment-switch', action='store_true', help='observe competing deployment locks during a private same-ID Flatpak update')
     operation.add_argument('--same-profile', action='store_true', help='resume and return an original shipping database across a private Flatpak update')
+    operation.add_argument('--installed-flatpak', type=Path, help='check the actual packaged successor and returned signed desktop on a private same-ID update')
     operation.add_argument('--album-poll', action='store_true', help='time a remote album download with the original shipping desktop')
     operation.add_argument('--import-profile', type=Path, metavar='DESKTOP',
                            help='import a retired 3.0.4 profile and start the supplied Rust desktop twice under GNOME')
@@ -142,6 +162,8 @@ if __name__ == '__main__':
                         help='upload in the returned .NET desktop and review its newer generation in the ordinary Rust editor')
     parser.add_argument('--desktop-export', action='store_true',
                         help='prepare the return copy in the GNOME editor and consume it in the signed .NET desktop')
+    parser.add_argument('--portable-after-update', action='store_true',
+                        help='retain the updated Flatpak data and take it through portable GNOME and back to the signed application')
     parser.add_argument('--legacy-stage-worker', type=Path,
                         help='also resume an unpublished import created by the original 52b44ec package')
     parser.add_argument('worker', type=Path)
@@ -149,10 +171,12 @@ if __name__ == '__main__':
     parser.add_argument('--dotnet', type=Path)
     parser.add_argument('--reader', type=Path)
     args = parser.parse_args()
+    if args.portable_after_update and not args.installed_flatpak:
+        parser.error('--portable-after-update requires --installed-flatpak BUNDLE')
     if args.legacy_stage_worker and not args.guided_import:
         parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:
         parser.error('the import test options require --import-profile DESKTOP')
-    if not (args.deployment_switch or args.same_profile or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
+    if not (args.deployment_switch or args.same_profile or args.installed_flatpak or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
         parser.error('The writable shipping handover requires --dotnet and --reader')
     run(args)

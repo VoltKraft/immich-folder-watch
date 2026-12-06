@@ -98,6 +98,12 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Server unreachable" => "Server nicht erreichbar",
         "Use default log directory" => "Standard-Protokollordner verwenden",
         "Import your .NET profile?" => "Vorhandenes .NET-Profil übernehmen?",
+        "Open your .NET profile in the portable application" => {
+            "Ihr .NET-Profil in der portablen Anwendung öffnen"
+        }
+        "Quit Immich Folder Watch in all sessions and uninstall the Flatpak, keeping its app data. Open the portable Rust application and choose Import profile." => {
+            "Beenden Sie Immich Folder Watch in allen Sitzungen. Deinstallieren Sie das Flatpak und behalten Sie die Anwendungsdaten. Öffnen Sie die portable Rust-Anwendung und wählen Sie „Profil übernehmen“."
+        }
         "Import the updated .NET profile?" => "Aktualisiertes .NET-Profil übernehmen?",
         "Finish your .NET profile import?" => "Übernahme des .NET-Profils abschließen?",
         "Existing .NET profile" => "Vorhandenes .NET-Profil",

@@ -7,6 +7,10 @@ use std::{
 
 const APP: &[u8] = b"io.github.voltkraft.immich-folder-watch";
 
+pub(super) fn inside_flatpak() -> io::Result<bool> {
+    std::path::Path::new("/.flatpak-info").try_exists()
+}
+
 /// Validate from the root down so a different local user cannot swap an ancestor
 /// while SQLite opens files by name. A sticky shared directory can protect a child
 /// owned by the importing user (as with a private test directory under /tmp).
@@ -36,6 +40,11 @@ pub(super) fn trusted_directory(path: &std::path::Path) -> io::Result<()> {
 }
 
 pub(super) fn require_retired() -> io::Result<()> {
+    if inside_flatpak()? {
+        return Err(io::Error::other(
+            "Quit Immich Folder Watch in all sessions and uninstall the Flatpak, keeping its app data. Open the portable Rust application and choose Import profile.",
+        ));
+    }
     for args in [
         &["list", "--app", "--columns=application"][..],
         &["ps", "--columns=application"][..],
