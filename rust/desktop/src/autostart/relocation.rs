@@ -41,10 +41,15 @@ fn update(old: &RetiredEntry, profile: &Path, token: Option<&str>, exe: &Path) -
     } else {
         "immich-folder-watch"
     };
-    if (target.executable == exe && !target.needs_command_repair)
-        || target.executable.file_name() != Some(product.as_ref())
-        || exe.file_name() != Some(product.as_ref())
+    if target.executable != exe
+        && (target.executable.file_name() != Some(product.as_ref())
+            || exe.file_name() != Some(product.as_ref()))
     {
+        return Ok(());
+    }
+    #[cfg(target_os = "linux")]
+    platform::check_login_paths(exe, profile)?;
+    if target.executable == exe && !target.needs_command_repair {
         return Ok(());
     }
     let stage = Stage::new(old)?;
@@ -550,10 +555,39 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
+    fn foreground_refuses_an_ambiguous_login_path_before_touching_the_registration() {
+        let f = Fixture::new();
+        for part in ["photos\\x61", "photos$HOME", "photos`date`"] {
+            let package = f.root.join(part).join("immich-folder-watch");
+            let profile = f.root.join(part);
+            for (from, to, profile) in [
+                (&f.old, &package, &f.profile),
+                (&package, &package, &f.profile),
+                (&f.old, &f.new, &profile),
+                (&f.old, &f.old, &profile),
+            ] {
+                f.put(from, profile, Some(&f.token));
+                let existing = f.observe();
+                let id = existing.checked(|file| Ok(file.identity())).unwrap();
+                let error = update(&existing, profile, Some(&f.token), to).unwrap_err();
+                assert!(
+                    error
+                        .to_string()
+                        .contains("backslash, dollar sign or backtick")
+                );
+                assert_eq!(f.observe().checked(|file| Ok(file.identity())).unwrap(), id);
+                assert_eq!(fs::read(&f.path).unwrap(), existing.bytes.as_ref());
+                f.check_clean();
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
     fn escaped_desktop_paths_are_supported_and_custom_exec_or_hidden_flags_survive() {
         let f = Fixture::new();
         let old = f.root.join("old\\\"`$%").join("immich-folder-watch");
-        let profile = f.root.join("escaped \"\\ $ % profile");
+        let profile = f.root.join("escaped \" = % profile");
         f.put(&old, &profile, None);
         let canonical = fs::read_to_string(&f.path).unwrap();
         assert!(canonical.contains("\nExec=/usr/bin/env -C \""));

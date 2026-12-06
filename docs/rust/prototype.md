@@ -428,6 +428,14 @@ copy was still running, opening the update can bring the old window
 forward while updating the login entry. Use **Quit** to close the old
 copy before opening the new editor. If startup was off, it stays off.
 
+On GNOME the portable package can start at login from folders such as
+`Fotos 50%=Größe`. Keep literal backslashes, dollar signs and backticks
+out of the program and profile paths used for GNOME login startup. GNOME
+and the systemd login service interpret those characters differently.
+If the editor reports this restriction after an update, extract the package
+in a different folder and open it once with the same profile. A profile
+whose own path contains one of these characters can still be opened manually.
+
 The desktop checks the project's stable
 GitHub release once per primary start. Settings lets you repeat the check.
 The version comparison uses the shipping 3.0.4 baseline. A newer stable

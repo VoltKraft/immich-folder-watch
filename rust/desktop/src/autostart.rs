@@ -68,6 +68,20 @@ mod platform {
         portable::registered_target(bytes, profile, token)
     }
 
+    pub(super) fn check_login_paths(exe: &Path, profile: &Path) -> Result<()> {
+        // systemd's generator and GLib unescape these arguments differently.
+        // For example, a literal \x61 can select a different directory.
+        if [exe, profile].iter().any(|path| {
+            path.as_os_str()
+                .as_encoded_bytes()
+                .iter()
+                .any(|byte| matches!(byte, b'\\' | b'$' | b'`'))
+        }) {
+            return Err("GNOME login startup cannot use a backslash, dollar sign or backtick in the application or profile path.".into());
+        }
+        Ok(())
+    }
+
     pub(super) fn write_entry(
         path: &Path,
         exe: &Path,
@@ -394,9 +408,28 @@ mod platform {
         }
 
         pub(super) fn set(profile: &Path, token: Option<&str>, enabled: bool) -> Result<bool> {
-            let path = entry_path()?;
-            let entries = expected_entries(&env::current_exe()?, profile, &[token, None])?;
-            if matches(&path, &entries)? == enabled {
+            set_entry(
+                &entry_path()?,
+                &env::current_exe()?,
+                profile,
+                token,
+                enabled,
+            )
+        }
+
+        fn set_entry(
+            path: &Path,
+            exe: &Path,
+            profile: &Path,
+            token: Option<&str>,
+            enabled: bool,
+        ) -> Result<bool> {
+            let entries = expected_entries(exe, profile, &[token, None])?;
+            let present = matches(path, &entries)?;
+            if enabled {
+                super::check_login_paths(exe, profile)?;
+            }
+            if present == enabled {
                 return Ok(enabled);
             }
             let parent = path.parent().ok_or("Missing startup directory")?;
@@ -416,15 +449,15 @@ mod platform {
                 let publish = (|| -> io::Result<()> {
                     file.write_all(entries[0].as_bytes())?;
                     file.sync_all()?;
-                    fs::hard_link(&staged, &path)
+                    fs::hard_link(&staged, path)
                 })();
                 fs::remove_file(staged)?;
                 publish?;
             } else {
-                fs::remove_file(&path)?;
+                fs::remove_file(path)?;
             }
             fs::File::open(parent)?.sync_all()?;
-            matches(&path, &entries)
+            matches(path, &entries)
         }
 
         #[cfg(test)]
@@ -466,6 +499,43 @@ mod platform {
                             .contains(&unbound)
                     );
                 }
+            }
+
+            #[test]
+            fn refuse_ambiguous_new_login_paths_and_allow_disabling_the_matching_older_entry() {
+                let directory =
+                    env::temp_dir().join(format!("ifw-login-paths-{}", std::process::id()));
+                fs::create_dir(&directory).unwrap();
+                let login = directory.join("startup.desktop");
+                let token = "a".repeat(64);
+                for part in ["photos\\x61", "photos$HOME", "photos`date`"] {
+                    let ordinary = directory.join(EDITOR);
+                    let unusual = directory.join(part).join(EDITOR);
+                    let profile = directory.join("profile");
+                    let unusual_profile = directory.join(part);
+                    for (exe, profile) in [(&unusual, &profile), (&ordinary, &unusual_profile)] {
+                        let set = |enabled| set_entry(&login, exe, profile, Some(&token), enabled);
+                        let entries =
+                            expected_entries(exe, profile, &[Some(&token), None]).unwrap();
+                        assert!(
+                            set(true)
+                                .unwrap_err()
+                                .to_string()
+                                .contains("backslash, dollar sign or backtick")
+                        );
+                        assert!(!matches(&login, &entries).unwrap());
+                        assert_eq!(fs::read_dir(&directory).unwrap().count(), 0);
+                        for old in &entries {
+                            fs::write(&login, old).unwrap();
+                            assert!(matches(&login, &entries).unwrap());
+                            assert!(set(true).is_err());
+                            assert_eq!(fs::read_to_string(&login).unwrap(), *old);
+                            assert!(!set(false).unwrap());
+                            assert!(!login.exists());
+                        }
+                    }
+                }
+                fs::remove_dir(directory).unwrap();
             }
 
             #[test]

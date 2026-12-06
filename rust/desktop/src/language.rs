@@ -305,6 +305,9 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Set up connection" => "Verbindung einrichten",
         "Start in background at login" => "Bei Anmeldung im Hintergrund starten",
         "Login startup" => "Autostart",
+        "GNOME login startup cannot use a backslash, dollar sign or backtick in the application or profile path." => {
+            "Wähle für den GNOME-Autostart Programm- und Profilpfade ohne umgekehrten Schrägstrich, Dollarzeichen oder Backtick."
+        }
         "Previous profile set to start at login" => "Früheres Profil mit Autostarteintrag",
         "Remove previous login entry" => "Früheren Autostarteintrag entfernen",
         "Remove login entry for the previous profile?" => {
