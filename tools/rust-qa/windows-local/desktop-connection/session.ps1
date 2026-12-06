@@ -23,7 +23,6 @@ try {
     }
     $media = @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'CDRom' -and $_.IsReady })
     if ('IFWGUISEED' -in $media.VolumeLabel) { throw 'Provisioning medium still visible.' }
-    $env:PATH = 'C:\ifw-runtime;' + $env:PATH
     $volume = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"
     $runtime = Get-Item 'C:\ifw-runtime\vcruntime140.dll'
     $ready = @{user=$env:USERNAME; sid=$id.User.Value; session=$session; administrator=$false
@@ -53,6 +52,7 @@ try {
     }
     Confirm-Disc $jobs
     $job = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
+    if (-not $job.runtimeControl) { $env:Path = 'C:\ifw-runtime;' + $env:Path }
     $entry = switch ($job.mode) {
         'connection-history' { 'connection_history_ui.py' }
         'real-immich' { 'real_immich_guest.py' }
@@ -70,6 +70,12 @@ try {
     }
     $work = 'C:\ifw-ui'
     Copy-Item (Join-Path $jobs 'app') -Destination $work -Recurse
+    $applicationDirectory = Join-Path $work 'app'
+    if ($job.runtimeControl) {
+        Copy-Item (Join-Path $jobs 'runtime-control') -Destination $work -Recurse
+        $applicationDirectory = Join-Path $work 'Portable application'
+        Move-Item -LiteralPath (Join-Path $work 'app') -Destination $applicationDirectory
+    }
     if ($job.albumControl) {
         Copy-Item (Join-Path $jobs 'album-control') -Destination $work -Recurse
     }
@@ -108,7 +114,7 @@ try {
         $output = Join-Path $work ('result-' + $attempt + '.json')
         $native = [Diagnostics.ProcessStartInfo]::new()
         $native.FileName = 'C:\ifw-runtime\python.exe'
-        $native.Arguments = '-X utf8 -IB "'+$script+'" C:\ifw-ui\app\immich-folder-watch.exe --output "'+$output+'"'
+        $native.Arguments = '-X utf8 -IB "'+$script+'" "'+(Join-Path $applicationDirectory 'immich-folder-watch.exe')+'" --output "'+$output+'"'
         $native.WorkingDirectory = $work
         $native.UseShellExecute = $false
         $native.RedirectStandardOutput = $true

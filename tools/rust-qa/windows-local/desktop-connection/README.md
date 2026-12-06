@@ -2,7 +2,7 @@
 
 The supervisor installs the German Windows Server 2025 x64 Desktop Experience
 evaluation from the supplied ISO in a new private directory on the host's
-`/tmp` tmpfs. The guest has two virtual CPUs, 2048 MiB RAM, a standalone
+`/tmp` tmpfs. The guest has two virtual CPUs, 2048 MiB RAM by default, a standalone
 sparse 42 GiB logical system disk and guest loopback networking. The existing
 [guest slot](../guest_slot.py) covers the entire installation and desktop test.
 
@@ -15,13 +15,18 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence"
 ```
 
+For a trial needing more RAM, add `--guest-ram-mib 3072` or
+`--guest-ram-mib 4096` to that command. The supervisor reserves the selected
+memory before launch and records QEMU's measured base and hot-plugged memory
+in `installation.json`.
+
 The default QCOW2 trial selects image index 2 with compact system files.
 For the [independent desktop check](../../desktop-consumer/README.md), pass
 `--storage encrypted-local` to keep the 42 GiB logical system disk on
 local storage. The supervisor creates an anonymous LUKS-encrypted QCOW2
 file in a new private directory under `/var/tmp` and gives QEMU a fresh key
 through a sealed anonymous file descriptor. This mode requires 51 GiB of
-free local disk space at startup. The guest still has 2048 MiB RAM. Its
+free local disk space at startup. Its
 setup DVD and control sockets stay on tmpfs. The supervisor records disk
 allocation, free host resources and cleanup in `installation.json`.
 
@@ -31,8 +36,8 @@ the nbdkit memory plugin's zstd allocator. This requires a user systemd
 manager with delegated memory, swap and PID controls. The supervisor reads
 the kernel's actual limits before attaching the disk. Its backend service
 has swap disabled and an independent hard physical memory cap of at most
-11.25 GiB. The budget also reserves 4.8 GiB for the host, 2 GiB for the
-guest and 0.75 GiB for QEMU and setup overhead. A separate process checks
+11.25 GiB. The budget also reserves 4.8 GiB for the host, the selected guest
+RAM and 0.75 GiB for QEMU and setup overhead. A separate process checks
 the host every 200 ms and terminates the dedicated guest group below 4.8 GiB
 available host RAM or 3.45 GiB free tmpfs space. Kernel usage, peak,
 memory events and backend teardown are part of the receipt. Use
@@ -56,9 +61,10 @@ adds the embedded runtime's directory to its own PATH for VCRUNTIME140.dll.
 Windows Setup maps the answer file's Users group to the local group on the
 German installation. [Microsoft's LocalAccount group reference](https://learn.microsoft.com/en-us/windows-hardware/customize/desktop/unattend/microsoft-windows-shell-setup-useraccounts-localaccounts-localaccount-group)
 
-The supervisor requires at least 12 GiB available host RAM and a 9 GiB
-scratch-disk budget at launch. It samples available RAM and free tmpfs space
-twice per second. It stops upon reaching 4.65 GiB available RAM or 3.35 GiB
+The tmpfs system-disk modes require the selected guest RAM plus 10 GiB of
+available host RAM and a 9 GiB scratch-disk budget at launch. The supervisor
+samples available RAM and free tmpfs space twice per second. It stops upon
+reaching 4.65 GiB available RAM or 3.35 GiB
 free tmpfs, leaving headroom for the 4.25 GiB and 3 GiB operating reserves.
 The file-size limit also bounds a burst of writes to the system disk. Its
 limit is the smaller of 11.25 GiB and the space available after the tmpfs
@@ -201,7 +207,7 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
 In another terminal, set `scratch` to the private directory printed by the
 supervisor. When the [desktop observer](../../prototype/shipping-handover/windows/three_folders.py)
 is ready, create an empty `load-observer` file in that directory. The host
-hashes the packaged binaries, seven scripts and five local test photos
+hashes the packaged binaries, observer scripts and five local test photos
 and attaches the read-only DVD. The two photos published to the mirror
 are staged separately on the host. Once `inputs.json` records all seven
 photo digests and `observerDiscSha256`, connect the host peer.
@@ -222,6 +228,37 @@ its own directory under `immich`. Compare its six phase receipts and
 `server.json` with the guest's `result.json`. Check the project's container,
 network and volume cleanup in `cleanup.json` and the guest shutdown in
 `installation.json`.
+
+### Portable start on a fresh Windows desktop
+
+Use the Microsoft x64 v14 Redistributable whose SHA-256 is
+`9c02c9ed120f671b900e6b9471d890e3b2414117a7e53f4ae2e855466fa2b7c9`.
+Pass the archived `232be0d` ZIP and its double-build receipt as the control.
+
+```sh
+python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
+  "$windows_iso" "$python_zip" "$windows_package" "$windows_receipt" "$new_evidence" \
+  --trial three-folders --storage encrypted-local \
+  --runtime-control "$previous_zip" "$previous_receipt" "$vc_redist_x64"
+```
+
+Attach the observer and private Immich peer as in the three-folder trial.
+The standard user's product processes inherit the normal Windows PATH.
+The QA account runs its separate Python interpreter by absolute path.
+Both programs from the older ZIP must report loader status `0xc0000135`.
+The new starter must show its native prerequisite dialog and exit when the
+user cancels. Check the private profile path and Downloads directory at this point.
+A second launch selects OK and records the exact Microsoft address if it is
+visible in the default browser or the launcher's fallback dialog.
+The test then requests one installation of the pinned, signed Microsoft file
+from the guest's administrator-owned directory. Windows records its signature,
+exit code and the version and hash of the newly installed system DLL.
+The standard account starts the new launcher twice from a directory with
+spaces. Its first invocation passes a profile path with spaces. On each launch
+the observer identifies the child editor from the starter PID and executable
+path. It records the DLL actually loaded by the editor and each live worker.
+Compare `runtimePrerequisite` and both `sessions` in the guest report with
+the six Immich checkpoints and the shutdown record.
 
 ## Guided switch from installed WPF and return
 
@@ -329,7 +366,7 @@ reported worker revisions and digests, and saves
 
 Run the current Windows x64 package through the second guided import, then
 compare its worker with the double-built `87319f0` package in the same standard
-account. The encrypted local disk keeps the guest at 2048 MiB RAM.
+account. This trial uses the default 2048 MiB of guest RAM.
 
 ```sh
 python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \

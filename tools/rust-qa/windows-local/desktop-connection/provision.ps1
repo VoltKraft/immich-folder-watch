@@ -43,6 +43,13 @@ try {
     $logon = New-ScheduledTaskTrigger -AtLogon -User ($env:COMPUTERNAME+'\ifw-ui')
     Register-ScheduledTask -TaskName IFWDesktopQA -Action $action -Trigger $logon -Principal $principal | Out-Null
     $system = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount
+    if (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'install_vc_runtime.ps1')) {
+        Copy-Item (Join-Path $PSScriptRoot 'VC_redist.x64.exe') $runtime
+        Copy-Item (Join-Path $PSScriptRoot 'install_vc_runtime.ps1') $runtime
+        $arguments = '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File C:\ifw-runtime\install_vc_runtime.ps1'
+        $vc = New-ScheduledTaskAction -Execute 'C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe' -Argument $arguments
+        Register-ScheduledTask -TaskName IFWDesktopVcRuntime -Action $vc -Trigger $logon -Principal $system | Out-Null
+    }
     if ($handover) {
         Copy-Item (Join-Path $PSScriptRoot 'shipping_msi.ps1') $runtime
         & 'C:\ifw-runtime\shipping_msi.ps1' -Operation install

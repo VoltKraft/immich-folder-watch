@@ -191,6 +191,9 @@ compare the server's original and album membership with the NTFS mapping
 before and after relaunch. On a fresh guest, use the
 [disposable Windows desktop and private API peer](tools/rust-qa/windows-local/desktop-connection/README.md#first-launch-with-a-private-immich-server)
 and verify the standard user's result and normal guest shutdown.
+For changes to the [portable Windows starter](tools/rust-qa/windows-local/desktop-connection/README.md#portable-start-on-a-fresh-windows-desktop),
+open the ZIP in the fresh guest before installing the Microsoft x64 runtime.
+Check the dialog, then the ordinary editor, transfers and restart after installation.
 For [source exclusions](tools/rust-qa/prototype/README.md#filename-and-directory-exclusions-from-a-net-profile),
 compare the signed .NET filter with the uploaded bytes and saved rows on both x64 platforms.
 For changes to filter entry in the editor, type comma- and semicolon-separated

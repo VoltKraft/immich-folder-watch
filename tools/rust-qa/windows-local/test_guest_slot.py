@@ -37,7 +37,7 @@ def qmp(path, command):
 
 class GuestSlotTests(unittest.TestCase):
     def test_valid_sizes(self):
-        for size in ("3072M", "3G", "1G", "8M", "256"):
+        for size in ("4096", "4096M", "4G", "3073M", "3072M", "3G", "2G", "1G", "8M", "256"):
             with self.subTest(size=size):
                 guest_slot.validate(["qemu-system-x86_64", "-m", size])
 
@@ -47,7 +47,7 @@ class GuestSlotTests(unittest.TestCase):
                              "-object", "iothread,id=io1", "-global", "VGA.xres=1280"])
 
     def test_invalid_or_separately_configured_memory_fails_before_launch(self):
-        commands = ([], ["-m", "4096"], ["-m", "3073M"], ["-m", "4G"], ["-m", "0"],
+        commands = ([], ["-m", "4097"], ["-m", "4097M"], ["-m", "5G"], ["-m", "0"],
                     ["-m", "1G", "-m", "8M"], ["-m", "512M,slots=1,maxmem=4G"], ["-m"],
                     ["-m", "8M", "--m", "4G"], ["-m", "8M", "-machine", "q35,memory-backend=b"],
                     ["-m", "8M", "-object", "memory-backend-ram,id=b,size=4G"],

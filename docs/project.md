@@ -128,6 +128,10 @@ Windows ARM64 and both Linux architectures keep their native Actions jobs.
 Previously started mixed-platform runs may finish.
 [Execution and evidence](../tools/rust-qa/windows-local/README.md).
 
+On December 6 the user allowed up to 4 GiB of RAM for the local Windows VM
+when a test needs it. The usual allocation is 2 GiB. Keep the host memory
+reserve in place and record the actual guest allocation with each run.
+
 On November 28 the user selected continued Rust implementation while a suitable
 Windows ARM64 test desktop is unavailable. Independent implementation can use
 components with verified prerequisites. Run the outstanding ARM64 observations

@@ -245,6 +245,18 @@ filesystem. A read-only inspection grants no writer admission.
 [Package results](../status.md#portable-profile-protection-at-16f8c53) ·
 [Command and output](prototype.md#inspect-a-net-test-profile).
 
+### Starting the Windows portable package before the runtime is installed
+
+The `5fae0a1` Windows archive includes a native Rust starter alongside the
+editor and worker. The starter's compiled image imports twelve functions
+from `kernel32.dll`, `shell32.dll` and `user32.dll`. The two product
+programs continue to use the x64 Microsoft Visual C++ v14 runtime.
+The native fresh-guest trial showed the German dialog with the runtime
+absent, verified Cancel and the Microsoft URL passed to the default
+browser, and opened the ordinary desktop after separate installation.
+Windows and GNOME each retained their uploads and downloads after restart.
+[Portable startup and native observations](../status.md#starting-the-windows-portable-package-on-a-fresh-desktop).
+
 ### Restarting an interrupted first launch on x64
 
 The portable packages at `232be0d` record which files the worker created

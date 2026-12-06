@@ -13,7 +13,7 @@ SCRIPTS = ('windows_guest.py', 'windows_editor.py', 'shipping-handover/windows/t
            'shipping-handover/windows/first_immich_controls.ps1', 'shipping-handover/windows/launch_controls.ps1')
 
 
-def assemble(qa, job, output):
+def assemble(qa, job, output, runtime_control=False):
     sys.path.insert(0, str(qa))
     try:
         scenario = runpy.run_path(str(qa/'three_modes.py'))
@@ -40,7 +40,8 @@ def assemble(qa, job, output):
     if len(set(digests.values())) != len(digests):
         raise ValueError('All seven synthetic originals must be distinct.')
     (output/'media-digests.json').write_text(json.dumps(digests, indent=2) + '\n')
-    for source in SCRIPTS:
+    extra = ('shipping-handover/windows/portable_runtime.py', 'shipping-handover/windows/runtime_dialog.ps1') if runtime_control else ()
+    for source in (*SCRIPTS, *extra):
         name = 'tools/rust-qa/prototype/' + source
         dest = job/name
         dest.parent.mkdir(parents=True, exist_ok=True)

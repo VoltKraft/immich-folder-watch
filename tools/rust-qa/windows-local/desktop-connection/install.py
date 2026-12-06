@@ -26,6 +26,8 @@ SPEC = importlib.util.spec_from_file_location('ifw_core_install', CORE / 'instal
 bootstrap = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(bootstrap)
 GIB = 1024**3
+MIB = 1024**2
+DEFAULT_GUEST_RAM_MIB = 2048
 CONTROL_REVISIONS = {
     'first-start-control': '86e55443788f9db9f22a7eab0224ec77ef5473d1',
     'batch-control': '0b2bb7c9b9b0b5d41f345404403f5b6263c890dd',
@@ -103,7 +105,7 @@ def answer(seed, compact):
 
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
-                   compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False):
+                   compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False):
     files = {}
     if trial == 'offline-connection':
         names = ('worker_flow.py', 'windows_editor.py', 'upload_new_stop.py', 'offline_connection_check.py',
@@ -156,7 +158,7 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         return runpy.run_path(str(HERE/'https_disc.py'))['assemble'](QA, job, output, IMMICH_FILES,
                                                                      video=trial == 'real-immich-video')
     if trial == 'three-folders':
-        return runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output)
+        return runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output, runtime_control)
     if trial in GUIDED_STAGES:
         names = json.loads((HERE / 'guided-observer.json').read_bytes())
         if compare_membership:
@@ -236,7 +238,7 @@ def manifest(inputs, files):
                 packageSha256=inputs['packageSha256'],
                 packageExecutables={n: inputs['files']['app/' + n] for n in PACKAGE_FILES if n.endswith('.exe')},
                 files=files, **{key: inputs[key] for key in
-                                ('firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl',
+                                ('runtimeControl','firstStartControl','batchControl','albumControl','syncInventoryControl','membershipControl','rollbackControl','connectionControl','hotJournalControl',
                                  'photoSha256','consumerSha256') if key in inputs})
 
 
@@ -312,7 +314,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -321,6 +323,9 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     seed = root / 'seed'
     seed.mkdir()
     answer(seed, mode == 'qcow2')
+    if runtime_control:
+        runtime = runpy.run_path(str(HERE/'runtime_disc.py'))
+        runtime['stage_seed'](seed, runtime_control[2])
     if space_control or first_start_control:
         volume = runpy.run_path(str(HERE/'hot_space.py'))['create'](root)
         write_json(seed/'hot-space.json', volume)
@@ -374,6 +379,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     inputs = dict(revision=receipt['revision'], packageSha256=receipt['packageSha256'], trial=trial,
                   files=files, isoSha256=bootstrap.ISO_SHA, pythonSha256=bootstrap.PYTHON_SHA,
                   nativeImports=imports)
+    if runtime_control:
+        inputs['runtimeControl'] = runtime['stage_packages'](job, runtime_control, package, receipt, files)
     if consumer_build:
         compiler = json.loads((consumer_build/'compiler.json').read_bytes())
         if (compiler['revision'] != inputs['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
@@ -462,11 +469,11 @@ class Monitor(bootstrap.Monitor):
         assert self.call('query-name') == {'name': 'ifw-desktop-connection'}
 
 
-def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False):
+def launch(root, iso, max_file, drive, trial, disk_options=(), *, hot_space=False, guest_ram_mib=DEFAULT_GUEST_RAM_MIB):
     name = 'ifw-desktop-connection'
     args = ['qemu-system-x86_64', '-name', name, '-nodefaults', '-no-user-config',
             *disk_options, '-machine', 'q35,accel=kvm', '-cpu', 'host,hv-relaxed=on,hv-vapic=on,hv-time=on',
-            '-smp', '2', '-m', '2048M', '-nic', 'none', '-display', 'none',
+            '-smp', '2', '-m', f'{guest_ram_mib}M', '-nic', 'none', '-display', 'none',
             '-device', 'VGA,vgamem_mb=16', '-device', 'qemu-xhci', '-device', 'usb-tablet',
             '-drive', f'if=pflash,unit=0,format=qcow2,readonly=on,file={bootstrap.FIRMWARE}/OVMF_CODE_4M.qcow2',
             '-drive', 'if=pflash,unit=1,format=qcow2,file=uefi.qcow2',
@@ -647,6 +654,8 @@ def validate_result(inputs, desktop, result):
     if inputs['trial'] == 'three-folders':
         observations = result['observations']
         sessions = result['sessions']
+        if 'runtimeControl' in inputs:
+            runpy.run_path(str(QA/'shipping-handover/windows/portable_runtime.py'))['verify'](inputs, result)
         expected = ('initial', 'stopped', 'paused', 'resumed', 'live', 'restart')
         if (result['packageSha256'] != inputs['packageSha256'] or tuple(observations) != expected
                 or observations['initial'] != observations['stopped'] or observations['live'] != observations['restart']
@@ -809,18 +818,34 @@ def save_inventory_results(output, inputs, stats, details):
     stats['inventoryGuidedSha256'] = record['guidedSha256']
 
 
-def starting_budget(root):
+def starting_budget(root, guest_ram_mib=DEFAULT_GUEST_RAM_MIB):
     max_file = min(int(11.25*GIB), shutil.disk_usage(root).free - int(3.35*GIB))
-    if bootstrap.available() < 12*GIB or max_file < 9*GIB:
+    if bootstrap.available() < 10*GIB + guest_ram_mib*MIB or max_file < 9*GIB:
         raise RuntimeError('Insufficient starting headroom for setup on the private tmpfs.')
     return max_file
 
 
-def encrypted_headroom(root, staging=0):
+def guest_and_host_reserve(guest_ram_mib):
+    """Keep the host's 4.8 GiB reserve and 0.75 GiB for QEMU beside the guest RAM."""
+    return int(5.55*GIB) + guest_ram_mib*MIB
+
+
+def encrypted_headroom(root, staging=0, guest_ram_mib=DEFAULT_GUEST_RAM_MIB):
     """Reserve room for the guest and staging media when the disk lives on local storage."""
-    if (bootstrap.available() < int((4.8 + 2 + .75)*GIB) + staging
+    if (bootstrap.available() < guest_and_host_reserve(guest_ram_mib) + staging
             or shutil.disk_usage(root).free < int(3.45*GIB) + staging):
         raise RuntimeError('Insufficient memory or tmpfs space for the desktop and its staging media.')
+
+
+def compressed_budget(root, guest_ram_mib, cap_bytes, minimum):
+    cap = min(starting_budget(root, guest_ram_mib),
+              bootstrap.available() - guest_and_host_reserve(guest_ram_mib))
+    if cap_bytes is not None:
+        cap = min(cap, cap_bytes)
+    cap -= cap % os.sysconf('SC_PAGE_SIZE')
+    if cap < minimum:
+        raise RuntimeError(f'Compressed desktop needs a {minimum}-byte budget; only {cap} bytes available.')
+    return cap
 
 
 @contextmanager
@@ -859,27 +884,29 @@ def independent_guard(root, output, group, disk=None):
 
 def observe(root, output, iso, inputs, stats, requested, backend):
     encrypted = stats['storage'] == 'encrypted-local'
+    guest_ram_mib = stats['ramMiB']
     drive = 'format=qcow2,file=system.qcow2'
     disk_options = ()
     if encrypted:
-        encrypted_headroom(root)
+        encrypted_headroom(root, guest_ram_mib=guest_ram_mib)
         drive = backend.drive
         disk_options = backend.qemu_args
         max_file = backend.max_file_bytes
     else:
-        max_file = starting_budget(root)
+        max_file = starting_budget(root, guest_ram_mib)
     if backend is not None and not encrypted:
         nbd = 'file.driver=nbd,file.server.type=unix,file.server.path=' + str(backend.socket_path)
         info = subprocess.check_output(['qemu-img','info','--output=json','--image-opts','driver=raw,'+nbd],text=True)
         if json.loads(info)['virtual-size'] != 42*GIB:
             raise RuntimeError('The compressed memory export has the wrong logical size.')
         drive = 'format=raw,' + nbd
-    stats.update(diskFileLimit=max_file, ramMiB=2048, vcpus=2, network='none', logicalDiskGiB=42,
+    stats.update(diskFileLimit=max_file, vcpus=2, network='none', logicalDiskGiB=42,
                  imageIndex=2, compact=stats['storage'] == 'qcow2', minHostAvailable=bootstrap.available(),
                  minTmpfsFree=shutil.disk_usage(root).free, maxDiskAllocated=0)
     started = time.monotonic()
     early = ExitStack()
     pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options,
+                                   guest_ram_mib=guest_ram_mib,
                                    hot_space='firstStartControl' in inputs or 'spaceVolume' in inputs.get('hotJournalControl', {}))
     try:
         with (os.fdopen(release,'wb',buffering=0) if encrypted else nullcontext()) as start, os.fdopen(channel,'rb') as handoff:
@@ -896,6 +923,10 @@ def observe(root, output, iso, inputs, stats, requested, backend):
             time.sleep(.2)
         with ExitStack() as stack, (output/'resources.jsonl').open('x') as history:
             monitor = Monitor(root, output, stack)
+            memory = monitor.call('query-memory-size-summary')
+            stats['qemuMemory'] = memory
+            if memory['base-memory'] != guest_ram_mib*MIB or memory.get('plugged-memory', 0) != 0:
+                raise RuntimeError('QEMU did not start with the requested fixed guest RAM.')
             if not encrypted:
                 guard = stack.enter_context(independent_guard(root, output, pid)) if backend is not None else None
             next_log, next_screen, stop = 0, 0, None
@@ -1055,7 +1086,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                                                           compare_inventory='syncInventoryControl' in inputs,
                                                           compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                           compare_rollback='rollbackControl' in inputs,
-                                                          first_start='firstStartControl' in inputs, compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs))
+                                                          first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs,
+                                                          compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs))
                     if inputs['trial'] == 'three-folders':
                         inputs['photoSha256'] = json.loads((output/'media-digests.json').read_bytes())
                     seal_job(root,inputs,'guided.iso')
@@ -1073,7 +1105,8 @@ def observe(root, output, iso, inputs, stats, requested, backend):
                                                             compare_inventory='syncInventoryControl' in inputs,
                                                             compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                             compare_rollback='rollbackControl' in inputs,
-                                                            first_start='firstStartControl' in inputs, compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
+                                                            first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs,
+                                                            compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
                     dvd = root / ('retry-'+next_attempt+'.iso')
                     make_dvd(dvd, 'IFWGUIR0'+next_attempt, directory)
@@ -1112,12 +1145,16 @@ def main():
     for name in ('windows_iso','python_zip','package','receipt','output'):
         parser.add_argument(name, type=Path)
     parser.add_argument('--storage', choices=('qcow2','ram-zstd','encrypted-local'), default='qcow2')
+    parser.add_argument('--guest-ram-mib', type=int, choices=(2048, 3072, 4096), default=DEFAULT_GUEST_RAM_MIB,
+                        help='fixed Windows guest RAM in MiB (default 2048)')
     parser.add_argument('--trial', choices=('connection-history','real-immich','desktop-consumer','offline-membership',
                                           'membership-interruption',*DEFERRED_OBSERVERS), default='connection-history')
     parser.add_argument('--consumer-build', type=Path, help='Independent desktop x64 compiler output directory')
     parser.add_argument('--msi',type=Path,help='Archived shipping WPF 3.0.4 x64 MSI')
     parser.add_argument('--powershell',type=Path,help='Archived PowerShell 7.7.0 x64 ZIP for the WPF tray observer')
     controls = parser.add_mutually_exclusive_group()
+    controls.add_argument('--runtime-control', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
+                          help='Check first launch before and after the pinned x64 Microsoft runtime installation.')
     controls.add_argument('--first-start-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
                           help='Compare interrupted first startup on a separate 32 MiB NTFS volume.')
     controls.add_argument('--batch-control', nargs=2, type=Path, metavar=('PACKAGE','RECEIPT'),
@@ -1140,6 +1177,8 @@ def main():
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
+    if args.runtime_control and args.trial != 'three-folders':
+        parser.error('Use --runtime-control with the three-folder desktop trial.')
     if bool(args.video) != (args.trial == 'real-immich-video'):
         parser.error('Use --video with the real-immich-video trial.')
     if bool(args.consumer_build) != (args.trial == 'desktop-consumer'):
@@ -1181,7 +1220,7 @@ def main():
     signal.signal(signal.SIGINT, interrupt)
     output = args.output.resolve()
     output.mkdir(parents=True,exist_ok=False)
-    stats = {'completed':False, 'storage':args.storage, 'trial':args.trial}
+    stats = {'completed':False, 'storage':args.storage, 'trial':args.trial, 'ramMiB':args.guest_ram_mib}
     try:
         with tempfile.TemporaryDirectory(dir=TMP,prefix='ifw-de-') as name:
             root = Path(name)
@@ -1197,6 +1236,11 @@ def main():
                 # Source files coexist with their generated DVDs. Scripts, firmware,
                 # screenshots and the optional exchange volume use the margin.
                 staging = 2*(args.python_zip.stat().st_size + application) + 128*1024**2
+                if args.runtime_control:
+                    old_zip, _, redist = args.runtime_control
+                    with zipfile.ZipFile(old_zip) as previous_zip, zipfile.ZipFile(args.package) as current_zip:
+                        staging += 2*(redist.stat().st_size + sum(inf.file_size for inf in previous_zip.infolist())
+                                      + sum(inf.file_size for inf in current_zip.infolist()) - application)
                 if args.trial in GUIDED_STAGES:
                     staging += 2*(args.msi.stat().st_size + args.powershell.stat().st_size)
                 previous = args.first_start_control or args.batch_control or args.album_control or args.sync_inventory_control or args.membership_control or args.connection_control or args.hot_journal_control
@@ -1208,29 +1252,23 @@ def main():
                     with zipfile.ZipFile(control[0]) as archive:
                         staging += 2*sum(archive.getinfo('immich-folder-watch-windows-x64/'+n).file_size
                                          for n in ('immich-folder-watch-worker.exe', 'REVISION.txt'))
-                encrypted_headroom(root, staging)
+                encrypted_headroom(root, staging, args.guest_ram_mib)
             else:
-                starting_budget(root)
+                starting_budget(root, args.guest_ram_mib)
             if args.video:
                 runpy.run_path(str(HERE/'https_disc.py'))['stage_video'](QA, args.video, output)
                 stats['videoSlot'] = runpy.run_path(str(HERE/'video_slot.py'))['create'](root)
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
             backing = nullcontext(None)
             if args.storage == 'ram-zstd':
                 from memory_disk import compressed_disk
-                cap = min(starting_budget(root), bootstrap.available() - int((4.8 + 2 + .75)*GIB))
-                if args.ram_cap_bytes is not None:
-                    cap = min(cap,args.ram_cap_bytes)
-                cap -= cap % os.sysconf('SC_PAGE_SIZE')
-                minimum = args.ram_min_bytes or 4*GIB
-                if cap < minimum:
-                    raise RuntimeError(f'Compressed desktop needs a {minimum}-byte budget; only {cap} bytes available.')
+                cap = compressed_budget(root, args.guest_ram_mib, args.ram_cap_bytes, args.ram_min_bytes or 4*GIB)
                 stats['storageLimitBytes'] = cap
                 stats['memoryBackend'] = {}
                 backing = compressed_disk(root,cap,stats['memoryBackend'])

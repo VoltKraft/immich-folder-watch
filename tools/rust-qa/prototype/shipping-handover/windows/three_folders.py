@@ -101,6 +101,8 @@ def trial(work, server, spec, editor, worker, disc):
                IFW_TRIAL_PHOTO=str(folders['all']/'all-initial.png'), IFW_FIRST_FUNCTIONS_ONLY='1',
                IFW_FIRST_CONTROLS=str(HERE/'first_immich_controls.ps1'),
                **{'IFW_MODE_'+k.upper():str(v) for k,v in folders.items()})
+    if 'runtimeControl' in spec:
+        env['IFW_PORTABLE_LAUNCHER'] = str(editor.with_name('Start-Immich-Folder-Watch.exe'))
     script = work/'observe.ps1'
     controls = runpy.run_path(str(PROTO/'windows_editor.py'))['EDITOR_INPUT']
     script.write_text("$ErrorActionPreference='Stop'\n[Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)\n"
@@ -122,7 +124,7 @@ def trial(work, server, spec, editor, worker, disc):
         out, err = work/(session+'.out'), work/(session+'.err')
         with out.open('wb') as stdout, err.open('wb') as stderr, subprocess.Popen(
                 ['powershell.exe','-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',script],
-                stdout=stdout, stderr=stderr, env=dict(env, IFW_TRIAL_PHASE=session)) as observer:
+                stdout=stdout, stderr=stderr, cwd=work, env=dict(env, IFW_TRIAL_PHASE=session)) as observer:
             try:
                 for phase in steps:
                     end = time.monotonic() + 130
@@ -196,8 +198,13 @@ def main():
     revision = editor.with_name('REVISION.txt').read_text('ascii').strip()
     digests = {exe.name:sha(exe) for exe in (editor, worker)}
     assert spec['mode'] == 'three-folders' and spec['sourceRevision'] == revision and spec['packageExecutables'] == digests
+    prereq = None
+    if 'runtimeControl' in spec:
+        prereq = runpy.run_path(str(HERE/'portable_runtime.py'))['install_after_cancel'](editor, spec)
     with GUEST['bridge'](fresh=True) as server, tempfile.TemporaryDirectory(prefix='ifw-three-modes-') as name:
         report = trial(Path(name).resolve(), server, spec, editor, worker, disc)
+    if prereq is not None:
+        report['runtimePrerequisite'] = prereq
     report.update(sourceRevision=revision, packageSha256=spec['packageSha256'], sha256=digests,
                   standardUser=True, architecture=platform.machine())
     args.output.write_text(json.dumps(report, indent=2)+'\n', encoding='utf-8')

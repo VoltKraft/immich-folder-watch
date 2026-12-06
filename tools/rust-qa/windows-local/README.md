@@ -32,10 +32,11 @@ For an ordinary retained x64 GUI, use the matching native compiler archives
 for [activation by second launch, keyboard and Explorer](activation.md) and
 [device loss with the editor visible or hidden](../windows-cpu-paint/recovery/README.md#ordinary-retained-editor-on-the-local-windows-x64-console).
 
-Run one local Windows guest at a time. Allocate at most 3 GiB (`-m 3072M`)
-to the desktop and every disposable overlay, including the workspace,
-MSI, tray and proxy trials. The local starters share the [host launch
-helper](guest_slot.py). It checks the RAM argument and reserves the same
+Run one local Windows guest at a time. The desktop connection trial uses
+2 GiB by default. A trial that needs more RAM can request a fixed size of
+up to 4 GiB (`-m 4096M` or `-m 4G`). This ceiling also covers disposable
+overlays for the workspace, MSI, tray and proxy trials. The local starters
+share the [host launch helper](guest_slot.py). It checks the RAM argument and reserves the same
 slot for the lifetime of QEMU, including daemonized guests.
 When adapting an old launcher, set its RAM limit and route its QEMU call
 through the installed helper. On a new QA host, copy `guest_slot.py` to
@@ -372,7 +373,7 @@ compiler archive. The same report directory is an input to
 
 ### Ordinary editor and transport/storage from one Windows x64 build
 
-The ordinary compiler builds `native-gui-assessment.exe` and `ifw-combined-assessment.exe` from one lockfile. Save the Actions metadata and original dual-build and tray ZIPs from the same full revision of `rewrite/rust`. Use their recorded SHA-256 digests. The guest checkout must contain that Git revision and the observers below. Run these commands as `IFW-QA25\ifw-test` on the unlocked disposable console, with a fresh output directory for each command. The shared guest slot is limited to 3072 MiB. [Compiler source selection](../combined-profile/ordinary/windows/source-index.json)
+The ordinary compiler builds `native-gui-assessment.exe` and `ifw-combined-assessment.exe` from one lockfile. Save the Actions metadata and original dual-build and tray ZIPs from the same full revision of `rewrite/rust`. Use their recorded SHA-256 digests. The guest checkout must contain that Git revision and the observers below. Run these commands as `IFW-QA25\ifw-test` on the unlocked disposable console, with a fresh output directory for each command. [Compiler source selection](../combined-profile/ordinary/windows/source-index.json)
 
 ```powershell
 python -IB tools/rust-qa/windows-local/ordinary_combined_guest.py --archive D:\dual.zip --archive-sha256 $dualDigest --head $revision --output C:\QA\dual-smoke

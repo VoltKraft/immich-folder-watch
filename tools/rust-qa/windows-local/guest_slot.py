@@ -9,7 +9,7 @@ import signal
 import subprocess
 
 
-MAX_MIB = 3072
+MAX_MIB = 4096
 SLOT = Path.home() / ".local/share/ifw-qa/server2025-x64/guest-slot.lock"
 
 

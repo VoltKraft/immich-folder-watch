@@ -13,6 +13,60 @@ libraries for its first dialog and opens Microsoft's x64 runtime download
 page on request. The desktop and worker still use the separately installed
 Microsoft runtime.
 
+The packaged starter is 6,144 bytes. Independent inspection of its PE
+header confirmed twelve imports from three Windows system libraries and
+zero delay imports. The native compiler recorded the starter's source
+and executable hashes in the ZIP. Packaging the older compiler inputs with
+the new packager reproduced the original `232be0d` ZIP byte for byte.
+
+On the fresh local Windows Server 2025 x64 VM, the two `232be0d`
+programs exited with loader status `0xc0000135` under the standard
+account. The new starter showed the German prerequisite dialog. Cancel
+exited with code 2 and left the profile and Downloads untouched. On the
+next invocation OK passed the exact Microsoft Learn download address to
+the default browser. The browser command line confirmed the destination.
+After Windows verified the separately supplied Microsoft installer and
+installed runtime 14.52.37029.0, both launches reached the ordinary
+editor. The editor and its workers loaded the system DLL from System32.
+The first launch used a profile argument containing spaces and the next
+used the default selection. The private Immich 3.4.2 server observed three
+uploads and two downloads. The second editor queried its inventory twice
+and repeated zero transfers. Both editor processes exited normally.
+The VM ran with 2 GiB, shut down normally and released its encrypted disk.
+The desktop test runner defaults to 2 GiB. It can select 3 or 4 GiB
+under the agreed RAM ceiling while retaining the host reserve. In a
+separate check, QEMU reported 4,294,967,296 bytes of fixed memory and
+zero hot-plugged memory for a paused guest with no disk. The shared slot
+stayed locked while the guest was open and was free after Quit. See
+`5fae0a1/checks/windows-optional-ram.json`.
+The test observer initially read the Win32 dialog before all its child
+controls appeared. It retried in the same guest and read the native
+labels and button IDs. See `5fae0a1/checks/windows-clean-runtime/verified.json`.
+
+On GNOME x64 the extracted `5fae0a1` editor and worker ran with a fresh
+profile against Immich 3.4.2. Two uploads and two downloads produced four
+distinct server IDs. The restarted editor queried the album twice, kept
+all four originals and sent zero repeat transfers. Both editor processes
+exited normally. See `5fae0a1/checks/linux-runtime-mirror.json` under
+`artifacts/rust/prototype`.
+
+The local packages are in `artifacts/rust/prototype/5fae0a1`.
+
+| Archive | SHA-256 |
+| --- | --- |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `d1220049632578c7892ae838c2d376a0ff9e77eef27bf5b4b3c746a1ebebcc43` |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `eb04b64050521451d6ce45adebf1e356754e26cb93927e8c4babd14d1ec02f2d` |
+
+Both archives were packaged twice with identical digests. The joint receipt
+`5fae0a1/checks/portable-runtime-x64.json` has SHA-256
+`4ae233bc0a4858aeff348828bdb74968070a734b54a76e3142f21f3fad42516b`.
+CodeQL analyzed all 216 tracked Rust source files on each x64 target.
+Windows reported zero findings. Linux reported the two existing HTTP
+Digest proxy findings. See `5fae0a1/checks/portable-runtime-codeql.json`.
+The next x64 packaging check is opening an updated portable copy after
+the old copy was registered for login. The current guide asks the user
+to disable login startup before moving the executables.
+
 ### Restart after interrupted first profile creation
 
 The Linux x64 package at `86e5544` left a private profile without its
@@ -826,8 +880,8 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The [first-start record](#restart-after-interrupted-first-profile-creation)
-lists the last tested pair, revision `232be0d`, its local paths and archive
+The [portable startup record](#starting-the-windows-portable-package-on-a-fresh-desktop)
+lists the tested pair, revision `5fae0a1`, its local paths and archive
 digests. Extract the whole archive into one directory. The package's
 `README.md` gives the start command that matches its revision.
 
