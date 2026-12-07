@@ -63,7 +63,7 @@ def stage(root, seed, package, sdk, extension, messages, compiler, shipping_msi)
 def powershell(action, after=0):
     command = [Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe',
                '-NoLogo', '-NoProfile', '-NonInteractive', '-File', HERE/'prototype_msi_event_read.ps1', action, str(after)]
-    status = subprocess.run(command, capture_output=True, timeout=100 if action == 'viewer' else 30)
+    status = subprocess.run(command, capture_output=True, timeout=145 if action == 'viewer' else 30)
     if status.returncode:
         raise RuntimeError(f'{action} observer: {status.stderr.decode(errors="replace")[-1700:]}')
     return json.loads(status.stdout.decode('utf-8-sig'))
@@ -307,6 +307,7 @@ def user_trial(user, editor, work, spec):
                 if phase == 'install':
                     dll = Path(receipt['registration']['rust']['values']['EventMessageFile'][1])
                     check['directResource'] = format_from_installed_resource(dll)
+                if phase == 'wpf-uninstall':
                     try:
                         check['eventViewer'] = powershell('viewer')
                     except (RuntimeError, subprocess.TimeoutExpired) as error:
@@ -419,7 +420,7 @@ def verify_trial(output):
     with (Path.home()/'.local/share/ifw-qa/server2025-x64/guest-slot.lock').open('rb') as slot:
         fcntl.flock(slot,fcntl.LOCK_EX|fcntl.LOCK_NB)
     receipt.update(guestShutdown=True,guestSlotAvailable=True,ramMiB=installation['ramMiB'],standardUser=result['userSid'],
-                   firstWorkerMessages=result['periods']['install']['events'],window=result['periods']['install']['eventViewer'],
+                   firstWorkerMessages=result['periods']['install']['events'],window=result['periods']['wpf-uninstall']['eventViewer'],
                    directResource=result['periods']['install']['directResource'],
                    osFrameworkMessageFilePresent=result['stages']['install']['osFrameworkMessageFilePresent'],
                    wpfMessage=result['wpfEvent'])

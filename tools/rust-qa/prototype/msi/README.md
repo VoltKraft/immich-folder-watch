@@ -236,4 +236,6 @@ each package is removed in turn. The elevated test task records Windows
 Installer component clients, ACLs and the identity of the event log file.
 To check the resulting installer cabinet and both guest evidence streams on
 the host, run the [MSI verifier](../../windows-local/desktop-connection/prototype_msi_disc.py)
-with the completed evidence directory.
+with the completed evidence directory. The private source and SPDX companion
+archive documents the installed payload and its build provenance.
+[MSI source and SPDX inventory](inventory.md).
