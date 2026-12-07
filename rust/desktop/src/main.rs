@@ -19,31 +19,51 @@ mod startup;
 mod window;
 
 use eframe::egui;
+use std::ffi::OsString;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let mut args = std::env::args_os().skip(1);
-    let mut selected = None;
-    let mut background = false;
-    let mut expected = None;
-    while let Some(option) = args.next() {
-        if option == "--profile" && selected.is_none() {
-            selected = Some(PathBuf::from(
-                args.next().ok_or("--profile needs a directory")?,
-            ));
-        } else if option == "--expect-profile" && expected.is_none() {
-            expected = Some(
-                args.next()
-                    .and_then(|v| v.into_string().ok())
-                    .ok_or("--expect-profile needs a selection")?,
-            );
-        } else if option == "--background" || option == "--autostart" {
-            background = true;
-        } else {
-            return Err("Usage: immich-folder-watch [--profile DIRECTORY] [--background]".into());
+#[derive(Debug, Default, PartialEq, Eq)]
+struct LaunchOptions {
+    profile: Option<PathBuf>,
+    expected: Option<String>,
+    background: bool,
+}
+
+impl LaunchOptions {
+    fn parse(mut args: impl Iterator<Item = OsString>) -> Result<Self, &'static str> {
+        let mut options = Self::default();
+        while let Some(option) = args.next() {
+            if option == "--profile" && options.profile.is_none() {
+                options.profile = Some(PathBuf::from(
+                    args.next().ok_or("--profile needs a directory")?,
+                ));
+            } else if option == "--expect-profile" && options.expected.is_none() {
+                options.expected = Some(
+                    args.next()
+                        .and_then(|v| v.into_string().ok())
+                        .ok_or("--expect-profile needs a selection")?,
+                );
+            } else if option.eq_ignore_ascii_case("--background")
+                || option.eq_ignore_ascii_case("--autostart")
+            {
+                options.background = true;
+            } else {
+                return Err(
+                    "Usage: immich-folder-watch [--profile DIRECTORY] [--expect-profile TOKEN] [--background | --autostart]",
+                );
+            }
         }
+        Ok(options)
     }
+}
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let LaunchOptions {
+        profile: mut selected,
+        mut expected,
+        mut background,
+    } = LaunchOptions::parse(std::env::args_os().skip(1))?;
     let worker = std::env::current_exe()?.with_file_name(if cfg!(windows) {
         "immich-folder-watch-worker.exe"
     } else {
@@ -210,4 +230,60 @@ fn configure_window(cc: &eframe::CreationContext<'_>) {
         }
     }
     ctx.set_fonts(fonts);
+}
+
+#[cfg(test)]
+mod launch_options_tests {
+    use super::{LaunchOptions, OsString, PathBuf};
+
+    fn parse<const N: usize>(args: [&str; N]) -> Result<LaunchOptions, &'static str> {
+        LaunchOptions::parse(args.into_iter().map(OsString::from))
+    }
+
+    #[test]
+    fn background_aliases_ignore_ascii_case_and_preserve_profile_and_token() {
+        for alias in ["--autostart", "--AuToStArT", "--background", "--BaCkGrOuNd"] {
+            let expected = LaunchOptions {
+                profile: Some(PathBuf::from("Portable Größe 50%=Fotos")),
+                expected: Some("KeEp-CaSe".into()),
+                background: true,
+            };
+            assert_eq!(
+                parse([
+                    alias,
+                    "--profile",
+                    "Portable Größe 50%=Fotos",
+                    "--expect-profile",
+                    "KeEp-CaSe"
+                ]),
+                Ok(expected)
+            );
+            assert!(
+                parse(["--profile", "A", "--expect-profile", "Token", alias])
+                    .unwrap()
+                    .background
+            );
+        }
+    }
+
+    #[test]
+    fn only_a_complete_option_changes_the_launch_mode() {
+        assert_eq!(parse([]), Ok(LaunchOptions::default()));
+        let values = parse([
+            "--profile",
+            "--AUTOSTART",
+            "--expect-profile",
+            "--Background",
+        ])
+        .unwrap();
+        assert_eq!(values.profile, Some(PathBuf::from("--AUTOSTART")));
+        assert_eq!(values.expected.as_deref(), Some("--Background"));
+        assert!(!values.background);
+        for unknown in ["--autostart-extra", "--background=true"] {
+            assert!(parse([unknown]).is_err());
+        }
+        assert!(parse(["--profile"]).is_err());
+        assert!(parse(["--expect-profile"]).is_err());
+        assert!(parse(["--profile", "A", "--profile", "B"]).is_err());
+    }
 }
