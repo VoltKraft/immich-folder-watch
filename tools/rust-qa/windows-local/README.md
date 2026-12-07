@@ -14,6 +14,16 @@ backing on reliable storage for Desktop Experience trials. The
 [package and shutdown evidence](../../../docs/status.md#remove-a-watched-folder-without-changing-its-neighbors-album)
 identifies the affected image and the completed application checks.
 
+On December 7 a separate Windows x64 Combined trial also recorded Btrfs
+checksum failures on direct reads of
+`writer-handover-b9beb3c-4psqnett/test-base.qcow2` and its fresh writable
+overlay. Before boot, a full buffered SHA-256 read and `qemu-img check`
+had succeeded for all three backing files. QEMU then reported six disk read
+errors and the guest restarted during the independent assessment. Retire
+this backing chain from further tests. The original guest events and
+kernel records are in
+`artifacts/rust/prototype/1e88621/combined-native-windows/7660ed35/guest/storage-failure.json`.
+
 The [large-folder worker trials](../prototype/README.md#upload-all-from-a-large-local-folder)
 and [upload-new stop and restart](../prototype/README.md#upload-new-arrivals-in-a-large-local-folder)
 also run on Server 2025 x64 Core. The [offline Core guest setup](core-worker/README.md)
