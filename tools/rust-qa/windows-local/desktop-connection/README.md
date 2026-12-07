@@ -285,6 +285,13 @@ portable archive. A new observer disc can retry in the same guest after a
 reported failure. The observer checks the original donor directory, settings
 file and database against its private fixture identity before reusing them.
 
+Add `--check-realtime-history` to compare the two packaged workers on the
+same NTFS guest after the transfer checks. Each worker connects to a
+loopback Socket.IO fixture in its own temporary profiles. The host checks
+the saved events from each process and its package digest in
+`native-realtime-result.json`. A separate failure report preserves a failed
+comparison while Windows continues through sign-out and the login check.
+
 Add `--check-launch-aliases` to run two more launches in the signed-in
 session. The observer starts the editor with `--AUTOSTART` and the packaged
 starter with `--BaCkGrOuNd`, each with the previously selected profile. It

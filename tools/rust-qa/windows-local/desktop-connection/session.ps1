@@ -61,7 +61,7 @@ try {
         $checked=& $observeLogin -Pending $nextLogin -Edition $ready -CheckLaunchAliases:([bool]$job.portableUpdate.checkLaunchAliases)
         $bytes=[IO.File]::ReadAllBytes($checked)
         if ($bytes.Length -gt 131072) {throw 'Unexpected portable sign-in result size.'}
-        if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart -or $job.portableUpdate.checkBuildLanguage) {
+        if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart -or $job.portableUpdate.checkBuildLanguage -or $job.portableUpdate.checkRealtimeHistory) {
             $port.WriteLine('IFW-DESKTOP LOGINPROOF ' + [Convert]::ToBase64String($bytes))
             $login = Get-Content -Raw -Encoding UTF8 -LiteralPath $checked | ConvertFrom-Json
         }
@@ -256,6 +256,30 @@ try {
             continue
         }
         break
+    }
+    if ($job.portableUpdate.checkRealtimeHistory) {
+        try {
+            $script = Join-Path $jobs 'tools\rust-qa\prototype\realtime_history_pair.py'
+            $previous = Join-Path $work 'runtime-control\immich-folder-watch-worker.exe'
+            $current = Join-Path $applicationDirectory 'immich-folder-watch-worker.exe'
+            $out = Join-Path $work 'realtime-history.json'
+            $diagnostic = Join-Path $work 'realtime-history.err'
+            $observer = Start-Process -FilePath 'C:\ifw-runtime\python.exe' -PassThru -NoNewWindow -RedirectStandardError $diagnostic -ArgumentList @(
+                '-X','utf8','-IB',('"'+$script+'"'),('"'+$previous+'"'),('"'+$current+'"'),'--output',('"'+$out+'"'))
+            $null=$observer.Handle
+            if (-not $observer.WaitForExit(120000)) {
+                $observer.Kill()
+                throw 'The worker log comparison did not finish in two minutes.'
+            }
+            if ($observer.ExitCode) { throw ([IO.File]::ReadAllText($diagnostic)) }
+            $data = [IO.File]::ReadAllBytes($out)
+            if ($data.Length -gt 32768) {throw 'Unexpected packaged worker report size.'}
+            $port.WriteLine('IFW-DESKTOP REALTIMEHISTORY '+[Convert]::ToBase64String($data))
+        } catch {
+            $errorText=$_.Exception.Message
+            $errorText=$errorText.Substring([Math]::Max(0,$errorText.Length-3500))
+            $port.WriteLine('IFW-DESKTOP REALTIMEFAILURE '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($errorText)))
+        }
     }
     if ($job.portableUpdate) {
         $loginId=(& whoami.exe /logonid | Out-String).Trim()

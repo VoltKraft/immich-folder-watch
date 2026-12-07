@@ -107,7 +107,7 @@ def answer(seed, compact, standard=None):
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
-                   check_login_connection=False, check_tray_restart=False, check_build_language=False):
+                   check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False):
     files = {}
     if trial == 'build-language':
         return runpy.run_path(str(HERE/'three_folder_disc.py'))['language_observer'](QA, job)
@@ -177,6 +177,13 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         files.update(runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output, runtime_control, portable_update, check_build_language))
         if portable_update:
             files.update(observer_files(job, 'desktop-consumer', output))
+        if check_realtime_history:
+            for name in ('realtime_history_pair.py', 'realtime_history_worker.py', 'connection_status.py'):
+                relative = Path('tools/rust-qa/prototype')/name
+                target = job/relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(QA/name, target)
+                files[relative.as_posix()] = bootstrap.digest(target)
         if check_tray_restart:
             files.update(observer_files(job, 'tray-restart', output))
         if check_login_connection:
@@ -344,7 +351,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -436,6 +443,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             inputs[key]['checkLaunchAliases'] = True
         if check_login_connection:
             inputs[key]['checkConnectionDetails'] = True
+        if check_realtime_history:
+            inputs[key]['checkRealtimeHistory'] = True
         if check_build_language:
             inputs[key]['checkBuildLanguage'] = True
         if check_tray_restart:
@@ -1143,7 +1152,24 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     check_login = inputs.get('portableUpdate', {}).get('checkConnectionDetails')
                     check_tray = inputs.get('portableUpdate', {}).get('checkTrayRestart')
                     check_language = inputs.get('portableUpdate', {}).get('checkBuildLanguage')
-                    if (check_login or check_tray or check_language) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
+                    check_realtime = inputs.get('portableUpdate', {}).get('checkRealtimeHistory')
+                    if check_realtime and phase == b'REALTIMEHISTORY' and 'realtimeHistoryAccepted' not in stats:
+                        payload = base64.b64decode(details, validate=True)
+                        if len(payload) > 32768:
+                            raise ValueError('Unexpected packaged worker observation size.')
+                        (output/'native-realtime-result.json').write_bytes(payload)
+                        try:
+                            report = json.loads(payload)
+                            runpy.run_path(str(QA/'realtime_history_pair.py'))['verify'](inputs, report)
+                        except (AssertionError, KeyError, TypeError, ValueError) as error:
+                            write_json(output/'realtime-history-failure.json', f'Worker report validation: {type(error).__name__} {error}')
+                            stats['realtimeHistoryAccepted'] = False
+                        else:
+                            stats['realtimeHistoryAccepted'] = True
+                    if check_realtime and phase == b'REALTIMEFAILURE' and 'realtimeHistoryAccepted' not in stats:
+                        write_json(output/'realtime-history-failure.json', base64.b64decode(details, validate=True).decode('utf-8'))
+                        stats['realtimeHistoryAccepted'] = False
+                    if (check_login or check_tray or check_language or check_realtime) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
                         login = json.loads(base64.b64decode(details, validate=True))
                         validate_result(inputs, stats['desktop'], login)
                         write_json(output/'portable-signin.json', login)
@@ -1228,6 +1254,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                           compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                           compare_rollback='rollbackControl' in inputs,
                                                           first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
+                                                          check_realtime_history=bool(inputs.get('portableUpdate', {}).get('checkRealtimeHistory')),
                                                           check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
                                                           check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                           check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
@@ -1250,6 +1277,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                             compare_membership='membershipControl' in inputs and inputs['trial']=='guided-handover',
                                                             compare_rollback='rollbackControl' in inputs,
                                                             first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
+                                                            check_realtime_history=bool(inputs.get('portableUpdate', {}).get('checkRealtimeHistory')),
                                                             check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
                                                             check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                             check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
@@ -1328,6 +1356,8 @@ def main():
                           help='Compare two locally built private prototype MSIs on the disposable desktop.')
     parser.add_argument('--check-launch-aliases', action='store_true',
                         help='Observe mixed-case hidden starts directly and through the portable starter after sign-in.')
+    parser.add_argument('--check-realtime-history', action='store_true',
+                        help='Compare the two packaged workers’ saved realtime activity before Windows signs out.')
     parser.add_argument('--check-build-language', action='store_true',
                         help='Read the offline build and saved language in the relocated editor after sign-in.')
     parser.add_argument('--check-login-connection', action='store_true',
@@ -1360,7 +1390,7 @@ def main():
     args = parser.parse_args()
     if args.check_tray_restart and not args.portable_update_from:
         parser.error('Use --check-tray-restart with --portable-update-from.')
-    if (args.check_launch_aliases or args.check_login_connection or args.check_build_language) and not args.portable_update_from:
+    if (args.check_launch_aliases or args.check_login_connection or args.check_build_language or args.check_realtime_history) and not args.portable_update_from:
         parser.error('Use post-login checks with --portable-update-from.')
     portable = args.runtime_control or args.portable_update_from
     if bool(args.cutover_inputs) != (args.trial == 'installed-cutover'):
@@ -1469,7 +1499,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -1499,6 +1529,8 @@ def main():
                 raise RuntimeError('The desktop did not return both verified album-directory results.')
             if args.sync_inventory_control and not stats.get('inventoryComparisonAccepted'):
                 raise RuntimeError('The desktop did not return both verified sync inventory results.')
+            if args.check_realtime_history and not stats.get('realtimeHistoryAccepted'):
+                raise RuntimeError('The packaged workers did not confirm both realtime log histories.')
             if args.check_build_language and not stats.get('buildLanguageAccepted'):
                 raise RuntimeError('The signed-in desktop did not verify both local versions and language selections.')
             if args.check_tray_restart and not stats.get('trayRestartAccepted'):
