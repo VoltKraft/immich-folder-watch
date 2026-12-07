@@ -78,19 +78,15 @@ impl RealtimeLog {
                 return None;
             }
             Observation::Connected => (RealtimeState::Connected, Event::RealtimeConnected),
-            Observation::ServerDisconnected
-            | Observation::PeerClosed
-            | Observation::Stopped
-            | Observation::Lost(_)
-                if current == RealtimeState::Connected =>
-            {
+            Observation::Stopped | Observation::Lost(_) if current == RealtimeState::Connected => {
                 (RealtimeState::Disconnected, Event::RealtimeDisconnected)
             }
-            // A failed close handshake may follow the peer's explicit disconnect.
             Observation::Lost(_) if current == RealtimeState::Disconnected => return None,
-            Observation::NamespaceRejected | Observation::Lost(_) => {
-                (RealtimeState::Unavailable, Event::RealtimeUnavailable)
-            }
+            // An explicit close disables reconnect, including when the namespace was just admitted.
+            Observation::ServerDisconnected
+            | Observation::PeerClosed
+            | Observation::NamespaceRejected
+            | Observation::Lost(_) => (RealtimeState::Unavailable, Event::RealtimeUnavailable),
             Observation::Event => return Some(Event::RealtimeChange),
             _ => return None,
         };
@@ -650,21 +646,32 @@ mod tests {
     }
 
     #[test]
-    fn realtime_close_and_worker_stop_do_not_report_a_failed_connection() {
+    fn a_peer_ending_the_subscription_warns_once_while_monitoring_continues() {
         use ifw_http::{Error, realtime::Observation::*};
-        for close in [ServerDisconnected, PeerClosed, Stopped] {
+        for close in [ServerDisconnected, PeerClosed] {
             let log = RealtimeLog::default();
             assert!(log.observe(Connected).is_some());
             assert!(matches!(
                 log.observe(close),
-                Some(super::Event::RealtimeDisconnected)
+                Some(super::Event::RealtimeUnavailable)
             ));
+            assert!(log.observe(PeerClosed).is_none());
             assert!(log.observe(Lost(Error::Transport)).is_none());
             assert!(log.observe(Stopped).is_none());
         }
+    }
+
+    #[test]
+    fn stopping_the_worker_disconnects_only_an_established_subscription() {
+        use ifw_http::realtime::Observation::*;
         let log = RealtimeLog::default();
         assert!(log.observe(Attempt).is_none());
         assert!(log.observe(Stopped).is_none());
+        assert!(log.observe(Connected).is_some());
+        assert!(matches!(
+            log.observe(Stopped),
+            Some(super::Event::RealtimeDisconnected)
+        ));
     }
 
     struct Private(std::path::PathBuf);
