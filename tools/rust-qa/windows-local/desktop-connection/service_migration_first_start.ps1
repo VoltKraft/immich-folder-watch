@@ -40,11 +40,17 @@ try {
     $start=@(LoginEntries)
     if($wanted) {
         if($start.Count){throw 'Expected no previous login entry.'}
-        $refusal=Start-Process -FilePath $Editor -ArgumentList '--migrate-legacy-user' -PassThru
+        $refusal=[Diagnostics.Process]::new()
+        $refusal.StartInfo.FileName=$Editor
+        $refusal.StartInfo.Arguments='--migrate-legacy-user'
+        $refusal.StartInfo.UseShellExecute=$false
         try {
+            if(-not $refusal.Start()){throw 'Could not start the explicit migration.'}
             $null=$refusal.Handle
-            if(-not $refusal.WaitForExit(35000) -or $refusal.ExitCode -eq 0){throw 'The open default editor was not protected.'}
-            $r.activeRefusal=$refusal.ExitCode
+            if(-not $refusal.WaitForExit(35000)){throw 'The explicit migration did not exit.'}
+            $code=$refusal.ExitCode
+            if($code -isnot [int] -or $code -eq 0){throw 'The open default editor was not protected.'}
+            $r.activeRefusal=$code
         } finally {$refusal.Dispose()}
         $app.Refresh()
         if($app.HasExited){throw 'The migration closed the unchanged editor.'}

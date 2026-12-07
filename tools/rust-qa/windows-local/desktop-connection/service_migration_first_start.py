@@ -18,6 +18,10 @@ DESKTOP = runpy.run_path(str(HERE / 'service_migration_desktop.py'))
 FIXTURE = DESKTOP['FIXTURE']
 
 
+def refused(exit_code):
+    return type(exit_code) is int and exit_code != 0
+
+
 def tree(root):
     """NTFS identities and original file hashes, without traversing reparse points."""
     found = {}
@@ -104,13 +108,13 @@ def verify(editor, expected, migrate):
         before = tree(default)
         links = DESKTOP['shell']('shortcuts', editor, default)['links']
         result = DESKTOP['invoke'](editor)
-        assert result['exit'] != 0 and tree(default) == before
+        assert refused(result['exit']) and tree(default) == before
         assert DESKTOP['shell']('shortcuts', editor, default)['links'] == links
         untouched_donor()
         return result
 
     enabled = setting('enable')
-    assert enabled['enabled'] and enabled['activeRefusal'] != 0 and enabled['editorPid'] == enabled['stillOpen']
+    assert enabled['enabled'] and refused(enabled['activeRefusal']) and enabled['editorPid'] == enabled['stillOpen']
     assert Path(enabled['shortcut']['target']) == editor
     untouched_donor()
     login = Path(enabled['shortcut']['path'])
@@ -196,18 +200,18 @@ def verify_result(result):
     on, off = trial['enabled'], trial['disabled']
     assert on['sid'] == off['sid'] == user['identity']['sid'] and on['exit'] == off['exit'] == 0
     assert on['enabled'] is True and off['enabled'] is False
-    assert on['editorPid'] == on['stillOpen'] and on['activeRefusal'] != 0
-    assert trial['enabledRefusal']['exit'] != 0 and trial['enabledLink']['fileId']
+    assert on['editorPid'] == on['stillOpen'] and refused(on['activeRefusal'])
+    assert refused(trial['enabledRefusal']['exit']) and trial['enabledLink']['fileId']
     assert set(trial['refusals']) == {'changedSettings', 'accountHistory', 'retainedBackup', 'pendingFile'}
-    assert all(case['file']['fileId'] and case['result']['exit'] != 0 for case in trial['refusals'].values())
+    assert all(case['file']['fileId'] and refused(case['result']['exit']) for case in trial['refusals'].values())
     q = trial['quarantine']
     assert q['filename'] == 'sync-state.db.corrupt-first-start'
     assert q['before'] == q['after'] and q['after']['sha256'] == trial['refusals']['accountHistory']['file']['sha256']
     assert q['before']['fileId'] and q['userYamlAbsent'] and q['selectionAbsent'] and q['completionAbsent']
-    assert q['result']['exit'] != 0 and 'database was quarantined' in q['result']['diagnostic']
+    assert refused(q['result']['exit']) and 'database was quarantined' in q['result']['diagnostic']
     assert login['journal'] == user['loginCompletion'] and login['registration']['sha256'] == user['selection']['selection']
     assert login['ordinaryWithoutShortcut']['exitCode'] == 0 and login['ordinaryWithoutShortcut']['sid'] == user['identity']['sid']
-    assert login['rejected']['exit'] != 0 and login['repaired']['exit'] == login['repeat']['exit'] == 0
+    assert refused(login['rejected']['exit']) and login['repaired']['exit'] == login['repeat']['exit'] == 0
     assert login['restoredOriginal'] == login['original'] and login['repairedFile']['fileId'] != login['original']['fileId']
     assert login['collision']['sha256'] == login['foreignShortcut']['sha256'] == user['foreignShortcut']['sha256']
     assert login['original']['sha256'] == user['shortcut']['sha256']
