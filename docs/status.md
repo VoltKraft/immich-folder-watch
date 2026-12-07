@@ -44,6 +44,14 @@ A production upgrade of the shipping .NET MSI remains a separate gate.
 
 ### Guarded upgrade from the installed Windows x64 WPF desktop
 
+The first local Server 2025 x64 trial of the subsequent Rust update
+retained version 3.0.5 when the watcher was open and after a requested
+rollback. The normal Windows Installer transaction registered 3.0.6
+(PackageCode `{A1BEEE46-C07F-5848-8650-447030FFA295}`). The observer
+then stopped when the system had no pending-file-rename registry value.
+The three installer logs and registrations are in
+`artifacts/rust/prototype/585aef4/checks/windows-installed-minor/installer`.
+
 The local 2 GiB Server 2025 x64 VM upgraded the shipping 3.0.4 MSI to
 the private `e3342ff6` Rust MSI. In the original standard account the
 installed editor imported a writable copy of the WPF profile. It reopened
@@ -1520,9 +1528,12 @@ same 20 files, including identical dependency and license inputs.
 ### Try the local packages
 
 The [portable update record](#login-startup-after-moving-a-portable-update)
-lists the tested pair, revision `d97ff1e`, its local paths and archive
-digests. Extract the whole archive into one directory. The package's
-`README.md` gives the start command that matches its revision.
+gives the checksums for the tested x64 pair at `585aef44`. Under
+`artifacts/rust/prototype/585aef4`, use
+`windows-x64/immich-folder-watch-windows-x64.zip` or
+`linux-x64/immich-folder-watch-linux-x64.tar.gz`. Extract the whole
+archive into one directory. For an existing installation, follow the
+[folder update instructions](rust/prototype.md#update-a-portable-installation).
 
 For a first test, open **Connection** and enter the isolated Immich server's
 HTTPS API URL and test key. Under **Folders**, add an empty test folder and
@@ -1533,6 +1544,21 @@ shows the same folder and last transfer time. The
 [operator guide](rust/prototype.md) covers Windows runtime prerequisites,
 [known limitations](rust/prototype.md#prototype-limitations) and the
 [switch from an installed .NET test profile](rust/prototype.md#switch-from-the-installed-net-application).
+
+### Python checks for the private transfer trials
+
+The PR's Python CodeQL check reported five findings in the test tools.
+The album peers now recognize the actual Rust and .NET Socket.IO requests.
+The TLS observer prints a fixed completion message, and the isolated Immich
+fixture passes its generated database password through the process that
+starts its containers. The same three CodeQL queries (CLI 2.27.5) reproduced
+all five findings on the earlier sources and reported zero on the corrected
+files at `5808025e` and `c7f2a114`.
+
+The native GNOME, .NET and packaged Rust polling results and the URL query
+reports are under `artifacts/rust/prototype/585aef4/checks/python-poll-routes`.
+The trusted and untrusted TLS runs, Immich 3.4.2 transfer test and both
+credential-query reports are under `artifacts/rust/prototype/check-qa-credentials-20261207`.
 
 ### Video upload over HTTPS
 
