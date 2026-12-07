@@ -202,8 +202,17 @@ impl FileIdentity {
 
     /// Identify a regular file through the caller's already open handle.
     pub fn from_file(file: &File) -> io::Result<Self> {
+        Self::from_handle(file, EntryKind::File)
+    }
+
+    /// Identify an ordinary directory through the caller's already open handle.
+    pub fn from_directory(directory: &File) -> io::Result<Self> {
+        Self::from_handle(directory, EntryKind::Directory)
+    }
+
+    fn from_handle(file: &File, kind: EntryKind) -> io::Result<Self> {
         let selected = native::info(file)?;
-        selected.require(EntryKind::File)?;
+        selected.require(kind)?;
         Ok(selected.identity)
     }
 
@@ -1021,6 +1030,25 @@ impl TimeRepairFile {
 #[cfg(test)]
 mod identity_tests {
     use super::*;
+
+    #[test]
+    fn identities_require_the_requested_handle_kind() {
+        let fixture = test_support::Synthetic::new();
+        let root = fixture.root();
+        let entry = OsStr::new("regular-file");
+        std::fs::write(fixture.0.join(entry), b"original").unwrap();
+        let file = File::open(fixture.0.join(entry)).unwrap();
+        assert_eq!(
+            FileIdentity::from_directory(&root.0.file).unwrap(),
+            root.directory_identity().unwrap()
+        );
+        assert_eq!(
+            FileIdentity::from_file(&file).unwrap(),
+            root.file_identity(entry).unwrap()
+        );
+        assert!(FileIdentity::from_file(&root.0.file).is_err());
+        assert!(FileIdentity::from_directory(&file).is_err());
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

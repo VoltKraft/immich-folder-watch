@@ -115,7 +115,7 @@ impl Admission {
         let attrs = directory.metadata()?;
         if !attrs.is_dir()
             || attrs.file_attributes() & REPARSE_POINT != 0
-            || FileIdentity::from_file(&directory)? != expected
+            || FileIdentity::from_directory(&directory)? != expected
         {
             return Err(io::Error::other(
                 "The registered installation directory changed.",
