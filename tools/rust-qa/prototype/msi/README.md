@@ -183,3 +183,23 @@ in WPF and checks another transfer and restart. [Local Windows test](../../windo
 The active-watcher check covers an editor and worker already running when
 the update starts. Launching another process in a different session between
 the installer check and file replacement remains an open test.
+
+For the package-bound variant, take `immich-folder-watch-upgrade.exe` and
+`prototype.msi` from the same verified `installer/minor` output directory.
+The disposable machine's LocalSystem installer task calls the following
+command with the package in its protected staging directory.
+
+```powershell
+& .\immich-folder-watch-upgrade.exe (Resolve-Path .\prototype.msi).Path
+```
+
+The client from `81b3af89` checks the machine's 3.0.5 registration and
+the hashes of the registered editor, worker and starter. It retains a
+handle on their directory through the installer call and verification of
+the restored or updated binaries. The archived sealed client has SHA-256
+`d07244fd9ecf86f3b2f45c652e25ef4d1a5c19c4d37627fdf618727344396cea`
+and accepts MSI SHA-256
+`770409aa34c6364c119dc86fbf08357cd4416ad88b7f75669cfb5d9a342cd62e`.
+The local trial covers active-watcher refusal, rollback, update and
+return to WPF. A new user launch during file replacement remains open.
+[Local Windows results](../../windows-local/desktop-connection/README.md#run-the-package-bound-rust-minor-update-client).

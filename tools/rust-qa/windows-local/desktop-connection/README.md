@@ -758,7 +758,7 @@ Use the preceding installed-profile command with a fresh evidence directory.
 Keep the original `e3342ff6` compiler ZIP under `--cutover-inputs` for the
 WPF-to-Rust installation. Add `--minor-guard-client "$minor_client_zip"` for
 the subsequent 3.0.5-to-3.0.6 update. The second ZIP comes from the
-`rust-shipping-msi-client-x64-9a8267870ac0ad6acd43f3b9090d62d76678f629`
+`rust-shipping-msi-client-x64-81b3af89278cf804581a8604ff3ecffd017ebf2d`
 compiler artifact. Place its verified `origin.json` beside the ZIP. The
 offline guest binds two copies of that executable to the SHA-256 of the
 rebuilt 3.0.6 MSI and compares the resulting bytes.
@@ -777,3 +777,23 @@ files after the commit, a new transfer, a restart and the return to WPF.
 Run `cutover_disc.py` on the
 completed evidence directory to verify the two MSI cabinets, the sealed
 client, the Windows Installer events and the user's transfer history.
+
+On December 7 the Server 2025 x64 guest refused the update while the
+imported watcher held its installation directory (Win32 error 32). After
+Quit, Windows Installer reached the requested failure after
+`InstallExecute`. All eleven original file hashes and the 3.0.5 package
+registration were restored. The next call returned 0 with all eleven
+3.0.6 hashes in place and no installation paths queued for a reboot.
+The profile directory and database retained their NTFS identities, and
+the import receipt retained its SHA-256. The updated watcher uploaded one new original and reopened
+three mappings. WPF read the exported clock `2026-12-07T07:05:50.8058325+00:00`,
+uploaded a fourth original and reopened all four mappings.
+
+The additional batch task did not signal readiness within 30 seconds.
+The concurrent console launch depended on that signal, so both late
+user starts remain unverified. A SYSTEM observer measured error 32 on
+the reserved directory during the actual rollback and commit.
+The guest then shut down normally. The host verified the receipts,
+cleanup and release of the 3072 MiB VM slot. The result is
+`artifacts/rust/prototype/81b3af8/checks/windows-bound-installed-update-1/verified.json`
+with SHA-256 `45aa5e72e6324dc5df97829e7388f48db6b6a5f7e84100d37241a05b893aa4cc`.
