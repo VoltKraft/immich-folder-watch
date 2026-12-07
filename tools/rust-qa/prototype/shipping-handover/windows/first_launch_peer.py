@@ -67,6 +67,7 @@ def ready_server(sample, inputs, out):
 
 def attempt(port, stream, sample, inputs, out, *, socket_path):
     https = inputs['trial'] == 'real-immich-https'
+    album = 'Legacy Album FromService' if inputs['trial'] == 'prototype-msi' else 'Windows Camera'
     with ready_server(sample, inputs, out) as (api, key, receipt):
         port.sendall(b'IFW-IMMICH HOST-READY\n')
         origin = urlsplit(api.url)
@@ -93,7 +94,7 @@ def attempt(port, stream, sample, inputs, out, *, socket_path):
                 assert msg['check'] == phase
                 assert not https or 'untrusted' in checks
                 snapshot = msg['snapshot']
-                remote = verify(api, key, sample, snapshot)
+                remote = verify(api, key, sample, snapshot, album_name=album)
                 assert len(uploads) == 1 and uploads[0]['status'] in (200, 201)
                 assert uploads[0]['id'] == remote['assetId']
                 assert snapshot['fileId'] and snapshot['clock'] and snapshot['configRevision']
@@ -111,7 +112,7 @@ def attempt(port, stream, sample, inputs, out, *, socket_path):
                 return True
 
 
-def main(observer=attempt, *, trials=('real-immich', 'real-immich-https')):
+def main(observer=attempt, *, trials=('real-immich', 'real-immich-https', 'prototype-msi')):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('socket', type=Path)
     parser.add_argument('sample', type=Path, help='the sealed synthetic original next to the VM inputs.json')
@@ -121,6 +122,8 @@ def main(observer=attempt, *, trials=('real-immich', 'real-immich-https')):
     sample = args.sample.read_bytes()
     inputs = json.loads(args.sample.with_name('inputs.json').read_bytes())
     assert inputs['trial'] in trials
+    if inputs['trial'] == 'prototype-msi':
+        assert 'service-successor.json' in inputs['msiBuildInputs']
     assert hashlib.sha256(sample).hexdigest() == inputs['files'][args.sample.name]
     args.output.mkdir(exist_ok=False)
 
