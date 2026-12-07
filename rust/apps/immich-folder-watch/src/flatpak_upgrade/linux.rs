@@ -16,6 +16,9 @@ use std::{
     process::Command,
 };
 
+#[path = "origin.rs"]
+mod origin;
+
 const FLATPAK: &str = "/usr/bin/flatpak";
 const REF: &str = "app/io.github.voltkraft.immich-folder-watch/x86_64/master";
 // Shipping 3.0.4 was signed by 4ED65AC1C14D559C721C7A8B44B33451708EAD7D.
@@ -209,26 +212,39 @@ fn lock_predecessor(root: &Directory) -> io::Result<File> {
     Ok(guard)
 }
 
-fn run_update(snapshot: &File, guard: &File) -> io::Result<()> {
+fn run_update(snapshot: Option<&File>, guard: &File) -> io::Result<()> {
     let mut install = Command::new(FLATPAK);
-    install
-        .args([
-            "install",
+    let mut inherited = vec![guard.as_raw_fd()];
+    if let Some(snapshot) = snapshot {
+        inherited.push(snapshot.as_raw_fd());
+        install
+            .args([
+                "install",
+                "--user",
+                "--bundle",
+                "--or-update",
+                "--noninteractive",
+                "--no-deps",
+                "--no-related",
+            ])
+            .arg(fd_path(snapshot));
+    } else {
+        install.args([
+            "update",
             "--user",
-            "--bundle",
-            "--or-update",
             "--noninteractive",
             "--no-deps",
             "--no-related",
-        ])
-        .arg(fd_path(snapshot));
-    let inherited = [snapshot.as_raw_fd(), guard.as_raw_fd()];
+            &format!("--commit={SUCCESSOR}"),
+            REF,
+        ]);
+    }
     // SAFETY: both descriptors stay open through status(). fcntl is async-signal-safe.
     // Inherit the guard with the bundle so loss of this parent during the transaction
     // does not immediately release the writer lock under a still-running installer.
     unsafe {
         install.pre_exec(move || {
-            for fd in inherited {
+            for &fd in &inherited {
                 if libc::fcntl(fd, libc::F_SETFD, 0) < 0 {
                     return Err(io::Error::last_os_error());
                 }
@@ -248,15 +264,26 @@ fn run_update(snapshot: &File, guard: &File) -> io::Result<()> {
     Ok(())
 }
 
-pub(super) fn install(path: &Path) -> io::Result<()> {
+pub(super) fn install(path: Option<&Path>) -> io::Result<()> {
     if Path::new("/.flatpak-info").try_exists()? {
         return Err(io::Error::other("Run this client on the Linux host."));
     }
-    let snapshot = sealed_bundle(path)?;
+    let snapshot = path.map(sealed_bundle).transpose()?;
+    let origin = if snapshot.is_none() {
+        Some(origin::Origin::selected()?)
+    } else {
+        None
+    };
     // The installer can commit before its caller receives an acknowledgement.
     // A repeat should verify the selected deployment without performing another update.
     if info("--show-commit")? == SUCCESSOR {
+        if let Some(origin) = &origin {
+            origin.verify_ref()?;
+        }
         verify_successor(None)?;
+        if let Some(origin) = &origin {
+            origin.check_current()?;
+        }
         println!("Already installed and verified {REF} at {SUCCESSOR} for the current user.");
         return Ok(());
     }
@@ -277,8 +304,14 @@ pub(super) fn install(path: &Path) -> io::Result<()> {
             "The shipping deployment changed while acquiring the upgrade lock.",
         ));
     }
-    run_update(&snapshot, &guard)?;
+    if let Some(origin) = &origin {
+        origin.verify_ref()?;
+    }
+    run_update(snapshot.as_ref(), &guard)?;
     verify_successor(Some(FileIdentity::from_file(&guard)?))?;
+    if let Some(origin) = &origin {
+        origin.check_current()?;
+    }
     println!("Installed and verified {REF} at {SUCCESSOR} for the current user.");
     Ok(())
 }

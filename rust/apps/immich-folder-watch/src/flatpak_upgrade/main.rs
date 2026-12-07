@@ -6,11 +6,11 @@ mod linux;
 
 fn main() -> std::process::ExitCode {
     let mut args = std::env::args_os().skip(1);
-    if let Some(bundle) = args.next()
-        && Path::new(&bundle).is_absolute()
+    if let Some(input) = args.next()
+        && (input == "--from-origin" || Path::new(&input).is_absolute())
         && args.next().is_none()
     {
-        return match install(Path::new(&bundle)) {
+        return match install((input != "--from-origin").then(|| Path::new(&input))) {
             Ok(()) => std::process::ExitCode::SUCCESS,
             Err(error) => {
                 eprintln!("{error}");
@@ -18,16 +18,16 @@ fn main() -> std::process::ExitCode {
             }
         };
     }
-    eprintln!("Usage: immich-folder-watch-flatpak-upgrade ABSOLUTE-BUNDLE-PATH");
+    eprintln!("Usage: immich-folder-watch-flatpak-upgrade --from-origin | ABSOLUTE-BUNDLE-PATH");
     std::process::ExitCode::FAILURE
 }
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn install(bundle: &Path) -> io::Result<()> {
+fn install(bundle: Option<&Path>) -> io::Result<()> {
     linux::install(bundle)
 }
 
 #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
-fn install(_: &Path) -> io::Result<()> {
+fn install(_: Option<&Path>) -> io::Result<()> {
     Err(io::Error::other("This upgrade requires a Linux x64 host."))
 }
