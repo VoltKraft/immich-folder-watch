@@ -14,6 +14,7 @@ import sys
 import tarfile
 import tempfile
 import ubuntu_build
+import portable_units
 
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -91,17 +92,22 @@ def build(args, source, work, revision, env):
         programs.append(('worker', upgrade))
     for unit, _ in programs:
         (args.target_dir / unit).mkdir(exist_ok=True)
+    units = {} if not args.host_only and (qa / 'prototype/portable_units.py').is_file() else None
     if args.ubuntu:
         system = ubuntu_build.compile(CACHE, work, source, args.target_dir, registry, inputs, options, revision,
-                                      programs=programs, consumer=args.consumer)
+                                      programs=programs, consumer=args.consumer, units=units)
     else:
         system = {'name': 'native host'}
-        run([cargo, 'build', *options, '--manifest-path', str(rust / 'desktop/Cargo.toml'),
-             '--config', 'source.crates-io.replace-with="reviewed-gui"',
-             '--config', 'source.reviewed-gui.directory=' + json.dumps(str(registry))],
-            source, {**env, 'CARGO_TARGET_DIR': str(args.target_dir / 'desktop')})
-        run([cargo, 'build', *options, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker'],
-            rust, {**env, 'CARGO_TARGET_DIR': str(args.target_dir / 'worker')})
+        desktop = [cargo, 'build', *options, '--manifest-path', str(rust / 'desktop/Cargo.toml'),
+                   '--config', 'source.crates-io.replace-with="reviewed-gui"',
+                   '--config', 'source.reviewed-gui.directory=' + json.dumps(str(registry))]
+        worker = [cargo, 'build', *options, '-p', 'immich-folder-watch', '--bin', 'immich-folder-watch-worker']
+        for (unit, name), cmd, cwd in zip(programs, [desktop, worker], [source, rust], strict=True):
+            build_env = {**env, 'CARGO_TARGET_DIR': str(args.target_dir / unit)}
+            if units is None:
+                run(cmd, cwd, build_env)
+            else:
+                units[name] = portable_units.build(cmd, TARGET, name, cwd=cwd, env=build_env)
     results = {}
     imports = {}
     for unit, name in programs:
@@ -129,6 +135,8 @@ def build(args, source, work, revision, env):
         (work/'flatpak-upgrade-compiler.json').write_text(json.dumps(helper, indent=2)+'\n', encoding='utf-8')
         if args.host_only:
             return helper
+    if units is not None:
+        receipt['compilerUnits'] = units
     if args.consumer:
         path = work/'job-notebook'
         subprocess.run(['strip', '--strip-all', '-o', str(path),

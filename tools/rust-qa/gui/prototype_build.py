@@ -12,11 +12,15 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'tools/rust-qa'))
 from gui import source_profile, windows_build
 from gui.startup import vendor
+from prototype import portable_units
 
 
 def compile_desktop(package, binary, target, env, output, registry_digest, revision):
-    subprocess.run(['cargo', 'build', '--frozen', '--release', '--target', target,
-                    '--manifest-path', str(package / 'Cargo.toml')], cwd=ROOT, env=env, check=True)
+    command = ['cargo', 'build', '--frozen', '--release', '--target', target, '--manifest-path', str(package / 'Cargo.toml')]
+    if binary == 'job-notebook.exe':
+        subprocess.run(command, cwd=ROOT, env=env, check=True)
+    else:
+        units = portable_units.build(command, target, binary, cwd=ROOT, env=env)
     image = Path(env['CARGO_TARGET_DIR']) / target / 'release' / binary
     output.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(image, output / image.name)
@@ -28,6 +32,7 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
     if binary == 'job-notebook.exe':
         evidence['dependencies'] = runpy.run_path(str(package/'graph.py'))['verify'](target, env)
     else:
+        evidence['compilerUnits'] = units
         shared = ROOT/'rust/desktop-tray'
         evidence['sharedTraySha256'] = {
             p.relative_to(shared).as_posix(): source_profile.sha(p)

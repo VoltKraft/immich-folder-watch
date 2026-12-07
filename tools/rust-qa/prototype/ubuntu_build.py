@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import portable_units
 
 
 BASE = 'e77b6f10c2590cef872b33ee9f635a0e3fd1f57fb074c0e52b5c7f56147a0c86'
@@ -29,7 +30,8 @@ def command(root, bindings, cwd, argv):
     return [*args, '--chdir', cwd, '--', *argv]
 
 
-def compile(cache, work, source, target_dir, registry, source_inputs, options, revision, *, programs, consumer=False):
+def compile(cache, work, source, target_dir, registry, source_inputs, options, revision, *, programs, consumer=False,
+            units=None):
     origin = cache / 'gui-noble-native'
     archive = origin / 'ubuntu-base-24.04.5-amd64.tar.gz'
     packages = origin / 'root/var/cache/apt/compiler'
@@ -68,15 +70,26 @@ def compile(cache, work, source, target_dir, registry, source_inputs, options, r
                            '--config', 'source.reviewed-gui.directory="/registry"',
                            '--config', 'patch.crates-io.egui.path="/gui-text/egui"',
                            '--config', 'patch.crates-io.epaint.path="/gui-text/epaint"'])
-        subprocess.run(desktop, check=True)
+        if units is not None and manifest == 'rust/desktop/Cargo.toml':
+            units['immich-folder-watch'] = portable_units.build(desktop, 'x86_64-unknown-linux-gnu', 'immich-folder-watch')
+        else:
+            subprocess.run(desktop, check=True)
     worker_bins = []
     for unit, name in programs:
         if unit == 'worker':
             worker_bins.extend(['--bin', name])
-    worker = command(root, [*binds, (target_dir / 'worker', '/build', True)], project + '/rust',
-                     [*cargo, '-p', 'immich-folder-watch', *worker_bins,
-                      '--config', 'source.reviewed-workspace.directory="/worker-registry"',
-                      '--config', 'patch.crates-io.hyper-util.path="/hyper-util"'])
-    subprocess.run(worker, check=True)
+    worker_binds = [*binds, (target_dir / 'worker', '/build', True)]
+    worker = [*cargo, '-p', 'immich-folder-watch', '--config', 'source.reviewed-workspace.directory="/worker-registry"',
+              '--config', 'patch.crates-io.hyper-util.path="/hyper-util"']
+    if units is None:
+        subprocess.run(command(root, worker_binds, project + '/rust', [*worker, *worker_bins]), check=True)
+    else:
+        for kind, name in programs:
+            if kind == 'worker':
+                cmd = command(root, worker_binds, project + '/rust', [*worker, '--bin', name])
+                if name == 'immich-folder-watch-worker':
+                    units[name] = portable_units.build(cmd, 'x86_64-unknown-linux-gnu', name)
+                else:
+                    subprocess.run(cmd, check=True)
     return {'name': 'Ubuntu 24.04.5 x64', 'baseSha256': BASE, 'compilerPackages': len(hashes),
             'compilerPackagesSha256': PACKAGES}
