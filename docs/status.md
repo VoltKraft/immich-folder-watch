@@ -24,6 +24,18 @@ update were present on restart. See `gnome-portable-running-update/result.json`
 and `gnome-portable-import-update/result.json` (SHA-256
 `b2c087c92edaa9a3a4cd5e1f01f3a87feb57ae3de9b629c2be9fc86702d3514a`) in the same checks directory.
 
+With the GNOME default profile, opening the new copy without arguments after
+removing the old program directory preserved the database inode and both
+photos across login. See `gnome-portable-default-removed-update/result.json`
+(SHA-256 `d78b040dc7679ca1839f4ad581faaf346cef282a6bbe2637c061d75b11c1ab4c`).
+
+A second Ubuntu build produced the same complete archive. Job Notebook ran
+beside the extracted editor in a private GNOME session. Its job finished
+while hidden, the tray opened the correct notebook, and its saved setting
+survived restart. Quitting the notebook left the product running. See
+`gnome-consumer/verified.json` (SHA-256
+`96886c4d23aaa98eec485358c0ec624860075a4aaf3fc2e2ad37e315605c6887`).
+
 ### From the original Windows 1.6.3 service to the published 3.0.4 desktop
 
 The local 3 GiB Windows Server 2025 x64 VM installed both published MSIs.
@@ -45,6 +57,17 @@ See `artifacts/rust/legacy-service/1.6.3/wpf-upgrade-tables.json` (SHA-256
 `9c4e26c7bb83560ad0655e39a801871c64ab4ab3a748e492dbf8da5ce730604b`).
 The service start attempt returned 1053 with the offline test configuration.
 The native observations cover a stopped service and both WPF user destinations.
+
+In the separate private Rust MSI trial at `02211ab1`, the released service
+logged that it could not reach the deliberately offline Immich endpoint.
+The installed Rust editor then refused the service upgrade receipt in the
+standard account, before copying the service settings or starting the
+transfer test. See `artifacts/rust/prototype/02211ab/checks/windows-service-successor/observer-failure-1.json`
+(SHA-256 `d75913944ebdd13779dde955873291730c47db08e1f83b5a199ffde3548e1370`).
+Windows returned a capacity of 50 UTF-16 code units for the expected permission
+string, whose actual length was 47. The original comparison included bytes
+after its terminator. See `native-build/receipt-length-diagnostic.json`
+(SHA-256 `263135b90536132765cf52baf9763c01a8a5dc0b98619694d8ec54be2ea0d2a7`).
 
 The Linux portable archive built from the Windows migration revision
 `02211ab1` has SHA-256 `ef5be1e500c9d2bf9a8c38552e4db1e833f31ed61351113d3584cdf95e7823c7`.
