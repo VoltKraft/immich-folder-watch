@@ -123,7 +123,8 @@ def main(observer=attempt, *, trials=('real-immich', 'real-immich-https', 'proto
     inputs = json.loads(args.sample.with_name('inputs.json').read_bytes())
     assert inputs['trial'] in trials
     if inputs['trial'] == 'prototype-msi':
-        assert 'service-successor.json' in inputs['msiBuildInputs']
+        modes = {'service-successor.json', 'service-portable.json'}
+        assert len(modes.intersection(inputs['msiBuildInputs'])) == 1
     assert hashlib.sha256(sample).hexdigest() == inputs['files'][args.sample.name]
     args.output.mkdir(exist_ok=False)
 
