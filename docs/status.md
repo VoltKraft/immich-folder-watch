@@ -44,6 +44,25 @@ A production upgrade of the shipping .NET MSI remains a separate gate.
 
 ### Guarded upgrade from the installed Windows x64 WPF desktop
 
+On a fresh local Server 2025 x64 VM with 3 GiB RAM, the private 3.0.6
+MSI updated the 3.0.5 installation that had imported the signed WPF
+profile. The hidden editor and worker continued through a refused update.
+After they quit, a requested rollback restored all eleven old program
+files and the original registration. The normal update installed all
+eleven new files without queuing a replacement at reboot.
+
+Two ordinary Start menu launches opened the updated editor and worker
+with the same NTFS profile directory, SQLite file and import selection.
+The first opened both prior mappings and uploaded the third photo.
+Reinstalled WPF opened the exported three IDs with the Rust account time
+`2026-12-07T05:23:47.6903544+00:00` and uploaded a fourth original.
+Its next start preserved all four rows with zero repeated transfers. The
+guest shut down normally. The 3.0.6 MSI and the combined receipt under
+`artifacts/rust/prototype/585aef4/checks/windows-installed-minor-2` are
+`installer/minor/prototype.msi` (SHA-256 `770409aa34c6364c119dc86fbf08357cd4416ad88b7f75669cfb5d9a342cd62e`)
+and `verified.json` (SHA-256 `42e9f57da32192d945e2d3c2fd9ea70a645c40395dc09a185f510546133525f6`).
+[Private MSI update instructions](../tools/rust-qa/prototype/msi/README.md#update-the-installed-rust-successor-with-its-imported-wpf-profile).
+
 The first local Server 2025 x64 trial of the subsequent Rust update
 retained version 3.0.5 when the watcher was open and after a requested
 rollback. The normal Windows Installer transaction registered 3.0.6

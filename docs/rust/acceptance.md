@@ -141,6 +141,14 @@ their own data.
 
 ### Private Windows x64 MSI
 
+The installed Rust 3.0.5 to 3.0.6 update on local Windows x64 retained
+the writable WPF import and its two earlier transfers. A hidden watcher
+prevented replacement. After a requested rollback and a successful update,
+the new runtime uploaded the third original and reopened the same database.
+Reinstalled WPF read the three IDs and the exact Rust transfer time, then
+uploaded a fourth photo and reopened all four without a repeat transfer.
+[Private MSI and native results](../status.md#guarded-upgrade-from-the-installed-windows-x64-wpf-desktop).
+
 The [private Windows MSI lifecycle](../status.md#private-windows-x64-installer)
 contributed x64 installer evidence for a separate Rust product family.
 The installed binaries, repair, refusal during live monitoring, completed
