@@ -4,7 +4,8 @@ Run with WORKER PREVIOUS_WORKER DOTNET_SDK SIGNED_FLATPAK_PAYLOAD OUTPUT.json.
 Two network namespaces serve the same link-local address and port on separate links.
 Use --numeric with the earlier named-zone worker as PREVIOUS_WORKER to compare
 the decimal kernel index, its zero-padded spelling and unreachable numeric zones.
-Both modes also accept --https.
+Use --live-rename to exchange the names while the same numeric-profile watcher runs.
+All modes also accept --https.
 """
 import argparse
 from contextlib import ExitStack, contextmanager, nullcontext
@@ -13,6 +14,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import queue
 import runpy
 import socket
 import sqlite3
@@ -21,12 +23,14 @@ import subprocess
 import sys
 import tempfile
 import threading
+import time
 
 HERE = Path(__file__).resolve().parent
 REFERENCE = runpy.run_path(str(HERE/'offline_connection_check.py'))
 FLOW = REFERENCE['FLOW']
 IP = 'fe80::a'
 PORT = 28473
+UNPRIVILEGED = ['setpriv', '--bounding-set=-all', '--inh-caps=-all', '--ambient-caps=-all', '--no-new-privs']
 
 
 def sha(path):
@@ -42,7 +46,7 @@ def private_namespace(parent):
     assert socket.if_nameindex() == [(1, 'lo')]
 
 
-def serve(device, report, parent, tls_dir):
+def serve(device, report, parent, tls_dir, sockets=''):
     private_namespace(parent)
     print('waiting', flush=True)
     assert input() == 'start'
@@ -52,6 +56,13 @@ def serve(device, report, parent, tls_dir):
 
     class Server(ThreadingHTTPServer):
         address_family = socket.AF_INET6
+
+        def process_request_thread(self, request, address):
+            super().process_request_thread(request, address)
+            if sockets:
+                # ThreadingMixIn has now called shutdown_request and closed the socket.
+                with open(sockets, 'a', encoding='utf-8') as stream:
+                    stream.write(json.dumps(address[1])+'\n')
 
     class Peer(FLOW['Peer']):
         def handle(self):
@@ -64,6 +75,8 @@ def serve(device, report, parent, tls_dir):
         def respond(self, code, payload):
             record = dict(method=self.command, path=self.path, status=code, host=self.headers.get('Host'),
                           authenticated=self.headers.get('x-api-key') == FLOW['KEY'])
+            if sockets:
+                record['clientPort'] = self.client_address[1]
             if self.command == 'POST' and self.path == '/api/assets' and code == 201:
                 record['originalSha256'] = hashlib.sha256(self.server.uploads[-1]).hexdigest()
             with open(report, 'a', encoding='utf-8') as stream:
@@ -87,12 +100,16 @@ def serve(device, report, parent, tls_dir):
 
 
 @contextmanager
-def separate_peer(number, work, tls_dir):
+def separate_peer(number, work, tls_dir, observe_sockets=False):
     remote, local = f'ifwpeer{number}', f'ifwlan{number}'
     log = work/(remote+'.jsonl')
     log.touch()
     args = ['unshare', '--net', '--', sys.executable, '-B', str(Path(__file__).resolve()), '--peer',
             remote, str(log), os.readlink('/proc/self/ns/net'), str(tls_dir or '-')]
+    if observe_sockets:
+        closed = log.with_suffix('.closed')
+        closed.touch()
+        args.append(str(closed))
     with subprocess.Popen(args, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
         try:
             assert child.stdout.readline().strip() == 'waiting'
@@ -171,9 +188,118 @@ def proxy_observer():
 
 
 def run_command(argv, env, draft=None):
-    return subprocess.run(['setpriv', '--bounding-set=-all', '--inh-caps=-all', '--ambient-caps=-all',
-                           '--no-new-privs', *argv], env=env, capture_output=True, text=True, timeout=24,
+    return subprocess.run([*UNPRIVILEGED, *argv], env=env, capture_output=True, text=True, timeout=24,
                           input=json.dumps(draft) if draft is not None else '')
+
+
+@contextmanager
+def watch_with_connection_status(base, env):
+    with subprocess.Popen([*UNPRIVILEGED, *base, 'watch', '--connection-status'], env=env, text=True,
+                          stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE) as worker:
+        reports = queue.Queue()
+
+        def read():
+            try:
+                for line in worker.stdout:
+                    reports.put(json.loads(line))
+            finally:
+                reports.put(None)
+
+        thread = threading.Thread(target=read)
+        thread.start()
+        try:
+            yield worker, reports
+        finally:
+            if worker.poll() is None:
+                worker.kill()
+            worker.wait(timeout=10)
+            thread.join(timeout=5)
+
+
+def live_rename(args, work, peers, reader, env, scheme):
+    watch = REFERENCE['WATCH']
+    results = []
+    for position, (device, log) in enumerate(peers):
+        other = peers[1-position][1]
+        previous_other = records(other)
+        index = socket.if_nametoindex(device)
+        url = f'{scheme}://[{IP}%{index}]:{PORT}/api'
+        profile, media = work/(device+'-profile'), work/(device+'-media')
+        media.mkdir()
+        cfg = profile/'active/config.yaml'
+        sqlite = (profile/'active/sync-state.db').as_uri()+'?mode=ro'
+        base = [args.worker, '--profile', profile]
+        old = [args.previous, '--profile', profile]
+
+        def success(cmd, draft=None):
+            proc = run_command(cmd, env, draft)
+            assert proc.returncode == 0, (cmd, proc.stderr)
+            return json.loads(proc.stdout)
+
+        def rows():
+            with sqlite3.connect(sqlite, uri=True) as db:
+                return db.execute('SELECT asset_id,relative_path FROM sync_entries').fetchall()
+
+        draft = dict(success([*old, 'describe']), serverUrl=url, apiKey=FLOW['KEY'],
+                     allowInsecureHttp=not args.https, batchIntervalSeconds=1,
+                     sources=[dict(mode='uploadAll', path=str(media), extensions=['.jpg'])])
+        saved = success([*old, 'save'], draft)
+        config_sha = sha(cfg)
+        assert saved['serverUrl'] == url and success([*base, 'describe'])['serverUrl'] == url
+        before = len(records(log))
+        refused = run_command([*old, 'watch', '--connection-status', '--expect-revision', saved['revision']], env)
+        assert refused.returncode and len(records(log)) == before
+        signed = success([*reader, cfg])
+        assert signed == dict(url='Passed', key='Passed', permissions='Passed', count=10)
+        baseline = len(records(log))
+        assert baseline - before == 12
+        with ExitStack() as running:
+            with swapped_link_names(peers) as names:
+                worker, reports = running.enter_context(watch_with_connection_status(base, env))
+                initial = {}
+
+                def connected_and_empty(event):
+                    if event.get('serverReachable') is True:
+                        initial['connected'] = True
+                    if event.get('failed') == 0 and event.get('pending') == 0 and event.get('uploaded') == 0:
+                        initial['emptyScan'] = True
+                    return len(initial) == 2
+
+                watch['wait_report'](reports, connected_and_empty)
+                assert worker.poll() is None and not rows()
+                pid = worker.pid
+                first_calls = records(log)[baseline:]
+                assert any(call['status'] == 200 and call['authenticated'] for call in first_calls)
+                first_ports = {call['clientPort'] for call in first_calls}
+                deadline = time.monotonic()+5
+                while not first_ports.issubset(records(log.with_suffix('.closed'))):
+                    assert time.monotonic() < deadline, 'Initial connections remained open'
+                    time.sleep(.025)
+            assert socket.if_indextoname(index) == device and not list(media.iterdir())
+            photo = media/(device+'.jpg')
+            photo.write_bytes(b'\xff\xd8live numeric interface '+device.encode()+b'\xff\xd9')
+            watch['wait_report'](reports, lambda event: event.get('uploaded') == 1 and event.get('failed') == 0)
+            assert worker.pid == pid and worker.poll() is None
+            uploads = [row for row in records(log)[baseline:] if 'originalSha256' in row]
+            assert len(uploads) == 1 and uploads[0]['originalSha256'] == sha(photo)
+            upload = uploads[0]
+            assert upload['clientPort'] not in first_ports and upload['host'] == f'[{IP}]:{PORT}' and upload['authenticated']
+            mapping = rows()
+            assert mapping == [('synthetic-photo-id', photo.name)]
+            assert watch['stop'](worker) == 0
+        with watch_with_connection_status(base, env) as (reopened, reports):
+            restarted = watch['wait_report'](reports, lambda event: event.get('unchanged') == 1)
+            assert (restarted['failed'], restarted['uploaded']) == (0, 0)
+            assert reopened.pid != pid and watch['stop'](reopened) == 0
+        assert rows() == mapping and sha(cfg) == config_sha and records(other) == previous_other
+        assert [row for row in records(log)[baseline:] if 'originalSha256' in row] == uploads
+        results.append(dict(savedUrl=url, originalIndex=index, watchedPid=pid, stopExit=worker.returncode,
+                            watchStartNames=names['after'], uploadNames=names['before'], firstRequests=first_calls,
+                            firstSocketsClosed=sorted(first_ports), upload=upload, unselectedRequests=0,
+                            signedCheck=signed, previousExit=refused.returncode, initial=initial, mapping=mapping,
+                            restartPid=reopened.pid, restartUnchanged=restarted['unchanged'], storedConfigSha256=config_sha))
+    return dict(passed=True, liveRename=True, scheme=scheme, workerSha256=sha(args.worker),
+                olderWorkerSha256=sha(args.previous), signedAssemblies=REFERENCE['SIGNED'], results=results)
 
 
 def refused_numeric_zones(args, work, peers, reader, env, scheme):
@@ -217,7 +343,7 @@ def trials(args):
                             '-CAkey', 'ca.key', '-set_serial', '20', '-extfile', 'link.ext', '-out', 'link.crt'],
                            cwd=work, check=True, capture_output=True)
             (work/'certs').mkdir()
-        peers = [stack.enter_context(separate_peer(n, work, work if args.https else None)) for n in (1, 2)]
+        peers = [stack.enter_context(separate_peer(n, work, work if args.https else None, args.live_rename)) for n in (1, 2)]
         proxy = stack.enter_context(proxy_observer())
         scheme = 'https' if args.https else 'http'
         configured_proxy = {scheme+'_proxy': f'http://127.0.0.1:{proxy.server_port}'}
@@ -226,6 +352,8 @@ def trials(args):
                    XDG_STATE_HOME=name+'/state', DOTNET_MULTILEVEL_LOOKUP='0', DOTNET_EnableDiagnostics='0')
         if args.https:
             env.update(SSL_CERT_FILE=str(work/'ca.crt'), SSL_CERT_DIR=str(work/'certs'))
+        if args.live_rename:
+            return live_rename(args, work, peers, reader, env, scheme)
         results = []
         cases = []
         for position, (device, _) in enumerate(peers):
@@ -333,7 +461,9 @@ def main():
     for key in ('worker', 'previous', 'sdk', 'package', 'output'):
         parser.add_argument(key, type=Path)
     parser.add_argument('--https', action='store_true', help='Require the correct IP certificate and reject a separate CA.')
-    parser.add_argument('--numeric', action='store_true', help='Use the real kernel interface indices, zero-padded forms and invalid numeric zones.')
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument('--numeric', action='store_true', help='Use the real kernel interface indices, zero-padded forms and invalid numeric zones.')
+    modes.add_argument('--live-rename', action='store_true', help='Rename the interfaces during a running numeric-profile watcher.')
     parser.add_argument('--parent-net')
     args = parser.parse_args()
     if args.parent_net is None:
