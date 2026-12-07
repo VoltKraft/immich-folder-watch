@@ -136,6 +136,34 @@ impl PermissionCheck {
     }
 }
 
+// A connection check reads a snapshot and never writes the saved settings.
+// The preflight for Apply owns a different transition: it stops the original
+// watcher only after verification, then applies the checked draft.
+fn permits_with_inspection(request: Action, inspection: Option<Action>) -> bool {
+    inspection.is_none_or(|active| request == Action::Watch && active.is_connection_check())
+}
+
+#[test]
+fn restarting_the_saved_watch_can_overlap_only_a_read_only_connection_check() {
+    for check in [Action::Check, Action::CheckDraft] {
+        assert!(permits_with_inspection(Action::Watch, Some(check)));
+        for request in [
+            Action::Check,
+            Action::CheckDraft,
+            Action::Save,
+            Action::Apply,
+            Action::Scan,
+        ] {
+            assert!(!permits_with_inspection(request, Some(check)));
+        }
+    }
+    assert!(!permits_with_inspection(
+        Action::Watch,
+        Some(Action::CheckBeforeApply)
+    ));
+    assert!(permits_with_inspection(Action::Watch, None));
+}
+
 #[cfg(any(windows, test))]
 fn balloon_page(sync_problem: bool, access: &PermissionCheck, apply_failed: bool) -> Option<Page> {
     // Explorer queues balloons but its click callback identifies only the tray icon.
@@ -371,7 +399,9 @@ impl App {
             matches!(action, Action::Apply | Action::Check | Action::CheckDraft)
                 && self.watching()
                 && !self.stopping;
-        if self.inspection.is_some() || (self.running.is_some() && !inspect_while_watching) {
+        if !permits_with_inspection(action, self.inspection.as_ref().map(|r| r.action))
+            || (self.running.is_some() && !inspect_while_watching)
+        {
             return;
         }
         if matches!(
@@ -1150,12 +1180,20 @@ impl App {
                 .lifecycle
                 .tray_result(self.desktop.primary.tray_available()),
             Command::RestartWorker => {
+                if self.quit_after_work {
+                    return;
+                }
                 if self
                     .running
                     .as_ref()
                     .is_some_and(|r| r.action == Action::Watch)
                 {
-                    if self.stopping || self.inspection.is_some() {
+                    if self.stopping
+                        || !permits_with_inspection(
+                            Action::Watch,
+                            self.inspection.as_ref().map(|r| r.action),
+                        )
+                    {
                         return;
                     }
                     self.after_watch = Some(Action::Watch);
@@ -1258,10 +1296,14 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             if watch {
                 if ui
-                    .available(!self.stopping, egui::Button::new(tr(ui, "Stop watching")))
+                    .available(
+                        !self.stopping || self.after_watch == Some(Action::Watch),
+                        egui::Button::new(tr(ui, "Stop watching")),
+                    )
                     .clicked()
                 {
                     self.paused = true;
+                    self.after_watch = None;
                     self.stop();
                 }
                 if ui.button(tr(ui, "Minimize")).clicked() {
