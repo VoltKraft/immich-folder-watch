@@ -2,6 +2,8 @@
 //! can become a new profile. A missing file in an existing profile is an error.
 mod bootstrap;
 pub(super) mod shipping;
+#[cfg(any(all(windows, target_arch = "x86_64"), test))]
+pub(super) mod unused;
 
 use super::Result;
 use ifw_persistence::{
@@ -20,6 +22,11 @@ use std::{
 pub(super) const MARKER: &str = "prototype-v1";
 const SIGNATURE: &[u8] = b"Immich Folder Watch private Rust prototype profile v1\n";
 pub const TEXT: LegacyTextProfile = LegacyTextProfile::IcuUnicode15_1;
+const INITIAL_YAML: &[u8] = if cfg!(windows) {
+    b"logging: {target: eventLog}\n"
+} else {
+    b"logging: {target: journald}\n"
+};
 
 pub struct Profile {
     pub root_directory: Directory,

@@ -244,8 +244,22 @@ pub(crate) struct StartupSelection {
 
 #[cfg(all(windows, target_arch = "x86_64"))]
 pub(crate) fn migrate_legacy_user(worker: &Path) -> Result<(), String> {
-    let mut child = worker_command(worker)
-        .arg("migrate-legacy-user")
+    let mut command = worker_command(worker);
+    command.arg("migrate-legacy-user");
+    // A previous launch can have created a blank profile. Its editor must be
+    // closed and login disabled before the worker may check its contents.
+    let mut _idle_default = None;
+    if let Ok(startup) = select_profile(worker, None, None, true)
+        && startup.profile.selection.as_deref() == Some("default")
+        && startup.profile.path.is_dir()
+        && let Ok(Some(guard)) =
+            crate::platform_windows::reserve_closed_profile(&startup.profile.path)
+        && crate::autostart::status(&startup.profile) == Ok(crate::autostart::Status::Known(false))
+    {
+        command.arg("--unused-default").arg(&startup.profile.path);
+        _idle_default = Some(guard);
+    }
+    let mut child = command
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

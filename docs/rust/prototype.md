@@ -678,6 +678,14 @@ if ($migration.ExitCode -ne 0) {
 }
 ```
 
+If you opened a new Rust profile by mistake before running this command,
+turn off **Start in background at login** for that profile if necessary,
+then choose **Quit**. The migration can keep an untouched first-launch
+profile in its original directory and select the service import alongside
+it. Existing settings edits, database changes, backups or pending work in
+the default profile stop this switch. The Windows desktop check for this
+recovery path is pending.
+
 Then open the editor normally. It selects the imported profile and its
 Startup shortcut points to that profile. Check the saved server, watched
 folder, album and exclusions before adding a new photo. If a separate
@@ -688,6 +696,12 @@ The original 1.6.3 service stored only its settings. If its directory or the
 per-user copy also contains a quarantined synchronization database or an
 unrecognized SQLite companion, recover the full database family before
 switching. Keep those files with the original profile.
+
+Running the explicit migration command again can restore a missing login
+shortcut for the same registered service import. The command checks its
+profile path and selection token and preserves an unrelated shortcut.
+After turning login startup off intentionally, open the editor normally
+to keep that choice.
 
 In the verified `8823dadd` trial the service had stopped before it could
 reach Immich. After updating the connection in the imported profile, the

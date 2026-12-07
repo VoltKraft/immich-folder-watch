@@ -50,7 +50,7 @@ fn lock_member(dir: &Directory) -> Result<Member> {
 
 // Check every name, including any reserved staging names omitted by a media
 // inventory. Enumerate the held directory, including before taking its lease.
-fn names(directory: &Directory, limit: usize) -> Result<Vec<String>> {
+pub(super) fn names(directory: &Directory, limit: usize) -> Result<Vec<String>> {
     let mut names = Vec::new();
     let mut remaining = limit;
     directory.visit_entries(
@@ -88,7 +88,7 @@ fn empty_file(directory: &Directory, name: &str) -> Result<VerifiedFile> {
     Ok(file)
 }
 
-fn prefix_length(file: &VerifiedFile, expected: &[u8]) -> Result<usize> {
+pub(super) fn prefix_length(file: &VerifiedFile, expected: &[u8]) -> Result<usize> {
     let mut bytes = Vec::new();
     let mut reader = file.reader();
     reader.rewind()?;
@@ -281,11 +281,7 @@ pub(super) fn finish(root: &ConfigDirectory) -> Result<()> {
     sync_directory(path, dir)?;
 
     let image = fresh_database_image()?;
-    let yaml: &[u8] = if cfg!(windows) {
-        b"logging: {target: eventLog}\n"
-    } else {
-        b"logging: {target: journald}\n"
-    };
+    let yaml = super::INITIAL_YAML;
     // Validate the entire interrupted generation before extending any of it.
     let db_offset = prefix_length(&db, &image)?;
     let yaml_offset = prefix_length(&config, yaml)?;

@@ -79,7 +79,7 @@ fn read_optional(journal: &Directory, name: &str) -> Result<Option<Value>> {
         .transpose()
 }
 
-pub(crate) fn run() -> Result<()> {
+pub(crate) fn run(unused_default: Option<&Path>) -> Result<()> {
     let sid = safe_fs::windows_login_user_sid()?;
     let installed = machine::successor_installed()?;
     // Refuse a different portable worker beside an installed successor before
@@ -167,11 +167,20 @@ pub(crate) fn run() -> Result<()> {
         }
         return ignore();
     }
-    if claim.is_none()
-        && local_dir.entry_present(default.file_name().ok_or("Missing default profile name.")?)?
-    {
-        return Err("The independent Rust profile is already present. Open it to review the import and startup settings.".into());
-    }
+    // Keep an accidentally opened blank profile at its original path. Both its
+    // idle desktop and its original files must stay reserved through the import.
+    let default_name = default.file_name().ok_or("Missing default profile name.")?;
+    let _unused = if claim.is_none() && local_dir.entry_present(default_name)? {
+        if unused_default != Some(default.as_path()) || !service_has || (existing && !witnessed) {
+            return Err("The independent Rust profile is already present. To import the service settings after an unused first launch, turn off startup for that profile, quit the editor and run the migration again. For an existing WPF profile, open the editor to review its import.".into());
+        }
+        Some(profile::unused::UnusedProfile::hold(
+            &default,
+            &local_dir.open_directory(default_name)?,
+        )?)
+    } else {
+        None
+    };
     let mut proof = None;
     let mut _retained_recovery = None;
     if (!existing || (witnessed && !has_db))

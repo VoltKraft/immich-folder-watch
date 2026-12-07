@@ -769,10 +769,18 @@ async fn run() -> Result<()> {
     #[cfg(all(windows, target_arch = "x86_64"))]
     if args.peek().is_some_and(|arg| arg == "migrate-legacy-user") {
         args.next();
+        let unused_default = if args.peek().is_some_and(|s| s == "--unused-default") {
+            args.next();
+            Some(PathBuf::from(
+                args.next().filter(|s| !s.is_empty()).ok_or(USAGE)?,
+            ))
+        } else {
+            None
+        };
         if args.next().is_some() {
             return Err(USAGE.into());
         }
-        return legacy_import::service::run();
+        return legacy_import::service::run(unused_default.as_deref());
     }
     if args.peek().is_some_and(|s| s == "inspect-legacy") {
         args.next();

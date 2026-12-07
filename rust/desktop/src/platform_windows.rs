@@ -16,6 +16,12 @@ pub(crate) fn system_german() -> bool {
     instance::german()
 }
 
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn reserve_closed_profile(path: &Path) -> io::Result<Option<OwnedHandle>> {
+    let (handle, primary, _) = instance::elect(path)?;
+    Ok(primary.then_some(handle))
+}
+
 use crate::notifications::{Notice, Outbox};
 use crate::platform::Control;
 use std::{
