@@ -15,6 +15,7 @@ CFG_SKIPPED = {
     "x86_64-unknown-linux-gnu": {
         "apps/immich-folder-watch/src/worker/legacy_import/windows.rs",
         "apps/immich-folder-watch/src/upgrade/windows.rs",
+        "apps/immich-folder-watch/src/upgrade/windows/minor.rs",
         "apps/immich-folder-watch/src/windows_inventory.rs",
         "desktop/src/platform_windows.rs",
         "desktop/src/platform_windows/appearance.rs",
@@ -42,6 +43,7 @@ CFG_SKIPPED = {
         "apps/immich-folder-watch/src/flatpak_upgrade/writer_update.rs",
         "apps/immich-folder-watch/src/flatpak_upgrade/origin.rs",
         "desktop/src/picker/document_labels.rs",
+        "desktop/src/autostart/portal.rs",
         "desktop/src/platform_linux.rs",
         "desktop/src/platform_linux/appearance.rs",
         "desktop/src/platform_linux/appearance_style.rs",

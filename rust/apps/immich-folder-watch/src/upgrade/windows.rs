@@ -1,3 +1,4 @@
+mod minor;
 use super::inventory::{self, SHIPPING, SUCCESSOR, installed, require_family};
 use safe_fs::{Directory, FileIdentity};
 use sha2::{Digest, Sha256};
@@ -258,39 +259,58 @@ impl HeldFile {
         }
         Ok((source, reopened))
     }
+}
 
-    fn sha256(&self) -> io::Result<sha2::digest::Output<Sha256>> {
-        let mut hash = Sha256::new();
-        let mut reader = &self.file;
-        let mut buffer = [0u8; 65536];
-        loop {
-            let n = reader.read(&mut buffer)?;
-            if n == 0 {
-                break;
-            }
-            hash.update(&buffer[..n]);
+fn file_sha256(mut reader: &File) -> io::Result<sha2::digest::Output<Sha256>> {
+    let mut hash = Sha256::new();
+    let mut buffer = [0u8; 65536];
+    loop {
+        let n = reader.read(&mut buffer)?;
+        if n == 0 {
+            break;
         }
-        Ok(hash.finalize())
+        hash.update(&buffer[..n]);
     }
+    Ok(hash.finalize())
+}
+
+fn hex_digest(digest: &[u8]) -> String {
+    digest.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn install_package(source: &Path, properties: &str) -> u32 {
+    let result = unsafe {
+        MsiSetInternalUI(2, ptr::null_mut()); // INSTALLUILEVEL_NONE in this dedicated client.
+        MsiInstallProductW(
+            wide(source.as_os_str()).as_ptr(),
+            wide(properties.as_ref()).as_ptr(),
+        )
+    };
+    eprintln!("MsiInstallProductW returned {result}");
+    result
 }
 
 pub(super) fn install(package: &Path, rollback: bool) -> io::Result<u32> {
     require_system_drive_namespace()?;
     let target = HeldFile::open(package, SHARE_READ)?;
-    if target.sha256()?.as_slice() != package_pin()? {
+    let digest = file_sha256(&target.file)?;
+    if digest.as_slice() != package_pin()? {
         return Err(io::Error::other(
             "MSI SHA-256 differs from the upgrade client.",
         ));
     }
-    require_family(SHIPPING)?;
     let (source, source_guard) = target.installer_source(package)?;
+    if hex_digest(&digest) == minor::PACKAGE {
+        return minor::install(&source, rollback);
+    }
+    require_family(SHIPPING)?;
     let path = original_component()?;
     let old = HeldFile::open(&path, SHARE_DELETE).map_err(|error| {
         io::Error::other(format!(
             "Cannot guard the registered WPF image. Quit WPF in every session and retry. {error}"
         ))
     })?;
-    let original_digest: String = old.sha256()?.iter().map(|b| format!("{b:02x}")).collect();
+    let original_digest = hex_digest(&file_sha256(&old.file)?);
     if original_digest != APPHOST_SHA256 {
         return Err(io::Error::other(
             "Installed WPF image SHA-256 differs from the upgrade client.",
@@ -320,14 +340,7 @@ pub(super) fn install(package: &Path, rollback: bool) -> io::Result<u32> {
     };
     eprintln!("Held WPF component: {}", path.display());
     eprintln!("Installing guarded MSI: {}", source.display());
-    let result = unsafe {
-        MsiSetInternalUI(2, ptr::null_mut()); // INSTALLUILEVEL_NONE in this dedicated client.
-        MsiInstallProductW(
-            wide(source.as_os_str()).as_ptr(),
-            wide(properties.as_ref()).as_ptr(),
-        )
-    };
-    eprintln!("MsiInstallProductW returned {result}");
+    let result = install_package(&source, properties);
     if matches!(result, 0 | 1641 | 3010) {
         require_family(SUCCESSOR)?;
         if installed(SHIPPING)? {

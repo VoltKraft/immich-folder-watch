@@ -10,6 +10,7 @@ SHARED_PATH = "rust/crates/ifw-persistence/src/config_yaml/sources.rs"
 WINDOWS_ONLY = {
     "rust/apps/immich-folder-watch/src/worker/legacy_import/windows.rs",
     "rust/apps/immich-folder-watch/src/upgrade/windows.rs",
+    "rust/apps/immich-folder-watch/src/upgrade/windows/minor.rs",
     "rust/apps/immich-folder-watch/src/windows_inventory.rs",
     "rust/desktop/src/platform_windows.rs",
     "rust/desktop/src/platform_windows/appearance.rs",
@@ -37,6 +38,7 @@ LINUX_ONLY = {
     "rust/apps/immich-folder-watch/src/flatpak_upgrade/writer_update.rs",
     "rust/apps/immich-folder-watch/src/flatpak_upgrade/origin.rs",
     "rust/desktop/src/picker/document_labels.rs",
+    "rust/desktop/src/autostart/portal.rs",
     "rust/desktop/src/platform_linux.rs",
     "rust/desktop/src/platform_linux/appearance.rs",
     "rust/desktop/src/platform_linux/appearance_style.rs",
