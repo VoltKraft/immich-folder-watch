@@ -1,0 +1,83 @@
+"""Portable notices retain source-level rights for exactly the selected components."""
+import hashlib
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+import portable_notices as portable
+
+
+ROOT = portable.ROOT
+BASELINES = portable.COMBINED / "qualified-notices-7517e3b/first"
+HEAD = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+
+
+class PortableSourceIdentity(unittest.TestCase):
+    def test_first_party_names_come_from_git_manifests(self):
+        local, locked = portable.source_manifests(HEAD)
+        self.assertEqual(local["ifw-yaml-assessment v0.0.0"], "tools/rust-qa/yaml/Cargo.toml")
+        self.assertEqual(local["immich-folder-watch-desktop v0.0.0"], "rust/desktop/Cargo.toml")
+        self.assertNotIn("ifw-combined-assessment v0.0.0", local)
+        self.assertNotIn("hyper-util v0.1.21", local)
+        self.assertEqual(locked["hyper-util v0.1.21"], (None, None))
+
+    def test_unreviewed_archive_fails_before_loading_any_cache(self):
+        with tempfile.TemporaryDirectory() as work:
+            path = Path(work) / "notices.zip"
+            path.write_bytes(b"other notice material")
+            with self.assertRaisesRegex(ValueError, "reviewed original notices"):
+                portable.assemble("linux-x64", HEAD, set(), path)
+
+
+@unittest.skipUnless(portable.INVENTORY.is_file() and (BASELINES / "linux-x64.zip").is_file()
+                     and (BASELINES / "windows-x64.zip").is_file(), "Requires the reviewed offline source cache")
+class ReviewedSourceNotices(unittest.TestCase):
+    def test_linux_digest_texts_and_accesskit_changes(self):
+        keys = {"md-5 v0.11.0", "accesskit_unix v0.24.1"}
+        members, packages, fonts = portable.assemble("linux-x64", HEAD, keys, BASELINES / "linux-x64.zip")
+        self.assertEqual(packages.keys(), keys)
+        self.assertEqual(fonts, {})
+        digest = packages["md-5 v0.11.0"]
+        self.assertEqual(digest["licenseDeclared"], "MIT OR Apache-2.0")
+        for filename, expected in {
+                "LICENSE-APACHE": "a9040321c3712d8fd0b09cf52b17445de04a23a10165049ae187cd39e5c86be5",
+                "LICENSE-MIT": "831e0f43ad0bf014c1c4fec5767aae470434c1d66d6e671be2d823e729063e25",
+        }.items():
+            data = members["crates/md-5-0.11.0/" + filename]
+            self.assertEqual(hashlib.sha256(data).hexdigest(), expected)
+        self.assertIn("src/compress/soft.rs", digest["compressionSource"]["files"])
+        correction = packages["accesskit_unix v0.24.1"]["verifiedReconstruction"]
+        self.assertEqual(set(correction["files"]), {"src/atspi/bus.rs", "src/context.rs"})
+        self.assertIn("repository/rust/audit/notices/accesskit-Chromium-BSD", members)
+        self.assertNotIn("repository/LICENSE", members)
+
+    def test_windows_patched_http_text_font_and_native_inputs(self):
+        keys = {"hyper-util v0.1.21", "egui v0.37.0", "epaint v0.37.0", "unicode-bidi v0.3.18",
+                "immich-folder-watch-desktop v0.0.0", "granit-parser v2.2.0",
+                "ring v0.17.14", "libsqlite3-sys v0.40.0"}
+        members, packages, fonts = portable.assemble("windows-x64", HEAD, keys, BASELINES / "windows-x64.zip")
+        self.assertEqual(packages.keys(), keys)
+        self.assertNotIn("md-5 v0.11.0", packages)
+        for key in ["hyper-util v0.1.21", "egui v0.37.0", "epaint v0.37.0", "unicode-bidi v0.3.18"]:
+            self.assertTrue(packages[key]["verifiedReconstruction"])
+        self.assertEqual(packages["hyper-util v0.1.21"]["verifiedReconstruction"]["treeSha256"],
+                         "acd12c39160b6bfe7d7872fcbb6b7974ae880b23e01936576934c23127f4d4a4")
+        self.assertEqual(len(fonts), 5)
+        self.assertTrue(all(f["notice"] in members for f in fonts.values()))
+        self.assertIn(packages["libsqlite3-sys v0.40.0"]["sqlitePublicDomainHeader"], members)
+        self.assertIn("crates/ring-0.17.14/build.rs", members)
+        self.assertTrue(packages["ring v0.17.14"]["ringTargetSelection"]["archSourceCandidates"])
+        self.assertTrue(packages["granit-parser v2.2.0"]["extractedLicenses"])
+        self.assertTrue(all(set(r["notices"]) <= members.keys() for r in packages.values()))
+
+    def test_wrong_platform_or_unrecognized_project_name(self):
+        baseline = BASELINES / "windows-x64.zip"
+        for key, message in [("md-5 v0.11.0", "not reviewed for this platform"),
+                             ("ifw-combined-assessment v0.0.0", "Unreviewed portable Cargo packages")]:
+            with self.subTest(key=key), self.assertRaisesRegex(ValueError, message):
+                portable.assemble("windows-x64", HEAD, {key}, baseline)
+
+
+if __name__ == "__main__":
+    unittest.main()
