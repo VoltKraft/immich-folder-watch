@@ -2,6 +2,53 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Installed x64 packages at `cb1668f9`
+
+The local Windows guest built the private 0.1.3 MSI twice with SHA-256
+`09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c`.
+The [MSI inventory](../tools/rust-qa/prototype/msi/inventory.md) verified
+twelve cabinet files against the original portable ZIP and the native
+message compiler. The installer also embeds a separate 423,704-byte WiX
+custom-action DLL in the Binary table. Its entire image matched
+`wix-ir/utilca.dll-1` from the pinned 6.0.2 extension. The detached
+companion contains both SPDX documents, the event message source and
+compiler record, upstream WiX sources, license and binary package terms.
+Its two constructions matched at SHA-256
+`6758f61faabb7a32fffdbce52fbb687307a6a29eb3b0e2c398cedccb8c38c2a3`.
+The verifier rejected a different reported product version, a different
+message compiler receipt, an additional stream and a replaced custom
+action. See `cb1668f/checks/windows-msi-inventory.json` under
+`artifacts/rust/prototype` (SHA-256
+`0a5cfe757422befb9cb3e521f0a29fc33c741991d592fae2564531e80b8eb99c`).
+The final review of native code linked into the WiX image remains open.
+
+The local GNOME Flatpak updated from `624609e7` to `cb1668f9` on GNOME
+Shell 51.1. The three original mappings, saved configuration and database
+inode survived. Private Immich 3.4.2 received one further upload with the
+updated package. The next launch kept all four asset IDs with no additional
+transfers. The external camera folder used a private Documents portal with
+working file locks. Uninstall preserved the profile. The installed Flatpak
+has SHA-256 `75b4e8745a6ab77ca43b52c257ab6fbbed041ff01a96b27ec4ab871fe02cf5bd`.
+See `cb1668f/checks/gnome-installed-update/verified.json` under
+`artifacts/rust/prototype`, SHA-256
+`023fa5107ce2bdc4bcd016cd075962272220493199300224b029a83bfaa1bfc4`.
+
+The [Windows x64 source kit](../tools/rust-qa/prototype/offline/windows/README.md)
+at `cb1668f/offline/final/windows-x64-sources.tar` reproduced byte for byte
+(SHA-256 `20495cc12af100c8d35aba919085d3cd531b5497f209b149803fda0764d2fd11`).
+An isolated extraction without network access resolved both frozen dependency
+graphs and matched the original Windows worker source receipt. It verified
+the compiled editor and tray source lists and the portable starter source.
+The three original PE executables contain link-time timestamps. The editor
+and worker also include absolute build paths. Reproducing the native Windows
+binaries requires the MSVC and SDK inputs in the kit guide. See
+`cb1668f/offline/final/verified.json` (SHA-256
+`bdff29186b9144322f4e1a208f272583bccd9237a77da23b874a69270a921063`).
+The original Windows Rust 1.100.0 distribution is also available locally.
+Its compiler, Cargo, standard library and COFF linker were compared with
+the upstream component archives and the native resource compiler receipt.
+See `cb1668f/offline/rust-windows-distribution.json`.
+
 ### Portable login from a new directory at `661a100e`
 
 GNOME Shell 51.1 reopened the existing profile after updating the Linux
