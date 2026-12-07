@@ -119,15 +119,17 @@ async fn supervise_routes(
                 Ok(()) | Err(Error::NamespaceRejected) => return,
                 Err(error) => error,
             };
-            report(Observation::Lost(error));
             if selected.is_some()
                 && !previously_connected.get()
                 && matches!(error, Error::Status(200 | 400 | 404 | 405 | 426))
             {
+                // A server can support only the legacy route. Its immediate fallback
+                // is part of the same initial connection attempt.
                 selected = None;
                 prefer_websocket = false;
                 continue;
             }
+            report(Observation::Lost(error));
             let Some(delay) = retry.get() else {
                 return;
             };

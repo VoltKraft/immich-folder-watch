@@ -6,6 +6,7 @@ use ifw_persistence::{config_file::ActiveConfigFile, config_yaml::DecodedConfig}
 use immich_folder_watch::upload_worker::CompletedTransfer;
 use safe_fs::{Directory, EntryKind, FileIdentity, VerifiedFile};
 use serde_json::{Value, json};
+use std::cell::Cell;
 use std::ffi::OsStr;
 use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -39,9 +40,10 @@ pub enum Event {
     },
     WatchStarted,
     WatchStopped,
-    Realtime {
-        connected: bool,
-    },
+    RealtimeConnected,
+    RealtimeUnavailable,
+    RealtimeDisconnected,
+    RealtimeChange,
     Scan {
         uploaded: usize,
         downloaded: usize,
@@ -52,6 +54,48 @@ pub enum Event {
     OperationFailed,
     FileFailed(String),
     FileTransferred(String),
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+enum RealtimeState {
+    #[default]
+    Connecting,
+    Connected,
+    Disconnected,
+    Unavailable,
+}
+
+#[derive(Default)]
+pub(super) struct RealtimeLog(Cell<RealtimeState>);
+
+impl RealtimeLog {
+    pub(super) fn observe(&self, observation: ifw_http::realtime::Observation) -> Option<Event> {
+        use ifw_http::realtime::Observation;
+        let current = self.0.get();
+        let (next, event) = match observation {
+            Observation::Attempt if current == RealtimeState::Disconnected => {
+                self.0.set(RealtimeState::Connecting);
+                return None;
+            }
+            Observation::Connected => (RealtimeState::Connected, Event::RealtimeConnected),
+            Observation::ServerDisconnected
+            | Observation::PeerClosed
+            | Observation::Stopped
+            | Observation::Lost(_)
+                if current == RealtimeState::Connected =>
+            {
+                (RealtimeState::Disconnected, Event::RealtimeDisconnected)
+            }
+            // A failed close handshake may follow the peer's explicit disconnect.
+            Observation::Lost(_) if current == RealtimeState::Disconnected => return None,
+            Observation::NamespaceRejected | Observation::Lost(_) => {
+                (RealtimeState::Unavailable, Event::RealtimeUnavailable)
+            }
+            Observation::Event => return Some(Event::RealtimeChange),
+            _ => return None,
+        };
+        (self.0.replace(next) != next).then_some(event)
+    }
 }
 
 impl Event {
@@ -140,14 +184,22 @@ impl Event {
             }
             Self::WatchStarted => (3, Level::Information, "Folder monitoring started.".into()),
             Self::WatchStopped => (4, Level::Information, "Folder monitoring stopped.".into()),
-            Self::Realtime { connected: true } => {
-                (7, Level::Debug, "Realtime connection established.".into())
-            }
-            Self::Realtime { connected: false } => (
+            Self::RealtimeConnected => (
                 7,
                 Level::Information,
+                "Realtime connection established.".into(),
+            ),
+            Self::RealtimeUnavailable => (
+                7,
+                Level::Warning,
                 "Realtime connection unavailable. Periodic synchronization remains active.".into(),
             ),
+            Self::RealtimeDisconnected => (
+                7,
+                Level::Information,
+                "Realtime connection disconnected.".into(),
+            ),
+            Self::RealtimeChange => (7, Level::Debug, "Realtime event received.".into()),
             Self::Scan {
                 uploaded,
                 downloaded,
@@ -555,6 +607,65 @@ pub(super) fn recent_in(profile: &Directory) -> io::Result<Vec<String>> {
 mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU64, Ordering};
+
+    #[test]
+    fn realtime_history_distinguishes_a_failed_attempt_from_a_disconnected_session() {
+        use ifw_http::{Error, realtime::Observation::*};
+        let log = RealtimeLog::default();
+        let records = [
+            Attempt,
+            Lost(Error::Timeout),
+            Attempt,
+            Lost(Error::Status(403)),
+            Connected,
+            Event,
+            Periodic,
+            Lost(Error::Transport),
+            Attempt,
+            NamespaceRejected,
+            Stopped,
+        ]
+        .into_iter()
+        .filter_map(|event| log.observe(event))
+        .map(|entry| entry.fields())
+        .collect::<Vec<_>>();
+        let messages: Vec<_> = records
+            .iter()
+            .map(|(_, level, text)| (*level, text.as_str()))
+            .collect();
+        let unavailable = (
+            Level::Warning,
+            "Realtime connection unavailable. Periodic synchronization remains active.",
+        );
+        assert_eq!(
+            messages,
+            [
+                unavailable,
+                (Level::Information, "Realtime connection established."),
+                (Level::Debug, "Realtime event received."),
+                (Level::Information, "Realtime connection disconnected."),
+                unavailable,
+            ]
+        );
+    }
+
+    #[test]
+    fn realtime_close_and_worker_stop_do_not_report_a_failed_connection() {
+        use ifw_http::{Error, realtime::Observation::*};
+        for close in [ServerDisconnected, PeerClosed, Stopped] {
+            let log = RealtimeLog::default();
+            assert!(log.observe(Connected).is_some());
+            assert!(matches!(
+                log.observe(close),
+                Some(super::Event::RealtimeDisconnected)
+            ));
+            assert!(log.observe(Lost(Error::Transport)).is_none());
+            assert!(log.observe(Stopped).is_none());
+        }
+        let log = RealtimeLog::default();
+        assert!(log.observe(Attempt).is_none());
+        assert!(log.observe(Stopped).is_none());
+    }
 
     struct Private(std::path::PathBuf);
     impl Private {

@@ -480,7 +480,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
     };
     let subscription = async {
         if use_realtime {
-            let available = std::cell::Cell::new(None);
+            let log = activity::RealtimeLog::default();
             ifw_http::realtime::supervise_immich(
                 http.realtime_transport(),
                 &remote_wake,
@@ -488,14 +488,8 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                     let _ = realtime_ended.await;
                 },
                 &|event| {
-                    use ifw_http::realtime::Observation::*;
-                    let connected = match event {
-                        Connected => true,
-                        NamespaceRejected | ServerDisconnected | PeerClosed | Lost(_) => false,
-                        _ => return,
-                    };
-                    if available.replace(Some(connected)) != Some(connected) {
-                        record(profile, settings, activity::Event::Realtime { connected });
+                    if let Some(entry) = log.observe(event) {
+                        record(profile, settings, entry);
                     }
                 },
             )
