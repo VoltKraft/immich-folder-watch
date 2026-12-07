@@ -162,10 +162,15 @@ def trial(editor, previous, desktop, stage):
         assert all(binding in v['watcher']['command'] for v in visits)
         guard = guarded_visit(editor, desktop, stage, clock, cfg_sha, server, rows)
         assert WPF['rows'](active, stopped=True) == rows and GUIDED['photo'](GUIDED['PHOTO']) == photo
-        initial_rows, initial_clock, initial_uploads = rows, clock, len(server.uploads)
+        imported = dict(offer=offer, sessions=visits, claimSha256=binding, source=str(SOURCE), destination=str(DEST),
+                        original=identity, independentRefusal=refusal, rows=rows, transfer=photo,
+                        uploadSha256=hashlib.sha256(GUIDED['NEW']).hexdigest(), uploads=len(server.uploads),
+                        firstClock=first_clock, nextClock=clock, guard=guard)
         expected_uploads = [GUIDED['NEW']]
         extra = {}
         if Path('C:/ifw-runtime/prototype-msi/minor.zip').is_file():
+            with Path('C:/ifw-ui/verified-imported-profile.json').open('x', encoding='utf-8') as receipt:
+                json.dump(imported, receipt)
             minor = runpy.run_path(str(HERE/'cutover_minor_user.py'))
             updated = minor['apply'](editor,DEST,stage,clock,desktop,WPF,GUIDED,server,rows)
             extra['minorUpdate'] = updated
@@ -201,9 +206,6 @@ def trial(editor, previous, desktop, stage):
     assert reopened['before'] == reopened['after'] == final_rows and not reopened['uploads']
     assert WPF['rows'](saved, stopped=True) == before and preserved(saved) == previous['shippingFiles']
     assert WPF['rows'](active, stopped=True) == rows and GUIDED['photo'](original) == identity
-    return dict(privateRustProfile=str(DEST), guardedImport=dict(offer=offer, sessions=visits, claimSha256=binding,
-                source=str(SOURCE), destination=str(DEST), originalFiles=preserved(saved), original=identity,
-                movedOriginal=str(saved), independentRefusal=refusal, rows=initial_rows, transfer=photo,
-                uploadSha256=hashlib.sha256(GUIDED['NEW']).hexdigest(), uploads=initial_uploads,
-                firstClock=first_clock, nextClock=initial_clock, guard=guard, exported=exported, reinstall=returned, **extra,
+    return dict(privateRustProfile=str(DEST), guardedImport=dict(**imported, originalFiles=preserved(saved),
+                movedOriginal=str(saved), exported=exported, reinstall=returned, **extra,
                 returnedWpf=wpf, reopenedWpf=reopened))

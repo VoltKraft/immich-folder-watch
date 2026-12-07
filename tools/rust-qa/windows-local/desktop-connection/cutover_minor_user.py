@@ -1,5 +1,6 @@
 """Follow the original user's registered copy through a 3.0.5 to 3.0.6 MSI transaction."""
 import hashlib
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -70,8 +71,14 @@ def apply(editor, dest, stage, clock, desktop, wpf, guided, server, rows):
     identity = dict(claimAfter=wpf['digest'](claim),profileIdAfter=dest.stat().st_ino,databaseIdAfter=db.stat().st_ino)
     assert all(identity[k+'After'] == initial[k+'Before'] for k in ('claim','profileId','databaseId'))
     assert rows == restored
+    committed = dict(**initial, **identity, hidden=hidden, before=rows, after=restored)
+    checkpoint = Path('C:/ifw-ui/verified-minor-install.json')
+    with checkpoint.open('x', encoding='utf-8') as receipt:
+        json.dump(committed, receipt)
     script = r"""
-        $paths=@(Get-ItemPropertyValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager' PendingFileRenameOperations -ErrorAction SilentlyContinue)
+        $key=[Microsoft.Win32.Registry]::LocalMachine.OpenSubKey('SYSTEM\CurrentControlSet\Control\Session Manager')
+        if($null -eq $key){throw 'Cannot read the Session Manager registry key.'}
+        try {$paths=@($key.GetValue('PendingFileRenameOperations',$null))} finally {$key.Dispose()}
         $relevant=@($paths | Where-Object {$_ -and $_.IndexOf($env:IFW_MINOR_DIR,[StringComparison]::OrdinalIgnoreCase) -ge 0})
         @{queuedInstalledPaths=$relevant}|ConvertTo-Json -Compress
     """
@@ -111,5 +118,5 @@ def apply(editor, dest, stage, clock, desktop, wpf, guided, server, rows):
         if fresh: transferred = snapshot
         else: assert snapshot == transferred
         assert server.uploads == [*original_uploads,BODY]
-    return dict(**initial,**identity,hidden=hidden,pendingRename=deferred,before=rows,after=restored,afterTransfer=transferred,restart=snapshot,
+    return dict(**committed,pendingRename=deferred,afterTransfer=transferred,restart=snapshot,
                 photo=guided['photo'](photo),uploads=[hashlib.sha256(BODY).hexdigest()],sessions=visits)

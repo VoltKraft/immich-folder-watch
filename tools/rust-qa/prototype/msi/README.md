@@ -151,7 +151,9 @@ The private x64 minor update installs the `585aef44` program files as
 version 3.0.6. Windows Installer retains the 3.0.5 ProductCode, component
 GUIDs, Start menu shortcut and installation directory. The package checks
 the installed machine product and its registered version. For this trial
-the source is the archived 3.0.5 MSI built from `e3342ff6`.
+the source is the archived 3.0.5 MSI built from `e3342ff6`. The test
+driver checks its SHA-256 and installed PackageCode. The MSI itself
+accepts registered 3.0.5 builds with the same ProductCode.
 
 Put the two WiX templates `RustMinorUpdate.wxs` and `Prototype.wxs`
 beside the builder. With the verified x64 ZIP and the same offline WiX
@@ -177,3 +179,7 @@ its imported WPF profile. The observer keeps a background watcher open
 during one installer call, then checks a requested rollback, a completed
 update and the next transfer under 3.0.6. It opens the exported history
 in WPF and checks another transfer and restart. [Local Windows test](../../windows-local/desktop-connection/README.md#installing-and-updating-the-private-x64-prototype-msi).
+
+The active-watcher check covers an editor and worker already running when
+the update starts. Launching another process in a different session between
+the installer check and file replacement remains an open test.
