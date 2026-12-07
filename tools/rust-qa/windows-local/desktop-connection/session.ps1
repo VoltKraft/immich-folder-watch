@@ -61,9 +61,26 @@ try {
         $checked=& $observeLogin -Pending $nextLogin -Edition $ready -CheckLaunchAliases:([bool]$job.portableUpdate.checkLaunchAliases)
         $bytes=[IO.File]::ReadAllBytes($checked)
         if ($bytes.Length -gt 131072) {throw 'Unexpected portable sign-in result size.'}
-        if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart -or $job.portableUpdate.checkBuildLanguage -or $job.portableUpdate.checkRealtimeHistory) {
+        if ($job.portableUpdate.checkConnectionDetails -or $job.portableUpdate.checkTrayRestart -or $job.portableUpdate.checkBuildLanguage -or $job.portableUpdate.checkRealtimeHistory -or $job.logTargetControl) {
             $port.WriteLine('IFW-DESKTOP LOGINPROOF ' + [Convert]::ToBase64String($bytes))
             $login = Get-Content -Raw -Encoding UTF8 -LiteralPath $checked | ConvertFrom-Json
+        }
+        if ($job.logTargetControl) {
+            $script=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\log_target.py'
+            $out='C:\ifw-ui\foreign-log-target.json'
+            $diagnostic='C:\ifw-ui\foreign-log-target.err'
+            $previous='C:\ifw-ui\log-target-control\immich-folder-watch-worker.exe'
+            $observer=Start-Process -FilePath 'C:\ifw-runtime\python.exe' -PassThru -Wait -NoNewWindow -RedirectStandardError $diagnostic -ArgumentList @(
+                '-X','utf8','-IB',('"'+$script+'"'),('"'+$login.windowsLogin.startupTarget+'"'),'--previous-worker',('"'+$previous+'"'),'--output',('"'+$out+'"'))
+            if ($observer.ExitCode -eq 0) {
+                $observed=[IO.File]::ReadAllBytes($out)
+                if ($observed.Length -gt 65536) {throw 'Unexpected log target report size.'}
+                $port.WriteLine('IFW-DESKTOP LOGTARGET '+[Convert]::ToBase64String($observed))
+            } else {
+                $message=[IO.File]::ReadAllText($diagnostic)
+                $message=$message.Substring([Math]::Max(0,$message.Length-3500))
+                $port.WriteLine('IFW-DESKTOP LOGTARGETFAILURE '+[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($message)))
+            }
         }
         if ($job.portableUpdate.checkConnectionDetails) {
             $script = Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\connection_history_ui.py'
@@ -195,7 +212,7 @@ try {
         $native.FileName = 'C:\ifw-runtime\python.exe'
         $native.Arguments = '-X utf8 -IB "'+$script+'" "'+(Join-Path $applicationDirectory 'immich-folder-watch.exe')+'" --output "'+$output+'"'
         if ($job.mode -ceq 'connection-details') { $native.Arguments += ' --connection-details' }
-        if ($job.logTargetControl) { $native.Arguments += ' --previous-worker "C:\ifw-ui\log-target-control\immich-folder-watch-worker.exe"' }
+        if ($job.logTargetControl -and $job.mode -ceq 'log-target') { $native.Arguments += ' --previous-worker "C:\ifw-ui\log-target-control\immich-folder-watch-worker.exe"' }
         if ($job.mode -ceq 'tray-restart' -and $job.consumerSha256) { $native.Arguments += ' --consumer' }
         $native.WorkingDirectory = $work
         $native.UseShellExecute = $false

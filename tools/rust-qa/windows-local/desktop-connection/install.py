@@ -109,7 +109,7 @@ def answer(seed, compact, standard=None):
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
-                   check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False):
+                   check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False):
     files = {}
     if trial == 'build-language':
         return runpy.run_path(str(HERE/'three_folder_disc.py'))['language_observer'](QA, job)
@@ -190,6 +190,8 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
             files.update(observer_files(job, 'tray-restart', output))
         if check_login_connection:
             files.update(observer_files(job, 'connection-details', output))
+        if log_target:
+            files.update(observer_files(job, 'log-target', output))
         return files
     if trial in GUIDED_STAGES:
         names = json.loads((HERE / 'guided-observer.json').read_bytes())
@@ -1186,12 +1188,24 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                     if check_realtime and phase == b'REALTIMEFAILURE' and 'realtimeHistoryAccepted' not in stats:
                         write_json(output/'realtime-history-failure.json', base64.b64decode(details, validate=True).decode('utf-8'))
                         stats['realtimeHistoryAccepted'] = False
-                    if (check_login or check_tray or check_language or check_realtime) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
+                    check_target = 'logTargetControl' in inputs and 'portableUpdate' in inputs
+                    if (check_login or check_tray or check_language or check_realtime or check_target) and phase == b'LOGINPROOF' and 'portableLoginSession' not in stats:
                         login = json.loads(base64.b64decode(details, validate=True))
                         validate_result(inputs, stats['desktop'], login)
                         write_json(output/'portable-signin.json', login)
                         stats['portableLoginSession'] = login['windowsLogin']['session']
                         stats['portableLoginExplorer'] = login['windowsLogin']['explorer']
+                    if check_target and phase == b'LOGTARGET':
+                        payload = base64.b64decode(details, validate=True)
+                        observation = json.loads(payload)
+                        validate_result(dict(inputs, trial='log-target'),
+                                        dict(stats['desktop'], session=stats['portableLoginSession']), observation)
+                        (output/'windows-foreign-log-target.json').write_bytes(payload)
+                        stats['logTargetAccepted'] = True
+                    if check_target and phase == b'LOGTARGETFAILURE':
+                        failure = base64.b64decode(details, validate=True).decode('utf-8')
+                        write_json(output/'log-target-failure.json', failure)
+                        stats['logTargetAccepted'] = False
                     if check_login and phase == b'CONNECTIONDETAILS' and 'connectionDetailsAccepted' not in stats:
                         observation = json.loads(base64.b64decode(details, validate=True))
                         validate_result(dict(inputs, trial='connection-details'),
@@ -1272,6 +1286,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                           compare_rollback='rollbackControl' in inputs,
                                                           first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
                                                           check_realtime_history=bool(inputs.get('portableUpdate', {}).get('checkRealtimeHistory')),
+                                                          log_target='logTargetControl' in inputs,
                                                           check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
                                                           check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                           check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
@@ -1295,6 +1310,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                             compare_rollback='rollbackControl' in inputs,
                                                             first_start='firstStartControl' in inputs, runtime_control='runtimeControl' in inputs, portable_update='portableUpdate' in inputs,
                                                             check_realtime_history=bool(inputs.get('portableUpdate', {}).get('checkRealtimeHistory')),
+                                                            log_target='logTargetControl' in inputs,
                                                             check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
                                                             check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
                                                             check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
@@ -1441,8 +1457,8 @@ def main():
         parser.error('Use --membership-control with a membership comparison or the first guided handover.')
     if args.rollback_control and not (args.membership_control and args.trial == 'guided-handover'):
         parser.error('Use --rollback-control with the guided handover and its membership comparison.')
-    if args.log_target_control and args.trial != 'log-target':
-        parser.error('Use --log-target-control with --trial log-target.')
+    if args.log_target_control and args.trial != 'log-target' and not args.portable_update_from:
+        parser.error('Use --log-target-control with --trial log-target or --portable-update-from.')
     if bool(args.connection_control) != (args.trial == 'offline-connection'):
         parser.error('Use --connection-control with the offline-connection trial.')
     if args.first_start_control and args.trial != 'guided-handover':
@@ -1552,6 +1568,8 @@ def main():
                 raise RuntimeError('The desktop did not return both verified sync inventory results.')
             if args.check_realtime_history and not stats.get('realtimeHistoryAccepted'):
                 raise RuntimeError('The packaged workers did not confirm both realtime log histories.')
+            if args.portable_update_from and args.log_target_control and not stats.get('logTargetAccepted'):
+                raise RuntimeError('The log target comparison after the portable sign-in did not pass.')
             if args.check_build_language and not stats.get('buildLanguageAccepted'):
                 raise RuntimeError('The signed-in desktop did not verify both local versions and language selections.')
             if args.check_tray_restart and not stats.get('trayRestartAccepted'):
