@@ -61,11 +61,11 @@ def source_manifests(revision):
 
 HYPER_PATCH = "tools/rust-qa/realtime/hyper-util-connect.patch"
 HYPER_DNS = "src/client/legacy/connect/dns.rs"
-HYPER_DNS_PATCH_SHA = "2e8ebedb688ab46b6bb6feba53895183a0845d0e9c5ba1771586e52d4fea4507"
-HYPER_DNS_TREE_SHA = "b4ffea3abb3c9e05aa8b791b5989ccc30f28fb550207fced05e9d540c92240fc"
+HYPER_DNS_PATCH_SHA = "479be6a6b9192fb85ac631904516ab00a49e4c4bd408d1e612a6c499648133d0"
+HYPER_DNS_TREE_SHA = "b96c83f9e7f9a9e07afb6555bf6e4c83a0bea55f7354324bd348fbf512d32a97"
 HYPER_DNS_CHANGE = {
     "originalSha256": "3a4225a352ecc10c5724793697d967a58a5a6ac1e8f908eb4c0248e8e7d36657",
-    "patchedSha256": "6eb31e94d018dfc56f2d3f35f5746f7cd331a20340d941e4d75cfc4e251fa1cd",
+    "patchedSha256": "8560d9d5933d649446222b59171590e7edd0887dc807677cd4c219e1327d9355",
 }
 
 
