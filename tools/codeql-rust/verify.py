@@ -37,6 +37,7 @@ CFG_SKIPPED = {
     },
     "x86_64-pc-windows-msvc": {
         "apps/immich-folder-watch/src/flatpak_upgrade/linux.rs",
+        "apps/immich-folder-watch/src/flatpak_upgrade/origin.rs",
         "desktop/src/picker/document_labels.rs",
         "desktop/src/platform_linux.rs",
         "desktop/src/platform_linux/appearance.rs",
