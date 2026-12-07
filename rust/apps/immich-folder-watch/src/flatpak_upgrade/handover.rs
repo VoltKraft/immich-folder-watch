@@ -404,7 +404,16 @@ pub(super) fn no_shipping_process() -> io::Result<()> {
             if comm.trim_ascii_end() != &b"immich-folder-watch"[..15] {
                 return Ok(());
             }
-            let exe = fs::read_link(proc.path().join("exe"))?;
+            let exe = fs::read_link(proc.path().join("exe")).map_err(|error| {
+                if error.kind() == io::ErrorKind::PermissionDenied {
+                    io::Error::new(error.kind(), format!(
+                        "Cannot verify the executable of a matching process (PID {}). Close any running Immich Folder Watch sessions or retry from a host session with access to that process. {error}",
+                        proc.file_name().to_string_lossy()
+                    ))
+                } else {
+                    error
+                }
+            })?;
             let image = exe.as_os_str().as_bytes();
             if image
                 .strip_suffix(b" (deleted)")
