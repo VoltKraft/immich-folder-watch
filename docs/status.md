@@ -181,6 +181,52 @@ checks each passed on the local Windows x64 VM. See
 
 ### Install the Rust desktop as a GNOME Flatpak
 
+The private Flatpak from `1311dc8c` remembers which profile GNOME should
+start at login. With the previous `f0659bae` package, Settings showed two
+profiles as enabled and one could remove the other's login entry. GNOME
+also split a profile path containing spaces in the old portal command.
+After the update, confirming the desired profile registered a fixed
+`--portal-login` command. Selecting B in a second window updated A's
+Settings and a stale action from A preserved B's entry.
+
+On GNOME x64, two GIO launches of the actual portal entry started B with
+the same SQLite file. The hidden worker uploaded a 378-byte PNG to
+private Immich 3.4.2. The downloaded original matched, the second start
+reported one unchanged file, and A's photo stayed local. B then removed
+the entry from Settings. The older control and updated result are
+`f0659ba/checks/login-profiles-control-5/result.json` and
+`1311dc8/checks/gnome-flatpak-login-1/result.json` under
+`artifacts/rust/prototype`. The updated result has SHA-256
+`50f81c3ff4ffe94195f5beb0a42d83c1a9196d7086de49037cc76f93f62dd914`.
+
+The private signed update also passed directly from `a75c82dc` to
+`1311dc8c` using Ubuntu helper `d26da4a7`. Two launches from the
+GNOME portal entry opened the registered import token and the same database
+(inode 4168). After one new upload the second start reported four unchanged
+files. The returning signed .NET desktop read those four asset IDs with the
+exact Rust account time and uploaded a fifth original. The private HTTP
+peer counted five uploads in all. See
+`1311dc8/checks/direct-login-ubuntu-1/result.json`, SHA-256
+`08c4d91cd2ea297a73a5abaf52c9776317d1d5542608a1db464969a6e64826f4`.
+
+When the origin advanced during an interrupted update through `f0659bae`,
+the host waited for that intermediate release's signature to become
+available again. It confirmed the intermediate version and then the latest
+version. The ordinary editor and the returning .NET desktop reopened the
+same transfer history. See `1311dc8/checks/advanced-origin-ubuntu-1/result.json`,
+SHA-256 `43df7e83fd00b720f661680d9dd8c57987fc5a6f54e5bd8332185baf8ab8b3c7`.
+
+The Ubuntu helper from `13e470e9` also recovered an earlier direct update
+that stopped after saving its first deployment receipt. In between, the
+same signed origin offered and installed the intermediate release. The
+former helper refused the final upgrade. The repaired helper preserved
+the unused receipt with its original inode, verified the completed
+intermediate installation, and authorized the final desktop. Two GIO
+starts opened the imported database. The returning .NET desktop read four
+rows at `2026-12-07T05:53:00.9573204+00:00` and uploaded the fifth
+original exactly once. See `1311dc8/checks/resumed-login-ubuntu-1/result.json`,
+SHA-256 `365cd5d4f4c20761b29cc3cfaf49fc1ae07bf4e7086c6298ab215eb13fbb5fd1`.
+
 The private signed GNOME x64 update from `a75c82dc` to `f0659bae`
 reopened the existing writable Rust profile after its original .NET import.
 The host helper refused the update while the old watcher was running. In

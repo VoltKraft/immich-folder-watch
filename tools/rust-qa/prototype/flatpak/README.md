@@ -82,7 +82,33 @@ pre-import YAML selects the original history.
 
 ## Update the installed Rust app with its imported profile
 
-For the private GNOME x64 update from `a75c82dc` to `f0659bae`, use the
+The private GNOME Flatpak from `1311dc8c` records the profile selected in
+Settings for GNOME's Background portal. The portal starts the installed
+editor with `--portal-login`. The app retrieves the directory and, for an
+imported profile, its registered selection token at startup. When upgrading
+from an older per-profile confirmation, open the desired profile and choose
+**Use this profile at login**. Other open profiles show their login setting
+as off. Turning it off from an older window preserves the selected entry.
+
+The `13e470e9` host helper accepts this Flatpak from an installation at
+`a75c82dc` or `f0659bae` using the command below. If an earlier update
+was interrupted, it verifies the signed intermediate commit and finishes
+that transition before authorizing the latest package.
+It can also resume when a signed intermediate release was installed between
+the first attempt to update to this version and the retry.
+
+To reproduce the update with two profiles, run the following on Linux x64.
+Both commands require fresh output directories. The second uses a private
+Immich server and invokes the login entry through GIO twice.
+
+```sh
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode login-control --output "$old_results" "$old_bundle"
+python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
+  --mode login-profiles --output "$new_results" "$old_bundle" "$new_bundle"
+```
+
+For the original private GNOME x64 update from `a75c82dc` to `f0659bae`, use the
 host helper built from `3ec1f6a7`. Keep the registered profile, its donor
 and the per-user Flatpak installation in their original locations. Once
 the same signed test origin offers the next version, choose **Quit** in

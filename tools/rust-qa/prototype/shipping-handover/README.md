@@ -315,6 +315,28 @@ inode, saved mappings and upload count again.
 
 ### Update the installed Rust profile a second time
 
+To check login startup of an imported profile with the `1311dc8c` desktop,
+pass its bundle as `--installed-profile-successor` and add
+`--check-registered-login`. Provide the `d26da4a7` or later compatible
+host helper. The observer enables login in the editor, invokes the GNOME
+entry twice and checks the imported selection, database identity and the
+next upload before returning the profile to the shipping desktop.
+
+To update across an interrupted intermediate release, pass the `f0659bae`
+bundle as the successor and the `1311dc8c` bundle as
+`--advance-during-update`. The private origin advances after the first
+installer exits. The observer withholds and restores the intermediate
+commit signature, then checks the recovered grant and the final installation.
+Hosts using the signed December 2 x64 runtime can pass
+`--local-runtime-update` to select that Platform and GL pair.
+
+With the `13e470e9` host or a compatible successor, add
+`--unused-target-updater "$d26da4a7_host"` to stop the earlier host
+immediately after it recorded the original deployment for the final update.
+The origin then advertises the intermediate release. The observer checks
+the old host's refusal when the final version returns, recovery with the
+current host, and preservation of the unused record and its file identity.
+
 Start with the `a75c82dc` Flatpak and its `418e5113` host executable.
 Pass the later same-ID bundle and its own host executable in addition to
 the ordinary installed-copy options.

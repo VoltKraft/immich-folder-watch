@@ -32,7 +32,7 @@ def main():
         os.umask(0o077)
         Path.home().mkdir()
         Path('/run/user/0').chmod(0o700)
-        prepare_runtime(pins['platform']['commit'])
+        prepare_runtime(pins['platform']['commit'], local_refresh=pins.get('localRuntimeUpdate', False))
         gl = Path('/tmp/private-flatpak-system') / pins['glRef'] / pins['glCommit']
         assert sha(gl / 'metadata') == pins['glMetadata']
         (gl.parent / 'active').symlink_to(gl.name)

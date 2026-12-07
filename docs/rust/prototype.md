@@ -425,6 +425,13 @@ The Settings page controls the application language, log settings and login
 startup. Enabling **Start in background at login** registers the selected
 profile in your GNOME autostart directory or Windows Startup folder.
 
+The private GNOME Flatpak from `1311dc8c` remembers one login profile per
+user. To change it, open the desired profile and enable **Start in
+background at login** in Settings. After updating from a Flatpak that
+saved this setting separately for each profile, you may see **Use this
+profile at login**. Choose it in the profile you want GNOME to open.
+The next login uses that profile even when its directory contains spaces.
+
 The desktop checks the project's stable
 GitHub release once per primary start. Settings lets you repeat the check.
 The version comparison uses the shipping 3.0.4 baseline. A newer stable

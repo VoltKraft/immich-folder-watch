@@ -205,6 +205,18 @@ Rust transfer time before adding D. All four originals arrived once.
 
 ### Login startup after moving a portable update
 
+For the installed GNOME Flatpak, two simultaneously open profiles exercised
+the portal entry after the `f0659bae` to `1311dc8c` update. GIO launched
+the selected profile twice with its original database. Its photo reached
+private Immich once. A stale toggle in the other window preserved the
+selected login entry. [GNOME package evidence](../status.md#install-the-rust-desktop-as-a-gnome-flatpak).
+
+On GNOME x64 the installed portal also reopened the registered .NET import
+after a direct update and after an interrupted update through a third
+release. The signed .NET desktop subsequently read all four saved asset
+IDs and the exact Rust account time. The private peer observed five
+distinct uploads in each round trip.
+
 The `585aef44` portable archives passed with the old profile on both x64
 systems. Explorer launched the updated Windows editor after a real sign-out
 and sign-in. In a private GNOME session, GIO and the generated systemd user

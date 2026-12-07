@@ -15,6 +15,7 @@ COMMITS = {
     'x86_64': 'df26daaf9d07610b4a72cc4585566194051275ac68396597b06474396f66427c',
     'aarch64': 'b66eec6a19d747f56191c318c11a6ec765b8d7cc45cf16e4926349a64504d620',
 }
+LOCAL_X64_UPDATE = '55c0997eecae4eeeb6701b6f95c830388eee17280bb4d9e48f5e50368200188b'
 
 
 def runner_temp():
@@ -28,11 +29,13 @@ def runner_temp():
     return temp.resolve(strict=True)
 
 
-def deployment(hosted_path):
+def deployment(hosted_path, *, local_refresh=False):
     arch = platform.machine()
     if arch not in COMMITS:
         raise RuntimeError(f'No reviewed public Platform commit for {arch}')
-    commit = COMMITS[arch]
+    if local_refresh and (hosted_path is not None or arch != 'x86_64'):
+        raise ValueError('The refreshed desktop runtime belongs to the local x64 installation')
+    commit = LOCAL_X64_UPDATE if local_refresh else COMMITS[arch]
     suffix = Path('runtime', PLATFORM, arch, BRANCH, commit)
     if hosted_path is None:
         source = Path('/var/lib/flatpak') / suffix

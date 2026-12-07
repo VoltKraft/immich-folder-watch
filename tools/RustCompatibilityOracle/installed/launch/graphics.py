@@ -32,9 +32,13 @@ def hosted_work(hosted_platform):
     return temp / path.relative_to(temp).parts[0]
 
 
-def graphics_deployment(hosted_platform):
+def graphics_deployment(hosted_platform, *, local_refresh=False):
     """Return the native deployment and its verified metadata for the offline namespace."""
     pin = pinned_extension()
+    if local_refresh:
+        if hosted_platform is not None or platform.machine() != 'x86_64':
+            raise ValueError('The refreshed GL runtime belongs to the local x64 installation')
+        pin['commit'] = '6e13eeacd3ed93efc87c7650b7eceae608b0cf9b755508f93fa855604c0e50f1'
     work = hosted_work(hosted_platform) if hosted_platform is not None else None
     installation = work / 'flatpak' if work else Path('/var/lib/flatpak')
     path = installation / pin['ref'] / pin['commit']

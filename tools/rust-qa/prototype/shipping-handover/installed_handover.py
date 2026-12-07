@@ -76,10 +76,14 @@ def trial(root, profile, launch, predecessor, pins, result):
     later_package = pins.get('profileSuccessor')
     if later_package:
         import installed_profile_successor as second
-    names = ('A', 'B', 'C', 'D') if later_package else ('A', 'B', 'C')
+    names = ['A', 'B', 'C', 'D'] if later_package else ['A', 'B', 'C']
+    if pins.get('checkRegisteredLogin'):
+        names.insert(-1, 'login')
     photos = [media / (letter + '.jpg') for letter in names]
     photo_a, photo_b = photos[:2]
     bodies = [b'\xff\xd8synthetic native handover original ' + letter.encode() + b'\xff\xd9' for letter in names]
+    if pins.get('checkRegisteredLogin'):
+        bodies[-2] = b'\xff\xd8new original from the registered Flatpak login\xff\xd9'
     photo_a.write_bytes(bodies[0])
     original_photo_inode = photo_a.stat().st_ino
     profile.mkdir(mode=0o700, parents=True)
@@ -222,8 +226,24 @@ def trial(root, profile, launch, predecessor, pins, result):
             rust_rows = second.update_and_watch(root, package, later_package, result['secondRustPackage'], config,
                                                 destination, sessions, installed_worker, desktop_env, peer,
                                                 bodies[:2], photos[2], bodies[2],
-                                                recover_ordinary=pins.get('recoverOrdinaryUpdate', False))
+                                                recover_ordinary=pins.get('recoverOrdinaryUpdate', False),
+                                                following=pins.get('followingFlatpak'))
             assert files(profile) == parked_files and rows(database, immutable=True) == donor_rows
+
+        if pins.get('checkRegisteredLogin'):
+            peer.upload_receipt = {'id': 'login-import-id'}
+            report = root / 'registered-login.json'
+            desktop_run(root, 'registered-login', 'installed_login.py', str(destination), sessions[-1]['selection'],
+                        str(photos[-2]), str(report), environment=desktop_env, timeout=165)
+            login = json.loads(report.read_bytes())
+            after_login = stopped_rows(destination / 'active/sync-state.db')
+            assert login['assetId'] == 'login-import-id' and login['entryRemoved']
+            assert after_login['sync_entries'][:-1] == rust_rows['sync_entries']
+            last = after_login['sync_entries'][-1]
+            assert (last['asset_id'], last['relative_path'], last['file_size']) == ('login-import-id', photos[-2].name, len(bodies[-2]))
+            assert peer.uploads == bodies[:-1] and files(profile) == parked_files
+            result['registeredLogin'] = login
+            rust_rows = after_login
 
         def restore(*options):
             args = ['--restore-parked-profile', *options]

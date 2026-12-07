@@ -19,11 +19,11 @@ PRIOR_HOST = Path('/prior-profile-successor-upgrade')
 PRIOR_UPDATE = [*HOST[:-1], str(PRIOR_HOST), '--update-imported-profile', '--from-origin']
 
 
-def interrupt_after_witness(marker, source_name):
+def interrupt_after_witness(marker, source_name, *, host_image=PRIOR_HOST, update=PRIOR_UPDATE):
     # This host fsyncs and rereads the receipt before starting this flatpak
     # info child. Stop the parent while it is checking the origin again.
     receipt = marker / source_name
-    with subprocess.Popen(PRIOR_UPDATE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as host:
+    with subprocess.Popen(update, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as host:
         proc = Path('/proc', str(host.pid))
         children = proc / 'task' / str(host.pid) / 'children'
         deadline = time.monotonic() + 40
@@ -47,7 +47,7 @@ def interrupt_after_witness(marker, source_name):
             if query is None:
                 raise TimeoutError('No origin query was observed after publication of the source receipt')
             wait_for(lambda: '\nState:\tT' in (proc / 'status').read_text(), 5, 'The fixture host did not stop')
-            assert PRIOR_HOST.samefile(proc / 'exe') and receipt.is_file() and not (marker / 'returning.json').exists()
+            assert host_image.samefile(proc / 'exe') and receipt.is_file() and not (marker / 'returning.json').exists()
             recorded = json.loads(receipt.read_bytes())
             fingerprint = witness_files(marker, [source_name])[source_name]
         finally:

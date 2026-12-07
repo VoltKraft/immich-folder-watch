@@ -39,6 +39,13 @@ def witness_files(directory, names):
     return {name: [*identity(directory / name), sha(directory / name)] for name in names}
 
 
+def publish_bundle(bundle, successor):
+    setup_command(['flatpak', 'build-import-bundle', '--no-update-summary', str(REPO), bundle])
+    assert output(['ostree', f'--repo={REPO}', 'rev-parse', REF]) == successor['commit']
+    sign_commit(successor['commit'])
+    publish()
+
+
 def publish_successor(initial, successor):
     assert deployment()['commit'] == initial['commit'] and deployment()['origin'] == REMOTE
     assert policy() == {'gpg-verify': 'true', 'gpg-verify-summary': 'true'}
@@ -53,10 +60,7 @@ def publish_successor(initial, successor):
     directory = Path(output([*prefix, 'info', '--show-location', REF])) / 'files'
     assert sha(directory / 'bin/immich-folder-watch-worker') == initial['files']['bin/immich-folder-watch-worker']
     assert not (directory / '.ref').samefile(Path(deployment()['location']) / 'files/.ref')
-    setup_command(['flatpak', 'build-import-bundle', '--no-update-summary', str(REPO), '/profile-successor.flatpak'])
-    assert output(['ostree', f'--repo={REPO}', 'rev-parse', REF]) == successor['commit']
-    sign_commit(successor['commit'])
-    publish()
+    publish_bundle('/profile-successor.flatpak', successor)
     return dict(alternate=str(alternate), alternateRef=identity(directory / '.ref'), origin=REMOTE,
                 fingerprint=fingerprint(), keyring=initial_key, signingPolicy=policy())
 
@@ -136,7 +140,8 @@ def interrupted_update(marker, initial, successor):
 
 
 def update_and_watch(root, initial, successor, result, marker, destination, initial_sessions,
-                     installed_worker, environment, peer, before_bodies, photo, body, *, recover_ordinary=False):
+                     installed_worker, environment, peer, before_bodies, photo, body, *, recover_ordinary=False,
+                     following=None):
     before_rows = initial_sessions[-1]['rows']
     selection = initial_sessions[-1]['selection']
     history = destination / 'active/sync-state.db'
@@ -174,6 +179,11 @@ def update_and_watch(root, initial, successor, result, marker, destination, init
         assert not (marker / 'returning.json').exists() and deployment()['commit'] == initial['commit']
     finally:
         held.rename(signature)
+    if Path('/unused-target-updater').is_file():
+        sys.path.append('/prototype/flatpak')
+        import unused_successor
+        saved = unused_successor.abandon_before_intent(marker, initial, successor, following)
+        result['unusedTarget'] = dict(firstAttempt=saved)
     if recover_ordinary:
         sys.path.append('/prototype/flatpak')
         import ordinary_profile_update
@@ -188,6 +198,31 @@ def update_and_watch(root, initial, successor, result, marker, destination, init
         assert stopped_rows(history) == before_rows and peer.uploads == before_bodies, denied
         result['beforeConfirmation'] = denied
         prior_ref = identity(Path(deployment()['location']) / 'files/.ref')
+    if following:
+        # Another signed release arrived while the installed intermediate package
+        # was still waiting for its writer grant. Retrying must finish both hops.
+        first = initial
+        if 'unusedTarget' in result:
+            select_ref(following['commit'])
+            publish()
+        else:
+            publish_bundle('/following.flatpak', following)
+        initial, successor = successor, following
+        signature = REPO / 'objects' / initial['commit'][:2] / (initial['commit'][2:] + '.commitmeta')
+        held = REPO / 'intermediate-signature-on-hold'
+        signature.rename(held)
+        try:
+            refused = command(UPDATE, expect_success=False)
+            assert deployment()['commit'] == initial['commit']
+            assert json.loads((marker / 'returning.json').read_bytes()) == result['interruption']['pending']
+            assert identity(marker / 'returning.json') == result['interruption']['pendingFile']
+            assert stopped_rows(history) == before_rows and peer.uploads == before_bodies
+            result['unsignedIntermediate'] = refused
+        finally:
+            held.rename(signature)
+        if 'unusedTarget' in result:
+            result['unusedTarget']['oldHost'] = unused_successor.previous_refusal(marker, first, initial, successor, saved)
+            assert stopped_rows(history) == before_rows and peer.uploads == before_bodies
     result['confirmed'] = command(UPDATE, expect_success=True)
     ready = transition(marker, 'ready', initial, successor)
     ready_identity = identity(marker / 'returning.json')
@@ -202,6 +237,13 @@ def update_and_watch(root, initial, successor, result, marker, destination, init
             assert json.loads(archived.read_bytes()) == original_source['source']
             assert recovery['witnessedSourceRef'] != original_source['source']['predecessorRef']
             recovery['retainedSource'] = archived.name
+    elif following:
+        intermediate = json.loads((marker / f"prior-{successor['commit']}.json").read_bytes())
+        assert intermediate == dict(result['interruption']['pending'], state='ready')
+        assert recovered_ref != prior_ref
+        result['confirmedIntermediate'] = dict(grant=intermediate, deploymentRef=prior_ref)
+        if 'unusedTarget' in result:
+            result['unusedTarget']['recovered'] = unused_successor.verify_replaced(marker, saved, initial, successor)
     else:
         assert ready_identity != result['interruption']['pendingFile'] and prior_ref == recovered_ref
         assert ready == dict(result['interruption']['pending'], state='ready')

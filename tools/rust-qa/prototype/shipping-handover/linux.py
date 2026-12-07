@@ -26,8 +26,8 @@ def run(args):
     sha = HOST['sha']
     if sha(bundle) != release['sha256'] or sha(signature) != HOST['SIGNATURES']['x86_64']:
         raise ValueError('The release or detached signature differs from its pin')
-    runtime, platform_pin = HOST['deployment'](None)
-    gl, gl_pin = HOST['graphics_deployment'](None)
+    runtime, platform_pin = HOST['deployment'](None, local_refresh=args.local_runtime_update)
+    gl, gl_pin = HOST['graphics_deployment'](None, local_refresh=args.local_runtime_update)
     area = args.output.resolve()
     area.mkdir(mode=0o700, parents=True)
     worker = args.worker.resolve(strict=True)
@@ -95,6 +95,25 @@ def run(args):
         reader_pins.update(profileSuccessor=later, profileSuccessorUpdater=sha(helper))
         reader_mounts += [(successor, '/profile-successor.flatpak'), (helper, '/profile-successor-upgrade')]
         test_sources.append(HERE / 'installed_profile_successor.py')
+        if args.check_registered_login:
+            reader_pins['checkRegisteredLogin'] = True
+            test_sources.extend([HERE / 'installed_login.py', HERE.parent / 'flatpak/login_profiles.py'])
+        if args.advance_during_update:
+            following = args.advance_during_update.resolve(strict=True)
+            release_info = json.loads(following.with_name('build.json').read_bytes())
+            if (release_info['ref'] != later['ref'] or release_info['bundleSha256'] != sha(following)
+                    or release_info['commit'] in (receipt['commit'], later['commit'])):
+                raise ValueError('The next release must be a distinct bundle for the same signed Flatpak ref')
+            reader_pins['followingFlatpak'] = release_info
+            reader_mounts.append((following, '/following.flatpak'))
+        if args.unused_target_updater:
+            previous = args.unused_target_updater.resolve(strict=True)
+            digest = sha(previous)
+            if digest != '9e7163abba028668becdc3ba6c0a8d0da81c167b0a99640a2e77b97bc313a6b0':
+                raise ValueError('The unused target comparison requires the archived d26da4a7 Ubuntu host')
+            reader_pins['unusedTargetUpdater'] = digest
+            reader_mounts.append((previous, '/unused-target-updater'))
+            test_sources.extend(HERE.parent / 'flatpak' / name for name in ('unused_successor.py', 'ordinary_profile_update.py'))
         if args.recover_ordinary_update:
             reader_pins['recoverOrdinaryUpdate'] = True
             test_sources.append(HERE.parent / 'flatpak/ordinary_profile_update.py')
@@ -146,6 +165,7 @@ def run(args):
                         (ssl.get_default_verify_paths().cafile, '/etc/ssl/cert.pem', '/etc/ssl/certs/ca-certificates.crt')
                         if path and Path(path).is_file())
     inputs = dict(architecture='x86_64', ostree=HOST['COMMITS']['x86_64'], platform=platform_pin,
+                  localRuntimeUpdate=args.local_runtime_update,
                   bundle=release, signature=sha(signature), key=sha(key), glRef=gl_pin['ref'],
                   glCommit=gl_pin['commit'], glMetadata=gl_pin['metadata_sha256'],
                   workerSha256=sha(worker), **reader_pins,
@@ -188,10 +208,18 @@ def run(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--local-runtime-update', action='store_true',
+                        help='Use the pinned December 2 x64 Platform and matching system GL extension')
+    parser.add_argument('--check-registered-login', action='store_true',
+                        help='Launch the imported profile through the updated GNOME login entry')
     parser.add_argument('--installed-profile-successor', type=Path,
                         help='Also update the imported Rust profile through this later same-ID Flatpak bundle')
     parser.add_argument('--profile-successor-updater', type=Path,
                         help='Verified host executable for the update from the first installed Rust version')
+    parser.add_argument('--advance-during-update', type=Path, metavar='FOLLOWING_BUNDLE',
+                        help='Publish another signed release before resuming the interrupted installed update')
+    parser.add_argument('--unused-target-updater', type=Path, metavar='OLD_HOST',
+                        help='Interrupt the previous host before writer revocation, then update via an intermediate release')
     parser.add_argument('--recover-ordinary-update', action='store_true',
                         help='Recover after the regular Flatpak updater already installed the successor')
     parser.add_argument('--interrupted-source-updater', type=Path, metavar='OLD_HOST',
@@ -246,8 +274,14 @@ if __name__ == '__main__':
         parser.error('--installed-profile-successor requires its matching --profile-successor-updater')
     if args.installed_profile_successor and not args.installed_profile_copy:
         parser.error('--installed-profile-successor requires --installed-profile-copy')
+    if args.check_registered_login and not args.installed_profile_successor:
+        parser.error('--check-registered-login requires --installed-profile-successor')
     if args.recover_ordinary_update and not args.installed_profile_successor:
         parser.error('--recover-ordinary-update requires --installed-profile-successor')
+    if args.advance_during_update and (not args.installed_profile_successor or args.recover_ordinary_update):
+        parser.error('--advance-during-update requires the interrupted --installed-profile-successor trial')
+    if args.unused_target_updater and not args.advance_during_update:
+        parser.error('--unused-target-updater requires --advance-during-update')
     if args.interrupted_source_updater and not args.recover_ordinary_update:
         parser.error('--interrupted-source-updater requires --recover-ordinary-update')
     if args.legacy_stage_worker and not args.guided_import:

@@ -5,7 +5,7 @@ from pathlib import Path
 import platform
 import shutil
 import subprocess
-from runtime_pin import COMMITS
+from runtime_pin import COMMITS, LOCAL_X64_UPDATE
 APP = 'org.example.IfwPortalDialog'
 LAUNCH_BUS = 'unix:path=/tmp/flatpak-launch-bus'
 SYS_DIRS = ('/sys/block', '/sys/bus', '/sys/class', '/sys/dev', '/sys/devices')
@@ -49,13 +49,16 @@ def setup_command(args):
         subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, text=True, check=True, timeout=25)
 
 
-def prepare_runtime(commit):
+def prepare_runtime(commit, *, local_refresh=False):
     # This root is private tmpfs. The launcher binds only the public 26.08 platform deployment read-only.
     if any(any(Path(name).iterdir()) for name in SYS_DIRS):
         raise RuntimeError('Expected empty synthetic device directories in the private Flatpak desktop')
     system = Path('/tmp/private-flatpak-system')
     private_home = Path('/tmp/home')
     arch = platform.machine()
+    if local_refresh and arch != 'x86_64':
+        raise RuntimeError('The refreshed desktop runtime requires local x64')
+    expected = LOCAL_X64_UPDATE if local_refresh else COMMITS.get(arch)
     platform_ref = system / 'runtime/org.freedesktop.Platform' / arch / '26.08'
     deployment = platform_ref / commit
     mounts = Path('/proc/self/mountinfo').read_text().splitlines()
@@ -63,7 +66,7 @@ def prepare_runtime(commit):
     readonly = any(row.split()[4] == str(deployment) and 'ro' in row.split()[5].split(',') for row in mounts)
     if (Path.home() != private_home or os.environ.get('FLATPAK_SYSTEM_DIR') != str(system)
             or Path('/var/lib/flatpak').exists() or not (deployment / 'files').is_dir() or not private_tmp
-            or commit != COMMITS.get(arch) or not readonly):
+            or commit != expected or not readonly):
         raise RuntimeError('Missing dedicated Flatpak environment')
     # Flatpak requires the checksum-named deployment itself to be a real directory.
     (platform_ref / 'active').symlink_to(commit, target_is_directory=True)
