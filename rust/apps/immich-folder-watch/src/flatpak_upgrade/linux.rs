@@ -253,6 +253,13 @@ pub(super) fn install(path: &Path) -> io::Result<()> {
         return Err(io::Error::other("Run this client on the Linux host."));
     }
     let snapshot = sealed_bundle(path)?;
+    // The installer can commit before its caller receives an acknowledgement.
+    // A repeat should verify the selected deployment without performing another update.
+    if info("--show-commit")? == SUCCESSOR {
+        verify_successor(None)?;
+        println!("Already installed and verified {REF} at {SUCCESSOR} for the current user.");
+        return Ok(());
+    }
     let source = deployment(SHIPPING)?;
     let files = source.open_directory(OsStr::new("files"))?;
     let images = files
@@ -271,9 +278,16 @@ pub(super) fn install(path: &Path) -> io::Result<()> {
         ));
     }
     run_update(&snapshot, &guard)?;
+    verify_successor(Some(FileIdentity::from_file(&guard)?))?;
+    println!("Installed and verified {REF} at {SUCCESSOR} for the current user.");
+    Ok(())
+}
+
+fn verify_successor(predecessor_marker: Option<FileIdentity>) -> io::Result<()> {
     let next = deployment(SUCCESSOR)?;
     let next_files = next.open_directory(OsStr::new("files"))?;
-    if next_files.file_identity(OsStr::new(".ref"))? == FileIdentity::from_file(&guard)? {
+    let marker = next_files.file_identity(OsStr::new(".ref"))?;
+    if Some(marker) == predecessor_marker {
         return Err(io::Error::other(
             "The Rust deployment reused the shipping deployment marker.",
         ));
@@ -282,12 +296,16 @@ pub(super) fn install(path: &Path) -> io::Result<()> {
         &next_files.open_directory(OsStr::new("bin"))?,
         SUCCESSOR_IMAGES,
     )?;
-    if !next.same_directory(&deployment(SUCCESSOR)?)? {
+    let active = deployment(SUCCESSOR)?;
+    let active_files = active.open_directory(OsStr::new("files"))?;
+    if !next.same_directory(&active)?
+        || !next_files.same_directory(&active_files)?
+        || active_files.file_identity(OsStr::new(".ref"))? != marker
+    {
         return Err(io::Error::other(
             "The Rust deployment changed during verification.",
         ));
     }
-    println!("Installed and verified {REF} at {SUCCESSOR} for the current user.");
     Ok(())
 }
 
