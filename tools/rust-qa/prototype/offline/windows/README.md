@@ -77,6 +77,40 @@ also contain CodeView identifiers and absolute compiler source paths. An
 offline source check does not establish a byte-identical native PE rebuild.
 The portable ZIP and the MSI remain separate deliverables.
 
+### Archived Windows x64 build inputs
+
+The private project cache for `cb1668f9` holds the pinned Rust distribution
+and 38 Microsoft packages for MSVC `14.52.37025` and SDK `10.0.26100.0`.
+Visual Studio 18.12.0 supplies the matching compiler under package version
+`14.52.37029`. The five VSIX, 12 MSI and 21 CAB files total 250,194,023 bytes.
+Each matches its Microsoft catalog payload SHA-256. The whole catalog received
+from the Microsoft CDN differs from the digest in its channel manifest.
+
+| Native file | SHA-256 matched against the original build receipt |
+|---|---|
+| `link.exe` | `6089fbb8ca5d7beb5a69e625bf614ef23ebe07100a987c8a32b121f906e3fb51` |
+| `kernel32.lib` | `842f5ce7ad8cf5aab7491b791e7968d2be510ae93f4019d3311797289399d221` |
+| `shell32.lib` | `c6a7ee4c2f67832d9d73700ff778cddd818c57f5b5355195e0dea00b79d2fe8e` |
+| `user32.lib` | `e86009160c44b11e57565e2eefa78d1e878dc12e50f760ef25bbea143b74a773` |
+| `mc.exe` | `2775d7d6839cff1723f3b921dfa3e4d908c1a5ab012258ce083917b35c87510e` |
+| `rc.exe` | `9e2ee68da28b3318f50a9f1008d64567a9b402bda384a007a9b71a3f16bd011b` |
+| `rust-lld.exe` | `9f3aa9de13df67e33628e552f0560d72923b45d7c9f81f9f3cd2b8191f3c8e62` |
+
+Under `artifacts/rust/prototype/cb1668f/offline/`,
+`windows-native-inputs/verified.json` records the SDK and MSVC comparisons.
+`rust-windows-distribution.json` records the Rust compiler, Cargo, standard
+library and linker comparisons. The historical records identify `cl.exe`, C/C++
+headers and the remaining libraries only at toolset or package level. The
+Microsoft packages stay separate from the source archive. A cold build of all
+three images on an offline Windows x64 guest remains outstanding.
+
+To reproduce the archived source TAR itself, use the assembler and README
+from commit `fee1a9b7`. The assembler includes its README in the archive.
+Both original assemblies yielded SHA-256
+`20495cc12af100c8d35aba919085d3cd531b5497f209b149803fda0764d2fd11`.
+
+### Relink a modified desktop
+
 To relink a modified desktop, first complete the source check. Edit files
 under `project\rust\desktop` or the retained path dependency
 `project\tools\rust-qa\gui\artifacts\text\egui` in the restored work
