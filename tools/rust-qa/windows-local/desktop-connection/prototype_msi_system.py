@@ -169,7 +169,10 @@ def main():
                                            previousUtf8ErrorByte=former_error_byte,
                                            programW6432Present=bool(os.environ.get('ProgramW6432')),
                                            nativeProgramFiles=str(BIN.parent)), volume)
-        if (HERE/'service-successor.json').is_file():
+        if (HERE/'service-portable.json').is_file():
+            import runpy
+            runpy.run_path(str(HERE/'service_migration_portable.py'))['system_trial'](globals(),volume)
+        elif (HERE/'service-successor.json').is_file():
             import runpy
             runpy.run_path(str(HERE/'service_migration_candidate.py'))['system_trial'](globals(), volume)
         elif (HERE/'legacy-service.msi').is_file():

@@ -11,7 +11,7 @@ if ($Action -eq 'service') {
     @{status=$s.Status.ToString();subject=if ($s.SignerCertificate) {$s.SignerCertificate.Subject};thumbprint=if ($s.SignerCertificate) {$s.SignerCertificate.Thumbprint}} | ConvertTo-Json -Compress
 } elseif ($Action -eq 'source-acl') {
     $folder=Join-Path $env:ProgramData 'Immich Folder Watch'
-    $items=@(foreach ($path in @($folder,(Join-Path $folder 'config.yaml'))) {
+    $items=@(foreach ($path in @([IO.Path]::GetPathRoot($folder),$env:ProgramData,$folder,(Join-Path $folder 'config.yaml'))) {
         $acl=Get-Acl -LiteralPath $path
         @{path=$path;ownerSid=$acl.GetOwner([Security.Principal.SecurityIdentifier]).Value;sddl=$acl.Sddl}
     })

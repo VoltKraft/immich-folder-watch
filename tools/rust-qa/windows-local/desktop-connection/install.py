@@ -122,7 +122,9 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         if 'legacy-service.msi' in service_inputs:
             for name in ('service_migration.py', 'service_migration.ps1'):
                 names[name] = HERE/name
-        if 'service-successor.json' in service_inputs:
+        if 'service-portable.json' in service_inputs:
+            names['service_migration_portable.py'] = HERE/'service_migration_portable.py'
+        if 'service-successor.json' in service_inputs or 'service-portable.json' in service_inputs:
             for name in ('service_migration_candidate.py', 'service_migration_desktop.py',
                          'service_migration_desktop.ps1', 'service_migration_transfer.py'):
                 names[name] = HERE/name
@@ -371,7 +373,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -394,6 +396,10 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
         msi_inputs = runpy.run_path(str(HERE/'service_migration_candidate.py'))['stage'](
             root, seed, package, receipt_file, old, sdk, extension, pin)
+    if service_portable:
+        old, redist = service_portable
+        runpy.run_path(str(HERE/'runtime_disc.py'))['stage_seed'](seed, redist)
+        msi_inputs = runpy.run_path(str(HERE/'service_migration_portable.py'))['stage'](root,seed,old,package,receipt_file)
     if service_reference:
         msi_inputs = runpy.run_path(str(HERE/'service_migration.py'))['stage'](root, seed, *service_reference)
     if prototype_events:
@@ -446,7 +452,7 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
                 imports[name] = [line.split(': ', 1)[1] for line in pe.splitlines() if 'DLL Name:' in line]
     if (app / 'REVISION.txt').read_text().strip() != receipt['revision']:
         raise ValueError('Different source revision in the package.')
-    if trial == 'real-immich' or service_successor:
+    if trial == 'real-immich' or service_successor or service_portable:
         (output / 'sample.png').write_bytes(runpy.run_path(str(QA / 'immich_server.py'))['png']())
     if trial in GUIDED_STAGES:
         shutil.copyfile(powershell,job/'powershell.zip')
@@ -466,9 +472,9 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         inputs['cutoverInputs'] = cutover_inputs
         if installed_profile:
             inputs['installedProfile'] = True
-    if prototype_msi or prototype_events or service_reference or service_successor:
+    if prototype_msi or prototype_events or service_reference or service_successor or service_portable:
         inputs['msiBuildInputs'] = msi_inputs
-    if service_successor:
+    if service_successor or service_portable:
         files['sample.png'] = bootstrap.digest(output/'sample.png')
     if portable:
         key = 'portableUpdate' if portable_update else 'runtimeControl'
@@ -733,6 +739,8 @@ def validate_result(inputs, desktop, result):
         runpy.run_path(str(HERE/'cutover_disc.py'))['verify_user'](inputs, desktop, result)
     if inputs['trial'] == 'prototype-msi' and 'legacy-service.msi' in inputs['msiBuildInputs']:
         script = 'service_migration_candidate.py' if 'service-successor.json' in inputs['msiBuildInputs'] else 'service_migration.py'
+        if 'service-portable.json' in inputs['msiBuildInputs']:
+            script = 'service_migration_portable.py'
         runpy.run_path(str(HERE/script))['verify'](inputs, desktop, result)
         return
     if inputs['trial'] == 'prototype-msi':
@@ -1064,7 +1072,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
     early = ExitStack()
     pid, channel, release = launch(root, iso, max_file, drive, inputs['trial'], disk_options,
                                    guest_ram_mib=guest_ram_mib,
-                                   service_peer='service-successor.json' in inputs.get('msiBuildInputs', {}),
+                                   service_peer=bool({'service-successor.json','service-portable.json'} & inputs.get('msiBuildInputs', {}).keys()),
                                    hot_space='firstStartControl' in inputs or 'spaceVolume' in inputs.get('hotJournalControl', {}))
     try:
         with (os.fdopen(release,'wb',buffering=0) if encrypted else nullcontext()) as start, os.fdopen(channel,'rb') as handoff:
@@ -1428,6 +1436,8 @@ def main():
                           help='Compare two locally built private prototype MSIs on the disposable desktop.')
     controls.add_argument('--service-successor-inputs', nargs=5, metavar=('SERVICE_MSI','WIX','UTIL','VC_REDIST','RECEIPT_SHA256'),
                           help='Check a package-bound successor after the older service and a standard-user backup.')
+    controls.add_argument('--service-portable-inputs', nargs=2, type=Path, metavar=('SERVICE_MSI','VC_REDIST'),
+                          help='Check a portable service-profile migration after removal of the released 1.6.3 MSI.')
     controls.add_argument('--service-reference', nargs=2, type=Path, metavar=('SERVICE_MSI','WPF_MSI'),
                           help='Observe the two original Windows x64 installers and the explicit WPF service migration.')
     controls.add_argument('--prototype-event-log-inputs', nargs=6, type=Path,
@@ -1489,7 +1499,7 @@ def main():
         if not re.fullmatch('[a-f0-9]{64}',pin):
             parser.error('Expected the verified portable receipt SHA-256 for the service successor.')
         args.service_successor_inputs = [*(Path(p) for p in paths), pin]
-    if bool(args.prototype_msi_inputs or args.prototype_event_log_inputs or args.service_reference or args.service_successor_inputs) != (args.trial == 'prototype-msi'):
+    if bool(args.prototype_msi_inputs or args.prototype_event_log_inputs or args.service_reference or args.service_successor_inputs or args.service_portable_inputs) != (args.trial == 'prototype-msi'):
         parser.error('Select the prototype or reference MSI inputs for --trial prototype-msi.')
     if portable and args.trial != 'three-folders':
         parser.error('The portable package controls require the three-folder desktop trial.')
@@ -1561,7 +1571,7 @@ def main():
                 if args.cutover_inputs:
                     staging += 160*MIB + 2*(args.package.stat().st_size + args.msi.stat().st_size + args.powershell.stat().st_size
                                              + sum(p.stat().st_size for p in args.cutover_inputs))
-                msi_files = args.prototype_msi_inputs or args.prototype_event_log_inputs or args.service_reference
+                msi_files = args.prototype_msi_inputs or args.prototype_event_log_inputs or args.service_reference or args.service_portable_inputs
                 if args.service_successor_inputs:
                     msi_files = args.service_successor_inputs[:-1]
                 if msi_files:
@@ -1588,7 +1598,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
@@ -1609,12 +1619,14 @@ def main():
             finally:
                 if args.cutover_inputs:
                     runpy.run_path(str(HERE/'cutover_disc.py'))['retrieve'](root, output, stats.get('uiResultAccepted', False))
-                if args.prototype_msi_inputs or args.prototype_event_log_inputs or args.service_reference or args.service_successor_inputs:
+                if args.prototype_msi_inputs or args.prototype_event_log_inputs or args.service_reference or args.service_successor_inputs or args.service_portable_inputs:
                     name = 'prototype_msi_events.py' if args.prototype_event_log_inputs else 'prototype_msi_disc.py'
                     if args.service_successor_inputs:
                         name = 'service_migration_candidate.py'
                     if args.service_reference:
                         name = 'service_migration.py'
+                    if args.service_portable_inputs:
+                        name = 'service_migration_portable.py'
                     media = runpy.run_path(str(HERE/name))
                     media['retrieve'](root, output, stats.get('uiResultAccepted', False))
                     if stats.get('uiResultAccepted'):

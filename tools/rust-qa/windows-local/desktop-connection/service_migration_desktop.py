@@ -24,10 +24,11 @@ def invoke(editor):
     process = subprocess.run([editor, '--migrate-legacy-user'], cwd=editor.parent, capture_output=True, timeout=90)
     assert b'synthetic-key-for-local-test' not in process.stdout + process.stderr
     return dict(exit=process.returncode, stdoutSha256=hashlib.sha256(process.stdout).hexdigest(),
-                stderrSha256=hashlib.sha256(process.stderr).hexdigest())
+                stderrSha256=hashlib.sha256(process.stderr).hexdigest(),
+                diagnostic=process.stderr.decode('utf-8',errors='replace')[-700:].strip())
 
 
-def candidate(editor, expected, *, recovery):
+def candidate(editor, expected, *, recovery=None):
     state = FIXTURE['file_state']
     identity = FIXTURE['ps']('identity')
     assert not identity['admin'] and identity['name'].lower().endswith('\\ifw-ui') and identity['explorer']>0
@@ -40,8 +41,14 @@ def candidate(editor, expected, *, recovery):
     registration = local/'immich-folder-watch-imports/installed-profile-v1.json'
     destination = local/'immich-folder-watch-imported'
     assert not (wpf.exists() or wpf.with_name('sync-state.db').exists() or registration.exists() or destination.exists())
-    donor_before, backup_before = state(donor), state(recovery)
-    assert donor_before and backup_before and donor_before['sha256']==backup_before['sha256']
+    donor_before = state(donor)
+    backup_path = local/'IFW Service 1.6.3 Recovery/config.yaml'
+    assert donor_before and (recovery is None or recovery==backup_path)
+    backup_before = state(backup_path)
+    if recovery is not None:
+        assert backup_before and donor_before['sha256']==backup_before['sha256']
+    else:
+        assert backup_before is None and not backup_path.parent.exists()
     wpf.parent.mkdir(exist_ok=True)
     fixture = shell('foreign',editor,destination)['links']
     assert len(fixture) == 1 and fixture[0]['description']=='Independent synthetic shortcut'
@@ -59,7 +66,9 @@ def candidate(editor, expected, *, recovery):
         refused[name] = dict(before=before, after=state(wpf), result=attempt)
         wpf.unlink()
     migrated = invoke(editor)
-    assert migrated['exit'] == 0 and state(wpf)['sha256']==donor_before['sha256'] and not wpf.with_name('sync-state.db').exists()
+    if migrated['exit'] != 0:
+        raise RuntimeError(f"The portable or installed editor refused the eligible service profile: {migrated}")
+    assert state(wpf)['sha256']==donor_before['sha256'] and not wpf.with_name('sync-state.db').exists()
     original_user_copy = state(wpf)
     assert destination.is_dir() and registration.is_file() and (destination/'active/sync-state.db').is_file()
     selected = subprocess.run([worker,'select-profile'], check=True, capture_output=True, timeout=30)
@@ -96,9 +105,11 @@ def candidate(editor, expected, *, recovery):
     assert all(v['sid']==identity['sid'] and v['session']==identity['session'] and v['parent']==v['editorPid'] and v['exitCode']==0 for v in launches)
     assert len({v['editorPid'] for v in launches})==len({v['workerPid'] for v in launches})==2
     after_restarts = counts()
-    assert description()==settings and after_restarts['sync_entries']==0 and state(donor)==donor_before and state(recovery)==backup_before
+    assert description()==settings and after_restarts['sync_entries']==0 and state(donor)==donor_before and state(backup_path)==backup_before
     transfer = runpy.run_path(str(HERE/'service_migration_transfer.py'))['run'](editor,destination,settings)
-    assert state(donor)==donor_before and state(recovery)==backup_before and state(wpf)==original_user_copy
+    assert state(donor)==donor_before and state(backup_path)==backup_before and state(wpf)==original_user_copy
+    if recovery is None:
+        assert not backup_path.parent.exists()
     assert not wpf.with_name('sync-state.db').exists() and state(reference_link)==before_link and state(done)==completed
     return dict(identity=identity,source=donor_before,recovery=backup_before,conflicts=refused,migrated=migrated,repeat=repeat,
                 settings=settings,destination=str(destination),selection=choice,serviceMigration=imported['serviceMigration'],
