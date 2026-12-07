@@ -30,6 +30,9 @@ fn run() -> io::Result<()> {
         }
     };
     match args.as_slice() {
+        [one, two] if one == "--update-imported-profile" && two == "--from-origin" => {
+            linux::update_imported()
+        }
         [one] if one == "--park-profile" => linux::profile_command(true, false),
         [one] if one == "--restore-parked-profile" => linux::profile_command(false, false),
         [one, two]
@@ -40,7 +43,7 @@ fn run() -> io::Result<()> {
         [one, two] if one == "--prepare-profile-update" => command(two, true),
         [one] => command(one, false),
         _ => Err(io::Error::other(
-            "Usage: immich-folder-watch-flatpak-upgrade [--prepare-profile-update] (--from-origin | ABSOLUTE-BUNDLE-PATH) | --park-profile | --restore-parked-profile [--original-donor-keep-rust-copy]",
+            "Usage: immich-folder-watch-flatpak-upgrade [--prepare-profile-update] (--from-origin | ABSOLUTE-BUNDLE-PATH) | --park-profile | --update-imported-profile --from-origin | --restore-parked-profile [--original-donor-keep-rust-copy]",
         )),
     }
 }

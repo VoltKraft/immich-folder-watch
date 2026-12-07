@@ -34,6 +34,13 @@ pub(super) fn profile_command(park: bool, confirm_original: bool) -> io::Result<
     }
 }
 
+pub(super) fn update_imported() -> io::Result<()> {
+    if Path::new("/.flatpak-info").try_exists()? {
+        return Err(io::Error::other("Run this client on the Linux host."));
+    }
+    handover::update_imported()
+}
+
 const FLATPAK: &str = "/usr/bin/flatpak";
 const REF: &str = "app/io.github.voltkraft.immich-folder-watch/x86_64/master";
 // Shipping 3.0.4 was signed by 4ED65AC1C14D559C721C7A8B44B33451708EAD7D.
@@ -216,7 +223,7 @@ fn seal_and_verify(input: impl Read, expected_bytes: u64, expected_hash: &str) -
     Ok(snapshot)
 }
 
-fn lock_predecessor(root: &Directory) -> io::Result<File> {
+fn lock_predecessor(root: &Directory, package_name: &str) -> io::Result<File> {
     let files = root.observe_child_directory(OsStr::new("files"))?;
     // Inspect the inode without opening a device or following a symlink.
     let observed = File::options()
@@ -249,18 +256,26 @@ fn lock_predecessor(root: &Directory) -> io::Result<File> {
     if unsafe { libc::fcntl(guard.as_raw_fd(), libc::F_OFD_SETLK, &lock) } < 0 {
         let error = io::Error::last_os_error();
         return Err(match error.raw_os_error() {
-            Some(libc::EAGAIN | libc::EACCES) => {
-                io::Error::other("Close the shipping Flatpak in every session and retry.")
-            }
+            Some(libc::EAGAIN | libc::EACCES) => io::Error::other(format!(
+                "Close the {package_name} in every session and retry."
+            )),
             _ => error,
         });
     }
     Ok(guard)
 }
 
-fn run_update(snapshot: Option<&File>, guard: &File, commit: &str) -> io::Result<()> {
+fn run_update(
+    snapshot: Option<&File>,
+    guard: &File,
+    writer_guard: Option<&File>,
+    commit: &str,
+) -> io::Result<()> {
     let mut install = Command::new(FLATPAK);
     let mut inherited = vec![guard.as_raw_fd()];
+    if let Some(writer_guard) = writer_guard {
+        inherited.push(writer_guard.as_raw_fd());
+    }
     if let Some(snapshot) = snapshot {
         inherited.push(snapshot.as_raw_fd());
         install
@@ -356,7 +371,7 @@ pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
         .open_directory(OsStr::new("lib"))?
         .open_directory(OsStr::new("immich-folder-watch"))?;
     check_images(&images, SHIPPING_IMAGES)?;
-    let guard = lock_predecessor(&source)?;
+    let guard = lock_predecessor(&source, "shipping Flatpak")?;
     let selected = deployment(SHIPPING)?;
     let current_files = selected.open_directory(OsStr::new("files"))?;
     if !source.same_directory(&selected)?
@@ -379,7 +394,7 @@ pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
     } else {
         None
     };
-    run_update(snapshot.as_ref(), &guard, commit)?;
+    run_update(snapshot.as_ref(), &guard, None, commit)?;
     let successor_ref = verify_successor(Some(FileIdentity::from_file(&guard)?), package)?;
     if let Some(origin) = &origin {
         origin.check_current()?;

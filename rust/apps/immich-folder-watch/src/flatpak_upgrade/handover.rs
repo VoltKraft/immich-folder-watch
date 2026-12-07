@@ -17,6 +17,13 @@ use std::{
 
 const UPDATED: &str = "updated.json";
 
+#[path = "writer_update.rs"]
+mod writer_update;
+
+pub(super) fn update_imported() -> io::Result<()> {
+    writer_update::run()
+}
+
 fn worker_hash() -> &'static str {
     PROFILE_PACKAGE.images[1].1
 }
@@ -336,13 +343,7 @@ impl Donor {
         if marker.entry_present(READY.as_ref())? && read_receipt(&marker, READY)? != record {
             return Err(invalid());
         }
-        if marker.entry_present(RETURNING.as_ref())? {
-            if read_receipt(&marker, RETURNING)? != record {
-                return Err(invalid());
-            }
-        } else {
-            publish(&marker, RETURNING, &record)?;
-        }
+        writer_update::begin_return(&marker, &record)?;
         self.sync_visible(&marker, marker_name)?;
         if marker_name == CONFIG {
             self.exchange(&marker, CONFIG, PARKED_CONFIG, &record)?;
@@ -439,13 +440,13 @@ mod tests {
     use super::*;
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 
-    struct Fixture(PathBuf);
+    pub(super) struct Fixture(PathBuf);
     impl Drop for Fixture {
         fn drop(&mut self) {
             fs::remove_dir_all(&self.0).unwrap();
         }
     }
-    fn fixture() -> (Fixture, Donor, File) {
+    pub(super) fn fixture() -> (Fixture, Donor, File) {
         let path = std::env::temp_dir().join(format!("ifw-profile-test-{}", unique().unwrap()));
         fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
         fs::write(path.join(CONFIG), b"original yaml").unwrap();

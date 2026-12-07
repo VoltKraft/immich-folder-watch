@@ -1,6 +1,6 @@
 //! Verify the selected origin's signed app ref in a fresh metadata-only repository.
 use super::{FLATPAK, REF, info};
-use safe_fs::Directory;
+use safe_fs::{Directory, FileIdentity};
 use std::{
     ffi::{CString, OsStr, OsString},
     fs,
@@ -36,6 +36,7 @@ pub(super) struct Origin {
     key: Vec<u8>,
     collection: Option<String>,
     repo: PathBuf,
+    installation: FileIdentity,
 }
 
 impl Origin {
@@ -100,8 +101,10 @@ impl Origin {
             })?;
         let collection =
             (!collection.is_empty() && collection != "-").then(|| collection.to_owned());
-        let mut file = Directory::open_root(&repo)?
-            .open_single_link_file(OsStr::new(&format!("{name}.trustedkeys.gpg")))?;
+        let directory = Directory::open_root(&repo)?;
+        let installation = directory.directory_identity()?;
+        let mut file =
+            directory.open_single_link_file(OsStr::new(&format!("{name}.trustedkeys.gpg")))?;
         let mut key = Vec::new();
         (&mut file)
             .take(4 * 1024 * 1024 + 1)
@@ -117,7 +120,12 @@ impl Origin {
             key,
             collection,
             repo,
+            installation,
         })
+    }
+
+    pub(super) fn installation(&self) -> FileIdentity {
+        self.installation
     }
 
     pub(super) fn check_current(&self) -> io::Result<()> {
@@ -143,6 +151,15 @@ impl Origin {
     }
 
     pub(super) fn verify_ref(&self, expected: &str) -> io::Result<()> {
+        if self.signed_ref()? != expected {
+            return Err(io::Error::other(
+                "The signed origin does not advertise the approved successor for this app ref.",
+            ));
+        }
+        Ok(())
+    }
+
+    pub(super) fn signed_ref(&self) -> io::Result<String> {
         // An existing object or cached summary in the installation does not establish
         // which commit the configured origin currently signs for this app and branch.
         let tmp = Scratch::new()?;
@@ -173,12 +190,17 @@ impl Origin {
             REF,
         ]))?;
         let commit = output(ostree(&repo).args(["rev-parse", &format!("selected:{REF}")]))?;
-        if commit != format!("{expected}\n").as_bytes() {
-            return Err(io::Error::other(
-                "The signed origin does not advertise the approved successor for this app ref.",
-            ));
-        }
-        self.check_current()
+        let commit = std::str::from_utf8(&commit)
+            .ok()
+            .and_then(|s| s.strip_suffix('\n'))
+            .filter(|s| {
+                s.len() == 64
+                    && s.bytes()
+                        .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+            })
+            .ok_or_else(|| io::Error::other("The signed origin returned an invalid commit."))?;
+        self.check_current()?;
+        Ok(commit.to_owned())
     }
 }
 
