@@ -28,17 +28,17 @@ WINDOWS_FIXTURE_LIMITS_MIB = {"server": 832, "database": 384, "redis": 48}
 
 
 def compose_config(name, *, low_memory=False):
-    password = "${IFW_QA_DB_PASSWORD:-}"
+    # Compose obtains null-valued environment entries from the process starting the services.
     config = {"name": name, "networks": {"default": {"internal": True}},
             "volumes": {"library": {}, "pgdata": {}}, "services": {
         "redis": {"image": REDIS, "mem_limit": "128m", "cpus": 1},
         "database": {"image": DATABASE, "mem_limit": "640m", "cpus": 1,
                      "shm_size": "128m", "volumes": ["pgdata:/var/lib/postgresql/data"],
                      "environment": {"POSTGRES_DB": "immich", "POSTGRES_USER": "postgres",
-                                     "POSTGRES_PASSWORD": password, "POSTGRES_INITDB_ARGS": "--data-checksums"}},
+                                     "POSTGRES_PASSWORD": None, "POSTGRES_INITDB_ARGS": "--data-checksums"}},
         "server": {"image": SERVER, "mem_limit": "1800m", "cpus": 1, "volumes": ["library:/data"],
                    "depends_on": {"database": {"condition": "service_healthy"}, "redis": {"condition": "service_started"}},
-                   "environment": {"DB_PASSWORD": password, "DB_USERNAME": "postgres", "DB_DATABASE_NAME": "immich",
+                   "environment": {"DB_PASSWORD": None, "DB_USERNAME": "postgres", "DB_DATABASE_NAME": "immich",
                                    "IMMICH_MACHINE_LEARNING_ENABLED": "false"}},
     }}
     if low_memory:
@@ -343,8 +343,9 @@ def disposable_server(*, low_memory=False):
         config.write_text(json.dumps(compose_config(name, low_memory=low_memory)), encoding="utf-8")
         cmd = ["docker", "compose", "-p", name, "-f", str(config)]
         try:
+            password = secrets.token_hex(24)
             subprocess.run([*cmd, "up", "-d", "--wait", "--wait-timeout", "240"], check=True,
-                           env={**os.environ, "IFW_QA_DB_PASSWORD": secrets.token_hex(24)})
+                           env={**os.environ, "POSTGRES_PASSWORD": password, "DB_PASSWORD": password})
             container = subprocess.check_output([*cmd, "ps", "-q", "server"], text=True).strip()
             fields = '{{index .Config.Labels "com.docker.compose.project"}}\n{{json .NetworkSettings.Networks}}'
             project, networks = subprocess.check_output(["docker", "inspect", "--format", fields, container],
