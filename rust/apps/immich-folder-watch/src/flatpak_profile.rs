@@ -16,6 +16,7 @@ pub(crate) const CONFIG: &str = "config.yaml";
 pub(crate) const PREPARED: &str = "prepared.json";
 pub(crate) const READY: &str = "ready.json";
 pub(crate) const RETURNING: &str = "returning.json";
+pub(crate) const WRITER_UPDATE: &str = "ifw-flatpak-writer-update-v2";
 const MAX_CONFIG: u64 = 16 * 1024 * 1024;
 
 pub(crate) fn invalid() -> io::Error {
@@ -84,24 +85,28 @@ pub(crate) fn database_identity(source: &Directory) -> io::Result<Value> {
     }
 }
 
+fn is_digest(value: &Value) -> bool {
+    value.as_str().is_some_and(is_hex_digest)
+}
+
+fn is_hex_digest(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+}
+
 pub(crate) fn validate(
     source: &Directory,
     marker: &Directory,
     record: &Value,
     yaml_name: &str,
 ) -> io::Result<()> {
-    let digest = |v: &Value| {
-        v.as_str().is_some_and(|s| {
-            s.len() == 64
-                && s.bytes()
-                    .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
-        })
-    };
     if record["format"] != "ifw-flatpak-profile-v1"
-        || !digest(&record["successor"])
-        || !digest(&record["workerSha256"])
-        || !digest(&record["predecessor"])
-        || !digest(&record["generation"])
+        || !is_digest(&record["successor"])
+        || !is_digest(&record["workerSha256"])
+        || !is_digest(&record["predecessor"])
+        || !is_digest(&record["generation"])
         || record["directory"] != json!(source.directory_identity()?.to_bytes())
         || record["marker"] != json!(marker.directory_identity()?.to_bytes())
         || record.get("database") != Some(&database_identity(source)?)
@@ -110,6 +115,63 @@ pub(crate) fn validate(
         return Err(invalid());
     }
     Ok(())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum WriterState {
+    Original,
+    Updating,
+    Updated,
+    Returning,
+}
+
+/// Read under the marker lease. The original installed worker refuses any
+/// RETURNING entry. Keeping that name occupied prevents it from reopening
+/// the same imported profile between package replacement and activation.
+pub(crate) fn writer_state(
+    marker: &Directory,
+    original: &Value,
+) -> io::Result<(WriterState, Value)> {
+    if !marker.entry_present(RETURNING.as_ref())? {
+        return Ok((WriterState::Original, original.clone()));
+    }
+    let active = read_receipt(marker, RETURNING)?;
+    if active == *original {
+        return Ok((WriterState::Returning, active));
+    }
+    if active["format"] != WRITER_UPDATE
+        || active.as_object().map(|o| o.len()) != Some(8)
+        || !is_digest(&active["generation"])
+        || active["generation"] != original["generation"]
+        || active["sourcePolicy"] != original["sourcePolicy"]
+        || !active["sourcePolicy"]
+            .as_str()
+            .and_then(|s| s.strip_prefix("origin:"))
+            .is_some_and(is_hex_digest)
+        || ![
+            "fromCommit",
+            "fromWorkerSha256",
+            "toCommit",
+            "toWorkerSha256",
+        ]
+        .iter()
+        .all(|key| is_digest(&active[key]))
+        || active["fromCommit"] == active["toCommit"]
+    {
+        return Err(invalid());
+    }
+    let state = match active["state"].as_str() {
+        Some("updating") => WriterState::Updating,
+        Some("ready") => WriterState::Updated,
+        _ => return Err(invalid()),
+    };
+    Ok((state, active))
+}
+
+fn pending_update() -> io::Error {
+    io::Error::other(
+        "The Flatpak update is unfinished. On the host, run immich-folder-watch-flatpak-upgrade --update-imported-profile --from-origin again.",
+    )
 }
 
 pub(crate) fn locked_marker(
@@ -164,19 +226,24 @@ pub(crate) fn ready(source: &Directory) -> io::Result<bool> {
     let (marker, _lock) = locked_marker(source, CONFIG, false)?;
     let record = read_receipt(&marker, PREPARED)?;
     validate(source, &marker, &record, PARKED_CONFIG)?;
-    if marker.entry_present(OsStr::new(RETURNING))? || !marker.entry_present(OsStr::new(READY))? {
+    if !marker.entry_present(OsStr::new(READY))? {
         return Ok(false);
     }
     if read_receipt(&marker, READY)? != record {
         return Err(invalid());
     }
-    Ok(true)
+    match writer_state(&marker, &record)?.0 {
+        WriterState::Original | WriterState::Updated => Ok(true),
+        WriterState::Returning => Ok(false),
+        WriterState::Updating => Err(pending_update()),
+    }
 }
 
 pub(crate) struct Guard {
     marker: Directory,
     _lease: File,
     approved: Value,
+    writer: (WriterState, Value),
 }
 
 impl Guard {
@@ -190,10 +257,17 @@ impl Guard {
     ) -> io::Result<Self> {
         let (marker, lease) = locked_marker(source, CONFIG, false)?;
         let approved = read_receipt(&marker, READY)?;
+        let writer = writer_state(&marker, &approved)?;
+        match writer.0 {
+            WriterState::Original | WriterState::Updated => (),
+            WriterState::Updating => return Err(pending_update()),
+            WriterState::Returning => return Err(invalid()),
+        }
         let guard = Self {
             marker,
             _lease: lease,
             approved,
+            writer,
         };
         guard.check(source)?;
         // The helper may have exited after publishing READY but before its
@@ -209,9 +283,9 @@ impl Guard {
         if !self
             .marker
             .same_directory(&source.open_private_directory(OsStr::new(CONFIG))?)?
-            || self.marker.entry_present(OsStr::new(RETURNING))?
             || read_receipt(&self.marker, PREPARED)? != self.approved
             || read_receipt(&self.marker, READY)? != self.approved
+            || writer_state(&self.marker, &self.approved)? != self.writer
         {
             return Err(invalid());
         }
@@ -219,11 +293,118 @@ impl Guard {
     }
 
     pub(crate) fn verify_successor(&self, commit: &str, digest: &str) -> io::Result<()> {
-        if self.approved["successor"] != commit || self.approved["workerSha256"] != digest {
+        let record = &self.writer.1;
+        let matches = match self.writer.0 {
+            WriterState::Original => {
+                record["successor"] == commit && record["workerSha256"] == digest
+            }
+            WriterState::Updated => {
+                record["toCommit"] == commit && record["toWorkerSha256"] == digest
+            }
+            _ => false,
+        };
+        if !matches {
             return Err(io::Error::other(
                 "The installed Flatpak worker is not the approved successor.",
             ));
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{
+        fs,
+        os::unix::fs::{DirBuilderExt, OpenOptionsExt},
+        time::SystemTime,
+    };
+
+    #[test]
+    fn a_replacement_worker_requires_a_completed_update_for_the_same_parked_donor() {
+        let stamp = SystemTime::now()
+            .duration_since(SystemTime::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path =
+            std::env::temp_dir().join(format!("ifw-flatpak-writer-{}-{stamp}", std::process::id()));
+        fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
+        let source = Directory::open_root(&path).unwrap();
+        let marker = source
+            .create_private_directory_new(CONFIG.as_ref())
+            .unwrap();
+        fs::write(path.join(PARKED_CONFIG), b"logging: {target: file}\n").unwrap();
+        let original = json!({
+            "format": "ifw-flatpak-profile-v1", "generation": "1".repeat(64),
+            "predecessor": "2".repeat(64), "successor": "3".repeat(64), "workerSha256": "4".repeat(64),
+            "sourcePolicy": format!("origin:{}", "5".repeat(64)),
+            "directory": source.directory_identity().unwrap().to_bytes(),
+            "marker": marker.directory_identity().unwrap().to_bytes(),
+            "yaml": yaml_fingerprint(&source, PARKED_CONFIG).unwrap(), "database": null
+        });
+        let write = |name, value: &Value| {
+            let file = fs::OpenOptions::new()
+                .create(true)
+                .write(true)
+                .truncate(true)
+                .mode(0o600)
+                .open(path.join(CONFIG).join(name))
+                .unwrap();
+            serde_json::to_writer(file, value).unwrap()
+        };
+        write(PREPARED, &original);
+        write(READY, &original);
+        let mut update = json!({
+            "format": WRITER_UPDATE, "generation": original["generation"], "sourcePolicy": original["sourcePolicy"],
+            "fromCommit": original["successor"], "fromWorkerSha256": original["workerSha256"],
+            "toCommit": "6".repeat(64), "toWorkerSha256": "7".repeat(64), "state": "updating"
+        });
+        write(RETURNING, &update);
+        assert!(
+            ready(&source)
+                .unwrap_err()
+                .to_string()
+                .contains("--update-imported-profile")
+        );
+        assert!(Guard::acquire(&source).is_err());
+        update["state"] = json!("ready");
+        write(RETURNING, &update);
+        assert!(ready(&source).unwrap());
+        let guard = Guard::acquire(&source).unwrap();
+        assert!(
+            guard
+                .verify_successor(&"3".repeat(64), &"4".repeat(64))
+                .is_err()
+        );
+        assert!(
+            guard
+                .verify_successor(&"6".repeat(64), &"4".repeat(64))
+                .is_err()
+        );
+        guard
+            .verify_successor(&"6".repeat(64), &"7".repeat(64))
+            .unwrap();
+        assert!(locked_marker(&source, CONFIG, true).is_err());
+        for (field, invalid_value) in [
+            ("generation", json!("9".repeat(64))),
+            ("sourcePolicy", json!(format!("origin:{}", "8".repeat(64)))),
+            ("fromCommit", update["toCommit"].clone()),
+            ("toWorkerSha256", json!("invalid")),
+            ("state", json!("unknown")),
+            ("unexpectedField", json!(true)),
+        ] {
+            let mut changed = update.clone();
+            changed[field] = invalid_value;
+            write(RETURNING, &changed);
+            assert!(guard.check(&source).is_err(), "{field}");
+            assert!(Guard::acquire(&source).is_err(), "{field}");
+        }
+        write(RETURNING, &original);
+        assert!(guard.check(&source).is_err());
+        assert!(!ready(&source).unwrap());
+        assert!(Guard::acquire(&source).is_err());
+        drop(guard);
+        fs::remove_dir_all(path).unwrap();
     }
 }
