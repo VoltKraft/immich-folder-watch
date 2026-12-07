@@ -112,6 +112,12 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
             "Fahren Sie fort, wenn das .NET-Profil den gewünschten Synchronisierungsverlauf enthält. Beenden und deinstallieren Sie die .NET-App und behalten Sie ihre Daten. Rust beginnt dann mit der Ordnerüberwachung. Die bisherigen Rust-Einstellungen, der Verlauf und die Sicherungen bleiben im oben angegebenen Ordner erhalten."
         }
         "Rust profile destination" => "Ziel für das Rust-Profil",
+        "The update preserved your original .NET profile. Rust will copy its settings and sync history to the destination above and start monitoring its folders." => {
+            "Beim Update wurde Ihr ursprüngliches .NET-Profil erhalten. Rust kopiert dessen Einstellungen und Synchronisierungsverlauf in den oben angegebenen Zielordner und beginnt mit der Ordnerüberwachung."
+        }
+        "Your previous Rust profile and its backups stay in the folder shown above." => {
+            "Ihr bisheriges Rust-Profil und seine Sicherungen bleiben im oben angegebenen Ordner erhalten."
+        }
         "Quit the .NET app in all sessions and uninstall it, keeping its app data. Rust will open a writable copy of its settings and sync history and monitor its configured folders." => {
             "Beenden Sie die .NET-App in allen Sitzungen und deinstallieren Sie sie. Behalten Sie die Anwendungsdaten. Rust öffnet eine beschreibbare Kopie der Einstellungen und des Synchronisierungsverlaufs und überwacht die konfigurierten Ordner."
         }

@@ -218,11 +218,16 @@ impl eframe::App for ImportDialog {
                         ui.label(text("Rust profile destination"));
                         ui.label(offer.destination.display().to_string());
                         ui.add_space(8.);
-                        ui.label(text(if previous.is_some() {
+                        ui.label(text(if offer.prepared_flatpak {
+                            "The update preserved your original .NET profile. Rust will copy its settings and sync history to the destination above and start monitoring its folders."
+                        } else if previous.is_some() {
                             "Continue if the .NET profile contains the sync history you want to use. Quit and uninstall the .NET app, keeping its data. Rust will start monitoring its folders. Your previous Rust settings, history and backups stay in the folder shown above."
                         } else {
                             "Quit the .NET app in all sessions and uninstall it, keeping its app data. Rust will open a writable copy of its settings and sync history and monitor its configured folders."
                         }));
+                        if offer.prepared_flatpak && previous.is_some() {
+                            ui.label(text("Your previous Rust profile and its backups stay in the folder shown above."));
+                        }
                     }
                 }
                 if let Some(error) = &self.detail { ui.colored_label(ui.visuals().error_fg_color, error); }

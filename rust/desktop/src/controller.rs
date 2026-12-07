@@ -147,6 +147,7 @@ pub(crate) struct ImportOffer {
     pub previous_destination: Option<PathBuf>,
     pub resume: bool,
     pub requires_portable: bool,
+    pub prepared_flatpak: bool,
     token: String,
 }
 
@@ -188,6 +189,15 @@ impl ImportOffer {
             requires_portable: value
                 .get("requiresPortable")
                 .map(|value| value.as_bool().ok_or("Invalid portable import instruction"))
+                .transpose()?
+                .unwrap_or(false),
+            prepared_flatpak: value
+                .get("preparedFlatpak")
+                .map(|value| {
+                    value
+                        .as_bool()
+                        .ok_or("Invalid prepared Flatpak import instruction")
+                })
                 .transpose()?
                 .unwrap_or(false),
             token: confirmed_token(&value["token"])?,
@@ -757,6 +767,12 @@ mod tests {
         let fresh = ImportOffer::read(&offer).unwrap();
         assert!(fresh.previous_destination.is_none());
         assert!(!fresh.requires_portable);
+        assert!(!fresh.prepared_flatpak);
+        offer["preparedFlatpak"] = serde_json::json!(true);
+        assert!(ImportOffer::read(&offer).unwrap().prepared_flatpak);
+        offer["preparedFlatpak"] = serde_json::json!("true");
+        assert!(ImportOffer::read(&offer).is_err());
+        offer.as_object_mut().unwrap().remove("preparedFlatpak");
         offer["requiresPortable"] = serde_json::json!(true);
         assert!(ImportOffer::read(&offer).unwrap().requires_portable);
         offer["requiresPortable"] = serde_json::json!("true");
