@@ -515,6 +515,12 @@ warnings or errors. Failed requests identify the endpoint and HTTP status
 or transport error. A missing compatibility ping route appears at Debug level.
 Response bodies, API keys and configured server URLs are excluded from these entries.
 
+For a bidirectional folder, the worker logs a warning if it cannot establish
+a realtime connection or if Immich ends the subscription while monitoring
+continues. The watcher still checks the album periodically. At Information
+level you can see when the connection opens and when the watcher closes it
+on Quit. Debug also records when an Immich change event prompts another check.
+
 The worker supports `describe`, `logs`, `save`, `apply`, `check`, `check-draft`,
 `inspect-connection`, `scan`, `watch` and `updates`. Use
 `inspect-connection` for an edited URL and key before a folder is configured.

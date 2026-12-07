@@ -192,6 +192,10 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
         elif scan_revision:
             import gnome_scan_revision
             peer, second = gnome_scan_revision.prepare(stack, exe, profile, media)
+        elif check_logs in ('realtime-history', 'realtime-history-control'):
+            from gnome_realtime_history import AlbumTrial
+            realtime_trial = AlbumTrial(stack, exe, profile, media)
+            sensitive.extend((realtime_trial.token, realtime_trial.scoped, realtime_trial.all_access))
         elif check_logs == 'connection-details':
             import connection_details
             import gnome_connection_details
@@ -309,7 +313,7 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
             import gnome_final_inventory
             roots = gnome_final_inventory.prepare(exe, work, peer)
             profile = work / 'profile'
-        if (check_logs and check_logs != 'connection-details') or check_appearance:
+        if check_logs in ('live', 'snapshot-control', 'connection-history') or check_appearance:
             import gnome_logs
             gnome_logs.prepare(exe, profile, media, url, seed_photo=check_logs != 'connection-history')
         tray_restart = check_permission_draft in ('tray-restart', 'tray-restart-control')
@@ -682,7 +686,9 @@ def private_trial(exe, output, work, check_autostart, check_chooser, check_grant
                                  log_readers=lambda: sorted(set(worker_pids((b'--follow',)))),
                                  displayed_url=displayed_url, open_locations=open_locations,
                                  hide=hide_editor, show=show_editor)
-            if check_logs == 'connection-details':
+            if check_logs in ('realtime-history', 'realtime-history-control'):
+                realtime_trial.run(app, ui, output, check_logs == 'realtime-history-control')
+            elif check_logs == 'connection-details':
                 gnome_connection_details.verify(app, exe, profile, peer, media, recovered, output, ui, nodes)
             elif check_logs == 'connection-history':
                 gnome_logs.verify_connection_history(app, exe, profile, peer, output, ui)
@@ -1560,7 +1566,7 @@ def main():
                         help='observe unresolved local uploads between album polls and verify recovery')
     parser.add_argument('--check-final-inventory', action='store_true',
                         help='stop and restart the editor watcher after an arrival outside native watch coverage')
-    parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control', 'connection-history', 'connection-details'),
+    parser.add_argument('--check-logs', nargs='?', const='live', choices=('live', 'snapshot-control', 'connection-history', 'connection-details', 'realtime-history', 'realtime-history-control'),
                         help='read a transfer in the open log viewer and open the saved directory in GNOME Files')
     large = parser.add_mutually_exclusive_group()
     large.add_argument('--failure-notification', choices=('open', 'access', 'previous', 'delivery', 'delivery-control',

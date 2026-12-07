@@ -1274,6 +1274,20 @@ with `--import-file-logs` and compare the old and new daily files.
 
 ## Read connection history after a server outage
 
+To compare realtime delivery and periodic album checks in the GNOME session
+log, run the packaged desktop with the [realtime history trial](gnome_realtime_history.py).
+
+```sh
+python3 -B tools/rust-qa/prototype/gnome_desktop.py --exe "$desktop" \
+  --output "$new_directory" --check-logs realtime-history
+```
+
+The private Immich server issues separate scoped and realtime-capable keys.
+The trial independently publishes a photo for each of the Warning,
+Information and Debug levels, reads the original back from the server,
+compares it with the local file and recorded asset ID, then reopens the
+desktop log. Use `realtime-history-control` for the preceding `9b4e8e5d` build.
+
 Run [the connection-history trial](connection_history.py) on the packaged
 Linux x64 worker and the local Windows x64 VM. Keep `REVISION.txt` beside
 the executable.
