@@ -2,6 +2,28 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `1869f8e1`
+
+GNOME Shell 51.1 reopened an explicit profile after updating from
+`6dc70469` and removing the old program directory. GIO and the generated
+systemd user service each started the new editor and worker with the same
+profile argument and SQLite inode (1177942). Private Immich 3.4.2 received
+one original before the update and one at each background start. All three
+matched the local bytes. The Linux archive has SHA-256
+`42bd09e7105f679a4befb18787a3bdd37dd4cb3b84cbc12d10f3ede169b57ca4`.
+See `artifacts/rust/prototype/1869f8e/checks/gnome-portable-relocation/result.json`
+(SHA-256 `0801926e049bb3c0e8bc24eb07f298647ae47bdf80676cefec01f15ce581e12e`).
+
+Opening the update while the previous GNOME editor was running kept disabled
+startup off. Once enabled, the entry changed only when the new copy opened
+the matching profile in the foreground. In a separate run, opening a
+registered .NET import retained its original selection and database. All
+three inherited mappings and the two photos added before and after the
+update were present on restart. See `gnome-portable-running-update/result.json`
+(SHA-256 `e31fd96fc00fbd5a96b01f4c3333b8e7f90f7010ba171fbe3a5599e479c33e4e`)
+and `gnome-portable-import-update/result.json` (SHA-256
+`b2c087c92edaa9a3a4cd5e1f01f3a87feb57ae3de9b629c2be9fc86702d3514a`) in the same checks directory.
+
 ### From the original Windows 1.6.3 service to the published 3.0.4 desktop
 
 The local 3 GiB Windows Server 2025 x64 VM installed both published MSIs.
@@ -32,6 +54,14 @@ database inode, profile selection and English preference survived. Both
 new photos arrived once on private Immich and brought the history to five
 mappings. See `artifacts/rust/prototype/02211ab/checks/gnome-portable-import-update/result.json`
 (SHA-256 `f266de884394901917613f6289ef75c13af086523caa5eeb4e513c002db05800`).
+
+The guided GNOME switch from the signed 3.0.4 Flatpak to `1869f8e1` and
+back preserved both asset IDs and transfer times. The private API peer
+received each photo once. A previous attempt at `02211ab1` stopped before
+the observer sent its second confirmation click. The same interaction
+completed on both `6dc70469` and `1869f8e1`. See
+`artifacts/rust/prototype/1869f8e/checks/gnome-guided-handover/verified-comparison.json`
+(SHA-256 `27701e5d3801a465d488101144fa70fcb27e530b0a167a37a093bc96db9d61dd`).
 
 ### Portable login from a new directory at `6dc70469`
 

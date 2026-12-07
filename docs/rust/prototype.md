@@ -561,11 +561,16 @@ a separate `serverReachable` boolean at the desktop's interval.
 
 1. Choose **Quit** in the running app. Leave your profile in its current directory.
 2. Extract the entire new archive into the program directory you intend to keep.
-3. Before signing out, open the new copy once. On Windows, double-click
+3. Before signing out, open the new copy once **from that directory**. This
+   updates the existing login entry for the profile you open. On Windows, double-click
    `Start-Immich-Folder-Watch.exe`. On GNOME, run `./immich-folder-watch`.
    Your default or registered imported profile opens as usual. If you normally
-   pass `--profile DIRECTORY`, copy that argument from your previous launch
-   command. Keep the original path spelling, including capitalization on Windows.
+   pass `--profile DIRECTORY`, run the new starter or editor with the same
+   argument. For example, from PowerShell in the new Windows directory, run
+   `.\Start-Immich-Folder-Watch.exe --profile 'D:\IFW Profiles\Photos'`.
+   In a terminal in the new GNOME directory, run
+   `./immich-folder-watch --profile '/home/alex/IFW Profiles/Photos'`.
+   Substitute your existing profile path, including its original capitalization.
 4. Update any pinned or personal shortcut to the new program directory. When
    you keep two portable copies, opening the older one in the foreground with
    this profile can point the login entry back to that copy.
