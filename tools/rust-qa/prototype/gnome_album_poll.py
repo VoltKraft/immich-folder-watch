@@ -11,7 +11,7 @@ import remote_poll
 
 class EditorPeer(remote_poll.Peer):
     def do_GET(self):
-        if 'socket.io' in self.path or self.path == '/api/albums':
+        if self.path in remote_poll.REALTIME_HANDSHAKES or self.path == '/api/albums':
             return super().do_GET()
         return remote_poll.flow['Peer'].request(self)
 

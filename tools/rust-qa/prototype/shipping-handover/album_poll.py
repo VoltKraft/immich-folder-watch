@@ -16,7 +16,7 @@ UPLOAD_BODY = b'local photo queued during a disconnected shipping album pull'
 
 class PollPeer(Peer):
     def do_GET(self):
-        if 'socket.io' in self.path:
+        if self.path == '/socket.io/?EIO=4&transport=polling':
             self.server.refused_sockets += 1
             return self.reply(404, {})
         return super().do_GET()
@@ -71,6 +71,13 @@ def trial(root, profile, launch):
                 time.sleep(.05)
             initial = peer.inventory_times[-1]
             count = len(peer.inventory_times)
+            # Shipping rebuilds the uploadNew baseline on both sides of its
+            # initial album query. Introduce the new file after the second pass.
+            log = root.parent / 'desktop-1.log'
+            baseline = f'Persistent reconciliation for uploadNew queued 0 changed file(s) from {inbox}.'
+            while log.read_text().count(baseline) < 2:
+                assert time.monotonic() < deadline, 'Initial shipping uploadNew baseline timed out'
+                time.sleep(.05)
             assert not peer.originals and not photo.exists()
             (inbox / 'local.jpg').write_bytes(UPLOAD_BODY)
             peer.assets[asset_id] = dict(name=photo.name, bytes=original, trashed=False, album=FLOW['COLLECTION'])

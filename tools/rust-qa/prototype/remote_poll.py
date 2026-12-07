@@ -16,11 +16,15 @@ BATCH_SECONDS = 120
 WINDOW_SECONDS = 14
 REMOTE = b"private remote photo added after the initial inventory"
 LOCAL = b"private local photo awaiting a filesystem wakeup"
+REALTIME_HANDSHAKES = (
+    "/api/socket.io/?EIO=4&transport=websocket",
+    "/socket.io/?EIO=4&transport=polling",
+)
 
 
 class Peer(flow["Peer"]):
     def do_GET(self):
-        if "socket.io" in self.path:
+        if self.path in REALTIME_HANDSHAKES:
             self.server.socket_rejections += 1
             return self.respond(404, {})
         if self.headers.get("x-api-key") != flow["KEY"]:
