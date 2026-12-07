@@ -2,6 +2,30 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Installed GNOME update at `1e88621d`
+
+In a private GNOME Shell 51.1 session the installed Flatpak updated from
+`1311dc8c` to the editor and worker in the tested Linux portable archive.
+Both deployments used the exported Wayland application ID. Private Immich
+3.4.2 received one original before the update and one after it. The app
+downloaded a third original. Reopening the update sent no further transfers.
+The YAML, database inode, three asset IDs and account clock survived a
+restart and ordinary uninstall. The tested local bundle has SHA-256
+`e2c6ae2e862303320fe2a79bec5e3b19bc3bb60492304b83122b7aed7a8e75ac`.
+See `1e88621/checks/gnome-installed-update-modern/result.json`.
+
+The stock Documents portal refused a shared lock on a separate external
+camera file with `ENOSYS`. Its source file stayed in place. A second
+update from the historical installed control at `27f96a54` exposed the
+same refusal. With the reviewed Documents portal bound solely inside the
+test desktop, the same control also uploaded the external original.
+After restart the editor reported four unchanged files and zero failures.
+See `1e88621/checks/gnome-installed-update-{stock-2,qualified}/result.json`.
+An earlier attempt to use the portable-only editor from `5fae0a1c` as
+an installed predecessor stopped on its old D-Bus service name before
+the update. The [installed test procedure](../tools/rust-qa/prototype/flatpak/README.md#exercise-an-installed-update)
+identifies the working predecessor packages.
+
 ### Portable login and realtime album history at `1e88621d`
 
 The Linux portable archive has SHA-256

@@ -177,6 +177,13 @@ all three IDs. Direct writable adoption of the original donor remains open.
 
 ### Installed Rust desktop on GNOME x64
 
+Updating the installed editor from `1311dc8c` to `1e88621d` retained its
+configuration, database identity and all committed transfers through
+restart and uninstall. The GNOME stock portal reported the external file
+lock refusal. A separate local update with the qualified Documents portal
+transferred that additional original and reopened all four asset IDs.
+[Package and native GNOME observations](../status.md#installed-gnome-update-at-1e88621d).
+
 The private `a99869d` Flatpak update started the ordinary Rust editor and
 worker using the shipping application ID. Its Wayland window reported the
 ID of the exported desktop entry to GNOME. The installed app resumed the

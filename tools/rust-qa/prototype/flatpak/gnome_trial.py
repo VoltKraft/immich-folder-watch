@@ -19,6 +19,8 @@ QA = PROTO.parent
 APP = 'io.github.voltkraft.immich-folder-watch'
 REF = f'app/{APP}/x86_64/master'
 PROGRAM = 'immich-folder-watch'
+# The first installable control still advertised the portable Wayland ID.
+LEGACY_WAYLAND_ID_REVISION = '27f96a54c0222b759cbec006cf3e40484fe62020'
 OUT = Path('/qa')
 RUNTIME_DIR = Path('/run/user/0')
 SYSTEM = Path('/tmp/private-flatpak-system')
@@ -223,7 +225,7 @@ def control(name, roles, *, pattern=False, application=None):
             return None
     return wait_for(lookup, 15, f'Missing installed editor control {name}')
 
-def desktop(start, build, wanted, profile, transfers, *, new_id, after_map=None):
+def desktop(start, build, wanted, profile, transfers, *, after_map=None):
     from session import checked_start, check_alive, wait_for
     log = OUT / (start+'-desktop.log')
     with ExitStack() as stack:
@@ -260,7 +262,8 @@ def desktop(start, build, wanted, profile, transfers, *, new_id, after_map=None)
         wait_for(lambda: re.search(r'xdg_toplevel[#@]\d+\.set_app_id\("([^"]+)"\)', log.read_text(errors='replace')),
                  8, 'The client did not set a Wayland app ID')
         labels = sorted(set(re.findall(r'xdg_toplevel[#@]\d+\.set_app_id\("([^"]+)"\)', log.read_text(errors='replace'))))
-        assert labels == [APP if new_id else PROGRAM+'-prototype'], labels
+        expected_id = PROGRAM+'-prototype' if build['revision'] == LEGACY_WAYLAND_ID_REVISION else APP
+        assert labels == [expected_id], labels
         monitor_log = OUT / (start+'-activation.log')
         monitor = checked_start(stack, ['stdbuf','-oL','dbus-monitor','--session',
                                 "type='method_call',interface='org.freedesktop.Application',member='Activate'"], monitor_log)
@@ -347,7 +350,7 @@ def exercise_update(report, ip, grant, media):
                 return False
             rows,_ = state(profile/'active/sync-state.db')
             return {r[1] for r in rows} == {*all_uploads,remote.name}
-        report['sessions'].append(desktop('old',report['first'],ready,profile,transfers,new_id=False))
+        report['sessions'].append(desktop('old',report['first'],ready,profile,transfers))
         before=files_at(profile)
         report['beforeUpdate']=before
         if grant_error:
@@ -359,13 +362,13 @@ def exercise_update(report, ip, grant, media):
         report['second']=install(1,report['first']['commit'])
         assert files_at(profile)==before
         new_photo('after update.png')
-        report['sessions'].append(desktop('update',report['second'],ready,profile,transfers,new_id=True))
+        report['sessions'].append(desktop('update',report['second'],ready,profile,transfers))
         after=files_at(profile)
         assert after['databaseInode']==before['databaseInode'] and after['yaml']==before['yaml']
         assert set(before['rowsAndClocks'][0]) < set(after['rowsAndClocks'][0])
         assert len(transfers) == previous_count+1 and transfers[-1].get('name')=='after update.png'
         last_count=len(transfers)
-        report['sessions'].append(desktop('restart',report['second'],ready,profile,transfers,new_id=True))
+        report['sessions'].append(desktop('restart',report['second'],ready,profile,transfers))
         assert files_at(profile)==after and len(transfers)==last_count
         report['finalProfile']=after
         original_requests=[t for t in transfers if t['method']=='POST']
@@ -442,11 +445,11 @@ def single_folder(report, ip):
         def ready():
             rows,_ = state(profile/'active/sync-state.db')
             return len(rows)==1 and rows[0][1] == original.name
-        first = desktop('direct-folder',report['first'],ready,profile,transfers,new_id=True, after_map=lambda: edit_direct_path(directory))
+        first = desktop('direct-folder',report['first'],ready,profile,transfers, after_map=lambda: edit_direct_path(directory))
         saved = installed_worker('describe')['sources']
         assert [(s['path'],s['mode']) for s in saved] == [(str(owned),'uploadAll'),(str(directory),'uploadAll')]
         before=files_at(profile)
-        again = desktop('direct-folder-restart',report['first'],ready,profile,transfers,new_id=True)
+        again = desktop('direct-folder-restart',report['first'],ready,profile,transfers)
         assert files_at(profile) == before
         transfer, = transfers
         assert transfer['method']=='POST' and transfer['name']==original.name and transfer['result']=='created'

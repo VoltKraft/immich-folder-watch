@@ -249,7 +249,11 @@ On the x64 GNOME QA host, use two bundles and their adjacent `build.json`
 files. The harness starts a private GNOME Shell, session bus and Immich
 server, installs both versions in sequence and checks the retained profile.
 The isolated runtime uses the installed Freedesktop Platform and GL
-extension. Select a fresh output directory for each run.
+extension. Use two builds of the installed editor (for example
+`1311dc8c` and `1e88621d`). Both must advertise the Flatpak application
+ID on Wayland. The historical control at `27f96a54` can also be used as
+the predecessor and is checked against its original portable Wayland ID.
+Select a fresh output directory for each run.
 
 ```sh
 python3 -B tools/rust-qa/prototype/flatpak/gnome_trial.py \
