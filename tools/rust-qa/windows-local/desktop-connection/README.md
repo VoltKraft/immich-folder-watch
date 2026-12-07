@@ -275,6 +275,18 @@ python3 -B tools/rust-qa/prototype/shipping-handover/windows/portable_login_peer
   "$new_evidence/immich/attempt-1/login-server.json"
 ```
 
+The local Windows Server 2025 x64 trial on December 7 upgraded `1869f8e1`
+to `d5d06cb0`. Login startup remained off when the new executable first
+opened. With startup enabled, the new Explorer process launched the editor
+from `Portable Größe 50%=Fotos` with the original profile argument.
+The signed-in watcher retained all five asset IDs and the account time.
+The independent server observed three uploads and two downloads before the
+new photo, then four uploads and two downloads. The new original and its
+album membership matched the native worker receipt. Job Notebook passed in
+the same guest. The full receipt is
+`artifacts/rust/prototype/d5d06cb/checks/windows-portable-update-2/verified.json`,
+SHA-256 `dcd68c9edb4ec980f1e78f22690ec5990ea9671109e32c014bd6b9da39f44d7e`.
+
 The guest then signs out of the standard account. After
 `relogin-requested.json` appears, inspect `console.py "$scratch" snapshot`,
 send `console.py "$scratch" key ctrl-alt-delete` when Windows requests it
