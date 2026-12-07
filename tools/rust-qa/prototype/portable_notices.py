@@ -171,7 +171,7 @@ def assemble(platform, revision, components, baseline):
     sbom.require(not unknown, "Unreviewed portable Cargo packages: " + ", ".join(sorted(unknown)))
     caches = [*source_notices.caches(), COMBINED / "ordinary-ubuntu-supply-01/registry/cache/reviewed",
               *(CACHE / "cargo-home/registry/cache").glob("*")]
-    reuse = source_notices.protocol_license_texts(inventory, components)
+    reuse = source_notices.protocol_license_texts(inventory, external)
     text_review = json.loads(sbom.blob(revision, "rust/audit/gui-text-inputs.json"))
     with ZipFile(baseline) as archive:
         previous = json.loads(archive.read("manifest.json"))
@@ -196,6 +196,15 @@ def assemble(platform, revision, components, baseline):
                 sbom.require(members.setdefault(path, data) == data, "Conflicting notice source: " + path)
         fonts = (font_notices(revision, previous["fonts"], inventory, text_review, members)
                  if any(local.get(k) == "rust/desktop/Cargo.toml" for k in components) else {})
+        # A selected Wayland XML may refer to a full REUSE license carried by a different crate.
+        # Retain that text even when the crate providing the license was not compiled.
+        referenced = {path for record in packages.values() for path in record["notices"]}
+        for grant in reuse.values():
+            path = grant["path"]
+            if path in referenced and path not in members:
+                data = archive.read(path)
+                sbom.require(sbom.sha(data) == grant["sha256"], "Unexpected shared protocol grant: " + path)
+                members[path] = data
         for path, data in members.items():
             if path in previous["files"]:
                 sbom.require(archive.read(path) == data, "Changed historical notice bytes: " + path)

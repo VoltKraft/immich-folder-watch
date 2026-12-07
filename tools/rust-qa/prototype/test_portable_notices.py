@@ -52,6 +52,13 @@ class ReviewedSourceNotices(unittest.TestCase):
         self.assertIn("repository/rust/audit/notices/accesskit-Chromium-BSD", members)
         self.assertNotIn("repository/LICENSE", members)
 
+    def test_independent_protocol_retains_its_referenced_full_license(self):
+        key = "wayland-protocols-misc v0.3.12"
+        members, packages, _ = portable.assemble("linux-x64", HEAD, {key}, BASELINES / "linux-x64.zip")
+        self.assertEqual(set(packages), {key})
+        grant, = (g for g in packages[key]["protocolGrants"].values() if g["license"] == "LGPL-2.1-or-later")
+        self.assertIn(b"GNU LESSER GENERAL PUBLIC LICENSE", members[grant["text"]])
+
     def test_windows_patched_http_text_font_and_native_inputs(self):
         keys = {"hyper-util v0.1.21", "egui v0.37.0", "epaint v0.37.0", "unicode-bidi v0.3.18",
                 "immich-folder-watch-desktop v0.0.0", "granit-parser v2.2.0",
