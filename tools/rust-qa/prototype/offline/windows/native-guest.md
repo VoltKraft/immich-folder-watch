@@ -62,3 +62,25 @@ is `3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0`.
 A packaging difference records both archive hashes and each differing member.
 A compiler failure returns a nonzero exit and leaves its work files for
 inspection within that guest.
+
+## Run the complete local guest
+
+After the operator of the installation tests releases the exclusive VM slot,
+the Linux supervisor can run the cold build unattended. Supply the verified
+original Windows Server 2025 x64 ISO, compiler ISO, embedded Python and a
+new output directory. The default guest has 3 GiB of RAM.
+
+```sh
+python3 -B tools/rust-qa/prototype/offline/windows/guest_vm.py \
+  --windows-iso "$windows_iso" --compiler-iso "$compiler_iso" \
+  --python "$python_zip" --output "$new_run"
+```
+
+The supervisor installs a fresh private system on an anonymous encrypted
+disk, ejects the provisioning medium and starts the build at the synthetic
+standard user's interactive sign-in. A per-run marker binds the removable
+result disk to its serial result. After the guest powers off, the supervisor
+reads the files with mtools. It hashes all three returned PE files and original
+compiler receipts, verifies the ZIP contents and reports the full ZIP digest.
+`--prepare-only` exercises the installation input hashes, seed creation and
+output disk preparation before the VM slot is available.

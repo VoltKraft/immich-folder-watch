@@ -1,0 +1,285 @@
+"""Install the private Windows guest, build offline as its standard user, and read the closed output disk."""
+import argparse
+from contextlib import ExitStack
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+import zipfile
+
+HERE = Path(__file__).resolve().parent
+VM = HERE.parents[2] / 'windows-local'
+DESKTOP = runpy.run_path(str(VM / 'desktop-connection/install.py'))
+SHARED = runpy.run_path(str(VM / 'publication-powercut/supervisor.py'))
+DISK = runpy.run_path(str(VM / 'desktop-connection/encrypted_disk.py'))
+FAT = runpy.run_path(str(VM / 'desktop-connection/prototype_msi_disc.py'))
+SHA = SHARED['digest']
+SAVE = SHARED['save']
+BOOT = DESKTOP['bootstrap']
+REV = '6dc70469977e364a35faf196b97430897ff9f048'
+DVD_SHA = 'e65142806b09db2183109670a7cb0d6dea9fe6d4271ab9dbaa3e17a79addb7dc'
+INPUT_SHA = 'b074febcc671e43853e7a296ec771c9f3503287af8f40c85d7ca2c7a28554a79'
+PORTABLE_SHA = '3ae545dd2ea8533ea7365c0a47857fb12cb3d5c9ed310f299c261720123056f0'
+REFERENCE_SHA = 'd0bc1c972efab8fd395c7c4810564ec3f1748e53cf08d632427a6890773a907a'
+BASE = HERE.parents[4] / 'artifacts/rust/prototype/6dc7046'
+PROGRAMS = {'desktop':'immich-folder-watch.exe', 'worker':'immich-folder-watch-worker.exe',
+            'starter':'Start-Immich-Folder-Watch.exe'}
+GUEST_FILES = {'stdout.log', 'stderr.log','result.json','smoke.json','sources.json','pe.json','portable.zip',
+               *(r+s for r in PROGRAMS for s in ('.exe','.json'))}
+
+
+def read(path):
+    return json.loads(path.read_bytes())
+
+
+def extract_inputs(args, output):
+    for path, digest in [(args.windows_iso, BOOT.ISO_SHA), (args.compiler_iso, DVD_SHA), (args.python, BOOT.PYTHON_SHA)]:
+        if SHA(path) != digest:
+            raise ValueError(f'Unexpected archived VM input {path.name}')
+    SAVE(output / 'inputs.json', dict(revision=REV, windowsIso=BOOT.ISO_SHA, dvd=DVD_SHA, python=BOOT.PYTHON_SHA,
+                                      mediaReceipt=INPUT_SHA, originalPackage=PORTABLE_SHA, memoryMiB=args.ram,
+                                      user='ifw-ui', network='none'))
+
+
+def seed(work, python):
+    folder = work/'seed'
+    folder.mkdir()
+    DESKTOP['answer'](folder, True)
+    FAT['create_evidence_disk'](work, folder)
+    token = (folder/'BOUND.ID').read_text(encoding='ascii')
+    session = (HERE/'guest_session.ps1').read_text().replace('@VOLUME_TOKEN@',token).replace('@INPUTS_SHA@',INPUT_SHA)
+    (folder/'session.ps1').write_text(session,encoding='ascii')
+    parent = VM/'desktop-connection'
+    shutil.copyfile(parent/'clear-logon.ps1',folder/'clear-logon.ps1')
+    shutil.copyfile(VM/'core-worker/finish.ps1',folder/'finish.ps1')
+    shutil.copyfile(parent/'provision.ps1',folder/'desktop-provision.ps1')
+    shutil.copyfile(python,folder/'python.zip')
+    (folder/'provision.ps1').write_text(
+        "$ErrorActionPreference='Stop'\n"
+        "$account = Get-LocalUser -Name ifw-ui\n"
+        "New-Item -ItemType Directory 'C:\\q' | Out-Null\n"
+        "& icacls.exe 'C:\\q' /grant ('*'+$account.SID.Value+':(OI)(CI)M') | Out-Null\n"
+        "if ($LASTEXITCODE) { throw 'Cannot give the test account a fresh build directory.' }\n"
+        "& (Join-Path $PSScriptRoot 'desktop-provision.ps1')\n", encoding='ascii')
+    DESKTOP['make_dvd'](work/'seed.iso','IFWGUISEED',folder)
+    shutil.rmtree(folder)
+    return token
+
+
+def qemu(work, os_iso, compiler_iso, disk, ram):
+    bios = BOOT.FIRMWARE
+    shutil.copyfile(bios/'OVMF_VARS_4M.qcow2',work/'uefi.qcow2')
+    return ['qemu-system-x86_64','-name','ifw-desktop-connection','-nodefaults','-no-user-config',*disk.qemu_args,
+            '-machine','q35,accel=kvm','-cpu','host,hv-relaxed=on,hv-vapic=on,hv-time=on','-smp','2','-m',f'{ram}M',
+            '-nic','none','-display','none','-device','VGA,vgamem_mb=16','-device','qemu-xhci','-device','usb-tablet',
+            '-drive',f'if=pflash,unit=0,format=qcow2,readonly=on,file={bios}/OVMF_CODE_4M.qcow2',
+            '-drive','if=pflash,unit=1,format=qcow2,file=uefi.qcow2',
+            '-drive','if=none,id=os,discard=unmap,detect-zeroes=unmap,'+disk.drive,
+            '-device','ide-hd,drive=os,bus=ide.0,bootindex=1',
+            '-drive',f'if=none,id=install,format=raw,media=cdrom,readonly=on,file={os_iso}',
+            '-device','ide-cd,drive=install,bus=ide.1,bootindex=2',
+            '-drive','if=none,id=seed,format=raw,media=cdrom,readonly=on,file=seed.iso',
+            '-device','ide-cd,id=seed-disc,drive=seed,bus=ide.2',
+            '-drive',f'if=none,id=compiler,format=raw,media=cdrom,readonly=on,file={compiler_iso}',
+            '-device','ide-cd,drive=compiler,bus=ide.3',
+            '-drive','if=none,id=result,format=raw,cache=writethrough,file=msi-results.fat',
+            '-device','usb-storage,drive=result,removable=on',
+            '-qmp','unix:monitor.sock,server=on,wait=off','-serial','file:serial.log',
+            '-serial','unix:finish.sock,server=on,wait=off']
+
+
+def native(args, work, output, disk, slot_fd, token):
+    argv = qemu(work,args.windows_iso,args.compiler_iso,disk,args.ram)
+    slot = SHARED['SLOT']
+    slot.validate(argv)
+    argv.extend(['-add-fd',f'fd={slot_fd},set=0,opaque=ifw-guest-slot'])
+    SAVE(output/'qemu.json',argv)
+    with SHARED['supervised_guest'](argv,work,'cold-build',slot_fd) as (proc,_), ExitStack() as stack:
+        # With an encrypted disk the existing guard pins this precise QEMU pidfd.
+        guard = stack.enter_context(DESKTOP['independent_guard'](work,output,proc.pid,disk))
+        start=time.monotonic()
+        while not (work/'monitor.sock').exists():
+            if proc.poll() is not None or time.monotonic()-start>20:
+                raise RuntimeError('The isolated QEMU monitor did not start')
+            time.sleep(.2)
+        monitor=DESKTOP['Monitor'](work,output,stack)
+        size=monitor.call('query-memory-size-summary')
+        if size!={'base-memory':args.ram*1024**2,'plugged-memory':0}:
+            raise RuntimeError('Unexpected Windows guest memory')
+        disks=monitor.call('query-block')
+        drives={d.get('device'):d['inserted'] for d in disks if 'inserted' in d}
+        if (not all(drives[n]['ro'] for n in ('install','seed','compiler')) or drives['os']['ro']
+                or drives['os']['image'].get('backing-filename') or drives['result']['ro']):
+            raise RuntimeError('Unexpected boot disk or writable input medium')
+        SAVE(output/'devices.json',dict(memory=size,devices=disks))
+        result=None
+        started=None
+        ejected=False
+        shutdown=None
+        fw_key=False
+        next_sample=0
+        with (output/'resources.jsonl').open('x') as history:
+            while time.monotonic()-start<100*60:
+                elapsed=time.monotonic()-start
+                lines=(work/'serial.log').read_bytes().decode('utf-8',errors='replace').splitlines()
+                if not fw_key and any('DVD-ROM' in line and 'starting' in line for line in lines):
+                    for _ in range(4):
+                        monitor.call('send-key',{'keys':[{'type':'qcode','data':'ret'}]})
+                        time.sleep(.4)
+                    fw_key=True
+                elif elapsed<9:
+                    monitor.call('send-key',{'keys':[{'type':'qcode','data':'spc'}]})
+                if any(line.startswith('IFW-DESKTOP RELEASE-SEED') for line in lines) and not ejected:
+                    monitor.call('eject',{'id':'seed-disc','force':True})
+                    (work/'seed.iso').unlink()
+                    ejected=True
+                if started is None:
+                    reports=[line[15:] for line in lines if line.startswith('IFW-COLD START ')]
+                    if reports:
+                        started=json.loads(reports[-1])
+                        if (not ejected or started['token']!=token or started['inputsSha256']!=INPUT_SHA
+                                or started['username'].lower()!='ifw-ui' or started['administrator'] is not False
+                                or started['session']<1 or started['build']!=26100 or not re.fullmatch(r'S-1-5-21-(\d+-){3}\d+',started['sid'])):
+                            raise ValueError('Wrong guest, account, medium or session')
+                        SAVE(output/'standard-account.json',started)
+                if shutdown is None:
+                    done=[line.removeprefix('IFW-COLD FINISHED ') for line in lines if line.startswith('IFW-COLD FINISHED ')]
+                    error=[line for line in lines if line.startswith(('IFW-COLD ERROR ','IFW-DESKTOP ERROR '))]
+                    if done or error:
+                        result=json.loads(done[-1]) if done else None
+                        if result is not None and (not started or result['actor']!=started):
+                            raise ValueError('Final serial result does not identify this user')
+                        acknowledged=BOOT.request_guest_shutdown(work)
+                        if not acknowledged:
+                            monitor.call('system_powerdown')
+                        SAVE(output/'shutdown-request.json',dict(acknowledged=acknowledged,error=error))
+                        shutdown=time.monotonic()
+                if proc.poll() is not None or shutdown is not None:
+                    try:
+                        monitor.drain()
+                    except (ConnectionResetError,BrokenPipeError):
+                        pass
+                if proc.poll() is not None:
+                    events=[r['data'] for r in map(json.loads,(output/'qmp.jsonl').read_text().splitlines()) if r['event']=='SHUTDOWN']
+                    if proc.returncode or guard.wait(timeout=5) or not any(e.get('guest') and e.get('reason')=='guest-shutdown' for e in events):
+                        raise ValueError('Windows did not power off cleanly')
+                    SAVE(output/'shutdown.json',dict(exitCode=proc.returncode,events=events))
+                    return result
+                if shutdown and time.monotonic()-shutdown>110:
+                    raise TimeoutError('Windows did not finish shutting down')
+                if elapsed>=next_sample:
+                    print(json.dumps(dict(seconds=round(elapsed),hostAvailable=BOOT.available(),**disk.sample())),
+                          file=history,flush=True)
+                    next_sample=elapsed+15
+                time.sleep(.7)
+    raise TimeoutError('The guest did not return a result by the build deadline')
+
+
+def readback(work, output, report, token, reference):
+    dest=output/'returned'
+    dest.mkdir()
+    disk=work/'msi-results.fat'
+    def copy(name):
+        subprocess.run(['mcopy','-i',disk,'::'+name,dest/name],check=True,capture_output=True)
+    copy('BOUND.ID')
+    if (dest/'BOUND.ID').read_text()!=token:
+        raise ValueError('The returned output disk differs from the private guest binding')
+    if not report:
+        raise ValueError('No completed build reported on COM1')
+    copy('guest.json')
+    if read(dest/'guest.json')!=report or not set(report['files']) <= GUEST_FILES:
+        raise ValueError('Guest report differs between COM1 and the closed output disk')
+    for name,value in report['files'].items():
+        copy(name)
+        if SHA(dest/name)!=value:
+            raise ValueError('Guest readback hash differs: '+name)
+    if not GUEST_FILES <= set(report['files']):
+        raise RuntimeError('The Windows build stopped before it could return every artifact. See the saved logs.')
+    ref=read(reference)
+    comparison=read(dest/'pe.json')
+    native_result=read(dest/'result.json')
+    if set(comparison)!=set(PROGRAMS) or native_result['programs']!=comparison or native_result['revision']!=REV:
+        raise ValueError('The native result does not cover the expected three programs')
+    for role, name in PROGRAMS.items():
+        fresh=SHA(dest/(role+'.exe'))
+        expected=ref['entries'][name]
+        original_receipt=name[:-4]+'-compiler.json'
+        if (fresh!=expected or comparison[role]!={'expected':expected,'actual':fresh,'identical':True}
+                or SHA(dest/(role+'.json'))!=ref['entries'][original_receipt]):
+            raise ValueError('Native program or compiler receipt differs: '+role)
+    guest_zip=SHA(dest/'portable.zip')
+    with zipfile.ZipFile(dest/'portable.zip') as archive:
+        members={n.rsplit('/',1)[1]:hashlib.sha256(archive.read(n)).hexdigest() for n in archive.namelist()}
+        member_count=len(archive.infolist())
+    if (member_count!=len(ref['entries'])+1 or 'SHA256SUMS' not in members
+            or {k:v for k,v in members.items() if k!='SHA256SUMS'}!=ref['entries']):
+        raise ValueError('The contents of the returned native portable ZIP differ')
+    native_zip_matches=guest_zip==PORTABLE_SHA
+    if (native_result['package']['actual']!=guest_zip or native_result['package']['identical']!=native_zip_matches
+            or native_result['package']['sameUncompressedMembers'] is not True
+            or native_result['compilerJobs']!=1 or native_result['cpu'].lower() not in ('amd64','x86_64')
+            or native_result['sourcesSha256']!=SHA(dest/'sources.json') or read(dest/'smoke.json')['compilerJobs']!=1
+            or report['exitCode'] != (0 if native_zip_matches else 1)):
+        raise ValueError('Guest package or process status differs from the independent readback')
+    return dict(revision=REV,sourceCheck=read(dest/'sources.json'),rawNativeImages=comparison,
+                nativeZipSha256=guest_zip,expectedZipSha256=PORTABLE_SHA,nativeZipByteIdentical=native_zip_matches,
+                allReturnedMembersIdentical=True,standardAccount=report['actor'],files=report['files'])
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--windows-iso',type=Path,required=True)
+    parser.add_argument('--compiler-iso',type=Path,required=True)
+    parser.add_argument('--python',type=Path,required=True)
+    parser.add_argument('--output',type=Path,required=True)
+    parser.add_argument('--ram',type=int,choices=(3072,4096),default=3072)
+    parser.add_argument('--prepare-only',action='store_true',help='check original inputs and prepare disposable media without a guest')
+    args=parser.parse_args()
+    for key in ('windows_iso','compiler_iso','python','output'):
+        setattr(args,key,getattr(args,key).resolve())
+    os.umask(0o077)
+    args.output.mkdir(parents=True,exist_ok=False)
+    reference=BASE/'checks/windows-package.json'
+    if SHA(reference)!=REFERENCE_SHA:
+        raise ValueError('Unexpected original native package reference')
+    extract_inputs(args,args.output)
+    lifecycle={}
+    with tempfile.TemporaryDirectory(prefix='ifw-cold-',dir='/tmp') as tmp:
+        work=Path(tmp)
+        if not args.prepare_only:
+            DESKTOP['encrypted_headroom'](work,guest_ram_mib=args.ram)
+        token=seed(work,args.python)
+        if args.prepare_only:
+            SAVE(args.output/'preparation.json',dict(seedCreated=(work/'seed.iso').is_file(),
+                 fatBytes=(work/'msi-results.fat').stat().st_size,guestStarted=False))
+            return
+        try:
+            with SHARED['SHARED']['shared_slot'](SHARED['SLOT']) as fd:
+                with DISK['encrypted_disk'](work,lifecycle) as backing:
+                    try:
+                        report=native(args,work,args.output,backing,fd,token)
+                    finally:
+                        if (work/'serial.log').exists():shutil.copyfile(work/'serial.log',args.output/'serial.log')
+                result=readback(work,args.output,report,token,reference)
+        finally:
+            SAVE(args.output/'encrypted-disk.json',lifecycle)
+    if not lifecycle.get('keyDestroyed') or not lifecycle.get('removed') or work.exists():
+        raise ValueError('The private Windows guest did not release its temporary storage')
+    SAVE(args.output/'verified.json',result)
+    print(args.output/'verified.json',SHA(args.output/'verified.json'))
+    if not result['nativeZipByteIdentical']:
+        raise SystemExit('The native images and ZIP members matched but the ZIP container differed')
+
+
+if __name__=='__main__':
+    def stop(signum,frame):
+        raise InterruptedError(f'Stop requested: {signum}')
+    signal.signal(signal.SIGTERM,stop)
+    main()
