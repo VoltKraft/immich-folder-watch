@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import signal
 import socket
 import subprocess
@@ -21,7 +22,7 @@ sys.path.insert(0, str(PROTO))
 sys.path.insert(0, str(PROTO/'shipping-handover/windows'))
 from first_launch_peer import PREFIX, READY, line, save
 from real_immich import SERVER, forward
-from three_modes import PHASES, PHOTOS, Scenario, original
+from three_modes import ALBUMS, LOGIN_PHOTO, PHASES, PHOTOS, Scenario, original
 
 
 def memory_before_start():
@@ -73,6 +74,48 @@ def uploaded_part(msg):
     return next(part for part in form.iter_parts() if part.get_param('name', header='content-disposition') == 'assetData')
 
 
+def verify_login(scenario, restart, msg, uploads, downloads, requests, first_request, online_seen):
+    phase = 'login-upload' if online_seen else 'login-online'
+    assert msg['check'] == phase
+    expected = dict(restart['remote']['library'])
+    albums = {album: dict(members) for album, members in restart['remote']['albums'].items()}
+    assert len(expected) == len(set(expected.values())) == 5
+    assert len(downloads) == restart['downloadCount'] == 2 and restart['uploadCount'] == 3
+    history = msg['history']
+    if online_seen:
+        assert len(uploads) == 4
+        name = LOGIN_PHOTO
+        photo = msg['photo']
+        new = uploads[-1]
+        assert new['name'] == photo['name'] == name and new['id'] not in expected.values()
+        assert new['sha256'] == photo['sha256'] == hashlib.sha256(original(name)).hexdigest()
+        assert type(photo['fileId']) is int and photo['fileId'] > 0
+        assert photo['fileId'] not in {f['fileId'] for f in restart['local']['files'].values()}
+        expected[name] = new['id']
+        albums[ALBUMS['all']][name] = new['id']
+        # Both values come from the shipping SQLite UTC format, with seven fraction digits.
+        for value in (history['clock'], restart['local']['clock']):
+            assert re.fullmatch(r'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{7}\+00:00', value)
+        assert history['clock'] > restart['local']['clock']
+    else:
+        assert len(uploads) == 3 and history['clock'] == restart['local']['clock']
+        assert any(row[:2] in (['GET', '/api/albums'], ['POST', '/api/search/metadata'])
+                   and 200 <= row[2] < 300 for row in requests[first_request:])
+    assert history['ids'] == expected and scenario.inventory() == expected
+    listed = scenario.api.call('GET', '/albums', headers=scenario.access)
+    assert len(listed) == len(scenario.albums)
+    assert {row['albumName']: row['id'] for row in listed} == {ALBUMS[k]: v for k, v in scenario.albums.items()}
+    for role, album_id in scenario.albums.items():
+        assert scenario.inventory(album_id) == albums[ALBUMS[role]]
+    originals = {}
+    for name, asset_id in expected.items():
+        body = scenario.api.call('GET', '/assets/'+asset_id+'/original', headers=scenario.access, raw=True)
+        assert body == original(name)
+        originals[name] = hashlib.sha256(body).hexdigest()
+    return dict(history=history, remote=dict(library=expected, albums=albums, originals=originals),
+                uploadCount=len(uploads), downloadCount=len(downloads), requests=len(requests))
+
+
 def attempt(port, stream, inputs, out):
     available = memory_before_start()
     with private_server(out) as (work, api, project):
@@ -90,10 +133,17 @@ def attempt(port, stream, inputs, out):
         port.sendall(b'IFW-IMMICH HOST-READY\n')
         origin = urlsplit(api.url)
         checks, uploads, downloads, requests = {}, [], [], []
+        check_login = inputs.get('portableUpdate', {}).get('checkLoginPeer') is True
+        login = {}
+        first_login_request = None
         published = None
         while True:
             frame = line(stream)
             if frame == READY:
+                if check_login and 'restart' in checks and first_login_request is None:
+                    first_login_request = len(requests)
+                    port.sendall(b'IFW-IMMICH HOST-READY\n')
+                    continue
                 save(out/'interrupted.json', dict(checks=checks, uploads=uploads, downloads=downloads))
                 return False
             if not frame:
@@ -101,7 +151,15 @@ def attempt(port, stream, inputs, out):
             if not frame.startswith(PREFIX):
                 raise ValueError('Unexpected frame on the private Immich port.')
             msg = json.loads(frame[len(PREFIX):])
-            if 'check' in msg:
+            if 'check' in msg and first_login_request is not None:
+                result = verify_login(scenario, checks['restart'], msg, uploads, downloads, requests,
+                                      first_login_request, 'login-online' in login)
+                login[msg['check']] = result
+                if 'login-upload' in login:
+                    save(out/'login-server.json', dict(receipt, checks=login, uploads=uploads, downloads=downloads,
+                                                       requests=requests[first_login_request:]))
+                reply = {'verified': msg['check']}
+            elif 'check' in msg:
                 phase = PHASES[len(checks)]
                 assert msg['check'] == phase
                 snapshot = msg['snapshot']
@@ -138,7 +196,7 @@ def attempt(port, stream, inputs, out):
                     downloads.append(dict(assetId=route.split('/')[-2], sha256=hashlib.sha256(body).hexdigest(),
                                           bytes=len(body)))
             port.sendall(json.dumps(reply, separators=(',', ':')).encode() + b'\n')
-            if 'restart' in checks:
+            if ('restart' in checks and not check_login) or 'login-upload' in login:
                 return True
 
 
