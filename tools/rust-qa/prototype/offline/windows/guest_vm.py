@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import time
 import zipfile
+from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 VM = HERE.parents[2] / 'windows-local'
@@ -37,6 +38,16 @@ GUEST_FILES = {'stdout.log', 'stderr.log','result.json','smoke.json','sources.js
 
 def read(path):
     return json.loads(path.read_bytes())
+
+
+def setup_boot_menu(path):
+    with Image.open(path) as image:
+        image.thumbnail((720,480))
+        rgb=image.convert('RGB')
+        thumbnail=hashlib.sha256(rgb.tobytes()).hexdigest()
+        heading=hashlib.sha256(rgb.crop((80,10,632,125)).tobytes()).hexdigest()
+    return (thumbnail=='4e591630832174fa0472847a202e5f42d753294d36922ca7f52adf6f54444c37'
+            or heading=='9708ef26758c968a341a4a7fa49073b75322eb50aa3cd2726c3006cb11ef199b')
 
 
 def extract_inputs(args, output):
@@ -98,6 +109,8 @@ def qemu(work, os_iso, compiler_iso, disk, ram):
             '-drive','if=none,id=result,format=raw,cache=writethrough,file=msi-results.fat',
             '-device','usb-storage,drive=result,removable=on',
             '-qmp','unix:monitor.sock,server=on,wait=off','-serial','file:serial.log',
+            '-chardev','socket,id=console,path=console.sock,server=on,wait=off',
+            '-mon','chardev=console,mode=control',
             '-serial','unix:finish.sock,server=on,wait=off']
 
 
@@ -131,6 +144,8 @@ def native(args, work, output, disk, slot_fd, token):
         shutdown=None
         fw_key=False
         next_sample=0
+        next_screen=0
+        setup_key=False
         with (output/'resources.jsonl').open('x') as history:
             while time.monotonic()-start<100*60:
                 elapsed=time.monotonic()-start
@@ -184,6 +199,13 @@ def native(args, work, output, disk, slot_fd, token):
                     print(json.dumps(dict(seconds=round(elapsed),hostAvailable=BOOT.available(),**disk.sample())),
                           file=history,flush=True)
                     next_sample=elapsed+15
+                if started is None and shutdown is None and elapsed>=next_screen:
+                    monitor.call('screendump',{'filename':str(work/'setup.ppm')})
+                    if not setup_key and setup_boot_menu(work/'setup.ppm'):
+                        monitor.call('send-key',{'keys':[{'type':'qcode','data':'ret'}]})
+                        setup_key=True
+                        SAVE(output/'setup-menu.json',dict(confirmedWindowsSetup=True, seconds=round(elapsed)))
+                    next_screen=elapsed+20
                 time.sleep(.7)
     raise TimeoutError('The guest did not return a result by the build deadline')
 

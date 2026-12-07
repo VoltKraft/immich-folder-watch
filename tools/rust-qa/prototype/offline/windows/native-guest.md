@@ -85,6 +85,11 @@ compiler receipts, verifies the ZIP contents and reports the full ZIP digest.
 `--prepare-only` exercises the installation input hashes, seed creation and
 output disk preparation before the VM slot is available.
 
+During installation the supervisor periodically captures the private setup
+screen under its temporary directory. If the Windows Boot Manager displays
+the recognized default Windows Setup entry, it sends Enter once. The second
+local QMP monitor permits inspection of the same guest while setup runs.
+
 If Windows compresses the identical ZIP members differently, the supervisor
 also runs the package script in the verified Linux-side source restoration
 under `artifacts/rust/prototype/6dc7046/offline/isolated`. That comparison
