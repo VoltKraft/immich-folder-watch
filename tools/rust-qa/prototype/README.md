@@ -822,6 +822,43 @@ python3 -B tools/rust-qa/prototype/gnome_desktop.py \
 
 This case uses the [local server fixture](immich_server.py), a new account on its internal Docker network and a private GNOME desktop. It selects the source in the native folder dialog, applies the connection from the editor and checks the original bytes through the Immich API. After two normal Quit operations and a restart it verifies the saved settings, the successful transfer clock and the sole server asset ID. The fixture removes the containers and volumes when it finishes.
 
+### Reach an IPv6 link-local server on a named Linux interface
+
+Extract the Linux x64 package under test and the older `1869f8e1` package
+into separate program directories. Use the .NET 10.0.401 SDK and the
+unmodified Linux x64 payload of the signed 3.0.4 Flatpak. Set `out` to an
+existing directory with two unused report names. The host needs Python,
+util-linux, iproute2 and OpenSSL, with unprivileged user and network
+namespaces available.
+
+```sh
+python3 -B tools/rust-qa/prototype/ipv6_link_local.py \
+  "$bin/immich-folder-watch-worker" "$previous_bin/immich-folder-watch-worker" \
+  "$dotnet_sdk" "$signed_flatpak_payload" "$out/ipv6-http.json"
+python3 -B tools/rust-qa/prototype/ipv6_link_local.py \
+  "$bin/immich-folder-watch-worker" "$previous_bin/immich-folder-watch-worker" \
+  "$dotnet_sdk" "$signed_flatpak_payload" "$out/ipv6-https.json" --https
+```
+
+The fixture serves independent private API peers at `[fe80::a]:28473` on
+two virtual links. It saves one profile per interface, with URLs such as
+`https://[fe80::a%ifwlan1]:28473/api`. The HTTP trial enables the insecure
+HTTP setting. The HTTPS trial keeps it off, checks refusal with an unrelated
+CA and then supplies the CA that signed the certificate for `fe80::a`.
+The signed desktop connection action and the new worker must send the same
+twelve requests, with the IPv6 address and port in the Host header. Each
+peer must receive its own photo once and the other link must remain idle.
+A new worker process must reopen the saved mapping and report one unchanged
+file. The report also records the old worker's refusal, the configured
+proxy's connection count and the explicit bypass for `[fe80::a]`.
+
+The Linux direct route accepts a named link-local interface. Numeric scope
+indices and Windows scoped addresses still require transport support.
+The packaged `2c104c74` comparison against the archived `1869f8e1` worker
+passed for both protocols. Under `artifacts/rust/prototype/2c104c7/checks/ipv6-link-local/`,
+`verified.json` binds both reports to the archive and signed reference.
+Its SHA-256 is `b465da888fcb897ad93c0576d40a8080c25312186ddc3a1110a7430677935356`.
+
 ### First upload over HTTPS with system trust
 
 Use the extracted package and a fresh output directory for the
