@@ -557,8 +557,10 @@ again to check the folder change and the next background launch.
 
 Use `--separate --remove-old --config-link` for an explicit profile, a linked
 XDG configuration directory and an old executable that is already gone.
-Use `--imported-from DONOR` for an existing test Flatpak profile and check
-the import token in the login command. Compare the command GNOME reads from the login entry,
+For `--imported-from DONOR`, use `gnome-guided-second-import/run/resumed-profile`
+from the signed `cbf4e11` Flatpak trial. This directory contains the later
+.NET transfer history. Check the original import token in the login command.
+Compare the command GNOME reads from the login entry,
 the running editor and worker paths, the saved profile and the next upload.
 Use `--special-paths --remove-old --config-link` for
 an updated directory and explicit profile containing spaces, an umlaut,

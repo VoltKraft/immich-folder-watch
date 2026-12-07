@@ -2,6 +2,25 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `624609e7`
+
+In GNOME Shell 51.1 the portable update from `1e88621d` reopened the
+same SQLite file after the old program directory was removed. GIO and the
+generated systemd user service each started the editor and worker from the
+new directory. Private Immich 3.4.2 received all three photos once, including
+one uploaded in each background session. A separate trial opened the
+registered .NET import with its original selection token. The three
+imported mappings survived alongside the two photos uploaded before and
+after the update.
+
+With the earlier editor still in the tray, opening the update preserved
+disabled login startup. After re-enabling startup, opening the update with
+the same profile in the foreground retargeted the next login. In the control
+steps, opening the update in the background or with an independent profile
+preserved the previous login entry. See `624609e/checks/gnome-portable-update/result.json`,
+`gnome-portable-import-update-2/result.json` and
+`gnome-portable-running-update/result.json` in the same checks directory.
+
 ### Native log target when opening a profile from another platform
 
 The portable Linux x64 package at `624609e7` has SHA-256
