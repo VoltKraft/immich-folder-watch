@@ -37,7 +37,7 @@ def main():
         with tempfile.TemporaryDirectory(dir=work, prefix='case-') as tmp:
             out = Path(tmp) / 'result.json'
             print('IFW-CORE CASE ' + case, flush=True)
-            if case in ('watch', 'stop', 'connection-history', 'connection-stop', 'connection-deadline', 'large-album-directories'):
+            if case in ('watch', 'stop', 'connection-history', 'connection-stop', 'connection-deadline', 'large-album-directories', 'realtime-history'):
                 if case == 'large-album-directories':
                     source = Path(tmp) / 'albums'
                     source.mkdir()
@@ -45,6 +45,9 @@ def main():
                     sys.argv = [str(script), str(worker), '--temp-root', str(source), '--output', str(out)]
                 elif case.startswith('connection-'):
                     script = disc / (case.replace('-', '_') + '.py')
+                    sys.argv = [str(script), str(worker), '--output', str(out)]
+                elif case == 'realtime-history':
+                    script = disc / 'realtime_history_worker.py'
                     sys.argv = [str(script), str(worker), '--output', str(out)]
                 else:
                     script = disc / 'large_upload_new.py'

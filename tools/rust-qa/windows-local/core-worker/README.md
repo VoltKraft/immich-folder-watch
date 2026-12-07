@@ -26,6 +26,14 @@ python3 -B "$core/trial.py" "$scratch" "$current_package" "$current_receipt" "$n
 
 For connectivity history, select `--case connection-history`. Use the 8a37872 package with `--previous` to observe the former behavior. Add `--case connection-stop` to check a ping when an upload is still in progress. On the current package, `--case connection-status` also checks an unanswered ping without a concurrent upload. Use `--case connection-deadline` for the first endpoint timeout, fallback timeout and immediate transport failure.
 
+For realtime history, run `--case realtime-history --previous` with the
+9b4e8e5 archive, then `--case realtime-history` with the current archive.
+Both workers contact a guest-loopback Socket.IO peer. The case checks
+namespace refusal and a server ending the subscription at Warning, connection
+and local Stop at Information, and a subscribed album event at Debug. After
+Stop, it compares the reopened profile history and both daily log files with
+the expected levels and messages.
+
 For a library mirror with many local album directories, submit
 `--case large-album-directories --previous` with the original `5b4bdbe`
 package. Submit the same case with the corrected package and omit

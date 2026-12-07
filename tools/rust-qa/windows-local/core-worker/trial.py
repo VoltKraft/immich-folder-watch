@@ -41,6 +41,7 @@ def disk(root, package, receipt_path, previous, cases, legacy):
         controls = {'watch': 'f44b0aecdc06553a388ea48446b56f81bf2f3dca',
                     'stop': 'f44b0aecdc06553a388ea48446b56f81bf2f3dca',
                     'connection-history': '8a3787200bb1df41a398841fdb8eea4abafc7215',
+                    'realtime-history': '9b4e8e5d23a86ac45a86b7da9bbf857dcb5aad98',
                     'connection-stop': '8a3787200bb1df41a398841fdb8eea4abafc7215',
                     'large-album-directories': '5b4bdbea2eba616ace125510d5477f28bc962ae0'}
         if any(previous != (revision == controls[case]) for case in cases if case in controls):
@@ -59,7 +60,9 @@ def disk(root, package, receipt_path, previous, cases, legacy):
             scripts.update(case.replace('-', '_') + '.py' for case in connection)
         if 'large-album-directories' in cases:
             scripts.update(('large_album_directories.py', 'download_order.py', 'sync_flow.py'))
-        if set(cases) - connection - {'large-album-directories'}:
+        if 'realtime-history' in cases:
+            scripts.update(('realtime_history_worker.py', 'connection_status.py'))
+        if set(cases) - connection - {'large-album-directories', 'realtime-history'}:
             scripts.update(['large_upload_new.py', 'large_upload_inventory.py', 'upload_new_stop.py', 'worker_flow.py',
                             'upload_new_final_inventory.py', 'upload_new_legacy_scope.py'])
         for name in scripts:
@@ -94,7 +97,7 @@ def main():
     parser.add_argument('--previous', action='store_true')
     parser.add_argument('--case', choices=['watch', 'stop', 'restart', 'final-inventory', 'reorder', 'legacy-scope',
                                           'connection-history', 'connection-status', 'connection-stop', 'connection-deadline',
-                                          'large-album-directories'], action='append')
+                                          'large-album-directories', 'realtime-history'], action='append')
     parser.add_argument('--legacy', nargs=2, type=Path, metavar=('PACKAGE', 'RECEIPT'), help='original 9bada23 queue donor')
     args = parser.parse_args()
     root = args.scratch
@@ -105,7 +108,7 @@ def main():
     cases = args.case or ['watch','stop']
     if len(cases) != len(set(cases)):
         parser.error('Select each case once.')
-    if args.previous and set(cases) - {'watch','stop','connection-history','connection-stop','large-album-directories'}:
+    if args.previous and set(cases) - {'watch','stop','connection-history','connection-stop','large-album-directories','realtime-history'}:
         parser.error('Previous mode requires a documented control package for each selected case.')
     if bool(args.legacy) != bool(set(cases) & {'reorder', 'legacy-scope'}):
         parser.error('The two legacy tests require --legacy PACKAGE RECEIPT.')
@@ -171,7 +174,7 @@ def submit(root, output, job_id, img_sha, job, cases):
                     raise ValueError('The guest did not report all selected cases.')
                 for result in results:
                     assert result['sourceRevision'] == job['revision']
-                    if result['case'] in ('watch', 'stop', 'connection-history', 'connection-stop', 'large-album-directories'):
+                    if result['case'] in ('watch', 'stop', 'connection-history', 'connection-stop', 'large-album-directories', 'realtime-history'):
                         assert result['tempRemoved']
                     (output / (result['case'] + '.json')).write_text(json.dumps(result, indent=2) + '\n')
                 return
