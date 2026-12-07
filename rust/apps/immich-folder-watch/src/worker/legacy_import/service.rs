@@ -1,0 +1,190 @@
+//! Explicit, one-time migration for the signed-in user of the retired Windows service.
+use super::{
+    ImportOrigin, Result, editor, import_checked, offer, profile, registered,
+    service_copy::prepare, service_windows as machine, windows,
+};
+use ifw_persistence::config_file::PrivateProfileWriter;
+use safe_fs::Directory;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    ffi::OsStr,
+    io::{self, Read},
+    path::{Path, PathBuf},
+};
+
+const JOURNAL: &str = "immich-folder-watch-service-migration";
+const DONE: &str = "login-complete.json";
+
+fn child(parent: &Directory, name: &OsStr) -> io::Result<Option<Directory>> {
+    if parent.entry_present(name)? {
+        parent.open_directory(name).map(Some)
+    } else {
+        Ok(None)
+    }
+}
+
+fn selected() -> Result<Value> {
+    crate::selection::Selection::resolve(None, None, true)?.description()
+}
+
+// The worker holds its private writer lock until the desktop confirms a verified
+// shortcut write. If the editor exits, EOF leaves this step available on retry.
+fn enable_login(journal: &Directory, journal_path: &Path, expected: Option<&Value>) -> Result<()> {
+    // Use the ordinary import election too, since the user can launch an independent
+    // foreground handover while this one-time installer operation is in progress.
+    let registry = super::registry()?;
+    let parent =
+        Directory::open_machine_directory(registry.parent().ok_or("Missing registry parent")?)?;
+    parent.ensure_private_directory(registry.file_name().ok_or("Missing registry name")?)?;
+    let election = PrivateProfileWriter::acquire(&registry)?;
+    if registered()?.as_ref() != expected || expected.is_some_and(|r| r["serviceMigration"] != true)
+    {
+        return Err("The selected import changed before login registration.".into());
+    }
+    let choice = selected()?;
+    crate::emit(json!({"enable":choice}))?;
+    let mut response = [0; 3];
+    io::stdin().read_exact(&mut response)?;
+    if response != *b"OK\n" || selected()? != choice {
+        return Err("The editor could not confirm login for the selected profile.".into());
+    }
+    election.check_current()?;
+    profile::publish_new(journal, DONE, &serde_json::to_vec(&choice)?)?;
+    profile::sync_directory(journal_path, journal)
+}
+
+pub(crate) fn run() -> Result<()> {
+    let sid = safe_fs::windows_login_user_sid()?;
+    let installed = machine::successor_installed()?;
+    // Refuse a different portable worker beside an installed successor before
+    // touching either user configuration, not just at final import admission.
+    let _image = installed
+        .then(windows::installed::hold_worker)
+        .transpose()?;
+    let default = profile::default_path()?;
+    let local = safe_fs::windows_local_data_directory()?;
+    let local_dir = Directory::open_machine_directory(&local)?;
+    let parent = default.parent().ok_or("Missing default profile parent.")?;
+    if !local_dir.same_directory(&Directory::open_machine_directory(parent)?)? {
+        return Err("The default profile is outside the current account's LocalAppData.".into());
+    }
+    let ignore = || crate::emit(json!({"enable":null}));
+    if registered()?.is_some_and(|r| r["serviceMigration"] != true) {
+        return ignore();
+    }
+    let journal_path = local.join(JOURNAL);
+    let journal = local_dir.ensure_private_directory(OsStr::new(JOURNAL))?;
+    let _lock = journal.try_lock_private_file(OsStr::new("migration.lock"))?;
+    profile::sync_directory(&local, &local_dir)?;
+    if journal.entry_present(OsStr::new(DONE))? {
+        super::read_record(&journal, DONE)?;
+        return ignore();
+    }
+    let claim = registered()?;
+    if let Some(record) = &claim {
+        if record["serviceMigration"] != true {
+            return ignore();
+        }
+        let path = Path::new(
+            record["destination"]
+                .as_str()
+                .ok_or("Missing registered import destination.")?,
+        );
+        match std::fs::symlink_metadata(path) {
+            Ok(_) => return enable_login(&journal, &journal_path, Some(record)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => (),
+            Err(e) => return Err(e.into()),
+        }
+    }
+    if claim.is_none()
+        && local_dir.entry_present(default.file_name().ok_or("Missing default profile name.")?)?
+    {
+        return Err("The independent Rust profile is already present. Open it to review the import and startup settings.".into());
+    }
+    let product = OsStr::new("Immich Folder Watch");
+    let user_path = local.join(product);
+    let common = Directory::open_machine_directory(&safe_fs::windows_common_data_directory()?)?;
+    let service = child(&common, product)?;
+    let mut user = child(&local_dir, product)?;
+    let config = OsStr::new("config.yaml");
+    let user_has = |name: &OsStr| {
+        user.as_ref()
+            .map(|dir| dir.entry_present(name))
+            .transpose()
+            .map(Option::unwrap_or_default)
+    };
+    let existing = user_has(config)?;
+    let has_db = user_has(OsStr::new("sync-state.db"))?;
+    let witnessed = journal.entry_present(OsStr::new(prepare::RECEIPT))?;
+    let mut proof = None;
+    let mut _retained_recovery = None;
+    if (!existing || (witnessed && !has_db))
+        && let Some(origin) = &service
+        && origin.entry_present(config)?
+    {
+        super::service_copy::require_yaml_only(origin)?;
+        let original = origin.hold_read_only_file(config)?;
+        let bytes = prepare::original_bytes(&original)?;
+        if installed {
+            machine::check_receipt(&sid, &original, &editor::hex(Sha256::digest(&bytes).into()))?;
+            let saved = local_dir
+                .open_directory(OsStr::new("IFW Service 1.6.3 Recovery"))?
+                .hold_read_only_file(config)?;
+            if saved.identity() == original.identity() || prepare::original_bytes(&saved)? != bytes
+            {
+                return Err("The independent user recovery copy does not match the retained service configuration.".into());
+            }
+            _retained_recovery = Some(saved);
+        }
+        if user.is_none() {
+            user = Some(local_dir.create_private_directory_new(product)?);
+        }
+        proof = prepare::copy(
+            user.as_ref().expect("selected user directory"),
+            &user_path,
+            &journal,
+            &journal_path,
+            super::service_copy::ServiceSource {
+                directory: origin.clone(),
+                file: original,
+            },
+            &bytes,
+        )?;
+    }
+    if !existing && proof.is_none() {
+        for directory in [service.as_ref(), user.as_ref()].into_iter().flatten() {
+            super::service_copy::require_yaml_only(directory)?;
+        }
+        if witnessed || claim.is_some() || (installed && machine::expects_service_copy()?) {
+            return Err(
+                "Restore the missing user configuration before migrating the profile.".into(),
+            );
+        }
+        return enable_login(&journal, &journal_path, None);
+    }
+    if machine::successor_installed()? != installed {
+        return Err("The installed application changed. Retry the service migration.".into());
+    }
+    let proposal =
+        offer::discover()?.ok_or("The user profile cannot be imported in its present state.")?;
+    let item = &proposal["importOffer"];
+    let destination = PathBuf::from(
+        item["destination"]
+            .as_str()
+            .ok_or("Missing destination in the import offer.")?,
+    );
+    let token = item["token"]
+        .as_str()
+        .ok_or("Missing import offer identity.")?;
+    if item.get("previousDestination").is_some() {
+        return Err("Use the desktop to review the existing handover.".into());
+    }
+    let imported = import_checked(
+        &user_path,
+        &destination,
+        Some(token),
+        ImportOrigin::Service(proof.as_ref()),
+    )?;
+    enable_login(&journal, &journal_path, Some(&imported["importedProfile"]))
+}

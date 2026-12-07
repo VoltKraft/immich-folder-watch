@@ -1,6 +1,6 @@
 //! Keep the installed predecessor out of the donor profile while its private copy runs.
 #[path = "../../windows_inventory.rs"]
-mod inventory;
+pub(super) mod inventory;
 
 use safe_fs::Directory;
 use std::{io, path::Path};
@@ -50,7 +50,7 @@ impl Admission {
 }
 
 #[cfg(target_arch = "x86_64")]
-mod installed {
+pub(super) mod installed {
     use super::{Directory, inventory, io};
     use safe_fs::VerifiedFile;
     use std::{
@@ -115,6 +115,10 @@ mod installed {
         Directory::open_machine_directory(parent)
     }
 
+    pub(in crate::legacy_import) fn hold_worker() -> io::Result<VerifiedFile> {
+        worker_parent()?.hold_running_image(OsStr::new(WORKER))
+    }
+
     pub(in crate::legacy_import) struct Guard {
         image: VerifiedFile,
         source: Directory,
@@ -125,7 +129,7 @@ mod installed {
 
     impl Guard {
         pub(super) fn acquire(source_path: &Path, selected: &Directory) -> io::Result<Self> {
-            let image = worker_parent()?.hold_running_image(OsStr::new(WORKER))?;
+            let image = hold_worker()?;
             let source = Directory::open_machine_directory(source_path)?;
             if !source.same_directory(selected)? {
                 return Err(io::Error::other(

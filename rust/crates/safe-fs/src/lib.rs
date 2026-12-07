@@ -43,7 +43,10 @@ pub use legacy_config_path::{existing_legacy_long_path, expand_legacy_config_pat
 #[path = "windows.rs"]
 mod native;
 #[cfg(windows)]
-pub use native::{WindowsWriteTime, windows_local_data_directory, windows_path_starts_with};
+pub use native::{
+    WindowsWriteTime, windows_common_data_directory, windows_local_data_directory,
+    windows_login_user_sid, windows_path_starts_with,
+};
 #[cfg(test)]
 #[path = "../tests/support/mod.rs"]
 mod test_support;
@@ -283,7 +286,7 @@ enum FileAccess {
     Read,
     ReadSingleLink,
     #[cfg(windows)]
-    InstalledImage,
+    ReadDenyWriteAndDelete,
     #[cfg(windows)]
     LegacyConfigGuard,
     RepairTimes,
@@ -610,12 +613,22 @@ impl Directory {
         Ok(held)
     }
 
+    /// Pin a regular single-link file while denying writes and replacement.
+    #[cfg(windows)]
+    pub fn hold_read_only_file(&self, name: &OsStr) -> io::Result<VerifiedFile> {
+        let held = self.file_lease(name, FileAccess::ReadDenyWriteAndDelete)?;
+        if !held.is_current_single_link()? {
+            return Err(denied("expected the current single-link file"));
+        }
+        Ok(held)
+    }
+
     /// Pin the registered executable against replacement and verify the actual
     /// process image mapping. A copy with identical bytes is a different file.
     #[cfg(windows)]
     pub fn hold_running_image(&self, name: &OsStr) -> io::Result<VerifiedFile> {
-        let held = self.file_lease(name, FileAccess::InstalledImage)?;
-        if !held.is_current_single_link()? || !native::is_running_image(&held.file)? {
+        let held = self.hold_read_only_file(name)?;
+        if !native::is_running_image(&held.file)? {
             return Err(denied(
                 "the registered file is not the running worker image",
             ));

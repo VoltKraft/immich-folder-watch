@@ -60,6 +60,12 @@ impl LaunchOptions {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args_os().skip(1).collect();
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    if args.len() == 1 && args[0].eq_ignore_ascii_case("--migrate-legacy-user") {
+        let worker = std::env::current_exe()?.with_file_name("immich-folder-watch-worker.exe");
+        controller::migrate_legacy_user(&worker)?;
+        return Ok(());
+    }
     #[cfg(target_os = "linux")]
     let options = if args == ["--portal-login"] {
         let Some(profile) = autostart::portal::launch_profile()? else {

@@ -766,6 +766,14 @@ async fn run() -> Result<()> {
         println!("{USAGE}");
         return Ok(());
     }
+    #[cfg(all(windows, target_arch = "x86_64"))]
+    if args.peek().is_some_and(|arg| arg == "migrate-legacy-user") {
+        args.next();
+        if args.next().is_some() {
+            return Err(USAGE.into());
+        }
+        return legacy_import::service::run();
+    }
     if args.peek().is_some_and(|s| s == "inspect-legacy") {
         args.next();
         let directory = PathBuf::from(args.next().filter(|s| !s.is_empty()).ok_or(USAGE)?);

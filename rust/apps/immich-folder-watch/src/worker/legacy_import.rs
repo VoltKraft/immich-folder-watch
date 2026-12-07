@@ -2,6 +2,12 @@
 #[cfg(target_os = "linux")]
 mod linux;
 pub(super) mod offer;
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(super) mod service;
+mod service_copy;
+#[cfg(all(windows, target_arch = "x86_64"))]
+#[allow(unsafe_code)]
+mod service_windows;
 mod successor;
 pub(crate) use successor::{retained as retained_destinations, retired_login_profile};
 #[cfg(windows)]
@@ -472,6 +478,26 @@ pub(super) fn import(
     destination: &Path,
     expected_offer: Option<&str>,
 ) -> Result<Value> {
+    import_checked(
+        selected,
+        destination,
+        expected_offer,
+        ImportOrigin::Ordinary,
+    )
+}
+
+enum ImportOrigin<'a> {
+    Ordinary,
+    #[cfg_attr(not(all(windows, target_arch = "x86_64")), allow(dead_code))]
+    Service(Option<&'a service_copy::Provenance>),
+}
+
+fn import_checked(
+    selected: &Path,
+    destination: &Path,
+    expected_offer: Option<&str>,
+    origin: ImportOrigin<'_>,
+) -> Result<Value> {
     let shipping = shipping::installed_package_profile()?;
     let source = ConfigDirectory::open(&shipping)?;
     if !source
@@ -500,7 +526,10 @@ pub(super) fn import(
             .directory()
             .entry_present(OsStr::new("sync-state.db"))?
     {
-        return Err("The configured profile has no synchronization database. Restore its database before switching.".into());
+        let ImportOrigin::Service(Some(proof)) = origin else {
+            return Err("The configured profile has no synchronization database. Restore its database before switching.".into());
+        };
+        proof.check(&source, donor.settings().original_sha256())?;
     }
     for folder in &runtime.settings().watch.sources {
         if folder.path.is_empty() {
@@ -512,6 +541,13 @@ pub(super) fn import(
         }
     }
     let before = registered()?;
+    if matches!(origin, ImportOrigin::Service(_))
+        && before
+            .as_ref()
+            .is_some_and(|r| r["serviceMigration"] != true)
+    {
+        return Err("An independent profile is already registered.".into());
+    }
     let confirmed_parent = if let Some(expected) = expected_offer {
         let parent = offer::verify(expected, &source, &destination, &donor, before.as_ref())?;
         if before.is_none() && std::fs::symlink_metadata(&destination).is_ok() {
@@ -687,6 +723,9 @@ pub(super) fn import(
         "sourceGeneration":editor::hex(donor.source_generation()?), "stagingName":stage_name.to_str().ok_or("invalid staging name")?,
         "watchFolders":runtime.settings().watch.sources.len(),
     });
+    if matches!(origin, ImportOrigin::Service(_)) {
+        record["serviceMigration"] = json!(true);
+    }
     if let Some((former, _)) = &former {
         former.annotate(&mut record)?;
     }
@@ -698,6 +737,9 @@ pub(super) fn import(
     profile::sync_directory(&stage_path, &stage)?;
     drop((writer, active, backups, stage));
     donor.recheck()?;
+    if let ImportOrigin::Service(Some(proof)) = origin {
+        proof.check(&source, donor.settings().original_sha256())?;
+    }
     admission.recheck()?;
     lease.check_current()?;
     if !source
@@ -708,6 +750,15 @@ pub(super) fn import(
             .same_directory(&Directory::open_root(parent_path)?)?
     {
         return Err("The selected profile location changed before handover.".into());
+    }
+    if matches!(origin, ImportOrigin::Service(_)) {
+        match std::fs::symlink_metadata(profile::default_path()?) {
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => (),
+            Err(error) => return Err(error.into()),
+            Ok(_) => {
+                return Err("An independent Rust profile appeared before handover.".into());
+            }
+        }
     }
     // First make the private stage and its parent entry durable. The claim
     // names its original identity so an interrupted rename can be retried.

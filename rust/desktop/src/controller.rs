@@ -242,6 +242,65 @@ pub(crate) struct StartupSelection {
     pub warning: Option<String>,
 }
 
+#[cfg(all(windows, target_arch = "x86_64"))]
+pub(crate) fn migrate_legacy_user(worker: &Path) -> Result<(), String> {
+    let mut child = worker_command(worker)
+        .arg("migrate-legacy-user")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let operation = (|| {
+        let mut line = Vec::new();
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or("Missing migration response pipe")?;
+        BufReader::new(stdout)
+            .take(65537)
+            .read_until(b'\n', &mut line)
+            .map_err(|e| e.to_string())?;
+        if line.len() > 65536 || !line.ends_with(b"\n") {
+            return Err("Missing migration response".to_owned());
+        }
+        let result: Value = serde_json::from_slice(&line).map_err(|e| e.to_string())?;
+        let choice = result.get("enable").ok_or("Missing migration decision")?;
+        if choice.is_null() {
+            return Ok(());
+        }
+        let path = choice["path"]
+            .as_str()
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .ok_or("Missing migrated profile path")?;
+        let token = choice["selection"]
+            .as_str()
+            .ok_or("Missing migrated profile identity")?;
+        let selected = select_profile(worker, Some(&path), Some(token), true)?.profile;
+        if crate::autostart::set(&selected, true)? != crate::autostart::Status::Known(true) {
+            return Err("Could not enable login for the migrated profile.".into());
+        }
+        child
+            .stdin
+            .take()
+            .ok_or("Missing migration acknowledgement pipe")?
+            .write_all(b"OK\n")
+            .map_err(|e| e.to_string())
+    })();
+    drop(child.stdin.take());
+    let exit = child.wait_with_output().map_err(|e| e.to_string())?;
+    if !exit.status.success()
+        && (operation.is_ok()
+            || operation
+                .as_ref()
+                .is_err_and(|e| e == "Missing migration response"))
+    {
+        return Err(read_diagnostics(&*exit.stderr));
+    }
+    operation
+}
+
 pub(crate) fn select_profile(
     worker: &Path,
     path: Option<&Path>,

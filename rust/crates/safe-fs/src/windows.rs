@@ -201,13 +201,13 @@ unsafe extern "system" {
     fn CoTaskMemFree(memory: *mut c_void);
 }
 
-fn special_folder(id: &FolderId, fallback: &str) -> Option<PathBuf> {
+fn special_folder(id: &FolderId, fallback: Option<&str>) -> Option<PathBuf> {
     let mut buffer: *mut u16 = ptr::null_mut();
     // SAFETY: immutable GUID, writable pointer, current user and KF_FLAG_DEFAULT.
     // The Shell can return allocated memory even on failure. Release it once.
     let hr = unsafe { SHGetKnownFolderPath(id, 0, ptr::null_mut(), &mut buffer) };
     let selected = if hr < 0 {
-        std::env::var_os(fallback)
+        fallback.and_then(std::env::var_os)
     } else if buffer.is_null() {
         None
     } else {
@@ -242,13 +242,32 @@ pub fn windows_local_data_directory() -> io::Result<PathBuf> {
         0x4760,
         [0x9a, 0xfe, 0xea, 0x33, 0x17, 0xb6, 0x71, 0x73],
     );
-    special_folder(&LOCAL, "LOCALAPPDATA")
+    special_folder(&LOCAL, Some("LOCALAPPDATA"))
         .or_else(|| {
-            special_folder(&PROFILE, "USERPROFILE").map(|p| p.join("AppData").join("Local"))
+            special_folder(&PROFILE, Some("USERPROFILE")).map(|p| p.join("AppData").join("Local"))
         })
         .filter(|p| p.is_absolute())
         .ok_or_else(|| io::Error::other("no absolute per-user data directory"))
 }
+
+/// Locate the machine-wide data directory selected by the Windows Shell.
+pub fn windows_common_data_directory() -> io::Result<PathBuf> {
+    const PROGRAM_DATA: FolderId = FolderId(
+        0x62ab5d82,
+        0xfdc1,
+        0x4dc3,
+        [0xa9, 0xdd, 0x07, 0x0d, 0x1d, 0x49, 0x5d, 0x97],
+    );
+    // The WPF fallback is a fixed machine path, never a caller-controlled donor.
+    let path =
+        special_folder(&PROGRAM_DATA, None).unwrap_or_else(|| PathBuf::from(r"C:\ProgramData"));
+    if !path.is_absolute() {
+        return Err(denied("no absolute machine data directory"));
+    }
+    Ok(path)
+}
+
+pub use private_directory::windows_login_user_sid;
 
 /// Compare Windows path components using native case-insensitive ordinal
 /// comparison. Include Win32 aliases ending in dots or spaces for exclusion.
@@ -604,7 +623,7 @@ pub(super) fn open_file(parent: &File, name: &OsStr, requested: FileAccess) -> i
         .and_then(public_handle);
     }
     let (access, share) = match requested {
-        FileAccess::InstalledImage => (0x80000000, 1), // GENERIC_READ, FILE_SHARE_READ
+        FileAccess::ReadDenyWriteAndDelete => (0x80000000, 1), // GENERIC_READ, FILE_SHARE_READ
         // Request write data so a subsequent .NET File.ReadAllText (or Save)
         // with FileShare.Read conflicts. Never truncate or write the held file.
         FileAccess::LegacyConfigGuard => (0x80000000 | 2, SHARE_READ_WRITE),

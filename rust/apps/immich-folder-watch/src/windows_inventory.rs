@@ -91,28 +91,41 @@ pub(crate) fn related_product(index: u32) -> io::Result<Option<String>> {
 }
 
 #[cfg(target_arch = "x86_64")]
-pub(crate) fn installed(product: &str) -> io::Result<bool> {
-    let mut buffer = [0u16; 16];
+pub(crate) fn machine_property(product: &str, property: &str) -> io::Result<Option<String>> {
+    // Both State and PackageCode fit in a braced GUID-sized buffer. Request
+    // only per-machine properties, using a null SID as required by MSI.
+    let mut buffer = [0u16; 39];
     let mut length = buffer.len() as u32;
-    // Machine context requires a null SID. State 5 is installed; an advertised
-    // or broken registration is an unexpected machine state.
     let result = unsafe {
         MsiGetProductInfoExW(
             wide(product.as_ref()).as_ptr(),
             ptr::null(),
             MACHINE,
-            wide("State".as_ref()).as_ptr(),
+            wide(property.as_ref()).as_ptr(),
             buffer.as_mut_ptr(),
             &mut length,
         )
     };
     match result {
-        0 if length == 1 && buffer[0] == u16::from(b'5') => Ok(true),
-        0 => Err(io::Error::other(format!(
+        0 if (length as usize) < buffer.len() && buffer[length as usize] == 0 => {
+            String::from_utf16(&buffer[..length as usize])
+                .map(Some)
+                .map_err(io::Error::other)
+        }
+        0 => Err(io::Error::other("Incomplete Windows Installer property.")),
+        1605 => Ok(None), // ERROR_UNKNOWN_PRODUCT
+        error => Err(io::Error::from_raw_os_error(error as i32)),
+    }
+}
+
+#[cfg(target_arch = "x86_64")]
+pub(crate) fn installed(product: &str) -> io::Result<bool> {
+    match machine_property(product, "State")?.as_deref() {
+        Some("5") => Ok(true),
+        None => Ok(false),
+        Some(_) => Err(io::Error::other(format!(
             "Incomplete MSI registration for {product}"
         ))),
-        1605 => Ok(false), // ERROR_UNKNOWN_PRODUCT
-        error => Err(io::Error::from_raw_os_error(error as i32)),
     }
 }
 

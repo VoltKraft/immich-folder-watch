@@ -72,13 +72,52 @@ impl Local {
     }
 }
 
-fn user_sid() -> io::Result<String> {
+fn process_token() -> io::Result<OwnedHandle> {
     let mut token = null_mut();
     // SAFETY: the output receives a query-only handle to this process's token.
     if unsafe { OpenProcessToken(GetCurrentProcess(), 8, &mut token) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    let token = unsafe { OwnedHandle::from_raw_handle(token) };
+    Ok(unsafe { OwnedHandle::from_raw_handle(token) })
+}
+
+/// Obtain the current non-elevated desktop account, excluding session zero.
+pub fn windows_login_user_sid() -> io::Result<String> {
+    let token = process_token()?;
+    let field = |class| -> io::Result<u32> {
+        let mut data = 0u32;
+        let mut used = 0;
+        // SAFETY: TokenElevation and TokenSessionId both return a single DWORD.
+        if unsafe {
+            GetTokenInformation(
+                token.as_raw_handle(),
+                class,
+                (&mut data as *mut u32).cast(),
+                4,
+                &mut used,
+            )
+        } == 0
+        {
+            return Err(io::Error::last_os_error());
+        }
+        if used != 4 {
+            return Err(io::Error::other("unexpected Windows token data"));
+        }
+        Ok(data)
+    };
+    if field(20)? != 0 || field(12)? == 0 {
+        return Err(denied(
+            "Run the profile migration in the signed-in, non-elevated user account.",
+        ));
+    }
+    token_sid(&token)
+}
+
+fn user_sid() -> io::Result<String> {
+    token_sid(&process_token()?)
+}
+
+fn token_sid(token: &OwnedHandle) -> io::Result<String> {
     let mut needed = 0;
     // SAFETY: the initial TokenUser length query has a null buffer.
     unsafe { GetTokenInformation(token.as_raw_handle(), 1, null_mut(), 0, &mut needed) };
