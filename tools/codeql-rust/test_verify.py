@@ -9,6 +9,8 @@ WINDOWS_PATH = "rust/crates/safe-fs/src/legacy_config_path.rs"
 SHARED_PATH = "rust/crates/ifw-persistence/src/config_yaml/sources.rs"
 WINDOWS_ONLY = {
     "rust/apps/immich-folder-watch/src/worker/legacy_import/windows.rs",
+    "rust/apps/immich-folder-watch/src/upgrade/windows.rs",
+    "rust/apps/immich-folder-watch/src/windows_inventory.rs",
     "rust/desktop/src/platform_windows.rs",
     "rust/desktop/src/platform_windows/appearance.rs",
     "rust/desktop/src/platform_windows/instance.rs",

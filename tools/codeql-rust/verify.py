@@ -14,6 +14,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CFG_SKIPPED = {
     "x86_64-unknown-linux-gnu": {
         "apps/immich-folder-watch/src/worker/legacy_import/windows.rs",
+        "apps/immich-folder-watch/src/upgrade/windows.rs",
+        "apps/immich-folder-watch/src/windows_inventory.rs",
         "desktop/src/platform_windows.rs",
         "desktop/src/platform_windows/appearance.rs",
         "desktop/src/platform_windows/instance.rs",

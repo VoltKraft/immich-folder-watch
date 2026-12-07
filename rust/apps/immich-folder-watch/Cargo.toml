@@ -1,5 +1,6 @@
 [package]
 name = "immich-folder-watch"
+default-run = "immich-folder-watch-worker"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -20,6 +21,10 @@ tokio = { version = "=1.54.1", default-features = false, features = ["rt","macro
 [[bin]]
 name = "immich-folder-watch-worker"
 path = "src/worker/main.rs"
+
+[[bin]]
+name = "immich-folder-watch-upgrade"
+path = "src/upgrade/main.rs"
 
 [lints]
 workspace = true
