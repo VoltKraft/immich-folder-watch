@@ -40,11 +40,10 @@ the [return to .NET](../../../../docs/rust/prototype.md#switch-from-the-installe
 ## Switch from the shipping Flatpak in the test account
 
 Start with the per-user .NET 3.0.4 installation and its synthetic test
-profile. Use **Quit** in all its sessions. Run the matching Linux x64
-host helper from the test account. For this first import the private
-signed origin must offer the Rust Flatpak from `a75c82dc`. Once the
-import is registered, use the [installed profile update](#update-the-installed-rust-app-with-its-imported-profile)
-to switch to `d5d06cb0`.
+profile. Use **Quit** in all its sessions. To switch directly to the Rust
+Flatpak from `d5d06cb0`, use the Linux x64 host helper from `27b98e9c`.
+The private signed origin must offer this exact build. The same helper
+also recognizes `a75c82dc` for installations using that earlier package.
 
 ```sh
 ./immich-folder-watch-flatpak-upgrade --prepare-profile-update --from-origin
@@ -64,6 +63,12 @@ choose **Import profile**. An ordinary launch then opens the registered
 writable copy. Its worker verifies the installed Flatpak commit and image
 against the handover receipt each time it starts. For the next Rust version
 use the [installed profile update](#update-the-installed-rust-app-with-its-imported-profile).
+
+If the helper stops during the first command, rerun it in the same
+account. It resumes the package selected for that profile. If the origin
+has since advertised a different version, the original signed commit
+must still be available. After the command succeeds, continue with
+`--park-profile` and confirm the import in the editor.
 
 To return with the latest transfers, prepare a return copy in Rust
 Settings and keep the exported pair. Choose **Quit**. The first command

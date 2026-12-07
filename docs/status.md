@@ -40,6 +40,27 @@ once, including across the final .NET restart. See
 `gnome-flatpak-import-confirmed-update-2/result.json` in the same checks
 directory (SHA-256 `ca52197aaaec10aebeeee580aba7f34382c509b761e07264ea285c6fde336743`).
 
+The Linux x64 host helper from `27b98e9c` also switched straight from
+signed .NET 3.0.4 to `d5d06cb0`. In a private installed-desktop trial,
+the helper was stopped after Flatpak committed the package and before it
+confirmed the profile. The signed origin then advertised the older
+`a75c82dc` package. With the original signature unavailable, the helper
+refused to finish. Restoring it allowed the helper to confirm the
+originally selected `d5d06cb0`. A changed origin URL also prevented the
+donor from being parked. The new editor imported the original profile.
+Its normal launch and login transferred one new photo each. Signed .NET
+reopened all three mappings, uploaded a fourth original and restarted
+without another upload. See `gnome-direct-flatpak-27b98e9/result.json`
+in the same checks directory (SHA-256
+`4668e0fd22c181d0ce4f2b136f996b0501de6847c4714cf0bb070144ef6b42b5`).
+
+A fresh uninterrupted switch gave the same four uploads. Restarting Rust
+showed two unchanged originals. After the login upload, the next start
+showed three unchanged originals. The helper SHA-256 is
+`8e894fb67d5d85e187dfd51af0589b4594932d7762ced0284046a267e90daa71`.
+See `gnome-direct-flatpak-27b98e9-normal/result.json` in the same checks
+directory (SHA-256 `b3c6bee6d9cdf551699e1ec2f70d58ad1cf4f633d0db0ac0d38b9687a08268a4`).
+
 ### Portable login from a new directory at `d5d06cb0`
 
 The local Windows Server 2025 x64 VM updated from `1869f8e1`. After a
@@ -167,6 +188,13 @@ fragments at different addresses, and their file hashes differed. The
 comparison stopped before creating the ZIP. Windows shut down normally.
 The [binary comparison and original compiler receipts](../tools/rust-qa/prototype/offline/windows/native-guest.md#result-for-revision-6dc70469)
 record the remaining work to identify the first different linker input.
+
+On Linux, a capture of the full Windows x64 editor link reproduced that
+build's executable byte for byte. Swapping the order of the unchanged
+`desktop-tray` and `safe-fs` libraries changed the executable. Restoring
+their order restored its original SHA-256. The two historical Windows
+builds retained no such captures, so the cause of their difference remains
+open. [Reproduction and input comparison](../tools/rust-qa/prototype/offline/windows/coff-inputs.md).
 
 ### GNOME login after moving the `3b70decd` portable update
 

@@ -216,6 +216,14 @@ profile. The signed .NET desktop reopened its five transfers, added a
 sixth original and restarted without another upload.
 [Native results](../status.md#installed-gnome-update-at-d5d06cb0).
 
+The direct first switch from signed .NET 3.0.4 to `d5d06cb0` passed
+with helper `27b98e9c`. After interruption between package installation
+and profile confirmation, the helper verified the historical signature
+for the originally selected build. Login resumed the imported profile
+and the returning .NET desktop read its three mappings before the fourth
+photo. All four originals arrived once.
+[Installed profile switch and recovery](../status.md#installed-gnome-update-at-d5d06cb0).
+
 Updating the installed editor from `1311dc8c` to `1e88621d` retained its
 configuration, database identity and all committed transfers through
 restart and uninstall. The GNOME stock portal reported the external file
