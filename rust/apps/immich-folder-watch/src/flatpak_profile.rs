@@ -64,6 +64,26 @@ pub(crate) fn yaml_fingerprint(source: &Directory, name: &str) -> io::Result<Val
     Ok(json!({"identity":yaml.identity().to_bytes(), "sha256":digest}))
 }
 
+pub(crate) fn database_identity(source: &Directory) -> io::Result<Value> {
+    let name = OsStr::new("sync-state.db");
+    match source.single_link_identity(name) {
+        Ok(identity) => Ok(json!(identity.to_bytes())),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            for companion in [
+                "sync-state.db-wal",
+                "sync-state.db-shm",
+                "sync-state.db-journal",
+            ] {
+                if source.entry_present(companion.as_ref())? {
+                    return Err(invalid());
+                }
+            }
+            Ok(Value::Null)
+        }
+        Err(e) => Err(e),
+    }
+}
+
 pub(crate) fn validate(
     source: &Directory,
     marker: &Directory,
@@ -84,12 +104,7 @@ pub(crate) fn validate(
         || !digest(&record["generation"])
         || record["directory"] != json!(source.directory_identity()?.to_bytes())
         || record["marker"] != json!(marker.directory_identity()?.to_bytes())
-        || record["database"]
-            != json!(
-                source
-                    .single_link_identity(OsStr::new("sync-state.db"))?
-                    .to_bytes()
-            )
+        || record.get("database") != Some(&database_identity(source)?)
         || record["yaml"] != yaml_fingerprint(source, yaml_name)?
     {
         return Err(invalid());
