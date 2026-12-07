@@ -4,6 +4,20 @@
 
 ### Portable login from a new directory at `6dc70469`
 
+On the local Windows Server 2025 x64 VM, opening the updated portable copy
+while the previous editor was still running kept disabled startup off. After
+enabling startup, opening the update switched the existing shortcut to the
+new directory and retained its original profile argument. A real sign-out and
+sign-in created a new Explorer process, which started the new editor in
+`Portable Größe 50%=Fotos`. The updated worker opened the same NTFS profile
+with all five original asset IDs and the same last transfer time. Private
+Immich counted three uploads and two downloads through the ordinary restart.
+Job Notebook also passed alongside the product. The 3 GiB VM shut down
+normally. See `6dc7046/checks/windows-portable-update/verified.json` (SHA-256
+`ce7ea5c7d7f6959e95a8914589cc952c9e196069736d17b2a8edf09e8d774139`)
+and `native-startup-verified.json` in the same directory (SHA-256
+`76b0546a1231c57e76ae0a78b752135859e5c4b5dd805ded09dfb17958e2b65e`).
+
 GNOME Shell 51.1 reopened a private profile after the portable update from
 `661a100e` to `6dc70469` and removal of the old program directory. Both GIO
 and the generated systemd user service started the new editor and worker
