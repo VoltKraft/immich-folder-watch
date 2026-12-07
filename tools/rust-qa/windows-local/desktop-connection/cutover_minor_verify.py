@@ -50,6 +50,8 @@ def profile_after_update(guarded):
     initial, reopened = update['sessions']
     hidden = update['hidden']
     assert hidden['before'] == hidden['after'] and hidden['after']['hidden']
+    assert hidden['before']['exclusiveReadError'] == 32 and hidden['afterQuit']['exclusiveReadError'] == 0
+    assert update['pendingRename']['queuedInstalledPaths'] == []
     assert hidden['after']['editorPid'] > 0 and hidden['after']['workerPid'] == hidden['quit']['workerPid'] > 0
     assert PureWindowsPath(hidden['after']['worker']) == PureWindowsPath(guarded['guard']['session']['worker'])
     for session in (initial, reopened):
