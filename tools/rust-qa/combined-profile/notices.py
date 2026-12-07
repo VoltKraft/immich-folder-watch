@@ -60,7 +60,7 @@ def git_member(members, revision, path, digest):
     return dest
 
 
-def external_notices(row, inventory, revision, caches, members, reuse, target):
+def external_notices(row, inventory, revision, caches, members, reuse, target, *, compiler_root=None):
     prefix = row["name"] + "-" + row["version"]
     root = "crates/" + prefix + "/"
     source = row.get("originalCrate", f"https://static.crates.io/crates/{row['name']}/{prefix}.crate")
@@ -117,7 +117,7 @@ def external_notices(row, inventory, revision, caches, members, reuse, target):
     if attributions:
         record["sourceAttributions"] = attributions
     if attributions and row.get("reconstructedSource"):
-        compiler = source_notices.reconstructed_root(row)
+        compiler = compiler_root or source_notices.reconstructed_root(row)
         for path, item in attributions.items():
             members.update(source_notices.excerpt_members(item, (compiler / safe_path(path)).read_bytes()))
         attributions = {}

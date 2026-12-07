@@ -1,10 +1,13 @@
 """Reproduce the original notices for the Cargo units in an ordinary x64 portable build."""
+from contextlib import contextmanager
 import hashlib
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
+import tempfile
 import tomllib
 from zipfile import ZipFile
 
@@ -88,12 +91,50 @@ def hyper_source_row(row, revision):
     return {**row, "reconstructedSource": actual, "compilerTree": source_notices.hyper_tree(actual)}
 
 
+@contextmanager
+def compiler_source(row, revision):
+    """Keep the exact reviewed source available while reading its attributions."""
+    receipt = row.get("reconstructedSource")
+    if not receipt:
+        yield None
+        return
+    hyper = source_notices.hyper_util_source
+    if row["name"] != "hyper-util" or receipt["patchSha256"] == hyper.PATCH_SHA:
+        yield source_notices.reconstructed_root(row)
+        return
+    # Older packages can be rebuilt in the current checkout without switching
+    # its active Cargo dependency. Start with the same original crates.io bytes.
+    original = hyper.archive_files(hyper.ARCHIVE)
+    expected = {name: sbom.sha(data) for name, data in original.items()}
+    for path, change in receipt["changes"].items():
+        sbom.require(expected[path] == change["originalSha256"], "Historical hyper-util preimage differs")
+        expected[path] = change["patchedSha256"]
+    patch = sbom.blob(revision, HYPER_PATCH)
+    sbom.require(sbom.sha(patch) == receipt["patchSha256"] and receipt["archiveSha256"] == hyper.ARCHIVE_SHA
+                 and receipt["upstreamCommit"] == hyper.UPSTREAM, "Historical hyper-util inputs differ")
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work) / "hyper-util"
+        for name, data in original.items():
+            path = root / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        env.update(GIT_CEILING_DIRECTORIES=str(Path(work).resolve()), GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+        subprocess.run(["git", "-c", "core.autocrlf=false", "apply", "--whitespace=error-all", "-"],
+                       input=patch, cwd=root, env=env, check=True)
+        files = list(root.rglob("*"))
+        actual = {p.relative_to(root).as_posix(): hyper.sha(p) for p in files if p.is_file()}
+        tree_sha = sbom.sha(json.dumps(actual, sort_keys=True, separators=(",", ":")).encode())
+        sbom.require(not any(p.is_symlink() for p in files) and actual == expected and tree_sha == receipt["treeSha256"]
+                     and len(actual) == receipt["fileCount"] and source_notices.hyper_tree(receipt) == row["compilerTree"],
+                     "Historical hyper-util compiler tree differs")
+        yield root
+
+
 def patched_inputs(row, revision, members, text_review):
     name = row["name"]
     reconstruction = row.get("reconstructedSource")
     if reconstruction:
-        # This checks the actual private tree against its reviewed archive and patches.
-        source_notices.reconstructed_root(row)
         if name == "hyper-util":
             notices.git_member(members, revision, HYPER_PATCH, reconstruction["patchSha256"])
         else:
@@ -128,8 +169,9 @@ def patched_inputs(row, revision, members, text_review):
 
 def source_record(key, row, inventory, revision, target, caches, reuse, text_review):
     content, extracted = {}, {}
-    reconstructed = patched_inputs(row, revision, content, text_review)
-    source = notices.external_notices(row, inventory, revision, caches, content, reuse, target)
+    with compiler_source(row, revision) as root:
+        reconstructed = patched_inputs(row, revision, content, text_review)
+        source = notices.external_notices(row, inventory, revision, caches, content, reuse, target, compiler_root=root)
     package = sbom.external_package(key, row, extracted)
     prefix = row["name"] + "-" + row["version"]
     for path, info in row.get("protocols", {}).items():

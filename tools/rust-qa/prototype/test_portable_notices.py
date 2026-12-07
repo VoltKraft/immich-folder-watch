@@ -13,6 +13,7 @@ import portable_notices as portable
 ROOT = portable.ROOT
 BASELINES = portable.COMBINED / "qualified-notices-7517e3b/first"
 HEAD = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+PREVIOUS_CONNECTOR_REVISION = "3b70decdd2cb701c06cb5feae087ee677c643c9d"
 
 
 class PortableSourceIdentity(unittest.TestCase):
@@ -35,6 +36,22 @@ class PortableSourceIdentity(unittest.TestCase):
 @unittest.skipUnless(portable.INVENTORY.is_file() and (BASELINES / "linux-x64.zip").is_file()
                      and (BASELINES / "windows-x64.zip").is_file(), "Requires the reviewed offline source cache")
 class ReviewedSourceNotices(unittest.TestCase):
+    def test_historical_package_uses_its_own_connector_and_leaves_the_active_tree_intact(self):
+        helper = portable.source_notices.hyper_util_source
+        if helper.PATCH_SHA != portable.HYPER_DNS_PATCH_SHA or subprocess.run(
+                ["git", "cat-file", "-e", PREVIOUS_CONNECTOR_REVISION], cwd=ROOT, capture_output=True).returncode:
+            self.skipTest("Requires both connector revisions")
+        key = "hyper-util v0.1.21"
+        active = portable.source_notices.HYPER_ROOT / portable.HYPER_DNS
+        self.assertEqual(helper.sha(active), portable.HYPER_DNS_CHANGE["patchedSha256"])
+        for target in portable.TARGETS:
+            files, records, _ = portable.assemble(target, PREVIOUS_CONNECTOR_REVISION, {key}, BASELINES / (target + ".zip"))
+            receipt = records[key]["verifiedReconstruction"]
+            self.assertNotIn(portable.HYPER_DNS, receipt["changes"])
+            self.assertEqual(receipt["treeSha256"], "acd12c39160b6bfe7d7872fcbb6b7974ae880b23e01936576934c23127f4d4a4")
+            self.assertEqual(receipt["patchSha256"], hashlib.sha256(files["repository/" + portable.HYPER_PATCH]).hexdigest())
+        self.assertEqual(helper.sha(active), portable.HYPER_DNS_CHANGE["patchedSha256"])
+
     def test_hyper_review_keeps_the_old_row_and_rejects_unknown_changes(self):
         row = next(r for r in json.loads(portable.INVENTORY.read_bytes())["packages"] if r["name"] == "hyper-util")
         previous = row["reconstructedSource"]
