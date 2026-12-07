@@ -239,3 +239,35 @@ the host, run the [MSI verifier](../../windows-local/desktop-connection/prototyp
 with the completed evidence directory. The private source and SPDX companion
 archive documents the installed payload and its build provenance.
 [MSI source and SPDX inventory](inventory.md).
+
+On December 7, 2026 the local Windows Server 2025 x64 guest built the
+standalone MSI for `cb1668f9` twice with SHA-256
+`09ec368137a3e4b04446d457c506ac0cab8acd03b89a49db05e2a3d088d2a88c`.
+The standard account recorded the installed worker's start and stop messages
+before and after repair, with WPF installed, after reinstalling Rust and after
+removing WPF. Repair restored the deleted 1,024-byte native DLL. The stock OS
+also carried the Framework message DLL. A separate `FormatMessageW` call
+loaded only the installed Rust module and rendered `Native event resource: Grüße 二`.
+
+The original Rust record 2 and WPF control record 6 retained their IDs and
+insertion strings. Removing either provider kept the other provider's message
+readable. Reinstalling Rust restored the formatted text of record 2. Component
+client enumeration and registry snapshots showed the separate product owners,
+and the `.evtx` file kept NTFS identity `1688849860419175`. After the final
+uninstall both component client lists were empty. The trial used the standalone
+Rust MSI and the signed WPF 3.0.4 MSI. Its WPF control message came from
+`System.Diagnostics.EventLog` in the standard account. A shared client count
+above one across Rust MSI variants and native successor/minor-update transactions
+with this message resource remain to be tested.
+
+The Windows Event Viewer opened in the standard Explorer session. A separate
+console capture of the first installation showed the Rust source and the first
+two lines of the description in the German **Allgemein** pane. `Get-WinEvent`
+returned the complete text including `Folder monitoring stopped.` The first
+installation stopped at its registry observer before repair. The corrected
+fresh run verified all seven installer stages, closed Event Viewer and shut
+down normally. The combined receipt is
+`artifacts/rust/prototype/cb1668f/checks/windows-installed-event-log-2/verified.json`
+(SHA-256 `0996470e3cc32cb6550c28a762404e4b3f25e04547ef181e23ee2322c68ff565`).
+The earlier visual evidence is in `windows-installed-event-log/visible-event-viewer-verified.json`
+and `windows-installed-event-log/viewer-console-3.png` beside that run.
