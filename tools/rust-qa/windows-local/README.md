@@ -394,6 +394,41 @@ The first command runs the combined executable against a temporary profile and t
 
 The second command uses the dual-build editor for the CPU painter and the tray archive for its wgpu control and common inventory worker. It checks real filename edits on both private desktops, WARP/GDI transfers on the ordinary editor, worker shutdown and restoration of the console. Keep the complete output with both original archives. Add `--replay` to the second command to read the captured images and logs again from the same observer checkout. [Editor and pixel checks](cpu-painter.md)
 
+### Ordinary editor, combined programs and short log paths at 7660ed35
+
+On December 7 a fresh German Windows Server 2025 x64 Desktop Experience
+installation ran the two independently compiled assessment executables
+and the ordinary editor from `7660ed35ffcf7e09bc66690bdd41801d0eea7a39`.
+The guest used 3072 MiB, an anonymous encrypted disk and the non-elevated
+local console account `IFW-QA25\ifw-test`. Each assessment passed its
+SQLite, YAML, shell, tessellation and WebSocket checks and all five native
+NTFS upload cases. Two independent runs generated the same baseline SPDX
+document with 258 packages and 615 relationships.
+
+The ordinary editor and the same-revision wgpu control each opened a
+640 × 400 window on the Microsoft Basic Render Driver. Editing the filename
+changed 177 pixels in each observed field. Undo restored the exact original
+field image in both windows. The ordinary editor recorded 170 mesh-bearing
+GDI transfers. Both inventory workers exited and both private desktops
+returned to the original Windows desktop.
+
+In the same account, the original workspace worker test executable ran
+both `activity::tests::file_view_` cases with one test thread. Windows
+supplied the real NTFS short name
+`C:\Users\ifw-test\NATIVE~1\WINDOW~1` for the process-local temporary
+directory. Open handles for both names reported the same volume serial
+and the same 128-bit file ID. Both tests passed.
+
+The 54,374-byte guest archive (56 members) has SHA-256
+`72b7400437d30fc60f1caa8008dea84ba9a939bd5ace6d196cba34cfcb60ef58`.
+The raw archive, independent replays, process results and cropped images
+are in `artifacts/rust/prototype/1e88621/combined-native-windows/7660ed35/guest-fresh/`.
+`shutdown-control.json` records the standard user's refused shutdown
+request (exit 5), the host ACPI request and Windows' acknowledged shutdown.
+The anonymous disk, its key and the private workspace were removed.
+The earlier storage failure in the reused guest is recorded separately
+in the [December 7 backing note](#windows-x64-tests-on-the-local-vm).
+
 ### Ordinary editor and both combined programs at 9bada23
 
 On the offline 2048 MiB Windows Server 2025 x64 guest, the standard account
