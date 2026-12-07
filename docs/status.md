@@ -2,6 +2,49 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login and realtime album history at `1e88621d`
+
+The Linux portable archive has SHA-256
+`0ee4b836a54dd1351ca6c8db98f8a7f658740bea7e13273b2f03642b81371494`.
+A GNOME Shell 51.1 session opened the update after the previous program
+directory had been removed. The desktop entry and its generated systemd user
+service each launched the new editor and worker with the original profile.
+The program and profile paths contained literal shell characters. Private
+Immich 3.4.2 received three distinct originals, one before the update and
+one during each background launch. Both mixed-case launch options also
+activated the running profile. See `1e88621/checks/gnome-portable-update/result.json`.
+
+A second GNOME run used the registered import from the signed .NET Flatpak.
+The updated login entry passed its original selection token to the editor.
+Three imported mappings and the pre-update upload survived. Immich received
+one new photo from the hidden watcher, and the original donor files retained
+their hashes. See `1e88621/checks/gnome-portable-import-update/result.json`.
+
+With the old watcher still in the tray, opening the updated default profile
+activated the existing window and retargeted the next login. A background
+launch and a separate profile preserved the old entry in the control steps.
+The next session ran the new watcher and retained both asset IDs. Job Notebook
+also completed its hidden job, reopened the correct notebook from the tray,
+and restored its setting alongside the product. See
+`1e88621/checks/gnome-update-old-running/result.json` and
+`1e88621/checks/gnome-job-notebook/result.json`.
+
+The GNOME session log now warns once when Immich ends realtime delivery
+and the watcher relies on periodic album checks. With a scoped key the
+packaged editor downloaded the exact original in 10.347 seconds. With
+realtime access, two other originals arrived in 0.205 and 0.175 seconds.
+The editor reopened all three asset IDs and the six observed log lines.
+Quit recorded an informational disconnect for each active connection.
+See `1e88621/checks/gnome-realtime-history-2/result.json`.
+
+In the signed Linux .NET 3.0.4 comparison, the same private server delivered
+the scoped-key and full-key originals in 8.761 and 8.395 seconds. The shipping
+log showed one connection attempt and reported failure during normal Quit in
+both cases. The native Rust client on the same relay received an album change
+with the full key. With the scoped key, Immich acknowledged the namespace,
+sent an error, then ended the subscription. See the [shipping observer](../tools/rust-qa/prototype/shipping-handover/realtime_history.py)
+and `9b4e8e5/checks/signed-realtime-history-2/{result,relay-control,frame-types}.json`.
+
 ### Portable update and imported language at `9b4e8e5d`
 
 The editor shows its own compiled version and source revision even when the
@@ -52,8 +95,13 @@ hashes, the private server's transfers, the standard user's processes and
 the normal shutdown of the 3 GiB VM. A subsequent Windows language-settings
 test reached the local build label but lost foreground input while opening
 Settings. The observer now uses Windows UI Automation for the tab and the
-language menu. Both selected languages and the label after a refused manual
-release lookup still need a native repeat.
+language menu. In a separate local Windows run both language cases passed.
+With Windows set to German, the registered `eN` import showed English and
+the explicit `DE` profile showed Deutsch. Both retained the local revision
+after a refused manual release lookup. The saved files retained their
+identities and hashes. The four file mappings, two owned albums, two account
+clocks and one timestamp repair survived. See
+`9b4e8e5/checks/windows-build-language/verified.json`.
 
 ### Portable x64 programs at `e2b012b0`
 

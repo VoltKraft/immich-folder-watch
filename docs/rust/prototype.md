@@ -560,8 +560,10 @@ a separate `serverReachable` boolean at the desktop's interval.
 
 At the next sign-in, an enabled login entry starts the new copy in the
 background with your existing settings and transfer history. If startup
-was off, it stays off. If the old window came forward in step 3, choose
-**Quit** in that window and open the new copy again.
+was off, it stays off. If the old copy was still running when you opened
+the update, its window may come forward. The next sign-in already points
+to the new copy. To use the update immediately, choose **Quit** in the old
+window and open the new copy again.
 
 Existing shortcuts can spell the desktop options `--autostart` and
 `--background` in upper or mixed case. Both start the selected profile

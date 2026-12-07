@@ -471,6 +471,15 @@ pending uploads across a normal Stop.
 [Real-server comparison](../../tools/rust-qa/prototype/immich_server.py) ·
 [Shipping observer](../../tools/rust-qa/prototype/shipping-handover/album_poll.py).
 
+The packaged GNOME editor at `1e88621d` logged a warning when private
+Immich 3.4.2 ended the scoped key's subscription after initially accepting
+the connection. Its next poll downloaded the original after 10.347 seconds.
+The two realtime-capable runs logged the connection at Information and
+received their respective originals in under 0.21 seconds. The Debug run
+also logged the change event. A subsequent launch reopened the three
+asset IDs and the six observed session-log lines.
+[Native package results](../status.md#portable-login-and-realtime-album-history-at-1e88621d).
+
 On the local Windows Server 2025 x64 VM, the same native worker at
 `14ffc19` received its first polled original after 10.088 seconds. Across
 two album polls in a 28-second batch it uploaded the pending local photo

@@ -98,8 +98,8 @@ class AlbumTrial:
             assert app.wait(timeout=12) == 0
             stopped = []
             if not previous:
-                # The scoped key never connected. Stopping either established
-                # session should record one disconnect and no outage warning.
+                # Immich already ended the scoped subscription. Stopping an
+                # active full-key session records one disconnect at Information.
                 warnings = matching('Warning', UNAVAILABLE)
                 assert len(warnings) == int(level == 'Warning'), warnings
                 stopped = matching('Information', DISCONNECTED)
