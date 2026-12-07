@@ -13,7 +13,7 @@ struct Period {
     daylight: bool,
 }
 
-fn period(instant: libc::time_t) -> Option<Period> {
+fn broken_down(instant: libc::time_t) -> Option<libc::tm> {
     let mut broken_down = MaybeUninit::<libc::tm>::uninit();
     // Both pointers live through the call. localtime_r initializes our private
     // result on success. We only copy scalar fields, never the zone-name pointer.
@@ -21,7 +21,16 @@ fn period(instant: libc::time_t) -> Option<Period> {
     if result.is_null() {
         return None;
     }
-    let value = unsafe { broken_down.assume_init() };
+    Some(unsafe { broken_down.assume_init() })
+}
+
+pub(super) fn clock(instant: libc::time_t) -> Option<[i32; 3]> {
+    let value = broken_down(instant)?;
+    Some([value.tm_hour, value.tm_min, value.tm_sec])
+}
+
+fn period(instant: libc::time_t) -> Option<Period> {
+    let value = broken_down(instant)?;
     Some(Period {
         seconds: value.tm_gmtoff,
         daylight: value.tm_isdst > 0,

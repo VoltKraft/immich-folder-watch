@@ -18,6 +18,7 @@ mod windows_proxy;
 #[cfg(windows)]
 mod windows_settings;
 
+pub use local_time::local_time_of_day;
 pub use transport::{AccessHttp, RemoteAsset, UploadInfo};
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

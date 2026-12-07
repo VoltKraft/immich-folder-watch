@@ -328,7 +328,7 @@ impl Action {
 pub enum Event {
     Report(Value),
     Transfer(Option<LiveTransfer>),
-    Reachable(bool),
+    Reachable(bool, Option<crate::model::ServerCheck>),
     Finished(Result<(), String>),
 }
 
@@ -586,7 +586,7 @@ fn run(
         command.arg("--progress");
     }
     if action == Action::Watch {
-        command.arg("--connection-status");
+        command.args(["--connection-status", "--connection-details"]);
     }
     if let Input::SavedRevision(revision) = &request {
         command.args(["--expect-revision", revision]);
@@ -656,7 +656,8 @@ fn run(
         if action == Action::Watch
             && let Some(online) = value["serverReachable"].as_bool()
         {
-            if send.send(Event::Reachable(online)).is_err() {
+            let check = crate::model::ServerCheck::read(&value["serverCheck"], online);
+            if send.send(Event::Reachable(online, check)).is_err() {
                 break;
             }
             wake.notify();

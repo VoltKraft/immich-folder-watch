@@ -154,7 +154,8 @@ impl UtcTicks {
         Self::parse_sql(&padded)
     }
 
-    fn calendar(self) -> ([u16; 3], [u16; 3]) {
+    /// UTC Gregorian year, month and day followed by hour, minute and second.
+    pub fn calendar(self) -> ([u16; 3], [u16; 3]) {
         let mut days = self.0 / TICKS_PER_DAY;
         let mut low = 1;
         let mut high = 10_000;

@@ -96,6 +96,13 @@ pub(crate) fn text(german: bool, source: &str) -> &str {
         "Skipped" => "Übersprungen",
         "Server reachable" => "Server erreichbar",
         "Server unreachable" => "Server nicht erreichbar",
+        "Last checked" => "Zuletzt geprüft",
+        "Connection timed out" => "Zeitüberschreitung bei der Verbindung",
+        "TLS initialization failed" => "TLS-Initialisierung fehlgeschlagen",
+        "Invalid server response" => "Ungültige Serverantwort",
+        "Response too large" => "Serverantwort zu groß",
+        "Proxy unavailable" => "Proxy nicht verfügbar",
+        "Could not connect" => "Verbindung fehlgeschlagen",
         "Use default log directory" => "Standard-Protokollordner verwenden",
         "Import your .NET profile?" => "Vorhandenes .NET-Profil übernehmen?",
         "Open your .NET profile in the portable application" => {

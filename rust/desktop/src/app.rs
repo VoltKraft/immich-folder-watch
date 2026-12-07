@@ -3,7 +3,8 @@ use crate::autostart::Status as LoginStatus;
 use crate::controller::{self, Action, Event, Running};
 use crate::login_settings::{LoginAction, LoginSettings, PreviousLogin};
 use crate::model::{
-    AlbumSuggestion, Draft, TrayStatus, check_summary, media_summary, permissions_state,
+    AlbumSuggestion, Draft, ServerCheck, TrayStatus, check_summary, media_summary,
+    permissions_state,
 };
 use crate::platform::{Command, Desktop};
 use desktop_lifecycle::{DesktopLifecycle, HostCommand, TrayAvailability, WindowIntent};
@@ -92,6 +93,7 @@ pub struct App {
     reveal_check: bool,
     saved_server: String,
     saved_url_check: Option<bool>,
+    server_check: Option<ServerCheck>,
     pending: u64,
     last_tray_status: Option<TrayStatus>,
     transfer: Option<String>,
@@ -259,6 +261,7 @@ impl App {
             reveal_check: false,
             saved_server: String::new(),
             saved_url_check: None,
+            server_check: None,
             pending: 0,
             last_tray_status: None,
             transfer: None,
@@ -618,7 +621,10 @@ impl App {
         while let Some(running) = self.running.as_mut() {
             let action = running.action;
             match running.events.try_recv() {
-                Ok(Event::Reachable(online)) => self.saved_url_check = Some(online),
+                Ok(Event::Reachable(online, check)) => {
+                    self.saved_url_check = Some(online);
+                    self.server_check = check;
+                }
                 Ok(Event::Transfer(active)) => self.active_transfer = active,
                 Ok(Event::Report(value)) => {
                     running.received_report = true;
@@ -937,6 +943,7 @@ impl App {
                             }
                         });
                         self.saved_url_check = (action == Action::Apply).then_some(true);
+                        self.server_check = None;
                         self.dirty = false;
                         self.notice(message.into(), false);
                     }
@@ -946,6 +953,7 @@ impl App {
             Action::Check | Action::CheckDraft => {
                 if action == Action::Check {
                     self.saved_url_check = Some(report["url"] == "Passed");
+                    self.server_check = None;
                 }
                 if !matches!(self.access, PermissionCheck::Checking(_)) {
                     return;
@@ -1214,6 +1222,14 @@ impl App {
                     "Server unreachable"
                 },
             ));
+            if let Some(check) = &self.server_check {
+                if let Some(time) = &check.checked_at_local {
+                    ui.label(format!("{}: {time}", tr(ui, "Last checked")));
+                }
+                if let Some(diagnosis) = check.diagnosis(self.german()) {
+                    ui.label(diagnosis);
+                }
+            }
         }
         let has_connection = draft
             .document

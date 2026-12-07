@@ -1,6 +1,71 @@
 use serde_json::{Map, Value, json};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+#[derive(Debug, PartialEq, Eq)]
+pub struct ServerCheck {
+    pub checked_at_local: Option<String>,
+    failure: Option<(&'static str, ProbeFailure)>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum ProbeFailure {
+    Http(u16),
+    Message(&'static str),
+}
+
+impl ServerCheck {
+    pub fn read(value: &Value, reachable: bool) -> Option<Self> {
+        let route = match value["route"].as_str()? {
+            "server/ping" => "server/ping",
+            "server-info/ping" => "server-info/ping",
+            "server-info" => "server-info",
+            _ => return None,
+        };
+        let failure = match (value["httpStatus"].as_u64(), value["error"].as_str()) {
+            (Some(200..=299), None) if reachable => None,
+            (Some(status @ 100..=599), None) if !reachable && !(200..300).contains(&status) => {
+                Some(ProbeFailure::Http(status as u16))
+            }
+            (None, Some(class)) if !reachable => Some(ProbeFailure::Message(match class {
+                "timeout" => "Connection timed out",
+                "tls" => "TLS initialization failed",
+                "invalidResponse" => "Invalid server response",
+                "limit" => "Response too large",
+                "proxy" => "Proxy unavailable",
+                "transport" => "Could not connect",
+                _ => return None,
+            })),
+            _ => return None,
+        };
+        let checked_at_local = value["checkedAtLocal"]
+            .as_str()
+            .filter(|time| {
+                let mut fields = time.split(':');
+                [23, 59, 60].into_iter().all(|maximum| {
+                    fields.next().is_some_and(|field| {
+                        field.len() == 2
+                            && field.bytes().all(|b| b.is_ascii_digit())
+                            && field.parse::<u8>().is_ok_and(|number| number <= maximum)
+                    })
+                }) && fields.next().is_none()
+            })
+            .map(str::to_owned);
+        Some(Self {
+            checked_at_local,
+            failure: failure.map(|why| (route, why)),
+        })
+    }
+
+    pub fn diagnosis(&self, german: bool) -> Option<String> {
+        self.failure.as_ref().map(|(route, why)| match why {
+            ProbeFailure::Http(status) => format!("{route}: HTTP {status}"),
+            ProbeFailure::Message(message) => {
+                format!("{route}: {}", crate::language::text(german, message))
+            }
+        })
+    }
+}
+
 /// Match the shipping editor when the worker admits a configuration with an
 /// optional permission failure. Its permission summary can still be Passed.
 pub(crate) fn permissions_state(report: &Value) -> &str {
@@ -404,6 +469,40 @@ pub(crate) fn media_summary(report: &Value, german: bool) -> MediaSummary {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn server_check_shows_the_current_time_and_only_a_fixed_failure_diagnosis() {
+        let mut frame = json!({"route":"server-info", "httpStatus":503, "checkedAtLocal":"02:05:08",
+            "body":"sensitive test value", "url":"https://private.invalid:1234"});
+        let check = ServerCheck::read(&frame, false).unwrap();
+        assert_eq!(check.checked_at_local.as_deref(), Some("02:05:08"));
+        assert_eq!(
+            check.diagnosis(false).as_deref(),
+            Some("server-info: HTTP 503")
+        );
+        frame["httpStatus"] = json!(200);
+        assert!(
+            ServerCheck::read(&frame, true)
+                .unwrap()
+                .diagnosis(true)
+                .is_none()
+        );
+        frame["httpStatus"] = Value::Null;
+        frame["error"] = json!("timeout");
+        frame["checkedAtLocal"] = json!("24:15:40");
+        let check = ServerCheck::read(&frame, false).unwrap();
+        assert!(check.checked_at_local.is_none());
+        assert_eq!(
+            check.diagnosis(true).as_deref(),
+            Some("server-info: Zeitüberschreitung bei der Verbindung")
+        );
+        frame["error"] = json!("https://private.invalid:1234");
+        assert!(ServerCheck::read(&frame, false).is_none());
+        frame["route"] = json!("https://private.invalid:1234");
+        frame["error"] = json!("transport");
+        assert!(ServerCheck::read(&frame, false).is_none());
+        assert!(ServerCheck::read(&Value::Null, true).is_none());
+    }
 
     fn folders(paths: &[&str]) -> Draft {
         let sources: Vec<_> = paths

@@ -35,7 +35,7 @@ use std::{
 };
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|export-for-dotnet|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nimmich-folder-watch-worker --profile DIRECTORY --expect-profile TOKEN retired-login-profile [--hold]\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Use export-for-dotnet for a final scan and a verified .NET profile copy. Add --expect-revision HASH to check, scan, watch or export-for-dotnet to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
+const USAGE: &str = "immich-folder-watch-worker [--profile DIRECTORY] select-profile|describe|logs|save|apply|check|check-draft|inspect-connection|scan|watch|updates|export-for-dotnet|restore-copy SEQUENCE\nimmich-folder-watch-worker inspect-legacy DIRECTORY\nimmich-folder-watch-worker --profile NEW_DIRECTORY import-legacy SHIPPING_DIRECTORY\nimmich-folder-watch-worker --profile DIRECTORY --expect-profile TOKEN retired-login-profile [--hold]\nUse inspect-legacy to read the selected .NET settings and list occupied database names. Use describe to open a private prototype profile. Use logs to inspect its saved log target and activity, or logs --open to open the selected external viewer. Use logs --follow to follow saved activity until input or EOF. Save accepts its edited JSON on stdin.\nUse scan --progress or watch --progress for live file events. Add --checkpoint to seal a recovery copy after the storage worker drains. Use restore-copy SEQUENCE to recover a selected generation to a separate directory. Add --connection-status to watch to receive server reachability. Add --connection-details with --connection-status for the local check time and final probe result. Use export-for-dotnet for a final scan and a verified .NET profile copy. Add --expect-revision HASH to check, scan, watch or export-for-dotnet to require the selected settings. Watch stops on a line containing stop or when stdin closes.";
 
 #[derive(Default)]
 struct Options {
@@ -43,6 +43,7 @@ struct Options {
     follow_logs: bool,
     progress: bool,
     connection_status: bool,
+    connection_details: bool,
     expected_revision: Option<String>,
     checkpoint: bool,
 }
@@ -66,6 +67,9 @@ impl Options {
                 Some("--connection-status") if verb == "watch" && !options.connection_status => {
                     options.connection_status = true
                 }
+                Some("--connection-details") if verb == "watch" && !options.connection_details => {
+                    options.connection_details = true
+                }
                 Some("--expect-revision")
                     if (scan_or_watch || matches!(verb, "check" | "export-for-dotnet"))
                         && options.expected_revision.is_none() =>
@@ -78,6 +82,9 @@ impl Options {
                 }
                 _ => return Err(USAGE.into()),
             }
+        }
+        if options.connection_details && !options.connection_status {
+            return Err(USAGE.into());
         }
         Ok(options)
     }
@@ -232,10 +239,36 @@ fn record(
     }
 }
 
+fn server_check(
+    route: ifw_immich::access::connection::AccessRequest,
+    result: std::result::Result<u16, ifw_http::Error>,
+    local_time: Option<String>,
+) -> Value {
+    use ifw_http::Error;
+    let mut detail = json!({"route": route.relative_path(), "checkedAtLocal": local_time});
+    match result {
+        Ok(status) | Err(Error::Status(status)) => detail["httpStatus"] = json!(status),
+        Err(error) => {
+            let class = match error {
+                Error::Timeout => "timeout",
+                Error::TlsProvider => "tls",
+                Error::Protocol => "invalidResponse",
+                Error::Limit => "limit",
+                #[cfg(windows)]
+                Error::AutomaticProxy | Error::SystemProxy => "proxy",
+                _ => "transport",
+            };
+            detail["error"] = json!(class);
+        }
+    }
+    detail
+}
+
 async fn monitor_connection(
     http: &AccessHttp<'_>,
     profile: &Profile,
     settings: ifw_persistence::config_yaml::ConfigView<'_>,
+    details: bool,
 ) {
     use ifw_immich::access::connection::AccessRequest;
     let mut timer = tokio::time::interval(Duration::from_secs(30));
@@ -243,8 +276,10 @@ async fn monitor_connection(
     loop {
         timer.tick().await;
         let mut timed_out_ping = None;
+        let mut last_probe = None;
         let reachable = http
             .observe_reachability(|route, result| {
+                last_probe = Some((route, result));
                 if route != AccessRequest::ServerInfo && result == Err(ifw_http::Error::Timeout) {
                     timed_out_ping = Some(route);
                 } else {
@@ -263,7 +298,12 @@ async fn monitor_connection(
                 activity::Event::ServerPingFailed { timed_out_ping },
             );
         }
-        if emit(json!({"serverReachable": reachable})).is_err() {
+        let mut event = json!({"serverReachable": reachable});
+        if details && let Some((route, result)) = last_probe {
+            let checked = now().ok().and_then(ifw_http::local_time_of_day);
+            event["serverCheck"] = server_check(route, result, checked);
+        }
+        if emit(event).is_err() {
             break;
         }
     }
@@ -434,7 +474,7 @@ async fn command(profile: &Profile, verb: &str, options: Options) -> Result<()> 
                 biased;
                 _ = monitor_stopped => {},
                 _ = status_ended => {},
-                () = monitor_connection(&http, profile, settings) => {},
+                () = monitor_connection(&http, profile, settings, options.connection_details) => {},
             }
         }
     };
@@ -924,6 +964,46 @@ mod tests {
 
     fn args(values: &[&str]) -> impl Iterator<Item = OsString> {
         values.iter().map(OsString::from)
+    }
+
+    #[test]
+    fn background_probe_details_require_opt_in_and_only_include_public_diagnostics() {
+        use ifw_immich::access::connection::AccessRequest::{ServerInfo, ServerPing};
+
+        assert!(
+            !Options::parse("watch", args(&["--connection-status"]))
+                .unwrap()
+                .connection_details
+        );
+        assert!(
+            Options::parse(
+                "watch",
+                args(&["--connection-details", "--connection-status"])
+            )
+            .unwrap()
+            .connection_details
+        );
+        assert!(Options::parse("watch", args(&["--connection-details"])).is_err());
+        assert!(
+            Options::parse(
+                "watch",
+                args(&[
+                    "--connection-status",
+                    "--connection-details",
+                    "--connection-details"
+                ])
+            )
+            .is_err()
+        );
+        assert!(Options::parse("scan", args(&["--connection-details"])).is_err());
+        assert_eq!(
+            server_check(ServerInfo, Ok(503), Some("09:05:08".into())),
+            json!({"route":"server-info", "httpStatus":503, "checkedAtLocal":"09:05:08"})
+        );
+        assert_eq!(
+            server_check(ServerPing, Err(ifw_http::Error::Timeout), None),
+            json!({"route":"server/ping", "error":"timeout", "checkedAtLocal":null})
+        );
     }
 
     #[test]

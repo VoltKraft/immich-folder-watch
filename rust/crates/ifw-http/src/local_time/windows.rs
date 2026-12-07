@@ -1,15 +1,34 @@
 //! Resolve a local wall clock with the Windows time-zone rule for its year.
 #![allow(unsafe_code)]
 
-use ifw_legacy::timestamp::LocalClockTicks;
+use ifw_legacy::timestamp::{LocalClockTicks, UtcTicks};
 use windows_sys::Win32::Foundation::SYSTEMTIME;
 use windows_sys::Win32::System::Time::{
     DYNAMIC_TIME_ZONE_INFORMATION, GetDynamicTimeZoneInformation, GetTimeZoneInformationForYear,
-    TIME_ZONE_ID_INVALID, TIME_ZONE_INFORMATION,
+    SystemTimeToTzSpecificLocalTimeEx, TIME_ZONE_ID_INVALID, TIME_ZONE_INFORMATION,
 };
 
 const TICKS_PER_MINUTE: i64 = 600_000_000;
 const TICKS_PER_DAY: i64 = 1440 * TICKS_PER_MINUTE;
+
+pub(super) fn clock(instant: UtcTicks) -> Option<[u16; 3]> {
+    let ([year, month, day], [hour, minute, second]) = instant.calendar();
+    let utc = SYSTEMTIME {
+        wYear: year,
+        wMonth: month,
+        wDay: day,
+        wHour: hour,
+        wMinute: minute,
+        wSecond: second,
+        ..Default::default()
+    };
+    let mut local = SYSTEMTIME::default();
+    // A null zone selects Windows' current dynamic time zone for this UTC instant.
+    if unsafe { SystemTimeToTzSpecificLocalTimeEx(std::ptr::null(), &utc, &mut local) } == 0 {
+        return None;
+    }
+    Some([local.wHour, local.wMinute, local.wSecond])
+}
 
 pub(super) fn offset(clock: LocalClockTicks) -> Option<i16> {
     let mut local = DYNAMIC_TIME_ZONE_INFORMATION::default();
