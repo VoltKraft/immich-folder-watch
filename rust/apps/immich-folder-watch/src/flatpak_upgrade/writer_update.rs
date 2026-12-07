@@ -214,6 +214,39 @@ fn witness(
     Ok(())
 }
 
+// A direct update can stop after sealing A's .ref for C, before revoking A.
+// If the same origin then offered B, its completed A→B transition is evidence
+// for that exact A deployment. Preserve the orphan before sealing B for C.
+fn verify_superseded_witness(
+    marker: &Directory,
+    previous: &Value,
+    to: &Package,
+    intent: &Value,
+    current: FileIdentity,
+    installation: FileIdentity,
+) -> io::Result<()> {
+    let baseline = read_receipt(marker, READY)?;
+    let ready = read_receipt(marker, RETURNING)?;
+    let (earlier, active) =
+        recorded_edge(&baseline, &ready, "ready", APPROVED).ok_or_else(invalid)?;
+    if *intent != grant(&baseline, active, to, "updating")
+        || marker.entry_present(format!("prior-{}.json", to.commit).as_ref())?
+    {
+        return Err(invalid());
+    }
+    let abandoned = grant(&baseline, earlier, to, "updating");
+    let earlier_ref = previous_ref(previous, &abandoned, installation)?;
+    let completed = grant(&baseline, earlier, active, "updating");
+    let active_source = read_receipt(marker, &witness_name(active))?;
+    if read_receipt(marker, &format!("intent-{}.json", active.commit))? != completed
+        || previous_ref(&active_source, &completed, installation)? != earlier_ref
+        || current.to_bytes() == earlier_ref
+    {
+        return Err(invalid());
+    }
+    Ok(())
+}
+
 // Both the marker and the currently installed predecessor .ref are locked exclusively.
 fn prepare_witness(
     marker: &Directory,
@@ -233,8 +266,12 @@ fn prepare_witness(
         return publish(marker, &name, &expected);
     }
     let previous = read_receipt(marker, &name)?;
-    if previous_ref(&previous, intent, installation)? == current.to_bytes() {
-        return marker.sync_entries();
+    if previous["intent"] == *intent {
+        if previous_ref(&previous, intent, installation)? == current.to_bytes() {
+            return marker.sync_entries();
+        }
+    } else {
+        verify_superseded_witness(marker, &previous, to, intent, current, installation)?;
     }
     let unused = match state {
         WriterState::Original => !marker.entry_present(RETURNING.as_ref())?,
@@ -493,6 +530,104 @@ mod tests {
         let mut malformed = receipt;
         malformed["predecessorRef"] = json!(vec![0; 24]);
         assert!(previous_ref(&malformed, &intent, installation).is_err());
+    }
+
+    #[test]
+    fn retain_an_unused_direct_witness_after_a_verified_intermediate_release() {
+        let (_fixture, donor, predecessor) = super::super::tests::fixture();
+        let policy = format!("origin:{}", "a".repeat(64));
+        donor.prepare(&predecessor, &policy).unwrap();
+        donor
+            .confirm_update(&policy, donor.dir.directory_identity().unwrap())
+            .unwrap();
+        donor.park_with(|| Ok(())).unwrap();
+        let (marker, _lease) = profile::locked_marker(&donor.dir, CONFIG, true).unwrap();
+        let baseline = original(&donor, &marker, &policy).unwrap();
+        let (a, b, c) = (&APPROVED[0], &APPROVED[1], &APPROVED[2]);
+        let a_ref = FileIdentity::from_file(&predecessor).unwrap();
+        let b_ref = marker.directory_identity().unwrap();
+        let installation = donor.dir.directory_identity().unwrap();
+        let bc = grant(&baseline, b, c, "updating");
+        for target in [c, b] {
+            prepare_witness(
+                &marker,
+                target,
+                &grant(&baseline, a, target, "updating"),
+                a_ref,
+                installation,
+                WriterState::Original,
+                || Ok(()),
+            )
+            .unwrap();
+        }
+        let name = witness_name(c);
+        let abandoned = read_receipt(&marker, &name).unwrap();
+        let inode = marker.single_link_identity(name.as_ref()).unwrap();
+        let ab = grant(&baseline, a, b, "updating");
+        let ready = grant(&baseline, a, b, "ready");
+        let history = format!("intent-{}.json", b.commit);
+        publish(&marker, RETURNING, &ab).unwrap();
+        let advance = |id, installation, verified| {
+            prepare_witness(
+                &marker,
+                c,
+                &bc,
+                id,
+                installation,
+                WriterState::Updated,
+                || {
+                    if verified { Ok(()) } else { Err(invalid()) }
+                },
+            )
+        };
+        assert!(advance(b_ref, installation, true).is_err());
+        exchange_record(&marker, RETURNING, &ab, &ready, &history).unwrap();
+        assert!(advance(b_ref, a_ref, true).is_err());
+        assert!(advance(a_ref, installation, true).is_err());
+        assert!(advance(b_ref, installation, false).is_err());
+        for field in ["generation", "sourcePolicy", "fromWorkerSha256", "toCommit"] {
+            let mut other = abandoned.clone();
+            other["intent"][field] = json!("foreign");
+            assert!(
+                verify_superseded_witness(&marker, &other, c, &bc, b_ref, installation).is_err()
+            );
+        }
+        let mut other = abandoned.clone();
+        other["predecessorRef"] = json!(installation.to_bytes());
+        assert!(verify_superseded_witness(&marker, &other, c, &bc, b_ref, installation).is_err());
+        for existing in [
+            format!("intent-{}.json", c.commit),
+            format!("prior-{}.json", c.commit),
+        ] {
+            publish(&marker, &existing, &bc).unwrap();
+            assert!(advance(b_ref, installation, true).is_err());
+            marker
+                .open_private_file(existing.as_ref())
+                .unwrap()
+                .delete_current()
+                .unwrap();
+        }
+        assert_eq!(marker.single_link_identity(name.as_ref()).unwrap(), inode);
+        advance(b_ref, installation, true).unwrap();
+        let archived = marker
+            .entries(30)
+            .unwrap()
+            .into_iter()
+            .find(|e| e.name.to_str().unwrap().starts_with("unused-source-"))
+            .unwrap()
+            .name;
+        assert_eq!(marker.single_link_identity(&archived).unwrap(), inode);
+        assert_eq!(
+            read_receipt(&marker, archived.to_str().unwrap()).unwrap(),
+            abandoned
+        );
+        let current = read_receipt(&marker, &name).unwrap();
+        assert_eq!(
+            previous_ref(&current, &bc, installation).unwrap(),
+            b_ref.to_bytes()
+        );
+        advance(b_ref, installation, false).unwrap();
+        assert_eq!(read_receipt(&marker, RETURNING).unwrap(), ready);
     }
 
     #[test]
