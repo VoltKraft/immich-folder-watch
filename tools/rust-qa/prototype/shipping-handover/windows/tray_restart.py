@@ -26,6 +26,7 @@ from windows_tray import TRAY_NATIVE, TRAY_CONTROLS
 
 SECOND_PHOTO = PHOTO + b'-after-restart'
 SECOND_ID = 'after-restart-id'
+SYSTEM_LOG_FALLBACK = ' System log unavailable. Saved in this profile.'
 
 
 class RestartPeer(Peer):
@@ -73,7 +74,9 @@ def verify(result):
             or result['mappings'] != [['next.jpg', SECOND_ID], ['sample.jpg', 'synthetic-photo-id']]
             or result['uploadedSha256'] != [hashlib.sha256(p).hexdigest() for p in (PHOTO, SECOND_PHOTO)]
             or result['watchStarts'] != 2 or result['watchStops'] != 2):
-        raise ValueError('The Explorer restart did not preserve the checked profile, transfer and draft')
+        # The guest discards this synthetic profile after the run. Preserve the observed
+        # counts, mappings, hashes and UI results in the diagnostic sent to the host.
+        raise ValueError('The Explorer restart observations differed: ' + json.dumps(result, sort_keys=True))
 
 
 def trial(editor, area):
@@ -118,7 +121,7 @@ def trial(editor, area):
         assert yaml == (profile/'active/config.yaml').read_bytes() and saved['revision'] == invoke('describe')['revision']
         with closing(sqlite3.connect((profile/'active/sync-state.db').as_uri()+'?mode=ro', uri=True)) as db:
             mappings = [list(row) for row in db.execute('select relative_path, asset_id from sync_entries order by relative_path')]
-        lines = invoke('logs')['activity']
+        lines = [line.removesuffix(SYSTEM_LOG_FALLBACK) for line in invoke('logs')['activity']]
         result = dict(sourceRevision=revision, architecture=platform.machine(), standardUser=True, ui=ui,
                       sha256={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (worker,editor)},
                       assignments=[[route, ids] for route, ids in peer.assignments], mappings=mappings,

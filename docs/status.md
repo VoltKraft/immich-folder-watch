@@ -30,6 +30,21 @@ a registered .NET import. The three imported mappings and the two newly
 uploaded photos were present after login. The original signed Flatpak donor
 kept both file hashes. See `e2b012b/checks/gnome-portable-import-update-2/result.json`.
 
+The local Windows Server 2025 x64 VM repeated the same portable update from
+`6a25a83f`. After the standard user signed out and back in, a new Explorer
+process started `Portable Größe 50%=Fotos\immich-folder-watch.exe`. Its worker
+used the original NTFS profile. The three uploads, two downloads, all five
+asset IDs and the last transfer time matched the pre-login inventory.
+Job Notebook and both background launch aliases passed. The 3 GiB guest
+shut down normally. See `e2b012b/checks/windows-tray-restart-portable-update-2/verified.json`
+(SHA-256 `3649a44cce9fa0d8d6a619ea08d71088151e5f5720390065656e3be566129cdc`).
+The separate Explorer tray restart trial reached its native UI assertions
+but failed its final aggregate check. Its incomplete diagnostic is in the
+adjacent `tray-restart-failure.json`; the Windows tray restart result is open.
+The observer now counts the worker's documented Windows event-log fallback
+suffix and retains its measured values on failure. This was checked with
+both log forms. A rerun on Windows is still needed for the tray result.
+
 ### Offline build of the portable Linux archive
 
 The [source kit](../tools/rust-qa/prototype/offline/README.md) for `e2b012b0`
