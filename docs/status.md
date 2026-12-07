@@ -185,11 +185,23 @@ account time. The protected update then enabled the new worker on the same
 database, and all four photos transferred once across the return to .NET.
 [Recover after an ordinary Flatpak update](../tools/rust-qa/prototype/flatpak/README.md#recover-after-flatpak-updated-the-application-first).
 
+The Ubuntu-built host helper at `20e45810` also recovered after the previous
+helper was stopped before the package transaction began. A normal Flatpak
+update followed by a signed rollback had given the previous deployment a
+new file identity. The corrected helper verified that deployment against
+the same origin and retained the unused original receipt. Removing the
+historical signature prevented the update. Restoring it allowed the update
+on the existing database and all four originals transferred once through
+the return to .NET. A separate source review covered the two writer locks,
+the historical signature and resuming either side of the receipt exchange.
+
 | Private GNOME x64 update under `artifacts/rust/prototype` | SHA-256 |
 | --- | --- |
 | `f0659ba/flatpak-linux-x64/immich-folder-watch.flatpak` | `16f9f2ed133ae2a843322cff7ba73897fc3720b2780b83e003aab80756ebb5d6` |
 | `3ec1f6a/linux-x64/immich-folder-watch-flatpak-upgrade` | `d7320e269e721041a38dddce1a9dd4faecdd8e8a813dfe344dbce7d1dcc2a7d4` |
 | `f0659ba/checks/installed-rust-update-1/result.json` | `a1103c5d77dc858fdfb03c7819f514b6672a8cb103a0f739e9bd4d485f0f5e29` |
+| `20e4581/linux-x64/immich-folder-watch-flatpak-upgrade` | `5de5b064319262f71582ba01fd7d0fc60c70f51ec6fde4bb40505f425dca7dd1` |
+| `f0659ba/checks/interrupted-source-ubuntu-1/result.json` | `34e9e659223b88725303d59ea450ad8fc5fb09262bf968a627bf3703c16610a3` |
 
 The prepared x64 update from the signed .NET 3.0.4 installation to
 `a75c82dc` uses the Ubuntu-built host helper at `418e5113`. In the
@@ -1554,6 +1566,8 @@ fixture passes its generated database password through the process that
 starts its containers. The same three CodeQL queries (CLI 2.27.5) reproduced
 all five findings on the earlier sources and reported zero on the corrected
 files at `5808025e` and `c7f2a114`.
+The [GitHub CodeQL check on `f59cad8c`](https://github.com/VoltKraft/immich-folder-watch/runs/146413554417)
+passed after the [Python analysis](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47754062922/job/146413299542).
 
 The native GNOME, .NET and packaged Rust polling results and the URL query
 reports are under `artifacts/rust/prototype/585aef4/checks/python-poll-routes`.
