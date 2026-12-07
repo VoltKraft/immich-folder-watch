@@ -649,4 +649,40 @@ mod tests {
         donor.fail_parent_sync.set(true);
         assert!(donor.restore().is_err());
     }
+
+    #[test]
+    fn the_first_writer_flushes_a_visible_ready_receipt_under_its_lease() {
+        let (fixture, donor, predecessor) = fixture();
+        donor.prepare(&predecessor, POLICY).unwrap();
+        approve_update(&donor);
+        donor.park_with(|| Ok(())).unwrap();
+        let marker = donor.dir.open_private_directory(CONFIG.as_ref()).unwrap();
+        let ready = fixture.0.join(CONFIG).join(READY);
+        let tmp = ready.with_extension("tmp");
+        fs::rename(&ready, &tmp).unwrap();
+        marker.sync_entries().unwrap();
+        // Same state as the host stopping immediately after publishing READY.
+        fs::rename(&tmp, &ready).unwrap();
+        assert!(profile::ready(&donor.dir).unwrap());
+        for fail_at in [1, 2, 0] {
+            let mut calls = 0;
+            let guard = profile::Guard::acquire_with_sync(&donor.dir, |directory| {
+                let expected = if calls == 0 { &marker } else { &donor.dir };
+                assert!(directory.same_directory(expected)?);
+                assert!(profile::locked_marker(&donor.dir, CONFIG, true).is_err());
+                calls += 1;
+                if calls == fail_at {
+                    return Err(io::Error::from_raw_os_error(libc::EIO));
+                }
+                directory.sync_entries()
+            });
+            if fail_at == 0 {
+                guard.unwrap().check(&donor.dir).unwrap();
+                assert_eq!(calls, 2);
+            } else {
+                assert!(matches!(guard, Err(e) if e.raw_os_error() == Some(libc::EIO)));
+                assert_eq!(calls, fail_at);
+            }
+        }
+    }
 }

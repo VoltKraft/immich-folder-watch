@@ -181,6 +181,13 @@ pub(crate) struct Guard {
 
 impl Guard {
     pub(crate) fn acquire(source: &Directory) -> io::Result<Self> {
+        Self::acquire_with_sync(source, Directory::sync_entries)
+    }
+
+    pub(super) fn acquire_with_sync(
+        source: &Directory,
+        mut sync: impl FnMut(&Directory) -> io::Result<()>,
+    ) -> io::Result<Self> {
         let (marker, lease) = locked_marker(source, CONFIG, false)?;
         let approved = read_receipt(&marker, READY)?;
         let guard = Self {
@@ -188,6 +195,12 @@ impl Guard {
             _lease: lease,
             approved,
         };
+        guard.check(source)?;
+        // The helper may have exited after publishing READY but before its
+        // directory fsync. Make both names durable under this shared lease
+        // before any writable import or watcher is admitted.
+        sync(&guard.marker)?;
+        sync(source)?;
         guard.check(source)?;
         Ok(guard)
     }
