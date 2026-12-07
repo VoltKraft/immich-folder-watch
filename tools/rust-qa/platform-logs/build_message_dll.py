@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 SOURCE = "tools/rust-qa/platform-logs/Messages.mc"
 SOURCE_SHA256 = "98e6addd39ecf7b92874f11df2950f0b398a43f6ec919a7cc41502ce0a256d5e"
 DLL = "ImmichFolderWatchMessages.dll"
+TARGET = "x86_64-pc-windows-msvc"
 
 
 def describe(data):
@@ -77,10 +78,16 @@ def build(revision, output):
     if describe(source)["sha256"] != SOURCE_SHA256:
         raise ValueError("Unexpected original message source")
     output.mkdir(parents=True, exist_ok=False)
+    sysroot = ROOT / "artifacts/rust/toolchain"
+    pin = json.loads((ROOT / "rust/toolchain-inputs.json").read_bytes())
+    rustc = subprocess.check_output([sysroot / "bin/rustc.exe", "-vV"], text=True).splitlines()
+    if "commit-hash: " + pin["commit"] not in rustc or "host: " + TARGET not in rustc:
+        raise ValueError("Expected the pinned native x64 Rust distribution")
+    linker = sysroot / "lib/rustlib" / TARGET / "bin/rust-lld.exe"
     commands = [
         ["mc.exe", "-a", "-h", ".", "-r", ".", "Messages.mc"],
         ["rc.exe", "/nologo", "/fo", "Messages.res", "Messages.rc"],
-        ["link.exe", "/nologo", "/dll", "/noentry", "/nodefaultlib", "/machine:x64",
+        ["rust-lld.exe", "-flavor", "link", "/nologo", "/dll", "/noentry", "/nodefaultlib", "/machine:x64",
          "/timestamp:0", "/manifest:no", "/out:" + DLL, "Messages.res"],
     ]
     tools = {}
@@ -89,15 +96,19 @@ def build(revision, output):
         original = source.replace(b"\n", b"\r\n")
         (stage / "Messages.mc").write_bytes(original)
         for name, *arguments in commands:
-            path = Path(shutil.which(name) or "").resolve(strict=True)
-            if not path.is_file() or path.parent.name.lower() != "x64":
-                raise ValueError(f"Expected the x64 Visual Studio/SDK tool for {name}")
+            if name == linker.name:
+                path = linker.resolve(strict=True)
+            else:
+                path = Path(shutil.which(name) or "").resolve(strict=True)
+                if path.parent.name.lower() != "x64":
+                    raise ValueError(f"Expected the x64 Windows SDK tool for {name}")
             tools[name] = {"path": str(path), **describe(path.read_bytes())}
             subprocess.run([str(path), *arguments], cwd=stage, check=True)
         binary = (stage / DLL).read_bytes()
-        report = {"revision": revision, "target": "x86_64-pc-windows-msvc",
+        report = {"revision": revision, "target": TARGET,
                   "source": {"path": SOURCE, **describe(source), "compilerInput": describe(original)},
-                  "tools": tools, "commands": commands,
+                  "tools": tools, "commands": commands, "rustc": rustc,
+                  "rustDistributionSha256": pin["targets"][TARGET]["rust"]["sha256"],
                   "windowsSdkVersion": os.environ["WindowsSDKVersion"].strip("\\"),
                   "vcToolsVersion": os.environ["VCToolsVersion"],
                   "dll": {"name": DLL, **describe(binary), **inspect(binary)}}
