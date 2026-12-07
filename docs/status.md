@@ -2,6 +2,22 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### GNOME login after moving the `3b70decd` portable update
+
+After removal of the `2c104c74` program directory, the new editor updated
+the enabled login entry for the existing explicit profile. GNOME Shell
+51.1 launched the new editor and worker through GIO and through the
+generated systemd user service. Both reopened the original database
+(inode 1256118), including when the program and profile paths contained
+spaces, quotes and literal shell characters. Private Immich 3.4.2 received
+the pre-update photo and one new photo at each background launch. Each of
+the three originals matched its local bytes and appeared once. The archive
+SHA-256 is `78f92ac448bc797a0521eb01d11a9a4c33e66f11eb621daa0cbfab73e8ef61b1`.
+See `artifacts/rust/prototype/3b70dec/checks/gnome-portable-relocation/result.json`
+(SHA-256 `21b40549ed43c86cbd3a92c3d98a665b0621102a72617f19cda7e74c60179786`).
+The [local Windows sign-in](#portable-login-from-a-new-directory-at-1869f8e1)
+verified the move from `6dc70469` to `1869f8e1`.
+
 ### Linux IPv6 link-local addresses on a named interface
 
 The `2c104c74` Ubuntu x64 portable worker opened saved profiles for two
@@ -144,6 +160,17 @@ account time were unchanged. The connected-service switch and the direct
 portable switch from the old MSI remain separate Windows trials.
 See `artifacts/rust/prototype/8823dad/checks/windows-service-successor/verified.json`
 (SHA-256 `8b8812c25b46749e4d0077ae9c7bf546adcac0f9af58c3aefc15fd19e54ed41e`).
+
+In a separate connected Windows trial, the running 1.6.3 service uploaded
+`service-original.png` once. The original retrieved from private Immich
+matched the local bytes and belonged to the configured album. MSI rollback
+and subsequent installation succeeded. During the Rust session the host
+test relay tried to read an asset ID from a multipart response without
+one, then dropped the connection. The second original and its restart
+remain unverified in this run. The test removed the guest trust anchor
+and Windows shut down normally. See
+`artifacts/rust/prototype/8823dad/checks/windows-service-connected/verified-partial.json`
+(SHA-256 `a697b572db31f140cc05c90ea4a200ab93e6c940adf82e2167b7dd5d11335a82`).
 
 The connected-service trial compares an original uploaded by the old
 watcher with a second photo added after the profile switch. Its Linux x64
