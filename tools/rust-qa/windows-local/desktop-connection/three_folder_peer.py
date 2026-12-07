@@ -112,8 +112,11 @@ def verify_login(scenario, restart, msg, uploads, downloads, requests, first_req
         body = scenario.api.call('GET', '/assets/'+asset_id+'/original', headers=scenario.access, raw=True)
         assert body == original(name)
         originals[name] = hashlib.sha256(body).hexdigest()
-    return dict(history=history, remote=dict(library=expected, albums=albums, originals=originals),
-                uploadCount=len(uploads), downloadCount=len(downloads), requests=len(requests))
+    result = dict(history=history, remote=dict(library=expected, albums=albums, originals=originals),
+                  uploadCount=len(uploads), downloadCount=len(downloads), requests=len(requests))
+    if online_seen:
+        result['photo'] = msg['photo']
+    return result
 
 
 def attempt(port, stream, inputs, out):

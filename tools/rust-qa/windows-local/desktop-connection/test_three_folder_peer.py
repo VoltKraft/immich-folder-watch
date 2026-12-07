@@ -1,4 +1,5 @@
 import hashlib
+import json
 import unittest
 from unittest.mock import Mock
 
@@ -46,8 +47,14 @@ class LoginPeerTests(unittest.TestCase):
                     photo=dict(name=LOGIN_PHOTO, fileId=99, sha256=sha))
 
     def test_existing_five_and_a_sixth_original(self):
-        self.assertEqual(self.verify(self.online)['uploadCount'], 3)
-        self.assertEqual(self.verify(self.new_photo())['uploadCount'], 4)
+        before = self.verify(self.online)
+        self.assertEqual(before['uploadCount'], 3)
+        self.assertNotIn('photo', before)
+        message = self.new_photo()
+        message['photo']['fileId'] = 2**53 + 1
+        after = json.loads(json.dumps(self.verify(message)))
+        self.assertEqual(after['uploadCount'], 4)
+        self.assertEqual(after['photo'], message['photo'])
 
     def test_requires_an_inventory_in_the_new_session(self):
         self.requests[-1] = ['POST', '/api/search/metadata', 403]
