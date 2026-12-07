@@ -11,8 +11,8 @@ use safe_fs::{Directory, FileIdentity};
 use serde_json::{Value, json};
 use std::io;
 
-// Each adjacent pair is a reviewed forward update. The runtime, command and
-// sandbox policy must also match the metadata in the audited OSTree commit.
+// In release order. These builds can upgrade the same imported profile directly
+// from an earlier entry. Runtime, command and sandbox metadata must also match.
 const APPROVED: &[Package] = &[
     PROFILE_PACKAGE,
     // Installed writer selection and crash recovery from f0659bae.
@@ -31,6 +31,22 @@ const APPROVED: &[Package] = &[
             ),
         ],
     },
+    // GNOME login profile selection from 1311dc8c.
+    Package {
+        commit: "1508b033d66f988343594ac6cffd28138b51592a90a7cbc810ba93c2db0e1a3f",
+        bytes: 21_409_664,
+        sha256: "8659873bf51f31af2f2defc48fd6e7b021dfae79880ab73843e80b2970b6c699",
+        images: &[
+            (
+                "immich-folder-watch",
+                "e53df0fbf26a5d945d2ba390ea69829e26ebd4116b7134e2db98d6d5b9aa9703",
+            ),
+            (
+                "immich-folder-watch-worker",
+                "eafd7a1b3db1b2e6620dadead3467bdee834b5c2c17b38577bbacbac04917016",
+            ),
+        ],
+    },
 ];
 const METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";
 
@@ -43,10 +59,20 @@ fn grant(record: &Value, from: &Package, to: &Package, state: &str) -> Value {
     })
 }
 
-fn known_edge(original: &Value, record: &Value, state: &str) -> bool {
-    APPROVED
-        .windows(2)
-        .any(|p| grant(original, &p[0], &p[1], state) == *record)
+fn recorded_edge<'a>(
+    original: &Value,
+    record: &Value,
+    state: &str,
+    known: &'a [Package],
+) -> Option<(&'a Package, &'a Package)> {
+    let index = known
+        .iter()
+        .position(|p| record["fromCommit"] == p.commit)?;
+    let from = &known[index];
+    let to = known[index + 1..]
+        .iter()
+        .find(|p| record["toCommit"] == p.commit)?;
+    (grant(original, from, to, state) == *record).then_some((from, to))
 }
 
 fn active_package<'a>(
@@ -59,10 +85,7 @@ fn active_package<'a>(
         WriterState::Original => known.first().filter(|p| {
             original["successor"] == p.commit && original["workerSha256"] == p.images[1].1
         }),
-        WriterState::Updated => known
-            .windows(2)
-            .find(|p| grant(original, &p[0], &p[1], "ready") == *record)
-            .map(|p| &p[1]),
+        WriterState::Updated => recorded_edge(original, record, "ready", known).map(|(_, to)| to),
         _ => None,
     }
 }
@@ -107,20 +130,26 @@ pub(super) fn begin_return(marker: &Directory, original: &Value) -> io::Result<(
     let (state, active) = profile::writer_state(marker, original)?;
     match state {
         WriterState::Returning => marker.sync_entries(),
-        WriterState::Updating if known_edge(original, &active, "updating") => exchange_record(
-            marker,
-            RETURNING,
-            &active,
-            original,
-            "writer-before-return.json",
-        ),
-        WriterState::Updated if known_edge(original, &active, "ready") => exchange_record(
-            marker,
-            RETURNING,
-            &active,
-            original,
-            "writer-before-return.json",
-        ),
+        WriterState::Updating
+            if recorded_edge(original, &active, "updating", APPROVED).is_some() =>
+        {
+            exchange_record(
+                marker,
+                RETURNING,
+                &active,
+                original,
+                "writer-before-return.json",
+            )
+        }
+        WriterState::Updated if recorded_edge(original, &active, "ready", APPROVED).is_some() => {
+            exchange_record(
+                marker,
+                RETURNING,
+                &active,
+                original,
+                "writer-before-return.json",
+            )
+        }
         _ => Err(invalid()),
     }
 }
@@ -207,10 +236,17 @@ fn prepare_witness(
     if previous_ref(&previous, intent, installation)? == current.to_bytes() {
         return marker.sync_entries();
     }
-    if state != WriterState::Original
-        || marker.entry_present(RETURNING.as_ref())?
-        || marker.entry_present(format!("intent-{}.json", to.commit).as_ref())?
-    {
+    let unused = match state {
+        WriterState::Original => !marker.entry_present(RETURNING.as_ref())?,
+        WriterState::Updated => {
+            let active = read_receipt(marker, RETURNING)?;
+            active["state"] == "ready"
+                && active["toCommit"] == intent["fromCommit"]
+                && active["toWorkerSha256"] == intent["fromWorkerSha256"]
+        }
+        _ => false,
+    };
+    if !unused || marker.entry_present(format!("intent-{}.json", to.commit).as_ref())? {
         return Err(invalid());
     }
     verify_redeployment()?;
@@ -232,15 +268,27 @@ pub(super) fn run() -> io::Result<()> {
         .ok_or_else(|| {
             io::Error::other("The signed origin advertises an unapproved Rust package.")
         })?;
-    let to = &APPROVED[index];
     let donor = Donor::open()?;
+    while !update_once(&origin, &policy, &donor, index)? {}
+    Ok(())
+}
+
+// If the signed origin advanced while an update was interrupted, first finish
+// the recorded transition, then select the advertised release from that state.
+fn update_once(origin: &Origin, policy: &str, donor: &Donor, index: usize) -> io::Result<bool> {
+    let advertised = &APPROVED[index];
     let (marker, lease) = profile::locked_marker(&donor.dir, CONFIG, false)?;
-    let baseline = original(&donor, &marker, &policy)?;
+    let baseline = original(donor, &marker, policy)?;
     let (state, record) = profile::writer_state(&marker, &baseline)?;
-    if active_package(&baseline, &state, &record, APPROVED).is_some_and(|p| p.commit == to.commit) {
+    if active_package(&baseline, &state, &record, APPROVED)
+        .is_some_and(|p| p.commit == advertised.commit)
+    {
+        let to = advertised;
         let (_, current) = package_selection(to)?;
-        if index > 0 {
-            let intent = grant(&baseline, &APPROVED[index - 1], to, "updating");
+        if state == WriterState::Updated {
+            let (from, _) =
+                recorded_edge(&baseline, &record, "ready", APPROVED).ok_or_else(invalid)?;
+            let intent = grant(&baseline, from, to, "updating");
             witness(&marker, to, &intent, current, origin.installation())?;
             if read_receipt(&marker, &format!("intent-{}.json", to.commit))? != intent {
                 return Err(invalid());
@@ -252,26 +300,27 @@ pub(super) fn run() -> io::Result<()> {
             "Already verified {REF} at {} for the imported profile.",
             to.commit
         );
-        return Ok(());
+        return Ok(true);
     }
     drop(lease);
-    let from = index
-        .checked_sub(1)
-        .map(|i| &APPROVED[i])
-        .ok_or_else(invalid)?;
     let (marker, writer) = profile::locked_marker(&donor.dir, CONFIG, true)?;
-    if original(&donor, &marker, &policy)? != baseline {
+    if original(donor, &marker, policy)? != baseline {
         return Err(invalid());
     }
     let (state, record) = profile::writer_state(&marker, &baseline)?;
-    let intent = grant(&baseline, from, to, "updating");
-    let pending = matches!(state, WriterState::Updating) && record == intent;
-    if !pending
-        && !active_package(&baseline, &state, &record, APPROVED)
-            .is_some_and(|p| p.commit == from.commit)
-    {
-        return Err(invalid());
+    let pending = state == WriterState::Updating;
+    let (from, to) = if pending {
+        recorded_edge(&baseline, &record, "updating", &APPROVED[..=index])
+    } else {
+        active_package(&baseline, &state, &record, &APPROVED[..index])
+            .map(|from| (from, advertised))
     }
+    .ok_or_else(invalid)?;
+    let latest = to.commit == advertised.commit;
+    if !latest {
+        origin.verify_historical(to.commit)?;
+    }
+    let intent = grant(&baseline, from, to, "updating");
     let installed = info("--show-commit")?;
     // On a recovered transaction, the former deployment may already have
     // been collected. Its file identity was sealed before writer revocation.
@@ -330,8 +379,11 @@ pub(super) fn run() -> io::Result<()> {
     };
     let (_, current) = package_selection(to)?;
     witness(&marker, to, &intent, current, origin.installation())?;
-    origin.verify_ref(to.commit)?;
-    if original(&donor, &marker, &policy)? != baseline || package_selection(to)?.1 != current {
+    origin.verify_ref(advertised.commit)?;
+    if !latest {
+        origin.verify_historical(to.commit)?;
+    }
+    if original(donor, &marker, policy)? != baseline || package_selection(to)?.1 != current {
         return Err(invalid());
     }
     donor.sync_visible(&marker, CONFIG)?;
@@ -345,17 +397,42 @@ pub(super) fn run() -> io::Result<()> {
     )?;
     donor.sync_visible(&marker, CONFIG)?;
     drop(prior_guard);
-    println!(
-        "Updated {REF} to {}. The installed desktop can reopen the imported profile.",
-        to.commit
-    );
-    Ok(())
+    if latest {
+        println!(
+            "Updated {REF} to {}. The installed desktop can reopen the imported profile.",
+            to.commit
+        );
+    }
+    Ok(latest)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     const NEXT: Package = APPROVED[1];
+
+    #[test]
+    fn authenticate_the_actual_predecessor_when_updating_across_releases() {
+        let last = Package {
+            commit: "third",
+            ..NEXT
+        };
+        let releases = [PROFILE_PACKAGE, NEXT, last];
+        let original = json!({"generation":"profile", "sourcePolicy":"signed",
+            "successor": PROFILE_PACKAGE.commit, "workerSha256": PROFILE_PACKAGE.images[1].1});
+        for from in &releases[..2] {
+            let ready = grant(&original, from, &last, "ready");
+            let (source, target) = recorded_edge(&original, &ready, "ready", &releases).unwrap();
+            assert_eq!((source.commit, target.commit), (from.commit, last.commit));
+            assert!(recorded_edge(&original, &ready, "updating", &releases).is_none());
+            assert!(recorded_edge(&original, &ready, "ready", &releases[..2]).is_none());
+            let mut changed = ready;
+            changed["generation"] = json!("another profile");
+            assert!(recorded_edge(&original, &changed, "ready", &releases).is_none());
+        }
+        let backwards = grant(&original, &last, &NEXT, "updating");
+        assert!(recorded_edge(&original, &backwards, "updating", &releases).is_none());
+    }
 
     #[test]
     fn redeployed_predecessor_replaces_only_an_unused_verified_witness() {
