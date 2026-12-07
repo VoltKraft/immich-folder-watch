@@ -152,6 +152,11 @@ def verify_profile(result):
     digest = result['shippingFiles']['config.yaml'][1]
     assert guard['held'] == guard['heldAfterDowngrade'] == {'Read':32,'Write':32,'sha256':digest}
     assert guard['released'] == {'Read':0,'Write':0,'sha256':digest}
+    retained = guard['retainedWpf']
+    assert retained['sha256'] == WPF and retained['uploadCountBefore'] == retained['uploadCountAfter'] == 1
+    assert retained['sharing'] == guard['held'] and retained['pid'] == retained['quit']['pid']
+    assert retained['hwnd'] == retained['quit']['root'] and 'nativeMouseClick' in retained['quit']['interaction']
+    assert PureWindowsPath(retained['app']).parts[-2:] == ('retained-wpf','ImmichFolderWatch.exe')
     assert guard['downgrade']['exitCode'] == 1603 and guard['downgrade']['productStates'] == [-1,5]
     assert guard['downgrade']['files'] == result['stages']['commit']['files'] and guard['downgrade']['detected']
     assert g['reinstall']['afterRemoval'] == [-1,-1] and g['reinstall']['productStates'] == [5,-1]

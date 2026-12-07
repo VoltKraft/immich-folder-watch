@@ -3,19 +3,25 @@
 param([Parameter(Mandatory)][int]$ProcessId,
       [Parameter(Mandatory)][long]$Created,
       [Parameter(Mandatory)][string]$Evidence,
-      [switch]$FreshDesktop)
+      [switch]$FreshDesktop,
+      [switch]$RetainedAppHost)
 $ErrorActionPreference = 'Stop'
 $process = [Diagnostics.Process]::GetProcessById($ProcessId)
 $null = $process.SafeHandle
 try {
     $account = if ($FreshDesktop) { 'IFW-DESKTOP-QA\ifw-ui' } else { 'IFW-QA25\ifw-test' }
     $id = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $appHost = 'C:\Program Files\Immich Folder Watch\bin\ImmichFolderWatch.exe'
+    if ($RetainedAppHost) {
+        if (-not $FreshDesktop) { throw 'The retained apphost belongs to the fresh cutover guest.' }
+        $appHost = Join-Path $env:LOCALAPPDATA 'IFW-QA\portable-import-test\retained-wpf\ImmichFolderWatch.exe'
+    }
     if ($id.Name -ine $account -or [Security.Principal.WindowsPrincipal]::new($id).IsInRole(
             [Security.Principal.WindowsBuiltInRole]::Administrator) -or
         $process.SessionId -eq 0 -or (-not $FreshDesktop -and $env:SESSIONNAME -ine 'Console') -or $process.HasExited -or
         $process.SessionId -ne [Diagnostics.Process]::GetCurrentProcess().SessionId -or
         $process.StartTime.ToUniversalTime().ToFileTimeUtc() -ne $Created -or
-        $process.MainModule.FileName -ine 'C:\Program Files\Immich Folder Watch\bin\ImmichFolderWatch.exe' -or
+        $process.MainModule.FileName -ine $appHost -or
         (Get-FileHash $process.MainModule.FileName).Hash -ine 'b8354424bd6c6eba133bb7939ce0de42afbe234bcbb77853b30c25dd645f8675') {
         throw 'Expected the original installed WPF process in the synthetic console.'
     }

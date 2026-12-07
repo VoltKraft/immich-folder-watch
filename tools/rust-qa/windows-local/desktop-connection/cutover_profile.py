@@ -56,12 +56,55 @@ def open_donor(held, expected):
     return result
 
 
-def guarded_visit(editor, desktop, stage, clock, config_sha):
+def retained_wpf(server, rows, cfg_sha):
+    seen = {}
+    def observe(proc):
+        script = """
+        Add-Type -AssemblyName UIAutomationClient
+        $p=Get-Process -Id ([int]$env:IFW_TEST_WPF_PID)
+        $until=(Get-Date).AddSeconds(24)
+        $msg=$null
+        do {
+            $p.Refresh()
+            if($p.HasExited){throw 'The retained WPF desktop exited before observation.'}
+            if($p.MainWindowHandle -ne 0){
+                $root=[Windows.Automation.AutomationElement]::FromHandle($p.MainWindowHandle)
+                $items=$root.FindAll([Windows.Automation.TreeScope]::Descendants,
+                                    [Windows.Automation.Condition]::TrueCondition)
+                foreach($item in $items){
+                    $v=$item.Current
+                    if($v.ProcessId -eq $p.Id -and -not $v.IsOffscreen -and $v.Name -and
+                      ($v.Name.StartsWith('The existing configuration could not be loaded') -or
+                       $v.Name.StartsWith('Die bestehende Konfiguration konnte nicht geladen werden'))){
+                        $msg=$v.Name
+                        break
+                    }
+                }
+            }
+            if(-not $msg){Start-Sleep -Milliseconds 200}
+        } until($msg -or (Get-Date) -ge $until)
+        if($p.MainWindowHandle -eq 0){throw 'The retained WPF desktop did not open its own window.'}
+        @{pid=$p.Id;hwnd=$p.MainWindowHandle.ToInt64();app=$p.Path;defaultGuidance=$msg}|ConvertTo-Json -Compress
+        """
+        seen.update(WPF['WINDOWS']['run_ps'](script, env=dict(os.environ, IFW_TEST_WPF_PID=str(proc.pid))))
+        seen['sharing'] = open_donor(True, cfg_sha)
+    def held_rows():
+        return WPF['rows'](DEST/'active', stopped=False) == rows
+    visits = len(server.uploads)
+    quit = WPF['wpf_visit'](server, [GUIDED['NEW']], held_rows, fresh=True, after_start=observe, retained=True)
+    assert quit['pid'] == seen['pid'] and quit['root'] == seen['hwnd']
+    assert Path(seen['app']) == WPF['AREA']/'retained-wpf'/WPF['APP'].name and not WPF['APP'].exists()
+    assert len(server.uploads) == visits and WPF['digest'](Path(seen['app'])) == WPF['WPF_HASH']
+    return dict(**seen, quit=quit, sha256=WPF['WPF_HASH'], uploadCountBefore=visits, uploadCountAfter=len(server.uploads))
+
+
+def guarded_visit(editor, desktop, stage, clock, config_sha, server, rows):
     with subprocess.Popen([editor], cwd=editor.parent) as proc:
         try:
             session = desktop['powershell']('inspect', editor, DEST, proc.pid, clock=clock, unchanged=2)
             assert Path(session['worker']) == editor.with_name('immich-folder-watch-worker.exe')
             before = open_donor(True, config_sha)
+            retained = retained_wpf(server, rows, config_sha)
             downgrade = stage('downgrade')
             assert proc.poll() is None
             after = open_donor(True, config_sha)
@@ -71,7 +114,7 @@ def guarded_visit(editor, desktop, stage, clock, config_sha):
             if proc.poll() is None:
                 proc.terminate()
     return dict(session=ended, held=before, heldAfterDowngrade=after, released=open_donor(False, config_sha),
-                downgrade=downgrade)
+                downgrade=downgrade, retainedWpf=retained)
 
 
 def preserved(directory):
@@ -117,7 +160,7 @@ def trial(editor, previous, desktop, stage):
         assert visits[0]['pid'] != visits[1]['pid'] and server.uploads == [GUIDED['NEW']]
         binding = WPF['digest'](GUIDED['CLAIM'])
         assert all(binding in v['watcher']['command'] for v in visits)
-        guard = guarded_visit(editor, desktop, stage, clock, cfg_sha)
+        guard = guarded_visit(editor, desktop, stage, clock, cfg_sha, server, rows)
         assert WPF['rows'](active, stopped=True) == rows and GUIDED['photo'](GUIDED['PHOTO']) == photo
         *_, sealed = command(worker, '--profile', DEST, 'export-for-dotnet')
         exported = sealed['dotnetExport']

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import platform
 import runpy
+import shutil
 import subprocess
 
 
@@ -74,6 +75,9 @@ def previous_sessions(*, installed_profile=False):
     control = {}
     if installed_profile:
         fixture = runpy.run_path(str(HERE/'cutover_profile.py'))
+        retained = WPF['AREA']/'retained-wpf'
+        shutil.copytree(WPF['APP'].parent, retained)
+        assert WPF['digest'](retained/WPF['APP'].name) == WPF['WPF_HASH']
         invoke = fixture['command']
         portable = HERE/'app/immich-folder-watch-worker.exe'
         selection, = invoke(portable, 'select-profile', '--offer-import')

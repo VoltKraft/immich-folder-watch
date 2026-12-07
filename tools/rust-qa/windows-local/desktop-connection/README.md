@@ -244,8 +244,9 @@ python3 -B tools/rust-qa/windows-local/desktop-connection/install.py \
   --portable-update-from "$previous_zip" "$previous_receipt" "$vc_redist_x64"
 ```
 
-Use the archived `5fae0a1` ZIP, the signed offline runtime below and the private
-Immich peer above. The editor enables its original shortcut, then the observer
+Use the archived `8c1996c` ZIP for an update from the previous verified
+portable desktop. The earlier `5fae0a1` control is also supported. Use the
+signed offline runtime below and the private Immich peer above. The editor enables its original shortcut, then the observer
 opens the new program while the original still runs. For a second comparison,
 it closes the old program, restores the original shortcut bytes, moves the old
 folder away and opens the new version. The first launch through the updated
@@ -678,6 +679,9 @@ A copied worker at an unregistered path must refuse the same offered import.
 During a further ordinary launch the observer opens the original configuration
 with the access and sharing modes used by .NET readers and writers. Both must
 report a sharing violation. A share-compatible reader hashes the original.
+The standard user also opens an intact second copy of the retired WPF apphost
+and quits it through its own tray menu. The receipt records the window, any
+visible configuration-read warning, both sharing checks and the upload count.
 The fixed provisioning task then tries to install the older release and
 records the successor found by the Windows Installer downgrade check. After
 Quit, both nontruncating test opens must succeed.

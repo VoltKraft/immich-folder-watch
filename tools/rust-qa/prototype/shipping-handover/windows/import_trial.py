@@ -76,9 +76,10 @@ def peer(port, identifier, *, handler=None):
             thread.join()
 
 
-def wpf_visit(server, expected, verified, *, fresh=False, after_start=None):
-    assert digest(APP) == WPF_HASH
-    process = subprocess.Popen([APP], cwd=APP.parent)
+def wpf_visit(server, expected, verified, *, fresh=False, after_start=None, retained=False):
+    program = AREA/'retained-wpf'/APP.name if retained else APP
+    assert digest(program) == WPF_HASH and (not retained or fresh)
+    process = subprocess.Popen([program], cwd=program.parent)
     receipt = AREA / f'wpf-quit-{process.pid}.json'
     try:
         if after_start is not None:
@@ -110,7 +111,7 @@ def wpf_visit(server, expected, verified, *, fresh=False, after_start=None):
         completed = subprocess.run([AREA / 'powershell/pwsh.exe', '-NoProfile', '-NonInteractive', '-STA',
                                     '-ExecutionPolicy', 'RemoteSigned', '-File', quit_script,
                                     '-ProcessId', str(process.pid), '-Created', str(born), '-Evidence', receipt,
-                                    *(['-FreshDesktop'] if fresh else [])],
+                                    *(['-FreshDesktop'] if fresh else []), *(['-RetainedAppHost'] if retained else [])],
                                    capture_output=True, text=True, timeout=50)
         if completed.returncode:
             raise RuntimeError(completed.stderr[-1800:])
