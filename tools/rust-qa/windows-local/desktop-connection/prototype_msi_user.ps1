@@ -17,7 +17,11 @@ if ($env:COMPUTERNAME -ine 'IFW-DESKTOP-QA' -or $env:USERNAME -ine 'ifw-ui' -or 
 }
 $shells = @(Get-Process explorer | Where-Object SessionId -eq $session)
 if ($shells.Count -ne 1) {throw 'Expected one Explorer shell in the test session.'}
-$link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) 'Immich Folder Watch Rust Prototype.lnk'
+$linkName = 'Immich Folder Watch Rust Prototype.lnk'
+if ((Split-Path (Split-Path $Editor -Parent) -Leaf) -eq 'Immich Folder Watch Rust Successor') {
+    $linkName = 'Immich Folder Watch Rust Successor.lnk'
+}
+$link = Join-Path ([Environment]::GetFolderPath('CommonPrograms')) $linkName
 if ($Action -eq 'identity') {
     @{explorerPid=$shells[0].Id;userSid=$identity.User.Value;session=$session;shortcut=$link} | ConvertTo-Json -Compress
     return

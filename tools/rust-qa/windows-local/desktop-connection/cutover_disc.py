@@ -27,7 +27,7 @@ def check_package(checksum, installed_profile):
     return packages[checksum][1]
 
 
-def stage(root, seed, package, client_archive, sdk, extension, shipping, *, installed_profile=False):
+def stage(root, seed, package, client_archive, sdk, extension, shipping, *, installed_profile=False, minor_update=None):
     checksum = SHA(package)
     revision = check_package(checksum, installed_profile)
     origin = json.loads(client_archive.with_name('origin.json').read_bytes())
@@ -50,6 +50,28 @@ def stage(root, seed, package, client_archive, sdk, extension, shipping, *, inst
         shutil.copyfile(source, dest)
         if name in expected and SHA(dest) != expected[name]:
             raise ValueError(f'Unexpected cutover input {name}')
+    minor = {}
+    if minor_update:
+        target, archived = minor_update
+        pins = runpy.run_path(str(BUILDER/'build.py'))['MINOR_PACKAGES']
+        target_hash = SHA(target)
+        if target_hash not in pins or not installed_profile:
+            raise ValueError('Expected the verified 3.0.6 target package and a guarded 3.0.5 source.')
+        old = archived/'build.json'
+        if SHA(old) != '33c94cfaaa379019e065a9614f7e73c7058435d5f37e970662bfd7cacb21be83':
+            raise ValueError('The installed profile requires its archived 3.0.5 MSI receipt.')
+        facts = json.loads(old.read_bytes())
+        if (facts['archiveSha256'] != checksum or SHA(archived/'prototype.msi') != facts['sha256']
+                or SHA(archived/UPGRADE) != facts['client']['sealedSha256']
+                or facts['client']['unsealedSha256'] != origin['sha256']):
+            raise ValueError('The original MSI, client or portable archive differs from the original guest.')
+        for name in ('prototype.msi', UPGRADE, 'build.json', 'wix-1.log', 'wix-2.log'):
+            shutil.copyfile(archived/name, directory/('prior-'+name))
+        shutil.copyfile(target, directory/'minor.zip')
+        shutil.copyfile(BUILDER/'RustMinorUpdate.wxs', directory/'RustMinorUpdate.wxs')
+        shutil.copyfile(HERE/'cutover_minor_system.py', directory/'cutover_minor_system.py')
+        minor['minorUpdate'] = dict(sourceMsiSha256=facts['sha256'], sourcePackageCode=facts['packageCode'],
+                                    targetArchiveSha256=target_hash, targetRevision=pins[target_hash][1])
     with zipfile.ZipFile(client_archive) as source:
         if sorted(source.namelist()) != sorted((UPGRADE, 'build.json')):
             raise ValueError('Unexpected compiler ZIP members')
@@ -63,7 +85,7 @@ def stage(root, seed, package, client_archive, sdk, extension, shipping, *, inst
     SUPPORT['create_evidence_disk'](root, directory)
     return dict(clientRevision=info['revision'], compilerArchiveSha256=origin['archiveSha256'],
                 compilerRun=origin['run'], compilerArtifact=origin['artifact'],
-                files={x.name: SHA(x) for x in directory.iterdir()})
+                files={x.name: SHA(x) for x in directory.iterdir()}, **minor)
 
 
 def observers(job):
@@ -80,7 +102,7 @@ def observers(job):
                     files[helper.name] = SHA(helper)
                 return files
     files = {}
-    local = ('prototype_msi_user.ps1', 'prototype_msi_user.py', 'cutover_user.py', 'cutover_profile.py')
+    local = ('prototype_msi_user.ps1', 'prototype_msi_user.py', 'cutover_user.py', 'cutover_profile.py', 'cutover_minor_user.py')
     for src, name in [(HERE/n,n) for n in local] + [
         (REPO/'tools/rust-qa/prototype/shipping-handover/windows/launch_controls.ps1','launch_controls.ps1')]:
         shutil.copyfile(src, job/name)
@@ -162,13 +184,17 @@ def verify_profile(result):
     assert g['reinstall']['afterRemoval'] == [-1,-1] and g['reinstall']['productStates'] == [5,-1]
     assert g['reinstall']['image']['sha256'] == WPF and g['reinstall']['releaseSha256'] == WPF_MSI
     assert g['exported']['configSha256'] == digest and PureWindowsPath(g['exported']['directory']).parent == dest
+    if 'minorUpdate' in g:
+        verifier = runpy.run_path(str(HERE/'cutover_minor_verify.py'))
+        rows = verifier['profile_after_update'](g)
+        assert g['exported']['lastSuccessfulSync'] == verifier['account_clock'](rows)
     visit = g['returnedWpf']
     reopened = g['reopenedWpf']
     assert visit['before'] == rows and visit['after'] == reopened['before'] == reopened['after'] and not reopened['uploads']
     witness = hashlib.sha256(b'third original uploaded only by the reinstalled .NET worker\n').hexdigest()
     assert visit['uploads'] == [witness] and visit['after']['sync_entries'][:-1] == rows['sync_entries']
     assert visit['after']['sync_entries'][-1]['asset_id'] == 'after-return-id'
-    assert visit['after']['sync_account_status'][0]['last_successful_sync_utc'] > g['nextClock']
+    assert visit['after']['sync_account_status'][0]['last_successful_sync_utc'] > rows['sync_account_status'][0]['last_successful_sync_utc']
     assert (visit['ui']['pid'], visit['ui']['created']) != (reopened['ui']['pid'], reopened['ui']['created'])
     for session in (visit['ui'], reopened['ui']):
         assert session['visibleClock']['text'] == session['visibleClock']['expected']
@@ -185,6 +211,9 @@ def retrieve(root, out, required):
              'candidate/wix-1.log','candidate/wix-2.log',*(v+'.json' for v in STAGES)]
     if json.loads((out/'inputs.json').read_bytes()).get('installedProfile'):
         results.extend(('downgrade.json','downgrade.log','return.json','successor-uninstall.log','shipping-return.log'))
+    if json.loads((out/'inputs.json').read_bytes())['cutoverInputs'].get('minorUpdate'):
+        results.extend('minor/'+n for n in ('build.json','prototype.msi','wix-1.log','wix-2.log'))
+        results.extend('minor-'+stage+ext for stage in ('active','rollback','update') for ext in ('.log','.json'))
     failures=[]
     for name in [*results, 'error.txt', 'rollback.log', 'rollback-unconfirmed.log']:
         p=dest/name
@@ -230,6 +259,11 @@ def verify_installer(out):
         assert (dest/'rollback.log').is_file()
     assert rollback['verboseLog'] or rollback['rollbackEvents']
     SUPPORT['read_cabinet'](dest/'candidate/prototype.msi',build['files'])
+    minor_update = 'minorUpdate' in inputs['cutoverInputs']
+    assert minor_update == ('minorUpdate' in native.get('guardedImport', {}))
+    if minor_update:
+        verifier = runpy.run_path(str(HERE/'cutover_minor_verify.py'))
+        verifier['verify_installer'](dest, inputs, native, build, SHA, SUPPORT['read_cabinet'])
 
 
 def verify_trial(out):
@@ -258,6 +292,10 @@ def verify_trial(out):
     if inputs.get('installedProfile'):
         receipts.extend(out/'installer'/name for name in ('downgrade.json','downgrade.log','return.json',
                                                            'successor-uninstall.log','shipping-return.log'))
+    if 'minorUpdate' in inputs['cutoverInputs']:
+        minor = runpy.run_path(str(HERE/'cutover_minor_verify.py'))
+        receipts.extend(out/'installer'/(stage + suffix) for stage, _ in minor['STAGES'] for suffix in ('.json', '.log'))
+        receipts.extend(out/'installer/minor'/name for name in ('build.json','prototype.msi','wix-1.log','wix-2.log'))
     verified = dict(client=build['client'], revision=inputs['revision'], candidateSha256=build['sha256'],
                     compilerArchiveSha256=inputs['cutoverInputs']['compilerArchiveSha256'], originalMsiSha256=WPF_MSI,
                     originalImage=result['stages']['rollback']['after'], guestRamMiB=ram, guestSlotAvailable=True,

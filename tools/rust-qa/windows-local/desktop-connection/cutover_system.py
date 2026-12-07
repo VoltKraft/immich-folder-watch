@@ -170,6 +170,8 @@ def return_to_shipping(released, build, volume):
     assert code == 1603 and matches and states() == [-1, 5] and not WPF.exists() and installed == build['files']
     S['protected_result']('downgrade', dict(actorSid='S-1-5-18', stage='downgrade', exitCode=code,
                           detected=matches, productStates=states(), oldFilePresent=False, files=installed), volume)
+    if (HERE/'minor.zip').is_file():
+        runpy.run_path(str(HERE/'cutover_minor_system.py'))['update'](HERE, STATE, volume, SUCCESSOR, build, S)
     S['wait_file'](Path('C:/ifw-ui/msi-return.request'))
     removal = STATE/'successor-uninstall.log'
     code = subprocess.run([SYSTEM/'msiexec.exe','/x',NEW_CODE,'/qn','/norestart','/l*v',removal],
@@ -207,8 +209,15 @@ def run(volume):
             HERE/'util.nupkg',candidate,'--shipping-successor','--client',HERE/CLIENT,
             '--compiler-receipt',HERE/'client-build.json']
     try:
-        with log.open('wb') as stream:
-            subprocess.run(args,cwd=STATE,stdout=stream,stderr=subprocess.STDOUT,timeout=850,check=True)
+        if (HERE/'minor.zip').is_file():
+            candidate.mkdir()
+            for name in ('prototype.msi',CLIENT,'build.json','wix-1.log','wix-2.log'):
+                shutil.copyfile(HERE/('prior-'+name), candidate/name)
+            log.write_text('Using the archived 3.0.5 MSI and its original build receipt.\n', encoding='ascii')
+            runpy.run_path(str(HERE/'cutover_minor_system.py'))['build_target'](HERE, STATE, volume)
+        else:
+            with log.open('wb') as stream:
+                subprocess.run(args,cwd=STATE,stdout=stream,stderr=subprocess.STDOUT,timeout=850,check=True)
     finally:
         shutil.copyfile(log,volume/log.name)
         for name in ('prototype.msi',CLIENT,'build.json','wix-1.log','wix-2.log'):

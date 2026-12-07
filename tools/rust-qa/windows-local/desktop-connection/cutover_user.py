@@ -19,7 +19,7 @@ STATE = Path('C:/ifw-runtime/msi-state')
 
 def stage(name):
     codes = {'install': 0, 'mismatch': 1, 'active': 1, 'rollback': 1603, 'commit': 0,
-             'downgrade': 1603, 'return': 0}
+             'downgrade': 1603, 'return': 0, 'minor-active': 1603, 'minor-rollback': 1603, 'minor-update': 0}
     return DESKTOP['admin_stage'](name, WORK, STATE, expected_exit=codes[name])
 
 

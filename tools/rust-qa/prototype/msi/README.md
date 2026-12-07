@@ -144,3 +144,36 @@ exclusion is provided by the native client's held image handle. A direct
 `msiexec` invocation supplying the trial property is outside the guarded
 path. Direct writable adoption of the shipping profile still requires
 post-commit writer admission.
+
+## Update the installed Rust successor with its imported WPF profile
+
+The private x64 minor update installs the `585aef44` program files as
+version 3.0.6. Windows Installer retains the 3.0.5 ProductCode, component
+GUIDs, Start menu shortcut and installation directory. The package checks
+the installed machine product and its registered version. For this trial
+the source is the archived 3.0.5 MSI built from `e3342ff6`.
+
+Put the two WiX templates `RustMinorUpdate.wxs` and `Prototype.wxs`
+beside the builder. With the verified x64 ZIP and the same offline WiX
+inputs, run the following in the dedicated test account's elevated build
+environment.
+
+```powershell
+python.exe -IB build.py next.zip wix.nupkg util.nupkg C:\IFW-MsiBuild\next --minor-update
+msiexec.exe /i C:\IFW-MsiBuild\next\prototype.msi REINSTALL=ALL REINSTALLMODE=vamus /qn /norestart /l*v C:\IFW-MsiBuild\minor-update.log
+```
+
+Quit the desktop from its tray before updating. This invocation recaches
+the new MSI and replaces all eleven package-owned files, including its
+unversioned payloads. Windows Installer registers the new PackageCode and
+product version. The package contains no actions targeting the per-user
+profile, watched folders or original WPF data. [Windows Installer reinstall modes](https://learn.microsoft.com/en-us/windows/win32/msi/reinstallmode).
+
+For the native trial, add `--minor-update NEXT_ZIP ARCHIVED_MSI_DIRECTORY`
+to the local `--installed-profile` invocation. Supply the original
+`windows-installed-profile/installer/candidate` directory for the second
+argument. The standard account first transfers a photo under 3.0.5 using
+its imported WPF profile. The observer keeps a background watcher open
+during one installer call, then checks a requested rollback, a completed
+update and the next transfer under 3.0.6. It opens the exported history
+in WPF and checks another transfer and restart. [Local Windows test](../../windows-local/desktop-connection/README.md#installing-and-updating-the-private-x64-prototype-msi).
