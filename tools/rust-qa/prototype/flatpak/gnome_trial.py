@@ -88,7 +88,14 @@ def run(args):
     observer.write_bytes(Path(__file__).read_bytes())
     # Freeze this observation even if other QA work continues in the checkout.
     cmd.extend(['--ro-bind', str(observer), '/app/prototype/flatpak/gnome_trial.py'])
-    write(output/'inputs.json', dict(runtime=pins, bundles=bundles, mode=args.mode, patchedDocuments=portal, observer=sha(observer)))
+    sources = {}
+    if args.mode.startswith('login-'):
+        helper = output/'login_profiles.py'
+        helper.write_bytes((HERE/helper.name).read_bytes())
+        sources[helper.name] = sha(helper)
+        cmd.extend(['--ro-bind',str(helper),'/app/prototype/flatpak/'+helper.name])
+    write(output/'inputs.json', dict(runtime=pins, bundles=bundles, mode=args.mode, patchedDocuments=portal,
+                                   observer=sha(observer), helpers=sources))
     cmd += ['--unsetenv', 'DISPLAY', '--unsetenv', 'DBUS_SESSION_BUS_ADDRESS', '--dir', str(RUNTIME_DIR),
             '--setenv', 'XDG_RUNTIME_DIR', str(RUNTIME_DIR), '--setenv', 'FLATPAK_SYSTEM_DIR', str(SYSTEM),
             '--setenv', 'FLATPAK_USER_DIR', '/tmp/home/.local/share/flatpak',
@@ -97,7 +104,7 @@ def run(args):
             '--setenv', 'NO_PROXY', '127.0.0.1,localhost', '--chdir', '/tmp', '--', 'dbus-run-session', '--',
             '/usr/bin/python3', '-B', '/app/prototype/flatpak/gnome_trial.py', '--inside']
     server = nullcontext((None, None))
-    if args.mode in ('update', 'single-folder'):
+    if args.mode in ('update', 'single-folder', 'login-control', 'login-profiles'):
         # The isolated server uses its own Docker network. Share network only for this case.
         cmd.insert(cmd.index('--die-with-parent'), '--share-net')
         server = disposable_server(low_memory=True)
@@ -188,7 +195,7 @@ def bus_names():
     return [n for n in names if n.startswith(APP+'.Prototype.p')]
 
 
-def control(name, roles, *, pattern=False):
+def control(name, roles, *, pattern=False, application=None):
     import gi
     gi.require_version('Atspi', '2.0')
     from gi.repository import Atspi, GLib
@@ -206,6 +213,8 @@ def control(name, roles, *, pattern=False):
                 if node is None:
                     continue
                 node.clear_cache()
+                if application and node.get_role() == Atspi.Role.APPLICATION and node.app.bus_name != application:
+                    continue
                 matched = re.fullmatch(name, node.get_name() or '') if pattern else node.get_name() == name
                 if matched and node.get_role_name() in roles:
                     return node
@@ -480,15 +489,21 @@ def inside(ip):
             bus = Gio.bus_get_sync(Gio.BusType.SESSION)
             report['bus'] = start_launch_bus(stack,bus)
             os.environ['DBUS_SYSTEM_BUS_ADDRESS'] = LAUNCH_BUS
-            if pins['mode'] in ('update', 'single-folder'):
+            if pins['mode'] in ('update', 'single-folder', 'login-control', 'login-profiles'):
                 command(['gdbus','call','--session','--dest','org.a11y.Bus','--object-path','/org/a11y/bus',
                          '--method','org.freedesktop.DBus.Properties.Set','org.a11y.Status','IsEnabled','<true>'])
+            if pins['mode'] in ('login-control', 'login-profiles'):
+                # Activate the portal on this session's own Wayland display.
+                command(['dbus-update-activation-environment', 'WAYLAND_DISPLAY', 'XDG_CURRENT_DESKTOP'])
             media = Path('/tmp/isolated camera')
             media.mkdir()
             grant = grant_directory(media)
             report['directoryGrant'] = str(grant)
             if pins['bundles']:
                 report['first'] = install(0)
+            if pins['mode'] in ('login-control', 'login-profiles'):
+                from login_profiles import trial
+                trial(report, ip)
             if pins['mode'] == 'denied':
                 p = subprocess.run(['flatpak','run','--user',REF], text=True, capture_output=True, timeout=20)
                 report['firstLaunch'] = dict(exit=p.returncode, log=p.stderr.strip())
@@ -517,11 +532,11 @@ if __name__ == '__main__':
         inside(sys.argv[2] if len(sys.argv)>2 else None)
     else:
         parser = argparse.ArgumentParser(description=__doc__)
-        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder'), required=True)
+        parser.add_argument('--mode', choices=('preflight','denied','update','single-folder','login-control','login-profiles'), required=True)
         parser.add_argument('--patched-documents', type=Path, help='bind the qualified flock-capable portal only inside the private desktop')
         parser.add_argument('--output', type=Path, required=True)
         parser.add_argument('bundles', nargs='*', type=Path)
         args = parser.parse_args()
-        if len(args.bundles) != {'preflight':0,'denied':1,'update':2, 'single-folder':1}[args.mode]:
-            parser.error('Supply zero bundles for preflight, one for denied, or old and new for update')
+        if len(args.bundles) != {'preflight':0,'denied':1,'update':2, 'single-folder':1, 'login-control':1, 'login-profiles':2}[args.mode]:
+            parser.error('Supply one control bundle, or the two successive bundles for an update')
         run(args)
