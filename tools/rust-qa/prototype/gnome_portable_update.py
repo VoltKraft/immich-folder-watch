@@ -51,7 +51,8 @@ def extract(archive, directory):
 
 
 def selected_flags(args):
-    flags = ('old_running', 'separate', 'reference', 'remove_old', 'config_link', 'special_paths', 'check_refused_path')
+    flags = ('old_running', 'separate', 'reference', 'remove_old', 'config_link', 'special_paths',
+             'literal_paths', 'check_refused_path')
     return ['--' + name.replace('_', '-') for name in flags if getattr(args, name)]
 
 
@@ -101,6 +102,8 @@ def run(args):
         work = Path(tmp)
         old, old_build = extract(args.archives[0], work/'Old portable version')
         new_folder = 'Aktualisiert "50%=Größe"' if args.special_paths else 'Updated portable version'
+        if args.literal_paths:
+            new_folder += r' \x61 $HOME `Fotos`'
         new, new_build = extract(args.archives[1], work/new_folder)
         assert args.reference == (old_build['revision'] == new_build['revision'])
         env = {k: v for k, v in os.environ.items() if not k.lower().endswith('_proxy') and k not in
@@ -124,6 +127,8 @@ def run(args):
         default = Path(json.loads(subprocess.check_output([worker, 'select-profile'], env=env))['path'])
         assert default.is_relative_to(work)
         profile_folder = 'Bilder "25%=Größe"' if args.special_paths else 'Separate profile'
+        if args.literal_paths:
+            profile_folder += r' \x62 `Archiv` ${USER}'
         profile = work/profile_folder if args.separate else default
         if args.imported_from:
             home = Path(env['HOME'])
@@ -198,7 +203,8 @@ def run(args):
                 assert set(donor_rows) <= set(rows) and set(donor_clocks) <= set(clocks)
         assert config.is_symlink() == args.config_link
         assert config_identity == (config.lstat().st_ino, config.stat().st_ino)
-        report = dict(specialPaths=args.special_paths, symlinkedConfigHome=args.config_link, configHomeInodes=config_identity,
+        report = dict(specialPaths=args.special_paths, literalPaths=args.literal_paths,
+                      symlinkedConfigHome=args.config_link, configHomeInodes=config_identity,
                       gnome=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
                       server=version, image=SERVER, previous=old_build, updated=new_build, stages=reports,
                       separateProfile=args.separate, oldFolderRemovedBeforeUpdate=args.remove_old, oldRunningDuringUpdate=args.old_running,
@@ -331,6 +337,12 @@ def session(args):
             directory, program = argv[2:4]
             assert os.path.isabs(directory) and program == './' + NAME
             argv = [str(Path(directory)/program), *argv[4:]]
+        elif argv[:2] == ['/bin/sh', '-c']:
+            # Inspect the registered data without running the script. The real
+            # GIO and systemd processes must independently confirm this selection.
+            program, profile = (os.fsdecode(bytes.fromhex(value)) for value in argv[3:5])
+            assert os.path.isabs(program) and os.path.isabs(profile)
+            argv = [program, '--background', '--profile', profile, *argv[5:]]
         return argv
 
     def button(app, log, label, roles='button'):
@@ -527,7 +539,8 @@ def session(args):
             assert state(database) == (before, clock) and initial_config == sha(profile/'active/config.yaml')
             write(output/'update.json', dict(bus=bus_id, first=initial, foregroundActivationWhileOldRunning=running,
                                             updated=current, scan=scan, originalArgv=old_argv,
-                                            updatedArgv=new_argv, previousRows=before, clock=clock, configSha256=initial_config))
+                                            updatedArgv=new_argv, desktopEntry=entry.read_text(),
+                                            previousRows=before, clock=clock, configSha256=initial_config))
         else:
             update = json.loads((output/'update.json').read_bytes())
             assert bus_id != update['bus'] and command() == update['updatedArgv']
@@ -574,7 +587,7 @@ def session(args):
                 launched = verify(handle, log, target)
                 proc = Path('/proc', str(handle.pid))
                 argv = [os.fsdecode(a) for a in (proc/'cmdline').read_bytes().rstrip(b'\0').split(b'\0')]
-                expected = command()
+                expected = [str(target), *update['originalArgv'][1:]]
                 assert (proc/'cwd'/argv[0]).samefile(expected[0]) and argv[1:] == expected[1:]
                 launched['argv'] = argv
                 assert update['first']['databaseInode'] == launched['databaseInode']
@@ -632,6 +645,7 @@ if __name__ == '__main__':
     profiles.add_argument('--separate', action='store_true', help='use a named explicit profile instead of the default profile')
     parser.add_argument('--config-link', action='store_true', help='use a symlink to the private GNOME configuration directory')
     parser.add_argument('--special-paths', action='store_true', help='move into a directory containing a percent sign, quotes, equals and non-ASCII text, with an explicit profile containing the same characters')
+    parser.add_argument('--literal-paths', action='store_true', help='also include literal backslashes, dollar signs and backticks in the program and profile directories')
     parser.add_argument('--check-refused-path', action='store_true', help='also open the update from a directory with a literal backslash, then remove and try to enable a legacy entry there')
     parser.add_argument('--old-running', action='store_true', help='also open the new executable while the previous watcher runs at login')
     parser.add_argument('--remove-old', action='store_true', help='remove the old directory before opening the update')
@@ -643,6 +657,10 @@ if __name__ == '__main__':
     arguments = parser.parse_args()
     if arguments.check_refused_path and arguments.reference:
         parser.error('--check-refused-path requires a newer package')
+    if arguments.literal_paths:
+        if arguments.check_refused_path or arguments.reference:
+            parser.error('--literal-paths checks two successful launches of the updated package')
+        arguments.special_paths = True
     if arguments.special_paths:
         if arguments.imported_from:
             parser.error('--special-paths exercises an explicit profile')

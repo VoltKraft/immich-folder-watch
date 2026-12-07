@@ -68,20 +68,6 @@ mod platform {
         portable::registered_target(bytes, profile, token)
     }
 
-    pub(super) fn check_login_paths(exe: &Path, profile: &Path) -> Result<()> {
-        // systemd's generator and GLib unescape these arguments differently.
-        // For example, a literal \x61 can select a different directory.
-        if [exe, profile].iter().any(|path| {
-            path.as_os_str()
-                .as_encoded_bytes()
-                .iter()
-                .any(|byte| matches!(byte, b'\\' | b'$' | b'`'))
-        }) {
-            return Err("GNOME login startup cannot use a backslash, dollar sign or backtick in the application or profile path.".into());
-        }
-        Ok(())
-    }
-
     pub(super) fn write_entry(
         path: &Path,
         exe: &Path,
@@ -250,10 +236,20 @@ mod platform {
         }
 
         fn argument(path: &Path) -> Result<String> {
+            Ok(quote(path_text(path)?))
+        }
+
+        fn path_text(path: &Path) -> Result<&str> {
             let value = path.to_str().ok_or("Startup paths must be valid UTF-8")?;
-            if value.chars().any(char::is_control) {
-                return Err("A startup path contains a control character".into());
+            if !path.is_absolute() || value.chars().any(char::is_control) {
+                return Err(
+                    "A startup path must be absolute and contain no control characters".into(),
+                );
             }
+            Ok(value)
+        }
+
+        fn quote(value: &str) -> String {
             let mut quoted = String::from("\"");
             for ch in value.chars() {
                 if matches!(ch, '"' | '\\' | '$' | '`') {
@@ -266,7 +262,7 @@ mod platform {
             }
             quoted.push('"');
             // Exec quoting is decoded after the desktop-entry string escapes.
-            Ok(quoted.replace('\\', "\\\\"))
+            quoted.replace('\\', "\\\\")
         }
 
         // GLib and the systemd generator locate the first Exec word before
@@ -287,6 +283,13 @@ mod platform {
             profile: &Path,
             token: Option<&str>,
         ) -> Result<String> {
+            if encoded_command::needed(exe, profile) {
+                return Ok(entry(&encoded_command::command(exe, profile)?, token));
+            }
+            legacy_contents(exe, profile, token)
+        }
+
+        fn legacy_contents(exe: &Path, profile: &Path, token: Option<&str>) -> Result<String> {
             let program = if needs_directory_argument(exe) {
                 let directory = exe.parent().ok_or("Missing startup executable directory")?;
                 format!("{ENV_CD}{} ./{EDITOR}", argument(directory)?)
@@ -297,13 +300,77 @@ mod platform {
         }
 
         fn contents(program: &str, profile: &Path, token: Option<&str>) -> Result<String> {
-            let profile = argument(profile)?;
+            Ok(entry(
+                &format!("{program} --background --profile {}", argument(profile)?),
+                token,
+            ))
+        }
+
+        fn entry(command: &str, token: Option<&str>) -> String {
             let binding = token
                 .map(|token| format!(" --expect-profile {token}"))
                 .unwrap_or_default();
-            Ok(format!(
-                "[Desktop Entry]\nType=Application\nName=Immich Folder Watch (Rust prototype)\nExec={program} --background --profile {profile}{binding}\nTerminal=false\n"
-            ))
+            format!(
+                "[Desktop Entry]\nType=Application\nName=Immich Folder Watch (Rust prototype)\nExec={command}{binding}\nTerminal=false\n"
+            )
+        }
+
+        mod encoded_command {
+            use super::{Path, PathBuf, Result, path_text, quote};
+            use std::fmt::Write;
+
+            // Both native launchers pass hex digits unchanged. Keep every filename
+            // outside shell source, including names with quotes or substitutions.
+            const DECODE_AND_EXEC: &str = r#"program=$(echo "$0" | /usr/bin/basenc --base16 -d) && profile=$(echo "$1" | /usr/bin/basenc --base16 -d) && shift && exec "$program" --background --profile "$profile" "$@""#;
+
+            pub(super) fn needed(exe: &Path, profile: &Path) -> bool {
+                [exe, profile].iter().any(|path| {
+                    path.as_os_str()
+                        .as_encoded_bytes()
+                        .iter()
+                        .any(|byte| matches!(byte, b'\\' | b'$' | b'`'))
+                })
+            }
+
+            fn prefix() -> String {
+                // systemd may pass an extra backslash before a dollar, whereas
+                // GLib strips it. A quoted dollar by itself has the same value
+                // in either case. eval receives ONLY the resulting fixed script.
+                let script = format!("eval '{}'", DECODE_AND_EXEC.replace('$', r#"'"$"'"#));
+                format!("/bin/sh -c {} ", quote(&script))
+            }
+
+            fn hex_path(path: &Path) -> Result<String> {
+                let bytes = path_text(path)?.as_bytes();
+                let mut encoded = String::with_capacity(bytes.len() * 2);
+                for byte in bytes {
+                    write!(&mut encoded, "{byte:02X}")?;
+                }
+                Ok(encoded)
+            }
+
+            pub(super) fn command(exe: &Path, profile: &Path) -> Result<String> {
+                Ok(format!(
+                    "{}{} {}",
+                    prefix(),
+                    hex_path(exe)?,
+                    hex_path(profile)?
+                ))
+            }
+
+            pub(super) fn target(exec: &str) -> Option<PathBuf> {
+                let hex = exec.strip_prefix(&prefix())?.split_once(' ')?.0;
+                if !hex.is_ascii() || !hex.len().is_multiple_of(2) {
+                    return None;
+                }
+                let bytes = (0..hex.len())
+                    .step_by(2)
+                    .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).ok())
+                    .collect::<Option<Vec<_>>>()?;
+                let path = PathBuf::from(String::from_utf8(bytes).ok()?);
+                path_text(&path).ok()?;
+                Some(path)
+            }
         }
 
         fn quoted_path(argument: &str) -> Option<PathBuf> {
@@ -339,26 +406,22 @@ mod platform {
             let Some((_, exec)) = text.split_once("\nExec=") else {
                 return Ok(None);
             };
-            let directory = exec.strip_prefix(ENV_CD);
-            let Some(path) = quoted_path(directory.unwrap_or(exec)) else {
+            let target = if exec.starts_with("/bin/sh -c ") {
+                encoded_command::target(exec)
+            } else if let Some(directory) = exec.strip_prefix(ENV_CD) {
+                quoted_path(directory).map(|p| p.join(EDITOR))
+            } else {
+                quoted_path(exec)
+            };
+            let Some(target) = target else {
                 return Ok(None);
             };
-            let target = if directory.is_some() {
-                path.join(EDITOR)
-            } else {
-                path
-            };
-            let needs_command_repair = directory.is_none() && needs_directory_argument(&target);
             for binding in [token, None] {
-                let expected = if needs_command_repair {
-                    contents(&argument(&target)?, profile, binding)?
-                } else {
-                    contents_for(&target, profile, binding)?
-                };
-                if text == expected {
+                let entries = expected_entries(&target, profile, &[binding])?;
+                if let Some(index) = entries.iter().position(|entry| entry == text) {
                     return Ok(Some(RegisteredTarget {
                         executable: target,
-                        needs_command_repair,
+                        needs_command_repair: index != 0,
                     }));
                 }
             }
@@ -374,6 +437,9 @@ mod platform {
             let mut entries = Vec::new();
             for &binding in bindings {
                 entries.push(contents_for(exe, profile, binding)?);
+                if encoded_command::needed(exe, profile) {
+                    entries.push(legacy_contents(exe, profile, binding)?);
+                }
                 if needs_directory_argument(exe) {
                     entries.push(contents(&argument(exe)?, profile, binding)?);
                 }
@@ -426,9 +492,6 @@ mod platform {
         ) -> Result<bool> {
             let entries = expected_entries(exe, profile, &[token, None])?;
             let present = matches(path, &entries)?;
-            if enabled {
-                super::check_login_paths(exe, profile)?;
-            }
             if present == enabled {
                 return Ok(enabled);
             }
@@ -502,7 +565,7 @@ mod platform {
             }
 
             #[test]
-            fn refuse_ambiguous_new_login_paths_and_allow_disabling_the_matching_older_entry() {
+            fn encode_literal_login_paths_and_recognize_the_older_registrations() {
                 let directory =
                     env::temp_dir().join(format!("ifw-login-paths-{}", std::process::id()));
                 fs::create_dir(&directory).unwrap();
@@ -517,19 +580,23 @@ mod platform {
                         let set = |enabled| set_entry(&login, exe, profile, Some(&token), enabled);
                         let entries =
                             expected_entries(exe, profile, &[Some(&token), None]).unwrap();
-                        assert!(
-                            set(true)
-                                .unwrap_err()
-                                .to_string()
-                                .contains("backslash, dollar sign or backtick")
-                        );
-                        assert!(!matches(&login, &entries).unwrap());
-                        assert_eq!(fs::read_dir(&directory).unwrap().count(), 0);
+                        assert!(set(true).unwrap());
+                        let canonical = fs::read_to_string(&login).unwrap();
+                        assert!(canonical.starts_with("[Desktop Entry]"));
+                        assert!(canonical.contains("\nExec=/bin/sh -c "));
+                        assert!(!canonical.contains(part));
+                        assert!(!set(false).unwrap());
                         for old in &entries {
                             fs::write(&login, old).unwrap();
                             assert!(matches(&login, &entries).unwrap());
-                            assert!(set(true).is_err());
-                            assert_eq!(fs::read_to_string(&login).unwrap(), *old);
+                            let target = registered_target(old.as_bytes(), profile, Some(&token))
+                                .unwrap()
+                                .unwrap();
+                            assert_eq!(&target.executable, exe);
+                            assert_eq!(
+                                target.needs_command_repair,
+                                !old.contains("\nExec=/bin/sh -c ")
+                            );
                             assert!(!set(false).unwrap());
                             assert!(!login.exists());
                         }

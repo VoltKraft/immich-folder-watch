@@ -47,8 +47,6 @@ fn update(old: &RetiredEntry, profile: &Path, token: Option<&str>, exe: &Path) -
     {
         return Ok(());
     }
-    #[cfg(target_os = "linux")]
-    platform::check_login_paths(exe, profile)?;
     if target.executable == exe && !target.needs_command_repair {
         return Ok(());
     }
@@ -555,7 +553,7 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
-    fn foreground_refuses_an_ambiguous_login_path_before_touching_the_registration() {
+    fn relocate_literal_paths_and_leave_the_new_registration_in_place_on_restart() {
         let f = Fixture::new();
         for part in ["photos\\x61", "photos$HOME", "photos`date`"] {
             let package = f.root.join(part).join("immich-folder-watch");
@@ -568,15 +566,21 @@ mod tests {
             ] {
                 f.put(from, profile, Some(&f.token));
                 let existing = f.observe();
-                let id = existing.checked(|file| Ok(file.identity())).unwrap();
-                let error = update(&existing, profile, Some(&f.token), to).unwrap_err();
+                update(&existing, profile, Some(&f.token), to).unwrap();
+                let fixed = f.observe();
+                let target = platform::registered_target(&fixed.bytes, profile, Some(&f.token))
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(target.executable, *to);
+                assert!(!target.needs_command_repair);
                 assert!(
-                    error
-                        .to_string()
-                        .contains("backslash, dollar sign or backtick")
+                    std::str::from_utf8(&fixed.bytes)
+                        .unwrap()
+                        .contains("\nExec=/bin/sh -c ")
                 );
+                let id = fixed.checked(|file| Ok(file.identity())).unwrap();
+                update(&fixed, profile, Some(&f.token), to).unwrap();
                 assert_eq!(f.observe().checked(|file| Ok(file.identity())).unwrap(), id);
-                assert_eq!(fs::read(&f.path).unwrap(), existing.bytes.as_ref());
                 f.check_clean();
             }
         }
@@ -584,9 +588,38 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
+    fn ignore_changed_encoded_commands_or_different_profile_generations() {
+        let f = Fixture::new();
+        let exe = f.root.join("photos$HOME").join("immich-folder-watch");
+        let profile = f.root.join("profile`2`");
+        f.put(&exe, &profile, Some(&f.token));
+        let canonical = fs::read_to_string(&f.path).unwrap();
+        for other in [
+            canonical.replace("/bin/sh -c", "/bin/sh -xc"),
+            canonical.replace("/usr/bin/basenc", "/tmp/basenc"),
+            canonical.replace("--expect-profile", "--profile"),
+            format!("{canonical}Hidden=true\n"),
+        ] {
+            fs::write(&f.path, &other).unwrap();
+            update(&f.observe(), &profile, Some(&f.token), &f.new).unwrap();
+            assert_eq!(fs::read_to_string(&f.path).unwrap(), other);
+        }
+        f.put(&exe, &profile, Some(&f.token));
+        for (dir, binding) in [
+            (&profile, None),
+            (&profile, Some("wrong-token")),
+            (&f.profile, Some(f.token.as_str())),
+        ] {
+            update(&f.observe(), dir, binding, &f.new).unwrap();
+            assert_eq!(fs::read_to_string(&f.path).unwrap(), canonical);
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
     fn escaped_desktop_paths_are_supported_and_custom_exec_or_hidden_flags_survive() {
         let f = Fixture::new();
-        let old = f.root.join("old\\\"`$%").join("immich-folder-watch");
+        let old = f.root.join("old\"50%=Größe").join("immich-folder-watch");
         let profile = f.root.join("escaped \" = % profile");
         f.put(&old, &profile, None);
         let canonical = fs::read_to_string(&f.path).unwrap();

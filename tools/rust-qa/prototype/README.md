@@ -510,13 +510,19 @@ XDG configuration directory and an old executable that is already gone.
 Use `--imported-from DONOR` for an existing test Flatpak profile and check
 the import token in the login command. Compare the command GNOME reads from the login entry,
 the running editor and worker paths, the saved profile and the next upload.
-Use `--special-paths --remove-old --config-link --check-refused-path` for
+Use `--special-paths --remove-old --config-link` for
 an updated directory and explicit profile containing spaces, an umlaut,
 double quotes, a percent sign and an equals sign. This run starts the
 desktop entry with GDesktopAppInfo and then starts the generated service
 through the user systemd manager. The temporary service uses the private
 GNOME environment. Check the original database and a new hidden upload
-at each launch, then compare the old login entry after the refused path.
+at each launch. To reproduce the earlier refusal at `d97ff1e`, add
+`--check-refused-path` when testing that archive.
+Use `--literal-paths --remove-old --config-link` to repeat the update with
+a literal backslash, dollar sign and backtick in both the new program path
+and the existing profile path. Use an earlier archive that could register
+this profile. Verify the running editor and worker after each background
+launch and compare the database identity, original asset IDs and upload count.
 For Windows use the [local Server 2025 trial](../windows-local/desktop-connection/README.md#updating-the-portable-directory-with-login-startup-enabled).
 
 For the default scope of Add watched folder, use
