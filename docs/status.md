@@ -55,6 +55,11 @@ relinked editor selected a folder and uploaded a 378-byte PNG to private
 Immich 3.4.2. After restarting, it found one unchanged photo and made
 zero transfers. Both instances quit normally. See
 `e2b012b/offline/relink/relink.json` and `e2b012b/checks/relinked-gnome/result.json`.
+The separate `--replacement` trial used a different local copy of the
+Wayland crate. Its independently edited protocol request appeared twice in
+the new ELF, the original editor contained zero instances and the worker
+matched the package. See `e2b012b/offline/custom-relink/verified.json` and
+`e2b012b/checks/offline-package.json` for the source and binary digests.
 
 ### Portable x64 programs at `6a25a83f`
 
@@ -175,10 +180,21 @@ The guest shut down normally. See
 
 The SYSTEM observer saw a sharing violation on the reserved installation
 directory during rollback. The optional second-session task timed out before
-signalling readiness, so the linked console launch also did not run. A
-user starting the desktop during file replacement remains an open test.
+signalling readiness, so the linked console launch also did not run in that trial.
 This result covers the package-bound client for the private 3.0.5 and 3.0.6
 MSIs. The ordinary `msiexec` path uses its existing preflight check.
+
+In the next local VM trial, the standard user opened the installed Start menu
+shortcut during the requested rollback and again during the regular update.
+Windows Installer event 1025 recorded the running editor in both transactions.
+The rollback returned 1603. The update registered 3.0.6 and returned
+3010 (restart required). The private client displayed that instruction.
+Before reboot, all eleven installed files matched the new package, the profile
+retained both asset IDs, and Windows listed no pending rename in the program
+directory. The guest then shut down normally. Opening the updated profile
+after the required reboot, the complete shortcut timings and a second
+simultaneously logged-in desktop still need a native trial.
+See `81b3af8/checks/windows-minor-shortcut-1/shortcut-restart-required.json`.
 
 On a fresh local Server 2025 x64 VM with 3 GiB RAM, the private 3.0.6
 MSI updated the 3.0.5 installation that had imported the signed WPF
