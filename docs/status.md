@@ -30,6 +30,14 @@ See `6dc7046/checks/gnome-portable-update/result.json` under
 `artifacts/rust/prototype` (SHA-256
 `2a8f22775a0c0ac2186e23140d1111b5a5c2e3dc6fd2798305d8f7717b6e38ba`).
 
+The default GNOME profile also survived removal of the old program path.
+Opening the new copy without arguments updated the login entry. On the next
+background launch the new editor and worker reopened the same database inode.
+Private Immich received the photos taken before the update and after login
+once each, with matching original bytes. See
+`6dc7046/checks/gnome-portable-default-removed-update/result.json`
+(SHA-256 `85edd88c0b32ec38a8e806d2c19ee1ab2b44137a8009b8864c19eb828d5e97a4`).
+
 A separate GNOME update reopened the registered .NET import with its original
 selection token. Its three prior mappings, database identity and English
 preference survived the change of program directory. Immich received the two
