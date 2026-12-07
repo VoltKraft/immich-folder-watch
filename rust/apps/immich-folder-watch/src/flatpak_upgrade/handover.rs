@@ -172,6 +172,26 @@ impl Donor {
         }
     }
 
+    pub(super) fn pending_target(&self, policy: &str) -> io::Result<Option<&'static Package>> {
+        if !self.dir.entry_present(PARKED_CONFIG.as_ref())? {
+            return Ok(None);
+        }
+        let (marker_name, yaml_name) = self.position();
+        let (marker, _lease) = profile::locked_marker(&self.dir, marker_name, false)?;
+        let record = self.expected(&marker, yaml_name)?;
+        if record["sourcePolicy"] != policy || marker.entry_present(RETURNING.as_ref())? {
+            return Err(invalid());
+        }
+        if marker.entry_present(UPDATED.as_ref())? {
+            self.check_updated(&marker, &record)?;
+            return Ok(None);
+        }
+        if marker_name != PARKED_CONFIG || marker.entry_present(READY.as_ref())? {
+            return Err(invalid());
+        }
+        recorded_package(&record).map(Some)
+    }
+
     /// Only a verified transaction or a verified repeat can acknowledge the
     /// update. A prepare that stopped while the package was being installed
     /// cannot authorize parking on its own.
@@ -503,6 +523,11 @@ mod tests {
             let original = read_receipt(&marker, PREPARED).unwrap();
             let receipt = marker.single_link_identity(PREPARED.as_ref()).unwrap();
             let reference = donor.dir.directory_identity().unwrap();
+            assert_eq!(
+                donor.pending_target(POLICY).unwrap().unwrap().commit,
+                target.commit
+            );
+            assert!(donor.pending_target("different origin").is_err());
             assert!(donor.prepare(&other, &predecessor, POLICY).is_err());
             assert!(donor.confirm_update(&other, POLICY, reference).is_err());
             assert!(!marker.entry_present(UPDATED.as_ref()).unwrap());
@@ -514,6 +539,7 @@ mod tests {
             );
             assert_eq!(read_receipt(&marker, PREPARED).unwrap(), original);
             donor.confirm_update(&target, POLICY, reference).unwrap();
+            assert!(donor.pending_target(POLICY).unwrap().is_none());
             donor.park_with(|_| Ok(())).unwrap();
             let lease = profile::Guard::acquire(&donor.dir).unwrap();
             assert!(

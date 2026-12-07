@@ -382,15 +382,26 @@ pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
             default
         };
         let commit = target.commit;
+        let donor = prepare.then(handover::Donor::open).transpose()?;
         if let Some(origin) = &origin {
-            origin.verify_ref(commit)?;
+            let pending = match &donor {
+                Some(donor) => donor.pending_target(&policy)?,
+                None => None,
+            };
+            if let Some(recorded) = pending {
+                if recorded.commit != commit {
+                    return Err(profile::invalid());
+                }
+                origin.verify_historical(commit)?;
+            } else {
+                origin.verify_ref(commit)?;
+            }
         }
         let successor_ref = verify_successor(None, target)?;
         if let Some(origin) = &origin {
             origin.check_current()?;
         }
-        if prepare {
-            let donor = handover::Donor::open()?;
+        if let Some(donor) = donor {
             donor.confirm_update(target, &policy, successor_ref)?;
             donor.explain();
             println!("To authorize parking this original YAML, run --park-profile.");
@@ -415,31 +426,33 @@ pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
             "The shipping deployment changed while acquiring the upgrade lock.",
         ));
     }
-    let package = match &origin {
-        Some(origin) if prepare => {
-            let target = initial_profile_package(&origin.signed_ref()?)?;
+    let donor = prepare.then(handover::Donor::open).transpose()?;
+    let package = match (&origin, &donor) {
+        (Some(origin), Some(donor)) => {
+            let target = if let Some(recorded) = donor.pending_target(&policy)? {
+                origin.verify_historical(recorded.commit)?;
+                recorded
+            } else {
+                initial_profile_package(&origin.signed_ref()?)?
+            };
             if target.commit == CURRENT_PROFILE_PACKAGE.commit {
                 origin.verify_historical(SHIPPING)?;
             }
             origin.check_current()?;
             target
         }
-        Some(origin) => {
+        (Some(origin), None) => {
             origin.verify_ref(default.commit)?;
             default
         }
-        None => default,
+        (None, _) => default,
     };
     let commit = package.commit;
-    let donor = if prepare {
-        let donor = handover::Donor::open()?;
+    if let Some(donor) = &donor {
         donor.explain();
         handover::no_shipping_process()?;
         donor.prepare(package, &guard, &policy)?;
-        Some(donor)
-    } else {
-        None
-    };
+    }
     run_update(snapshot.as_ref(), &guard, None, commit)?;
     let successor_ref = verify_successor(Some(FileIdentity::from_file(&guard)?), package)?;
     if let Some(origin) = &origin {
