@@ -538,6 +538,9 @@ a separate `serverReachable` boolean at the desktop's interval.
    `Start-Immich-Folder-Watch.exe`. On GNOME, run `./immich-folder-watch`.
    Your default or registered imported profile opens as usual. If you normally
    pass `--profile DIRECTORY`, pass the same directory on this first launch.
+4. Update any pinned or personal shortcut to the new program directory. When
+   you keep two portable copies, opening the older one in the foreground with
+   this profile can point the login entry back to that copy.
 
 At the next sign-in, an enabled login entry starts the new copy in the
 background with your existing settings and transfer history. If startup

@@ -27,12 +27,33 @@ On GNOME 51.1 the portable update from `585aef44` reopened the original
 profile through GIO and the generated systemd user service. The old program
 directory had already been removed. The three photos added before and after
 the move each arrived once on private Immich 3.4.2 with matching bytes.
-See `6a25a83/checks/gnome-portable-login/result.json`. In a separate
+The archived package with its new SPDX repeated both starts and transfers,
+SHA-256 `4e970806f09c0ca7a79cf445c5a11515935998728b35d1067a9c549ff9f488e2`
+for `6a25a83/checks/inventory-gnome-portable-login/result.json`. In a separate
 empty test profile with logging disabled, Overview showed the local check
 time and `server-info: HTTP 503`. Thirty seconds later the same watcher
 reported recovery and cleared the error. See
-`6a25a83/checks/gnome-connection-details-2/result.json`.
+`6a25a83/checks/gnome-connection-details-3/result.json`.
 
+
+The local Windows Server 2025 x64 VM repeated the folder move from
+`8c1996c2` to `6a25a83f`. After the standard user signed out and back in,
+the new Explorer process started the editor in `Portable Größe 50%=Fotos`.
+The worker used the original profile. Private Immich counted three uploads
+and two downloads, all five mapped asset IDs survived. See
+`6a25a83/checks/windows-portable-update/portable-signin.json`.
+The guest used the ZIP with SHA-256
+`18f7ad016d02e13ff88fff5bde1c79b683ee5991fa530a4a3e16be6040316dbd`.
+The inventory-enabled ZIP in the table has identical starter, editor,
+worker and compiler receipts. In a separate empty profile the same Windows
+watcher showed HTTP 503 at 07:53:02 guest time and recovery at 07:53:32 with
+logging disabled. The 2 GiB guest shut down normally. See
+`6a25a83/checks/windows-portable-update/verified.json` and the adjacent
+`connection-details.json`.
+
+Both default packaging commands also reproduced their archives at
+`7dd1ec55`. The two inventories validated against SPDX 2.3.1. See
+`7dd1ec5/checks/portable-inventory-{linux,windows}.json` for the digests.
 
 ### Private Windows x64 installer
 
