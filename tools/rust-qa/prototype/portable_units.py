@@ -53,13 +53,17 @@ def windows_worker(output, revision):
     name = 'immich-folder-watch-worker'
     import os
     import shutil
-    image = Path(os.environ['CARGO_TARGET_DIR']) / target / 'release' / (name + '.exe')
+    import windows_codegen
+    target_dir = Path(os.environ['CARGO_TARGET_DIR'])
+    env, codegen, roots, _ = windows_codegen.release(os.environ, target_dir=target_dir)
+    image = target_dir / target / 'release' / (name + '.exe')
     report = build(['cargo', 'build', '--frozen', '--release', '-p', 'immich-folder-watch', '--bin', name,
-                    '--target', target], target, image.name)
+                    '--target', target], target, image.name, env=env)
+    codegen.update(windows_codegen.verify_image(image, roots))
     shutil.copyfile(image, output / image.name)
     with (output / image.name).open('rb') as stream:
         digest = hashlib.file_digest(stream, 'sha256').hexdigest()
-    receipt = dict(revision=revision, target=target, sha256=digest, compilerUnits=report)
+    receipt = dict(revision=revision, target=target, sha256=digest, compilerUnits=report, codegen=codegen)
     (output / 'build.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
 
 

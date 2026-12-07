@@ -72,6 +72,41 @@ For the standalone YAML loader, run the [native YAML guest driver](yaml.md).
 It uses the original compiler ZIP for both Rust test harnesses and the
 C# export, Rust comparison and C# readback.
 
+## Compare two native x64 portable builds
+
+The worker, editor and starter use the COFF linker shipped in the pinned
+Windows Rust distribution. The release recipe sets the PE timestamp to zero,
+omits the debug directory and maps the checkout, Cargo target directory and
+the editor's reviewed registry to stable source names. Each compiler receipt
+records the linker checksum and flags, native toolchain versions and the
+observed PE header. The earlier portable archives retain their original
+compiler settings.
+
+Use the same commit of `rewrite/rust` for two runs of each compile workflow.
+A branch push that selects both workflows can supply the first run. For
+another pair, dispatch each workflow while the branch still points to that
+commit. Each run uses a fresh GitHub-hosted Windows x64 compiler workspace.
+
+```sh
+gh workflow run rust-windows-x64-build.yaml --ref rewrite/rust
+gh workflow run rust-windows-x64-gui-build.yaml --ref rewrite/rust
+```
+
+Once all four compiler artifacts are available, compare the two original
+worker/starter pairs, the two editors and their complete portable packages.
+Run the following command on the packaging host with the reviewed Windows
+notice archive available. It downloads the exact artifacts, verifies their
+GitHub digests, reads each PE and creates both ZIPs in a fresh directory.
+
+```sh
+python3 -B tools/rust-qa/prototype/compare_windows_builds.py --revision "$full_revision" \
+  --desktop-runs "$desktop_run_1" "$desktop_run_2" \
+  --worker-runs "$worker_run_1" "$worker_run_2" --output "$new_directory"
+```
+
+The report records all four run and artifact IDs and both package digests.
+Exercise the resulting package on the local Windows guest for runtime evidence.
+
 ## Workspace and network
 
 Download the original artifact ZIP without extracting or repacking it.

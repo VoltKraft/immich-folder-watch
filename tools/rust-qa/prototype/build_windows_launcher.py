@@ -4,7 +4,6 @@ import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import struct
 import subprocess
 import sys
@@ -13,6 +12,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'tools/rust-qa/windows-imports'))
 from formats import pe_imports
+import windows_codegen
 
 TARGET = 'x86_64-pc-windows-msvc'
 SOURCE = Path('rust/apps/windows-portable-start/main.rs')
@@ -49,25 +49,25 @@ def main():
     sdk_version = os.environ['WindowsSDKVersion'].strip('\\/')
     sdk = Path(os.environ['WindowsSdkDir']) / 'Lib' / sdk_version / 'um/x64'
     libraries = [sdk / (name + '.lib') for name in LIBRARIES]
-    linker = Path(shutil.which('link.exe') or 'link.exe').resolve(strict=True)
-    version = subprocess.check_output(['rustc', '-vV'], text=True).splitlines()
-    pinned = json.loads((ROOT / 'rust/toolchain-inputs.json').read_bytes())
-    if 'host: ' + TARGET not in version or 'commit-hash: ' + pinned['commit'] not in version:
-        raise ValueError('Expected the pinned native x64 Rust compiler')
+    env, codegen, roots, linker = windows_codegen.release(os.environ)
     image = out / BINARY
     with tempfile.TemporaryDirectory() as work:
         obj = Path(work) / 'launcher.obj'
         subprocess.run(['rustc', '--edition=2024', '--crate-name=ifw_windows_portable_start',
                         '--crate-type=bin', '--target', TARGET, '--emit=obj', '-Cpanic=abort',
-                        '-Copt-level=2', '-Cdebuginfo=0', '-o', str(obj), str(SOURCE)], cwd=ROOT, check=True)
+                        '-Copt-level=2', *windows_codegen.arguments(ROOT)[0],
+                        '-o', str(obj), str(SOURCE)], cwd=ROOT, env=env, check=True)
         # The single Rust object has no CRT startup. Suppress every library directive in the
         # object; linking must succeed with only these explicitly selected OS import libraries.
-        subprocess.run([str(linker), '/nologo', '/nodefaultlib', '/entry:ifw_start', '/subsystem:windows',
+        subprocess.run([str(linker), '-flavor', 'link', '/nologo', '/nodefaultlib', '/entry:ifw_start', '/subsystem:windows',
                         '/machine:x64', '/dynamicbase', '/highentropyva', '/nxcompat', '/opt:ref',
-                        '/incremental:no', '/timestamp:0', '/out:' + str(image), str(obj), *map(str, libraries)], check=True)
+                        '/incremental:no', *windows_codegen.LINK_FLAGS,
+                        '/out:' + str(image), str(obj), *map(str, libraries)], check=True)
+        codegen.update(windows_codegen.verify_image(image, [*roots, work]))
     receipt = dict(revision=subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                    target=TARGET, sha256=sha(image), sourceSha256=sha(ROOT / SOURCE), entryPoint='ifw_start',
-                   imports=inspect_image(image), rustc=version, linkerSha256=sha(linker), windowsSdk=sdk_version,
+                   imports=inspect_image(image), rustc=codegen['rustc'], linkerSha256=codegen['linkerSha256'],
+                   windowsSdk=sdk_version, codegen=codegen,
                    sdkImportLibrarySha256={p.name: sha(p) for p in libraries})
     (out / 'launcher-compiler.json').write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
 

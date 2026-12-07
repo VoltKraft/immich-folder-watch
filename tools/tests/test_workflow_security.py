@@ -291,6 +291,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
                             "tools/rust-qa/desktop-consumer/graph.py"}
         portable_inputs = {
             "tools/rust-qa/prototype/build_windows_launcher.py", "tools/rust-qa/windows-imports/formats.py",
+            "tools/rust-qa/prototype/windows_codegen.py",
             "tools/rust-qa/prototype/portable_units.py", "tools/rust-qa/prototype/portable_notices.py",
             "tools/rust-qa/prototype/portable_sbom.py", "tools/rust-qa/prototype/package.py",
         }

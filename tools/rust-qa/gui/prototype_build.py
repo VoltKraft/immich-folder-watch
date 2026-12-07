@@ -7,12 +7,13 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / 'tools/rust-qa'))
 from gui import source_profile, windows_build
 from gui.startup import vendor
-from prototype import portable_units
+from prototype import portable_units, windows_codegen
 
 
 def compile_desktop(package, binary, target, env, output, registry_digest, revision):
@@ -20,6 +21,10 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
     if binary == 'job-notebook.exe':
         subprocess.run(command, cwd=ROOT, env=env, check=True)
     else:
+        config = tomllib.loads((Path(env['CARGO_HOME'])/'config.toml').read_text(encoding='utf-8'))
+        directory = Path(config['source']['combined-review']['directory'])
+        env, codegen, roots, _ = windows_codegen.release(
+            env, target_dir=Path(env['CARGO_TARGET_DIR']), gui_vendor=directory)
         units = portable_units.build(command, target, binary, cwd=ROOT,
                                      env={**env, 'IFW_BUILD_REVISION': revision})
     image = Path(env['CARGO_TARGET_DIR']) / target / 'release' / binary
@@ -34,6 +39,7 @@ def compile_desktop(package, binary, target, env, output, registry_digest, revis
         evidence['dependencies'] = runpy.run_path(str(package/'graph.py'))['verify'](target, env)
     else:
         evidence['compilerUnits'] = units
+        evidence['codegen'] = {**codegen, **windows_codegen.verify_image(image, roots)}
         shared = ROOT/'rust/desktop-tray'
         evidence['sharedTraySha256'] = {
             p.relative_to(shared).as_posix(): source_profile.sha(p)
