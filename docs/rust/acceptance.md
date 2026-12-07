@@ -248,9 +248,11 @@ Rust transfer time before adding D. All four originals arrived once.
 
 The update from `1869f8e1` to `d5d06cb0` passed on both x64 platforms.
 On the local Windows VM the second Explorer session launched the relocated
-editor. Its worker reopened the original five mappings. GNOME reopened an
-explicit profile and a registered .NET import from the new folder, including
-the original transfer history. Both platforms preserved disabled startup.
+editor. Its worker reopened the original five mappings. The guest mapped
+a sixth file and the server confirmed its original bytes and exactly one
+additional upload in the existing album. GNOME reopened the default profile,
+an explicit profile and a registered .NET import from the new folder, including the
+original transfer history. Both platforms preserved disabled startup.
 [Native package hashes and sign-in results](../status.md#portable-login-from-a-new-directory-at-d5d06cb0).
 
 On GNOME x64 the later update from `2c104c74` to `3b70decd` reopened

@@ -24,6 +24,17 @@ original in the existing album. The server receipt is
 The guest's PowerShell observer returned an empty child exit status,
 so this attempt retained the separate sign-in and server reports.
 
+The repeat on a fresh Windows VM retained the observer process handle.
+After the second Explorer login, independent guest and server reports
+agreed on all five previous IDs and the original transfer time. The
+guest recorded the new file's NTFS identity (844424930287326). The host
+read the original bytes back from Immich and confirmed the matching
+sixth asset ID in `QA All`. The counters rose from three uploads and
+two downloads to four uploads and two downloads. The observer exited
+with status 0, and Windows shut down normally. See
+`artifacts/rust/prototype/d5d06cb/checks/windows-portable-update-2/verified.json`
+(SHA-256 `dcd68c9edb4ec980f1e78f22690ec5990ea9671109e32c014bd6b9da39f44d7e`).
+
 On GNOME the explicit test profile kept the same database (inode 1306126) when
 updating from `1869f8e1`. The old program directory was removed before
 the new editor opened. In a fresh GNOME Shell 51.1 session, both GIO and
@@ -34,6 +45,12 @@ their local bytes and each had one upload. The Linux archive SHA-256 is
 `53fb9fecbf44c8bbcdd9d427a1856a34c8b1f6643da1533878eba860524e120a`.
 See `artifacts/rust/prototype/d5d06cb/checks/gnome-portable-relocation/result.json`
 (SHA-256 `8a8e61cf0bf83efc9f0c3dc6e755d267bfd7239f11d9473a7d9df2fa93e75ab0`).
+
+Opening the GNOME update without profile arguments after removing the
+old program directory reopened the default database (inode 1333083).
+It retained the pre-update photo and uploaded one new photo at login.
+See `gnome-portable-default-removed-update/result.json` in the same checks
+directory (SHA-256 `5233de2ba99b6ff095f5b0ca7e544224d6bcc98cb4ca9a6da294ba15317e6830`).
 
 The same update reopened a registered .NET import with its original
 selection token. The desktop and worker kept the same database, including
