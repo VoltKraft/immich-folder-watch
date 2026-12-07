@@ -1,6 +1,6 @@
 //! Create a directory with its final inheritable DACL in the native create request.
 use super::{
-    DIRECTORY_ACCESS, FILE_CREATE, FILE_DIRECTORY_FILE, SHARE_READ_WRITE, denied,
+    DIRECTORY_ACCESS, FILE_CREATE, FILE_DIRECTORY_FILE, READ_CONTROL, SHARE_READ_WRITE, denied,
     open_with_security,
 };
 use std::ffi::{CStr, CString, OsStr, c_char, c_void};
@@ -9,7 +9,6 @@ use std::io;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle, RawHandle};
 use std::ptr::{self, null_mut};
 
-const READ_CONTROL: u32 = 0x20000;
 const OWNER_AND_DACL: u32 = 1 | 4;
 
 #[link(name = "kernel32")]
@@ -313,44 +312,35 @@ impl crate::VerifiedFile {
     /// machine directory chain. A new sibling may be created in ProgramData.
     /// No ordinary account may replace the selected child or rewrite its data.
     pub fn require_machine_source_permissions(&self) -> io::Result<()> {
-        check_machine_permissions(&self.file, false)?;
+        super::info(&self.file)?.require(crate::EntryKind::File)?;
+        Descriptor::read(&self.file)?.require_machine_permissions(false)?;
         let mut dir = Some(&self.parent);
         while let Some(current) = dir {
-            check_machine_permissions(&current.0.file, true)?;
+            super::info(&current.0.file)?.require(crate::EntryKind::Directory)?;
+            Descriptor::read(&current.0.file)?.require_machine_permissions(true)?;
             dir = current.0._parent.as_ref();
         }
         Ok(())
     }
 }
 
-fn machine_principal(sid: *const c_void) -> io::Result<bool> {
+fn trustee(sid: *const c_void) -> io::Result<String> {
     let mut s = null_mut();
     // The caller supplies the owner or an ordinary ACCESS_ALLOWED_ACE SID
     // from the live descriptor that Windows constructed for this file.
     if sid.is_null() || unsafe { ConvertSidToStringSidA(sid, &mut s) } == 0 {
         return Err(denied("invalid NTFS trustee"));
     }
-    let s = Local(s.cast()).text()?;
-    Ok(matches!(
-        s.as_str(),
+    Local(s.cast()).text()
+}
+
+fn machine_principal(sid: &str) -> bool {
+    matches!(
+        sid,
         "S-1-5-18"
             | "S-1-5-32-544"
             | "S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464"
-    ))
-}
-
-fn check_machine_permissions(file: &File, directory: bool) -> io::Result<()> {
-    let handle = super::reopen_pinned_with_flags(
-        file,
-        READ_CONTROL,
-        super::OPEN_REPARSE_POINT
-            | if directory {
-                super::BACKUP_SEMANTICS
-            } else {
-                0
-            },
-    )?;
-    Descriptor::read(&handle)?.require_machine_permissions(directory)
+    )
 }
 
 impl Descriptor {
@@ -361,7 +351,7 @@ impl Descriptor {
         if unsafe { GetSecurityDescriptorOwner(self.as_ptr(), &mut owner, &mut defaulted) } == 0 {
             return Err(io::Error::last_os_error());
         }
-        if !machine_principal(owner)? {
+        if !machine_principal(&trustee(owner)?) {
             return Err(denied(
                 "the service source is not owned by a machine administrator",
             ));
@@ -414,10 +404,21 @@ impl Descriptor {
             // ACCESS_ALLOWED_ACE.Mask starts at offset 4 and its variable SID at 8.
             // GetAce refers to a validated, live ACL owned by this descriptor.
             let mask = unsafe { start.add(4).cast::<u32>().read_unaligned() };
-            if mask & !allowed != 0 && !machine_principal(unsafe { start.add(8) }.cast())? {
-                return Err(denied(
-                    "another account can change or replace the service source",
-                ));
+            if mask & !allowed != 0 {
+                let sid = trustee(unsafe { start.add(8) }.cast())?;
+                // Stock ProgramData grants Users creation and directory attribute
+                // and EA writes on this container and child containers. Each
+                // retained directory contains the pinned child. This ACE grants
+                // neither deletion nor control of that child's data or DACL.
+                let program_data_users = directory
+                    && sid == "S-1-5-32-545"
+                    && flags & !0x10 == 0x02 // container-inherit, optionally inherited
+                    && mask == 0x116;
+                if !machine_principal(&sid) && !program_data_users {
+                    return Err(denied(
+                        "another account can change or replace the service source",
+                    ));
+                }
             }
         }
         Ok(())
@@ -470,6 +471,30 @@ mod tests {
 #[cfg(test)]
 mod machine_source_tests {
     use super::*;
+
+    #[test]
+    fn retained_source_and_all_its_parents_grant_descriptor_reads() {
+        let profile = crate::test_support::Synthetic::new();
+        let root = profile.root();
+        let name = OsStr::new("config.yaml");
+        std::fs::write(profile.0.join(name), b"synthetic").unwrap();
+        if crate::test_support::smb_fixture_name().is_some() {
+            assert!(root.hold_machine_source_file(&profile.0, name).is_err());
+            return;
+        }
+        let held = root.hold_machine_source_file(&profile.0, name).unwrap();
+        Descriptor::read(&held.file).unwrap();
+        let mut dir = Some(&held.parent);
+        while let Some(current) = dir {
+            Descriptor::read(&current.0.file).unwrap();
+            dir = current.0._parent.as_ref();
+        }
+        let other = root
+            .create_private_directory_new(OsStr::new("other"))
+            .unwrap();
+        assert!(other.hold_machine_source_file(&profile.0, name).is_err());
+    }
+
     fn check(policy: &str, directory: bool) -> bool {
         let text = CString::new(policy).unwrap();
         let mut sd = null_mut();
@@ -495,11 +520,32 @@ mod machine_source_tests {
         let create = format!("{base}(A;CIID;0x6;;;AU)(A;OICIIOID;FA;;;CO)");
         assert!(check(&create, true));
         assert!(!check(&create, false));
+        for ace in ["(A;CI;DCLCRPCR;;;BU)", "(A;CIID;DCLCRPCR;;;BU)"] {
+            assert!(check(&format!("{base}{ace}"), true));
+            assert!(!check(&format!("{base}{ace}"), false));
+        }
+        for ace in [
+            "(A;CI;DCLCRPCR;;;AU)",
+            "(A;OICI;DCLCRPCR;;;BU)",
+            "(A;CI;0x156;;;BU)",   // also FILE_DELETE_CHILD
+            "(A;CI;0x40116;;;BU)", // also WRITE_DAC
+            "(A;CI;0x80116;;;BU)", // also WRITE_OWNER
+        ] {
+            assert!(!check(&format!("{base}{ace}"), true));
+        }
         for right in ["FW", "WD", "WO", "SD", "0x40", "GW", "GA"] {
             assert!(!check(&format!("{base}(A;ID;{right};;;BU)"), false));
             assert!(!check(&format!("{base}(A;ID;{right};;;BU)"), true));
         }
         assert!(!check("O:BUD:AI(A;ID;FA;;;SY)(A;ID;FR;;;BU)", false));
         assert!(!check("O:SYD:NO_ACCESS_CONTROL", false));
+    }
+
+    #[test]
+    fn retired_service_keeps_its_inherited_programdata_permissions() {
+        let parent = "O:SYG:SYD:PAI(A;OICIIO;GA;;;CO)(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;0x1200a9;;;BU)(A;CI;DCLCRPCR;;;BU)";
+        let directory = "O:SYG:SYD:AI(A;OICIID;FA;;;SY)(A;OICIID;FA;;;BA)(A;OICIIOID;GA;;;CO)(A;OICIID;0x1200a9;;;BU)(A;CIID;DCLCRPCR;;;BU)";
+        let config = "O:SYG:SYD:AI(A;ID;FA;;;SY)(A;ID;FA;;;BA)(A;ID;0x1200a9;;;BU)";
+        assert!(check(parent, true) && check(directory, true) && check(config, false));
     }
 }

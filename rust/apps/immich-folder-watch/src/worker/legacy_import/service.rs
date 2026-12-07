@@ -137,7 +137,8 @@ pub(crate) fn run(unused_default: Option<&Path>) -> Result<()> {
     }
     let product = OsStr::new("Immich Folder Watch");
     let user_path = local.join(product);
-    let common = Directory::open_machine_directory(&safe_fs::windows_common_data_directory()?)?;
+    let common_path = safe_fs::windows_common_data_directory()?;
+    let common = Directory::open_machine_directory(&common_path)?;
     let service = child(&common, product)?;
     let mut user = child(&local_dir, product)?;
     let config = OsStr::new("config.yaml");
@@ -189,7 +190,11 @@ pub(crate) fn run(unused_default: Option<&Path>) -> Result<()> {
     {
         let original = super::service_copy::ServiceSource {
             directory: origin.clone(),
-            file: origin.hold_read_only_file(config)?,
+            file: if installed {
+                origin.hold_read_only_file(config)?
+            } else {
+                origin.hold_machine_source_file(&common_path.join(product), config)?
+            },
             require_machine_acl: !installed,
         };
         original.check()?;

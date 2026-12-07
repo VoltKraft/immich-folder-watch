@@ -18,6 +18,7 @@ use std::ptr;
 mod private_directory;
 
 const READ_ATTRIBUTES: u32 = 0x80;
+const READ_CONTROL: u32 = 0x20000;
 const WRITE_ATTRIBUTES: u32 = 0x100;
 const SYNCHRONIZE: u32 = 0x100000;
 const DIRECTORY_ACCESS: u32 = SYNCHRONIZE | READ_ATTRIBUTES | 1; // FILE_LIST_DIRECTORY
@@ -503,10 +504,14 @@ pub(super) fn rename_private_file(
 }
 
 pub(super) fn open_directory(parent: &File, name: &OsStr) -> io::Result<File> {
+    open_directory_with_access(parent, name, DIRECTORY_ACCESS)
+}
+
+fn open_directory_with_access(parent: &File, name: &OsStr, access: u32) -> io::Result<File> {
     open_relative(
         parent,
         name,
-        DIRECTORY_ACCESS,
+        access,
         SHARE_READ_WRITE,
         FILE_OPEN,
         FILE_DIRECTORY_FILE,
@@ -767,13 +772,9 @@ pub(super) fn write_pinned(pin: &File) -> io::Result<File> {
 }
 
 fn reopen_pinned(pin: &File, access: u32) -> io::Result<File> {
-    reopen_pinned_with_flags(pin, access, OPEN_REPARSE_POINT)
-}
-
-fn reopen_pinned_with_flags(pin: &File, access: u32, flags: u32) -> io::Result<File> {
     // SAFETY: pin owns a live filesystem handle. ReOpenFile grants a new
     // synchronous handle to that object, independent of its current name.
-    let handle = unsafe { ReOpenFile(pin.as_raw_handle(), access, SHARE_ALL, flags) };
+    let handle = unsafe { ReOpenFile(pin.as_raw_handle(), access, SHARE_ALL, OPEN_REPARSE_POINT) };
     if handle as isize == -1 {
         return Err(io::Error::last_os_error());
     }
@@ -1190,6 +1191,21 @@ impl Directory {
     /// target. Open the global volume root explicitly, then retain every
     /// ordinary component against rename and reject reparse points.
     pub fn open_machine_directory(path: &Path) -> io::Result<Self> {
+        Self::open_machine_directory_with_access(path, DIRECTORY_ACCESS)
+    }
+
+    /// Retain the file and its entire machine directory chain with sufficient
+    /// access to inspect each live object's owner and DACL throughout the service import.
+    pub fn hold_machine_source_file(&self, path: &Path, name: &OsStr) -> io::Result<VerifiedFile> {
+        let parent =
+            Self::open_machine_directory_with_access(path, DIRECTORY_ACCESS | READ_CONTROL)?;
+        if !parent.same_directory(self)? {
+            return Err(denied("the machine source directory changed"));
+        }
+        parent.hold_read_only_file(name)
+    }
+
+    fn open_machine_directory_with_access(path: &Path, access: u32) -> io::Result<Self> {
         let mut parts = path.components();
         let Some(Component::Prefix(prefix)) = parts.next() else {
             return Err(denied("expected an absolute machine drive path"));
@@ -1202,7 +1218,7 @@ impl Directory {
         }
         let root = format!(r"\\?\GLOBALROOT\GLOBAL??\{}:\", char::from(letter));
         let handle = OpenOptions::new()
-            .access_mode(DIRECTORY_ACCESS)
+            .access_mode(access)
             .share_mode(SHARE_READ_WRITE)
             .custom_flags(BACKUP_SEMANTICS | OPEN_REPARSE_POINT)
             .open(root)?;
@@ -1212,7 +1228,9 @@ impl Directory {
             let Component::Normal(name) = part else {
                 return Err(denied("expected ordinary machine directory components"));
             };
-            held = held.open_directory(name)?;
+            super::validate_child(name)?;
+            let next = open_directory_with_access(&held.0.file, name, access)?;
+            held = Self::from_file(next, Some(held))?;
         }
         if !held.same_directory(&Self::open_root(path)?)? {
             return Err(denied(
