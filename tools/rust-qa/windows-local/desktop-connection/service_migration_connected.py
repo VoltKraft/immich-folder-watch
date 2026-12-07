@@ -1,11 +1,14 @@
 """Use the same private HTTPS account before and after the retired Windows service."""
 from contextlib import contextmanager
+import csv
+import ctypes
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import runpy
+import ssl
 import struct
 import subprocess
 import time
@@ -53,36 +56,58 @@ def connected_machine_trust(disk):
     expected = json.loads((disk/'service-connected.json').read_bytes())['rootDerSha256']
     if hashlib.sha256(cert).hexdigest() != expected:
         raise ValueError('The machine and guest TLS inputs do not match.')
-    ps = Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-    script = r"""
-$ErrorActionPreference='Stop'
-if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne 'S-1-5-18') { throw 'Expected LocalSystem' }
-$file='C:\ifw-runtime\prototype-msi\qa-root.der'
-if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ine $env:IFW_SERVICE_ROOT) { throw 'Root changed' }
-$cert=[Security.Cryptography.X509Certificates.X509Certificate2]::new($file)
-$store=[Security.Cryptography.X509Certificates.X509Store]::new('Root','LocalMachine')
-$store.Open('ReadWrite')
-try {
-    $found=@($store.Certificates | Where-Object Thumbprint -eq $cert.Thumbprint)
-    if ($env:IFW_SERVICE_TRUST -eq 'add') {
-        if ($found.Count -ne 0) { throw 'Root was already present' }
-        $store.Add($cert)
-    } else {
-        if ($found.Count -ne 1 -or [Convert]::ToBase64String($found[0].RawData) -cne [Convert]::ToBase64String($cert.RawData)) { throw 'Root changed' }
-        $store.Remove($found[0])
-    }
-    $remaining=@($store.Certificates | Where-Object Thumbprint -eq $cert.Thumbprint)
-    if ($remaining.Count -ne [int]($env:IFW_SERVICE_TRUST -eq 'add')) { throw 'Unexpected root store state' }
-} finally { $store.Close(); $cert.Dispose() }
-"""
-    def operation(action):
-        subprocess.run([ps, '-NoProfile', '-NonInteractive', '-Command', script], check=True,
-                       env=dict(os.environ, IFW_SERVICE_ROOT=expected, IFW_SERVICE_TRUST=action), timeout=30)
-    operation('add')
+    system32 = Path(os.environ['SystemRoot'])/'System32'
+    identity = subprocess.check_output([system32/'whoami.exe', '/user', '/fo', 'csv', '/nh'], timeout=60)
+    if next(csv.reader(identity.decode('oem').splitlines()))[1] != 'S-1-5-18':
+        raise RuntimeError('Expected LocalSystem to install the private service test root.')
+
+    # Keep the context returned by ADD_NEW. Cleanup then refers to precisely
+    # the root installed by this process, including when the trial raises.
+    from ctypes import wintypes
+    crypt = ctypes.WinDLL(str(system32/'crypt32.dll'), use_last_error=True)
+    handle, dword = wintypes.HANDLE, wintypes.DWORD
+    crypt.CertOpenStore.argtypes = [ctypes.c_void_p, dword, handle, dword, wintypes.LPCWSTR]
+    crypt.CertOpenStore.restype = handle
+    crypt.CertAddEncodedCertificateToStore.argtypes = [
+        handle, dword, ctypes.c_char_p, dword, dword, ctypes.POINTER(handle)]
+    crypt.CertAddEncodedCertificateToStore.restype = wintypes.BOOL
+    crypt.CertDeleteCertificateFromStore.argtypes = [handle]
+    crypt.CertDeleteCertificateFromStore.restype = wintypes.BOOL
+    crypt.CertCloseStore.argtypes = [handle, dword]
+    crypt.CertCloseStore.restype = wintypes.BOOL
+
+    def present():
+        return any(data == cert for data, encoding, _ in ssl.enum_certificates('ROOT')
+                   if encoding == 'x509_asn')
+
+    cert_store_prov_system_w = 10
+    cert_system_store_local_machine = 2 << 16
+    cert_store_open_existing = 0x4000
+    x509_asn_encoding = 1
+    cert_store_add_new = 1
+    if present():
+        raise RuntimeError('The test root was already present.')
+    store = crypt.CertOpenStore(cert_store_prov_system_w, 0, None,
+                                cert_system_store_local_machine | cert_store_open_existing, 'ROOT')
+    if not store:
+        raise ctypes.WinError(ctypes.get_last_error())
     try:
-        yield
+        context = handle()
+        if not crypt.CertAddEncodedCertificateToStore(store, x509_asn_encoding, cert, len(cert),
+                                                       cert_store_add_new, ctypes.byref(context)):
+            raise ctypes.WinError(ctypes.get_last_error())
+        try:
+            if not present():
+                raise RuntimeError('Windows did not expose the private service test root.')
+            yield
+        finally:
+            if not crypt.CertDeleteCertificateFromStore(context):
+                raise ctypes.WinError(ctypes.get_last_error())
+            if present():
+                raise RuntimeError('The private service test root remained after cleanup.')
     finally:
-        operation('remove')
+        if not crypt.CertCloseStore(store, 0):
+            raise ctypes.WinError(ctypes.get_last_error())
 
 
 def wait_for(check, seconds, message):
@@ -138,7 +163,13 @@ class Peer:
         self.sample = sample
 
     def add_legacy_photo(self):
-        wait_for(READY.is_file, 980, 'The protected service observer did not report a live watcher.')
+        def watcher_ready():
+            state = READY.parent
+            for error in (state/'error.txt', state.parent/'msi-task-error.txt', state.parent/'vc-runtime-error.txt'):
+                if error.is_file():
+                    raise RuntimeError(f'The service trial stopped during setup. See {error.name}.')
+            return READY.is_file()
+        wait_for(watcher_ready, 980, 'The protected service observer did not report a live watcher.')
         with (FOLDER/NAME).open('xb') as photo:
             photo.write(original(self.sample))
 

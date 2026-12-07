@@ -95,6 +95,11 @@ def observe_legacy_start(windows, donor):
 
 
 def system_trial(system, volume):
+    runtime_path = system['STATE'].parent/'vc-runtime.json'
+    system['wait_file'](runtime_path)
+    runtime = json.loads(runtime_path.read_bytes())
+    assert runtime['signature']=='Valid' and runtime['exitCode']==0
+    shutil.copyfile(runtime_path, volume/'runtime.json')
     if (HERE/'service-connected.json').is_file():
         connected = runpy.run_path(str(HERE/'service_migration_connected.py'))
         with connected['connected_machine_trust'](HERE):
@@ -111,10 +116,6 @@ def _system_trial(system, volume, connected=None):
     build = Path(os.environ['ProgramFiles'])/'IFW Service Trial/build'
     assert not donor.exists() and not installed.exists() and machine_record() is None
     assert FIXTURE['ps']('identity')['sid']=='S-1-5-18'
-    system['wait_file'](state.parent/'vc-runtime.json')
-    runtime = json.loads((state.parent/'vc-runtime.json').read_bytes())
-    assert runtime['signature']=='Valid' and runtime['exitCode']==0
-    shutil.copyfile(state.parent/'vc-runtime.json',volume/'runtime.json')
     inputs = json.loads((HERE/'service-successor.json').read_bytes())
     pin = inputs['receiptSha256']
     assert FIXTURE['digest'](HERE/'windows-package.json')==pin
