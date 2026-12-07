@@ -16,8 +16,23 @@ use std::{
     process::Command,
 };
 
+#[path = "handover.rs"]
+mod handover;
 #[path = "origin.rs"]
 mod origin;
+#[path = "../flatpak_profile.rs"]
+mod profile;
+
+pub(super) fn profile_command(park: bool, confirm_original: bool) -> io::Result<()> {
+    if Path::new("/.flatpak-info").try_exists()? {
+        return Err(io::Error::other("Run this client on the Linux host."));
+    }
+    if park {
+        handover::park()
+    } else {
+        handover::restore(confirm_original)
+    }
+}
 
 const FLATPAK: &str = "/usr/bin/flatpak";
 const REF: &str = "app/io.github.voltkraft.immich-folder-watch/x86_64/master";
@@ -51,6 +66,37 @@ const SUCCESSOR_IMAGES: &[(&str, &str)] = &[
         "c70449e9799a55790d12dae0c1b255ef1776d14f79cf42fe5b3c7a7f022fb262",
     ),
 ];
+
+#[derive(Clone, Copy)]
+struct Package {
+    commit: &'static str,
+    bytes: u64,
+    sha256: &'static str,
+    images: &'static [(&'static str, &'static str)],
+}
+
+const BUNDLE_PACKAGE: Package = Package {
+    commit: SUCCESSOR,
+    bytes: BUNDLE_BYTES,
+    sha256: BUNDLE_SHA256,
+    images: SUCCESSOR_IMAGES,
+};
+// Includes the installed profile reader and shared lease from f1b5f715.
+const PROFILE_PACKAGE: Package = Package {
+    commit: "b41a8a540357a7b5760fff0218ec51de5496f9a685cf9442f9d04ba3e25e4d52",
+    bytes: 21_413_848,
+    sha256: "059908b2c51581fe30d164edaf25d2a93c0f57d41112ac1011342fc395e08d56",
+    images: &[
+        (
+            "immich-folder-watch",
+            "36b0b720455c4a84639e663e4beba7caae50284e4ca78eed48330908826176d6",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "1c19ddc03fea5598664b1653a5281c5bae23f609df61e3845480e5ad9fb58d0c",
+        ),
+    ],
+};
 
 fn info(field: &str) -> io::Result<OsString> {
     let output = Command::new(FLATPAK)
@@ -123,7 +169,7 @@ fn fd_path(file: &File) -> PathBuf {
 
 /// Copy the bytes before authenticating them. Holding an ordinary read descriptor
 /// protects against a renamed path but allows another process to edit the same inode.
-fn sealed_bundle(path: &Path) -> io::Result<File> {
+fn sealed_bundle(path: &Path, package: &Package) -> io::Result<File> {
     let parent = Directory::open_root(
         path.parent()
             .ok_or_else(|| io::Error::other("Missing bundle parent."))?,
@@ -132,12 +178,12 @@ fn sealed_bundle(path: &Path) -> io::Result<File> {
         path.file_name()
             .ok_or_else(|| io::Error::other("Missing bundle name."))?,
     )?;
-    if input.metadata()?.len() != BUNDLE_BYTES {
+    if input.metadata()?.len() != package.bytes {
         return Err(io::Error::other(
             "Incorrect size for the approved Rust bundle.",
         ));
     }
-    seal_and_verify(input, BUNDLE_BYTES, BUNDLE_SHA256)
+    seal_and_verify(input, package.bytes, package.sha256)
 }
 
 fn seal_and_verify(input: impl Read, expected_bytes: u64, expected_hash: &str) -> io::Result<File> {
@@ -212,7 +258,7 @@ fn lock_predecessor(root: &Directory) -> io::Result<File> {
     Ok(guard)
 }
 
-fn run_update(snapshot: Option<&File>, guard: &File) -> io::Result<()> {
+fn run_update(snapshot: Option<&File>, guard: &File, commit: &str) -> io::Result<()> {
     let mut install = Command::new(FLATPAK);
     let mut inherited = vec![guard.as_raw_fd()];
     if let Some(snapshot) = snapshot {
@@ -235,7 +281,7 @@ fn run_update(snapshot: Option<&File>, guard: &File) -> io::Result<()> {
             "--noninteractive",
             "--no-deps",
             "--no-related",
-            &format!("--commit={SUCCESSOR}"),
+            &format!("--commit={commit}"),
             REF,
         ]);
     }
@@ -264,27 +310,44 @@ fn run_update(snapshot: Option<&File>, guard: &File) -> io::Result<()> {
     Ok(())
 }
 
-pub(super) fn install(path: Option<&Path>) -> io::Result<()> {
+pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
     if Path::new("/.flatpak-info").try_exists()? {
         return Err(io::Error::other("Run this client on the Linux host."));
     }
-    let snapshot = path.map(sealed_bundle).transpose()?;
+    let package = if prepare {
+        &PROFILE_PACKAGE
+    } else {
+        &BUNDLE_PACKAGE
+    };
+    let commit = package.commit;
+    let snapshot = path.map(|path| sealed_bundle(path, package)).transpose()?;
     let origin = if snapshot.is_none() {
         Some(origin::Origin::selected()?)
     } else {
         None
     };
+    let policy = if let Some(origin) = &origin {
+        origin.profile_binding()?
+    } else {
+        format!("bundle:{}", package.sha256)
+    };
     // The installer can commit before its caller receives an acknowledgement.
     // A repeat should verify the selected deployment without performing another update.
-    if info("--show-commit")? == SUCCESSOR {
+    if info("--show-commit")? == commit {
         if let Some(origin) = &origin {
-            origin.verify_ref()?;
+            origin.verify_ref(commit)?;
         }
-        verify_successor(None)?;
+        let successor_ref = verify_successor(None, package)?;
         if let Some(origin) = &origin {
             origin.check_current()?;
         }
-        println!("Already installed and verified {REF} at {SUCCESSOR} for the current user.");
+        if prepare {
+            let donor = handover::Donor::open()?;
+            donor.confirm_update(&policy, successor_ref)?;
+            donor.explain();
+            println!("To authorize parking this original YAML, run --park-profile.");
+        }
+        println!("Already installed and verified {REF} at {commit} for the current user.");
         return Ok(());
     }
     let source = deployment(SHIPPING)?;
@@ -305,19 +368,35 @@ pub(super) fn install(path: Option<&Path>) -> io::Result<()> {
         ));
     }
     if let Some(origin) = &origin {
-        origin.verify_ref()?;
+        origin.verify_ref(commit)?;
     }
-    run_update(snapshot.as_ref(), &guard)?;
-    verify_successor(Some(FileIdentity::from_file(&guard)?))?;
+    let donor = if prepare {
+        let donor = handover::Donor::open()?;
+        donor.explain();
+        handover::no_shipping_process()?;
+        donor.prepare(&guard, &policy)?;
+        Some(donor)
+    } else {
+        None
+    };
+    run_update(snapshot.as_ref(), &guard, commit)?;
+    let successor_ref = verify_successor(Some(FileIdentity::from_file(&guard)?), package)?;
     if let Some(origin) = &origin {
         origin.check_current()?;
     }
-    println!("Installed and verified {REF} at {SUCCESSOR} for the current user.");
+    println!("Installed and verified {REF} at {commit} for the current user.");
+    if let Some(donor) = donor {
+        donor.confirm_update(&policy, successor_ref)?;
+        println!("To authorize parking this original YAML, run --park-profile.");
+    }
     Ok(())
 }
 
-fn verify_successor(predecessor_marker: Option<FileIdentity>) -> io::Result<()> {
-    let next = deployment(SUCCESSOR)?;
+fn verify_successor(
+    predecessor_marker: Option<FileIdentity>,
+    package: &Package,
+) -> io::Result<FileIdentity> {
+    let next = deployment(package.commit)?;
     let next_files = next.open_directory(OsStr::new("files"))?;
     let marker = next_files.file_identity(OsStr::new(".ref"))?;
     if Some(marker) == predecessor_marker {
@@ -327,9 +406,9 @@ fn verify_successor(predecessor_marker: Option<FileIdentity>) -> io::Result<()> 
     }
     check_images(
         &next_files.open_directory(OsStr::new("bin"))?,
-        SUCCESSOR_IMAGES,
+        package.images,
     )?;
-    let active = deployment(SUCCESSOR)?;
+    let active = deployment(package.commit)?;
     let active_files = active.open_directory(OsStr::new("files"))?;
     if !next.same_directory(&active)?
         || !next_files.same_directory(&active_files)?
@@ -339,7 +418,7 @@ fn verify_successor(predecessor_marker: Option<FileIdentity>) -> io::Result<()> 
             "The Rust deployment changed during verification.",
         ));
     }
-    Ok(())
+    Ok(marker)
 }
 
 #[cfg(test)]

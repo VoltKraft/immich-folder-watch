@@ -1,5 +1,5 @@
 //! Verify the selected origin's signed app ref in a fresh metadata-only repository.
-use super::{FLATPAK, REF, SUCCESSOR, info};
+use super::{FLATPAK, REF, info};
 use safe_fs::Directory;
 use std::{
     ffi::{CString, OsStr, OsString},
@@ -129,7 +129,20 @@ impl Origin {
         Ok(())
     }
 
-    pub(super) fn verify_ref(&self) -> io::Result<()> {
+    pub(super) fn profile_binding(&self) -> io::Result<String> {
+        // Keep the repository URL and public keyring out of the donor profile.
+        // Include all policy fields whose change would invalidate check_current.
+        let fields = serde_json::to_vec(&(
+            &self.name,
+            &self.url,
+            &self.collection,
+            self.repo.as_os_str().as_bytes(),
+            super::digest(self.key.as_slice())?,
+        ))?;
+        Ok(format!("origin:{}", super::digest(fields.as_slice())?))
+    }
+
+    pub(super) fn verify_ref(&self, expected: &str) -> io::Result<()> {
         // An existing object or cached summary in the installation does not establish
         // which commit the configured origin currently signs for this app and branch.
         let tmp = Scratch::new()?;
@@ -160,7 +173,7 @@ impl Origin {
             REF,
         ]))?;
         let commit = output(ostree(&repo).args(["rev-parse", &format!("selected:{REF}")]))?;
-        if commit != format!("{SUCCESSOR}\n").as_bytes() {
+        if commit != format!("{expected}\n").as_bytes() {
             return Err(io::Error::other(
                 "The signed origin does not advertise the approved successor for this app ref.",
             ));

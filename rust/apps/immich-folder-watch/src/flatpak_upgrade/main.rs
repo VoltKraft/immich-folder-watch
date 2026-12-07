@@ -1,33 +1,51 @@
 //! Host-side upgrade of the current user's installed x86_64 Flatpak.
-use std::{io, path::Path};
+use std::io;
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 mod linux;
 
 fn main() -> std::process::ExitCode {
-    let mut args = std::env::args_os().skip(1);
-    if let Some(input) = args.next()
-        && (input == "--from-origin" || Path::new(&input).is_absolute())
-        && args.next().is_none()
-    {
-        return match install((input != "--from-origin").then(|| Path::new(&input))) {
-            Ok(()) => std::process::ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("{error}");
-                std::process::ExitCode::FAILURE
-            }
-        };
+    match run() {
+        Ok(()) => std::process::ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("{e}");
+            std::process::ExitCode::FAILURE
+        }
     }
-    eprintln!("Usage: immich-folder-watch-flatpak-upgrade --from-origin | ABSOLUTE-BUNDLE-PATH");
-    std::process::ExitCode::FAILURE
 }
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
-fn install(bundle: Option<&Path>) -> io::Result<()> {
-    linux::install(bundle)
+fn run() -> io::Result<()> {
+    use std::{ffi::OsStr, path::Path};
+    let args: Vec<_> = std::env::args_os().skip(1).collect();
+    let command = |input: &OsStr, prepare: bool| {
+        if input == "--from-origin" {
+            linux::install(None, prepare)
+        } else if Path::new(input).is_absolute() {
+            linux::install(Some(Path::new(input)), prepare)
+        } else {
+            Err(io::Error::other(
+                "Specify --from-origin or an absolute bundle path.",
+            ))
+        }
+    };
+    match args.as_slice() {
+        [one] if one == "--park-profile" => linux::profile_command(true, false),
+        [one] if one == "--restore-parked-profile" => linux::profile_command(false, false),
+        [one, two]
+            if one == "--restore-parked-profile" && two == "--original-donor-keep-rust-copy" =>
+        {
+            linux::profile_command(false, true)
+        }
+        [one, two] if one == "--prepare-profile-update" => command(two, true),
+        [one] => command(one, false),
+        _ => Err(io::Error::other(
+            "Usage: immich-folder-watch-flatpak-upgrade [--prepare-profile-update] (--from-origin | ABSOLUTE-BUNDLE-PATH) | --park-profile | --restore-parked-profile [--original-donor-keep-rust-copy]",
+        )),
+    }
 }
 
 #[cfg(not(all(target_os = "linux", target_arch = "x86_64")))]
-fn install(_: Option<&Path>) -> io::Result<()> {
+fn run() -> io::Result<()> {
     Err(io::Error::other("This upgrade requires a Linux x64 host."))
 }
