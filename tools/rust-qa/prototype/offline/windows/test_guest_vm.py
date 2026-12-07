@@ -11,7 +11,7 @@ import guest_vm as vm
 
 
 class ReadbackTests(unittest.TestCase):
-    def make_files(self, root):
+    def make_files(self, root, wrong_sums=False):
         source=root/'synthetic'
         source.mkdir()
         entries={}
@@ -26,11 +26,13 @@ class ReadbackTests(unittest.TestCase):
             metadata.write_text(json.dumps({'revision':vm.REV,'sha256':digest}))
             entries[name[:-4]+'-compiler.json']=vm.SHA(metadata)
         target=source/'portable.zip'
+        folder='immich-folder-watch-windows-x64/'
         with zipfile.ZipFile(target,'x') as out:
             for role,name in vm.PROGRAMS.items():
-                out.write(source/(role+'.exe'),'product/'+name)
-                out.write(source/(role+'.json'),'product/'+name[:-4]+'-compiler.json')
-            out.writestr('product/SHA256SUMS', 'synthetic')
+                out.write(source/(role+'.exe'),folder+name)
+                out.write(source/(role+'.json'),folder+name[:-4]+'-compiler.json')
+            sums=''.join(f'{entries[name]}  {name}\n' for name in sorted(entries))
+            out.writestr(folder+'SHA256SUMS', 'other' if wrong_sums else sums)
         ref=root/'reference.json'
         ref.write_text(json.dumps({'entries':entries}))
         for name in ('stdout.log','stderr.log'): (source/name).write_text('test')
@@ -70,6 +72,13 @@ class ReadbackTests(unittest.TestCase):
             source,ref,digest=self.make_files(root)
             (source/'worker.exe').write_bytes(b'replacement')
             with self.assertRaisesRegex(ValueError, 'program or compiler receipt differs: worker'):
+                self.exercise(root,source,ref,digest)
+
+    def test_rejects_different_checksum_file_in_the_returned_zip(self):
+        with tempfile.TemporaryDirectory() as name:
+            root=Path(name)
+            source,ref,digest=self.make_files(root,wrong_sums=True)
+            with self.assertRaisesRegex(ValueError, 'contents of the returned native portable ZIP differ'):
                 self.exercise(root,source,ref,digest)
 
 

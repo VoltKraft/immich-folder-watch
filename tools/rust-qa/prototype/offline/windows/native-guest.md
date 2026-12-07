@@ -84,3 +84,9 @@ reads the files with mtools. It hashes all three returned PE files and original
 compiler receipts, verifies the ZIP contents and reports the full ZIP digest.
 `--prepare-only` exercises the installation input hashes, seed creation and
 output disk preparation before the VM slot is available.
+
+If Windows compresses the identical ZIP members differently, the supervisor
+also runs the package script in the verified Linux-side source restoration
+under `artifacts/rust/prototype/6dc7046/offline/isolated`. That comparison
+uses the actual programs and compiler receipts returned by this Windows guest.
+The result keeps each ZIP digest and identifies the packaging host.

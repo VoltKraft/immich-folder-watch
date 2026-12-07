@@ -45,7 +45,13 @@ def extract_inputs(args, output):
             raise ValueError(f'Unexpected archived VM input {path.name}')
     SAVE(output / 'inputs.json', dict(revision=REV, windowsIso=BOOT.ISO_SHA, dvd=DVD_SHA, python=BOOT.PYTHON_SHA,
                                       mediaReceipt=INPUT_SHA, originalPackage=PORTABLE_SHA, memoryMiB=args.ram,
-                                      user='ifw-ui', network='none'))
+                                      user='ifw-ui', network='none',
+                                      drivers={str(path.relative_to(HERE.parents[4])):SHA(path) for path in (
+                                          HERE/'guest_vm.py', HERE/'guest_session.ps1', VM/'guest_slot.py',
+                                          VM/'desktop-connection/encrypted_disk.py', VM/'desktop-connection/install.py',
+                                          VM/'desktop-connection/provision.ps1', VM/'desktop-connection/reserve_watch.py',
+                                          VM/'core-worker/finish.ps1', VM/'core-worker/unattend.xml',
+                                          VM/'publication-powercut/supervisor.py')}))
 
 
 def seed(work, python):
@@ -215,11 +221,13 @@ def readback(work, output, report, token, reference):
                 or SHA(dest/(role+'.json'))!=ref['entries'][original_receipt]):
             raise ValueError('Native program or compiler receipt differs: '+role)
     guest_zip=SHA(dest/'portable.zip')
+    expected_members={f'immich-folder-watch-windows-x64/{name}':value for name,value in ref['entries'].items()}
+    sums=''.join(f'{value}  {name}\n' for name,value in sorted(ref['entries'].items())).encode('utf-8')
+    expected_members['immich-folder-watch-windows-x64/SHA256SUMS']=hashlib.sha256(sums).hexdigest()
     with zipfile.ZipFile(dest/'portable.zip') as archive:
-        members={n.rsplit('/',1)[1]:hashlib.sha256(archive.read(n)).hexdigest() for n in archive.namelist()}
+        members={n:hashlib.sha256(archive.read(n)).hexdigest() for n in archive.namelist()}
         member_count=len(archive.infolist())
-    if (member_count!=len(ref['entries'])+1 or 'SHA256SUMS' not in members
-            or {k:v for k,v in members.items() if k!='SHA256SUMS'}!=ref['entries']):
+    if member_count!=len(expected_members) or members!=expected_members:
         raise ValueError('The contents of the returned native portable ZIP differ')
     native_zip_matches=guest_zip==PORTABLE_SHA
     if (native_result['package']['actual']!=guest_zip or native_result['package']['identical']!=native_zip_matches
@@ -231,6 +239,26 @@ def readback(work, output, report, token, reference):
     return dict(revision=REV,sourceCheck=read(dest/'sources.json'),rawNativeImages=comparison,
                 nativeZipSha256=guest_zip,expectedZipSha256=PORTABLE_SHA,nativeZipByteIdentical=native_zip_matches,
                 allReturnedMembersIdentical=True,standardAccount=report['actor'],files=report['files'])
+
+def repack_native_output(directory):
+    # The qualified ZIP was assembled on Linux from Windows compiler archives.
+    # Preserve the guest's verdict separately when the native ZIP compressor
+    # encodes identical members differently, then replay that original boundary.
+    original = BASE/'offline/isolated'
+    repo = original/'replay/project'
+    if (subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=repo, text=True).strip() != REV
+            or SHA(original/'kit/reference/portable-package.json') != REFERENCE_SHA):
+        raise ValueError('The restored checkout or package reference differs from the original build')
+    subprocess.run(['git', 'diff', '--quiet', 'HEAD', '--', 'tools/rust-qa', 'rust'], cwd=repo, check=True)
+    repack = directory/'host-package'
+    repack.mkdir()
+    programs = repack/'programs'
+    programs.mkdir()
+    for role, receipt in [('desktop','compiler.json'),('worker','build.json'),('starter','launcher-compiler.json')]:
+        shutil.copyfile(directory/'returned'/(role+'.exe'), programs/PROGRAMS[role])
+        shutil.copyfile(directory/'returned'/(role+'.json'), programs/receipt)
+    return runpy.run_path(str(HERE/'cold_build.py'))['package'](
+        repo, programs, original/'kit', repack, {**os.environ,'CARGO_NET_OFFLINE':'true'})
 
 
 def main():
@@ -272,10 +300,12 @@ def main():
             SAVE(args.output/'encrypted-disk.json',lifecycle)
     if not lifecycle.get('keyDestroyed') or not lifecycle.get('removed') or work.exists():
         raise ValueError('The private Windows guest did not release its temporary storage')
+    if not result['nativeZipByteIdentical']:
+        result['originalPackagingHost'] = repack_native_output(args.output)
     SAVE(args.output/'verified.json',result)
     print(args.output/'verified.json',SHA(args.output/'verified.json'))
-    if not result['nativeZipByteIdentical']:
-        raise SystemExit('The native images and ZIP members matched but the ZIP container differed')
+    if not result['nativeZipByteIdentical'] and not result['originalPackagingHost']['identical']:
+        raise SystemExit('The images and members matched but both ZIP containers differed')
 
 
 if __name__=='__main__':
