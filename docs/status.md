@@ -2,6 +2,43 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable login from a new directory at `6dc70469`
+
+GNOME Shell 51.1 reopened a private profile after the portable update from
+`661a100e` to `6dc70469` and removal of the old program directory. Both GIO
+and the generated systemd user service started the new editor and worker
+against the original database. The program and profile paths contained quotes,
+percent and dollar signs, backticks and a literal backslash. Private Immich
+3.4.2 received one photo before the update and one at each background start.
+Each original matched its local bytes and appeared once in transfer history.
+Both mixed-case login options also started the watcher with its window hidden.
+See `6dc7046/checks/gnome-portable-update/result.json` under
+`artifacts/rust/prototype` (SHA-256
+`2a8f22775a0c0ac2186e23140d1111b5a5c2e3dc6fd2798305d8f7717b6e38ba`).
+
+A separate GNOME update reopened the registered .NET import with its original
+selection token. Its three prior mappings, database identity and English
+preference survived the change of program directory. Immich received the two
+new photos once each. The new Linux archive has SHA-256
+`1e296da5c2fbcf69f3f8f024a32d63319afc5be64f93c3d33f38099a7ab77ba8`. See
+`6dc7046/checks/gnome-portable-import-update/result.json` (SHA-256
+`86196d4a5afc43f5a53b95689faa8dbb9b5e4369208c0773b3fea83a9691560d`).
+
+With the earlier editor still in the tray, opening the update for that profile
+kept disabled startup off and the original watcher running. After enabling
+startup again, opening an independent profile or launching in the background
+preserved the existing login command. Opening the new copy in the foreground
+for the matching profile redirected the next login. See
+`6dc7046/checks/gnome-portable-running-update/result.json` (SHA-256
+`6e18b505fa840bf07ddc6860fb6b69aa237566544e01e6add9327acbf531b569`).
+
+The worker extracted from the Linux archive also uploaded and downloaded
+identical original bytes on private Immich and reopened its state without a
+duplicate transfer. Moving one asset to Immich's trash removed its local mirror
+copy and kept the server original recoverable. See
+`6dc7046/checks/immich-transfers.json` (SHA-256
+`0b3a8318b4c6d2ed381299827715858655d318952e43ad99683920382c89f6b4`).
+
 ### Installed x64 packages at `cb1668f9`
 
 The local Windows guest built the private 0.1.3 MSI twice with SHA-256
@@ -32,6 +69,15 @@ has SHA-256 `75b4e8745a6ab77ca43b52c257ab6fbbed041ff01a96b27ec4ab871fe02cf5bd`.
 See `cb1668f/checks/gnome-installed-update/verified.json` under
 `artifacts/rust/prototype`, SHA-256
 `023fa5107ce2bdc4bcd016cd075962272220493199300224b029a83bfaa1bfc4`.
+
+A clean Linux x64 build from the source kit reproduced both this Flatpak and
+the portable archive with no network access. All eight portable files matched,
+including the editor and worker. Both complete archives also compared byte
+for byte with the packages used for the desktop trials. The kit is
+`cb1668f/offline/linux-final/linux-x64-sources.tar` (SHA-256
+`117c3707f7b9666b103fbdc942879c864a024eae264d3c6a525912a5b9737254`).
+See `cb1668f/offline/linux-final/build/result.json` (SHA-256
+`ee7949bb2ad751f91769d20305b541d999f5c2942d14eb61e84a052f5df3acf1`).
 
 The [Windows x64 source kit](../tools/rust-qa/prototype/offline/windows/README.md)
 at `cb1668f/offline/final/windows-x64-sources.tar` reproduced byte for byte
