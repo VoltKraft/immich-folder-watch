@@ -37,6 +37,8 @@ def observe(spec_path):
     spec = json.loads(spec_path.read_bytes())
     root = spec_path.parent
     destination = Path(spec['destination'])
+    already_imported = 'existingIds' in spec
+    expected_ids = spec.get('existingIds', ['signed-first-id']) + [spec.get('newId', 'installed-rust-id')]
     records = []
     with ExitStack() as stack:
         pipe_log = root / 'installed-copy-pipewire.log'
@@ -68,7 +70,7 @@ def observe(spec_path):
             information = (main / 'root/.flatpak-info').read_text().splitlines()
             assert 'app-commit=' + spec['commit'] in information
             record['instance'], = [line.partition('=')[2] for line in information if line.startswith('instance-id=')]
-            if index == 0:
+            if index == 0 and not already_imported:
                 record['source'] = control(spec['source'], ('label',)).get_name()
                 record['destination'] = control(str(destination), ('label',)).get_name()
                 if spec['preparedFlatpak']:
@@ -96,10 +98,13 @@ def observe(spec_path):
             assert 'app-commit=' + spec['commit'] in (proc / 'root/.flatpak-info').read_text()
             record.update(workerPid=watcher, worker=sha(proc / 'exe'), selection=argv[argv.index(b'--expect-profile') + 1].decode())
             assert record['worker'] == spec['workerSha256']
+            if already_imported:
+                assert record['selection'] == spec['selection']
             clock = spec['oldClock'] if index == 0 else records[0]['nextClock']
             record['clock'] = control('.*' + re.escape(clock), ('label',), pattern=True).get_name()
             try:
-                record['initialScan'] = control(f'0 uploaded.*{index + 1} unchanged.*0 failed', ('label',), pattern=True).get_name()
+                count = len(expected_ids) - 1 + index
+                record['initialScan'] = control(f'0 uploaded.*{count} unchanged.*0 failed', ('label',), pattern=True).get_name()
             except TimeoutError:
                 (root / 'installed-missing-scan.json').write_text(json.dumps(visible_controls(), indent=2))
                 raise
@@ -107,7 +112,7 @@ def observe(spec_path):
                 with Path(spec['photo']).open('xb') as photo:
                     photo.write(bytes.fromhex(spec['bodyHex']))
                 record['transfer'] = control('1 uploaded.*0 failed', ('label',), pattern=True).get_name()
-            else:
+            elif not already_imported:
                 (root / 'installed-watcher.json').write_text(json.dumps(record))
                 wait_for(lambda: check_alive(child, log) or (root / 'old-visit-finished').is_file(), 110,
                          'The independent signed editor and restore attempt did not finish in time')
@@ -127,7 +132,7 @@ def observe(spec_path):
             record['nextClock'] = state['sync_account_status'][0]['last_successful_sync_utc']
             (root / f'installed-stopped-{index}.json').write_text(json.dumps(record, indent=2))
             asset_ids = [row['asset_id'] for row in state['sync_entries']]
-            assert asset_ids == ['signed-first-id', 'installed-rust-id'], asset_ids
+            assert asset_ids == expected_ids, asset_ids
             assert record['nextClock'] > spec['oldClock']
             records.append(record)
     assert records[0]['rows'] == records[1]['rows'] and records[0]['selection'] == records[1]['selection']

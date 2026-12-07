@@ -313,6 +313,37 @@ fixture-controlled YAML rename so that **Save and Apply** reaches the real
 A later cold start with the reserved name checks the SQLite bytes, YAML
 inode, saved mappings and upload count again.
 
+### Update the installed Rust profile a second time
+
+Start with the `a75c82dc` Flatpak and its `418e5113` host executable.
+Pass the later same-ID bundle and its own host executable in addition to
+the ordinary installed-copy options.
+
+```sh
+python3 tools/rust-qa/prototype/shipping-handover/linux.py "$first_worker" \
+  --installed-flatpak "$first_bundle" --guarded-flatpak-updater "$first_host" \
+  --signed-origin-update --installed-profile-copy \
+  --installed-profile-successor "$next_bundle" --profile-successor-updater "$next_host" \
+  --output "$new_directory"
+```
+
+The private signing key and origin are the same for both updates in this
+run. The signed .NET desktop uploads A and the first Rust installation
+uploads B. The second update must wait for the first Rust watcher to
+quit. The observer stops its own host process while the authenticated
+Flatpak installer completes. A scan on the newly installed package must
+refuse to write until repeating the host command confirms the update.
+The new desktop uploads C in the same profile and reopens its saved
+mapping and account time. An independent installation of the previous
+Rust worker then attempts a scan while all new watchers are stopped.
+The final .NET desktop receives the verified export and uploads D.
+
+The December 7 run used successor `f0659bae` and Ubuntu host `3ec1f6a7`.
+All four uploads retained distinct IDs across six signed .NET sessions
+and four installed Rust sessions. The local receipt is
+`artifacts/rust/prototype/f0659ba/checks/installed-rust-update-1/result.json`
+with SHA-256 `a1103c5d77dc858fdfb03c7819f514b6672a8cb103a0f739e9bd4d485f0f5e29`.
+
 Add `--portable-after-update` to uninstall the updated Flatpak while keeping
 its data and confirm the import with the portable worker. Place the matching
 portable editor alongside the worker. Two GNOME sessions upload one new

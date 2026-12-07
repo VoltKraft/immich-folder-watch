@@ -73,8 +73,13 @@ def trial(root, profile, launch, predecessor, pins, result):
     alternate, old_image, markers = duplicate_deployment(predecessor_commit, predecessor)
     media = root / 'media'
     media.mkdir()
-    photo_a, photo_b, photo_c = [media / (letter + '.jpg') for letter in ('A', 'B', 'C')]
-    bodies = [b'\xff\xd8synthetic native handover original ' + letter + b'\xff\xd9' for letter in (b'A', b'B', b'C')]
+    later_package = pins.get('profileSuccessor')
+    if later_package:
+        import installed_profile_successor as second
+    names = ('A', 'B', 'C', 'D') if later_package else ('A', 'B', 'C')
+    photos = [media / (letter + '.jpg') for letter in names]
+    photo_a, photo_b = photos[:2]
+    bodies = [b'\xff\xd8synthetic native handover original ' + letter.encode() + b'\xff\xd9' for letter in names]
     photo_a.write_bytes(bodies[0])
     original_photo_inode = photo_a.stat().st_ino
     profile.mkdir(mode=0o700, parents=True)
@@ -192,6 +197,9 @@ def trial(root, profile, launch, predecessor, pins, result):
                 running = json.loads((root / 'installed-watcher.json').read_bytes())
                 assert peer.uploads == bodies[:2]
                 assert marker_is_busy(config)
+                if later_package:
+                    result['secondRustPackage'] = {}
+                    second.refuse_live(result['secondRustPackage'], package, later_package, config, predecessor_commit)
                 refused = helper('--restore-parked-profile', '--original-donor-keep-rust-copy', refuse=True)
                 assert config.is_dir() and files(profile) == parked_files, refused
                 result['restoreWhileWatching'] = refused
@@ -210,6 +218,17 @@ def trial(root, profile, launch, predecessor, pins, result):
         rust_rows = sessions[-1]['rows']
         assert rust_rows['sync_entries'][:-1] == donor_rows['sync_entries'] and peer.uploads == bodies[:2]
         assert files(profile) == parked_files and rows(database, immutable=True) == donor_rows
+        if later_package:
+            rust_rows = second.update_and_watch(root, package, later_package, result['secondRustPackage'], config,
+                                                destination, sessions, installed_worker, desktop_env, peer,
+                                                bodies[:2], photos[2], bodies[2])
+            assert files(profile) == parked_files and rows(database, immutable=True) == donor_rows
+
+        def restore(*options):
+            args = ['--restore-parked-profile', *options]
+            if later_package:
+                return second.command([*second.HOST, *args], expect_success=True)
+            return helper(*args)
 
         *_, ready = worker(installed_worker, 'export-for-dotnet')
         export = ready['dotnetExport']
@@ -217,9 +236,9 @@ def trial(root, profile, launch, predecessor, pins, result):
         assert pair.parent == destination
         assert sha(pair / 'config.yaml') == export['configSha256'] == before_update['config.yaml'][1]
         assert sha(pair / 'sync-state.db') == export['databaseSha256'] and rows(pair / 'sync-state.db', immutable=True) == rust_rows
-        result['returnPreview'] = helper('--restore-parked-profile')
+        result['returnPreview'] = restore()
         assert config.is_dir() and files(profile) == parked_files
-        result['explicitOriginal'] = helper('--restore-parked-profile', '--original-donor-keep-rust-copy')
+        result['explicitOriginal'] = restore('--original-donor-keep-rust-copy')
         assert files(profile) == before_parking and rows(database, immutable=True) == donor_rows and not held.exists()
 
         original = profile.with_name('before-installed-handback')
@@ -232,14 +251,14 @@ def trial(root, profile, launch, predecessor, pins, result):
         assert deployment()['commit'] == predecessor_commit
         returned_image = Path(deployment()['location']) / 'files/lib/immich-folder-watch/immich-folder-watch'
         peer.upload_receipt = {'id': 'signed-return-id'}
-        expected = ['signed-first-id', 'installed-rust-id']
+        expected = [r['asset_id'] for r in rust_rows['sync_entries']]
         with launch(profile, media, image=returned_image):
             first_returned_rows = wait_for(lambda: mapped(database, expected), 20,
                                            'The returned .NET app did not read the exported Rust rows')
-            assert first_returned_rows == rust_rows and peer.uploads == bodies[:2]
-            photo_c.write_bytes(bodies[2])
+            assert first_returned_rows == rust_rows and peer.uploads == bodies[:-1]
+            photos[-1].write_bytes(bodies[-1])
             wait_for(lambda: peer.uploads == bodies and mapped(database, [*expected, 'signed-return-id']),
-                     40, 'Missing C from returned .NET')
+                     40, 'Missing the next original from the returned .NET watcher')
         final_rows = rows(database, immutable=True)
         requests_before_reopen = len(peer.requests)
         with launch(profile, media, image=returned_image) as handle:
@@ -252,7 +271,7 @@ def trial(root, profile, launch, predecessor, pins, result):
         assert stopped_rows(destination / 'active/sync-state.db') == rust_rows
         assert final_rows['sync_entries'][:-1] == rust_rows['sync_entries']
         assert final_rows['sync_account_status'][0]['last_successful_sync_utc'] > rust_rows['sync_account_status'][0]['last_successful_sync_utc']
-        assert [p.read_bytes() for p in (photo_a, photo_b, photo_c)] == bodies and photo_a.stat().st_ino == original_photo_inode
+        assert [p.read_bytes() for p in photos] == bodies and photo_a.stat().st_ino == original_photo_inode
     result.update(before=before_update, beforeParking=before_parking, donorRows=donor_rows, parked=parked_files,
                   sessions=sessions, exported=export, firstReturnedRows=first_returned_rows, finalRows=final_rows,
-                  uploadCount=len(peer.uploads), mediaInodes=[p.stat().st_ino for p in (photo_a, photo_b, photo_c)])
+                  uploadCount=len(peer.uploads), mediaInodes=[p.stat().st_ino for p in photos])

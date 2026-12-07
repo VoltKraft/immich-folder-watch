@@ -84,6 +84,17 @@ def run(args):
     if args.installed_profile_copy:
         reader_pins['installedProfileCopy'] = True
         test_sources += [HERE / name for name in ('retired_yaml.py', 'installed_handover.py', 'installed_handover_ui.py')]
+    if args.installed_profile_successor:
+        successor = args.installed_profile_successor.resolve(strict=True)
+        helper = args.profile_successor_updater.resolve(strict=True)
+        later = json.loads(successor.with_name('build.json').read_bytes())
+        if (receipt['commit'] != 'aa8a8822c5d41b043d263283965e183af92b96391ab67b91382fbbfffa14c7d7'
+                or later['ref'] != receipt['ref'] or later['commit'] == receipt['commit']
+                or later['bundleSha256'] != sha(successor)):
+            raise ValueError('The second update requires the original installed-copy package and a distinct same-ID successor')
+        reader_pins.update(profileSuccessor=later, profileSuccessorUpdater=sha(helper))
+        reader_mounts += [(successor, '/profile-successor.flatpak'), (helper, '/profile-successor-upgrade')]
+        test_sources.append(HERE / 'installed_profile_successor.py')
     if args.album_poll:
         test_sources.append(HERE / 'album_poll.py')
     if args.import_profile:
@@ -152,7 +163,7 @@ def run(args):
         '--dir', '/run/user/0', '--setenv', 'XDG_RUNTIME_DIR', '/run/user/0', '--chdir', '/qa',
         '--', '/usr/bin/python3', '-B', '/prototype/shipping-handover/linux_desktop.py']
     with (area / 'namespace.log').open('xb') as log:
-        timeout = 480 if args.installed_profile_copy else 360 if args.legacy_stage_worker or args.repeat_import or args.desktop_export else 250
+        timeout = 640 if args.installed_profile_successor else 480 if args.installed_profile_copy else 360 if args.legacy_stage_worker or args.repeat_import or args.desktop_export else 250
         subprocess.run(cmd, check=True, timeout=timeout, stdout=log, stderr=subprocess.STDOUT)
     with ZipFile(area / 'source.zip') as archive:
         assert all(hashlib.sha256(archive.read(str(p.relative_to(ROOT)))).hexdigest() == sha(p) for p in test_sources)
@@ -167,6 +178,10 @@ def run(args):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--installed-profile-successor', type=Path,
+                        help='Also update the imported Rust profile through this later same-ID Flatpak bundle')
+    parser.add_argument('--profile-successor-updater', type=Path,
+                        help='Verified host executable for the update from the first installed Rust version')
     operation = parser.add_mutually_exclusive_group()
     operation.add_argument('--retired-yaml-control', action='store_true',
                            help='Open the signed shipping desktop with its YAML preserved under the retirement name')
@@ -213,6 +228,10 @@ if __name__ == '__main__':
         parser.error('--signed-origin-update requires the guarded update trial and its own private test origin')
     if args.installed_profile_copy and not args.signed_origin_update:
         parser.error('--installed-profile-copy requires a guarded --signed-origin-update')
+    if bool(args.installed_profile_successor) != bool(args.profile_successor_updater):
+        parser.error('--installed-profile-successor requires its matching --profile-successor-updater')
+    if args.installed_profile_successor and not args.installed_profile_copy:
+        parser.error('--installed-profile-successor requires --installed-profile-copy')
     if args.legacy_stage_worker and not args.guided_import:
         parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:
