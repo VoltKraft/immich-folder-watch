@@ -1,6 +1,10 @@
 //! Host-only two-step profile transition. A normal package update never
 //! reserves the profile. No command accepts a caller-selected donor path.
-use super::{PROFILE_PACKAGE, SHIPPING, profile, verify_successor};
+#[cfg(test)]
+use super::PROFILE_PACKAGE;
+use super::{
+    Package, SHIPPING, initial_profile_package, origin::Origin, profile, verify_successor,
+};
 use profile::{CONFIG, PARKED_CONFIG, PREPARED, READY, RETURNING, invalid, read_receipt};
 use safe_fs::Directory;
 use serde_json::{Value, json};
@@ -24,8 +28,13 @@ pub(super) fn update_imported() -> io::Result<()> {
     writer_update::run()
 }
 
-fn worker_hash() -> &'static str {
-    PROFILE_PACKAGE.images[1].1
+fn recorded_package(record: &Value) -> io::Result<&'static Package> {
+    let package = initial_profile_package(record["successor"].as_str().ok_or_else(invalid)?)
+        .map_err(|_| invalid())?;
+    if record["workerSha256"] != package.images[1].1 {
+        return Err(invalid());
+    }
+    Ok(package)
 }
 
 fn unique() -> io::Result<String> {
@@ -168,6 +177,7 @@ impl Donor {
     /// cannot authorize parking on its own.
     pub(super) fn confirm_update(
         &self,
+        target: &Package,
         policy: &str,
         successor_ref: safe_fs::FileIdentity,
     ) -> io::Result<()> {
@@ -175,6 +185,7 @@ impl Donor {
         let (marker, lease) = profile::locked_marker(&self.dir, marker_name, false)?;
         let record = self.expected(&marker, yaml_name)?;
         if record["sourcePolicy"] != policy
+            || record["successor"] != target.commit
             || record["predecessorRef"] == json!(successor_ref.to_bytes())
             || marker.entry_present(RETURNING.as_ref())?
         {
@@ -210,23 +221,27 @@ impl Donor {
         self.current()?;
         let approval = read_receipt(marker, PREPARED)?;
         profile::validate(&self.dir, marker, &approval, yaml_name)?;
-        if approval["predecessor"] != SHIPPING
-            || approval["successor"] != PROFILE_PACKAGE.commit
-            || approval["workerSha256"] != worker_hash()
-        {
+        if approval["predecessor"] != SHIPPING {
             return Err(invalid());
         }
+        recorded_package(&approval)?;
         Ok(approval)
     }
 
     /// Caller holds the verified signed shipping deployment's actual .ref.
-    pub(super) fn prepare(&self, predecessor: &File, policy: &str) -> io::Result<()> {
+    pub(super) fn prepare(
+        &self,
+        target: &Package,
+        predecessor: &File,
+        policy: &str,
+    ) -> io::Result<()> {
         self.current()?;
         let old_guard = json!(safe_fs::FileIdentity::from_file(predecessor)?.to_bytes());
         if self.dir.entry_present(OsStr::new(PARKED_CONFIG))? {
             let (marker, _lock) = profile::locked_marker(&self.dir, PARKED_CONFIG, true)?;
             let record = self.expected(&marker, CONFIG)?;
             if record["predecessorRef"] != old_guard
+                || record["successor"] != target.commit
                 || record["sourcePolicy"] != policy
                 || marker.entry_present(READY.as_ref())?
                 || marker.entry_present(RETURNING.as_ref())?
@@ -242,8 +257,8 @@ impl Donor {
         let marker = self.dir.create_private_directory_new(staging.as_ref())?;
         let held = self.dir.observe_child_directory(staging.as_ref())?;
         let record = json!({"format":"ifw-flatpak-profile-v1","generation":generation,
-            "predecessor":SHIPPING,"predecessorRef":old_guard,"sourcePolicy":policy,"successor":PROFILE_PACKAGE.commit,
-            "workerSha256":worker_hash(),"directory":self.dir.directory_identity()?.to_bytes(),
+            "predecessor":SHIPPING,"predecessorRef":old_guard,"sourcePolicy":policy,"successor":target.commit,
+            "workerSha256":target.images[1].1,"directory":self.dir.directory_identity()?.to_bytes(),
             "marker":marker.directory_identity()?.to_bytes(),
             "yaml":yaml,"database":database});
         publish(&marker, PREPARED, &record)?;
@@ -300,13 +315,15 @@ impl Donor {
         Ok(())
     }
 
-    fn park_with(&self, mut check_host: impl FnMut() -> io::Result<()>) -> io::Result<()> {
-        check_host()?;
+    fn park_with(&self, mut check_host: impl FnMut(&Value) -> io::Result<()>) -> io::Result<()> {
         if profile::ready(&self.dir)? {
             let guard = profile::Guard::acquire(&self.dir)?;
-            guard.verify_successor(PROFILE_PACKAGE.commit, worker_hash())?;
             let marker = self.dir.open_private_directory(CONFIG.as_ref())?;
-            self.check_updated(&marker, &self.expected(&marker, PARKED_CONFIG)?)?;
+            let record = self.expected(&marker, PARKED_CONFIG)?;
+            let target = recorded_package(&record)?;
+            guard.verify_successor(target.commit, target.images[1].1)?;
+            check_host(&record)?;
+            self.check_updated(&marker, &record)?;
             self.sync_visible(&marker, CONFIG)?;
             return guard.check(&self.dir);
         }
@@ -314,6 +331,7 @@ impl Donor {
         let (marker, _lock) = profile::locked_marker(&self.dir, marker_name, true)?;
         let record = self.expected(&marker, yaml_name)?;
         self.check_updated(&marker, &record)?;
+        check_host(&record)?;
         if marker.entry_present(RETURNING.as_ref())? || marker.entry_present(READY.as_ref())? {
             return Err(invalid());
         }
@@ -322,7 +340,7 @@ impl Donor {
         }
         // The shipping desktop cannot reload this YAML or replace its name by
         // rename. Any previously running instance still has to leave first.
-        check_host()?;
+        check_host(&record)?;
         self.sync_visible(&marker, CONFIG)?;
         if self.expected(&marker, PARKED_CONFIG)? != record {
             return Err(invalid());
@@ -364,8 +382,22 @@ impl Donor {
 pub(super) fn park() -> io::Result<()> {
     let donor = Donor::open()?;
     donor.explain();
-    donor.park_with(|| {
-        verify_successor(None, &PROFILE_PACKAGE)?;
+    donor.park_with(|record| {
+        let target = recorded_package(record)?;
+        if record["sourcePolicy"]
+            .as_str()
+            .is_some_and(|s| s.starts_with("origin:"))
+        {
+            let origin = Origin::selected()?;
+            if record["sourcePolicy"] != origin.profile_binding()? {
+                return Err(invalid());
+            }
+        } else if target.commit != super::PROFILE_PACKAGE.commit
+            || record["sourcePolicy"] != format!("bundle:{}", target.sha256)
+        {
+            return Err(invalid());
+        }
+        verify_successor(None, target)?;
         no_shipping_process()
     })?;
     println!("Profile handover ready. Open the installed Rust desktop to confirm the import.");
@@ -458,9 +490,57 @@ mod tests {
         (Fixture(path), donor, predecessor)
     }
     const POLICY: &str = "private-test-origin";
+    #[test]
+    fn interrupted_initial_updates_only_resume_for_their_recorded_writer() {
+        let current = super::super::CURRENT_PROFILE_PACKAGE;
+        for (target, other) in [(current, PROFILE_PACKAGE), (PROFILE_PACKAGE, current)] {
+            let (_fixture, donor, predecessor) = fixture();
+            donor.prepare(&target, &predecessor, POLICY).unwrap();
+            let marker = donor
+                .dir
+                .open_private_directory(PARKED_CONFIG.as_ref())
+                .unwrap();
+            let original = read_receipt(&marker, PREPARED).unwrap();
+            let receipt = marker.single_link_identity(PREPARED.as_ref()).unwrap();
+            let reference = donor.dir.directory_identity().unwrap();
+            assert!(donor.prepare(&other, &predecessor, POLICY).is_err());
+            assert!(donor.confirm_update(&other, POLICY, reference).is_err());
+            assert!(!marker.entry_present(UPDATED.as_ref()).unwrap());
+            assert!(donor.park_with(|_| Ok(())).is_err());
+            donor.prepare(&target, &predecessor, POLICY).unwrap();
+            assert_eq!(
+                marker.single_link_identity(PREPARED.as_ref()).unwrap(),
+                receipt
+            );
+            assert_eq!(read_receipt(&marker, PREPARED).unwrap(), original);
+            donor.confirm_update(&target, POLICY, reference).unwrap();
+            donor.park_with(|_| Ok(())).unwrap();
+            let lease = profile::Guard::acquire(&donor.dir).unwrap();
+            assert!(
+                lease
+                    .verify_successor(other.commit, other.images[1].1)
+                    .is_err()
+            );
+            assert!(
+                lease
+                    .verify_successor(target.commit, other.images[1].1)
+                    .is_err()
+            );
+            lease
+                .verify_successor(target.commit, target.images[1].1)
+                .unwrap();
+            drop(lease);
+            donor.restore().unwrap();
+        }
+    }
+
     fn approve_update(donor: &Donor) {
         donor
-            .confirm_update(POLICY, donor.dir.directory_identity().unwrap())
+            .confirm_update(
+                &PROFILE_PACKAGE,
+                POLICY,
+                donor.dir.directory_identity().unwrap(),
+            )
             .unwrap();
     }
     #[test]
@@ -468,14 +548,23 @@ mod tests {
         let (fixture, donor, predecessor) = fixture();
         let identity = donor.dir.single_link_identity(CONFIG.as_ref()).unwrap();
         assert!(!profile::ready(&donor.dir).unwrap());
-        donor.prepare(&predecessor, POLICY).unwrap();
-        donor.prepare(&predecessor, POLICY).unwrap();
-        assert!(donor.park_with(|| Ok(())).is_err());
+        donor
+            .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+            .unwrap();
+        donor
+            .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+            .unwrap();
+        assert!(donor.park_with(|_| Ok(())).is_err());
         let successor = donor.dir.directory_identity().unwrap();
-        assert!(donor.confirm_update("other-origin", successor).is_err());
+        assert!(
+            donor
+                .confirm_update(&PROFILE_PACKAGE, "other-origin", successor)
+                .is_err()
+        );
         assert!(
             donor
                 .confirm_update(
+                    &PROFILE_PACKAGE,
                     POLICY,
                     safe_fs::FileIdentity::from_file(&predecessor).unwrap()
                 )
@@ -485,14 +574,18 @@ mod tests {
         approve_update(&donor);
         assert!(!profile::ready(&donor.dir).unwrap());
         assert!(profile::Guard::acquire(&donor.dir).is_err());
-        donor.park_with(|| Ok(())).unwrap();
-        donor.park_with(|| Ok(())).unwrap();
+        donor.park_with(|_| Ok(())).unwrap();
+        donor.park_with(|_| Ok(())).unwrap();
         assert!(profile::ready(&donor.dir).unwrap());
         let guard = profile::Guard::acquire(&donor.dir).unwrap();
         guard
-            .verify_successor(PROFILE_PACKAGE.commit, worker_hash())
+            .verify_successor(PROFILE_PACKAGE.commit, PROFILE_PACKAGE.images[1].1)
             .unwrap();
-        assert!(guard.verify_successor(SHIPPING, worker_hash()).is_err());
+        assert!(
+            guard
+                .verify_successor(SHIPPING, PROFILE_PACKAGE.images[1].1)
+                .is_err()
+        );
         let other = profile::Guard::acquire(&donor.dir).unwrap();
         approve_update(&donor);
         drop(guard);
@@ -519,12 +612,14 @@ mod tests {
     #[test]
     fn a_stop_between_exchange_and_approval_never_admits_a_writer() {
         let (_fixture, donor, predecessor) = fixture();
-        donor.prepare(&predecessor, POLICY).unwrap();
+        donor
+            .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+            .unwrap();
         approve_update(&donor);
         let mut calls = 0;
         assert!(
             donor
-                .park_with(|| {
+                .park_with(|_| {
                     calls += 1;
                     if calls == 1 {
                         Ok(())
@@ -537,7 +632,7 @@ mod tests {
         assert!(!profile::ready(&donor.dir).unwrap());
         assert!(profile::Guard::acquire(&donor.dir).is_err());
         assert!(donor.dir.open_private_directory(CONFIG.as_ref()).is_ok());
-        donor.park_with(|| Ok(())).unwrap();
+        donor.park_with(|_| Ok(())).unwrap();
         assert!(profile::ready(&donor.dir).unwrap());
     }
 
@@ -545,11 +640,17 @@ mod tests {
     fn yaml_only_handover_binds_absence_and_refuses_orphan_companions() {
         let (fixture, donor, predecessor) = fixture();
         fs::remove_file(fixture.0.join("sync-state.db")).unwrap();
-        assert!(donor.prepare(&predecessor, POLICY).is_err());
+        assert!(
+            donor
+                .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+                .is_err()
+        );
         fs::remove_file(fixture.0.join("sync-state.db-wal")).unwrap();
-        donor.prepare(&predecessor, POLICY).unwrap();
+        donor
+            .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+            .unwrap();
         approve_update(&donor);
-        donor.park_with(|| Ok(())).unwrap();
+        donor.park_with(|_| Ok(())).unwrap();
         let lease = profile::Guard::acquire(&donor.dir).unwrap();
         fs::write(fixture.0.join("sync-state.db"), b"new external database").unwrap();
         assert!(lease.check(&donor.dir).is_err());
@@ -558,11 +659,13 @@ mod tests {
     #[test]
     fn replacing_the_original_before_parking_preserves_both_entries() {
         let (fixture, donor, predecessor) = fixture();
-        donor.prepare(&predecessor, POLICY).unwrap();
+        donor
+            .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+            .unwrap();
         approve_update(&donor);
         fs::rename(fixture.0.join(CONFIG), fixture.0.join("modified-outside")).unwrap();
         fs::write(fixture.0.join(CONFIG), b"original yaml").unwrap();
-        assert!(donor.park_with(|| Ok(())).is_err());
+        assert!(donor.park_with(|_| Ok(())).is_err());
         assert!(!fixture.0.join(CONFIG).is_dir() && fixture.0.join(PARKED_CONFIG).is_dir());
     }
 
@@ -571,12 +674,20 @@ mod tests {
         let (fixture, donor, predecessor) = fixture();
         let parked = fixture.0.join(PARKED_CONFIG);
         fs::write(&parked, b"unrelated user file").unwrap();
-        assert!(donor.prepare(&predecessor, POLICY).is_err());
+        assert!(
+            donor
+                .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+                .is_err()
+        );
         assert_eq!(fs::read(&parked).unwrap(), b"unrelated user file");
         fs::rename(&parked, fixture.0.join("keep")).unwrap();
         fs::DirBuilder::new().mode(0o700).create(&parked).unwrap();
         fs::write(parked.join("unrelated"), b"keep this directory").unwrap();
-        assert!(donor.prepare(&predecessor, POLICY).is_err());
+        assert!(
+            donor
+                .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+                .is_err()
+        );
         assert!(donor.restore().is_err());
         assert_eq!(
             fs::read(parked.join("unrelated")).unwrap(),
@@ -590,7 +701,9 @@ mod tests {
         let (fixture, _, predecessor) = fixture();
         fs::set_permissions(&fixture.0, fs::Permissions::from_mode(0o755)).unwrap();
         let donor = Donor::open_selected(&fixture.0).unwrap();
-        donor.prepare(&predecessor, POLICY).unwrap();
+        donor
+            .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+            .unwrap();
         assert_eq!(fs::metadata(&fixture.0).unwrap().mode() & 0o777, 0o755);
         assert_eq!(
             fs::metadata(fixture.0.join(PARKED_CONFIG)).unwrap().mode() & 0o777,
@@ -604,9 +717,11 @@ mod tests {
     fn a_stop_after_revocation_or_after_the_return_exchange_can_be_retried() {
         for exchanged in [false, true] {
             let (fixture, donor, predecessor) = fixture();
-            donor.prepare(&predecessor, POLICY).unwrap();
+            donor
+                .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+                .unwrap();
             approve_update(&donor);
-            donor.park_with(|| Ok(())).unwrap();
+            donor.park_with(|_| Ok(())).unwrap();
             let (marker, lock) = profile::locked_marker(&donor.dir, CONFIG, true).unwrap();
             let record = donor.expected(&marker, PARKED_CONFIG).unwrap();
             publish(&marker, RETURNING, &record).unwrap();
@@ -628,28 +743,42 @@ mod tests {
     fn visible_renames_and_receipts_need_a_durable_parent_before_success() {
         let (fixture, donor, predecessor) = fixture();
         donor.fail_parent_sync.set(true);
-        assert!(donor.prepare(&predecessor, POLICY).is_err());
+        assert!(
+            donor
+                .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+                .is_err()
+        );
         assert!(fixture.0.join(PARKED_CONFIG).join(PREPARED).is_file());
-        assert!(donor.prepare(&predecessor, POLICY).is_err());
+        assert!(
+            donor
+                .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+                .is_err()
+        );
         donor.fail_parent_sync.set(false);
-        donor.prepare(&predecessor, POLICY).unwrap();
+        donor
+            .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+            .unwrap();
         approve_update(&donor);
         donor.fail_parent_sync.set(true);
         assert!(
             donor
-                .confirm_update(POLICY, donor.dir.directory_identity().unwrap())
+                .confirm_update(
+                    &PROFILE_PACKAGE,
+                    POLICY,
+                    donor.dir.directory_identity().unwrap()
+                )
                 .is_err()
         );
         // The atomic exchange is already visible when its parent fsync fails.
-        assert!(donor.park_with(|| Ok(())).is_err());
+        assert!(donor.park_with(|_| Ok(())).is_err());
         assert!(fixture.0.join(CONFIG).is_dir());
-        assert!(donor.park_with(|| Ok(())).is_err());
+        assert!(donor.park_with(|_| Ok(())).is_err());
         assert!(!fixture.0.join(CONFIG).join(READY).exists());
         assert!(profile::Guard::acquire(&donor.dir).is_err());
         donor.fail_parent_sync.set(false);
-        donor.park_with(|| Ok(())).unwrap();
+        donor.park_with(|_| Ok(())).unwrap();
         donor.fail_parent_sync.set(true);
-        assert!(donor.park_with(|| Ok(())).is_err());
+        assert!(donor.park_with(|_| Ok(())).is_err());
         assert!(donor.restore().is_err());
         assert!(fixture.0.join(CONFIG).is_dir());
         assert!(!profile::ready(&donor.dir).unwrap());
@@ -663,9 +792,11 @@ mod tests {
     #[test]
     fn the_first_writer_flushes_a_visible_ready_receipt_under_its_lease() {
         let (fixture, donor, predecessor) = fixture();
-        donor.prepare(&predecessor, POLICY).unwrap();
+        donor
+            .prepare(&PROFILE_PACKAGE, &predecessor, POLICY)
+            .unwrap();
         approve_update(&donor);
-        donor.park_with(|| Ok(())).unwrap();
+        donor.park_with(|_| Ok(())).unwrap();
         let marker = donor.dir.open_private_directory(CONFIG.as_ref()).unwrap();
         let ready = fixture.0.join(CONFIG).join(READY);
         let tmp = ready.with_extension("tmp");

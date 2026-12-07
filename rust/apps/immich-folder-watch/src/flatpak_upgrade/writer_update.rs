@@ -2,8 +2,8 @@
 //! The first release stops writing as soon as returning.json is published.
 //! Later releases select their grant by its authenticated commit and worker.
 use super::super::{
-    PROFILE_PACKAGE, Package, REF, check_images, deployment, info, lock_predecessor,
-    origin::Origin, run_update, verify_successor,
+    CURRENT_PROFILE_PACKAGE, PROFILE_METADATA, PROFILE_PACKAGE, Package, REF, check_images,
+    deployment, info, lock_predecessor, origin::Origin, run_update, verify_successor,
 };
 use super::{Donor, invalid, profile, publish, read_receipt};
 use profile::{CONFIG, PARKED_CONFIG, READY, RETURNING, WriterState};
@@ -47,24 +47,8 @@ const APPROVED: &[Package] = &[
             ),
         ],
     },
-    // Portable and Flatpak prototype from d5d06cb0.
-    Package {
-        commit: "33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769",
-        bytes: 21_445_240,
-        sha256: "6af766e9060aa30c8767ed583f520e06045991c8d38d1d1bb271c97e83de1ba6",
-        images: &[
-            (
-                "immich-folder-watch",
-                "a602ceee3845c7700de3283e843eaf853ec36a5244f12ebf9d81a72532a71860",
-            ),
-            (
-                "immich-folder-watch-worker",
-                "8f53c7a53e5145dc2303dcf036c1f3d45886b85a2c64db46694ccaf4ec3311d0",
-            ),
-        ],
-    },
+    CURRENT_PROFILE_PACKAGE,
 ];
-const METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";
 
 fn grant(record: &Value, from: &Package, to: &Package, state: &str) -> Value {
     json!({
@@ -84,6 +68,12 @@ fn recorded_edge<'a>(
     let index = known
         .iter()
         .position(|p| record["fromCommit"] == p.commit)?;
+    if !known[..=index]
+        .iter()
+        .any(|p| original["successor"] == p.commit && original["workerSha256"] == p.images[1].1)
+    {
+        return None;
+    }
     let from = &known[index];
     let to = known[index + 1..]
         .iter()
@@ -98,7 +88,7 @@ fn active_package<'a>(
     known: &'a [Package],
 ) -> Option<&'a Package> {
     match state {
-        WriterState::Original => known.first().filter(|p| {
+        WriterState::Original => known.iter().find(|p| {
             original["successor"] == p.commit && original["workerSha256"] == p.images[1].1
         }),
         WriterState::Updated => recorded_edge(original, record, "ready", known).map(|(_, to)| to),
@@ -181,7 +171,7 @@ fn original(donor: &Donor, marker: &Directory, policy: &str) -> io::Result<Value
 
 fn package_selection(package: &Package) -> io::Result<(Directory, FileIdentity)> {
     let root = deployment(package.commit)?;
-    check_images(&root, &[("metadata", METADATA)])?;
+    check_images(&root, &[("metadata", PROFILE_METADATA)])?;
     let identity = verify_successor(None, package)?;
     let reference = root
         .open_directory("files".as_ref())?
@@ -485,17 +475,38 @@ mod tests {
         }
         let backwards = grant(&original, &last, &NEXT, "updating");
         assert!(recorded_edge(&original, &backwards, "updating", &releases).is_none());
+        let latest_start = json!({"generation":"profile", "sourcePolicy":"signed",
+            "successor":last.commit, "workerSha256":last.images[1].1});
+        assert_eq!(
+            active_package(
+                &latest_start,
+                &WriterState::Original,
+                &latest_start,
+                &releases
+            )
+            .unwrap()
+            .commit,
+            last.commit
+        );
+        let obsolete = grant(&latest_start, &PROFILE_PACKAGE, &NEXT, "ready");
+        assert!(recorded_edge(&latest_start, &obsolete, "ready", &releases).is_none());
     }
 
     #[test]
     fn redeployed_predecessor_replaces_only_an_unused_verified_witness() {
         let (_fixture, donor, predecessor) = super::super::tests::fixture();
         let policy = format!("origin:{}", "a".repeat(64));
-        donor.prepare(&predecessor, &policy).unwrap();
         donor
-            .confirm_update(&policy, donor.dir.directory_identity().unwrap())
+            .prepare(&PROFILE_PACKAGE, &predecessor, &policy)
             .unwrap();
-        donor.park_with(|| Ok(())).unwrap();
+        donor
+            .confirm_update(
+                &PROFILE_PACKAGE,
+                &policy,
+                donor.dir.directory_identity().unwrap(),
+            )
+            .unwrap();
+        donor.park_with(|_| Ok(())).unwrap();
         let (marker, _lease) = profile::locked_marker(&donor.dir, CONFIG, true).unwrap();
         let original = original(&donor, &marker, &policy).unwrap();
         let intent = grant(&original, &PROFILE_PACKAGE, &NEXT, "updating");
@@ -552,11 +563,17 @@ mod tests {
     fn retain_an_unused_direct_witness_after_a_verified_intermediate_release() {
         let (_fixture, donor, predecessor) = super::super::tests::fixture();
         let policy = format!("origin:{}", "a".repeat(64));
-        donor.prepare(&predecessor, &policy).unwrap();
         donor
-            .confirm_update(&policy, donor.dir.directory_identity().unwrap())
+            .prepare(&PROFILE_PACKAGE, &predecessor, &policy)
             .unwrap();
-        donor.park_with(|| Ok(())).unwrap();
+        donor
+            .confirm_update(
+                &PROFILE_PACKAGE,
+                &policy,
+                donor.dir.directory_identity().unwrap(),
+            )
+            .unwrap();
+        donor.park_with(|_| Ok(())).unwrap();
         let (marker, _lease) = profile::locked_marker(&donor.dir, CONFIG, true).unwrap();
         let baseline = original(&donor, &marker, &policy).unwrap();
         let (a, b, c) = (&APPROVED[0], &APPROVED[1], &APPROVED[2]);
@@ -650,11 +667,17 @@ mod tests {
     fn interrupted_writer_update_preserves_the_original_and_never_admits_a_pending_writer() {
         let (_fixture, donor, predecessor) = super::super::tests::fixture();
         let policy = format!("origin:{}", "a".repeat(64));
-        donor.prepare(&predecessor, &policy).unwrap();
         donor
-            .confirm_update(&policy, donor.dir.directory_identity().unwrap())
+            .prepare(&PROFILE_PACKAGE, &predecessor, &policy)
             .unwrap();
-        donor.park_with(|| Ok(())).unwrap();
+        donor
+            .confirm_update(
+                &PROFILE_PACKAGE,
+                &policy,
+                donor.dir.directory_identity().unwrap(),
+            )
+            .unwrap();
+        donor.park_with(|_| Ok(())).unwrap();
         let (marker, lease) = profile::locked_marker(&donor.dir, CONFIG, true).unwrap();
         let baseline = original(&donor, &marker, &policy).unwrap();
         assert!(original(&donor, &marker, "other origin").is_err());

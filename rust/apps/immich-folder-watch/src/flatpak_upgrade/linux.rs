@@ -105,6 +105,33 @@ const PROFILE_PACKAGE: Package = Package {
     ],
 };
 
+// Direct signed-origin import, including registered login, from d5d06cb0.
+const CURRENT_PROFILE_PACKAGE: Package = Package {
+    commit: "33e9016ba963a9f051306e394189cd14f980b66ac496ca4002e7e05ba4dad769",
+    bytes: 21_445_240,
+    sha256: "6af766e9060aa30c8767ed583f520e06045991c8d38d1d1bb271c97e83de1ba6",
+    images: &[
+        (
+            "immich-folder-watch",
+            "a602ceee3845c7700de3283e843eaf853ec36a5244f12ebf9d81a72532a71860",
+        ),
+        (
+            "immich-folder-watch-worker",
+            "8f53c7a53e5145dc2303dcf036c1f3d45886b85a2c64db46694ccaf4ec3311d0",
+        ),
+    ],
+};
+const PROFILE_METADATA: &str = "743c2647f9d9a66c3af32f8fc83a1cb3c2f3a5a4a7b01200224f52c9faf53365";
+
+fn initial_profile_package(commit: &str) -> io::Result<&'static Package> {
+    [&PROFILE_PACKAGE, &CURRENT_PROFILE_PACKAGE]
+        .into_iter()
+        .find(|target| target.commit == commit)
+        .ok_or_else(|| {
+            io::Error::other("The signed origin does not advertise an approved initial profile successor for this app ref.")
+        })
+}
+
 fn info(field: &str) -> io::Result<OsString> {
     let output = Command::new(FLATPAK)
         .args(["info", "--user", field, REF])
@@ -329,13 +356,12 @@ pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
     if Path::new("/.flatpak-info").try_exists()? {
         return Err(io::Error::other("Run this client on the Linux host."));
     }
-    let package = if prepare {
+    let default = if prepare {
         &PROFILE_PACKAGE
     } else {
         &BUNDLE_PACKAGE
     };
-    let commit = package.commit;
-    let snapshot = path.map(|path| sealed_bundle(path, package)).transpose()?;
+    let snapshot = path.map(|path| sealed_bundle(path, default)).transpose()?;
     let origin = if snapshot.is_none() {
         Some(origin::Origin::selected()?)
     } else {
@@ -344,21 +370,28 @@ pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
     let policy = if let Some(origin) = &origin {
         origin.profile_binding()?
     } else {
-        format!("bundle:{}", package.sha256)
+        format!("bundle:{}", default.sha256)
     };
-    // The installer can commit before its caller receives an acknowledgement.
-    // A repeat should verify the selected deployment without performing another update.
-    if info("--show-commit")? == commit {
+    // A repeat may acknowledge only the already installed target recorded for
+    // this donor. An advancing origin cannot choose a different initial grant.
+    let installed = info("--show-commit")?;
+    if installed != SHIPPING {
+        let target = if prepare && origin.is_some() {
+            initial_profile_package(installed.to_str().ok_or_else(profile::invalid)?)?
+        } else {
+            default
+        };
+        let commit = target.commit;
         if let Some(origin) = &origin {
             origin.verify_ref(commit)?;
         }
-        let successor_ref = verify_successor(None, package)?;
+        let successor_ref = verify_successor(None, target)?;
         if let Some(origin) = &origin {
             origin.check_current()?;
         }
         if prepare {
             let donor = handover::Donor::open()?;
-            donor.confirm_update(&policy, successor_ref)?;
+            donor.confirm_update(target, &policy, successor_ref)?;
             donor.explain();
             println!("To authorize parking this original YAML, run --park-profile.");
         }
@@ -382,14 +415,27 @@ pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
             "The shipping deployment changed while acquiring the upgrade lock.",
         ));
     }
-    if let Some(origin) = &origin {
-        origin.verify_ref(commit)?;
-    }
+    let package = match &origin {
+        Some(origin) if prepare => {
+            let target = initial_profile_package(&origin.signed_ref()?)?;
+            if target.commit == CURRENT_PROFILE_PACKAGE.commit {
+                origin.verify_historical(SHIPPING)?;
+            }
+            origin.check_current()?;
+            target
+        }
+        Some(origin) => {
+            origin.verify_ref(default.commit)?;
+            default
+        }
+        None => default,
+    };
+    let commit = package.commit;
     let donor = if prepare {
         let donor = handover::Donor::open()?;
         donor.explain();
         handover::no_shipping_process()?;
-        donor.prepare(&guard, &policy)?;
+        donor.prepare(package, &guard, &policy)?;
         Some(donor)
     } else {
         None
@@ -401,7 +447,7 @@ pub(super) fn install(path: Option<&Path>, prepare: bool) -> io::Result<()> {
     }
     println!("Installed and verified {REF} at {commit} for the current user.");
     if let Some(donor) = donor {
-        donor.confirm_update(&policy, successor_ref)?;
+        donor.confirm_update(package, &policy, successor_ref)?;
         println!("To authorize parking this original YAML, run --park-profile.");
     }
     Ok(())
@@ -412,6 +458,9 @@ fn verify_successor(
     package: &Package,
 ) -> io::Result<FileIdentity> {
     let next = deployment(package.commit)?;
+    if package.commit == CURRENT_PROFILE_PACKAGE.commit {
+        check_images(&next, &[("metadata", PROFILE_METADATA)])?;
+    }
     let next_files = next.open_directory(OsStr::new("files"))?;
     let marker = next_files.file_identity(OsStr::new(".ref"))?;
     if Some(marker) == predecessor_marker {
