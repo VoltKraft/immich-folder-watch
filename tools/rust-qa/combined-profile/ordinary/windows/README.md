@@ -55,6 +55,18 @@ The archive contains the following evidence.
 
 ## Reproduce or update the source index
 
+At `27b98e9c`, replaying the retained registry and independently unpacking
+the original crates produced the same 20 files and receipt SHA-256
+`13e876d00ecaa8bf39a3f66d0ec43d517f231aa04bd2e8b46783da759b9b2422`.
+Since `1869f8e1`, the three project inventories changed only
+`safe-fs/src/windows.rs` and `safe-fs/src/windows_private_directory.rs`.
+Both hashes match the directory-handle changes in `d5d06cb0`. The four
+target graphs, locks, renderer source archives and notices match the earlier
+selection byte for byte. The baseline inventory digest separately reflects
+the reviewed hyper-util change in `f3984084`. Both Windows verifiers reject
+the old project inventory against the new selection and vice versa. The
+comparison is in `artifacts/rust/prototype/27b98e9/combined-selection/verified.json`.
+
 For the Windows service migration at `1869f8e1`, two offline selections on
 Linux x64 reproduced the full set of 20 files and receipt SHA-256
 `157cf6bc1209f7dabba40e9595a41195fd48724c44992cb6450842cd9e0aabcc`.
