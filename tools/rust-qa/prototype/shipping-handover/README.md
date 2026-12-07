@@ -273,6 +273,46 @@ checks the refusal with the Rust commit already installed. Finally it opens
 the Rust editor and restores the .NET editor with the original profile.
 The candidate receives only a temporary test signature in this procedure.
 
+For the installed watcher handover, pass `--installed-profile-copy` with
+`--signed-origin-update`, the matching `--installed-flatpak` and the
+`--guarded-flatpak-updater` built for that bundle. The test creates a
+second private installation of the signed 3.0.4 application with the same
+app ID, user data and media grant. Its independently deployed `.ref` has
+a different inode. The host command must refuse an active old editor.
+After confirmation, the original YAML inode remains in the donor directory
+as `ifw-retired-config-v1`. The directory `config.yaml` holds the host receipts.
+
+The GNOME editor imports into its own Flatpak data directory and uploads B
+after the signed editor uploaded A. A new `flatpak run` must select the same
+profile without arguments. The observer identifies both running editors
+and workers by executable, PID, deployment commit and transfer history.
+While the second watcher runs, the test attempts to restore the original
+and opens the old desktop from the separate installation. The local API
+peer, the donor files and the saved asset IDs identify repeated transfers
+or writes to the original database.
+
+After Rust quits, the test exports A and B, verifies the explicitly
+restored original donor, keeps that donor and gives the signed .NET
+desktop the verified export. That desktop must read the exact Rust account
+time, upload C and retain all three mappings on its next ordinary start.
+The isolated user's Flatpak overrides grant access only to the fixture's
+media directory for this test.
+
+For the December 7 native run, the app came from `a75c82dc` and the
+Ubuntu host executable from `418e5113`. Both installed GNOME starts read
+the public certificate store in the Flatpak runtime. The signed .NET
+session after the return read the two mappings and exact account time
+before adding the third photo. The local receipt is
+`artifacts/rust/prototype/a75c82d/checks/installed-handover-2/result.json`
+with SHA-256 `bff3f503600f02a548b18cde1b1cd5a4ca4723057a1b95b2f1a0793121c4e943`.
+
+Use `linux.py WORKER --retired-yaml-control --output NEW_DIRECTORY` for the
+independent signed-desktop control. This keeps a valid draft open during a
+fixture-controlled YAML rename so that **Save and Apply** reaches the real
+.NET file writer. The footer image and native receipt record the refusal.
+A later cold start with the reserved name checks the SQLite bytes, YAML
+inode, saved mappings and upload count again.
+
 Add `--portable-after-update` to uninstall the updated Flatpak while keeping
 its data and confirm the import with the portable worker. Place the matching
 portable editor alongside the worker. Two GNOME sessions upload one new

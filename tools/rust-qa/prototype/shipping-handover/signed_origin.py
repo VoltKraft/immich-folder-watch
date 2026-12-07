@@ -60,54 +60,57 @@ def policy():
             for key in ('gpg-verify', 'gpg-verify-summary')}
 
 
-def refused(result, label, expected):
+def refused(result, label, expected, *, command=ORIGIN_COMMAND):
     before, initial = deployment(), policy()
     keyring = USER_REPO / (REMOTE + '.trustedkeys.gpg')
     digest = sha(keyring)
-    process = subprocess.run(ORIGIN_COMMAND, capture_output=True, text=True, timeout=40)
+    process = subprocess.run(command, capture_output=True, text=True, timeout=40)
     assert process.returncode != 0 and expected.lower() in process.stderr.lower(), (label, process)
     assert deployment() == before and policy() == initial and sha(keyring) == digest
     result['originRefusals'][label] = dict(error=process.stderr.strip(), exit=process.returncode, deployment=before,
                                           signingPolicy=initial, keyringSha256=digest)
 
 
-def prepare_update(result, old, new):
+def prepare_update(result, old, new, *, command=ORIGIN_COMMAND):
+    def reject(label, expected):
+        refused(result, label, expected, command=command)
+
     assert deployment()['commit'] == old and deployment()['origin'] == REMOTE
     assert policy() == {'gpg-verify': 'true', 'gpg-verify-summary': 'true'}
     result.update(originRefusals={}, testOrigin=dict(fingerprint=fingerprint(), url=REPO.as_uri(),
                                                   publicKeySha256=sha(PUBLIC), policy=policy()))
-    refused(result, 'priorRef', 'does not advertise')
+    reject('priorRef', 'does not advertise')
     # The genuine shipping signer is known to the independent observer, but the
     # isolated origin explicitly trusts only its private trial signer.
     detached = REPO / 'objects' / old[:2] / (old[2:] + '.commitmeta')
     signed_by_both = detached.read_bytes()
     try:
         shutil.copyfile('/original.commitmeta', detached)
-        refused(result, 'commitSignedOnlyByAnotherKey', 'public key')
+        reject('commitSignedOnlyByAnotherKey', 'public key')
     finally:
         detached.write_bytes(signed_by_both)
     setup_command(['flatpak', 'build-import-bundle', '--no-update-summary', str(REPO), '/candidate.flatpak'])
     assert output(['ostree', f'--repo={REPO}', 'rev-parse', REF]) == new
     publish()
-    refused(result, 'unsignedCommit', 'signature')
+    reject('unsignedCommit', 'signature')
     sign_commit(new)
     select_ref(old)
     publish()
     select_ref(new)
-    refused(result, 'signedSummaryStillAdvertisesPriorRef', 'does not advertise')
+    reject('signedSummaryStillAdvertisesPriorRef', 'does not advertise')
     publish()
     signature = REPO / 'summary.sig'
     saved = SIGNING / 'saved-summary.sig'
     signature.rename(saved)
     try:
-        refused(result, 'unsignedSummary', 'summary.sig')
+        reject('unsignedSummary', 'summary.sig')
     finally:
         saved.rename(signature)
     for key in ('gpg-verify', 'gpg-verify-summary'):
         setting = ['ostree', f'--repo={USER_REPO}', 'config', 'set', f'remote "{REMOTE}".{key}']
         setup_command([*setting, 'false'])
         try:
-            refused(result, key + 'Disabled', 'must verify')
+            reject(key + 'Disabled', 'must verify')
         finally:
             setup_command([*setting, 'true'])
 

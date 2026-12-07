@@ -3,6 +3,7 @@ from contextlib import contextmanager, ExitStack
 import json
 import os
 from pathlib import Path
+from unittest.mock import patch
 import shutil
 import subprocess
 import sys
@@ -56,32 +57,48 @@ def main():
             root = OUT / 'run'
             root.mkdir(mode=0o700)
             @contextmanager
-            def launch(location, media):
+            def launch(location, media, *, installation=None, image=None):
                 assert location == profile and media == root / 'media'
                 tag = 'desktop-' + str(len(report['desktopSessions']) + 1)
                 log = OUT / (tag + '.log')
                 command = ['flatpak', 'run', '--user', '--arch=x86_64', '--branch=master', '--filesystem=' + str(media), APP]
+                if installation:
+                    command = ['env', 'FLATPAK_USER_DIR=' + str(installation), *command]
                 with ExitStack() as stack:
                     child = checked_start(stack, command, log)
                     xid = wait_for(lambda: check_alive(child, log) or display.visible(), 30, 'No ordinary shipping editor window')
-                    session = witness(child, window(display, xid), pins, report, OUT, tag)
+                    environment = {'FLATPAK_USER_DIR': str(installation)} if installation else {}
+                    with patch.dict(os.environ, environment):
+                        session = witness(child, window(display, xid), pins, report, OUT, tag)
                     proc = Path('/proc') / str(session['gui']['pid'])
-                    assert (proc / 'exe').samefile(exe)
+                    assert (proc / 'exe').samefile(image or exe) and sha(proc / 'exe') == report['apphost']
                     state = profile / 'sync-state.db'
                     wait_for(state.is_file, 15, 'The shipping worker did not initialize its database')
                     assert (proc / 'root' / str(state).lstrip('/')).samefile(state)
                     assert (proc / 'root' / str(media).lstrip('/')).samefile(media)
                     report['desktopSessions'].append(session)
                     try:
-                        yield
+                        yield display, xid, session
                     finally:
                         check_alive(child, log)
-                        session['quitFooter'] = quit_footer(display, xid)
+                        if session.pop('useVisibleFooter', False):
+                            from retired_yaml import click_footer
+                            session['quitFooter'] = click_footer(display, xid, 'Quit')
+                        else:
+                            session['quitFooter'] = quit_footer(display, xid)
                         session['exit'] = child.wait(timeout=18)
                         assert session['exit'] == 0
-                wait_for(lambda: not output(['flatpak', 'ps', '--columns=application']), 5, 'Flatpak instance survived Quit')
+                wait_for(lambda: session['instance'] not in output(['flatpak', 'ps', '--columns=instance']).splitlines(),
+                         5, 'Flatpak instance survived Quit')
             try:
-                if pins.get('installedFlatpak'):
+                if pins.get('retiredYamlControl'):
+                    from retired_yaml import control
+                    report['retiredYaml'] = control(root, profile, launch)
+                elif pins.get('installedProfileCopy'):
+                    from installed_handover import trial as installed_trial
+                    result = report['installedProfileCopy'] = {}
+                    installed_trial(root, profile, launch, exe, pins, result)
+                elif pins.get('installedFlatpak'):
                     from installed_flatpak import trial as installed_trial
                     installed_trial(root, profile, launch, exe, pins, report)
                 elif pins.get('sameProfile'):

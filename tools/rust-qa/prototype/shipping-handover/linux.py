@@ -33,7 +33,7 @@ def run(args):
     worker = args.worker.resolve(strict=True)
     reader_mounts = []
     reader_pins = {}
-    deployment_test = args.deployment_switch or args.same_profile or args.installed_flatpak
+    deployment_test = args.deployment_switch or args.same_profile or args.installed_flatpak or args.retired_yaml_control
     if not deployment_test and not args.album_poll and not args.import_profile:
         dotnet, reader = (p.resolve(strict=True) for p in (args.dotnet, args.reader))
         reader_pins = dict(readerSha256=sha(reader), dotnetSha256=sha(dotnet))
@@ -78,6 +78,12 @@ def run(args):
                                                      'guided_import.py', 'import_pointer.py', 'flatpak_import_advice.py')]
             test_sources.append(HERE.parent / 'flatpak/gnome_trial.py')
             test_sources += [QA / 'gui/desktop_input.py', QA / 'gui/native.py']
+    if args.retired_yaml_control:
+        reader_pins['retiredYamlControl'] = True
+        test_sources += [HERE / name for name in ('retired_yaml.py', 'same_profile.py')]
+    if args.installed_profile_copy:
+        reader_pins['installedProfileCopy'] = True
+        test_sources += [HERE / name for name in ('retired_yaml.py', 'installed_handover.py', 'installed_handover_ui.py')]
     if args.album_poll:
         test_sources.append(HERE / 'album_poll.py')
     if args.import_profile:
@@ -146,12 +152,13 @@ def run(args):
         '--dir', '/run/user/0', '--setenv', 'XDG_RUNTIME_DIR', '/run/user/0', '--chdir', '/qa',
         '--', '/usr/bin/python3', '-B', '/prototype/shipping-handover/linux_desktop.py']
     with (area / 'namespace.log').open('xb') as log:
-        timeout = 360 if args.legacy_stage_worker or args.repeat_import or args.desktop_export else 250
+        timeout = 480 if args.installed_profile_copy else 360 if args.legacy_stage_worker or args.repeat_import or args.desktop_export else 250
         subprocess.run(cmd, check=True, timeout=timeout, stdout=log, stderr=subprocess.STDOUT)
     with ZipFile(area / 'source.zip') as archive:
         assert all(hashlib.sha256(archive.read(str(p.relative_to(ROOT)))).hexdigest() == sha(p) for p in test_sources)
     result = json.loads((area / 'result.json').read_bytes())
-    assert result['completed'] and len(result['desktopSessions']) == (1 if args.deployment_switch or args.album_poll else 2)
+    sessions = 6 if args.installed_profile_copy else 1 if args.deployment_switch or args.album_poll else 2
+    assert result['completed'] and len(result['desktopSessions']) == sessions
     if args.repeat_import == 'updated' and args.ordinary_launch:
         from repeat_import import verify_login
         verify_login(result['importProfile'])
@@ -161,6 +168,10 @@ def run(args):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     operation = parser.add_mutually_exclusive_group()
+    operation.add_argument('--retired-yaml-control', action='store_true',
+                           help='Open the signed shipping desktop with its YAML preserved under the retirement name')
+    parser.add_argument('--installed-profile-copy', action='store_true',
+                        help='Use host-approved parking and the installed Rust GNOME desktop for the .NET handover')
     operation.add_argument('--deployment-switch', action='store_true', help='observe competing deployment locks during a private same-ID Flatpak update')
     operation.add_argument('--same-profile', action='store_true', help='resume and return an original shipping database across a private Flatpak update')
     operation.add_argument('--installed-flatpak', type=Path, help='check the actual packaged successor and returned signed desktop on a private same-ID update')
@@ -200,10 +211,12 @@ if __name__ == '__main__':
         parser.error('--signed-origin-summary requires the guarded update refusal trial')
     if args.signed_origin_update and (not args.guarded_flatpak_updater or args.signed_origin_summary or args.portable_after_update):
         parser.error('--signed-origin-update requires the guarded update trial and its own private test origin')
+    if args.installed_profile_copy and not args.signed_origin_update:
+        parser.error('--installed-profile-copy requires a guarded --signed-origin-update')
     if args.legacy_stage_worker and not args.guided_import:
         parser.error('--legacy-stage-worker requires --guided-import')
     if (args.import_file_logs or args.ordinary_launch or args.guided_import or args.repeat_import or args.desktop_export) and not args.import_profile:
         parser.error('the import test options require --import-profile DESKTOP')
-    if not (args.deployment_switch or args.same_profile or args.installed_flatpak or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
+    if not (args.deployment_switch or args.same_profile or args.installed_flatpak or args.retired_yaml_control or args.album_poll or args.import_profile) and not (args.dotnet and args.reader):
         parser.error('The writable shipping handover requires --dotnet and --reader')
     run(args)

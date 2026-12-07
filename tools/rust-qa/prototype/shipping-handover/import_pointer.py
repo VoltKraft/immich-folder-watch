@@ -69,12 +69,14 @@ def locate(im, boxes, size=(W, H)):
     return found[0]
 
 
-def click_dialog_button(app, output, label):
+def click_dialog_button(app, output, label, *, installed_paths=None):
     """Call inside the existing private display, with a new per-click output directory."""
     from import_desktop import Atspi, check_alive, checked_start, nodes, wait_for
     if os.environ.get('WAYLAND_DISPLAY') != 'ifw-import-test' or not Path('/qa').is_dir():
         raise RuntimeError('Expected the isolated shipping-handover compositor')
-    if not Path('/portable/immich-folder-watch').samefile(Path('/proc', str(app.pid), 'exe')):
+    proc = Path('/proc', str(app.pid))
+    expected = proc / 'root/app/bin/immich-folder-watch' if installed_paths else Path('/portable/immich-folder-watch')
+    if not expected.samefile(proc / 'exe'):
         raise RuntimeError('Expected the packaged desktop in this namespace')
     if label not in LABELS:
         raise ValueError(f'Unsupported import-dialog button: {label}')
@@ -90,7 +92,27 @@ def click_dialog_button(app, output, label):
                     GLib.Variant('(ss)', ('org.gnome.Shell', 'OverviewActive')))[0]
 
     def current_boxes():
-        items = nodes(app.pid)
+        if installed_paths:
+            from gnome_trial import control
+            button = control(LABELS[label][0], ('button',))
+            # The sandbox's accessibility connection is proxied. Select the
+            # button's owning window and check the exact two synthetic paths.
+            frame = button
+            while frame.get_role_name() not in ('frame', 'window', 'dialog'):
+                frame = frame.get_parent()
+                if frame is None:
+                    raise RuntimeError('The installed button has no owning dialog')
+            items = []
+            pending = [frame]
+            while pending:
+                node = pending.pop()
+                items.append(node)
+                pending.extend(node.get_child_at_index(i) for i in range(node.get_child_count()))
+            labels = {item.get_name() for item in items if item.get_role_name() == 'label'}
+            if not set(installed_paths).issubset(labels):
+                raise RuntimeError('The installed dialog does not show both selected profile paths')
+        else:
+            items = nodes(app.pid)
         titles = {'Finish import': RESUME, 'Import profile': FIRST, 'Continue without importing': FIRST,
                   'Import updated profile': UPDATED}
         expected = {'title': titles.get(label, FIRST + RESUME + UPDATED),
