@@ -554,6 +554,19 @@ launch and compare the database identity, original asset IDs and upload count.
 Use `--literal-program --imported-from DONOR` to check the same program
 path with a registered .NET import. Compare the selection token in the
 running editor's arguments with the token issued before the update.
+Add `--remove-old --english-import` to use a disposable donor copy with
+the .NET language preference `EN`. After removing the old program directory,
+the new GNOME session uses a German locale. Check the English version label
+against the revision in the new archive, the unchanged database identity
+and the first background upload. The original signed test donor retains
+its configuration and database hashes.
+
+To check the local version when GitHub is unreachable, run
+`gnome_profile_language.py ARCHIVE --output NEW_DIRECTORY`. The trial
+refuses the release lookup on loopback, reads the version displayed by
+the running editor and checks the selected language in Settings. It also
+switches languages in the open window and discards that change on exit.
+
 Add `--check-launch-aliases` to an explicit-profile trial to start the
 updated package with `--BaCkGrOuNd` and `--AUTOSTART`. The test checks
 that each launch runs the watcher with its window hidden, that opening

@@ -2,6 +2,29 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable update and imported language at `9b4e8e5d`
+
+The editor shows its own compiled version and source revision even when the
+stable release lookup fails. It also honors the .NET profile's English or
+German language setting regardless of capitalization. The portable Linux
+archive has SHA-256 `6ab57cd429b3ceeae9a169b796498a4afee2624f9fe035591a31fa60bc723644`.
+
+In a private GNOME Shell 51.1 session the `e2b012b0` editor registered an
+imported Flatpak profile for startup. After removing the old program directory
+and opening the update once, GIO launched the new editor and worker hidden
+from a path containing quotes, a percent sign, a backslash, a dollar sign and
+backticks. Both sessions used the same database inode and selection token.
+The three imported mappings and the pre-update upload survived. Immich 3.4.2
+received the next photo once while the window was hidden. On opening the
+window in the German session, its header showed the new revision in English,
+as selected by the donor's `EN` preference. See
+`9b4e8e5/checks/gnome-import-language-update/result.json`.
+
+A second GNOME trial refused the GitHub request on loopback. Five profiles
+showed the expected version and language in the running editor. Selecting
+the system language and then discarding the edit preserved the original
+configuration bytes and inode. See `9b4e8e5/checks/gnome-profile-language-2/result.json`.
+
 ### Portable x64 programs at `e2b012b0`
 
 The GNOME tray's **Restart** command now restarts the watcher using the saved

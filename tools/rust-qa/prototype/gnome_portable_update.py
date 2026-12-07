@@ -52,7 +52,7 @@ def extract(archive, directory):
 
 def selected_flags(args):
     flags = ('old_running', 'separate', 'reference', 'remove_old', 'config_link', 'special_paths',
-             'literal_paths', 'literal_program', 'check_refused_path', 'check_launch_aliases')
+             'literal_paths', 'literal_program', 'check_refused_path', 'check_launch_aliases', 'english_import')
     return ['--' + name.replace('_', '-') for name in flags if getattr(args, name)]
 
 
@@ -143,6 +143,15 @@ def run(args):
                 if sha(args.imported_from/name) != checksum:
                     raise ValueError('Expected the signed cbf4e11 repeat-import test profile')
                 shutil.copyfile(args.imported_from/name, donor/name)
+            donor_hashes = dict(DONOR)
+            if args.english_import:
+                # Vary just the saved .NET preference on the disposable donor.
+                yaml = donor / 'config.yaml'
+                original_yaml = yaml.read_bytes()
+                old_language = b"  language: 'auto'"
+                assert original_yaml.count(old_language) == 1
+                yaml.write_bytes(original_yaml.replace(old_language, b"  language: 'EN'"))
+                donor_hashes['config.yaml'] = sha(yaml)
             # A normal SQLite reader can create WAL companions beside a stopped
             # database. Inspect a copy so the named donor retains its exact family.
             copy = work/'donor-state-copy.db'
@@ -154,6 +163,7 @@ def run(args):
             if request.returncode:
                 raise RuntimeError(json.loads(request.stderr)['error'])
             assert not json.loads(request.stdout)['alreadyImported']
+            assert sha(profile/'active/config.yaml') == donor_hashes['config.yaml']
             assert state(profile/'active/sync-state.db') == (donor_rows, donor_clocks)
         media = work/'My test photos'
         media.mkdir()
@@ -178,7 +188,8 @@ def run(args):
                        '--old', old, '--new', new, '--work', work, '--profile', profile, '--output', output]
                 cmd.extend(selected_flags(args))
                 with (output / (stage + '-bus.log')).open('w') as log:
-                    subprocess.run(cmd, check=True, timeout=120, env=env, stdout=log, stderr=subprocess.STDOUT)
+                    session_env = dict(env, LC_ALL='de_DE.UTF-8') if args.english_import and stage == 'login' else env
+                    subprocess.run(cmd, check=True, timeout=120, env=session_env, stdout=log, stderr=subprocess.STDOUT)
                 reports[stage] = json.loads((output / (stage + '.json')).read_bytes())
             expected = [original] if args.reference and args.remove_old else [original, after]
             if args.special_paths and not (args.reference and args.remove_old):
@@ -198,7 +209,8 @@ def run(args):
             if args.separate or args.imported_from:
                 assert not default.exists()
             if args.imported_from:
-                assert all(sha(donor/name) == checksum for name, checksum in DONOR.items())
+                assert all(sha(donor/name) == checksum for name, checksum in donor_hashes.items())
+                assert all(sha(args.imported_from/name) == checksum for name, checksum in DONOR.items())
                 assert sorted(f.name for f in donor.iterdir()) == sorted(DONOR)
                 assert set(donor_rows) <= set(rows) and set(donor_clocks) <= set(clocks)
         assert config.is_symlink() == args.config_link
@@ -209,7 +221,7 @@ def run(args):
                       gnome=subprocess.check_output(['gnome-shell', '--version'], text=True).strip(),
                       server=version, image=SERVER, previous=old_build, updated=new_build, stages=reports,
                       separateProfile=args.separate, oldFolderRemovedBeforeUpdate=args.remove_old, oldRunningDuringUpdate=args.old_running,
-                      importedDonor=DONOR if args.imported_from else None, profile=str(profile),
+                      importedDonor=donor_hashes if args.imported_from else None, profile=str(profile),
                       originalRequests=transfers, mappings=rows, accountClock=clocks, unchangedReference=args.reference)
         write(output/'result.json', report)
 
@@ -624,6 +636,13 @@ def session(args):
             assert not any(node.get_role_name() == 'frame' for node in nodes(pid))
             subprocess.run([new, *explicit], check=True, timeout=15, capture_output=True)
             control_in(handle, log, 'Stop watching', 'button')
+            if args.english_import:
+                worker = target.with_name(NAME + '-worker')
+                draft = json.loads(subprocess.check_output([worker, '--profile', str(profile), 'describe']))
+                assert draft['localization']['language'] == 'EN'
+                revision = (target.parent/'REVISION.txt').read_text('ascii').strip()
+                header = control_in(handle, log, f'Rust prototype version: 0.0.0 ({revision[:12]})', 'label').get_name()
+                launched['importedLanguage'] = dict(saved='EN', systemLocale=os.environ['LC_ALL'], header=header)
             assert watcher_pid(handle, target.with_name(NAME+'-worker')) == launched['workerPid']
             quit_app(handle, log)
             service_launch = None
@@ -675,6 +694,7 @@ if __name__ == '__main__':
     profiles = parser.add_mutually_exclusive_group()
     profiles.add_argument('--imported-from', type=Path, help='retired synthetic Flatpak profile from the signed cbf4e11 trial')
     profiles.add_argument('--separate', action='store_true', help='use a named explicit profile instead of the default profile')
+    parser.add_argument('--english-import', action='store_true', help='import an uppercase English preference, then sign in on a German GNOME session')
     parser.add_argument('--config-link', action='store_true', help='use a symlink to the private GNOME configuration directory')
     parser.add_argument('--special-paths', action='store_true', help='move into a directory containing a percent sign, quotes, equals and non-ASCII text, with an explicit profile containing the same characters')
     parser.add_argument('--literal-paths', action='store_true', help='also include literal backslashes, dollar signs and backticks in the program and profile directories')
@@ -689,6 +709,8 @@ if __name__ == '__main__':
     for option in ('old', 'new', 'work', 'profile'):
         parser.add_argument('--' + option, type=Path, help=argparse.SUPPRESS)
     arguments = parser.parse_args()
+    if arguments.english_import and not (arguments.imported_from or arguments.session):
+        parser.error('--english-import uses a disposable copy of --imported-from')
     if arguments.check_refused_path and arguments.reference:
         parser.error('--check-refused-path requires a newer package')
     if arguments.literal_paths:
