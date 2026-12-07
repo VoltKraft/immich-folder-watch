@@ -261,6 +261,7 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         self.assertEqual(commands, [
             "tools/rust-qa/workspace_sources.py $env:NATIVE_TARGET --fetch --output (Join-Path $out.FullName 'sources.json') | Out-Null",
             "tools/rust-qa/prototype/build_windows_launcher.py $out.FullName",
+            "../tools/rust-qa/prototype/portable_units.py --windows-worker $out.FullName --revision $env:GITHUB_SHA",
             "tools/rust-qa/instance/cross-session/build_msi_endpoint.py $env:NATIVE_TARGET",
             "tools/rust-qa/windows-local/workspace.py build artifacts/rust/local-vm-inputs/workspace",
             "tools/rust-qa/realtime/run.py $env:NATIVE_TARGET --build-only --output artifacts/rust/local-vm-inputs/realtime",
@@ -287,12 +288,16 @@ class WorkflowSecurityPolicyTests(unittest.TestCase):
         # A notebook change needs the same-commit product pair for the local guest.
         notebook_filters = {"tools/rust-qa/desktop-consumer/Cargo.*", "tools/rust-qa/desktop-consumer/src/**",
                             "tools/rust-qa/desktop-consumer/graph.py"}
-        launcher_inputs = {"tools/rust-qa/prototype/build_windows_launcher.py", "tools/rust-qa/windows-imports/formats.py"}
+        portable_inputs = {
+            "tools/rust-qa/prototype/build_windows_launcher.py", "tools/rust-qa/windows-imports/formats.py",
+            "tools/rust-qa/prototype/portable_units.py", "tools/rust-qa/prototype/portable_notices.py",
+            "tools/rust-qa/prototype/portable_sbom.py", "tools/rust-qa/prototype/package.py",
+        }
         for filters in (worker_filters, paired_filters):
-            self.assertCountEqual([p for p in filters if p in launcher_inputs], launcher_inputs)
+            self.assertCountEqual([p for p in filters if p in portable_inputs], portable_inputs)
             self.assertCountEqual([p for p in filters if p.startswith("tools/rust-qa/desktop-consumer/")],
                                   notebook_filters)
-        self.assertEqual([p for p in paired_filters if p != "rust/**" and p not in notebook_filters | launcher_inputs],
+        self.assertEqual([p for p in paired_filters if p != "rust/**" and p not in notebook_filters | portable_inputs],
                          re.findall(r"^      - '(.*)'$", tray.split("  workflow_dispatch:", 1)[0], re.M))
         for required in ("tools/rust-qa/yaml/**", "tools/rust-qa/performance/worker/**",
                          "tools/rust-qa/windows-cpu-paint/**", "tools/rust-qa/gui/**",
