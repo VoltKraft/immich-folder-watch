@@ -301,6 +301,15 @@ def verify_trial(out):
                     originalImage=result['stages']['rollback']['after'], guestRamMiB=ram, guestSlotAvailable=True,
                     profile=result['privateRustProfile'], actor=result['userSid'], originalProfileRetained=True,
                     receiptSha256={p.relative_to(out).as_posix(): SHA(p) for p in receipts})
+    if 'minorUpdate' in inputs['cutoverInputs']:
+        successor = json.loads((out/'installer/minor/build.json').read_bytes())
+        profile = result['guardedImport']
+        verified['minorUpdate'] = {
+            'from': {key: build[key] for key in ('version', 'revision', 'packageCode', 'sha256')},
+            'to': {key: successor[key] for key in ('version', 'revision', 'packageCode', 'sha256')},
+            'assetIdsAfterUpdate': [row['asset_id'] for row in profile['minorUpdate']['restart']['sync_entries']],
+            'assetIdsAfterReturn': [row['asset_id'] for row in profile['reopenedWpf']['after']['sync_entries']],
+        }
     (out/'verified.json').write_text(json.dumps(verified, indent=2, sort_keys=True)+'\n', encoding='utf-8')
 
 
