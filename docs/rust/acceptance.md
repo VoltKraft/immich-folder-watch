@@ -249,6 +249,13 @@ The same revision passed a real sign-out and sign-in on the local Windows
 Server 2025 x64 desktop. Explorer started the updated editor and the worker
 retained all five asset IDs. [Native update trials](../status.md#login-startup-after-moving-a-portable-update).
 
+The `9b4e8e5d` portable update passed on both x64 platforms. On Windows,
+a new Explorer session launched the relocated editor with the previous
+profile and retained all five asset IDs and the account clock. On GNOME,
+GIO reopened the registered .NET import and its selection token. The
+generated systemd user service also reopened an explicit profile and
+uploaded a new original in the background. [Package checksums and observations](../status.md#portable-update-and-imported-language-at-9b4e8e5d).
+
 At `d97ff1e` the local Windows x64 guest signed in from the updated folder
 `Portable Größe 50%=Fotos` and retained the five mappings and their account
 time. The GNOME archive reopened the default, explicit and registered .NET

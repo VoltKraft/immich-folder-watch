@@ -39,6 +39,20 @@ profile left the registered entry alone. The following GNOME session
 started the new program and retained both photo mappings.
 See `9b4e8e5/checks/gnome-update-old-running/result.json`.
 
+The local Windows Server 2025 x64 VM updated from `e2b012b0` to the ZIP
+with SHA-256 `8c33fb32db3b7389e8b5264e8554c6945d4c7498682daca6dcd23e529a302e0c`.
+After a real sign-out and sign-in as a standard user, the new Explorer
+process (1240) started the editor in `Portable Größe 50%=Fotos`. The updated
+worker watched the original NTFS profile. The three uploaded and two
+downloaded photos retained their five asset IDs and the exact account time.
+The portable login report is `9b4e8e5/checks/windows-portable-login-language-2/portable-signin.json`
+(SHA-256 `682f80f2f2709e1fd07e7b9f54d6b8898b04a956f803e2a3b05f5895e56829e0`).
+The adjacent `verified-portable-signin.json` cross-checks the two package
+hashes, the private server's transfers, the standard user's processes and
+the normal shutdown of the 3 GiB VM. A subsequent Windows language-settings
+test reached the local build label but lost foreground input at the language
+control. The two Windows language selections remain unverified in that trial.
+
 ### Portable x64 programs at `e2b012b0`
 
 The GNOME tray's **Restart** command now restarts the watcher using the saved
@@ -86,6 +100,15 @@ See `e2b012b/checks/windows-tray-restart-c3afd9a7/verified.json`
 (SHA-256 `5abc7d8d84170b23b3c57ddc3d969867b0d7f55bdef3102951ca36eb1fca70ec`).
 
 ### Offline build of the portable Linux archive
+
+The `9b4e8e5d` [source kit](../tools/rust-qa/prototype/offline/README.md)
+has SHA-256 `354b7d10c4b9d1a90f1c0edfa253fde0299b2b14d3916b16beeb7246beb95f47`.
+A clean offline build reproduced the 29,773,369-byte archive used in the
+GNOME update trials, including all eight files. Replaying both final native
+links also reproduced the editor and worker before and after stripping.
+The [linker procedure](../tools/rust-qa/prototype/offline/native-link.md)
+records which objects contributed to each executable. The two results are in
+`9b4e8e5/offline/build/result.json` and `9b4e8e5/offline/final-native-link/object-index.json`.
 
 The [source kit](../tools/rust-qa/prototype/offline/README.md) for `e2b012b0`
 has SHA-256 `f63801d7a1cf5eacd5488618e58023bd5b77005fd4a870450ad60fb1e55ec9e2`.
