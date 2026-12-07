@@ -469,6 +469,10 @@ permission details. The delivery message clears when the system accepts
 another notification. To request a completion notification yourself, stop
 watching on **Overview** and choose **Scan once**.
 
+Choose **Restart** in the tray menu to restart the watcher with its saved folders
+and connection. You can do this while a connection check is running. Edits in
+the open window stay available until you apply or discard them.
+
 Hover over the Windows tray icon to see
 the saved server's connection status, the time of the last successful
 transfer in UTC and the queue count. The same status is available to GNOME

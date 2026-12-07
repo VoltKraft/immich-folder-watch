@@ -2,6 +2,60 @@
 
 ## Local Windows x64 and GNOME x64 prototype
 
+### Portable x64 programs at `e2b012b0`
+
+The GNOME tray's **Restart** command now restarts the watcher using the saved
+profile while a read-only connection check is running. Two clicks during a
+draining upload produced one replacement watcher. The editor kept its unsaved
+album name and the three uploads went to the saved album. The previous binary
+kept its original watcher in this trial. **Stop** and **Quit** cancelled a
+pending restart. See `e2b012b/checks/gnome-tray-restart/result.json` and the
+control in `6a25a83/checks/gnome-tray-restart-drain-control`. The independent
+Job Notebook also passed its GNOME tray and profile lifecycle trial at this revision.
+
+The portable Linux archive has SHA-256
+`aa266f02139d64da56f33d6d79636d7eb2a8b7968f0f59be33bf98a12186ca66`.
+The local Windows ZIP assembled twice from the native compiler outputs has
+SHA-256 `33f40aa361550cbd6aab6dea37ca5be15f599c4055ff22ac695cb9f2e673b558`.
+The tested archives are under `artifacts/rust/prototype/e2b012b/`.
+
+The GNOME portable update from `6a25a83f` to this archive passed after
+the old program directory was removed. GIO and the generated systemd user
+service each launched the updated editor and worker with the same explicit
+profile. Both new paths included literal shell characters. Private Immich
+3.4.2 received all three photos once, including one from each background
+launch. See `e2b012b/checks/gnome-portable-update/result.json`.
+In a second trial GIO launched the same update with the selection token of
+a registered .NET import. The three imported mappings and the two newly
+uploaded photos were present after login. The original signed Flatpak donor
+kept both file hashes. See `e2b012b/checks/gnome-portable-import-update-2/result.json`.
+
+### Offline build of the portable Linux archive
+
+The [source kit](../tools/rust-qa/prototype/offline/README.md) for `e2b012b0`
+has SHA-256 `f63801d7a1cf5eacd5488618e58023bd5b77005fd4a870450ad60fb1e55ec9e2`.
+Two assemblies produced the same 465,786,880 bytes. The kit contains the
+tracked Git source, 472 Cargo registry archives, original text and font
+inputs, notices, the Rust toolchain, Ubuntu base and 108 native compiler
+packages. All 603 input files were checked before the rebuild.
+
+An unprivileged Linux x64 build in a private network namespace, with an
+empty home and Cargo target, reproduced the entire 29,772,688-byte portable
+archive, including the compiler receipt and the third-party notices with
+the embedded SPDX inventory. An earlier package at `7dd1ec55` also
+reproduced from a clean build. The host supplied GNU strip and Python/zlib.
+The current kit and its cold-build result are in
+`artifacts/rust/prototype/e2b012b/offline/final/`. Native Windows toolchain
+reconstruction and the final candidate's object-level linkage review are open.
+
+The kit relinked the ordinary GNOME editor with a changed request in the
+LGPL Wayland blur protocol. The new request was present in that executable
+and absent from the original. The worker kept its original hash. The
+relinked editor selected a folder and uploaded a 378-byte PNG to private
+Immich 3.4.2. After restarting, it found one unchanged photo and made
+zero transfers. Both instances quit normally. See
+`e2b012b/offline/relink/relink.json` and `e2b012b/checks/relinked-gnome/result.json`.
+
 ### Portable x64 programs at `6a25a83f`
 
 The Ubuntu and Windows compiler receipts identify the packaged desktop and
