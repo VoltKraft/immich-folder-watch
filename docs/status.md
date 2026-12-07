@@ -14,6 +14,17 @@ Immich 3.4.2 received three distinct originals, one before the update and
 one during each background launch. Both mixed-case launch options also
 activated the running profile. See `1e88621/checks/gnome-portable-update/result.json`.
 
+The local Windows Server 2025 x64 VM updated from `e2b012b0` to the ZIP
+with SHA-256 `c0ed58806a05c6f39f3ff557e1f9465ae2c9a86ee57fb9974996355f02f062c8`.
+With login startup off, opening the update preserved the empty Startup
+folder and the original watcher. With startup on, the standard user signed
+out and back in. Explorer launched the updated editor and its worker
+from `Portable Größe 50%=Fotos` with the original NTFS profile. The three
+uploads and two downloads retained their five asset IDs and last transfer
+time. Job Notebook passed. The 3 GiB VM shut down normally. See
+`1e88621/checks/windows-portable-login-realtime/verified-portable-signin.json`
+(SHA-256 `79b3e57f8120da8c1d2ecf4e40a6c1b7981927b522e5cb9ac6e061e7b3bf8264`).
+
 A second GNOME run used the registered import from the signed .NET Flatpak.
 The updated login entry passed its original selection token to the editor.
 Three imported mappings and the pre-update upload survived. Immich received
@@ -42,6 +53,18 @@ realtime access, two other originals arrived in 0.205 and 0.175 seconds.
 The editor reopened all three asset IDs and the six observed log lines.
 Quit recorded an informational disconnect for each active connection.
 See `1e88621/checks/gnome-realtime-history-2/result.json`.
+In the same Windows guest, five controlled server cases per worker revision
+compared the old and new log history. The new worker emitted one warning
+on refusal, including a server disconnect after the initial acknowledgement.
+With a working subscription, Stop produced an informational disconnect and
+an album change produced a Debug entry. The local and configured file logs
+agreed after restart. See
+`1e88621/checks/windows-portable-login-realtime/verified-realtime-history.json`.
+
+A separate packaged-worker run against Immich 3.4.2 verified original
+bytes at both ends, a restart without duplicate transfers and recovery of
+the soft-deleted original. Removing an album membership preserved the other
+mirror and a separate upload inbox. See `1e88621/checks/immich-transfers.json`.
 
 In the signed Linux .NET 3.0.4 comparison, the same private server delivered
 the scoped-key and full-key originals in 8.761 and 8.395 seconds. The shipping
@@ -156,6 +179,15 @@ See `e2b012b/checks/windows-tray-restart-c3afd9a7/verified.json`
 (SHA-256 `5abc7d8d84170b23b3c57ddc3d969867b0d7f55bdef3102951ca36eb1fca70ec`).
 
 ### Offline build of the portable Linux archive
+
+The `1e88621d` [source kit](../tools/rust-qa/prototype/offline/README.md)
+has SHA-256 `fe986cca31595645ad12873fceb1d8118da0ef184b63d75696e3109ba2d9f066`.
+A clean offline build reproduced the editor, worker and complete 29,771,147-byte
+archive used by the GNOME update trials. See `1e88621/offline/build/result.json`.
+For Windows at this revision, a separate check reconstructed the two Rust
+registry directories from cached inputs and verified the source pins in the
+compiler receipts. A cold rebuild of the Windows executables with MSVC
+remains open. See `1e88621/checks/windows-source-inputs/verified.json`.
 
 The `9b4e8e5d` [source kit](../tools/rust-qa/prototype/offline/README.md)
 has SHA-256 `354b7d10c4b9d1a90f1c0edfa253fde0299b2b14d3916b16beeb7246beb95f47`.
@@ -1902,9 +1934,9 @@ same 20 files, including identical dependency and license inputs.
 
 ### Try the local packages
 
-The [portable update record](#login-startup-after-moving-a-portable-update)
-gives the checksums for the tested x64 pair at `585aef44`. Under
-`artifacts/rust/prototype/585aef4`, use
+The [portable update record](#portable-login-and-realtime-album-history-at-1e88621d)
+gives the checksums for the tested x64 pair at `1e88621d`. Under
+`artifacts/rust/prototype/1e88621`, use
 `windows-x64/immich-folder-watch-windows-x64.zip` or
 `linux-x64/immich-folder-watch-linux-x64.tar.gz`. Extract the whole
 archive into one directory. For an existing installation, follow the

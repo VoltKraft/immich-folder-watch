@@ -249,6 +249,15 @@ The same revision passed a real sign-out and sign-in on the local Windows
 Server 2025 x64 desktop. Explorer started the updated editor and the worker
 retained all five asset IDs. [Native update trials](../status.md#login-startup-after-moving-a-portable-update).
 
+At `1e88621d`, the GNOME and local Windows x64 editors preserved disabled
+login startup when the new copy was opened. With startup enabled, Windows
+Explorer launched the relocated editor after a real sign-out and sign-in.
+The original profile retained its five asset IDs and transfer clock. GNOME
+reopened an explicit profile through GIO and the generated systemd service.
+A registered import kept the same selection token. The first hidden upload
+ran from the new folder on both systems.
+[Archives and native results](../status.md#portable-login-and-realtime-album-history-at-1e88621d).
+
 The `9b4e8e5d` portable update passed on both x64 platforms. On Windows,
 a new Explorer session launched the relocated editor with the previous
 profile and retained all five asset IDs and the account clock. On GNOME,
