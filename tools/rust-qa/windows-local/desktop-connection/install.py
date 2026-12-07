@@ -497,10 +497,12 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
             raise ValueError('The upload batch comparison requires the former and current packages.')
     if connection_control:
         inputs['connectionControl'] = add_worker_control(job,'connection-control',*connection_control,files)
-    if log_target_control:
-        inputs['logTargetControl'] = add_worker_control(job, 'log-target-control', *log_target_control, files)
         if inputs['connectionControl']['revision'] == inputs['revision']:
             raise ValueError('The check with a detached folder needs the previous and current workers.')
+    if log_target_control:
+        inputs['logTargetControl'] = add_worker_control(job, 'log-target-control', *log_target_control, files)
+        if inputs['logTargetControl']['revision'] == inputs['revision']:
+            raise ValueError('The log target comparison needs the archived and current workers.')
     if hot_control:
         inputs['hotJournalControl'] = add_hot_control(job, hot_control, files)
         if inputs['hotJournalControl']['revision'] == inputs['revision']:
