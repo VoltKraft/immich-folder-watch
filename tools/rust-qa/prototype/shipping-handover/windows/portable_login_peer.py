@@ -105,7 +105,7 @@ def verify(inputs, guest, server):
     assert before['remote']['library'] == ids and after['remote']['library'] == updated
     assert (before['uploadCount'], before['downloadCount']) == (3, 2)
     assert (after['uploadCount'], after['downloadCount']) == (4, 2)
-    assert online['photo']['name'] == PHOTO and online['photo']['fileId'] > 0
+    assert online['photo'] == after['photo'] and online['photo']['name'] == PHOTO and online['photo']['fileId'] > 0
     assert online['photo']['sha256'] == after['remote']['originals'][PHOTO] == inputs['files'][PHOTO]
     assert after['remote']['albums']['QA All'][PHOTO] == updated[PHOTO]
     return {'before': [3, 2], 'after': [4, 2], 'photo': online['photo'], 'assetId': updated[PHOTO]}
