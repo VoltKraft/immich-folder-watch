@@ -92,9 +92,11 @@ def main():
     report = json.loads(Path(report_file).read_bytes())
     if action == 'history' and len(paths) == 1:
         result = history(report)
-    elif action == 'merge' and len(paths) == 3:
+    elif action == 'merge' and len(paths) in (3, 4):
         login = json.loads(Path(paths[0]).read_bytes())
         login['history'] = json.loads(Path(paths[1]).read_bytes())
+        if len(paths) == 4:
+            login['online'] = json.loads(Path(paths[2]).read_bytes())
         report['windowsLogin'] = login
         result = report
     else:

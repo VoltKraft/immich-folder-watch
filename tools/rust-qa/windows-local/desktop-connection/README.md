@@ -260,6 +260,21 @@ The updated Windows package is extracted under `Portable Größe 50%=Fotos`.
 Check that the shortcut target, working directory and running editor retain
 that exact name after the second sign-in.
 
+Add `--check-portable-login-peer` to keep the same private Immich instance
+through sign-out. After the second Explorer login, the standard account
+reopens the relay on the saved loopback port. Its autostarted watcher must
+read an album and retain the five asset IDs and account time. The observer
+then places `all-after-login.png` in the original upload folder. Immich must
+return its original bytes from the same account and place it in `QA All`.
+The observed upload/download totals must move from 3/2 to 4/2. Cross-check
+the native and server receipts with the following command.
+
+```sh
+python3 -B tools/rust-qa/prototype/shipping-handover/windows/portable_login_peer.py \
+  --verify "$new_evidence/inputs.json" "$new_evidence/native-com1-result.json" \
+  "$new_evidence/immich/attempt-1/login-server.json"
+```
+
 The guest then signs out of the standard account. After
 `relogin-requested.json` appears, inspect `console.py "$scratch" snapshot`,
 send `console.py "$scratch" key ctrl-alt-delete` when Windows requests it

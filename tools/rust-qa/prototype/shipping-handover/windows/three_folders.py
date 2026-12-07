@@ -221,6 +221,8 @@ def main():
             # The next Windows login opens this same profile on the disposable NTFS disk.
             work = Path(tempfile.mkdtemp(prefix='ifw-portable-update-', dir=args.output.parent))
             report = trial(work, server, spec, editor, worker, disc)
+            if spec['portableUpdate'].get('checkLoginPeer'):
+                report['loginPeerPort'] = server.server_port
             report['profile'] = str(work/'Local App Data/immich-folder-watch-prototype')
         else:
             with tempfile.TemporaryDirectory(prefix='ifw-three-modes-') as name:

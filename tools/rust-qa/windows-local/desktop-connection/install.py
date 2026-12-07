@@ -110,7 +110,7 @@ def answer(seed, compact, standard=None):
 
 def observer_files(job, trial, output, *, compare_albums=False, compare_inventory=False, compare_membership=False,
                    compare_rollback=False, compare_hot=False, compare_batch=False, first_start=False, runtime_control=False, portable_update=False,
-                   check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False, service_inputs=(), service_profile_guards=False):
+                   check_login_connection=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target=False, service_inputs=(), service_profile_guards=False, check_login_peer=False):
     files = {}
     if trial == 'build-language':
         return runpy.run_path(str(HERE/'three_folder_disc.py'))['language_observer'](QA, job)
@@ -201,7 +201,7 @@ def observer_files(job, trial, output, *, compare_albums=False, compare_inventor
         return runpy.run_path(str(HERE/'https_disc.py'))['assemble'](QA, job, output, IMMICH_FILES,
                                                                      video=trial == 'real-immich-video')
     if trial == 'three-folders':
-        files.update(runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output, runtime_control, portable_update, check_build_language))
+        files.update(runpy.run_path(str(HERE/'three_folder_disc.py'))['assemble'](QA, job, output, runtime_control, portable_update, check_build_language, check_login_peer))
         if portable_update:
             files.update(observer_files(job, 'desktop-consumer', output))
         if check_realtime_history:
@@ -384,7 +384,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False, minor_update=None, minor_guard_probe=False, minor_guard_client=None, check_login_connection=False, minor_shortcut_starts=False, check_tray_restart=False, check_build_language=False, check_realtime_history=False, log_target_control=None, prototype_events=None, service_reference=None, service_successor=None, service_portable=None, connected_service=False, service_profile_guards=False, check_login_peer=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -496,6 +496,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
         inputs[key] = runtime['stage_packages'](job, portable, package, receipt, files, update=bool(portable_update))
         if check_launch_aliases:
             inputs[key]['checkLaunchAliases'] = True
+        if check_login_peer:
+            inputs[key]['checkLoginPeer'] = True
         if check_login_connection:
             inputs[key]['checkConnectionDetails'] = True
         if check_realtime_history:
@@ -1348,6 +1350,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                           service_inputs=inputs.get('msiBuildInputs', {}), service_profile_guards=inputs.get('serviceProfileGuards', False),
                                                           check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
                                                           check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
+                                                          check_login_peer=bool(inputs.get('portableUpdate', {}).get('checkLoginPeer')),
                                                           check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
                                                           compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs))
                     if inputs['trial'] == 'three-folders':
@@ -1373,6 +1376,7 @@ def observe(root, output, iso, inputs, stats, requested, backend, console_login=
                                                             service_inputs=inputs.get('msiBuildInputs', {}), service_profile_guards=inputs.get('serviceProfileGuards', False),
                                                             check_build_language=bool(inputs.get('portableUpdate', {}).get('checkBuildLanguage')),
                                                             check_tray_restart=bool(inputs.get('portableUpdate', {}).get('checkTrayRestart')),
+                                                            check_login_peer=bool(inputs.get('portableUpdate', {}).get('checkLoginPeer')),
                                                             check_login_connection=bool(inputs.get('portableUpdate', {}).get('checkConnectionDetails')),
                                                             compare_batch='batchControl' in inputs, compare_hot='hotJournalControl' in inputs)
                     write_json(directory/'manifest.json', manifest(inputs, supplied[next_attempt]))
@@ -1461,6 +1465,8 @@ def main():
     controls.add_argument('--prototype-event-log-inputs', nargs=6, type=Path,
                           metavar=('WIX','UTIL','VC_REDIST','MESSAGES_DLL','COMPILER_JSON','WPF_MSI'),
                           help='Check native installed messages, repair and WPF channel coexistence on the private guest.')
+    parser.add_argument('--check-portable-login-peer', action='store_true',
+                        help='Keep the isolated Immich server for a new upload by the signed-in portable watcher.')
     parser.add_argument('--check-launch-aliases', action='store_true',
                         help='Observe mixed-case hidden starts directly and through the portable starter after sign-in.')
     parser.add_argument('--check-realtime-history', action='store_true',
@@ -1497,7 +1503,7 @@ def main():
     args = parser.parse_args()
     if args.check_tray_restart and not args.portable_update_from:
         parser.error('Use --check-tray-restart with --portable-update-from.')
-    if (args.check_launch_aliases or args.check_login_connection or args.check_build_language or args.check_realtime_history) and not args.portable_update_from:
+    if (args.check_launch_aliases or args.check_login_connection or args.check_build_language or args.check_realtime_history or args.check_portable_login_peer) and not args.portable_update_from:
         parser.error('Use post-login checks with --portable-update-from.')
     portable = args.runtime_control or args.portable_update_from
     if bool(args.cutover_inputs) != (args.trial == 'installed-cutover'):
@@ -1620,7 +1626,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases,args.minor_update,args.minor_guard_probe,args.minor_guard_client,args.check_login_connection,args.minor_shortcut_starts,check_tray_restart=args.check_tray_restart,check_build_language=args.check_build_language,check_realtime_history=args.check_realtime_history,log_target_control=args.log_target_control,prototype_events=args.prototype_event_log_inputs,service_reference=args.service_reference,service_successor=args.service_successor_inputs,service_portable=args.service_portable_inputs,connected_service=args.connected_service,service_profile_guards=args.service_profile_guards,check_login_peer=args.check_portable_login_peer)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')
