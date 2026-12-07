@@ -307,6 +307,48 @@ The combined package and runtime receipt is
 
 ### Login startup after moving a portable update
 
+The portable update from `8c1996c2` to `e3342ff6` passed on both x64
+desktops. Open the new package once with the existing profile before
+signing out. [Update instructions](rust/prototype.md).
+
+| Archive under `artifacts/rust/prototype/e3342ff` | SHA-256 |
+| --- | --- |
+| `windows-x64/immich-folder-watch-windows-x64.zip` | `0bee7a1b3f87dbe0a5e4417dce5758d90451813aa08c288f5e6b78e0334c78f8` |
+| `linux-x64/immich-folder-watch-linux-x64.tar.gz` | `a04e270b51c6812a46720e143e080bd0b69df39b0c1fbbc8db428cf5ae7b73fc` |
+
+On local Windows Server 2025 x64 the standard user signed out and signed
+back in. The new Explorer process started the updated editor from
+`Portable Größe 50%=Fotos`. The updated worker opened the original
+profile. Its five asset IDs and transfer time were preserved. Private
+Immich counted three uploads and two downloads, each once. Job Notebook
+also passed. The 2 GiB guest shut down normally. The combined receipt is
+`e3342ff/checks/portable-update-x64.json`, SHA-256
+`2b8abcbc8cf6ff0742cd3497bb7ce224979561c3cf59bddabc15d7debeb043ac`.
+
+The `e3342ff6` Linux package repeated the update from `8c1996c2` on
+GNOME 51.1. With the old directory removed, GIO and the generated systemd
+user service each launched the new editor and worker with the original
+profile. The program and profile paths contained literal shell characters.
+Both background launches reopened the same database. Private Immich 3.4.2
+returned the exact bytes for each of the three photos, each uploaded once.
+Job Notebook also passed its hidden job, tray and restart checks.
+See `artifacts/rust/prototype/e3342ff/checks/gnome-portable-update/result.json`
+and `gnome-job-notebook/result.json` in the same checks directory.
+
+With the earlier desktop running, an ordinary foreground launch updated
+the default profile's entry. A background launch and a launch for a
+different profile left it intact. Opening the new package without arguments
+also recovered a registered .NET import with the old program directory
+already gone. Its selection token, database and three imported asset IDs
+survived. The two test photos uploaded once each. See
+`gnome-portable-update-default/result.json` and
+`gnome-portable-update-imported/result.json` in the same checks directory.
+
+The [CodeQL analysis for this revision](https://github.com/VoltKraft/immich-folder-watch/actions/runs/47736968143)
+reported zero Windows alerts. The Linux gate reported the two existing
+HTTP Digest proxy hash findings at `digest_proxy.rs` lines 28 and 29.
+Both remain open under the prototype acceptance decision.
+
 The portable packages at `8c1996c2` passed a move to a new directory on
 both x64 desktops. Extract the archive and open the new copy once with
 the same profile before signing out. [Update instructions](rust/prototype.md).

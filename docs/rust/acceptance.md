@@ -185,6 +185,14 @@ signature and writable import inside the installed Flatpak remain open.
 
 ### Login startup after moving a portable update
 
+At `e3342ff6` a new Windows Explorer session launched the relocated
+editor and worker with the old profile, all five asset IDs and the
+previous account time. GNOME reopened the default, explicit and registered
+.NET profiles. The explicit profile retained its database after both GIO
+and the generated systemd user service delivered a fresh background start.
+The portable packages, Job Notebook and the private transfer counts were
+verified on both x64 platforms. [Archives and results](../status.md#login-startup-after-moving-a-portable-update).
+
 The `8c1996c2` portable editor also reopened an explicit GNOME profile
 with a literal backslash, dollar sign and backtick after the old program
 folder was removed. GDesktopAppInfo and the generated systemd user service
