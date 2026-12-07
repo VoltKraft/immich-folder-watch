@@ -267,6 +267,13 @@ For an independent tray and hidden-job check in this same guest, also pass
 `--consumer-build DIRECTORY` with the verified Job Notebook compiler output
 from the same commit. Its result is recorded separately under `jobNotebook`.
 
+Add `--check-launch-aliases` to run two more launches in the signed-in
+session. The observer starts the editor with `--AUTOSTART` and the packaged
+starter with `--BaCkGrOuNd`, each with the previously selected profile. It
+counts visible editor windows before foreground activation, then opens and
+quits the same editor with its original watcher. Both observations are saved
+under `windowsLogin.launchAliases` in the native report.
+
 ### Portable start on a fresh Windows desktop
 
 Use the Microsoft x64 v14 Redistributable whose SHA-256 is

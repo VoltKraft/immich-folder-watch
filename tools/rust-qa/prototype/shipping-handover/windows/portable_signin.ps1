@@ -1,5 +1,5 @@
 # Observe the Startup item from the second Explorer login before invoking any product executable.
-param([string]$Pending,[hashtable]$Edition)
+param([string]$Pending,[hashtable]$Edition,[switch]$CheckLaunchAliases)
 $ErrorActionPreference='Stop'
 $previous=Get-Content -Raw -LiteralPath $Pending | ConvertFrom-Json
 $report=Get-Content -Raw -Encoding UTF8 -LiteralPath $previous.report | ConvertFrom-Json
@@ -60,9 +60,16 @@ $signin=@{
     parentPid=$editor[0].ParentProcessId;shortcutSha256=$actualHash;startupTarget=$registered.TargetPath
     startupArguments=$registered.Arguments;startupDirectory=$registered.WorkingDirectory
 }
+if($CheckLaunchAliases){
+    $observe=Join-Path $PSScriptRoot 'portable_launch_aliases.ps1'
+    $signin.launchAliases=@(
+        & $observe -Editor $gui -SelectedProfile $report.profile -LaunchFlag '--AUTOSTART' -SessionId $Edition.session
+        & $observe -Editor $gui -SelectedProfile $report.profile -LaunchFlag '--BaCkGrOuNd' -SessionId $Edition.session -UseStarter
+    )
+}
 $out=Join-Path (Split-Path $Pending -Parent) 'portable-login-result.json'
 $evidence=Join-Path (Split-Path $Pending -Parent) 'portable-signin.json'
-[IO.File]::WriteAllText($evidence,($signin | ConvertTo-Json -Compress),[Text.UTF8Encoding]::new($false))
+[IO.File]::WriteAllText($evidence,($signin | ConvertTo-Json -Compress -Depth 6),[Text.UTF8Encoding]::new($false))
 & $python -IB $helper merge $previous.report $evidence $history $out
 if($LASTEXITCODE){throw 'The sign-in result could not be combined with the original native report.'}
 return $out

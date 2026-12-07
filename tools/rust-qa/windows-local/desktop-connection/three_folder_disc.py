@@ -42,7 +42,7 @@ def assemble(qa, job, output, runtime_control=False, portable_update=False):
     (output/'media-digests.json').write_text(json.dumps(digests, indent=2) + '\n')
     extra = ('shipping-handover/windows/portable_runtime.py', 'shipping-handover/windows/runtime_dialog.ps1') if runtime_control else ()
     if portable_update:
-        extra = tuple('shipping-handover/windows/' + name for name in ('portable_runtime.py', 'portable_update.py', 'portable_update.ps1', 'portable_signin.ps1'))
+        extra = tuple('shipping-handover/windows/' + name for name in ('portable_runtime.py', 'portable_update.py', 'portable_update.ps1', 'portable_signin.ps1', 'portable_launch_aliases.ps1'))
     for source in (*SCRIPTS, *extra):
         name = 'tools/rust-qa/prototype/' + source
         dest = job/name

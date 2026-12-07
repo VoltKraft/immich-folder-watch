@@ -58,7 +58,7 @@ try {
     $job = Get-Content -Raw (Join-Path $jobs 'manifest.json') | ConvertFrom-Json
     if ($job.portableUpdate -and [IO.File]::Exists($nextLogin)) {
         $observeLogin=Join-Path $jobs 'tools\rust-qa\prototype\shipping-handover\windows\portable_signin.ps1'
-        $checked=& $observeLogin -Pending $nextLogin -Edition $ready
+        $checked=& $observeLogin -Pending $nextLogin -Edition $ready -CheckLaunchAliases:([bool]$job.portableUpdate.checkLaunchAliases)
         $bytes=[IO.File]::ReadAllBytes($checked)
         if ($bytes.Length -gt 131072) {throw 'Unexpected portable sign-in result size.'}
         $port.WriteLine('IFW-DESKTOP RESULT ' + [Convert]::ToBase64String($bytes))

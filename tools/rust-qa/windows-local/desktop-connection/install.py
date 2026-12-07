@@ -330,7 +330,7 @@ def add_hot_control(job, control, files):
 
 def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=None, powershell=None, album_control=None,
             consumer_build=None, inventory_control=None, membership_control=None, rollback_control=None, connection_control=None,
-            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False):
+            hot_control=None, space_control=None, batch_control=None, first_start_control=None, runtime_control=None, portable_update=None, console_login=None, prototype_msi=None, cutover=None, installed_profile=False, check_launch_aliases=False):
     if bootstrap.digest(iso) != bootstrap.ISO_SHA or bootstrap.digest(python) != bootstrap.PYTHON_SHA:
         raise ValueError('The ISO or Python runtime differs from the verified input.')
     receipt = json.loads(receipt_file.read_bytes())
@@ -418,6 +418,8 @@ def prepare(root, iso, python, package, receipt_file, mode, trial, output, msi=N
     if portable:
         key = 'portableUpdate' if portable_update else 'runtimeControl'
         inputs[key] = runtime['stage_packages'](job, portable, package, receipt, files, update=bool(portable_update))
+        if check_launch_aliases:
+            inputs[key]['checkLaunchAliases'] = True
     if consumer_build:
         compiler = json.loads((consumer_build/'compiler.json').read_bytes())
         if (compiler['revision'] != inputs['revision'] or compiler['target'] != 'x86_64-pc-windows-msvc'
@@ -1224,6 +1226,8 @@ def main():
                           help='Exercise the bound native client with the actual shipping x64 MSI.')
     controls.add_argument('--prototype-msi-inputs', nargs=4, type=Path, metavar=('OLD_ZIP','WIX','UTIL','VC_REDIST'),
                           help='Compare two locally built private prototype MSIs on the disposable desktop.')
+    parser.add_argument('--check-launch-aliases', action='store_true',
+                        help='Observe mixed-case hidden starts directly and through the portable starter after sign-in.')
     controls.add_argument('--portable-update-from', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
                           help='Open a relocated portable update and start the same profile from its Windows login shortcut.')
     controls.add_argument('--runtime-control', nargs=3, type=Path, metavar=('OLD_ZIP','OLD_RECEIPT','VC_REDIST'),
@@ -1250,6 +1254,8 @@ def main():
     parser.add_argument('--ram-min-bytes', type=int, help='require a measured minimum backend budget before starting QEMU')
     parser.add_argument('--video', type=Path, help='Synthetic prototype-camera.mp4 next to its video.json receipt')
     args = parser.parse_args()
+    if args.check_launch_aliases and not args.portable_update_from:
+        parser.error('Use --check-launch-aliases with --portable-update-from.')
     portable = args.runtime_control or args.portable_update_from
     if bool(args.cutover_inputs) != (args.trial == 'installed-cutover'):
         parser.error('Use --cutover-inputs with --trial installed-cutover.')
@@ -1349,7 +1355,7 @@ def main():
             inputs = prepare(root,iso,args.python_zip,args.package,args.receipt,args.storage,args.trial,output,
                              args.msi,args.powershell,args.album_control,args.consumer_build,args.sync_inventory_control,
                              args.membership_control,args.rollback_control,args.connection_control,args.hot_journal_control,
-                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile)
+                             args.hot_space_control,args.batch_control,args.first_start_control,args.runtime_control,args.portable_update_from,console_login,args.prototype_msi_inputs,args.cutover_inputs,args.installed_profile,args.check_launch_aliases)
             write_json(output/'inputs.json',inputs)
             if requested:
                 raise InterruptedError(f'Supervisor received {requested[0]}.')

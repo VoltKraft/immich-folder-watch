@@ -51,6 +51,19 @@ def verify(inputs, result):
     assert signin['history']['clock'] == prior['clock'] and signin['history']['ids'] == {
         name: row['assetId'] for name, row in prior['rows'].items()}
 
+    if donor.get('checkLaunchAliases'):
+        direct, starter = signin['launchAliases']
+        for run, flag, entry in [(direct, '--AUTOSTART', PureWindowsPath(newer)),
+                                 (starter, '--BaCkGrOuNd', PureWindowsPath(newer).with_name('Start-Immich-Folder-Watch.exe'))]:
+            assert run['alias'] == flag and PureWindowsPath(run['entry']) == entry
+            assert run['session'] == signin['session'] and run['profile'] == profile
+            assert run['hiddenWindowCounts'] == [0, 0] and run['openedWindow'] > 0
+            assert run['editorPid'] != run['workerPid'] and run['activatedSameWorker'] and run['quit']
+            assert PureWindowsPath(run['editor']) == PureWindowsPath(newer)
+            assert PureWindowsPath(run['worker']) == PureWindowsPath(newer).with_name('immich-folder-watch-worker.exe')
+            assert flag in run['editorCommand'] and profile in run['workerCommand']
+        assert direct['entryPid'] == direct['editorPid'] and starter['entryPid'] != starter['editorPid']
+
 
 def history(report):
     uri = (Path(report['profile'])/'active/sync-state.db').as_uri() + '?mode=ro'
