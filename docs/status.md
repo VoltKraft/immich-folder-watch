@@ -338,6 +338,19 @@ The [GNOME trial](../tools/rust-qa/prototype/README.md#moving-a-portable-update-
 wrote `585aef4/checks/gnome-launch-aliases-final/result.json` with SHA-256
 `93243e3a729a7f9edc9d84daae83c9eca44ef00d5714b592f39ca8aece706a38`.
 
+The same revision passed on the local Windows Server 2025 x64 VM. After a
+real sign-out and sign-in, Explorer started the updated editor from
+`Portable Größe 50%=Fotos` with the original profile argument. The
+portable starter with `--BaCkGrOuNd` and the editor with `--AUTOSTART`
+each started hidden. Foreground activation reused the same editor and
+worker. The three uploads and two downloads each occurred once, their five
+IDs and the account time survived restart, and Job Notebook passed. The
+2 GiB guest shut down normally. The archive SHA-256 is
+`045b08965d4706490e462d56253a62b7a1b094b31d1e1fc4374b8774a4e44cba`
+on Windows and `cc0dac456afc07be988ee9de8060eae4dfe21de18494862f0de814b5b9c8b35e`
+on Linux. See `585aef4/checks/windows-portable-update/verified.json`
+(SHA-256 `6a1ee797fbe06b5e76aeb4b7d62260abac1768ba74c81d5b6e90d177133f83fc`).
+
 The portable update from `8c1996c2` to `e3342ff6` passed on both x64
 desktops. Open the new package once with the existing profile before
 signing out. [Update instructions](rust/prototype.md).
