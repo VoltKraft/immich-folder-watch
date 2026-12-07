@@ -1472,6 +1472,8 @@ def main():
                 raise RuntimeError('The desktop did not return both verified album-directory results.')
             if args.sync_inventory_control and not stats.get('inventoryComparisonAccepted'):
                 raise RuntimeError('The desktop did not return both verified sync inventory results.')
+            if args.check_tray_restart and not stats.get('trayRestartAccepted'):
+                raise RuntimeError('The portable sign-in was verified, but the subsequent Explorer restart check failed.')
             stats['completed'] = True
     except (Exception, KeyboardInterrupt) as exc:
         stats['error'] = f'{type(exc).__name__}: {exc}'
